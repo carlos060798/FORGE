@@ -1,12 +1,14 @@
 # Checklist de release FORGE
 
+> Las secciones «Pre-publish», «Publish» y «Post-publish» son las de la versión **estable** (`5.0.0`, etiqueta `latest`). La **beta** (`5.0.0-beta.1`, etiqueta `beta`) se publica con la sección «Beta» de más abajo. El paquete declara hoy `5.0.0-beta.1` y nada se ha publicado.
+
 ## Pre-publish
 - [ ] `npm run typecheck` — sin errores. **Hoy pasa**: 0 errores el 2026-10-12 en `82815b4` (eran 36 el 2026-10-10). Lo ejecuta el job `tipos` de CI, que no ha corrido (`npm run build` es un `echo` y no comprueba nada)
 - [ ] `npm test` — todos pasando, 0 fallos (con `FORGE_TEST_DOCKER=1` si hay Docker)
 - [ ] CI en verde sin Node 18: el job `test` (matriz de Node 20 y 22, `npm test` completo sin Docker), el job `tipos`, **y los jobs `aislamiento` y `pruebas-docker`, con Docker real en Linux** (ninguno ha corrido nunca)
 - [x] `forge probar-modelo` ejecutado con un modelo real y el informe revisado (2026-10-09: `.sdd/especificaciones/2026-10-09-validacion-modelo-real/evidencia-2026-10-09.md`)
 - [ ] Gasto calculado comparado con el facturado por el proveedor (la lista de `core/precios.js` se contrastó el 2026-10-09 con la tarifa publicada, no con una factura)
-- [ ] Versión en package.json, plugin.json, marketplace.json y README coinciden (5.0.0), también `docs-site/assets/data.js` y `docs-site/index.html`
+- [ ] Versión en package.json, plugin.json, marketplace.json y README coinciden en la versión del paso que se ejecuta (`5.0.0-beta.1` para la beta; `5.0.0` solo para la estable), también `docs-site/assets/data.js` y `docs-site/index.html`
 - [ ] CHANGELOG.md actualizado
 - [ ] Branch mergeada a main
 

@@ -24,7 +24,7 @@ Estados de una especificación: `borrador`, `en_revision`, `aprobada`, `en_imple
 
 ## Cómo se aprueba
 
-- **La aprobación de una spec y de su plan es del dueño.** Ningún agente, comando ni contribuidor la marca por su cuenta. Hoy se registra con `fragua aprobar` en una terminal interactiva, firmado con la clave local del dueño.
+- **La aprobación de una spec y de su plan es del dueño.** Ningún agente, comando ni contribuidor la marca por su cuenta. Hoy se registra con `fragua aprobar` en una terminal interactiva, firmado con la clave local del dueño. Ninguna prueba automática abre un terminal real (el camino se prueba con entradas inyectadas) y la prueba manual en un terminal real sigue pendiente (tarea T9 de la spec `2026-11-06-aprobaciones-con-identidad`, que sigue en `borrador`); el registro prueba que alguien ejecutó la aprobación, no que la revisó.
 - Un ADR nace como `propuesta` y pasa a `aceptada` cuando el dueño lo decide.
 - Una PR se revisa con [REVIEW.md](REVIEW.md) (corrección, seguridad, cumplimiento de la spec). La fusión a `main` es del dueño.
 - Algunos cambios exigen versión MAYOR (romper `forge run` o `forge resume`, la interfaz pública, o subir el mínimo de Node). Está en AGENTS.md.

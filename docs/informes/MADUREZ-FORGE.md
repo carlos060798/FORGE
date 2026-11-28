@@ -1,5 +1,7 @@
 # Madurez de FORGE/Fragua 5.0.0
 
+> **Nota (2026-11-28): informe con fecha, no se reescribe.** Sus cifras y su veredicto son del 2026-11-06 y varias se han movido desde entonces (Docker real medido en Windows el 2026-11-10; no se ha revisado aquí el estado de los demás bloqueos). El estado vigente está en [docs/ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md), que manda si hay diferencias.
+
 Fecha: 2026-11-06. Evaluación de solo lectura. Fuentes: `docs/informes/EVALUACION-DEL-MARCO.md`, `COMPARATIVA-DE-MERCADO.md`, `AUDITORIA-RAMAS-Y-PLANES.md`, `CRITICA-HOSTIL.md` y `SDLC-NATIVO-FALTANTES.md` (estos dos ya existían al cerrar; `SEGURIDAD-CIBER.md` no existía y no se incorporó), más comprobaciones propias.
 
 ## 1. Verificación propia

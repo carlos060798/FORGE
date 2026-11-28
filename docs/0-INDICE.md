@@ -91,7 +91,6 @@ Si buscas algo que no está aquí, mira en [archivo/](archivo/): planes, informe
 - [PUBLICO-OBJETIVO.md](PUBLICO-OBJETIVO.md): a quién va dirigido y con qué pruebas.
 - [ADECUACION-DEL-CATALOGO.md](ADECUACION-DEL-CATALOGO.md): plan para el catálogo de agentes y skills.
 - [investigacion/](investigacion/): investigaciones de la industria que respaldan el catálogo (estándares de ingeniería, fábricas multiagente, skills y estándares).
-- [FABRICA.md](FABRICA.md): narrativa para no técnicos (pendiente de revisar sus nombres antiguos).
 
 ---
 

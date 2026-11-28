@@ -1,10 +1,12 @@
 # ADR-23: Cuarentena de pruebas inestables, con incidencia, fecha y caducidad
 
-> Estado: propuesta (implementada por instrucción del plan MVP, 2026-11-09; pendiente de aceptación formal del dueño)  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Estado: propuesta  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
 > Fecha: 2026-11-09
 > Spec relacionada: 2026-11-09-ci-verde-y-cuarentena
 > Autor: Claude (pendiente de aceptación por el dueño)
 > No cambia ADR-17 (ciclo por defecto y Node 20) ni ADR-20 (medición por mutación).
+
+**Nota de estado:** Implementada por instrucción del plan MVP, 2026-11-09; pendiente de aceptación formal del dueño.
 
 ## Contexto
 

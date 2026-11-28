@@ -241,7 +241,6 @@ Casos de uso típicos:
    docs/agents.md             Cuándo usar cada agente
    docs/configuration.md      Configuración de agentes y modelos
    docs/examples.md           Ejemplos completos de uso
-   docs/FABRICA.md            Recorrido idea→deploy para no-programadores
 
 ═══════════════════════════════════════════════════════════════════════
 
