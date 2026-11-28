@@ -38,6 +38,7 @@ import { adquirir, ErrorBloqueado } from './ciclo/candado.js';
 import { barrerCopiasDeSesiones, barrerMutacionesDeProcesosMuertos } from './ciclo/restos.js';
 import { DockerCli } from './sandbox/docker-cli.js';
 import { comprobarEntorno, construirSandbox } from './sandbox/crear-sandbox.js';
+import { exigirModo } from './modos/puerta.js';
 
 export const SALIDA = { OK: 0, FALLO: 1, REVISION: 3, SIN_AISLAMIENTO: 4 };
 const DECISIONES = ['continuar', 'aceptar', 'abortar'];
@@ -295,6 +296,7 @@ async function cmdStatus(cwd) {
 
 async function cmdResume(cwd, flags = {}, opciones = {}) {
   exigirProveedorConocido(cwd);
+  exigirModo(cwd);
   const deps = buildDeps(cwd);
   const { log, fsm, store, registry, runner } = deps;
   const { apiKey } = resolverClave(cwd);
@@ -411,6 +413,7 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
 
 async function cmdRun(cwd, flags, opciones = {}) {
   exigirProveedorConocido(cwd);
+  exigirModo(cwd);   // modos de riesgo: antes de crear estado o llamar a un modelo (sale con su código propio)
   const deps = buildDeps(cwd);
   const { store, log, registry, fsm, runner } = deps;
   const { apiKey, aviso } = resolverClave(cwd);

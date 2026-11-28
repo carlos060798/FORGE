@@ -43,7 +43,7 @@ import { claveLocal, directorioDeEstado, existeEstado, firmar, firmaValida } fro
 
 export const VERSION_REGISTRO = 1;
 export const ARCHIVO_REGISTRO = '.sdd/aprobaciones.jsonl';
-export const TIPOS = Object.freeze(['spec', 'delegacion']);
+export const TIPOS = Object.freeze(['spec', 'delegacion', 'modo']); // «modo»: bajada de modo de riesgo (core/modos/aprobacion.js)
 export const MIN_MOTIVO = 10;
 const ALFABETO_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O/1/I
 const LARGO_CODIGO = 6;
@@ -63,11 +63,12 @@ export class ErrorIdentidad extends Error {
 /**
  * @typedef {Object} Registro
  * @property {number} version
- * @property {'spec'|'delegacion'} tipo
+ * @property {'spec'|'delegacion'|'modo'} tipo
  * @property {string} id           identificador de lo aprobado (spec activa, o «<carpeta>/<archivo>.md»)
  * @property {string} artefacto    ruta relativa al proyecto del archivo aprobado
  * @property {string} sha256       SHA-256 del contenido del artefacto en el momento de aprobar
  * @property {Quien} quien
+ * @property {string} [motivo]    solo en las bajadas de modo (tipo «modo»)
  * @property {string} cuando       ISO 8601
  * @property {string|null} anterior HMAC de la línea previa (null en la primera)
  * @property {string} hmac
@@ -200,7 +201,7 @@ export function leerRegistro(cwd, env = process.env) {
 /**
  * Añade una aprobación al registro (solo adición). Quien llama ya comprobó TTY y código.
  * @param {string} cwd
- * @param {{ tipo: 'spec'|'delegacion', id: string, artefacto: string, sha256: string, quien: Quien }} d
+ * @param {{ tipo: 'spec'|'delegacion'|'modo', id: string, artefacto: string, sha256: string, quien: Quien, motivo?: string }} d
  * @param {{ env?: Entorno, ahora?: Date }} [o]
  * @returns {Registro}
  */
@@ -222,6 +223,7 @@ export function registrarAprobacion(cwd, d, o = {}) {
   const ultimo = previo.registros.at(-1);
   const sin = {
     version: VERSION_REGISTRO, tipo: d.tipo, id: d.id, artefacto: d.artefacto, sha256: d.sha256, quien: d.quien,
+    ...(typeof d.motivo === 'string' ? { motivo: d.motivo } : {}),
     cuando: (o.ahora ?? new Date()).toISOString(), anterior: ultimo?.hmac ?? null,
   };
   const registro = /** @type {Registro} */ ({ ...sin, hmac: firmar(clave, sin) });
@@ -276,10 +278,11 @@ export function verificarAprobacionDeSpec(cwd, estado, env = process.env) {
  * Las dependencias de entrada/salida se inyectan para poder probarlo sin un terminal; el CLI usa las reales.
  * @param {Object} o
  * @param {string} o.cwd
- * @param {'spec'|'delegacion'} o.tipo
+ * @param {'spec'|'delegacion'|'modo'} o.tipo
  * @param {string} o.id
  * @param {string} o.artefacto        ruta relativa al proyecto
  * @param {string} o.sha256
+ * @param {string} [o.motivo]        solo bajadas de modo
  * @param {{ isTTY?: boolean }} o.stdin
  * @param {{ isTTY?: boolean }} o.stdout
  * @param {(pregunta: string) => Promise<string>} o.leerLinea
@@ -294,8 +297,9 @@ export async function aprobarConIdentidad(o) {
   exigirTerminal(o.stdin, o.stdout);
   const quien = (o.identidad ?? identidadDelAprobador)(o.cwd);
   o.escribir(`\nVas a aprobar (${o.tipo}): ${o.id}\n  Archivo: ${o.artefacto}\n  SHA-256: ${o.sha256}\n  Como:    ${quien.nombre ?? '(sin user.name)'} <${quien.email ?? 'sin user.email'}> · usuario del SO: ${quien.usuarioSO}\n`);
+  if (typeof o.motivo === 'string') o.escribir(`  Motivo:  ${o.motivo}\n`);
   await confirmarConCodigo({ escribir: o.escribir, leerLinea: o.leerLinea, codigo: o.codigo });
-  return registrarAprobacion(o.cwd, { tipo: o.tipo, id: o.id, artefacto: o.artefacto, sha256: o.sha256, quien }, { env: o.env, ahora: o.ahora });
+  return registrarAprobacion(o.cwd, { tipo: o.tipo, id: o.id, artefacto: o.artefacto, sha256: o.sha256, quien, ...(typeof o.motivo === 'string' ? { motivo: o.motivo } : {}) }, { env: o.env, ahora: o.ahora });
 }
 
 // ── aprobado_por_delegacion ─────────────────────────────────────────────────────────────────

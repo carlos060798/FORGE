@@ -13,10 +13,12 @@ import { c, info, aviso, error, paso, escribirSeguro } from "./comun.js";
  */
 export async function cmdAprobar(subArgs) {
   const objetivo = subArgs[0];
+  if (objetivo === "modo") return aprobarModo(subArgs.slice(1));
   const desconocida = subArgs.slice(1).find((a) => a.startsWith("-"));
   if (desconocida) error(`Opción desconocida: ${desconocida}. «forge aprobar» no tiene opciones: exige un terminal real y un código que tecleas tú.`);
   if (objetivo !== "spec" && objetivo !== "delegacion") {
-    aviso("Uso: forge aprobar spec | forge aprobar delegacion <carpeta>/<archivo>.md");
+    aviso("Uso: forge aprobar spec | forge aprobar delegacion <carpeta>/<archivo>.md | forge aprobar modo <riesgo> --motivo \"...\"");
+    aviso("  modo: registra que TÚ apruebas BAJAR el modo de riesgo del proyecto (subir no necesita aprobación).");
     aviso("  spec: aprueba la spec activa para permitir avanzar a la fase de planificación.");
     aviso("  delegacion: registra que TÚ aprobaste un archivo marcado «aprobado_por_delegacion».");
     return;
@@ -87,4 +89,31 @@ export async function cmdAprobar(subArgs) {
   }
   info("✅ Spec aprobada y registrada en .sdd/aprobaciones.jsonl. Ahora puedes avanzar a la fase de planificación.");
   info("   Siguiente paso: /sdd.planificar en Claude Code");
+}
+
+/**
+ * forge aprobar modo <riesgo> --motivo "..." — bajada de modo de riesgo (spec 2026-11-27-modos-de-riesgo-y-persona, HU-005).
+ * Mismo mecanismo que `aprobar spec`: terminal real y código tecleado; sin TTY o sin motivo no registra nada.
+ * @param {string[]} args
+ */
+async function aprobarModo(args) {
+  const idm = await import("../../core/aprobaciones-identidad.js");
+  const { aprobarBajadaDeModo } = await import("../../core/modos/aprobacion.js");
+  const nuevo = args.find((a, i) => !a.startsWith("-") && args[i - 1] !== "--motivo");
+  const desconocida = args.find((a) => a.startsWith("-") && a !== "--motivo" && !a.startsWith("--motivo="));
+  if (desconocida) error(`Opción desconocida: ${desconocida}. «forge aprobar modo» solo admite --motivo.`);
+  if (!nuevo) error("Uso: forge aprobar modo <prototipo|personal|mvp|producto|plataforma> --motivo \"<por qué>\"");
+  try {
+    const r = await aprobarBajadaDeModo({
+      cwd: process.cwd(), nuevo, motivo: idm.motivoDeArgs(args),
+      stdin: process.stdin, stdout: process.stdout,
+      leerLinea: (p) => idm.leerLineaDeTerminal(process.stdin, process.stdout, p),
+      escribir: (t) => process.stdout.write(t),
+    });
+    info(`Bajada de modo aprobada (${r.id}) y registrada en .sdd/aprobaciones.jsonl (${r.quien.email ?? r.quien.usuarioSO}, ${r.cuando}).`);
+    info("   Cambia ahora modo.riesgo en .sdd/sdd.config.yaml; cada informe posterior dirá «modo rebajado».");
+  } catch (e) {
+    if (e instanceof idm.ErrorIdentidad) error(e.message);
+    throw e;
+  }
 }
