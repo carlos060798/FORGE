@@ -7,6 +7,8 @@
  *                                  [--iteraciones-extra <N>] [--presupuesto-extra <USD>]
  *
  * Códigos de salida: 0 completado · 1 fallo · 3 revisión humana pendiente · 4 aislamiento no disponible
+ *   · 5 sin runner para el lenguaje del proyecto (solo --motor clasico) · 6 falta la clave del proveedor de modelos
+ *   Para probar sin modelo real: --proveedor stub (o FRAGUA_LLM_PROVIDER=stub en tu entorno); nunca se elige por omisión.
  *   node core/engine-cli.js status [--cwd <path>]
  *   node core/engine-cli.js validate [--cwd <path>] [--spec <path>]
  */
@@ -25,10 +27,11 @@ import { EventLog } from './event-log.js';
 import { createAgentRegistry } from './agent-registry.js';
 import { Orchestrator } from './orchestrator.js';
 import { detectStack } from './stack-detector.js';
-import { runnerForStack } from './runners/index.js';
+import { runnerForStack, ErrorRunnerNoDisponible } from './runners/index.js';
 import { parseSpecMd, validateSpec, checkCoverage } from './spec.js';
 import { sessionBudget } from './session-budget.js';
-import { ErrorProveedorDesconocido, crearProvider } from './llm-providers/index.js';
+import { ErrorProveedorDesconocido, ErrorClaveAusente, ErrorStubNoPedido, crearProvider } from './llm-providers/index.js';
+import { leerVariable, fijarVariable } from './entorno.js';
 import { lineaRevision } from './precios.js';
 import { circuitBreaker } from './execution-context.js';
 import { cargarTareas, specActiva } from './tareas.js';
@@ -39,7 +42,7 @@ import { barrerCopiasDeSesiones, barrerMutacionesDeProcesosMuertos } from './cic
 import { DockerCli } from './sandbox/docker-cli.js';
 import { comprobarEntorno, construirSandbox } from './sandbox/crear-sandbox.js';
 
-export const SALIDA = { OK: 0, FALLO: 1, REVISION: 3, SIN_AISLAMIENTO: 4 };
+export const SALIDA = { OK: 0, FALLO: 1, REVISION: 3, SIN_AISLAMIENTO: 4, RUNNER_NO_DISPONIBLE: 5, CLAVE_AUSENTE: 6 };
 const DECISIONES = ['continuar', 'aceptar', 'abortar'];
 
 // ── Colores de terminal ───────────────────────────────────────────────────────
@@ -108,15 +111,53 @@ export function resolverClave(cwd) {
   return { apiKey, aviso: sinClave ? `${variable} no está definida — el engine correrá en modo stub.` : null };
 }
 
+const BANNER_STUB = '*** SIN MODELO REAL / NO REAL MODEL: respuestas de relleno del proveedor de pruebas (stub); el resultado NO es evidencia. ***';
+
 /**
- * Un nombre de proveedor que no se reconoce detiene `run` y `resume` antes de nada, con un mensaje claro. Sin esto el error
- * saldría del interior del ciclo verificado como un volcado de pila y, sin Docker, después del aviso de Docker. Se decide
- * por la clase del error, no por su texto. Cualquier otro fallo de configuración conserva el desenlace de siempre.
+ * Antes de cualquier efecto (Docker, estado, llamadas): el proveedor elegido debe poder usarse. Sin clave es un error (antes se
+ * avisaba y se seguía con texto de relleno). El proveedor de pruebas solo vale si lo pide el usuario (`--proveedor stub` o su
+ * entorno), nunca solo el archivo del proyecto. Se decide por la clase del error, no por su texto.
  * @param {string} cwd
+ * @returns {{ stub: boolean }}
+ * @throws {ErrorClaveAusente|ErrorStubNoPedido|ErrorProveedorDesconocido}
  */
-function exigirProveedorConocido(cwd) {
-  try { crearProvider({ cwd }); } catch (e) {
-    if (e instanceof ErrorProveedorDesconocido) err(e.message);
+export function exigirProveedorUsable(cwd) {
+  let proveedor;
+  try { proveedor = crearProvider({ cwd }); } catch (e) {
+    if (e instanceof ErrorProveedorDesconocido) throw e;
+    // Configuración ilegible: se conserva el comportamiento anterior (Anthropic) y los agentes darán el error claro
+    if (!process.env['ANTHROPIC_API_KEY']) throw new ErrorClaveAusente('anthropic', 'ANTHROPIC_API_KEY');
+    return { stub: false };
+  }
+  if (proveedor.nombre === 'stub') {
+    if (!leerVariable('LLM_PROVIDER')) throw new ErrorStubNoPedido();
+    return { stub: true };
+  }
+  const variable = VARIABLE_DE_CLAVE[proveedor.nombre];
+  if (variable !== undefined && !(/** @type {any} */ (proveedor).apiKey)) throw new ErrorClaveAusente(proveedor.nombre, variable);
+  return { stub: false };
+}
+
+/**
+ * Puerta de `run` y `resume`: nombre desconocido, sin clave o stub no pedido detienen la orden antes de nada. Con stub,
+ * el banner sale ahora y de nuevo al terminar, salga como salga.
+ * @param {string} cwd @param {Record<string, string>} flags
+ */
+function exigirProveedor(cwd, flags) {
+  if (flags['proveedor'] !== undefined && flags['proveedor'] !== 'true') fijarVariable('LLM_PROVIDER', flags['proveedor']);
+  try {
+    const { stub } = exigirProveedorUsable(cwd);
+    if (stub) {
+      console.error(`${c.amarillo('⚠')} ${BANNER_STUB}`);
+      process.on('exit', () => console.error(`${c.amarillo('⚠')} ${BANNER_STUB}`));
+    }
+  } catch (e) {
+    if (e instanceof ErrorClaveAusente) {
+      console.error(`${c.rojo('✗')} ${e.message}`);
+      process.exit(SALIDA.CLAVE_AUSENTE);
+    }
+    if (e instanceof ErrorProveedorDesconocido || e instanceof ErrorStubNoPedido) err(e.message);
+    throw e;
   }
 }
 
@@ -128,8 +169,23 @@ function buildDeps(cwd) {
   const registry  = createAgentRegistry(forgeRoot);
   const fsm       = new PipelineStateMachine(store, log);
   const stack     = detectStack(cwd);
-  const runner    = runnerForStack(stack, cwd);
-  return { store, log, registry, fsm, stack, runner, sddDir };
+  return { store, log, registry, fsm, stack, sddDir };
+}
+
+/**
+ * El runner del motor clásico, que ejecuta las pruebas en el equipo. Se crea solo cuando de verdad se va a usar (no en `status`
+ * ni en el ciclo verificado). Sin runner para el lenguaje detectado se detiene con su propio código de salida: antes se usaba en
+ * silencio el de Node y se ejecutaba `npm test`. Se decide por la clase del error, no por su texto.
+ * @param {{ stack: any }} deps @param {string} cwd
+ */
+function runnerClasico(deps, cwd) {
+  try { return runnerForStack(deps.stack, cwd); } catch (e) {
+    if (e instanceof ErrorRunnerNoDisponible) {
+      console.error(`${c.rojo('✗')} ${e.message}`);
+      process.exit(SALIDA.RUNNER_NO_DISPONIBLE);
+    }
+    throw e;
+  }
 }
 
 /**
@@ -294,9 +350,9 @@ async function cmdStatus(cwd) {
 }
 
 async function cmdResume(cwd, flags = {}, opciones = {}) {
-  exigirProveedorConocido(cwd);
+  exigirProveedor(cwd, flags);
   const deps = buildDeps(cwd);
-  const { log, fsm, store, registry, runner } = deps;
+  const { log, fsm, store, registry } = deps;
   const { apiKey } = resolverClave(cwd);
 
   if (!log.exists()) {
@@ -373,6 +429,7 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
   console.log(`\n🔄 Relanzando ${tareasParaCorrer.length} tarea(s) fallidas/interrumpidas...`);
 
   const motor = await prepararCiclo(cwd, flags, deps, apiKey, false, tareasParaCorrer.map((t) => t.id), opciones);
+  const runner = motor ? undefined : runnerClasico(deps, cwd);
   if (!motor && flags['force'] !== 'true') {
     // Mismo riesgo que en `run`: otra tarea del ciclo pausada tiene codigo de un modelo en el proyecto
     const sinTerminar = tareasSinTerminarEnElProyecto(cwd);
@@ -410,9 +467,9 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
 }
 
 async function cmdRun(cwd, flags, opciones = {}) {
-  exigirProveedorConocido(cwd);
+  exigirProveedor(cwd, flags);
   const deps = buildDeps(cwd);
-  const { store, log, registry, fsm, runner } = deps;
+  const { store, log, registry, fsm } = deps;
   const { apiKey, aviso } = resolverClave(cwd);
 
   if (aviso) warn(aviso);
@@ -440,6 +497,7 @@ async function cmdRun(cwd, flags, opciones = {}) {
   }
 
   const motor = await prepararCiclo(cwd, flags, deps, apiKey, true, [], opciones);
+  const runner = motor ? undefined : runnerClasico(deps, cwd);
   if (!motor && flags['force'] !== 'true') {
     // Una sesión del ciclo sin terminar deja código de un modelo en el proyecto: el modo clásico
     // lo ejecutaría en tu equipo, sin aislamiento

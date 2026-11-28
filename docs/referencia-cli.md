@@ -39,8 +39,10 @@ No hay una tabla única: cada subcomando fija los suyos. Los de `run`, `resume` 
 | 2 | uso incorrecto o no ejecutado, solo en `integraciones`, `mantenimiento` y `probar-modelo` (ver cada uno) |
 | 3 | revisión humana pendiente (`run`, `resume`) |
 | 4 | aislamiento no disponible (Docker ausente, parado o sin el mecanismo `sandbox.runtime` pedido) (`run`, `resume`, `verificar`) |
+| 5 | sin runner para el lenguaje del proyecto, solo con `--motor clasico` (Java, Ruby, PHP, C#, Dart o sin manifiesto): no se ejecutó nada (`run`, `resume`) |
+| 6 | falta la clave del proveedor de modelos elegido; no se llamó a ningún modelo (`run`, `resume`). Para probar sin modelo real: `--proveedor stub` o `FRAGUA_LLM_PROVIDER=stub` en tu entorno |
 
-El código 5 **no** es un código de salida de Fragua. Es el que devuelve `pytest` cuando no encuentra ninguna prueba; el ciclo verificado lo interpreta como «sin pruebas» (`core/ciclo/router.js`, `core/verificar/index.js`) y no se propaga como código del proceso.
+Desde la spec `runner-falla-cerrado`, el 5 de `run` y `resume` es «sin runner». No se confunde con el código 5 que devuelve `pytest` cuando no encuentra ninguna prueba: el ciclo verificado lo interpreta como «sin pruebas» (`core/ciclo/router.js`, `core/verificar/index.js`) y no se propaga como código del proceso.
 
 Salvo lo indicado, un subcomando que termina sin error sale con 0, incluso si lo que diagnostica es un problema (`doctor`, `config validate`).
 

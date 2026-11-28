@@ -31,7 +31,8 @@ describe("forge run — CLI delega a engine-cli.js", () => {
     const dir = mkdtempSync(join(tmpdir(), "forge-run-notasks-"));
     mkdirSync(join(dir, ".sdd"), { recursive: true });
 
-    const r = spawnSync(process.execPath, [CLI, "run"], { cwd: dir, encoding: "utf8" });
+    // Sin clave de modelo `run` ya no sigue con relleno (spec stub-explicito): el proveedor de pruebas se pide a propósito
+    const r = spawnSync(process.execPath, [CLI, "run"], { cwd: dir, encoding: "utf8", env: { ...process.env, ANTHROPIC_API_KEY: "", CLAUDE_API_KEY: "", FORGE_LLM_PROVIDER: "stub" } });
 
     // Puede salir con código 1 (error de negocio), pero no con excepción no capturada
     assert.ok(r.status === 0 || r.status === 1, `exit code inesperado: ${r.status}`);

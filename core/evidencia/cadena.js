@@ -483,6 +483,9 @@ export function construirInforme(cwd, id, resultado, opciones = {}) {
 
   const modelos = sanearModelos(opciones.modelos);
   if (modelos.length === 0) omitidos.modelos = 'sin modelo: forge verificar no llama a ningún modelo';
+  // Con el proveedor de pruebas no hubo modelo real: la marca es obligatoria y va dentro del sello (spec stub-explicito)
+  const sinModeloReal = modelos.some((m) => ['stub', 'test'].includes(String(m.proveedor ?? '').toLowerCase()));
+  if (sinModeloReal) omitidos.garantia = 'no apta como evidencia: se hizo con el proveedor de pruebas (stub), sin modelo real';
   omitidos.aprobador = 'el proyecto no registra quién aprueba la spec';
 
   const { clave, dir, motivo: motivoClave } = claveParaFirmar(raiz, env);
@@ -498,6 +501,7 @@ export function construirInforme(cwd, id, resultado, opciones = {}) {
     pruebas: nota('pruebas', hashDePruebas(raiz)),
     imagen: nota('imagen', identidadDeImagen(typeof resultado.imagen === 'string' ? resultado.imagen : null, opciones.dockerBin ?? 'docker')),
     modelos,
+    ...(sinModeloReal ? { sin_modelo_real: true } : {}),
     ...resumenDePuertas(resultado.puertas),
     aprobador: null,
     omitidos,

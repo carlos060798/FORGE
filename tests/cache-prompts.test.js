@@ -148,10 +148,9 @@ describe("CA-001-01 — la parte fija de la llamada se marca como reutilizable",
     assert.equal(peticiones[0].opciones.signal, señal);
   });
 
-  test("sin inyectar cliente, el comportamiento por defecto no cambia: sin clave responde el aviso de siempre", async () => {
+  test("sin inyectar cliente ni clave, falla cerrado en vez de devolver texto de relleno (spec stub-explicito)", async () => {
     await sinEntorno(async () => {
-      const r = await new AnthropicProvider({}).complete({ model: "sonnet", systemPrompt: "s", userPrompt: "hola" });
-      assert.deepEqual(r, { output: "[stub-anthropic] sin SDK o API key. Prompt: hola" });
+      await assert.rejects(new AnthropicProvider({}).complete({ model: "sonnet", systemPrompt: "s", userPrompt: "hola" }), /Falta la clave/);
     });
   });
 });

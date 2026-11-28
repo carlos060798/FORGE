@@ -200,7 +200,7 @@ sequenceDiagram
     E-->>U: código de salida 0, 1, 3 o 4
 ```
 
-Códigos de salida de `forge run` y `forge resume` ([core/engine-cli.js:41](../core/engine-cli.js)): `0` completado, `1` fallo, `3` revisión humana pendiente, `4` aislamiento no disponible. Con el código `3`, `forge resume --decision continuar|aceptar|abortar` aplica la decisión; sin decisión, no se gasta nada.
+Códigos de salida de `forge run` y `forge resume` ([core/engine-cli.js:41](../core/engine-cli.js)): `0` completado, `1` fallo, `3` revisión humana pendiente, `4` aislamiento no disponible, `5` sin runner para el lenguaje (modo clásico), `6` falta la clave del proveedor de modelos. Con el código `3`, `forge resume --decision continuar|aceptar|abortar` aplica la decisión; sin decisión, no se gasta nada.
 
 ---
 

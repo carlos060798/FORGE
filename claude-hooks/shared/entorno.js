@@ -53,6 +53,16 @@ export function leerVariableRestrictiva(sufijo, env = process.env, restrictivo =
   }
 }
 
+/**
+ * Fija una variable en el entorno del proceso con una opción explícita del usuario (p. ej. `--proveedor`): quita las dos formas
+ * y deja solo FRAGUA_<sufijo>, para que la opción mande sobre lo que hubiera y nunca haya conflicto.
+ * @param {string} sufijo @param {string} valor @param {Record<string, string|undefined>} [env]
+ */
+export function fijarVariable(sufijo, valor, env = process.env) {
+  for (const p of PREFIJOS) delete env[`${p}${sufijo}`];
+  env[`${PREFIJO_NUEVO}${sufijo}`] = valor;
+}
+
 /** Copia de `env` sin las dos formas de una variable (para procesos hijos). */
 export function sinVariable(sufijo, env = process.env) {
   const copia = { ...env };
