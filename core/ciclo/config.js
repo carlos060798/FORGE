@@ -14,10 +14,11 @@ import { join } from 'node:path';
 import { validarRuntime } from '../sandbox/politica.js';
 import { leerVariable } from '../entorno.js';
 import { tablaPorToken } from '../precios.js';
+import { TOPE_POR_DEFECTO_USD } from '../libro-costos.js';
 import { esNivel, NOMBRES_DE_NIVEL } from '../llm-providers/niveles.js';
 
 /** Tope de gasto por defecto (USD) y techo de lo que un archivo del proyecto puede declarar. */
-export const TOPE_POR_DEFECTO_USD = 2.0;
+export { TOPE_POR_DEFECTO_USD };
 const topesAvisados = new Set();
 /** @param {number} pedido */
 function avisarTopeIgnorado(pedido) {

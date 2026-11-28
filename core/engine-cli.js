@@ -28,6 +28,7 @@ import { detectStack } from './stack-detector.js';
 import { runnerForStack } from './runners/index.js';
 import { parseSpecMd, validateSpec, checkCoverage } from './spec.js';
 import { sessionBudget } from './session-budget.js';
+import { abrirLibroClasico } from './libro-clasico.js';
 import { ErrorProveedorDesconocido, crearProvider } from './llm-providers/index.js';
 import { lineaRevision } from './precios.js';
 import { circuitBreaker } from './execution-context.js';
@@ -380,7 +381,9 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
       err(`Hay tareas del ciclo verificado sin terminar (${sinTerminar.join(', ')}). El modo clásico ejecutaría en tu equipo, sin aislamiento, código que escribió un modelo. Usa --motor ciclo, o --force si lo asumes.`);
     }
   }
-  const orch  = new Orchestrator(registry, fsm, log, store, { cwd, parallelThreshold: 3, stopOnFailure: false, runner, ciclo: motor?.ciclo, decision });
+  // Motor clásico: el mismo libro de costos del ciclo, con su gasto guardado (parada dura en el tope)
+  const libro = motor ? undefined : abrirLibroClasico(cwd, { nueva: false, presupuestoExtra: decision?.presupuestoExtra });
+  const orch  = new Orchestrator(registry, fsm, log, store, { cwd, parallelThreshold: 3, stopOnFailure: false, runner, ciclo: motor?.ciclo, libro, decision });
   let result;
   try {
     result = await orch.run(tareasParaCorrer, apiKey);
@@ -458,6 +461,8 @@ async function cmdRun(cwd, flags, opciones = {}) {
     stopOnFailure: flags['stop-on-failure'] !== 'false',
     runner,
     ciclo: motor?.ciclo,
+    // Motor clásico: libro de costos común con parada dura en el tope
+    libro: motor ? undefined : abrirLibroClasico(cwd, { nueva: true }),
   });
 
   info(`Ejecutando ${tasks.length} tareas en ${cwd}`);
