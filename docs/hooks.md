@@ -57,12 +57,20 @@ Resumen de [pre-tool-guard.js](../claude-hooks/pre-tool-guard.js) y de las regla
 - **Nivel de ejecución:** si `.sdd/execution-level.json` dice `sandbox` (lo escribe el circuit breaker tras fallos consecutivos), se bloquea toda ejecución de `Bash` / `PowerShell` y las escrituras fuera del proyecto.
 - **Solo avisa, sin bloquear:** `git push`, `merge`, `rebase`, `reset`, `DROP TABLE`, `DELETE FROM`, `TRUNCATE`, `npm publish`, `terraform apply` / `destroy`, `kubectl delete`, `helm uninstall`. La versión anterior de este documento listaba `DROP TABLE` como bloqueado; no lo es.
 
+- **`Grep`:** un `path` o un `glob` que apunta a un archivo de secretos (`.env` y variantes, salvo los de ejemplo). Límite: un `Grep` sobre una carpeta, sin un `glob` que nombre el `.env`, no se distingue de uno legítimo y no se bloquea.
+- **Cambio de carpeta (`cd`, `pushd`, `Set-Location`) en la misma orden:** las rutas relativas que siguen se miden desde la carpeta nueva; si el destino del `cd` no se puede resolver (variable, sustitución, comodín, `-`, sin argumento), una escritura, borrado o movimiento con ruta relativa a continuación se **bloquea por defecto**.
+- **Carpeta del proyecto:** el guardián mide las rutas críticas contra `$CLAUDE_PROJECT_DIR` (la carpeta del proyecto que da Claude Code) y no contra la carpeta desde la que se lanzó la herramienta; si el anfitrión no la define, usa el directorio de trabajo.
+
 Dos advertencias de alcance:
 
 - Las guardas por agente dependen de la variable `CLAUDE_AGENT_NAME`. Si no está definida, el hook lo avisa por la salida de error y esas guardas **quedan desactivadas**.
 - Que el análisis por argumentos sea más difícil de esquivar que una expresión regular no lo convierte en infalible. Los límites de lo que se garantiza están en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
 
 ## Qué registra cada `settings.json`
+
+**Registro del guardián (C-07).** Un hook que falla con un código distinto de 2 no bloquea: con `node ruta-relativa`, un directorio de trabajo distinto, un archivo movido o un `node` ausente (exit 1 o 127) dejaban pasar la herramienta. Desde la spec `guardian-cierre-c07` el guardián se registra como `node "$CLAUDE_PROJECT_DIR/<ruta>/pre-tool-guard.js" || { …; exit 2; }`: ruta anclada al proyecto y cualquier fallo de arranque equivale a bloquear (2). Lo interpreta el intérprete de comandos de Claude Code (bash; en Windows, Git Bash) y depende de que el anfitrión defina `CLAUDE_PROJECT_DIR`: **no está probado en cada anfitrión**. Un proyecto instalado antes conserva el registro relativo hasta que se cambie a mano (`fragua init` no sobrescribe un `settings.json` existente); `fragua doctor` lo señala y, con la forma nueva, **ejecuta** el comando desde otra carpeta y comprueba que deja pasar un evento benigno (0) y bloquea uno peligroso (2). Los demás hooks (memoria, convenciones, índice) conservan su registro y su fallo sigue siendo no bloqueante.
+
+**Fuera de Claude Code el guardián es consultivo.** En Codex, Gemini CLI y Windsurf falla abierto ante un error del hook (comportamiento de la herramienta, no verificado en ejecución); solo Cursor declara fallar cerrado; **Kiro no tiene guardián** (su documentación no da los nombres de herramienta ni las claves de entrada). Ver [ANFITRIONES.md](ANFITRIONES.md) y [limitations.md](limitations.md).
 
 Hay dos `settings.json` y **no registran lo mismo**:
 

@@ -10,16 +10,16 @@
 | Campo | Contenido |
 |---|---|
 | `fragua` | versión de Fragua que escribió el informe |
-| `spec` | `{ id, sha256, aprobada, fecha }` de la spec activa que declara `.sdd/estado.json`; `null` con motivo si no hay |
+| `spec` | `{ id, sha256, aprobacion, fecha }` de la spec activa que declara `.sdd/estado.json`; `null` con motivo si no hay. `aprobacion` es `verificada` (hay un registro firmado y vigente en `.sdd/aprobaciones.jsonl` con el hash actual de la spec; entonces consta `aprobacion_nota`: «firma local, no verificable por terceros»), `declarada` (solo el booleano de `estado.json`, que cualquiera con acceso al archivo puede escribir) o `sin_dato` |
 | `commit` | `HEAD`, leído sin ejecutar nada del repositorio (solo `git rev-parse` con la receta neutralizada de `core/verificar/cambios.js`) |
 | `pruebas` | hash de las rutas y contenidos de los archivos de pruebas |
 | `imagen` | `{ etiqueta, id, repoDigests }`: el `Id` local de la imagen; `repoDigests` queda vacío en una imagen construida aquí (no se inventa un digest) |
 | `modelos` | pares `{ rol, agente, proveedor, modelo, modeloServido, llamadas }`; `[]` con motivo en `forge verificar`, que no llama a ningún modelo. Es el modelo **pedido**, no una prueba de cuál respondió |
-| `aprobador` | siempre `null`: el proyecto no registra quién aprueba |
+| `aprobador` | `{ email, nombre, usuarioSO, cuando }` de quien firmó la aprobación **cuando `spec.aprobacion` es `verificada`**; `null` con motivo en `omitidos` en los demás casos |
 | `omitidos` | el motivo de cada campo `null` o vacío |
 | `anterior`, `sha256`, `firma`, `firmado` | la cadena (abajo) |
 
-El resultado conserva `formato: 1`. El esquema (`docs/contrato/resultado-verificar.schema.json`, versión 1.2) declara `evidencia` como campo opcional; solo aparece en el archivo registrado, no en `--json`. Si el proyecto declara puertas (`docs/puertas-de-calidad.md`), `evidencia.puertas` resume una entrada por puerta (nombre, comando, categoría y código de salida) y el detalle va en `puertas` del informe; todo ello entra en el `sha256`, así que retocar una puerta rompe la cadena.
+El resultado conserva `formato: 1`. El esquema (`docs/contrato/resultado-verificar.schema.json`, versión 1.3) declara `evidencia` como campo opcional; solo aparece en el archivo registrado, no en `--json`. Si el proyecto declara puertas (`docs/puertas-de-calidad.md`), `evidencia.puertas` resume una entrada por puerta (nombre, comando, categoría y código de salida) y el detalle va en `puertas` del informe; todo ello entra en el `sha256`, así que retocar una puerta rompe la cadena.
 
 ## Cómo se encadena y se firma
 

@@ -59,6 +59,8 @@ El proyecto está en **pre-beta** y lo mantiene **una persona**. No hay plazo ga
 
 ## Límites conocidos
 
+- **El guardián es consultivo fuera de Claude Code.** En Codex, Gemini CLI y Windsurf falla abierto ante un error del hook (comportamiento de la herramienta, sin verificar en ejecución); solo Cursor declara fallar cerrado y **Kiro no tiene guardián**. En Claude Code se registra anclado a `$CLAUDE_PROJECT_DIR` y con fallo de arranque igual a bloqueo (exit 2), de modo que un archivo movido, un directorio de trabajo distinto o un `node` ausente bloquean en vez de dejar pasar; depende de que el anfitrión defina esa variable y no está probado en cada anfitrión. Un proyecto instalado antes conserva el registro relativo hasta cambiarlo a mano (`fragua doctor` lo señala). Detalle en [docs/hooks.md](docs/hooks.md).
+- **`Grep` sobre una carpeta** sin un `glob` que nombre el `.env` puede leer secretos: el guardián solo bloquea un `path` o un `glob` que apunte a ellos.
 - **Misma identidad de sistema operativo:** el agente y el humano comparten usuario. Sin llavero del sistema (DPAPI/Keychain) ni aprobación fuera de banda, la firma HMAC acredita integridad, no autoría humana. La aprobación humana exige terminal interactiva (`forge aprobar`).
 - **`FORGE_EDITAR_GUARDIAN=1`** desactiva la protección del guardián sobre sus propios archivos; solo debe fijarla el dueño al lanzar Claude Code.
 - **Identidad del agente:** viene de `CLAUDE_AGENT_NAME`; sin ella no actúan los guardias de agentes de solo lectura.

@@ -176,8 +176,15 @@ export class PipelineStateMachine {
     return { ok: true, from, to };
   }
 
-  /** @param {PipelineStep} step */
+  /**
+   * Solo reinicia (`idea`): es el único uso (forge reset). Situar el pipeline en `plan` o más allá desde aquí saltaría la
+   * aprobación firmada de la spec (spec aprobacion-verificable-en-todos-los-caminos, CA-001-03): para avanzar existe `advance`.
+   * @param {PipelineStep} step
+   */
   forceStep(step) {
+    if (step !== 'idea') {
+      throw new Error(`forceStep solo admite "idea" (reinicio); para avanzar a "${step}" usa advance() con la verificación de la spec (forge step).`);
+    }
     const estado = this.store.read();
     this.store.write({ ...estado, pipeline_step: step, ultima_actualizacion: new Date().toISOString() });
     this.log.append('pipeline_step_changed', { step, forced: true }, { pipelineStep: step });

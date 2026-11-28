@@ -14,7 +14,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node claude-hooks/pre-tool-guard.js"
+            "command": "node \"$CLAUDE_PROJECT_DIR/claude-hooks/pre-tool-guard.js\" || { [ $? -eq 2 ] || echo \"FORGE bloqueó la acción: el guardián no se pudo ejecutar (¿falta claude-hooks/pre-tool-guard.js o node?). Ejecuta: fragua doctor\" >&2; exit 2; }"
           }
         ]
       }

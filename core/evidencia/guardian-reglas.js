@@ -126,6 +126,22 @@ export function esSecreto(ruta) {
 }
 
 /**
+ * ¿Un glob de búsqueda (el de Grep) apunta a archivos de secretos (.env, salvo los de ejemplo)? Se miran los trozos del glob
+ * (separados por / \ { } , o espacio): uno que empieza por .env, o un comodín de punto (.*, .e*) que lo abarca. No sustituye
+ * a la lectura del directorio: un Grep sin glob sobre una carpeta sigue leyendo lo que haya dentro (límite declarado).
+ * @param {unknown} glob
+ */
+export function globTocaSecretos(glob) {
+  if (typeof glob !== 'string') return false;
+  return glob.toLowerCase().split(/[\\/{},\s]+/).some((p) => {
+    const t = p.replace(/^\*+/, '').length === 0 ? '' : p;
+    if (t === '') return false;
+    if (/^\.env\.(example|template|sample)$/.test(t)) return false;
+    return t.startsWith('.env') || /^\.(e|en)?\*/.test(t);
+  });
+}
+
+/**
  * Archivos donde otras herramientas de código registran el guardián (`fragua init --con-hooks`; las rutas de
  * `PLANTILLAS_HOOKS` en core/instalacion/hooks-anfitrion.js, y una prueba comprueba que no falte ninguna). Reescribirlos
  * apaga el guardián igual que reescribir `.claude/settings.json` (informe de agnosticismo del 2026-11-24, ALTO-1).
@@ -201,7 +217,36 @@ const LECTORES = new Set(['cat', 'type', 'less', 'more', 'head', 'tail', 'bat', 
 const ESCRITORES_TODOS = new Set(['tee', 'mv', 'move', 'move-item', 'mi', 'ren', 'rename-item', 'rni', 'rm', 'del', 'erase', 'ri', 'remove-item', 'rmdir', 'rd', 'touch', 'truncate', 'ln', 'install', 'shred', 'unlink',
   'set-content', 'sc', 'add-content', 'ac', 'out-file', 'clear-content', 'clc', 'new-item', 'ni', 'chmod', 'chown', 'mkdir', 'md', 'chattr', 'set-itemproperty']);
 const ESCRITORES_ULTIMO = new Set(['cp', 'copy', 'copy-item', 'cpi', 'curl', 'wget']);
-const MARCAS_ESCRITURA = /writeFile|appendFile|createWriteStream|copyFile|rename|unlink|rmSync|\bopen\s*\(|\.write\(|Set-Content|Add-Content|Out-File|\bcopy\b|>>?|\bsed\b|\btee\b|\bmv\b|\bcp\b|\brm\b/i;
+const MARCAS_ESCRITURA = /writeFile|appendFile|createWriteStream|copyFile|rename|unlink|rmSync|\bopen\s*\(|\.write\(|Set-Content|Add-Content|Out-File|\bcopy\b|>>?|\bsed\b|\btee\b|\bmv\b|\bcp\b|\brm\b|\bremove\b|rmtree|rmdir|\.delete\b|FileUtils|shutil|symlink|truncate|chmod/i;
+
+/**
+ * .sdd/estado.json decide en qué etapa está el proyecto y si la spec consta como aprobada: un agente no escribe a mano
+ * spec_aprobado ni pipeline_step (hallazgos C-01/C-03/C-05, spec aprobacion-verificable-en-todos-los-caminos, CA-004-01).
+ * Protección por CONTENIDO, no del archivo entero: los comandos /sdd.* escriben otros campos de ese archivo. Es una red de
+ * seguridad: una edición que no nombre el campo (un Edit con old_string «false,») no se ve; la defensa real es que fragua run
+ * y la evidencia comprueban el registro firmado y no se fían del booleano.
+ */
+const CAMPOS_DE_APROBACION = /spec_aprobado|pipeline_step/i;
+const MOTIVO_ESTADO = 'escribir spec_aprobado o pipeline_step en .sdd/estado.json: la aprobación de la spec la da el dueño con "fragua aprobar spec" y la etapa avanza con "fragua step"';
+const esEstadoDelProyecto = (/** @type {string} */ rel) => posix(rel).replace(/^(\.\/)+/, '').toLowerCase() === '.sdd/estado.json';
+
+/**
+ * Para Write/Edit/MultiEdit: ¿el texto que se propone toca los campos de aprobación de .sdd/estado.json?
+ * @param {string} rutaRelativa  relativa al proyecto @param {string} texto  contenido, old_string y new_string juntos
+ * @returns {string|null}
+ */
+export function motivoEscrituraDeEstado(rutaRelativa, texto) {
+  return esEstadoDelProyecto(rutaRelativa) && CAMPOS_DE_APROBACION.test(String(texto ?? '')) ? MOTIVO_ESTADO : null;
+}
+
+/** Verbos que cambian de carpeta: lo que sigue en la misma orden se resuelve contra la carpeta nueva (spec guardian-cierre-c07, CA-003-01). */
+const VERBOS_CD = new Set(['cd', 'chdir', 'pushd', 'popd', 'set-location', 'sl']);
+
+/** @param {string} t ruta absoluta (de unidad, UNC, raíz o ~): no depende de la carpeta actual */
+const esAbsoluta = (t) => /^([A-Za-z]:)?[\\/]/.test(t) || t.startsWith('~');
+
+/** Un destino que no se escribe en ningún archivo (/dev/null, &1…) */
+const esDestinoNulo = (/** @type {string} */ r) => r === '' || r.startsWith('&') || r === '/dev/null' || r.toLowerCase() === 'nul' || r === '$null';
 
 /** @param {string} v */
 const normalizarVerbo = (v) => posix(v).split('/').pop()?.toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, '') ?? '';
@@ -231,10 +276,27 @@ function objetivoPeligroso(/** @type {string} */ t) {
 
 const RECURSE_PS = /^-r(e(c(u(r(se?)?)?)?)?)?$/i;
 
+const MOTIVO_CD_INCIERTO = 'una escritura con ruta relativa después de un cambio de carpeta que no se puede resolver (se bloquea por defecto)';
+
+/**
+ * Carpeta a la que lleva un cd/pushd/Set-Location, respecto a la carpeta de antes: null si no se puede saber
+ * (variable, sustitución, comodín, ~, -, sin argumento, popd).
+ * @param {string} verbo @param {string[]} args @param {string|null} base  carpeta vigente: '' = la actual, null = desconocida
+ * @returns {string|null}
+ */
+function carpetaTrasCd(verbo, args, base) {
+  const { objetivos } = banderas(args);
+  const t = objetivos[0];
+  if (verbo === 'popd' || t === undefined || /[$`*?[\]{}%]|^~|^-$/.test(t)) return null;
+  if (esAbsoluta(t)) return t;
+  if (base === null) return null;
+  return base === '' ? t : base + '/' + t;
+}
+
 /**
  * @param {string[]} argv  ya sin envoltorios
  * @param {Segmento} seg
- * @param {{ aRelativa: (t: string) => string, protegidaConfig?: (r: string) => boolean }} ctx
+ * @param {{ aRelativa: (t: string) => string, protegidaConfig?: (r: string) => boolean, incierto?: boolean, estado?: { tocado: boolean } }} ctx  incierto: un cd anterior no se pudo resolver; estado: se escribe en .sdd/estado.json
  * @returns {string|null}
  */
 function evaluarVerbo(argv, seg, ctx) {
@@ -271,6 +333,7 @@ function evaluarVerbo(argv, seg, ctx) {
 
   // ── Escritura sobre archivos protegidos ──
   for (const r of seg.redirs) {
+    if (ctx.incierto && !esDestinoNulo(r) && !esAbsoluta(r)) return MOTIVO_CD_INCIERTO;
     const p = motivoDestinoProtegido(r, ctx.aRelativa, ctx.protegidaConfig);
     if (p) return `redirección hacia ${p}`;
   }
@@ -281,8 +344,14 @@ function evaluarVerbo(argv, seg, ctx) {
   else if (ESCRITORES_ULTIMO.has(verbo)) destinos = objetivos.length > 0 ? [objetivos[objetivos.length - 1]] : [];
   if (verbo === 'dd') destinos = args.filter((a) => a.startsWith('of=')).map((a) => a.slice(3));
   for (const d of destinos) {
+    if (ctx.incierto && !esDestinoNulo(d) && !esAbsoluta(d)) return MOTIVO_CD_INCIERTO;
     const p = motivoDestinoProtegido(d, ctx.aRelativa, ctx.protegidaConfig);
     if (p) return `escritura sobre ${p}`;
+  }
+  // .sdd/estado.json: escribir ahí a mano los campos de aprobación se bloquea (el resto del archivo es de los comandos /sdd.*)
+  if ([...seg.redirs, ...destinos].some((d) => !esDestinoNulo(d) && esEstadoDelProyecto(ctx.aRelativa(d)))) {
+    if (ctx.estado) ctx.estado.tocado = true;
+    if (CAMPOS_DE_APROBACION.test(argv.join(' '))) return MOTIVO_ESTADO;
   }
   // PowerShell: el valor de -Path/-FilePath/-LiteralPath ya está entre los objetivos; -Value no se mira
 
@@ -296,9 +365,14 @@ function evaluarVerbo(argv, seg, ctx) {
     for (const a of args) {
       if (a.length < 3) continue;
       const escribe = MARCAS_ESCRITURA.test(a);
+      if (escribe && ctx.incierto) return MOTIVO_CD_INCIERTO;
       for (const trozo of a.split(/[\s'"`;(),=]+/)) {
         if (trozo === '' ) continue;
         if (esSecreto(trozo)) return 'un intérprete que toca un archivo de secretos';
+        if (escribe && esEstadoDelProyecto(ctx.aRelativa(trozo))) {
+          if (ctx.estado) ctx.estado.tocado = true;
+          if (CAMPOS_DE_APROBACION.test(a)) return 'un intérprete que ' + MOTIVO_ESTADO;
+        }
         if (escribe) { const p = motivoDestinoProtegido(trozo, ctx.aRelativa, ctx.protegidaConfig); if (p) return `un intérprete que escribe sobre ${p}`; }
       }
     }
@@ -338,11 +412,24 @@ function desenvolver(argv, profundidad) {
  * @returns {{ motivo: string, segmento: string } | null}
  */
 export function evaluarComando(cmd, opciones = {}) {
-  const ctx = { aRelativa: opciones.aRelativa ?? posix, protegidaConfig: opciones.protegidaConfig };
+  const aRelativaBase = opciones.aRelativa ?? posix;
+  /** Carpeta vigente tras los cd de la orden: '' = la actual; null = no se pudo resolver (falla cerrado). @type {string|null} */
+  let base = '';
+  const estado = { tocado: false };
   /** @param {Segmento[]} segs @param {number} prof @returns {{motivo:string, segmento:string}|null} */
   const recorrer = (segs, prof) => {
     for (const seg of segs) {
       const { argv, internos } = desenvolver(seg.argv, prof);
+      const verboCd = normalizarVerbo(argv[0] ?? '');
+      if (VERBOS_CD.has(verboCd)) base = carpetaTrasCd(verboCd, argv.slice(1), base);
+      const baseAhora = base;
+      const ctx = {
+        // Las rutas relativas de una orden posterior a un cd se miden desde la carpeta nueva
+        aRelativa: (/** @type {string} */ t) => (baseAhora === null || baseAhora === '' || esAbsoluta(t) ? aRelativaBase(t) : aRelativaBase(baseAhora + '/' + t)),
+        protegidaConfig: opciones.protegidaConfig,
+        incierto: baseAhora === null,
+        estado,
+      };
       if (argv.length > 0 || seg.redirs.length > 0) {
         const motivo = evaluarVerbo(argv.length > 0 ? argv : [''], { argv, redirs: seg.redirs }, ctx);
         if (motivo) return { motivo, segmento: [...seg.argv, ...seg.redirs.map((r) => '> ' + r)].join(' ').slice(0, 120) };
@@ -351,7 +438,11 @@ export function evaluarComando(cmd, opciones = {}) {
     }
     return null;
   };
-  return recorrer(segmentar(cmd), 0);
+  const r = recorrer(segmentar(cmd), 0);
+  if (r) return r;
+  // Un segmento escribe en .sdd/estado.json y otro (p. ej. el de la izquierda de una tubería) nombra el campo
+  if (estado.tocado && CAMPOS_DE_APROBACION.test(String(cmd))) return { motivo: MOTIVO_ESTADO, segmento: String(cmd).slice(0, 120) };
+  return null;
 }
 
 const VERBOS_GIT_QUE_ESCRIBEN = new Set(['commit', 'add', 'apply', 'checkout', 'switch', 'restore', 'reset', 'merge', 'rebase', 'push', 'pull', 'stash', 'rm', 'mv', 'clean', 'cherry-pick', 'revert', 'tag', 'am', 'init', 'clone']);

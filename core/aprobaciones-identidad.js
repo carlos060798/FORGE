@@ -269,6 +269,22 @@ export function verificarAprobacionDeSpec(cwd, estado, env = process.env) {
   return null;
 }
 
+/** Etapas a las que solo se llega con la spec aprobada (hallazgos C-01/C-03/C-05, spec aprobacion-verificable-en-todos-los-caminos). */
+export const ETAPAS_CON_SPEC_APROBADA = Object.freeze(['plan', 'tasks', 'code', 'done']);
+const ETAPAS_ANTERIORES = Object.freeze(['idea', 'discovery', 'ir', 'design', 'spec']);
+
+/**
+ * Puerta de ejecución: si el proyecto está en `plan` o más allá, exige el registro firmado y vigente de la spec, sin
+ * fiarse de `spec_aprobado` ni de `pipeline_step` (ambos los puede escribir cualquiera con acceso a estado.json).
+ * Falla cerrado: una etapa desconocida se trata como posterior a la spec.
+ * @param {string} cwd @param {Record<string, any>} estado @param {unknown} etapa  la etapa vigente (p. ej. `fsm.currentStep()`) @param {Entorno} [env]
+ * @returns {string|null}  el motivo del rechazo, o null si puede seguir
+ */
+export function motivoSinAprobacionParaEjecutar(cwd, estado, etapa, env = process.env) {
+  if (typeof etapa === 'string' && ETAPAS_ANTERIORES.includes(etapa)) return null;
+  return verificarAprobacionDeSpec(cwd, estado ?? {}, env);
+}
+
 // ── Aprobación completa (todo menos el efecto sobre estado.json) ────────────────────────────
 
 /**

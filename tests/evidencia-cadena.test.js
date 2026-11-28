@@ -75,7 +75,8 @@ describe('cadena íntegra', () => {
     writeFileSync(join(dir, 'tests', 'a.test.js'), 'x');
     const ev1 = leer(dir, reg(dir, env).id).evidencia;
     assert.equal(ev1.spec.id, 'mi-spec');
-    assert.equal(ev1.spec.aprobada, true);
+    assert.equal(ev1.spec.aprobacion, 'declarada', 'solo el booleano de estado.json: declarada, no verificada (spec aprobacion-verificable)');
+    assert.equal('aprobada' in ev1.spec, false);
     assert.equal(ev1.spec.sha256.length, 64);
     assert.equal(ev1.pruebas.archivos, 1);
     writeFileSync(join(dir, 'tests', 'a.test.js'), 'y');
