@@ -369,9 +369,9 @@ function copiarSettings(claudeDir) {
   if (!existsSync(dest)) {
     // Reescribir rutas de hooks: la plantilla usa "claude-hooks/" (válida en el repo
     // del plugin), pero los hooks se instalan en "<claudeDir>/hooks/".
-    // Claude Code ejecuta los hooks con CWD = proyecto del usuario, así que la ruta
-    // debe ser relativa a .claude/ o absoluta. Usamos ".claude/hooks/" (relativa a CWD
-    // del proyecto) que es el destino real donde el instalador los deja.
+    // El guardián se registra anclado a $CLAUDE_PROJECT_DIR y con fallo de arranque = bloqueo (exit 2), no relativo al CWD
+    // (spec guardian-cierre-c07, C-07): ver core/instalacion/guardian-claude.js. Los demás hooks conservan ".claude/hooks/"
+    // (destino real donde el instalador los deja) y su fallo sigue siendo no bloqueante.
     let settings = readFileSync(src, "utf8");
     settings = settings.replaceAll("claude-hooks/", ".claude/hooks/");
     if (crearNuevo(dest, settings)) info(`Settings de seguridad instalados (${dest})`);

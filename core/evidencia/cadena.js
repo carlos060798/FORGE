@@ -45,6 +45,7 @@ import { adquirir, ErrorBloqueado } from '../ciclo/candado.js';
 /** Espera síncrona corta (el registro es síncrono como el resto de la cadena). @param {number} ms */
 function esperarMs(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
 import { leerArchivo } from '../escritura-segura.js';
+import { buscarAprobacion } from '../aprobaciones-identidad.js';
 
 export const VERSION_EVIDENCIA = 1;
 export const DIRECTORIO_INFORMES = path.posix.join('.sdd', 'verificaciones');
@@ -81,29 +82,38 @@ function idSeguro(v) {
 
 /**
  * Spec activa del proyecto: lo que el propio proyecto declara en `.sdd/estado.json`, más el hash del
- * `spec.md` que hay AHORA (no prueba que sea el aprobado). El aprobador no existe: se declara.
- * @param {string} cwd @returns {{ valor: Record<string, any>|null, motivo: string|null }}
+ * `spec.md` que hay AHORA. La aprobación se distingue en tres estados (spec aprobacion-verificable-en-todos-los-caminos, HU-003):
+ * comprobada contra el registro firmado `.sdd/aprobaciones.jsonl` con el hash vigente (y entonces consta quién y cuándo),
+ * solo declarada por el booleano de estado.json (que cualquiera con acceso al archivo puede escribir), o sin dato.
+ * @param {string} cwd @param {Record<string, string|undefined>} env
+ * @returns {{ valor: Record<string, any>|null, motivo: string|null, aprobador: Record<string, any>|null }}
  */
-function leerSpec(cwd) {
+function leerSpec(cwd, env) {
   let estado;
   try {
     const t = leerArchivo(cwd, path.join(cwd, '.sdd', 'estado.json'), { maxBytes: 1024 * 1024 });
-    if (t === null) return { valor: null, motivo: 'el proyecto no tiene .sdd/estado.json' };
+    if (t === null) return { valor: null, motivo: 'el proyecto no tiene .sdd/estado.json', aprobador: null };
     estado = JSON.parse(t);
-  } catch (e) { return { valor: null, motivo: `no se pudo leer .sdd/estado.json: ${texto(e instanceof Error ? e.message : String(e), 120)}` }; }
+  } catch (e) { return { valor: null, motivo: `no se pudo leer .sdd/estado.json: ${texto(e instanceof Error ? e.message : String(e), 120)}`, aprobador: null }; }
   const id = idSeguro(estado?.spec_activa);
-  if (id === null) return { valor: null, motivo: 'no hay spec activa válida en .sdd/estado.json' };
+  if (id === null) return { valor: null, motivo: 'no hay spec activa válida en .sdd/estado.json', aprobador: null };
   let contenido;
   try { contenido = leerArchivo(cwd, path.join(cwd, '.sdd', 'especificaciones', id, 'spec.md')); } catch { contenido = null; }
-  if (contenido === null) return { valor: null, motivo: `la spec activa "${id}" no tiene spec.md legible` };
-  return {
-    valor: {
-      id, sha256: sha(contenido),
-      aprobada: typeof estado.spec_aprobado === 'boolean' ? estado.spec_aprobado : null,
-      fecha: texto(estado.ultima_actualizacion, 64),
-    },
-    motivo: null,
-  };
+  if (contenido === null) return { valor: null, motivo: `la spec activa "${id}" no tiene spec.md legible`, aprobador: null };
+  const hash = sha(contenido);
+  /** @type {any} */ let registro = null;
+  // Falla cerrado: cualquier problema con el registro o con la clave deja la aprobación en «declarada»
+  try { registro = buscarAprobacion(cwd, { tipo: 'spec', id, sha256: hash }, env); } catch { registro = null; }
+  const declarada = typeof estado.spec_aprobado === 'boolean' ? 'declarada' : 'sin_dato';
+  /** @type {Record<string, any>} */
+  const valor = { id, sha256: hash, aprobacion: registro ? 'verificada' : declarada, fecha: texto(estado.ultima_actualizacion, 64) };
+  let aprobador = null;
+  if (registro) {
+    const q = registro.quien ?? {};
+    aprobador = { email: texto(q.email, 200), nombre: texto(q.nombre, 200), usuarioSO: texto(q.usuarioSO, 200), cuando: texto(registro.cuando, 64) };
+    valor.aprobacion_nota = 'firma local, no verificable por terceros: HMAC con la clave del usuario de esta máquina, que puede leer el mismo usuario del sistema';
+  }
+  return { valor, motivo: null, aprobador };
 }
 
 /**
@@ -483,23 +493,25 @@ export function construirInforme(cwd, id, resultado, opciones = {}) {
 
   const modelos = sanearModelos(opciones.modelos);
   if (modelos.length === 0) omitidos.modelos = 'sin modelo: forge verificar no llama a ningún modelo';
-  omitidos.aprobador = 'el proyecto no registra quién aprueba la spec';
+  omitidos.aprobador = 'el proyecto no registra quién aprobó la spec en un registro firmado y vigente (.sdd/aprobaciones.jsonl)';
 
   const { clave, dir, motivo: motivoClave } = claveParaFirmar(raiz, env);
   const previa = recorrer(raiz, { env });
   const anterior = previa.tip ? evDe(previa.tip).sha256 : null;
   if (previa.tip && !previa.ok) omitidos.cadenaPrevia = 'la cadena anterior no pasa la comprobación: este informe se encadena al último informe legible';
 
+  const leidaSpec = leerSpec(raiz, env);
+  if (leidaSpec.aprobador) delete omitidos.aprobador;
   const ev = {
     version: VERSION_EVIDENCIA,
     fragua: versionDeFragua(),
-    spec: nota('spec', leerSpec(raiz)),
+    spec: nota('spec', leidaSpec),
     commit: nota('commit', leerCommit(raiz)),
     pruebas: nota('pruebas', hashDePruebas(raiz)),
     imagen: nota('imagen', identidadDeImagen(typeof resultado.imagen === 'string' ? resultado.imagen : null, opciones.dockerBin ?? 'docker')),
     modelos,
     ...resumenDePuertas(resultado.puertas),
-    aprobador: null,
+    aprobador: leidaSpec.aprobador,
     omitidos,
     firmado: clave !== null,
     anterior,

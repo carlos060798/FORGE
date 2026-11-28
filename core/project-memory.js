@@ -7,6 +7,9 @@ import * as path from 'path';
 
 export const SCHEMA_VERSION = '1.0';
 
+/** Etapas a las que solo se llega con la spec aprobada y verificada (ver core/aprobaciones-identidad.js). */
+const ETAPAS_CON_SPEC_APROBADA = ['plan', 'tasks', 'code', 'done'];
+
 /** Transiciones válidas del pipeline */
 const PIPELINE_TRANSITIONS = {
   idea:        ['discovery'],
@@ -185,6 +188,11 @@ export class ProjectMemory {
    * @param {boolean} [force]
    */
   setPipelineStep(step, force = false) {
+    // Ni con force: llegar a plan o más allá sin la aprobación firmada de la spec es lo que cierra la spec
+    // aprobacion-verificable-en-todos-los-caminos (CA-001-03). La puerta es PipelineStateMachine.advance (forge step).
+    if (step && ETAPAS_CON_SPEC_APROBADA.includes(step)) {
+      throw new Error(`setPipelineStep no sitúa el pipeline en "${step}": exige la aprobación firmada de la spec. Usa forge step ${step} (PipelineStateMachine.advance).`);
+    }
     if (!force && step) {
       const current = this.read().pipeline_step;
       if (current && current !== step) {

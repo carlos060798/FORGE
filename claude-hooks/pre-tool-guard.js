@@ -41,9 +41,18 @@ try {
   fallarCerrado(`faltan o no cargan sus módulos: ${String(/** @type {any} */ (e)?.message ?? e).slice(0, 160)}`);
 }
 const { AGENTES_SOLO_LECTURA, agenteActivo, clasificarConfiguracionProtegida, esConfiguracionProtegida, evaluarComando, escribeAlgo, esRutaCriticaDelGuardian, esSecreto, motivoDestinoProtegido,
-  leerForgeConfig, leerNivelEjecucion, dlqAppend } = M;
+  globTocaSecretos, motivoEscrituraDeEstado, raizDelProyecto, leerForgeConfig, leerNivelEjecucion, dlqAppend } = M;
 
-const FORGE_CONFIG = leerForgeConfig(process.cwd());
+// Un shared/ instalado antes de estas funciones dejaría sin efecto la protección de Grep o el anclaje al proyecto: falla cerrado
+if (typeof globTocaSecretos !== 'function' || typeof motivoEscrituraDeEstado !== 'function' || typeof raizDelProyecto !== 'function') fallarCerrado('shared/ está desactualizado respecto al hook; ejecuta "fragua update"');
+
+/**
+ * Carpeta del proyecto: la que da el anfitrión (CLAUDE_PROJECT_DIR) o, si no la da, el directorio de trabajo. Las rutas
+ * críticas, el nivel de ejecución y el registro se miden contra ella, no contra la carpeta desde la que se lanzó la herramienta.
+ */
+const RAIZ = resolve(raizDelProyecto() ?? process.cwd());
+
+const FORGE_CONFIG = leerForgeConfig(RAIZ);
 
 const rl = createInterface({ input: process.stdin, terminal: false });
 let raw = "";
@@ -61,7 +70,7 @@ rl.on("close", () => {
  */
 function bloquear(mensaje, meta = {}) {
   process.stderr.write(mensaje + "\n");
-  dlqAppend(process.cwd(), {
+  dlqAppend(RAIZ, {
     hook: meta.hook ?? "pre-tool-guard",
     tool: meta.tool ?? "unknown",
     input: meta.input ?? null,
@@ -71,15 +80,14 @@ function bloquear(mensaje, meta = {}) {
   process.exit(2);
 }
 
-/** Ruta relativa al proyecto y con `/`, sea relativa o absoluta, de aquí o de fuera. */
+/** Ruta relativa al proyecto y con `/`, sea relativa o absoluta, de aquí o de fuera. Una ruta relativa se resuelve desde el cwd real. */
 function relativoAlProyecto(ruta) {
-  const cwd = process.cwd();
-  return relative(cwd, resolve(cwd, String(ruta))).replace(/\\/g, "/");
+  return relative(RAIZ, resolve(process.cwd(), String(ruta))).replace(/\\/g, "/");
 }
 
 /** ¿Cae fuera del proyecto? (`relative` en vez de `startsWith`: `C:\proyecto-malo` no es hijo de `C:\proyecto`) */
 function fueraDelProyecto(ruta) {
-  const rel = relative(process.cwd(), resolve(process.cwd(), String(ruta)));
+  const rel = relative(RAIZ, resolve(process.cwd(), String(ruta)));
   return rel === ".." || rel.startsWith(".." + "\\") || rel.startsWith("../") || isAbsolute(rel);
 }
 
@@ -224,7 +232,7 @@ function main(raw) {
   const editaGuardian = process.env.FORGE_EDITAR_GUARDIAN === "1";   // lo fija el dueño al lanzar Claude Code; el agente no puede
 
   // ── CircuitBreaker: el nivel se evalúa ANTES de cualquier salida con exit(0) ──
-  const nivel = leerNivelEjecucion(process.cwd());
+  const nivel = leerNivelEjecucion(RAIZ);
 
   // AG-01: Advertir si la variable de identidad del agente no está disponible.
   if (!agentName && (toolName === "Write" || toolName === "Edit" || toolName === "MultiEdit" || toolName === "NotebookEdit")) {
@@ -257,6 +265,15 @@ function main(raw) {
         );
       }
 
+      // 0a'. .sdd/estado.json: no se escriben a mano spec_aprobado ni pipeline_step (aprobación de la spec y etapa del pipeline)
+      const propuesto = [toolInput?.content, toolInput?.old_string, toolInput?.new_string,
+        ...(Array.isArray(toolInput?.edits) ? toolInput.edits.flatMap((/** @type {any} */ e) => [e?.old_string, e?.new_string]) : [])]
+        .filter((s) => typeof s === "string").join("\n");
+      const motivoEstado = motivoEscrituraDeEstado(relativo, propuesto);
+      if (motivoEstado) {
+        bloquear(`FORGE detuvo esta acción: ${motivoEstado}.`, { tool: toolName, input: { file_path: relativo } });
+      }
+
       // 0b. Secretos y nombres cortos 8.3 que apuntan a otro archivo
       const motivo = motivoDestinoProtegido(destinoCrudo, OPCIONES_REGLAS.aRelativa, undefined);
       if (motivo && !/guardián/.test(motivo)) {
@@ -274,7 +291,7 @@ function main(raw) {
       }
     }
 
-    const patronesArquitectura = esArtefactoSdd ? [] : cargarPatronesDeArquitectura(process.cwd());
+    const patronesArquitectura = esArtefactoSdd ? [] : cargarPatronesDeArquitectura(RAIZ);
     if (patronesArquitectura.length > 0) {
       const contenidoPropuesto = String(toolInput?.content ?? toolInput?.new_string ?? '');
       const violacion = verificarViolacionADR(contenidoPropuesto, patronesArquitectura);
@@ -374,6 +391,22 @@ function main(raw) {
     process.exit(0);
   }
 
+  // ── Grep sobre secretos (spec guardian-cierre-c07, CA-003-03): su path o su glob no pueden apuntar a un .env ──
+  // Límite declarado: un Grep sobre una carpeta, sin glob que nombre el .env, no se puede distinguir de uno legítimo.
+  if (toolName === "Grep") {
+    const rutas = [toolInput?.path, toolInput?.file_path].filter((x) => typeof x === "string" && x !== "");
+    const rutaSecreta = rutas.find((o) => esSecreto(o) || esSecreto(relativoAlProyecto(o)));
+    const glob = typeof toolInput?.glob === "string" ? toolInput.glob : "";
+    if (rutaSecreta !== undefined || globTocaSecretos(glob)) {
+      bloquear(
+        `FORGE detuvo esta acción: "${rutaSecreta !== undefined ? relativoAlProyecto(rutaSecreta) : glob}" apunta a archivos de secretos y un agente no los lee. ` +
+        `Usa ".env.example" para ver qué variables hacen falta.`,
+        { tool: toolName, input: { path: rutaSecreta ?? null, glob } }
+      );
+    }
+    process.exit(0);
+  }
+
   // Solo inspeccionamos Bash y PowerShell para el resto
   if (toolName !== "Bash" && toolName !== "PowerShell") {
     process.exit(0);
@@ -460,7 +493,7 @@ function main(raw) {
  */
 function logAgentToolAttempt(agentName, toolName, target) {
   try {
-    const auditDir = '.sdd/observabilidad';
+    const auditDir = join(RAIZ, '.sdd', 'observabilidad');
     const auditFile = join(auditDir, 'agent-tool-audit.jsonl');
 
     if (!existsSync(auditDir)) {

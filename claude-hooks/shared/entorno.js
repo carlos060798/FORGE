@@ -61,6 +61,18 @@ export function sinVariable(sufijo, env = process.env) {
 }
 
 /**
+ * Carpeta del proyecto según el anfitrión (CLAUDE_PROJECT_DIR en Claude Code), o null si no la define.
+ * Spec guardian-cierre-c07: el guardián mide las rutas críticas contra el proyecto, no contra la carpeta desde la que
+ * se lanzó la herramienta. La define el anfitrión al lanzar el hook; un agente no puede cambiarla.
+ * @param {Record<string, string|undefined>} [env]
+ * @returns {string|null}
+ */
+export function raizDelProyecto(env = process.env) {
+  const v = String(env.CLAUDE_PROJECT_DIR ?? '').trim();
+  return v === '' ? null : v;
+}
+
+/**
  * Identidad del agente activo: FRAGUA_AGENTE / FORGE_AGENTE; si no hay, CLAUDE_AGENT_NAME (respaldo de Claude Code).
  * Ante conflicto entre las dos formas devuelve '' (sin identidad): nunca elige una.
  * @param {Record<string, string|undefined>} [env]

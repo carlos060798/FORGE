@@ -95,11 +95,11 @@ Lee y escribe `.sdd/estado.json` de forma atómica (archivo temporal y `rename`)
 | `migrate()` | Añade `schemaVersion` si falta |
 | `saveIR(ir)`, `loadIR()` | Guarda y lee `.sdd/ir.json` y marca `ir_generado` |
 | `saveProductDesign(pd)`, `loadProductDesign()` | Lo mismo con `.sdd/product-design.json` |
-| `setPipelineStep(paso, force = false)` | Cambia `pipeline_step`. Sin `force`, comprueba que la transición sea la siguiente de una tabla fija y lanza un error si no |
+| `setPipelineStep(paso, force = false)` | Cambia `pipeline_step`. Sin `force`, comprueba que la transición sea la siguiente de una tabla fija y lanza un error si no. **Nunca** sitúa el pipeline en `plan`, `tasks`, `code` o `done` (ni con `force`): eso exige la aprobación firmada de la spec y solo lo hace `PipelineStateMachine.advance` (`forge step`) |
 | `getActiveDesignSystem()` | Ruta del sistema de diseño activo, o `design-systems/neutral-modern/DESIGN.md` |
 | `summary()` | Resumen de texto del estado |
 
-**Límite importante.** `update()` y `setPipelineStep()` **no comprueban aprobaciones**: se puede escribir `spec_aprobado: true` o avanzar de `spec` a `plan` sin que nadie haya aprobado nada. La puerta de aprobación vive en `PipelineStateMachine.advance()` (`core/state-machine.js`), que usa `fragua step`, y exige el registro firmado de `fragua aprobar spec`. Quien escriba `estado.json` por otro camino se salta esa puerta: es el límite que declara [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
+**Límite importante.** `update()` **no comprueba aprobaciones**: se puede escribir `spec_aprobado: true` o `pipeline_step` con él. `setPipelineStep()` ya no puede situar el pipeline en `plan` o más allá, ni con `force`, y `PipelineStateMachine.forceStep()` solo admite `idea` (reinicio). La puerta de aprobación vive en `PipelineStateMachine.advance()` (`core/state-machine.js`), que usa `fragua step`, y exige el registro firmado de `fragua aprobar spec`; además `fragua run` / `resume` y la evidencia comprueban ese registro en vez de fiarse de `estado.json`. Quien escriba `estado.json` por otro camino ya no avanza con él, pero la clave del registro es legible por tu mismo usuario del sistema: es el límite que declara [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
 
 ### Tipos
 

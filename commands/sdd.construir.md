@@ -160,16 +160,10 @@ Fragua PIPELINE — [product.name]
 ═══════════════════════════════════════
 ```
 
-Actualizar `.sdd/estado.json` después de cada paso:
+Avanzar la etapa después de cada paso **con el motor**, no escribiendo `.sdd/estado.json` a mano (el guardián bloquea escribir `pipeline_step` y `spec_aprobado`, y pasar de `spec` a `plan` exige el registro firmado de `fragua aprobar spec`):
 
 ```bash
-node -e "
-  const fs = require('fs');
-  const e = JSON.parse(fs.readFileSync('.sdd/estado.json', 'utf8') || '{}');
-  e.pipeline_step = 'spec'; // o 'plan', 'tasks', 'code', 'done'
-  e.ultima_actualizacion = new Date().toISOString();
-  fs.writeFileSync('.sdd/estado.json', JSON.stringify(e, null, 2));
-"
+fragua step <spec|plan|tasks|code|done>
 ```
 
 ---

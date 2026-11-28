@@ -10,6 +10,37 @@ import { PERFIL_POR_DEFECTO, resolverPerfil } from "../../core/instalacion/perfi
 import { esNivel } from "../../core/llm-providers/niveles.js";
 import { tablaPorToken } from "../../core/precios.js";
 import { PLANTILLAS_HOOKS, ordenDeGuardian } from "../../core/instalacion/hooks-anfitrion.js";
+import { clasificarComando, comandoDelGuardian, comandosDeGuardian, probarGuardianRegistrado } from "../../core/instalacion/guardian-claude.js";
+
+/**
+ * Spec guardian-cierre-c07 (HU-002): «registrado» no es «funciona». Cada comando que el settings.json registra para el
+ * guardián se clasifica: la forma de Fragua se EJECUTA (desde otra carpeta, con CLAUDE_PROJECT_DIR) y debe responder 0 a un
+ * evento benigno y 2 a uno que bloquea; una ruta relativa o cualquier otra forma es un problema y NO se ejecuta (un settings.json
+ * del repositorio puede venir de un tercero).
+ * @param {any} settings @param {string} etiqueta @returns {number} problemas detectados
+ */
+function comprobarGuardianRegistrado(settings, etiqueta) {
+  let problemas = 0;
+  for (const comando of comandosDeGuardian(settings)) {
+    const { tipo, ruta } = clasificarComando(comando);
+    if (tipo === "relativo") {
+      aviso(`El guardián de ${etiqueta} se registra con una ruta relativa al directorio de trabajo (${ruta}): si Claude Code se lanza desde otra carpeta, o falta el archivo o \`node\`, el guardián falla ABIERTO. Cambia el comando por: ${comandoDelGuardian(ruta ?? ".claude/hooks/pre-tool-guard.js")}`);
+      problemas++;
+    } else if (tipo === "otro") {
+      aviso(`El comando del guardián en ${etiqueta} no es la forma que escribe Fragua: no se ejecuta ni se prueba aquí. Cámbialo por: ${comandoDelGuardian(".claude/hooks/pre-tool-guard.js")}`);
+      problemas++;
+    } else {
+      const r = probarGuardianRegistrado(comando, process.cwd());
+      if (r.ok) {
+        info(`El guardián funciona: ejecutado desde otra carpeta deja pasar un evento benigno (0) y bloquea uno peligroso (2) ✓`);
+      } else {
+        aviso(`El guardián NO funciona (${ruta}): ${r.motivo}. Repara con: fragua init (reinstala los hooks) o restaura el archivo.`);
+        problemas++;
+      }
+    }
+  }
+  return problemas;
+}
 
 /**
  * ¿Es un valor de `modelo:` aceptable? Un nivel neutral (alto, medio, economico), un alias heredado
@@ -440,7 +471,8 @@ export async function cmdDoctor() {
       );
 
       if (tienePreGuard) {
-        info(`pre-tool-guard registrado en ${sp.replace(process.cwd(), ".")} ✓`);
+        info(`pre-tool-guard registrado en ${sp.replace(process.cwd(), ".")}`);
+        problemas += comprobarGuardianRegistrado(settings, sp.replace(process.cwd(), "."));
       } else {
         aviso(`pre-tool-guard NO encontrado en ${sp.replace(process.cwd(), ".")} — seguridad reducida`);
         problemas++;

@@ -37,6 +37,7 @@ import { CicloVerificado, crearLlamador, dirMotorBase, lineaAislamiento, lineasE
 import { adquirir, ErrorBloqueado } from './ciclo/candado.js';
 import { barrerCopiasDeSesiones, barrerMutacionesDeProcesosMuertos } from './ciclo/restos.js';
 import { DockerCli } from './sandbox/docker-cli.js';
+import { firmarEvento, identidadDelAprobador, motivoSinAprobacionParaEjecutar } from './aprobaciones-identidad.js';
 import { comprobarEntorno, construirSandbox } from './sandbox/crear-sandbox.js';
 
 export const SALIDA = { OK: 0, FALLO: 1, REVISION: 3, SIN_AISLAMIENTO: 4 };
@@ -130,6 +131,29 @@ function buildDeps(cwd) {
   const stack     = detectStack(cwd);
   const runner    = runnerForStack(stack, cwd);
   return { store, log, registry, fsm, stack, runner, sddDir };
+}
+
+/**
+ * Puerta de aprobación (spec aprobacion-verificable-en-todos-los-caminos, HU-002): en `plan` o más allá, ni `run` ni `resume`
+ * arrancan (ni en modo ciclo ni en clásico) sin el registro firmado y vigente de la spec; `pipeline_step` y `spec_aprobado`
+ * de estado.json no bastan. Va antes de Docker, de cualquier modelo y de cambiar nada. `--force` conserva su efecto, pero lo dice
+ * y deja un evento firmado.
+ */
+function exigirAprobacionDeSpec(cwd, flags, deps) {
+  const etapa = deps.fsm.currentStep();
+  const motivo = motivoSinAprobacionParaEjecutar(cwd, deps.store.read(), etapa);
+  if (motivo === null) return;
+  if (flags['force'] !== 'true') {
+    err(`${motivo} (etapa: "${etapa}"; --force lo omite, y queda registrado)`);
+  }
+  warn(`aprobación de spec no verificada, forzado (--force): ${motivo}`);
+  // Mismo evento y misma forma firmada que `forge step --force` (pipeline_step_forzado): from = step = la etapa en la que se ejecuta
+  let quien = null;
+  try { quien = identidadDelAprobador(cwd); } catch { /* sin identidad: queda null */ }
+  const datos = { step: etapa, from: etapa, motivo: `sin comprobar la aprobación registrada de la spec (--force): ${motivo}`.slice(0, 500), quien, cuando: new Date().toISOString() };
+  let firma = null;
+  try { firma = firmarEvento(cwd, datos); } catch { /* sin clave local: el evento queda sin firma */ }
+  deps.log.append('pipeline_step_forzado', { ...datos, firma }, { pipelineStep: etapa });
 }
 
 /**
@@ -296,6 +320,7 @@ async function cmdStatus(cwd) {
 async function cmdResume(cwd, flags = {}, opciones = {}) {
   exigirProveedorConocido(cwd);
   const deps = buildDeps(cwd);
+  exigirAprobacionDeSpec(cwd, flags, deps);
   const { log, fsm, store, registry, runner } = deps;
   const { apiKey } = resolverClave(cwd);
 
@@ -412,6 +437,7 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
 async function cmdRun(cwd, flags, opciones = {}) {
   exigirProveedorConocido(cwd);
   const deps = buildDeps(cwd);
+  exigirAprobacionDeSpec(cwd, flags, deps);
   const { store, log, registry, fsm, runner } = deps;
   const { apiKey, aviso } = resolverClave(cwd);
 
