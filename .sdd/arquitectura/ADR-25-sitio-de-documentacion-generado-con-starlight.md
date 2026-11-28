@@ -1,11 +1,13 @@
 # ADR-25: El sitio de documentación se genera desde `docs/` con Starlight
 
-> Estado: propuesta (pendiente de aceptación formal del dueño)  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Estado: propuesta  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
 > Fecha: 2026-11-11
 > Spec relacionada: 2026-11-11-sitio-generado-desde-docs
 > Autor: Claude (pendiente de aceptación por el dueño)
 > Evidencia: docs/informes/SPIKE-SITIO-STARLIGHT.md
 > No cambia ADR-03 (dependencias sin red en el ciclo): el sitio no forma parte del paquete ni del ciclo.
+
+**Nota de estado:** Pendiente de aceptación formal del dueño.
 
 ## Contexto
 

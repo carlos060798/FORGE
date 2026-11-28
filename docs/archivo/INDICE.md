@@ -47,6 +47,6 @@ Advertencia: los enlaces dentro de estos archivos apuntan a rutas de cuando se e
 
 ## Lo que queda fuera de este archivo
 
-- `FABRICA.md` sigue en `docs/`: el comando `sdd.ayuda` y su skill generada lo enlazan. Pendiente de revisar sus nombres antiguos.
+- `FABRICA.md` está archivado aquí desde 2026-11-28 (visión histórica «sin escribir código»; no describe el producto). Su cabecera lo dice y remite a ESTADO-ACTUAL.md. Ya no lo enlaza ningún documento vivo.
 - Las especificaciones de `.sdd/especificaciones/` que citan `PLAN-MAESTRO.md` o `PLAN-MIGRACION-NUCLEO-REAL.md` no se han reescrito: son registros aprobados o en revisión, y cambiarlos sin el dueño no procede.
 - La constitución del proyecto (`.sdd/memoria/constitucion.md`) menciona `PLAN-MIGRACION-NUCLEO-REAL.md` como origen de un principio. Mismo criterio.

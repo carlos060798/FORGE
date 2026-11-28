@@ -6,7 +6,7 @@ metadata:
   forge-id: "deploy-vercel"
   forge-nombre: "Deploy a Vercel (alias)"
   forge-descripcion: "Alias de la skill vercel-deploy. Despliega en Vercel con pre-checks, build, health checks y rollback. Requiere el MCP de Vercel autenticado."
-  forge-aliases: "[\"/forge.deploy\", \"/sdd.desplegar vercel\"]"
+  forge-aliases: "[\"/forge.deploy\", \"/forge deploy\", \"/sdd.desplegar vercel\"]"
   forge-version: "1.1.0"
   forge-requisitos: "mcp: vercel; descripcion: MCP de Vercel instalado y autenticado en tu herramienta"
 ---

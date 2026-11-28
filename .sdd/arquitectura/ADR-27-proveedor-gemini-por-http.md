@@ -1,10 +1,12 @@
 # ADR-27: Proveedor Gemini por HTTP directo, sin SDK
 
-> Estado: propuesta (pendiente de aceptación formal del dueño)  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Estado: propuesta  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
 > Fecha: 2026-11-26
 > Spec relacionada: 2026-10-13-proveedores-agnosticos (HU-007)
 > Autor: Claude (pendiente de aceptación por el dueño)
 > Evidencia: documentación oficial de Gemini consultada el 2026-11-26 (URLs al final). Nada de lo de abajo se ha probado con la API real.
+
+**Nota de estado:** Pendiente de aceptación formal del dueño.
 
 ## Contexto
 

@@ -1,3 +1,7 @@
+> **Archivado el 2026-11-28. Visión histórica: este documento no describe el producto actual.** Promete cosas que Fragua no hace hoy: crear software «sin escribir una sola línea de código», publicarlo en internet, coste cero, catorce agentes en paralelo y que se pueda confiar en el código sin revisarlo. Las cifras de usuarios que cita («23 clientes», «46 presupuestos») no tienen evidencia en ningún otro documento. Lo vigente es [`docs/ESTADO-ACTUAL.md`](../ESTADO-ACTUAL.md), que manda si hay diferencias (su propia regla de precedencia), junto con [`docs/limitations.md`](../limitations.md) y [`docs/PUBLICO-OBJETIVO.md`](../PUBLICO-OBJETIVO.md). El texto original que sigue no se ha reescrito.
+
+---
+
 # La Fábrica de Software: De la Idea al Producto en Vivo
 
 > Tipo: Explicación · Última revisión: sin registrar (este documento no lleva fecha ni commit de revisión)

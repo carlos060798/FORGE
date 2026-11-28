@@ -44,7 +44,7 @@ idea → discovery → ir → design → spec → [aprobación humana] → plan 
 
 Cada etapa deja un artefacto en `.sdd/` y se puede reanudar (`/sdd.implementar continuar`).
 
-**Aprobación humana.** No se puede pasar de `spec` a `plan` sin `fragua aprobar spec`, que exige una terminal real y teclear un código; la transición comprueba además un registro firmado con el hash vigente de la spec. Matiz honesto: eso prueba que alguien ejecutó la aprobación, **no** que la revisó, y un agente con el mismo usuario del sistema podría falsificarla. Existe `step --force --motivo` para saltarla y deja un evento firmado. Ver [GARANTIAS-Y-LIMITES.md](docs/GARANTIAS-Y-LIMITES.md).
+**Aprobación humana.** No se puede pasar de `spec` a `plan` sin `fragua aprobar spec`, que exige una terminal real y teclear un código; la transición comprueba además un registro firmado con el hash vigente de la spec. Esa comprobación se aplica en `fragua step` (`cli/runner.js`) y la máquina de estados se niega a pasar de `spec` a `plan` si quien la llama no aporta el verificador; no se ha verificado que ningún otro camino (por ejemplo, editar `.sdd/estado.json` a mano) quede cubierto por otro medio. Matiz honesto: eso prueba que alguien ejecutó la aprobación, **no** que la revisó, y un agente con el mismo usuario del sistema podría falsificarla. Existe `step --force --motivo` para saltarla y deja un evento firmado. Ver [GARANTIAS-Y-LIMITES.md](docs/GARANTIAS-Y-LIMITES.md).
 
 **Ciclo verificado (por defecto en 5.0.0)** para tareas de código:
 
@@ -63,7 +63,7 @@ Tres niveles, de más a menos independiente de la herramienta. Ninguna herramien
 | Nivel | Qué es | Estado fuera de Claude Code |
 |---|---|---|
 | **Motor** | `fragua run`, `resume`, `verificar`, el servidor MCP y la API HTTP. El ciclo verificado y el aislamiento con Docker | Agnóstico: no depende de ninguna herramienta. Solo Anthropic está probado con llamadas reales; OpenAI y Ollama, contra servidores falsos |
-| **Metodología** | Comandos, agentes y skills | Claude Code los recibe nativos. Las otras herramientas reciben skills, comandos adaptados como skills, 14 roles `rol-*` y agentes nativos (Copilot, Cursor, Codex, opencode, Kiro; Gemini 7 de 14). Sin subagentes, un rol se ejecuta en la misma conversación y lo paralelo pasa a secuencial |
+| **Metodología** | Comandos, agentes y skills | Claude Code los recibe nativos. Las otras herramientas reciben skills, comandos adaptados como skills, 14 roles `rol-*` y agentes nativos (Copilot, Cursor, Codex, opencode, Kiro y Gemini, los 14 en cada una; sin probar en real). Sin subagentes, un rol se ejecuta en la misma conversación y lo paralelo pasa a secuencial |
 | **Guardián** | Reglas que bloquean comandos destructivos, secretos y escrituras de agentes de solo lectura | En Claude Code, por hooks. En otras, solo con `--con-hooks` (Cursor, Copilot, Gemini, Codex, Windsurf, opencode): Gemini, Codex y Windsurf fallan abiertos, Windsurf y opencode cubren solo parte de las herramientas y Kiro no tiene guardián. Es una red de seguridad, no un límite |
 
 Límites y problemática vigente fuera de Claude Code: [docs/limitations.md](docs/limitations.md). Cómo se usa en otra herramienta: [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md).
@@ -72,11 +72,11 @@ Límites y problemática vigente fuera de Claude Code: [docs/limitations.md](doc
 
 | Requisito | Por qué |
 |---|---|
-| Node ≥ 20 | Los hooks y la CLI. **Sin Node, el guardián bloquea toda acción** (falla cerrado), no hay modo de reserva en Bash. Ver [docs/runtime.md](docs/runtime.md) |
+| Node ≥ 20 | Los hooks y la CLI. El guardián de Claude Code es un proceso de Node: **sin Node no se ejecuta**, y no hay modo de reserva en Bash. Hueco parcial declarado (C-07, reverificado el 2026-11-07 y no cerrado: el hook sigue registrado con una ruta relativa en `.claude/settings.json`): si Node no está o la ruta del hook no resuelve, Claude Code lo trata como un error que no bloquea y la herramienta se ejecuta; solo falla cerrado ante una entrada ilegible dentro del propio script. Ver [REVERIFICACION-SEGURIDAD](docs/informes/REVERIFICACION-SEGURIDAD.md). Ver [docs/runtime.md](docs/runtime.md) |
 | Docker en marcha | `fragua run` ejecuta el código generado en un contenedor sin red. Sin Docker: `--motor clasico` (modo 4.x, sin aislamiento) |
 | `ANTHROPIC_API_KEY` (u otra) en tu entorno | Las claves nunca se leen del archivo del proyecto |
 | Proyecto en JS/TS, Python o Go | Lenguajes cubiertos por el ciclo verificado |
-| Una herramienta de código | Claude Code recibe comandos, subagentes y hooks (guardián y memoria). Las demás (`--integracion <clave>`) reciben skills, comandos adaptados como skills y 14 roles `rol-*`; sin memoria por hooks y con el guardián solo si añades `--con-hooks` (Cursor, Copilot, Gemini, Codex; consultivo). Ninguna está probada todavía: [docs/ANFITRIONES.md](docs/ANFITRIONES.md) |
+| Una herramienta de código | Claude Code recibe comandos, subagentes y hooks (guardián y memoria). Las demás (`--integracion <clave>`) reciben skills, comandos adaptados como skills y 14 roles `rol-*`; sin memoria por hooks y con el guardián solo si añades `--con-hooks` (Cursor, Copilot, Gemini, Codex, Windsurf, opencode; consultivo). Ninguna está probada todavía: [docs/ANFITRIONES.md](docs/ANFITRIONES.md) |
 
 ## Instalación
 
