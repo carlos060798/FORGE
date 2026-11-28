@@ -184,7 +184,10 @@ export function motivoDestinoProtegido(ruta, aRelativa, protegidaConfig) {
   const rel = aRelativa(ruta);
   if (esSecreto(rel) || esSecreto(ruta)) return 'un archivo de secretos';
   if (esRutaCriticaDelGuardian(rel)) return 'la configuración o los archivos del propio guardián';
-  if (esNombreCorto(ruta)) return 'un nombre corto 8.3 que puede apuntar a un archivo protegido';
+  // Solo la parte que cae dentro del proyecto: un `~1` en la carpeta del propio proyecto (C:\Users\RUNNER~1\…, o cualquier
+  // usuario con más de 8 caracteres) no debe bloquear todas sus escrituras. Fuera del proyecto se mira la ruta completa.
+  const dentro = !rel.startsWith('..') && !/^([a-zA-Z]:)?[\\/]/.test(rel);
+  if (esNombreCorto(dentro ? rel : ruta)) return 'un nombre corto 8.3 que puede apuntar a un archivo protegido';
   if (protegidaConfig && protegidaConfig(rel)) return 'la configuración protegida de calidad';
   return null;
 }

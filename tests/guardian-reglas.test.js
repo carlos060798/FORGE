@@ -6,7 +6,7 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { segmentar, evaluarComando, esRutaCriticaDelGuardian, esSecreto, escribeAlgo } from "../core/evidencia/guardian-reglas.js";
+import { segmentar, evaluarComando, esRutaCriticaDelGuardian, esSecreto, escribeAlgo, motivoDestinoProtegido } from "../core/evidencia/guardian-reglas.js";
 
 import { esConfiguracionProtegida } from "../core/evidencia/protegidos.js";
 
@@ -122,5 +122,27 @@ describe("guardián — rutas y secretos", () => {
   test("escribeAlgo (para agentes de solo lectura)", () => {
     for (const c of ["echo x > a.js", "printf x > src/a.js", "tee a.txt", "sed -i s/a/b/ a", "cp a b", "mv a b", "rm a", "git commit -m x", "touch a", "node -e \"require('fs').writeFileSync('a','b')\""]) assert.equal(escribeAlgo(c), true, c);
     for (const c of ["ls -la", "cat a.js", "grep x a", "git log", "git diff", "echo x 2>/dev/null", "node --version"]) assert.equal(escribeAlgo(c), false, c);
+  });
+});
+
+describe("guardián — nombres cortos 8.3: solo importa la parte que cae dentro del proyecto", () => {
+  // aRelativa simula lo que hace el guardián: ruta relativa al proyecto (cwd); fuera del proyecto devuelve «../…»
+  const aRelativa = (cwd) => (r) => {
+    const n = r.split(String.fromCharCode(92)).join("/");
+    return n.startsWith(cwd + "/") ? n.slice(cwd.length + 1) : "../" + n;
+  };
+  test("un proyecto cuya ruta lleva un nombre corto (C:/Users/RUNNER~1) no bloquea sus propios archivos", () => {
+    const cwd = "C:/Users/RUNNER~1/AppData/Local/Temp/proyecto";
+    assert.equal(motivoDestinoProtegido(cwd + "/src/a.js", aRelativa(cwd)), null);
+    const conBarras = cwd.split("/").join(String.fromCharCode(92)) + String.fromCharCode(92) + "src" + String.fromCharCode(92) + "a.js";
+    assert.equal(motivoDestinoProtegido(conBarras, aRelativa(cwd)), null);
+  });
+  test("un nombre corto dentro del proyecto sigue bloqueado", () => {
+    const cwd = "C:/Users/RUNNER~1/AppData/Local/Temp/proyecto";
+    assert.match(String(motivoDestinoProtegido(cwd + "/TSCONF~1.JSO", aRelativa(cwd))), /8.3/);
+    assert.match(String(motivoDestinoProtegido("src/CONFIG~1/a.js", aRelativa("C:/p"))), /8.3/);
+  });
+  test("un archivo fuera del proyecto con un nombre corto sigue bloqueado", () => {
+    assert.match(String(motivoDestinoProtegido("C:/Users/RUNNER~1/otro/x.js", aRelativa("C:/proyecto"))), /8.3/);
   });
 });
