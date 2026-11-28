@@ -348,6 +348,8 @@ Para probar el implementador por turnos, la misma orden con `FORGE_IMPLEMENTADOR
 | 1 | Fallo, o no se puede empezar (etapa, lenguaje, ciclo ya en marcha, decisión no válida) |
 | 3 | Hay tareas que esperan tu decisión |
 | 4 | Docker no está disponible, no tiene el mecanismo de aislamiento pedido en `sandbox.runtime`, o el proyecto pide uno que no autorizaste con `FORGE_RUNTIMES_PERMITIDOS` |
+| 5 | `--motor clasico` en un lenguaje sin runner (Java, Ruby, PHP, C#, Dart o sin manifiesto): no se ejecutó nada |
+| 6 | Falta la clave del proveedor de modelos elegido: no se llamó a ningún modelo. El proveedor de pruebas solo se acepta con `--proveedor stub` o `FRAGUA_LLM_PROVIDER=stub` en tu entorno |
 
 ## Límites conocidos
 

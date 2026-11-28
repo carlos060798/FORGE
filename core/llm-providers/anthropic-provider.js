@@ -29,6 +29,7 @@
 
 import { LlmProvider } from './provider-interface.js';
 import { modeloDeNivel } from './niveles.js';
+import { ErrorClaveAusente } from './errores.js';
 
 const MODELOS = {
   opus:   'claude-opus-4-8',
@@ -190,7 +191,8 @@ export class AnthropicProvider extends LlmProvider {
     } else {
       const sdk = await import('@anthropic-ai/sdk').catch(() => null);
       if (!sdk || !this.apiKey) {
-        return { output: `[stub-anthropic] sin SDK o API key. Prompt: ${userPrompt.slice(0, 80)}` };
+        // Antes devolvía texto de relleno: una ejecución sin clave parecía normal. El proveedor de pruebas es `stub`, y se elige
+        throw new ErrorClaveAusente('anthropic', 'ANTHROPIC_API_KEY');
       }
       client = new sdk.default({ apiKey: this.apiKey });
     }

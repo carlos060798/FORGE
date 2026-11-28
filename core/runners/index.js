@@ -12,6 +12,27 @@ import { createPythonRunner } from './python-runner.js';
 import { GoRunner } from './go-runner.js';
 import { RustRunner } from './rust-runner.js';
 
+/** Lenguajes con runner propio. Añadir uno exige añadir su caso en `runnerForStack`. */
+export const LENGUAJES_CON_RUNNER = Object.freeze(['typescript', 'javascript', 'python', 'go', 'rust']);
+
+/**
+ * El lenguaje detectado no tiene runner. Quien llama decide por la clase o por `code`, no por el texto.
+ * Antes se usaba en silencio el de Node (y se ejecutaba `npm test` en un proyecto que no es de Node).
+ */
+export class ErrorRunnerNoDisponible extends Error {
+  /** @param {string} lenguaje el lenguaje detectado */
+  constructor(lenguaje) {
+    const lista = LENGUAJES_CON_RUNNER.join(', ');
+    super(
+      `No hay runner para el lenguaje detectado: "${lenguaje}". Lenguajes con runner: ${lista}. No se ejecutó nada. ` +
+      `/ No runner for the detected language: "${lenguaje}". Languages with a runner: ${lista}. Nothing was run.`,
+    );
+    this.name = 'ErrorRunnerNoDisponible';
+    this.code = 'runner_no_disponible';
+    this.lenguaje = lenguaje;
+  }
+}
+
 /**
  * @param {import('../stack-detector.js').StackInfo} stack
  * @param {string} cwd
@@ -29,6 +50,6 @@ export function runnerForStack(stack, cwd) {
     case 'rust':
       return new RustRunner();
     default:
-      return createNodeRunner(cwd);
+      throw new ErrorRunnerNoDisponible(String(stack.lenguaje));
   }
 }

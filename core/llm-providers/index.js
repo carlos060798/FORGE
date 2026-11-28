@@ -39,6 +39,7 @@ import { OpenAIProvider }    from './openai-provider.js';
 import { OllamaProvider }    from './ollama-provider.js';
 import { GeminiProvider }    from './gemini-provider.js';
 import { StubProvider }      from './stub-provider.js';
+export { ErrorClaveAusente, ErrorStubNoPedido } from './errores.js';
 import { leerModelosDe }     from '../ciclo/config.js';
 import { leerVariable, leerVariableRestrictiva } from '../entorno.js';
 

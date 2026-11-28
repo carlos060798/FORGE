@@ -752,7 +752,7 @@ describe("Contrato de proveedor — conversar y admiteHerramientas (RF-004)", ()
     assert.equal(p.admiteHerramientas, false);
     await assert.rejects(p.conversar({ model: "sonnet", systemPrompt: "s", mensajes: [{ rol: "usuario", contenido: "x" }], herramientas: [] }), /falta el SDK o la clave/);
     // El método de siempre no cambia de comportamiento
-    assert.match((await p.complete({ model: "sonnet", systemPrompt: "s", userPrompt: "hola" })).output, /^\[stub-anthropic\]/);
+    await assert.rejects(p.complete({ model: "sonnet", systemPrompt: "s", userPrompt: "hola" }), /Falta la clave/);
   });
 
   test("OpenAI solo admite herramientas con clave; Ollama sí, hasta que un modelo las rechaza (spec proveedores-agnosticos, F2 y F3)", async () => {

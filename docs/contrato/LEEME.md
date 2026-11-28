@@ -53,7 +53,7 @@ Reglas:
 | `fragua verificar` | 0 | `pasa` |
 | | 1 | `falla`, `sin_pruebas` o uso incorrecto |
 | | 4 | `infraestructura`: no hay aislamiento; no se ejecutó nada en tu equipo |
-| `fragua run` | 0 / 1 / 3 / 4 | ok / fallo / revisión pendiente / sin aislamiento (`core/engine-cli.js`, `SALIDA`) |
+| `fragua run` | 0 / 1 / 3 / 4 / 5 / 6 | ok / fallo / revisión pendiente / sin aislamiento / sin runner para el lenguaje (solo `--motor clasico`) / falta la clave del proveedor (`core/engine-cli.js`, `SALIDA`) |
 
 `codigoSalida` del resultado coincide con el código del proceso.
 
