@@ -30,13 +30,9 @@ import { detectStack } from './stack-detector.js';
 import { runnerForStack, ErrorRunnerNoDisponible } from './runners/index.js';
 import { parseSpecMd, validateSpec, checkCoverage } from './spec.js';
 import { sessionBudget } from './session-budget.js';
-<<<<<<< HEAD
+import { abrirLibroClasico } from './libro-clasico.js';
 import { ErrorProveedorDesconocido, ErrorClaveAusente, ErrorStubNoPedido, crearProvider } from './llm-providers/index.js';
 import { leerVariable, fijarVariable } from './entorno.js';
-=======
-import { abrirLibroClasico } from './libro-clasico.js';
-import { ErrorProveedorDesconocido, crearProvider } from './llm-providers/index.js';
->>>>>>> tmp/tope
 import { lineaRevision } from './precios.js';
 import { circuitBreaker } from './execution-context.js';
 import { cargarTareas, specActiva } from './tareas.js';
