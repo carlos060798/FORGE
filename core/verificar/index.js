@@ -91,7 +91,7 @@ export async function verificar(opciones = {}) {
   if (opciones.registrar === true) {
     const { registrarVerificacion } = await import('./registro.js');
     const reg = registrarVerificacion(cwd, r);
-    r.registro = reg.ok === true ? { id: reg.id, archivo: reg.archivo } : { error: reg.error };
+    r.registro = reg.ok === true ? { id: reg.id, archivo: reg.archivo, garantia: reg.garantia } : { error: reg.error };
     // Pidió evidencia y no quedó: un éxito sin su registro no es lo que se pidió
     if (!reg.ok && r.codigoSalida === 0) r.codigoSalida = 1;
   }

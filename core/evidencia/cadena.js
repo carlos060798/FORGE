@@ -4,8 +4,8 @@
  * Spec 2026-10-14-puertas-de-calidad-y-evidencia, fase A. Cada `forge verificar --registrar` guarda en
  * `.sdd/verificaciones/<id>.json` el resultado más un bloque `evidencia`:
  *
- *   evidencia = { version, fragua, spec, commit, pruebas, imagen, modelos, aprobador, omitidos,
- *                 firmado, anterior, sha256, firma }
+ *   evidencia = { version, fragua, spec, commit, pruebas, imagen, modelos, garantia, honestidad, aprobador, omitidos,
+ *                 firmado, anterior, sha256, firma }   (garantia y honestidad desde la versión 2)
  *
  *   sha256 = SHA-256 de canonico(informe SIN evidencia.sha256 ni evidencia.firma)
  *   firma  = HMAC-SHA256 con la clave local del usuario de canonico(informe SIN evidencia.firma, CON sha256)
@@ -41,13 +41,16 @@ import { fileURLToPath } from 'node:url';
 import { canonico, claveLocal, directorioDeEstado, existeEstado, firmar, firmaValida, rutaDeEstado } from '../estado-usuario.js';
 import { PREFIJO_GIT, entornoGit } from '../verificar/cambios.js';
 import { adquirir, ErrorBloqueado } from '../ciclo/candado.js';
+import { bloqueDeGarantia } from '../modos/evidencia.js';
+import { GARANTIAS } from '../modos/garantia.js';
 
 /** Espera síncrona corta (el registro es síncrono como el resto de la cadena). @param {number} ms */
 function esperarMs(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
 import { leerArchivo } from '../escritura-segura.js';
 import { buscarAprobacion } from '../aprobaciones-identidad.js';
 
-export const VERSION_EVIDENCIA = 1;
+// 2: campos `garantia` (G0-G3, obligatorio) y `honestidad` (spec 2026-11-27-nivel-de-garantia-en-evidencia; core/modos/evidencia.js)
+export const VERSION_EVIDENCIA = 2;
 export const DIRECTORIO_INFORMES = path.posix.join('.sdd', 'verificaciones');
 const ARCHIVO_CABEZA = 'cadena-cabeza.json';
 const MAX_INFORMES = 5000;
@@ -339,6 +342,8 @@ function recorrer(cwd, opciones = {}) {
     if (!HEX64.test(String(ev.sha256 ?? '')) || hashDeInforme(json) !== ev.sha256) { err('alterado', json, 'el contenido no coincide con su sha256 (informe alterado)'); continue; }
     if (porHash.has(ev.sha256)) { err('duplicado', json, 'dos informes con el mismo sha256'); continue; }
     porHash.set(ev.sha256, json);
+    // Desde la versión 2 el nivel de garantía es obligatorio y de lista cerrada; un informe v1 no lo tiene (no es error)
+    if (!(Number.isInteger(ev.version) && ev.version < 2) && !GARANTIAS.includes(ev.garantia)) err('garantia', json, `el campo garantia falta o no es válido (${texto(String(ev.garantia), 20)}); admitidos: ${GARANTIAS.join(', ')}`);
     if (ev.anterior !== null && !HEX64.test(String(ev.anterior))) err('anterior', json, 'el campo anterior no es un hash ni null');
     if (typeof ev.firma === 'string') {
       if (clave === null) { /* no verificable aquí */ }
@@ -502,6 +507,9 @@ export function construirInforme(cwd, id, resultado, opciones = {}) {
   const previa = recorrer(raiz, { env });
   const anterior = previa.tip ? evDe(previa.tip).sha256 : null;
   if (previa.tip && !previa.ok) omitidos.cadenaPrevia = 'la cadena anterior no pasa la comprobación: este informe se encadena al último informe legible';
+  // Nivel de garantía calculado por el código a partir de hechos del motor (nunca declarado): core/modos/evidencia.js
+  const g = bloqueDeGarantia(raiz, resultado, { env, modelos });
+  Object.assign(omitidos, g.omitidos);
 
   const leidaSpec = leerSpec(raiz, env);
   if (leidaSpec.aprobador) delete omitidos.aprobador;
@@ -515,6 +523,8 @@ export function construirInforme(cwd, id, resultado, opciones = {}) {
     modelos,
     ...(sinModeloReal ? { sin_modelo_real: true } : {}),
     ...resumenDePuertas(resultado.puertas),
+    garantia: g.garantia,
+    honestidad: g.honestidad,
     aprobador: leidaSpec.aprobador,
     omitidos,
     firmado: clave !== null,

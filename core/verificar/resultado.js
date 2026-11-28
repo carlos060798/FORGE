@@ -7,6 +7,7 @@
 
 import { cola, redactar } from '../ciclo/redactar.js';
 import { AVISO_ADVERSARIO } from './mutacion.js';
+import { textoDeGarantia } from '../modos/garantia.js';
 
 /** Versión del formato del objeto; sube si cambia algún campo. */
 export const FORMATO = 1;
@@ -75,7 +76,7 @@ export function crearResultado(datos) {
     // Bloque opcional (core/puertas): SOLO si el proyecto declara puertas. Sin sección, el resultado es el de siempre.
     ...(datos.puertas ? { puertas: sanearPuertas(datos.puertas) } : {}),
     // Con --registrar: { id, archivo } o { error }; null si no se pidió
-    registro: /** @type {null | { id?: string, archivo?: string, error?: string }} */ (null),
+    registro: /** @type {null | { id?: string, archivo?: string, garantia?: string, error?: string }} */ (null),
   };
 }
 
@@ -121,6 +122,7 @@ export function textoDelResultado(r) {
   if (r.puertas) l.push(...textoDePuertas(r.puertas));
   if (r.mutacion) l.push(...textoDeMutacion(r.mutacion));
   if (r.registro) l.push(r.registro.error ? `Registro: NO se pudo registrar: ${r.registro.error}` : `Registro: ${r.registro.archivo}`);
+  if (r.registro?.garantia) l.push(textoDeGarantia(r.registro.garantia, 'es'));
   if (r.salida) l.push('--- salida de las pruebas (acotada y redactada) ---', r.salida.trimEnd());
   return l.join('\n');
 }

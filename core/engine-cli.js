@@ -43,6 +43,7 @@ import { barrerCopiasDeSesiones, barrerMutacionesDeProcesosMuertos } from './cic
 import { DockerCli } from './sandbox/docker-cli.js';
 import { firmarEvento, identidadDelAprobador, motivoSinAprobacionParaEjecutar } from './aprobaciones-identidad.js';
 import { comprobarEntorno, construirSandbox } from './sandbox/crear-sandbox.js';
+import { exigirModo } from './modos/puerta.js';
 
 export const SALIDA = { OK: 0, FALLO: 1, REVISION: 3, SIN_AISLAMIENTO: 4, RUNNER_NO_DISPONIBLE: 5, CLAVE_AUSENTE: 6 };
 const DECISIONES = ['continuar', 'aceptar', 'abortar'];
@@ -376,6 +377,7 @@ async function cmdStatus(cwd) {
 
 async function cmdResume(cwd, flags = {}, opciones = {}) {
   exigirProveedor(cwd, flags);
+  exigirModo(cwd);
   const deps = buildDeps(cwd);
   exigirAprobacionDeSpec(cwd, flags, deps);
   const { log, fsm, store, registry } = deps;
@@ -496,6 +498,7 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
 
 async function cmdRun(cwd, flags, opciones = {}) {
   exigirProveedor(cwd, flags);
+  exigirModo(cwd);   // modos de riesgo: antes de crear estado o llamar a un modelo (sale con su código propio)
   const deps = buildDeps(cwd);
   exigirAprobacionDeSpec(cwd, flags, deps);
   const { store, log, registry, fsm } = deps;
