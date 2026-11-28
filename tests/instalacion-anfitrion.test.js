@@ -198,9 +198,9 @@ describe("pseudocódigo de Claude Code fuera de Claude (paquete I)", () => {
     }
   });
   test("Claude Code no cambia: la adaptación solo se aplica a otras herramientas (el instalador no la usa para claude)", () => {
-    const md = readFileSync(join(ROOT, "commands", "sdd.implementar.md"), "utf8");
+    const md = readFileSync(join(ROOT, "commands", "sdd.analizar.md"), "utf8");
     assert.match(md, /Task\(/);
-    assert.match(md, /TodoWrite/);
+    assert.match(readFileSync(join(ROOT, "commands", "sdd.implementar.md"), "utf8"), /TodoWrite/);
   });
   test("la nota de anfitrión explica el pseudocódigo y los scripts claude-hooks", () => {
     const nota = notaDeAnfitrion("$");

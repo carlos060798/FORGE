@@ -22,6 +22,8 @@ Traducir el estado técnico del pipeline Fragua a lenguaje humano. Útil cuando 
 - `/forge.explicame`
 - `/forge why`
 - `/forge explica`
+
+> Alias de skill: lo reconoce tu asistente; no es una orden de la CLI de Fragua.
 - Cualquier pregunta sobre "¿qué está pasando?", "¿qué hizo Fragua?", "¿qué sigue?"
 
 ## Cómo funciona
