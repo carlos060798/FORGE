@@ -6,6 +6,7 @@ import { LlmAgentAdapter } from './agent-registry.js';
 import { bus } from './event-bus.js';
 import { sessionBudget } from './session-budget.js';
 import { circuitBreaker } from './execution-context.js';
+import { ErrorConsumo } from './libro-costos.js';
 
 const CODE_AGENTS = new Set(['desarrollador-backend', 'desarrollador-frontend', 'tester']);
 
@@ -15,14 +16,17 @@ export class Orchestrator {
    * @param {import('./state-machine.js').PipelineStateMachine} stateMachine
    * @param {import('./event-log.js').EventLog} log
    * @param {import('./state-store.js').FileSystemStateStore} store
-   * @param {{ cwd: string, parallelThreshold?: number, stopOnFailure?: boolean, runner?: import('./runners/runner.js').Runner, ciclo?: import('./ciclo/index.js').CicloVerificado, decision?: { decision: string, taskIds: string[], iteracionesExtra?: number, presupuestoExtra?: number } }} options
+   * @param {{ cwd: string, parallelThreshold?: number, stopOnFailure?: boolean, runner?: import('./runners/runner.js').Runner, ciclo?: import('./ciclo/index.js').CicloVerificado, libro?: import('./libro-costos.js').LibroDeSesion, decision?: { decision: string, taskIds: string[], iteracionesExtra?: number, presupuestoExtra?: number } }} options
    *   Con `ciclo`, las tareas de código pasan por el ciclo verificado y se ejecutan en secuencia.
+   *   Con `libro` (motor clásico), no se inicia ninguna llamada con el tope alcanzado y cada una se anota en el libro; va en secuencia.
    */
   constructor(registry, stateMachine, log, store, options) {
     this.registry     = registry;
     this.stateMachine = stateMachine;
     this.log          = log;
     this.store        = store;
+    /** Un proveedor respondió sin datos de consumo: no se inicia ninguna llamada más (ver _puedeLlamar) */
+    this._consumoNoInformado = false;
     this.options = {
       parallelThreshold: 3,
       stopOnFailure: true,
@@ -54,7 +58,8 @@ export class Orchestrator {
       if (pending.length === 0) continue;
 
       // En modo ciclo el área de trabajo y el presupuesto son compartidos: nunca en paralelo
-      const levelResults = !this.options.ciclo && pending.length >= this.options.parallelThreshold
+      // Con libro de costos tampoco: la parada dura exige comprobar el libro antes de CADA llamada
+      const levelResults = !this.options.ciclo && !this.options.libro && pending.length >= this.options.parallelThreshold
         ? await this._runParallel(pending, apiKey)
         : await this._runSequential(pending, apiKey);
 
@@ -65,7 +70,7 @@ export class Orchestrator {
         } else if (result.status === 'en_revision') {
           // Hace falta la decisión de una persona: no se sigue con las tareas siguientes
           pausedTasks.push(result);
-          return { ok: false, completedTasks, failedTasks, pausedTasks, abortedTasks, totalDurationMs: Date.now() - startTime };
+          return { ok: false, completedTasks, failedTasks, pausedTasks, abortedTasks, totalDurationMs: Date.now() - startTime, ...(result.presupuestoAgotado ? { presupuestoAgotado: result.presupuestoAgotado } : {}) };
         } else if (result.status === 'abortada') {
           // Decision humana, no un fallo: se detiene sin marcar error (las siguientes dependen de ella)
           abortedTasks.push(result);
@@ -112,8 +117,33 @@ export class Orchestrator {
     return results;
   }
 
+  /**
+   * Parada dura del motor clásico: ¿se puede iniciar otra llamada a un modelo? Antes de la llamada, no después.
+   * Un proveedor que respondió sin datos de consumo también detiene: no se sabe cuánto costó.
+   */
+  _puedeLlamar() {
+    return !this._consumoNoInformado && (this.options.libro?.puedeLlamar() ?? true);
+  }
+
+  /** La tarea no se inicia: queda en revisión por presupuesto (código 3 en la CLI) y `forge resume` puede ampliar el tope. */
+  _detenidaPorPresupuesto(task, start) {
+    const p = this.options.libro.presupuesto;
+    const detalle = this._consumoNoInformado
+      ? `Un proveedor respondió sin datos de consumo y no se puede contabilizar el gasto (${p.gastado_usd.toFixed(2)} de ${p.tope_usd.toFixed(2)} USD contabilizados). No se inicia ninguna llamada más.`
+      : `Se alcanzó el tope de gasto: ${p.gastado_usd.toFixed(2)} de ${p.tope_usd.toFixed(2)} USD. No se inicia ninguna llamada más; para seguir: forge resume --decision continuar --presupuesto-extra <USD>`;
+    const datos = { taskId: task.id, motivo: 'presupuesto', detalle, gastado_usd: p.gastado_usd, tope_usd: p.tope_usd };
+    this.log.append('task_paused', datos, { taskId: task.id, agent: task.agente });
+    return {
+      taskId: task.id, agente: task.agente, status: 'en_revision', output: '', durationMs: Date.now() - start, error: detalle,
+      ciclo: { revision: { motivo: 'presupuesto', detalle } },
+      presupuestoAgotado: { taskId: task.id, gastado_usd: p.gastado_usd, tope_usd: p.tope_usd },
+    };
+  }
+
   async _executeTask(task, apiKey) {
     const start = Date.now();
+
+    if (this.options.libro && !this._puedeLlamar()) return this._detenidaPorPresupuesto(task, start);
 
     if (circuitBreaker.nivel === 'sandbox') {
       const error = 'CircuitBreaker activo (nivel sandbox) — tarea omitida. Resuelve los errores anteriores.';
@@ -159,15 +189,25 @@ export class Orchestrator {
     this.log.append('agent_invoked', { agente: task.agente, taskId: task.id }, { taskId: task.id, agent: task.agente });
 
     const agentResult = /** @type {any} */ (await agent.execute(ctx));
+    // El libro común anota lo gastado en cuanto vuelve la llamada (también si falló: pudo cobrarse)
+    const consumoNoInformado = this._anotarGasto(agentResult, agent, def);
     this.log.append('agent_result', { taskId: task.id, ok: agentResult.ok, inputTokens: agentResult.inputTokens, outputTokens: agentResult.outputTokens }, { taskId: task.id, agent: task.agente });
     await bus.emit('agent:result', {
       agente: task.agente, taskId: task.id,
       tokens_input: agentResult.inputTokens ?? 0, tokens_output: agentResult.outputTokens ?? 0,
       // Caché de prompts: tokens guardados y reutilizados, que tokens_input NO incluye
       tokens_cache_escritura: agentResult.cacheCreationTokens ?? 0, tokens_cache_lectura: agentResult.cacheReadTokens ?? 0,
+      proveedor: agentResult.provider ?? agent._provider?.nombre,
       modelo: agentResult.modelo ?? agent._provider?.resolveModelId?.(def.model ?? 'sonnet') ?? def.model ?? 'sonnet', durationMs: agentResult.durationMs ?? 0,
       ok: agentResult.ok,
     });
+
+    if (consumoNoInformado) {
+      const error = consumoNoInformado;
+      this.log.append('task_failed', { taskId: task.id, error }, { taskId: task.id });
+      await bus.emit('task:failed', { taskId: task.id, agente: task.agente, error });
+      return { taskId: task.id, agente: task.agente, status: 'fallida', output: '', durationMs: Date.now() - start, error };
+    }
 
     if (!agentResult.ok) {
       const error = agentResult.error ?? 'El agente falló sin mensaje de error';
@@ -192,6 +232,33 @@ export class Orchestrator {
     this.log.appendEnvelope('task_completed', { taskId: task.id }, { from: `agente:${task.agente}`, to: 'pipeline' }, { taskId: task.id });
     await bus.emit('task:completed', { taskId: task.id, agente: task.agente, durationMs: agentResult.durationMs ?? 0 });
     return { taskId: task.id, agente: task.agente, status: 'completada', output: agentResult.output, durationMs: Date.now() - start, runnerResult };
+  }
+
+  /**
+   * Anota en el libro común (si hay) lo que costó la llamada. Devuelve un mensaje si el proveedor no
+   * informó del consumo: entonces no se inicia ninguna llamada más (falla cerrado, como el ciclo).
+   */
+  _anotarGasto(agentResult, agent, def) {
+    const libro = this.options.libro;
+    if (!libro) return null;
+    const proveedor = String(agentResult.provider ?? agent._provider?.nombre ?? '');
+    const modelo = String(agentResult.modelo ?? agent._provider?.resolveModelId?.(def.model ?? 'sonnet') ?? def.model ?? 'sonnet');
+    try {
+      // Intentos cancelados por tiempo: el proveedor pudo cobrar su entrada aunque no hubiera respuesta
+      const estimados = agentResult.tokensEstimadosCancelados ?? agentResult.tokensEstimados;
+      if (agentResult.abortada === true || agentResult.intentosCancelados > 0) libro.registrarAbortada({ abortada: true, tokensEstimados: estimados, proveedor, modelo });
+      if (agentResult.ok) {
+        libro.registrar({
+          proveedor, modelo, inputTokens: agentResult.inputTokens, outputTokens: agentResult.outputTokens,
+          cacheCreationTokens: agentResult.cacheCreationTokens, cacheReadTokens: agentResult.cacheReadTokens,
+        });
+      }
+    } catch (e) {
+      if (!(e instanceof ErrorConsumo)) throw e;
+      this._consumoNoInformado = true;
+      return e.message;
+    }
+    return null;
   }
 
   /**
