@@ -22,6 +22,8 @@ Generar un resumen estructurado y visualmente atractivo del estado actual del pr
 - Cuando el usuario pide "genera un resumen del estado"
 - Cuando el usuario quiere compartir progreso con su equipo
 
+> Alias de skill: lo reconoce tu asistente; no es una orden de la CLI de Fragua.
+
 ## Qué genera
 
 Un documento Markdown con:

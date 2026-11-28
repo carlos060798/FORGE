@@ -95,6 +95,8 @@ Para todo lo demás, delega a `/sdd [intención del usuario]` y deja que el hub 
 
 ## Alias especiales
 
+Las formas de abajo (`/forge why`, `/forge explica`, `/forge deploy`, `/forge share`, `/forge progress`) son **alias de skill**: palabras que tu asistente reconoce y asocia con una skill. **No son órdenes de la CLI de Fragua** (no existe ninguna orden de terminal con esos nombres) y no deben escribirse en una terminal. Si tu herramienta no las reconoce, pide lo mismo con palabras («explícame qué pasó», «publica en Vercel», «comparte el progreso») o invoca la skill por su nombre.
+
 ### `/forge.explicame` y `/forge why`
 
 Cuando el usuario escribe `/forge.explicame`, `/forge why` o `/forge explica`, activa inmediatamente el skill `skills/explicame/SKILL.md`.

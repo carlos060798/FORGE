@@ -54,7 +54,7 @@ SIEMPRE incluir:
   sdd-lite/commands/sdd.interpretar.md
   sdd-lite/skills/descubrir-idea/SKILL.md
   sdd-lite/skills/interpretar-idea/SKILL.md
-  sdd-lite/core/ir.types.ts
+  core/ir.types.js
   .sdd/ir.json                          ← el IR del proyecto
   INSTALL.md                            ← generado por este comando
 
@@ -72,8 +72,8 @@ SI se usó el diseño:
 
 SI se completó el pipeline:
   sdd-lite/commands/sdd.construir.md
-  sdd-lite/core/ir-to-spec-mapper.ts
-  sdd-lite/core/project-memory.ts
+  core/ir-to-spec-mapper.js
+  core/project-memory.js
   sdd-lite/commands/sdd.exportar.md
   .sdd/spec-draft.json
   [código generado del proyecto]
@@ -148,7 +148,7 @@ const base = [
   ['sdd-lite/commands/sdd.interpretar.md', 'sdd-lite/commands/sdd.interpretar.md'],
   ['sdd-lite/skills/descubrir-idea/SKILL.md', 'sdd-lite/skills/descubrir-idea/SKILL.md'],
   ['sdd-lite/skills/interpretar-idea/SKILL.md', 'sdd-lite/skills/interpretar-idea/SKILL.md'],
-  ['sdd-lite/core/ir.types.ts', 'sdd-lite/core/ir.types.ts'],
+  ['core/ir.types.js', 'core/ir.types.js'],
 ];
 for (const [s, d] of base) { cp(s, d); incluidos.push(d); }
 
@@ -192,8 +192,8 @@ const pipelineDone = estado.pipeline_step === 'done' || !!estado.spec_activa;
 if (pipelineDone) {
   const pipeFiles = [
     ['sdd-lite/commands/sdd.construir.md', null],
-    ['sdd-lite/core/ir-to-spec-mapper.ts', null],
-    ['sdd-lite/core/project-memory.ts', null],
+    ['core/ir-to-spec-mapper.js', null],
+    ['core/project-memory.js', null],
   ];
   for (const [s] of pipeFiles) { cp(s, s); incluidos.push(s); }
 

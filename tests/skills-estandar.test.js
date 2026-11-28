@@ -101,7 +101,7 @@ describe("avisosDeSkill: el cuerpo largo es un aviso, no un error", () => {
   // La especificación RECOMIENDA menos de 500 líneas (carga progresiva); no lo exige. Estas skills salen de comandos largos
   // y partirlos queda fuera de esta entrega. La lista fija las excepciones conocidas: una quinta hace fallar la prueba, y si
   // se acorta una hay que quitarla de aquí (docs/limitations.md lo recoge como límite).
-  const LARGAS_CONOCIDAS = ["sdd-compliance", "sdd-constitucion", "sdd-implementar", "sdd-planificar"];
+  const LARGAS_CONOCIDAS = ["sdd-compliance", "sdd-constitucion", "sdd-planificar"];
   test(`las skills generadas de comandos con más de 500 líneas son exactamente las conocidas: ${LARGAS_CONOCIDAS.join(", ")}`, () => {
     const largas = [...generadas].filter(([, md]) => avisosDeSkill(md).length > 0).map(([n]) => n).sort();
     assert.deepEqual(largas, LARGAS_CONOCIDAS);
