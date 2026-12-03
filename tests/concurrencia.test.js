@@ -13,15 +13,18 @@
  * verdad (FORGE_TEST_DOCKER=1).
  */
 
-import { test, describe } from "node:test";
+import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
   candadoDeProyecto, comprobarFinal, conTope, contenedores, dockerActivo, ejecutar, escenario, escribirGuion, esperar, estadoDeTarea,
-  eventos, gasto, lanzar, lineas, REGLA, sesionActual, sesiones,
+  eventos, gasto, lanzar, matarPendientes, lineas, REGLA, sesionActual, sesiones,
 } from "./fixtures/ciclo-guionizado.mjs";
+
+// Una prueba que falla a medias no puede dejar el proceso vivo
+afterEach(async () => { await matarPendientes(); });
 
 const RUN = ["run", "--tasks", "tareas.json", "--motor", "ciclo"];
 const enLaLlamadaDePruebas = (e) => lineas(e.llamadas).some((l) => l.fase === "inicio" && l.regla === REGLA.pruebas);

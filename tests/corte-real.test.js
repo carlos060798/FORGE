@@ -20,7 +20,7 @@
  * llamadas, así que sirve igual para el proceso cortado y para el que reanuda.
  */
 
-import { test, describe } from "node:test";
+import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -31,10 +31,13 @@ import { StubProvider } from "../core/llm-providers/stub-provider.js";
 import { barrerCopiasDeSesiones, barrerMutacionesDeProcesosMuertos } from "../core/ciclo/restos.js";
 import {
   candadoDeProyecto, candados, comprobarFinal, contenedores, copiasDeMutacion, copiasDeTrabajo, dockerActivo, ejecutar, escenario,
-  escribirGuion, esperar, estadoDeTarea, eventos, gasto, lanzar, lineas, LLAMADAS_DEL_CICLO, matar, puntos, REGLA, sesionActual, sesiones,
+  escribirGuion, esperar, estadoDeTarea, eventos, gasto, lanzar, lineas, LLAMADAS_DEL_CICLO, matar, matarPendientes, puntos, REGLA, sesionActual, sesiones,
 } from "./fixtures/ciclo-guionizado.mjs";
 
 const tmp = (p) => mkdtempSync(join(tmpdir(), p));
+
+// Una prueba que falla antes de su corte no puede dejar el proceso vivo
+afterEach(async () => { await matarPendientes(); });
 
 // ─── El proveedor de pruebas, guionizado por reglas ───────────────────────────────────────────
 
@@ -373,6 +376,15 @@ function cortes(real) {
 
 describe("corte real del proceso — con el Docker falso", () => {
   cortes(false);
+
+  test("un proceso que una prueba deja en marcha se mata y no cuelga la suite", async () => {
+    const e = escenario(SIN_MEDIR);
+    const p = lanzar(e, RUN, { env: { FALSO_PARAR_EN_EJECUCION: "1" } });
+    await esperar(() => lineas(e.docker).some((l) => l.orden === "run" && l.n === 1), { que: "la primera ejecución", proceso: p });
+    assert.equal(p.fin(), null, "sigue en marcha");
+    assert.equal(await matarPendientes(), 1);
+    assert.notEqual(p.fin(), null);
+  });
 
   test("corte a mitad de la medición por mutación: las alteraciones ya probadas no se repiten", async () => {
     const referencia = escenario();

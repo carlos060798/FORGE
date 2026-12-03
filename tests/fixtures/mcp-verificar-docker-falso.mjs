@@ -34,9 +34,11 @@ const ejecutar = (args) => new Promise((resolver) => {
     if (args[0] === "version" && process.env.FALSO_SIN_DOCKER === "1") return resolver({ ...base, code: 1, stderr: "Cannot connect to the Docker daemon" });
     return resolver({ ...base, stdout: args[0] === "version" ? "0.0.0-falso\n" : "" });
   }
+  // La sonda de lectura de la copia (E-03) no es una ejecución de pruebas: aquí la copia siempre se lee
+  const nombre = String(args[args.indexOf("--name") + 1]);
+  if (nombre.endsWith("-sonda")) { anotar({ orden: "sonda", nombre }); return resolver({ ...base }); }
   const montaje = String(args[args.indexOf("--mount") + 1]);
   const copia = /source=(.*),target=/.exec(montaje)?.[1] ?? "";
-  const nombre = String(args[args.indexOf("--name") + 1]);
   anotar({ orden: "run", copia, nombre });
   if (process.env.FALSO_COLGAR === "1") { colgados.set(nombre, resolver); return; }
   if (process.env.FALSO_SALIDA_GRANDE) return resolver({ ...base, code: 0, stdout: "x".repeat(Number(process.env.FALSO_SALIDA_GRANDE)) });

@@ -109,7 +109,9 @@ describe("R003: paquete verificable", () => {
     for (const f of [hecho.paquete, "SUMAS.sha256", "manifiesto.json"]) assert.ok(existsSync(join(salida, f)), f);
     const m = JSON.parse(readFileSync(join(salida, "manifiesto.json"), "utf8"));
     assert.equal(m.version, JSON.parse(leer("package.json")).version);
-    assert.match(m.confirmacion, /^[0-9a-f]{40}$/);
+    // Sin repositorio (la copia que se prueba en Linux sale de `git archive`) no hay confirmación que anotar
+    if (spawnSync("git", ["rev-parse", "HEAD"], { cwd: RAIZ }).status === 0) assert.match(m.confirmacion, /^[0-9a-f]{40}$/);
+    else assert.equal(m.confirmacion, null);
     assert.equal(typeof m.conCambiosSinConfirmar, "boolean");
     const r = comprobar({ carpeta: salida });
     assert.equal(r.ok, true, r.motivos.join("; "));

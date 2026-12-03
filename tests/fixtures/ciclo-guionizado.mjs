@@ -156,11 +156,31 @@ export function lanzar(e, args, opciones = {}) {
   };
   const proc = spawn(process.execPath, [opciones.real ? CLI : FALSO, ...args], { cwd: e.dir, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   let salida = "";
+  vivos.add(proc);
+  proc.on("close", () => vivos.delete(proc));
   proc.stdout.on("data", (d) => { salida += d; });
   proc.stderr.on("data", (d) => { salida += d; });
   let fin = null;
   const terminado = new Promise((res) => proc.on("close", (codigo, senal) => { fin = { codigo, senal, salida }; res(fin); }));
   return { proc, pid: /** @type {number} */ (proc.pid), terminado, salida: () => salida, fin: () => fin };
+}
+
+/** Procesos lanzados que aún no han terminado. */
+const vivos = new Set();
+
+/**
+ * Mata lo que una prueba dejó en marcha. Si una prueba falla entre el lanzamiento y el corte, su
+ * proceso sigue vivo y el corredor de pruebas lo espera sin límite: la suite entera se queda colgada.
+ * @returns {Promise<number>} cuántos había
+ */
+export async function matarPendientes() {
+  const pendientes = [...vivos];
+  await Promise.all(pendientes.map((proc) => {
+    const cerrado = new Promise((res) => proc.once("close", res));
+    proc.kill("SIGKILL");
+    return conTope(cerrado, "muerte de un proceso pendiente");
+  }));
+  return pendientes.length;
 }
 
 /** Lanza y espera a que termine. @returns {Promise<{ codigo: number|null, senal: string|null, salida: string }>} */
