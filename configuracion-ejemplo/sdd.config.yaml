@@ -290,18 +290,17 @@ protecciones:
     - staging
 
 # ============================================================
-# FIGMA — integración con el MCP sdd-figma-mcp
+# FIGMA — claves declarativas: Fragua no trae integración propia
 # ============================================================
-# Si tu proyecto tiene diseños en Figma, define aquí el file_key.
-# El orquestador de /sdd.implementar lo usa automáticamente
-# cuando detecta tareas de tipo UI/frontend.
+# Si tu proyecto tiene diseños en Figma, puedes anotar aquí el file_key.
+# Ningún código de Fragua lee estas claves: para leer el diseño usa
+# el MCP de Figma de tu herramienta.
 #
 # Para obtener el file_key: abre el archivo en Figma → URL:
 #   figma.com/file/ESTE_ES_EL_FILE_KEY/nombre-del-archivo
 # ============================================================
 figma:
-  # Activa la integración con Figma en tareas de frontend
-  # Requiere: FIGMA_PAT en variables de entorno
+  # Declarativa: no activa nada por sí sola
   enabled: false
 
   # Clave del archivo principal de diseño del proyecto

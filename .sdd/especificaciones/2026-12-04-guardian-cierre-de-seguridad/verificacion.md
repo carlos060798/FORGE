@@ -35,6 +35,8 @@ Esas 7 ya se detenían en la base (`c43bb6d`). Cinco eran un defecto (requisito 
 - Un bloque de comprobación de una app recién creada que cambia de carpeta con una variable y después escribe con ruta relativa: lo detiene la regla del cambio de carpeta que no se puede resolver. Es un falso positivo conocido de esa regla; pegado línea a línea no se detiene.
 - El bloque de la orden de exportación: su programa lee el estado y la etapa y escribe otros archivos. Lo detiene la regla que reserva los campos de aprobación, que dentro de un programa no distingue leer el estado de escribirlo. **Falso positivo abierto**: esa orden no se puede ejecutar como bloque con el guardián activo. Arreglarlo sin debilitar la regla pide que la exportación sea una orden de la CLI o que la regla sepa qué archivo se escribe; no se decide aquí.
 
+**Actualización 2026-12-05**: los dos se cierran cambiando los bloques de las órdenes, sin tocar las reglas (spec `2026-12-05-guardian-falsos-positivos-de-comandos`).
+
 ## Qué queda abierto
 
 - **S-02** no se bloquea, por decisión (D2). Si el dueño quiere un bloqueo, haría falta una lista de dependencias acordadas que el guardián pueda leer.

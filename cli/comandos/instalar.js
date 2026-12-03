@@ -1,6 +1,6 @@
 // @ts-check
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { join, dirname, relative } from "node:path";
+import { join, dirname, relative, resolve } from "node:path";
 import { homedir } from "node:os";
 import { generarAgentsMd } from "../../core/agents-md.js";
 import { PRODUCTO, PRODUCTO_ANTIGUO } from "../../core/nombres.js";
@@ -14,6 +14,8 @@ import { adaptarAgentsMd, adaptarAgentsMdVarias } from "../../core/instalacion/a
 import { agentesPropios, carpetasDeSkills, comandosPropios, guardadas, necesitaVariante, resolverHerramientas, variantePorSkill, varianteDeRol } from "../../core/instalacion/plan-instalacion.js";
 import { ordenDe } from "../../core/instalacion/invocacion.js";
 import { DOCUMENTOS_DE_USUARIO, reescribirEnlaces } from "../../core/instalacion/documentos-usuario.js";
+import { combinarConfig } from "../../core/instalacion/plantillas-config.js";
+import { rutasDeRestos } from "../../core/instalacion/retirados.js";
 import { esNivel, limitarNivel } from "../../core/llm-providers/niveles.js";
 import { fusionarSettings } from "../../core/instalacion/fusionar-settings.js";
 import { ANFITRIONES_CON_MEMORIA, PLANTILLAS_HOOKS, fusionarHooks, hookAutonomo, ordenLegada } from "../../core/instalacion/hooks-anfitrion.js";
@@ -131,18 +133,20 @@ const quiereAgente = (inst, nombre, proteger, destino) => incluyeAgente(inst.per
 const quiereSkill = (inst, nombre, proteger, destino) => incluyeSkill(inst.perfil, nombre, inst.skillsExtra) || (!proteger && existsSync(destino));
 
 /**
- * Agentes que activa la configuración que quedará en el proyecto: la del preset pedido, la de la plantilla o la que ya hay.
- * En global no hay proyecto que leer.
+ * Agentes que activa la configuración que quedará en el proyecto: la del preset pedido o la que ya hay, más los que activa la
+ * plantilla (que se aplica encima). En global no hay proyecto que leer.
  */
 function activosDelProyecto(global, { preset = null, template = null } = {}) {
   if (global) return [];
-  const delPaquete = preset && Object.hasOwn(MODO_DE_PRESET, preset) ? join(PLUGIN_DIR, "presets", `${preset}.yaml`)
-    : template && TEMPLATES_DISPONIBLES.includes(template) ? join(PLUGIN_DIR, "presets", "templates", template, "sdd.config.yaml") : null;
-  if (delPaquete) return existsSync(delPaquete) ? agentesActivos(readFileSync(delPaquete, "utf8")) : [];
+  const delPaquete = (/** @type {string[]} */ ...partes) => {
+    const ruta = join(PLUGIN_DIR, "presets", ...partes);
+    return existsSync(ruta) ? agentesActivos(readFileSync(ruta, "utf8")) : [];
+  };
+  if (preset && Object.hasOwn(MODO_DE_PRESET, preset)) return delPaquete(`${preset}.yaml`);
+  const dePlantilla = template && TEMPLATES_DISPONIBLES.includes(template) ? delPaquete("templates", template, "sdd.config.yaml") : [];
   const ruta = join(PROYECTO, ".sdd", "sdd.config.yaml");
-  if (!existsSync(ruta)) return [];
-  const yaml = leerSeguro(ruta);
-  return yaml === null ? [] : agentesActivos(yaml);
+  const yaml = existsSync(ruta) ? leerSeguro(ruta) : null;
+  return [...new Set([...(yaml === null ? [] : agentesActivos(yaml)), ...dePlantilla])];
 }
 
 /** Archivos ajenos que no se pisaron en esta ejecución. */
@@ -174,6 +178,19 @@ export function herramientasDelProyecto() {
   const claves = guardadas(leerInstalacionGuardada());
   if (claves.length) return claves.filter((c) => perfilDe(c));
   return resolverHerramientas({ opcion: null, guardada: {}, global: false, existe: (r) => existsSync(join(process.cwd(), ...r.split("/"))) }).claves;
+}
+
+/**
+ * Dice qué quedó instalado de lo que Fragua ya no instala (spec 2026-12-05-aviso-de-restos-retirados). Solo mira si está:
+ * no borra, no mueve y no cuenta como problema. `global`: las carpetas personales en vez del proyecto.
+ */
+export function avisarRestos({ global = false } = {}) {
+  const carpetaGenerica = global ? null : leerInstalacionGuardada().carpeta ?? null;
+  const restos = rutasDeRestos({ global, carpetaGenerica })
+    .filter((r) => existsSync(r.startsWith("~/") ? personal(r) : resolve(PROYECTO, r)));
+  if (!restos.length) return;
+  aviso(["Restos de una versión anterior que Fragua ya no instala (no se borra nada):", ...restos.map((r) => `     - ${r}`)].join("\n"),
+    "quítalos a mano si no los usas; si alguno es tuyo, déjalo. Qué los sustituye: MIGRACION-5.0.md, sección 8.");
 }
 
 /** Los perfiles de las herramientas de este proyecto. */
@@ -1086,7 +1103,7 @@ export async function cmdInit(global, guided = false, withUi = false, preset = n
   }
 
   if (template) {
-    paso(`template ${template}`, () => aplicarTemplate(template));
+    paso(`template ${template}`, () => aplicarTemplate(template, inst.perfil));
   }
 
   if (preset) {
@@ -1216,7 +1233,7 @@ const TEMPLATE_DESCRIPCION = {
   "saas-mvp":  "SaaS MVP con autenticación, dashboard y CRUD",
 };
 
-function aplicarTemplate(template) {
+function aplicarTemplate(template, perfil) {
   if (!TEMPLATES_DISPONIBLES.includes(template)) {
     error(
       `Template '${template}' no existe. Templates disponibles: ${TEMPLATES_DISPONIBLES.join(", ")}.\n` +
@@ -1252,11 +1269,15 @@ function aplicarTemplate(template) {
     if (escribirSeguro(join(specDir, "spec.md"), specContent)) info(`Spec pre-generada desde template ${template}`);
   }
 
-  // Copiar sdd.config.yaml (sobreescribe el default del init)
+  // La configuración de la plantilla se aplica encima de la que ya hay (o, sin ninguna, de la del perfil): por sí sola no es
+  // una configuración entera (spec 2026-12-05-plantillas-de-inicio-validas)
   const configSrc = join(templateSrc, "sdd.config.yaml");
   const configDest = join(sddDir, "sdd.config.yaml");
   if (existsSync(configSrc)) {
-    if (copiarSeguro(configSrc, configDest)) info(`Configuración del template ${template} aplicada`);
+    const base = existsSync(configDest) ? leerSeguro(configDest)
+      : readFileSync(join(PLUGIN_DIR, "configuracion-ejemplo", PERFILES_DE_INSTALACION[perfil].configuracion), "utf8");
+    if (base === null) sinEscribir.push(configDest);
+    else if (escribirSeguro(configDest, combinarConfig(base, readFileSync(configSrc, "utf8")))) info(`Configuración del template ${template} aplicada`);
   }
 
   // Inicializar estado.json con schemaVersion
@@ -1441,5 +1462,6 @@ export function cmdUpdate(global) {
   if (!cerrarSiFalto("fragua update")) return;
   info("Núcleo actualizado. Tu .sdd/ y settings.json se conservan.");
   if (!perfiles.every((p) => p.sustituciones.textoNativo)) resumenInstalacion(inst);
+  avisarRestos({ global });
   console.log("");
 }

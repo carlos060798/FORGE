@@ -110,6 +110,21 @@ function entorno(estadoUsuario, rutaGuion) {
 const leerJson = (ruta) => JSON.parse(readFileSync(ruta, 'utf8'));
 
 /**
+ * Lo firmado en la demostración lleva su clave temporal: sin decir dónde está, comprobarlo después desde la terminal de la
+ * persona parece una alteración (spec 2026-12-05-demostracion-evidencia-comprobable).
+ * @param {string} estadoUsuario
+ */
+function comoComprobar(estadoUsuario) {
+  return [
+    'Lo firmado aquí usa una clave temporal de la demostración, no la tuya: desde tu terminal normal las firmas no se pueden',
+    'comprobar (o parecen no valer). Para comprobarlas, entra en el proyecto y define FRAGUA_HOME con esta carpeta:',
+    `  ${estadoUsuario}`,
+    'PowerShell:  $env:FRAGUA_HOME = \'<esa carpeta>\'; fragua verificar --comprobar-evidencia',
+    'bash:        FRAGUA_HOME=\'<esa carpeta>\' fragua verificar --comprobar-evidencia',
+  ];
+}
+
+/**
  * @typedef {{ id: string, codigo: number }} Paso
  * @typedef {Object} Opciones
  * @property {string} [carpeta]      carpeta del proyecto (nueva o vacía)
@@ -160,7 +175,10 @@ export async function demostrar(opciones = {}) {
     decir();
     for (const l of cierre) decir(l);
     if (opciones.borrar) { rmSync(base, { recursive: true, force: true }); decir('La carpeta temporal se ha borrado.'); }
-    else decir(`Proyecto de la demostración: ${proyecto}`);
+    else {
+      decir(`Proyecto de la demostración: ${proyecto}`);
+      if (codigo === SALIDA_DEMO.OK) for (const l of comoComprobar(estadoUsuario)) decir(l);
+    }
     decir(AVISO);
     return { codigo, pasos, proyecto, estadoUsuario };
   };

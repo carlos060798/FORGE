@@ -71,22 +71,22 @@ describe("parsearOpciones", () => {
 
 describe("construirOrdenDocker", () => {
   test("npm ci && npm test, sin socket de Docker", () => {
-    const { cmd, args } = construirOrdenDocker({ node: "22", archivo: null, directorioCopia: "C:\\tmp\\copia", conDockerReal: false });
+    const { cmd, args } = construirOrdenDocker({ node: "22", archivo: null, rutaTar: "C:\\tmp\\r.tar", conDockerReal: false });
     assert.equal(cmd, "docker");
     assert.deepEqual(args.slice(0, 2), ["run", "--rm"]);
     assert.ok(args.includes("node:22"));
-    assert.ok(args.includes("C:\\tmp\\copia:/work"));
+    assert.ok(args.includes("C:\\tmp\\r.tar:/repo.tar:ro"));
     assert.ok(!args.some((a) => a.includes("docker.sock")));
-    assert.equal(args.at(-1), "npm ci && npm test");
+    assert.equal(args.at(-1), "tar -xf /repo.tar -C /work || exit 70; npm ci && npm test");
     assert.equal(args.at(-3), "sh");
   });
   test("archivo concreto usa node --test", () => {
-    const { args } = construirOrdenDocker({ node: "20", archivo: "tests/a.test.js", directorioCopia: "/t", conDockerReal: false });
+    const { args } = construirOrdenDocker({ node: "20", archivo: "tests/a.test.js", rutaTar: "/t/r.tar", conDockerReal: false });
     assert.ok(args.includes("node:20"));
-    assert.equal(args.at(-1), "npm ci && node --test tests/a.test.js");
+    assert.equal(args.at(-1), "tar -xf /repo.tar -C /work || exit 70; npm ci && node --test tests/a.test.js");
   });
   test("con docker real monta el socket y activa FORGE_TEST_DOCKER", () => {
-    const { args } = construirOrdenDocker({ node: "22", archivo: null, directorioCopia: "/t", conDockerReal: true });
+    const { args } = construirOrdenDocker({ node: "22", archivo: null, rutaTar: "/t/r.tar", conDockerReal: true });
     assert.ok(args.includes("/var/run/docker.sock:/var/run/docker.sock"));
     assert.ok(args.includes("FORGE_TEST_DOCKER=1"));
   });
@@ -177,7 +177,7 @@ describe("principal", () => {
     const cod = await principal([], {
       ejecutor: ej,
       salida: o,
-      prepararCopia: () => ({ directorio: "/t/copia", tar: "/t/r.tar", limpiar() {} }),
+      prepararCopia: () => ({ tar: "/t/r.tar", limpiar() {} }),
       ejecutarLargo: async (cmd, args, { registro }) => {
         orden = [cmd, ...args];
         return { status: 1, registro };

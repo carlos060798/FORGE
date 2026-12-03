@@ -136,17 +136,17 @@ Si algún test falla, el agente corrige antes de avanzar. No se reporta éxito c
 ```bash
 APP_DIR="$(echo "$NOMBRE" | tr '[:upper:]' '[:lower:]' | tr ' ' '-')"
 
-# Tests
-cd "${APP_DIR}" && npm test 2>&1 | tail -5
+# Tests (sin cambiar de carpeta: las rutas salen de APP_DIR)
+npm --prefix "${APP_DIR}" test 2>&1 | tail -5
 
 # La app arranca (para apps web)
-timeout 10 npm start &
+timeout 10 npm --prefix "${APP_DIR}" start &
 sleep 3
 curl -sf http://localhost:3000 > /dev/null && echo "APP_OK" || echo "APP_NO_RESPONDE"
 kill %1 2>/dev/null
 
 # Archivo de deploy presente
-ls vercel.json railway.json fly.toml netlify.toml 2>/dev/null | head -1 || echo "FALTA: config de deploy"
+ls "${APP_DIR}"/vercel.json "${APP_DIR}"/railway.json "${APP_DIR}"/fly.toml "${APP_DIR}"/netlify.toml 2>/dev/null | head -1 || echo "FALTA: config de deploy"
 ```
 
 ## PASO 7 — Reporte final

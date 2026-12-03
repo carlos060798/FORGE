@@ -7,6 +7,43 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ## [Unreleased]
 
+### Segunda auditoría: seguridad y aislamiento (2026-12-05; specs en borrador y sin aprobar)
+
+- Guardián (G66): se detienen los lectores cuyo argumento lo pone una sustitución; `find -exec` y `xargs` hacia secretos o hacia `.git` y `.claude`; la raíz empaquetada hacia la red; `/proc/*/environ`; el volcado del entorno desde código y la expansión indirecta; y `git add` de un secreto. Los límites que quedan están declarados.
+- Aislamiento: una copia de trabajo que el contenedor no puede leer (rutas profundas con Docker Desktop) se informa como fallo de infraestructura, no como «las pruebas no pasan».
+
+### Hallazgos de las auditorías de entrega y cumplimiento (2026-12-05; specs nuevas en borrador y sin aprobar)
+
+- **Cambia el comportamiento:** `fragua verificar` en un proyecto sin lenguaje reconocido sale con **5** y veredicto `no_verificable`; antes salía con **1** y veredicto `falla`. Quien comprobara exactamente el 1, o el texto `falla`, tiene que contar también el 5 (spec `2026-12-04-verificar-sin-lenguaje`, C-09; por ratificar).
+- **Cambia el comportamiento:** `fragua init --template` ya no sustituye la configuración por la de la plantilla: la aplica encima de la del perfil, o de la que el proyecto ya tuviera. Antes, el resultado no pasaba `config validate` ni `doctor --estricto`. Las plantillas piden niveles (`alto`, `medio`, `economico`) en vez de modelos de un proveedor, y los agentes que activan ahora se instalan (spec `2026-12-05-plantillas-de-inicio-validas`).
+- `fragua update` y `fragua doctor` listan los restos retirados que siguen instalados. Solo informan: no borran ni cambian nada, ni cuentan como problema (spec `2026-12-05-aviso-de-restos-retirados`).
+- La demostración dice al terminar con qué estado de usuario se comprueba la evidencia que deja (spec `2026-12-05-demostracion-evidencia-comprobable`).
+- `fragua state` en un proyecto recién iniciado ya no manda ejecutar `fragua init` (spec `2026-12-05-estado-recien-iniciado`).
+- Documentos: cifras reales de órdenes y skills en la guía de 15 minutos y en el sitio en inglés; el sitio ya no cuenta el cliente opcional como dependencia obligatoria ni ofrece Figma en la tabla de integraciones; el glosario deja de nombrar dos módulos retirados; la referencia de la CLI corrige `resume --decision` e incluye `aprobar modo`; la traducción de la guía rápida viaja en el paquete.
+
+### Ronda de cierre (2026-12-05; specs `2026-12-05-*`, todas en borrador y sin aprobar)
+
+- Informe de entrega en lenguaje llano: `fragua verificar --informe-entrega [--guardar]` resume la última verificación registrada (resultado, qué se comprobó, qué no y nivel de garantía) a partir de la cadena de evidencia, sin modelo ni red. Solo en español; su código de salida indica que se generó, no que la entrega pasara (brecha C-08, parcial).
+- Corregido: los bloques de comprobación de `/sdd.crear-app` y de creación del paquete de `/sdd.exportar` ya no los detiene el guardián. No cambió ninguna regla. Exportar recibe ahora la decisión de incluir las piezas de construcción con `FRAGUA_EXPORTAR_CONSTRUCCION=1`.
+- Pruebas en Linux desde Windows: `scripts/probar-en-linux.mjs` ya no desempaqueta la copia con el `tar` del equipo; la monta como archivo de solo lectura y la desempaqueta en el contenedor, con finales de línea de Unix; un desempaquetado fallido sale con 70. La vía WSL, sin probar.
+- `/sdd.implementar`: la fila del código 12 cubre también el paquete opcional del proveedor sin instalar.
+- Especificaciones retrospectivas de cuatro correcciones sin especificación propia: preparación de la imagen de Go, raíz por marcas del guardián, código 12 sin el paquete opcional y comentarios en la sección `llm:`.
+
+### Limpieza del repositorio (2026-12-04; spec `2026-12-04-limpieza-del-repositorio`, en borrador y sin aprobar)
+
+Todo lo retirado sigue en la historia del repositorio, en `1d63417` y anteriores.
+
+#### Retirado
+
+- **Orden `/sdd.optimizar-memoria`** (alias de `/sdd.comprimir aplicar`) y **skill `compresion-tokens`** (declarada obsoleta desde la 4.1.0). Quedan 38 órdenes y 30 skills. `fragua update` no borra las copias ya instaladas.
+- Código que nada ejecutaba: `core/quality-gate.js`, `core/checkpoint.js`, `core/complexity-reader.js`, `utils/ast-compressor.js`, `utils/delta-encoding.js` (con sus dos pruebas, que solo los lanzaban) y `scripts/test-bus.mjs`.
+- Restos: el servidor experimental `mcp-figma/` (no se publicaba), `bin/comprimir.sh`, las plantillas `dependencias-mapa.md`, `estructura-mapa.md` e `index-especificaciones.md`, y `plantillas/.claudeignore` (copia de la que se instala).
+- Documentos: 21 de `docs/archivo/`, 28 copias de trabajo del plan maestro, tres informes sin dependientes y `docs/FORGE-DOCUMENTACION.html`.
+
+#### Conservado a propósito
+
+- Los documentos que una especificación aprobada, una decisión de arquitectura o la constitución citan, y la auditoría que las evaluaciones declaran como origen.
+
 ### Cierre de brechas del plan maestro (2026-12-04; specs `2026-12-04-*`, todas en borrador y sin aprobar)
 
 Integración de las ramas de trabajo del equipo de cierre de brechas. El alcance hecho, lo parcial y lo no verificado de cada punto está en la `verificacion.md` de su spec.

@@ -8,6 +8,7 @@
  *   2. Con FORGE_TEST_DOCKER=1: el guion tal cual lo ejecuta una persona, con Docker de verdad.
  */
 
+import "./helpers-sin-residuos.js";
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -67,6 +68,14 @@ describe("demostración: camino completo sin terminal (Docker falso)", () => {
     assert.match(r.salida, /nadie ha aprobado/i);
   });
 
+  // Spec 2026-12-05-demostracion-evidencia-comprobable (E-04)
+  test("evidencia CA-001-01: al terminar dice con qué estado de usuario se comprueba lo firmado", () => {
+    const cierre = r.salida.slice(r.salida.lastIndexOf("Camino completo recorrido"));
+    assert.match(cierre, /clave temporal/);
+    assert.ok(cierre.includes("FRAGUA_HOME") && cierre.includes(r.estadoUsuario), cierre);
+    assert.match(cierre, /verificar --comprobar-evidencia/);
+  });
+
   test("CA-002-03: el estado del usuario está en la carpeta temporal, fuera del proyecto y de la carpeta personal", () => {
     assert.ok(r.estadoUsuario && existsSync(r.estadoUsuario));
     assert.ok(relative(r.proyecto, r.estadoUsuario).startsWith(".."), "fuera del proyecto");
@@ -118,6 +127,12 @@ describe("demostración: límites", () => {
     assert.equal(existsSync(join(carpeta, "src", "suma.js")), false);
   });
 
+  test("evidencia CA-001-03: borrando la carpeta no se indica cómo comprobar lo que ya no está", { timeout: 600_000 }, async () => {
+    const r = await conDockerFalso({ borrar: true });
+    assert.equal(r.codigo, 0, r.salida);
+    assert.doesNotMatch(r.salida, /FRAGUA_HOME|clave temporal/);
+  });
+
   test("CA-002-02: una carpeta con contenido se rechaza sin tocarla", async () => {
     const carpeta = nuevaCarpeta();
     mkdirSync(carpeta, { recursive: true });
@@ -143,5 +158,11 @@ describe("demostración: con Docker de verdad", { skip: !dockerActivo() && "requ
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.ok(existsSync(join(carpeta, "src", "suma.js")));
     assert.match(r.stdout, /verificar/);
+    // Spec 2026-12-05-demostracion-evidencia-comprobable, CA-001-02: con lo que la salida indica, la cadena se comprueba
+    const estado = /^ {2}(.+[\\/]usuario)\s*$/m.exec(r.stdout)?.[1];
+    assert.ok(estado, r.stdout);
+    const v = spawnSync(process.execPath, [join(RAIZ, "cli", "index.js"), "verificar", "--comprobar-evidencia"],
+      { cwd: carpeta, encoding: "utf8", env: { ...env, FRAGUA_HOME: estado, FORGE_HOME: estado }, timeout: 120_000 });
+    assert.match(v.stdout, /íntegra y firmada/, v.stdout + v.stderr);
   });
 });

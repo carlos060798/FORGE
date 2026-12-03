@@ -148,7 +148,7 @@ export { modeloValido, modelosInvalidos, fraguaEnPath };
 import { PLUGIN_DIR, c, info, aviso, titulo, error, pluginVersion, claudeEnPath, comandoParaDefinirVariable } from "./comun.js";
 import { comprobarAgentesActivos, comprobarModoDeRiesgo } from "./doctor-modo.js";
 import { diagnosticoSinOrden, fraguaEnPath } from "../../core/instalacion/orden-fragua.js";
-import { banner, instalado, leerInstalacionGuardada, herramientasDelProyecto, perfilesDelProyecto, CLAUDE_MD_VERSION } from "./instalar.js";
+import { banner, instalado, leerInstalacionGuardada, herramientasDelProyecto, perfilesDelProyecto, avisarRestos, CLAUDE_MD_VERSION } from "./instalar.js";
 
 /** Variables de entorno con la clave de cada proveedor (los que no figuran no usan clave). */
 /**
@@ -530,6 +530,9 @@ export async function cmdDoctor(args = []) {
   }
 
   if (existsSync(localSdd)) problemas += comprobarModoDeRiesgo(process.cwd()) + comprobarAgentesActivos(process.cwd(), perfilesDelProyecto());
+
+  // Lo retirado que siga instalado se nombra; informa, no suma problemas ni se borra
+  avisarRestos();
 
   // ── Integración y perfil instalados (RF-06) y diagnóstico por herramienta ──
   titulo("Integración y perfil instalados...");

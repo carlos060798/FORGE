@@ -10,7 +10,7 @@ FORGE es extensible via **Model Context Protocol (MCP)**. Cada integración aña
 |---|---|---|
 | Vercel | ✅ Disponible | `skills/deploy-vercel/` |
 | GitHub | ✅ Disponible | `skills/github-connect/` |
-| Figma | ⚠️ Experimental: no hay skill; `mcp-figma/` está incompleto | — |
+| Figma | ⚠️ Sin integración propia: se usa el MCP de Figma de tu herramienta (ver más abajo). El servidor experimental del repositorio se retiró el 2026-12-04 | — |
 | Compartir progreso | ✅ Disponible | `skills/share-progress/` |
 | Slack | 🗺️ Roadmap | — |
 | Linear | 🗺️ Roadmap | — |

@@ -23,11 +23,11 @@ Inspirado en `critique-theater` de open-design (nexu-io).
 # El wireframe generado
 cat .sdd/diseño/wireframe-pantalla-principal.html
 
-# El DESIGN.md activo (para verificar fidelidad)
-cat "$(cat .sdd/estado.json | node -e "
+# El DESIGN.md activo (para verificar fidelidad): primero su ruta; luego lee ese archivo
+cat .sdd/estado.json | node -e "
   const d = JSON.parse(require('fs').readFileSync('/dev/stdin','utf8'));
   console.log(d.design_system_path || '$(fragua ruta-paquete)/design-systems/neutral-modern/DESIGN.md');
-")"
+"
 
 # Las reglas anti-slop
 cat "$(fragua ruta-paquete)/craft/anti-ai-slop.md"

@@ -323,7 +323,8 @@ describe("SandboxRunner — con ejecutor guionizado", () => {
     assert.ok(!existsSync(join(cwd, ".sdd", "motor", "r1", "staging", "1")));
     assert.ok(!existsSync(join(cwd, ".sdd", "motor", "r1", "staging", "2")));
     const nombres = f.llamadas.filter((l) => l[0] === "run").map((l) => valorDe(l, "--name"));
-    assert.deepEqual(nombres, ["forge-sbx-r1-1", "forge-sbx-r1-2"]);
+    // Tras unas pruebas que fallan corre la sonda de lectura de la copia (spec 2026-12-05-copia-ilegible-es-infraestructura), con su propio nombre; el ejecutor falso la responde con 1 (no 0), así que se repite
+    assert.deepEqual(nombres, ["forge-sbx-r1-1", "forge-sbx-r1-1-sonda", "forge-sbx-r1-2", "forge-sbx-r1-2-sonda"]);
   });
 
   test("comandoDePruebas quita npx y separa en argumentos", () => {

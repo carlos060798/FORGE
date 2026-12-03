@@ -270,7 +270,10 @@ async function cmdStep(args, cwd) {
 async function cmdState(args, cwd) {
   const sddPath = join(cwd, '.sdd', 'estado.json');
   if (!existsSync(sddPath)) {
-    console.error('✗ estado.json no encontrado. Ejecuta: fragua init');
+    // `init` no crea estado.json: en un proyecto ya iniciado no se manda iniciar (spec 2026-12-05-estado-recien-iniciado)
+    console.error(existsSync(join(cwd, '.sdd', 'sdd.config.yaml'))
+      ? '✗ Aún no hay .sdd/estado.json: se crea al ejecutar /sdd.especificar o /forge en tu herramienta de código.'
+      : '✗ estado.json no encontrado. Ejecuta: fragua init');
     process.exit(1);
   }
   const estado = JSON.parse(readFileSync(sddPath, 'utf8'));

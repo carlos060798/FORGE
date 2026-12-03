@@ -27,7 +27,7 @@ fragua init
 
 Si no eres técnico y lo que quieres es una página web sencilla, existe un camino más corto que no necesita Docker ni clave: [CAMINO-LIGERO.md](CAMINO-LIGERO.md).
 
-`fragua init` sin opciones instala el **perfil esencial**: seis comandos, los seis agentes activos de su configuración y las nueve skills que esos comandos usan, con una configuración corta (unas 170 líneas); los agentes son los del preset *lean*, todos en nivel medio. Para todo (39 comandos, 14 agentes, 31 skills y la configuración completa): `fragua init --perfil completo`. Para otro preset: `--preset startup` o `--preset enterprise`.
+`fragua init` sin opciones instala el **perfil esencial**: seis comandos, los seis agentes activos de su configuración y las nueve skills que esos comandos usan, con una configuración corta (unas 170 líneas); los agentes son los del preset *lean*, todos en nivel medio. Para todo (38 comandos, 14 agentes, 30 skills y la configuración completa): `fragua init --perfil completo`. Para otro preset: `--preset startup` o `--preset enterprise`.
 
 ## 2. Comprobar el entorno (1 minuto)
 

@@ -14,7 +14,7 @@
  * (Docker apagado, sin distro de WSL); 64 opciones inválidas; 70 error propio.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { createWriteStream, mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { createWriteStream, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,12 +69,15 @@ function ordenDePrueba(archivo) {
 
 /**
  * Orden de `docker run` como arreglo de argumentos (sin intérprete de órdenes en el anfitrión).
- * @param {{node:string,archivo:string|null,directorioCopia:string,conDockerReal:boolean}} p
+ * La copia llega como archivo tar de solo lectura y se extrae DENTRO del contenedor:
+ * el `tar` del anfitrión no sirve en Windows (el del sistema estropea los nombres no
+ * ASCII; el de Git toma «C:» por un equipo remoto).
+ * @param {{node:string,archivo:string|null,rutaTar:string,conDockerReal:boolean}} p
  */
-export function construirOrdenDocker({ node, archivo, directorioCopia, conDockerReal }) {
-  const args = ["run", "--rm", "-v", `${directorioCopia}:/work`, "-w", "/work", "-e", "CI=true"];
+export function construirOrdenDocker({ node, archivo, rutaTar, conDockerReal }) {
+  const args = ["run", "--rm", "-v", `${rutaTar}:/repo.tar:ro`, "-w", "/work", "-e", "CI=true"];
   if (conDockerReal) args.push("-v", "/var/run/docker.sock:/var/run/docker.sock", "-e", "FORGE_TEST_DOCKER=1");
-  args.push(`node:${node}`, "sh", "-c", ordenDePrueba(archivo));
+  args.push(`node:${node}`, "sh", "-c", `tar -xf /repo.tar -C /work || exit 70; ${ordenDePrueba(archivo)}`);
   return { cmd: "docker", args };
 }
 
@@ -92,7 +95,7 @@ export function construirOrdenWsl({ distro, archivo, rutaTar }) {
   const tar = rutaWindowsAWsl(rutaTar).replace(/'/g, "'\\''");
   const guion =
     `set -e; D="$HOME/fragua-prueba"; rm -rf "$D"; mkdir -p "$D"; ` +
-    `tar -xf '${tar}' -C "$D"; cd "$D"; ${ordenDePrueba(archivo)}`;
+    `tar -xf '${tar}' -C "$D" || exit 70; cd "$D"; ${ordenDePrueba(archivo)}`;
   return { cmd: "wsl", args: ["-d", distro, "--", "sh", "-c", guion] };
 }
 
@@ -178,17 +181,25 @@ function ejecutarLargoReal(cmd, args, { registro }) {
   });
 }
 
-/** Copia del último commit en un directorio temporal. */
-function prepararCopiaReal() {
+/**
+ * Copia del último commit como archivo tar en un directorio temporal; no se extrae en
+ * el anfitrión. `git archive` aplica la conversión de fines de línea del equipo
+ * (core.autocrlf), así que se anula: la copia sale como la vería un clon en Linux.
+ * @param {string} [raiz] repositorio a copiar
+ */
+export function prepararCopia(raiz = RAIZ) {
   const base = mkdtempSync(join(tmpdir(), "fragua-linux-"));
   const tar = join(base, "repo.tar");
-  const directorio = join(base, "copia");
-  mkdirSync(directorio);
-  const a = spawnSync("git", ["archive", "--format=tar", "-o", tar, "HEAD"], { cwd: RAIZ, encoding: "utf8" });
-  if (a.status !== 0) throw new Error(`git archive falló: ${a.stderr || a.error?.message}`);
-  const x = spawnSync("tar", ["-xf", tar, "-C", directorio], { encoding: "utf8" });
-  if (x.status !== 0) throw new Error(`tar falló: ${x.stderr || x.error?.message}`);
-  return { base, directorio, tar, limpiar: () => rmSync(directorio, { recursive: true, force: true }) };
+  const a = spawnSync(
+    "git",
+    ["-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", "--format=tar", "-o", tar, "HEAD"],
+    { cwd: raiz, encoding: "utf8", windowsHide: true },
+  );
+  if (a.status !== 0) {
+    rmSync(base, { recursive: true, force: true });
+    throw new Error(`git archive falló: ${a.stderr || a.error?.message}`);
+  }
+  return { base, tar, limpiar: () => rmSync(tar, { force: true }) };
 }
 
 const AYUDA = `Uso: node scripts/probar-en-linux.mjs [opciones]
@@ -207,7 +218,7 @@ Prueba el último commit, no los cambios sin commitear.`;
 export async function principal(argv, deps = {}) {
   const ejecutor = deps.ejecutor ?? ejecutorReal;
   const salida = deps.salida ?? { escribir: (t) => console.log(t) };
-  const prepararCopia = deps.prepararCopia ?? prepararCopiaReal;
+  const preparar = deps.prepararCopia ?? prepararCopia;
   const ejecutarLargo = deps.ejecutarLargo ?? ejecutarLargoReal;
   const leerRegistro = deps.leerRegistro ?? ((r) => readFileSync(r, "utf8"));
 
@@ -237,7 +248,7 @@ export async function principal(argv, deps = {}) {
 
   let copia;
   try {
-    copia = prepararCopia();
+    copia = preparar();
   } catch (e) {
     salida.escribir(`No se pudo preparar la copia: ${e instanceof Error ? e.message : e}`);
     return 70;
@@ -245,7 +256,7 @@ export async function principal(argv, deps = {}) {
   const registro = join(copia.base ?? dirname(copia.tar), "registro-linux.log");
   const orden =
     o.via === "docker"
-      ? construirOrdenDocker({ node: o.node, archivo: o.archivo, directorioCopia: copia.directorio, conDockerReal: o.conDockerReal })
+      ? construirOrdenDocker({ node: o.node, archivo: o.archivo, rutaTar: copia.tar, conDockerReal: o.conDockerReal })
       : construirOrdenWsl({ distro: /** @type {string} */ (/** @type {any} */ (pre).distro), archivo: o.archivo, rutaTar: copia.tar });
 
   salida.escribir(`Ejecutando en Linux (${o.via}${o.via === "docker" ? ", node:" + o.node : ""}) sobre una copia de HEAD. Registro: ${registro}`);

@@ -128,7 +128,7 @@ La **medición de pruebas por mutación propia** (ADR-20, `core/ciclo/mutacion.j
 
 ### Puerta de calidad
 
-Una comprobación adicional que el proyecto declara en la sección `puertas:` de `.sdd/sdd.config.yaml` (tipos, linter, seguridad, cobertura). Corre en el mismo contenedor sin red que las pruebas y decide solo por el código de salida de su comando; lo que no pasa (incluidos tiempo agotado y herramienta ausente) no es éxito. Ver [puertas-de-calidad.md](puertas-de-calidad.md). No confundir con `core/quality-gate.js`, el gate más simple del modo clásico.
+Una comprobación adicional que el proyecto declara en la sección `puertas:` de `.sdd/sdd.config.yaml` (tipos, linter, seguridad, cobertura). Corre en el mismo contenedor sin red que las pruebas y decide solo por el código de salida de su comando; lo que no pasa (incluidos tiempo agotado y herramienta ausente) no es éxito. Ver [puertas-de-calidad.md](puertas-de-calidad.md).
 
 ### Cadena de evidencia
 
@@ -140,7 +140,7 @@ Una aprobación humana exige un terminal interactivo y un código de un solo uso
 
 ### Punto de guardado
 
-El estado del ciclo tras cada paso: un JSON por transición en `.sdd/motor/<sesión>/checkpoints/`, escrito con archivo temporal y renombrado, con su huella y su sello (`core/ciclo/checkpoint-archivos.js`). `forge resume` continúa desde el último válido; uno dañado se descarta y se usa el anterior. No confundir con `core/checkpoint.js`, que solo guarda la última tarea completada en `.estado-tareas.json`.
+El estado del ciclo tras cada paso: un JSON por transición en `.sdd/motor/<sesión>/checkpoints/`, escrito con archivo temporal y renombrado, con su huella y su sello (`core/ciclo/checkpoint-archivos.js`). `forge resume` continúa desde el último válido; uno dañado se descarta y se usa el anterior.
 
 ### Sello
 

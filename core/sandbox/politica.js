@@ -128,6 +128,7 @@ export function nombreContenedor(runId, n) {
  *   tmpfsMb?: number,
  *   runtime?: string,
  *   usuario?: string,   // `uid:gid`; por defecto usuarioContenedor()
+ *   soloLectura?: boolean,   // monta la copia de solo lectura (la sonda de E-03)
  * }} opciones
  * @returns {string[]} argumentos para `docker`
  */
@@ -181,7 +182,7 @@ export function argvRun(opciones) {
     '--read-only',
     '--tmpfs', `/tmp:rw,noexec,nosuid,size=${tmpfsMb}m`,
     // --mount, no -v: una ruta con ":" (Linux, macOS) rompería el formato de -v
-    '--mount', `type=bind,source=${copia},target=${dirTrabajo}`,
+    '--mount', `type=bind,source=${copia},target=${dirTrabajo}${opciones.soloLectura ? ',readonly' : ''}`,
     '-w', dirTrabajo,
     ...env,
     // Entrypoint explícito: con el de la imagen, un comando inexistente puede

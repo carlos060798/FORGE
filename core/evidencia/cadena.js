@@ -433,13 +433,24 @@ function recorrer(cwd, opciones = {}) {
  * @returns {ResultadoComprobacion}
  */
 export function comprobarEvidencia(cwd, opciones = {}) {
+  const { ultimo: _u, ...r } = leerCadena(cwd, opciones);
+  return r;
+}
+
+/**
+ * La comprobación junto con el último informe de la cadena, leídos a la vez (lo usa el informe de entrega). Solo lectura.
+ * `ultimo` es null si la cadena está rota o vacía: nada se deriva de un informe que no pasó la comprobación.
+ * @param {string} cwd @param {{ env?: Record<string, string|undefined> }} [opciones]
+ * @returns {ResultadoComprobacion & { ultimo: Record<string, any>|null }}
+ */
+export function leerCadena(cwd, opciones = {}) {
   // F6.7: la cabeza y los informes se leen bajo el candado del registro, el mismo que usa el registro para
   // escribir un informe y luego la cabeza. Sin él, una lectura entre las dos escrituras vería una cadena
   // desfasada que no existe. Sin carpeta de informes no hay registro en curso ni nada que leer: no se crea nada.
   const liberar = fs.existsSync(path.join(path.resolve(cwd), DIRECTORIO_INFORMES)) ? tomarCerrojoDeRegistro(cwd) : null;
   try {
-    const { tip: _t, ...r } = recorrer(cwd, opciones);
-    return r;
+    const { tip, ...r } = recorrer(cwd, opciones);
+    return { ...r, ultimo: r.ok ? tip : null };
   } finally { liberar?.(); }
 }
 

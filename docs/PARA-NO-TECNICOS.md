@@ -29,6 +29,10 @@ Además:
 - **No elimina los errores de la inteligencia artificial.** Intenta que un error no pase sin que una comprobación lo atrape o una persona lo revise.
 - **No es todavía «sin saber nada técnico».** El recorrido completo exige instalar programas, tener una cuenta de pago en un proveedor de inteligencia artificial y leer resultados en una ventana de órdenes. Para una página web sencilla hay un [camino más corto](QUIERO-CREAR-ALGO.md).
 
+## Cómo saber qué se comprobó de una entrega
+
+Después de una verificación guardada, quien maneja el ordenador puede generar un **informe de entrega** en español corriente (`fragua verificar --informe-entrega`). Dice el resultado, qué se comprobó, **qué no se comprobó** y cuánto vale. Sale de los datos guardados, no de la opinión de una inteligencia artificial. No dice que lo entregado haga lo que pediste, y todavía no se ha probado con lectores que no programan.
+
 ## Dónde está hoy
 
 | Pregunta | Respuesta |

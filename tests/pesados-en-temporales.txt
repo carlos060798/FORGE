@@ -23,3 +23,6 @@ tests/instalacion-equivalencia.test.js
 tests/ciclo-turnos.test.js
 tests/guardian-orden-anclada.test.js
 tests/instalacion-skills-comandos.test.js
+tests/init-plantillas.test.js
+tests/restos-retirados.test.js
+tests/demostracion.test.js

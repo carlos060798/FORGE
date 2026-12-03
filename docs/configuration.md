@@ -154,7 +154,7 @@ El encabezado del ejemplo lo dice así: «Esta sección es DECLARATIVA».
 
 ### `figma`
 
-`enabled` (`false`), `file_key`, `archivos`, `auto_analizar_sistema_diseño`, `auto_mapear_si_file_key`, `bloquear_si_tokens_sin_mapear`: **declarativas**. El servidor `mcp-figma/` lee el token de la variable de entorno `FIGMA_PAT`, no de esta sección.
+`enabled` (`false`), `file_key`, `archivos`, `auto_analizar_sistema_diseño`, `auto_mapear_si_file_key`, `bloquear_si_tokens_sin_mapear`: **declarativas**. Fragua no las lee: el servidor experimental que las acompañaba se retiró el 2026-12-04.
 
 ### `mapeos`
 
@@ -180,7 +180,7 @@ Los hooks leen estas claves con una expresión que exige sangría (`^[ \t]+clave
 
 ### `compresion`
 
-`enabled`, `modo_salida_usuario`, `modo_agentes_internos`, `comprimir_plugin`, `preservar_terminos`, `patrones_protegidos`: **declarativas**. La compresión de prosa se hace con `/sdd.comprimir` (y `bin/comprimir.sh`), que no leen estas claves.
+`enabled`, `modo_salida_usuario`, `modo_agentes_internos`, `comprimir_plugin`, `preservar_terminos`, `patrones_protegidos`: **declarativas**. La compresión de prosa se hace con `/sdd.comprimir`, que no lee estas claves.
 
 ### `motor`
 

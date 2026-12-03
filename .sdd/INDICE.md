@@ -5,10 +5,10 @@
 > Registro de todas las especificaciones del proyecto, ordenado cronológicamente.
 
 ## Estadísticas (recontadas el 2026-12-02, en la integración de las ramas de trabajo, sobre las carpetas de `especificaciones/`)
-- Total: 116 (además, `2026-12-03-transversalidad` solo guarda el spike y no cuenta)
+- Total: 129 (además, `2026-12-03-transversalidad` solo guarda el spike y no cuenta)
 - Completadas: 0
 - En progreso: 18
-- En borrador: 87
+- En borrador: 100
 - Aprobadas por delegación (pendientes de ratificar): 11
 
 > Las 13 especificaciones del bloque MVP (2026-11-29 y 2026-11-30) estaban implementadas y sin fila en este índice; se añadieron el 2026-12-01 con el estado que declara su propio `spec.md`. Ninguna está aprobada por el dueño.
@@ -133,6 +133,19 @@
 | 2026-12-04-pruebas-sin-residuos | Ejecutar las pruebas no deja residuos | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-04 |
 | 2026-12-04-skills-compactas | Instrucciones más cortas y menos atadas entre sí | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-04 |
 | 2026-12-04-veredicto-en-solicitudes-de-cambio | El veredicto de verificación en las solicitudes de cambio | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-04 |
+| 2026-12-05-guardian-falsos-positivos-de-comandos | Los bloques de dos órdenes no chocan con el guardián, sin tocar sus reglas | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-05 |
+| 2026-12-05-informe-de-entrega-llano | Informe de entrega en lenguaje llano, desde la última verificación registrada | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-copia-fiel-para-probar-en-linux | La copia para probar en el otro sistema es fiel | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-05 |
+| 2026-12-05-entorno-aislado-con-las-pruebas-ya-calientes | El entorno aislado llega con lo que necesitan las pruebas ya preparado | borrador (retrospectiva; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-05 |
+| 2026-12-05-la-raiz-hallada-no-desprotege | La raíz hallada por marcas no desprotege la carpeta de trabajo | borrador (retrospectiva; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-05 |
+| 2026-12-05-codigo-de-salida-sin-el-paquete-del-proveedor | Al proveedor sin su paquete opcional se le da el código de «sin proveedor utilizable» | borrador (retrospectiva; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ un criterio parcial | 2026-12-05 |
+| 2026-12-05-comentarios-en-la-configuracion-del-proveedor | Un comentario en la configuración del proveedor no forma parte del valor | borrador (retrospectiva; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-05 |
+| 2026-12-05-plantillas-de-inicio-validas | Iniciar desde una plantilla deja una configuración válida | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-05 |
+| 2026-12-05-aviso-de-restos-retirados | Actualizar y diagnosticar dicen qué restos retirados siguen instalados | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-05 |
+| 2026-12-05-demostracion-evidencia-comprobable | La demostración dice cómo comprobar después lo que dejó | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-05 |
+| 2026-12-05-estado-recien-iniciado | Pedir el estado de un proyecto recién iniciado no manda volver a iniciarlo | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-05 |
+| 2026-12-05-guardian-segunda-auditoria | El guardián cierra los hallazgos de la segunda auditoría | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-05 |
+| 2026-12-05-copia-ilegible-es-infraestructura | Una copia que el entorno aislado no puede leer es un fallo de infraestructura | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-05 |
 
 ## Previstas (sin especificar todavía)
 

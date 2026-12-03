@@ -80,7 +80,7 @@ Lee `$?` en cuanto termine y ramifica solo con esta tabla (es la de `SALIDA` en 
 | `8` | Riesgo no declarado: el proyecto tiene señales que exigen declarar un modo | Se trata como fallo: muestras el motivo y paras; declarar el modo lo decide la persona |
 | `9` | Bajada de modo sin aprobar | Se trata como fallo: la persona la aprueba con `fragua aprobar modo` si quiere; tú no |
 | `10` | El modo exige un nivel de modelo mayor que `motor.nivel_maximo` | Se trata como fallo: muestras el motivo y paras |
-| `12` | No hay proveedor de modelos configurado ni credenciales; no se llamó a ningún modelo | Se trata como fallo: dices las tres formas de elegirlo (`FRAGUA_LLM_PROVIDER`, `llm.provider` en `.sdd/sdd.config.yaml`, o la credencial del proveedor) y paras. Fragua no elige un proveedor por la persona, y tú tampoco |
+| `12` | No hay proveedor de modelos utilizable: sin configurar, sin credenciales o sin su paquete opcional instalado; no se llamó a ningún modelo | Se trata como fallo: repites el mensaje de la orden; si falta elegir proveedor, dices las tres formas de elegirlo (`FRAGUA_LLM_PROVIDER`, `llm.provider` en `.sdd/sdd.config.yaml`, o la credencial del proveedor), y si falta el paquete, que se instala o se elige otro proveedor, y paras. Fragua no elige un proveedor por la persona, y tú tampoco |
 | cualquier otro código | Desconocido o ilegible | Se trata como fallo (`1`), nunca como éxito |
 
 ```bash

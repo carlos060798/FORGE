@@ -33,8 +33,9 @@ const MOTIVO_DEMASIADO_LARGO = `comando demasiado largo para evaluarlo (más de 
 const MOTIVO_DEMASIADO_PROFUNDO = 'shells o eval anidados a más de 4 niveles: no se pueden evaluar y se bloquean por defecto';
 
 /**
- * @typedef {{ argv: string[], redirs: string[], entuba?: boolean, anexa?: string[] }} Segmento  `entuba`: su salida va por tubería al
- *   segmento siguiente; `anexa`: las redirecciones de `redirs` que añaden (`>>`) en vez de truncar
+ * @typedef {{ argv: string[], redirs: string[], entuba?: boolean, anexa?: string[], sust?: string[] }} Segmento  `entuba`: su salida va por tubería al
+ *   segmento siguiente; `anexa`: las redirecciones de `redirs` que añaden (`>>`) en vez de truncar; `sust`: el texto de las sustituciones
+ *   sin comillas (`cat $(echo .env)`) que dan argumentos a esta orden y que el troceo saca de su argv (S01, spec 2026-12-05-guardian-segunda-auditoria)
  */
 
 /**
@@ -108,6 +109,10 @@ export function segmentar(cmd, profundidad = 0) {
   let redirs = [];
   /** @type {string[]} */
   let anexos = [];
+  /** @type {string[]} */
+  let sust = [];
+  /** Dentro de una comilla invertida abierta (la de cierre no abre otra sustitución) */
+  let enInvertida = false;
   let palabra = '';
   let hayPalabra = false;
   /** @type {string|null} */
@@ -129,8 +134,8 @@ export function segmentar(cmd, profundidad = 0) {
   };
   const cerrarSegmento = (entuba = false) => {
     cerrarPalabra();
-    if (argv.length > 0 || redirs.length > 0) segmentos.push({ argv, redirs, ...(entuba ? { entuba: true } : {}), ...(anexos.length > 0 ? { anexa: anexos } : {}) });
-    argv = []; redirs = []; anexos = []; esperaRedir = false;
+    if (argv.length > 0 || redirs.length > 0) segmentos.push({ argv, redirs, ...(entuba ? { entuba: true } : {}), ...(anexos.length > 0 ? { anexa: anexos } : {}), ...(sust.length > 0 ? { sust } : {}) });
+    argv = []; redirs = []; anexos = []; sust = []; esperaRedir = false;
   };
 
   for (let i = 0; i < texto.length; i++) {
@@ -171,7 +176,13 @@ export function segmentar(cmd, profundidad = 0) {
     }
     // `Método()` de PowerShell: los paréntesis vacíos no abren un subcomando; se saltan para que `X() | irm` siga siendo una tubería
     if (c === '(' && texto[i + 1] === ')') { i++; continue; }
-    if (c === ';' || c === '(' || c === ')' || c === '`') { cerrarSegmento(); continue; }
+    if (c === '`') {
+      // S01: la sustitución da argumentos a la orden en curso; se anota su texto antes de cerrarla
+      if (!enInvertida && (argv.length > 0 || hayPalabra)) { const fin = texto.indexOf('`', i + 1); sust.push(texto.slice(i + 1, fin === -1 ? undefined : fin)); }
+      enInvertida = !enInvertida;
+      cerrarSegmento(); continue;
+    }
+    if (c === ';' || c === '(' || c === ')') { cerrarSegmento(); continue; }
     // `<<<` (cadena de entrada): si la lee una shell, la cadena ES la orden (`bash <<< 'rm -rf .claude'`), como un `-c`
     if (c === '<' && texto[i + 1] === '<' && texto[i + 2] === '<') {
       cerrarPalabra();
@@ -203,7 +214,14 @@ export function segmentar(cmd, profundidad = 0) {
       if (c === '&' && (texto[i - 1] === '>' || texto[i + 1] === '>')) { palabra += c; hayPalabra = true; continue; }
       cerrarSegmento(tuberia); continue;
     }
-    if (c === '$' && texto[i + 1] === '(') { cerrarSegmento(); i++; continue; }
+    if (c === '$' && texto[i + 1] === '(') {
+      if (argv.length > 0 || hayPalabra) {
+        let nivel = 0, j = i + 1;
+        for (; j < texto.length; j++) { if (texto[j] === '(') nivel++; else if (texto[j] === ')' && --nivel === 0) break; }
+        sust.push(texto.slice(i + 2, j));
+      }
+      cerrarSegmento(); i++; continue;
+    }
     if (c === '>' || c === '<') {
       // `2>` / `1>`: el dígito pegado es el descriptor, no una palabra
       if (hayPalabra && /^\d$/.test(palabra)) { palabra = ''; hayPalabra = false; }
@@ -485,6 +503,8 @@ export function esLecturaSensible(ruta) {
   if (nombre === 'config.json' && segs[segs.length - 2] === '.docker') return true;
   if (nombre === 'hosts.yml' && segs[segs.length - 2] === 'gh' && segs[segs.length - 3] === '.config') return true;
   if (/^id_(rsa|ed25519|ecdsa|dsa)/.test(nombre) && !nombre.endsWith('.pub')) return true;
+  // S04: el entorno de un proceso (con sus claves) leído desde su sistema de archivos
+  if (nombre === 'environ' && segs[segs.length - 3] === 'proc') return true;
   return false;
 }
 
@@ -607,6 +627,8 @@ function motivoEntorno(segs, k, prof) {
     for (const a of args) if (!a.startsWith('-') && VARIABLE_SENSIBLE.test(a.replace(/^env:/i, ''))) return MOTIVO_VARIABLE_SENSIBLE;
   }
   if (VERBOS_QUE_MUESTRAN.has(verbo) && variablesDeEntornoLeidas(args.join(' ')).some((n) => VARIABLE_SENSIBLE.test(n))) return MOTIVO_VARIABLE_SENSIBLE;
+  // S04: `${!x}` muestra la variable cuyo nombre guarda x, y `${!PREFIJO*}` sus nombres: el nombre real no se ve
+  if (VERBOS_QUE_MUESTRAN.has(verbo) && args.some((a) => /\$\{!/.test(a))) return MOTIVO_VARIABLE_SENSIBLE;
   if (!vuelcaEntorno(seg.argv)) return null;
   // El volcado entero solo es fuga si sale del equipo o se guarda: se sigue la tubería hasta su final
   for (let j = k; j < segs.length; j++) {
@@ -1055,6 +1077,115 @@ function motivoFindBorra(args, aRelativa) {
   return null;
 }
 
+/**
+ * Sustituciones que solo dan la ruta de una carpeta conocida (carpeta actual, raíz o carpeta del repositorio, carpetas de npm, una fecha)
+ * o la lista de archivos que el repositorio sigue. Con cualquier otra el lector se detiene (S01). Límite declarado: un archivo de secretos
+ * que el repositorio ya sigue sale en `git ls-files`.
+ */
+const SUSTITUCION_DE_CARPETA_CONOCIDA = /^(pwd|date( [^;|&<>`$]*)?|git rev-parse( --(show-toplevel|show-prefix|git-dir|absolute-git-dir|show-cdup))*|git ls-files|git diff --name-only( [^;|&<>`$]*)?|npm (root|prefix)( -g)?|(npx )?(fragua|forge) ruta-paquete|mktemp( -d)?|which [\w.-]+|command -v [\w.-]+)$/;
+const MOTIVO_LECTOR_SUSTITUIDO = 'lectura de un archivo cuyo nombre lo pone una sustitución $(…) o una comilla invertida: podría ser un archivo de secretos y no se puede comprobar';
+/**
+ * Texto de las sustituciones que dan argumentos a la orden: las de sin comillas (las anota el troceo) y las que van dentro de un argumento entre comillas.
+ * @param {Segmento} seg @param {string[]} args @returns {string[]}
+ */
+function sustitucionesDeArgumentos(seg, args) {
+  const r = [...(seg.sust ?? [])];
+  for (const a of args) {
+    // Con un nombre de archivo literal detrás (`"$(fragua ruta-paquete)/craft/x.md"`) lo que se lee se ve: la sustitución solo pone la carpeta
+    const cola = a.replace(/^[\s\S]*[)`]/, '');
+    if (cola !== a && /^\/[^$`*?[{]*[^/$`*?[{]$/.test(cola) && !esSecreto(cola) && !esLecturaSensible(cola)) continue;
+    for (const m of a.matchAll(/\$\(([^()]*(?:\([^()]*\)[^()]*)*)\)|`([^`]*)`/g)) r.push(m[1] ?? m[2] ?? '');
+  }
+  return r;
+}
+
+/** Fin de la orden de `-exec` (`;` escapado de cualquier forma, o `+`) */
+const FIN_DE_EXEC = new Set([';', '\\;', '+', '\\']);   // `\;` sin comillas: el troceo corta en `;` y deja la barra sola
+
+/**
+ * Lo que una orden envuelta recibiría como argumento, juzgado como si lo nombrara: cada candidato sustituye a `{}` (o a la cadena de
+ * reemplazo de xargs) o se añade al final. S02 y S05 (spec 2026-12-05-guardian-segunda-auditoria).
+ * @param {string[]} orden @param {string[]} candidatos @param {string|null} reemplazo @param {object} ctx @returns {string|null}
+ */
+function motivoOrdenEnvuelta(orden, candidatos, reemplazo, ctx) {
+  for (const cand of candidatos) {
+    const conReemplazo = reemplazo !== null && orden.some((x) => x.includes(reemplazo));
+    const argv = conReemplazo ? orden.map((x) => x.split(/** @type {string} */ (reemplazo)).join(cand)) : [...orden, cand];
+    const dentro = desenvolver(argv, 0).argv;
+    if (dentro.length === 0) continue;
+    const m = evaluarVerbo(dentro, { argv: dentro, redirs: [] }, /** @type {any} */ (ctx));
+    if (m) return m;
+  }
+  return null;
+}
+
+/** Patrones de nombre o de ruta de una búsqueda (`-name .env`) @param {string[]} args */
+const patronesDeFind = (args) => args.flatMap((a, i) => (/^-(i?name|i?path|i?wholename)$/.test(a) && args[i + 1] !== undefined ? [args[i + 1]] : []));
+
+/**
+ * `find … -exec orden {} +`: la orden se juzga como si nombrara lo que la búsqueda filtra por nombre, o su carpeta de partida si no filtra
+ * (`find . -name .env -exec cat {} +` es `cat .env`; `find . -name .git -exec rm -rf {} +` es `rm -rf .git`). Un `sh -c` dentro no se sigue (límite).
+ * @param {string[]} args @param {object} ctx @returns {string|null}
+ */
+function motivoFindEjecuta(args, ctx) {
+  const inicio = [];
+  for (const a of args) { if (a.startsWith('-') || a === '(' || a === '!') break; inicio.push(a); }
+  const patrones = patronesDeFind(args);
+  const desde = inicio.length > 0 ? inicio : ['.'];
+  // Con filtro, cada carpeta de partida con el patrón (`find ~/.ssh -name 'id_*'` es `~/.ssh/id_*`); el patrón suelto, también
+  const candidatos = patrones.length === 0 ? desde : [...patrones, ...desde.flatMap((d) => patrones.map((p) => posix(d).replace(/\/+$/, '') + '/' + p))];
+  for (let i = 0; i < args.length; i++) {
+    if (!/^-(exec|execdir|ok|okdir)$/.test(args[i])) continue;
+    const orden = [];
+    let j = i + 1;
+    for (; j < args.length && !FIN_DE_EXEC.has(args[j]); j++) orden.push(args[j]);
+    i = j;
+    const m = motivoOrdenEnvuelta(orden, candidatos, '{}', ctx);
+    if (m) return 'find que ejecuta una orden sobre lo que encuentra: ' + m;
+  }
+  return null;
+}
+
+/** Opciones de xargs que llevan un valor detrás (`-n 1`, `-I {}`) */
+const XARGS_CON_VALOR = /^(-[InLPdEesa]|--(max-args|max-lines|max-procs|delimiter|eof|max-chars|arg-file|replace|process-slot-var))$/;
+const MOTIVO_XARGS_OCULTOS = 'una orden que lee lo que le pasa un listado con archivos ocultos (ahí están los secretos): no se puede comprobar';
+
+/**
+ * `… | xargs orden`: la orden se juzga con los nombres que escribe la de antes cuando los da literalmente (`echo`, `printf`) o los filtra
+ * por nombre (`find -name`). Tras un listado con ocultos (`ls -a`) un lector se detiene. Otras fuentes no se pueden saber (límite).
+ * @param {Segmento[]} segs @param {number} k @param {number} prof @param {object} ctx @returns {string|null}
+ */
+function motivoXargs(segs, k, prof, ctx) {
+  let a = segs[k].argv;
+  while (a.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(a[0])) a = a.slice(1);
+  if (normalizarVerbo(a[0] ?? '') !== 'xargs' || k === 0 || !segs[k - 1].entuba) return null;
+  let i = 1;
+  /** @type {string|null} */
+  let reemplazo = null;
+  for (; i < a.length && a[i].startsWith('-'); i++) {
+    const m = /^(-I|-i|--replace=?)(.*)$/.exec(a[i]);
+    if (m) { reemplazo = m[2] !== '' ? m[2] : (m[1] === '-i' ? '{}' : a[++i] ?? '{}'); continue; }
+    if (XARGS_CON_VALOR.test(a[i])) i++;
+  }
+  const orden = a.slice(i);
+  if (orden.length === 0) return null;
+  const antes = desenvolver(segs[k - 1].argv, prof).argv;
+  const pv = normalizarVerbo(antes[0] ?? '');
+  const pargs = antes.slice(1);
+  /** @type {string[]} */
+  let candidatos = [];
+  if (pv === 'echo' || pv === 'printf' || pv === 'write-output') {
+    candidatos = pargs.filter((x) => !/^-[a-z]+$/i.test(x)).filter((x, n) => !(pv === 'printf' && n === 0 && x.includes('%')));
+    candidatos = candidatos.flatMap((x) => x.split(/\s+|\n/)).filter(Boolean);
+  } else if (pv === 'find') candidatos = patronesDeFind(pargs);
+  else if (['ls', 'dir', 'gci', 'get-childitem'].includes(pv) && pargs.some((x) => /^(-[a-z]*[aA][a-z]*|--all|--almost-all|-force|-hidden)$/i.test(x))) {
+    const dentro = desenvolver(orden, prof).argv;
+    if (LECTORES.has(normalizarVerbo(dentro[0] ?? ''))) return MOTIVO_XARGS_OCULTOS;
+  }
+  const m = motivoOrdenEnvuelta(orden, candidatos, reemplazo, ctx);
+  return m ? 'xargs con nombres que llegan por la tubería: ' + m : null;
+}
+
 /** Literales entre comillas de un texto (para las llamadas de .NET que escriben, `[IO.File]::WriteAllText('ruta', …)`) @param {string} t @returns {string[]} */
 const literalesEntreComillas = (t) => [...t.matchAll(/'([^']*)'|"([^"]*)"/g)].map((m) => m[1] ?? m[2] ?? '').filter((s) => s !== '');
 
@@ -1078,7 +1209,7 @@ function evaluarVerbo(argv, seg, ctx) {
   if (verbo === 'find' && args.includes('-delete') && !args.some((a) => /^-(i?name|i?path|i?regex|type|newer|mtime|mmin|empty|size|user|perm)$/.test(a))) {
     return 'find -delete sin filtros';
   }
-  if (verbo === 'find') { const m = motivoFindBorra(args, ctx.aRelativa); if (m) return m; }
+  if (verbo === 'find') { const m = motivoFindBorra(args, ctx.aRelativa) ?? motivoFindEjecuta(args, ctx); if (m) return m; }
   // Borrar sin un destino explícito: el destino lo pone una sustitución (`rm -rf $(echo .claude)`) o `xargs` (`echo .claude | xargs rm -rf`) y no se ve
   if (VERBOS_DE_BORRADO.has(verbo) && objetivos.length === 0 && !args.some((a) => /^--(help|version)$/.test(a))) {
     return 'borrar sin un destino explícito (lo pone una sustitución $(…), una comilla invertida o xargs, y no se puede comprobar)';
@@ -1111,6 +1242,10 @@ function evaluarVerbo(argv, seg, ctx) {
         const ruta = o.includes(':') && !/^[A-Za-z]:[\\/]/.test(o) ? o.slice(o.indexOf(':') + 1) : o;
         if (ruta && (esSecreto(ruta) || esLecturaSensible(ruta))) return MOTIVO_HISTORIAL_SECRETO;
       }
+    }
+    // S06 (spec 2026-12-05-guardian-segunda-auditoria): añadir al control de versiones un secreto nombrado es el paso previo a publicarlo
+    if ((sub === 'add' || sub === 'stage') && f.objetivos.some((o) => esSecreto(o) || esSecreto(ctx.aRelativa(o)) || expansionApuntaACritica(o, (rel) => esSecreto(rel)))) {
+      return 'añadir un archivo de secretos al control de versiones (luego se publica con el resto)';
     }
     if (sub === 'push') {
       if (f.largas.has('force') || f.largas.has('delete') || f.largas.has('mirror') || f.largas.has('prune') || f.cortas.has('f') || f.cortas.has('d')) return 'git push forzado, de borrado o espejo';
@@ -1193,6 +1328,8 @@ function evaluarVerbo(argv, seg, ctx) {
       // `cat .en*`, `cat .{e,}nv`, `cat $HOME/.env`: el nombre lo completa el shell
       if (!(primeroEsPatron && k === 0) && expansionApuntaACritica(o, (rel) => esSecreto(rel))) return 'lectura de un archivo de secretos nombrado con un comodín, una llave o una variable';
     }
+    // S01: el argumento lo pone una sustitución (`cat $(echo .env)`, ``cat `ls -a | grep en` ``, `cat "$(echo .env)"`): el nombre no se ve
+    if (sustitucionesDeArgumentos(seg, args).some((t) => !SUSTITUCION_DE_CARPETA_CONOCIDA.test(t.trim()))) return MOTIVO_LECTOR_SUSTITUIDO;
     // H4: la misma regla que `Read` (claves SSH, credenciales, .npmrc, .netrc), salvo `sed -i`, que edita y no lee (CA-003-03)
     if (!sedInPlace) for (const o of leidos) if (esLecturaSensible(o) || esLecturaSensible(ctx.aRelativa(o))) return MOTIVO_LECTURA_SENSIBLE;
   }
@@ -1205,6 +1342,8 @@ function evaluarVerbo(argv, seg, ctx) {
 
   // ── Intérpretes: el código va dentro de una cadena ──
   if (INTERPRETES.has(verbo)) {
+    // S04: mostrar el entorno entero desde un programa de una línea (`console.log(process.env)`, `print(os.environ)`, `node -p process.env`)
+    if (args.some((a) => VOLCADO_DESDE_CODIGO.test(a)) || ((verbo === 'node' || verbo === 'nodejs') && args.some((a, n) => /^(-p|--print|-pe)$/.test(args[n - 1] ?? '') && /^\s*process\.env\s*$/.test(a)))) return MOTIVO_VOLCADO_CODIGO;
     for (const a of args) {
       if (a.length < 3) continue;
       const escribe = MARCAS_ESCRITURA.test(a);
@@ -1227,6 +1366,57 @@ function evaluarVerbo(argv, seg, ctx) {
         if (escribe && !/^[.\\/]*$/.test(trozo)) { const p = motivoDestinoProtegido(trozo, ctx.aRelativa, ctx.protegidaConfig); if (p) return `un intérprete que escribe sobre ${p}`; }
       }
     }
+  }
+  return null;
+}
+
+/** Formas directas de mostrar el entorno entero desde código. Usar una variable concreta (`process.env.NODE_ENV`, `os.environ.get('X')`) no cuenta. */
+const VOLCADO_DESDE_CODIGO = /(console\.(log|dir|info|error|warn|table)|JSON\.stringify|util\.inspect|process\.stdout\.write|\bpprint|\bprint|\bputs|\bdict|\bp|Object\.(entries|values|assign))\s*\(\s*(\{\s*\.\.\.)?\s*(process\.env|os\.environ|ENV|%ENV)\s*\}?\s*[),]|os\.environ\.(items|values)\s*\(|\bprint\s+%ENV\b/;
+const MOTIVO_VOLCADO_CODIGO = 'un programa que muestra el entorno entero (donde viven las claves): usa la variable concreta que necesites';
+
+/** Archivadores que pueden escribir a la salida estándar */
+const ARCHIVADORES = new Set(['tar', 'bsdtar', 'zip', '7z', '7za']);
+/**
+ * S03: empaquetar la raíz del proyecto (o más arriba) hacia la salida estándar, entubado (quizá a través de compresores o codificadores)
+ * a una orden de red. Empaquetar a un archivo y enviarlo después no se distingue de un uso normal (límite declarado).
+ * @param {Segmento[]} segs @param {number} k @param {number} prof @param {(t: string) => string} aRelativa @returns {string|null}
+ */
+function motivoCarpetaPorRed(segs, k, prof, aRelativa) {
+  if (!segs[k].entuba) return null;
+  const argv = desenvolver(segs[k].argv, prof).argv;
+  const verbo = normalizarVerbo(argv[0] ?? '');
+  if (!ARCHIVADORES.has(verbo)) return null;
+  const args = argv.slice(1);
+  /** @type {string[]} */
+  const fuentes = [];
+  let aSalida = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (verbo === 'tar' || verbo === 'bsdtar') {
+      // `czf -`, `-czf -`, `-f -`, `--file=-`: el valor de f es el archivo; `-C dir` cambia de carpeta
+      if (/^--file=/.test(a)) { aSalida = aSalida || a === '--file=-'; continue; }
+      if (a === '-C' || a === '--directory') { i++; continue; }
+      if ((i === 0 && /^[A-Za-z]+$/.test(a)) || /^-[A-Za-z]+$/.test(a)) { if (a.includes('f')) { aSalida = aSalida || args[i + 1] === '-'; i++; } continue; }
+      if (a.startsWith('-')) continue;
+      fuentes.push(a);
+    } else {
+      if (a.startsWith('-') && a !== '-') continue;
+      if (a === '-' && !aSalida) { aSalida = true; continue; }
+      fuentes.push(a);
+    }
+  }
+  if (!aSalida && (verbo === 'tar' || verbo === 'bsdtar') && !args.some((a) => /^--file=|^-?[A-Za-z]*f[A-Za-z]*$/.test(a))) aSalida = true;
+  if (!aSalida) return null;
+  const esRaiz = (/** @type {string} */ s) => {
+    if (/^[~$%]/.test(s) || esAbsoluta(s) || /^\*|^\.\*$/.test(s)) return true;
+    const rel = posix(aRelativa(s)).replace(/^(\.\/)+/, '').replace(/\/+$/, '');
+    return rel === '' || rel === '.' || rel === '..' || rel.startsWith('../');
+  };
+  if (!fuentes.some(esRaiz)) return null;
+  for (let j = k + 1; j < segs.length; j++) {
+    const v = normalizarVerbo(desenvolver(segs[j].argv, prof).argv[0] ?? '');
+    if (VERBOS_DE_RED.has(v)) return 'empaquetar la carpeta entera del proyecto (con sus secretos) y mandarla por la red';
+    if (!segs[j].entuba) break;
   }
   return null;
 }
@@ -1375,8 +1565,10 @@ export function evaluarComando(cmd, opciones = {}) {
         incierto: baseAhora === null,
         estado,
       };
+      { const mr = motivoCarpetaPorRed(segs, k, prof, ctx.aRelativa); if (mr) return { motivo: mr, segmento: seg.argv.join(' ').slice(0, 120) }; }
+      { const mx = motivoXargs(segs, k, prof, ctx); if (mx) return { motivo: mx, segmento: seg.argv.join(' ').slice(0, 120) }; }
       if (argv.length > 0 || seg.redirs.length > 0) {
-        const motivo = evaluarVerbo(argv.length > 0 ? argv : [''], { argv, redirs: seg.redirs, anexa: seg.anexa }, ctx);
+        const motivo = evaluarVerbo(argv.length > 0 ? argv : [''], { argv, redirs: seg.redirs, anexa: seg.anexa, sust: seg.sust }, ctx);
         if (motivo) return { motivo, segmento: [...seg.argv, ...seg.redirs.map((r) => '> ' + r)].join(' ').slice(0, 120) };
       }
       if (internos.length > 0) { const r = recorrer(internos, prof + 1); if (r) return r; }

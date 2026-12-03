@@ -55,8 +55,8 @@ npm run probar:linux -- --archivo tests/sandbox.test.js
 Qué hace:
 
 1. Comprueba `docker info`. Si Docker está apagado, sale con código 2 y dice «Arranca Docker Desktop».
-2. Crea una **copia del último commit** (`git archive HEAD`) en un directorio temporal. No monta tu carpeta de trabajo: así el `node_modules` de Windows nunca se mezcla con el de Linux.
-3. Ejecuta `npm ci && npm test` (o `npm ci && node --test <archivo>`) dentro de `node:<versión>`.
+2. Crea una **copia del último commit** (`git archive HEAD`, con finales de línea de Unix aunque tu Git los convierta) como archivo `.tar` en un directorio temporal. No monta tu carpeta de trabajo: así el `node_modules` de Windows nunca se mezcla con el de Linux.
+3. Monta ese archivo en solo lectura en un contenedor `node:<versión>`, lo desempaqueta **dentro** (el `tar` de Windows estropeaba los nombres con eñe y el de Git Bash no entiende `C:`) y ejecuta `npm ci && npm test` (o `npm ci && node --test <archivo>`). Si no se puede desempaquetar, sale con código 70.
 4. Guarda toda la salida en `registro-linux.log` (la ruta se imprime al empezar) y muestra al final los totales: pruebas, pasan, fallan, saltadas.
 5. Devuelve el código de salida de la prueba.
 

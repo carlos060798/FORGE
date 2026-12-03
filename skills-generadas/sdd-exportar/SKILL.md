@@ -61,7 +61,7 @@ Nunca entran `.sdd/forge.config.json`, `.env*`, `.git/` ni `node_modules/`.
 
 ## PASO 3 — Crear el bundle
 
-Si la persona pidió `--completo`, añade `FRAGUA_EXPORTAR_COMPLETO=1` delante de la orden. Si el bloque sale con un código distinto de 0, **no hay paquete nuevo**: muestra el motivo tal cual y no anuncies que se exportó.
+Si la persona pidió `--completo`, añade `FRAGUA_EXPORTAR_COMPLETO=1` delante de la orden. Si en el PASO 1 salió `tiene_spec` o `pipeline_completado` a `true`, añade también `FRAGUA_EXPORTAR_CONSTRUCCION=1`. (El programa de este paso no lee la etapa del estado: así el guardián, que no deja que un programa que escribe nombre los campos de aprobación, no lo detiene; la etapa la lee el PASO 1, que no escribe nada.) Si el bloque sale con un código distinto de 0, **no hay paquete nuevo**: muestra el motivo tal cual y no anuncies que se exportó.
 
 ```bash
 FRAGUA_RAIZ="{{raiz-paquete}}" node - <<'EXPORTAR'
@@ -107,7 +107,7 @@ if (hayDiseno) {
   if (fs.existsSync('.sdd/diseño')) delProyecto('.sdd/diseño');
 }
 
-if (estado.pipeline_step === 'done' || (estado.spec_activa ?? estado.especificacion_activa)) {
+if (process.env.FRAGUA_EXPORTAR_CONSTRUCCION === '1') {
   delPaquete('commands/sdd.construir.md', 'commands/sdd.exportar.md', 'core/ir-to-spec-mapper.js', 'core/project-memory.js');
   if (fs.existsSync('.sdd/spec-draft.json')) delProyecto('.sdd/spec-draft.json');
 }

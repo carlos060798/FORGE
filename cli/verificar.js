@@ -5,18 +5,19 @@
  * Códigos de salida (los de `forge run`): 0 pasa · 1 falla, cero pruebas o mutación bajo el mínimo / no
  * concluyente (solo con --mutacion-minima) · 4 sin Docker o infraestructura · 5 no verificable (sin lenguaje cubierto; no se ejecutó nada).
  * No existe ninguna opción para ejecutar sin aislamiento. No llama a ningún modelo.
+ * Con --informe-entrega no se verifica nada: 0 informe generado (no es el veredicto) · 1 no se generó o no se pudo guardar.
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
 
 const CON_VALOR = new Set(['cwd', 'comando', 'archivos', 'desde', 'mutacion-minima', 'rojo-desde']);
-const BOOLEANAS = new Set(['json', 'mutacion', 'registrar', 'comprobar-evidencia', 'comprobar-aprobaciones', 'criterios', 'exigir-cobertura-de-criterios']);
-export const USO = 'Uso: fragua verificar [--cwd <dir>] [--comando "<pruebas>"] [--json] [--registrar] [--rojo-desde <ref>] [--mutacion (--archivos <a,b> | --desde <ref>) [--mutacion-minima <0..1>]]\n       fragua verificar --comprobar-evidencia [--cwd <dir>] [--json]\n       fragua verificar --comprobar-aprobaciones [--cwd <dir>] [--json]';
+const BOOLEANAS = new Set(['json', 'mutacion', 'registrar', 'comprobar-evidencia', 'comprobar-aprobaciones', 'criterios', 'exigir-cobertura-de-criterios', 'informe-entrega', 'guardar']);
+export const USO = 'Uso: fragua verificar [--cwd <dir>] [--comando "<pruebas>"] [--json] [--registrar] [--rojo-desde <ref>] [--mutacion (--archivos <a,b> | --desde <ref>) [--mutacion-minima <0..1>]]\n       fragua verificar --comprobar-evidencia [--cwd <dir>] [--json]\n       fragua verificar --comprobar-aprobaciones [--cwd <dir>] [--json]\n       fragua verificar --informe-entrega [--guardar] [--cwd <dir>] [--json]';
 const NUMERO_0_1 = /^(?:0(?:\.\d+)?|1(?:\.0+)?|\.\d+)$/;
 
 /**
- * @typedef {{ cwd?: string, comando?: string, json: boolean, registrar: boolean, comprobarEvidencia?: boolean, comprobarAprobaciones?: boolean, rojoDesde?: string, criterios?: { exigir: boolean },
+ * @typedef {{ cwd?: string, comando?: string, json: boolean, registrar: boolean, comprobarEvidencia?: boolean, comprobarAprobaciones?: boolean, rojoDesde?: string, criterios?: { exigir: boolean }, informeEntrega?: { guardar: boolean },
  *   mutacion?: { archivos?: string[], desde?: string, minima?: number } }} OpcionesCli
  */
 
@@ -45,6 +46,15 @@ export function leerOpciones(argv) {
   if (v.cwd !== undefined) o.cwd = v.cwd;
   if (v.comando !== undefined) o.comando = v.comando;
   if (v['rojo-desde'] !== undefined) o.rojoDesde = v['rojo-desde'];
+  if (activas.has('guardar') && !activas.has('informe-entrega')) return { error: '--guardar solo tiene sentido con --informe-entrega.' };
+  if (activas.has('informe-entrega')) {
+    // Solo lee la cadena de evidencia: no se combina con nada que ejecute, registre u otro modo de lectura
+    const otras = ['comando', 'archivos', 'desde', 'mutacion-minima', 'rojo-desde'].filter((n) => v[n] !== undefined);
+    const modos = ['registrar', 'mutacion', 'comprobar-evidencia', 'comprobar-aprobaciones', 'criterios', 'exigir-cobertura-de-criterios'].filter((n) => activas.has(n));
+    if (otras.length > 0 || modos.length > 0) return { error: `--informe-entrega solo lee la evidencia: no se combina con --${[...modos, ...otras][0]}.` };
+    o.informeEntrega = { guardar: activas.has('guardar') };
+    return o;
+  }
   if (activas.has('comprobar-aprobaciones')) {
     // Solo lectura: exige un registro verificable para cada `aprobado_por_delegacion`
     const otras = ['comando', 'archivos', 'desde', 'mutacion-minima', 'rojo-desde'].filter((n) => v[n] !== undefined);
@@ -125,6 +135,25 @@ export async function cmdVerificar(argv, deps = {}) {
     const c = comprobarEvidencia(cwd);
     salida(o.json ? JSON.stringify(c) : textoComprobacion(c));
     return c.ok ? 0 : 1;
+  }
+
+  if (o.informeEntrega) {
+    // Carga diferida: el informe no se carga si no se pide
+    const { informeDeEntrega, guardarEntrega } = await import('../core/evidencia/entrega.js');
+    let r;
+    try { r = informeDeEntrega(cwd); } catch (e) { r = /** @type {const} */ ({ ok: false, motivo: `No se pudo leer la evidencia: ${e instanceof Error ? e.message : String(e)}`, errores: [] }); }
+    if (r.ok === false) {
+      if (o.json) salida(JSON.stringify(r));
+      errores(`✗ ${r.motivo}`);
+      for (const x of r.errores) errores(`  ✗ [${x.tipo}]${x.id ? ` ${x.id}:` : ''} ${x.detalle}`);
+      return 1;
+    }
+    const g = o.informeEntrega.guardar ? guardarEntrega(cwd, r) : null;
+    if (g && g.ok === false) { errores(`✗ ${g.error}`); return 1; }
+    const archivo = g && g.ok === true ? g.archivo : null;
+    if (o.json) salida(JSON.stringify({ ...r, archivo }));
+    else salida(archivo ? `${r.texto}\n\nGuardado en ${archivo}` : r.texto);
+    return 0;
   }
 
   if (o.criterios) {

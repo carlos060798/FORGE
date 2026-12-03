@@ -91,7 +91,8 @@ Las cinco filas anteriores las cuenta una prueba contra el disco. Las siguientes
 | Importar y exportar | Spec Kit y OpenSpec | `cli/export.js`, `cli/import.js`, `core/adapters/` | Hecho |
 | Formatos públicos versionados | Esquemas de estado, eventos y resultados | `docs/contrato/`, `core/contrato/validar.js` | Hecho |
 | Mantenimiento por señales | Fallos repetidos en el registro de eventos | `core/mantenimiento.js` | Hecho |
+| Informe de entrega en lenguaje llano | Resultado, lo comprobado, lo no comprobado y nivel de garantía de la última verificación registrada | `core/evidencia/entrega.js` | Parcial: solo en español; sin probar con lectores no técnicos |
 
 ## F. Solo especificación
 
-Equipos y ciclo en integración continua; aislamiento sin Docker; componentes de revisión con IA, seguridad y guardián de git; contrato de componente; conexión segura con GitHub; descriptor de lenguaje; informe de entrega; gobierno de la delegación; revisión publicada; sitio de documentación generado. Sus carpetas están en `.sdd/especificaciones/` y su estado en [el índice](../.sdd/INDICE.md).
+Equipos y ciclo en integración continua; aislamiento sin Docker; componentes de revisión con IA, seguridad y guardián de git; contrato de componente; conexión segura con GitHub; descriptor de lenguaje; informe de entrega en inglés; gobierno de la delegación; revisión publicada; sitio de documentación generado. Sus carpetas están en `.sdd/especificaciones/` y su estado en [el índice](../.sdd/INDICE.md).

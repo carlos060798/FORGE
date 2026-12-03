@@ -24,6 +24,7 @@ tests/escritura-global.test.js
 tests/evals/guardian.test.js
 tests/evidencia-cadena.test.js
 tests/hook-instalado.test.js
+tests/informe-entrega.test.js
 tests/instalacion-equivalencia.test.js
 tests/instalacion-integraciones.test.js
 tests/instalacion-skills-comandos.test.js
@@ -38,3 +39,5 @@ tests/puesta-al-dia-revision.test.js
 tests/verificar-mutacion.test.js
 tests/skills-guiones-seguros.test.js
 tests/evals/arnes-evals.test.js
+tests/init-plantillas.test.js
+tests/restos-retirados.test.js

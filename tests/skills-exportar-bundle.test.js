@@ -54,7 +54,8 @@ describe("R004: sdd.exportar", { skip: salto }, () => {
 
   test("CA-004-01: desde la skill instalada copia lo que dice, con la raíz del paquete, y cuenta solo lo copiado", () => {
     const e = proyecto({ falsos: { fragua: fraguaReal() } });
-    const r = ejecutarTexto(/** @type {string} */ (bash), e, skill());
+    // Hay spec activa: el PASO 1 lo dice y la orden pide añadir la variable (el programa que escribe no lee la etapa)
+    const r = ejecutarTexto(/** @type {string} */ (bash), e, skill(), { FRAGUA_EXPORTAR_CONSTRUCCION: "1" });
     assert.equal(r.codigo, 0, r.salida);
     const reales = coincide(e, r.salida);
     for (const f of ["fragua/commands/sdd.md", "fragua/commands/sdd.interpretar.md", "fragua/commands/sdd.diseñar.md", "fragua/commands/sdd.construir.md",

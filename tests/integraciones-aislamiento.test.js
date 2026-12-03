@@ -58,7 +58,7 @@ describe('F1.6 carga perezosa: prueba estática', () => {
     /** @type {string[]} */
     const infractores = [];
     let revisados = 0;
-    for (const base of ['cli', 'core', 'utils', 'bin', 'scripts', 'mcp-figma', 'ui']) {
+    for (const base of ['cli', 'core', 'utils', 'bin', 'scripts', 'ui']) {
       let archivos = [];
       try { archivos = archivosJs(join(RAIZ, base)); } catch { continue; }
       for (const f of archivos) {

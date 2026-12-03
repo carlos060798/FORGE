@@ -49,7 +49,6 @@ export const ID_DE_MODELO = /\b(?:claude-(?:opus|sonnet|haiku)-\d|gpt-\d|gemini-
  * @type {Readonly<Record<string, string>>}
  */
 export const EXCEPCIONES = Object.freeze({
-  "plantillas/.claudeignore": "archivo que Claude Code lee por su nombre; `fragua init` lo instala para esa herramienta",
   "configuracion-ejemplo/.claudeignore": "archivo que Claude Code lee por su nombre; `fragua init` lo instala para esa herramienta",
   "configuracion-ejemplo/.claude/CLAUDE.md": "archivo de instrucciones de Claude Code (su nombre ya es de la herramienta)",
   "configuracion-ejemplo/sdd.config.yaml": "catálogo de proveedores de modelos que soporta el motor (anthropic, openai, ollama, gemini) y sus precios",

@@ -1,17 +1,22 @@
+# Template: cli-tool — CLI con subcomandos y UX profesional
+# No es una configuración entera: «fragua init --template cli-tool» aplica estas claves sobre la del perfil elegido (o sobre la tuya).
 proyecto:
   nombre: "Mi CLI Tool"
   tipo: cli
-  perfil: guiado
-
-sesion:
-  modo: estandar
-  idioma: es
 
 agentes:
-  arquitecto: claude-sonnet-5-5
-  desarrollador-backend: claude-sonnet-5-5
-  tester: claude-haiku-5-5
-  documentador: claude-haiku-5-5
+  arquitecto:
+    activo: true
+    modelo: medio
+  desarrollador-backend:
+    activo: true
+    modelo: medio
+  tester:
+    activo: true
+    modelo: economico
+  documentador:
+    activo: true
+    modelo: economico
 
 memoria:
   umbral_bytes: 50000
@@ -19,6 +24,3 @@ memoria:
 
 observabilidad:
   consumo_max_mb: 10
-
-# Template: cli-tool — CLI con subcomandos y UX profesional
-# Generado por: forge init --template cli-tool

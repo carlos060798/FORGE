@@ -56,3 +56,13 @@ Estado de lo que antes figuraba como «siguiente fase»: las puertas declarables
 - No hay firma asimétrica ni verificación por terceros.
 - `aprobador` es siempre `null` (`cadena.js:502`).
 - El resultado de `--comprobar-evidencia` distingue los niveles `firmada`, `encadenada_sin_firma`, `firmas_no_verificables`, `rota` y `vacia`; el esquema público del informe es [`contrato/resultado-verificar.schema.json`](contrato/resultado-verificar.schema.json).
+
+## Informe de entrega
+
+`fragua verificar --informe-entrega [--guardar] [--cwd <dir>] [--json]` (spec `2026-12-05-informe-de-entrega-llano`, borrador) convierte el **último** informe de la cadena en un texto para quien no programa. Antes comprueba la cadena: si está rota o vacía, no genera nada.
+
+- El resultado sale de `veredicto` y de los códigos de salida con reglas fijas (`core/evidencia/entrega.js`). Un registro que se contradice no da nada por comprobado.
+- El nivel de garantía es el registrado, rebajado si los demás hechos del registro no lo respaldan; nunca se eleva.
+- No copia la salida de las pruebas, los motivos, los avisos ni las órdenes de las puertas. La orden de pruebas, los nombres de puertas y el nombre de quien aprobó se redactan y se omiten si llevan una ruta de un equipo o un correo. La redacción cubre formatos de secreto conocidos, **no todos**: léelo antes de enviarlo.
+- `--guardar` lo deja en `.sdd/entregas/entrega-<id>.md`. El archivo guardado no está firmado ni entra en la cadena.
+- No está: versión en inglés, formato para imprimir, informe de sitios sin código ni resumen de verificaciones anteriores. No se ha probado con lectores no técnicos.

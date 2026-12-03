@@ -112,7 +112,7 @@ flowchart LR
     R --> V["Verificacion del propio repo: tests, scripts, .github"]
     R --> D["Documentacion: docs, docs-site, README y otros .md"]
     R --> S["Artefactos propios: .sdd"]
-    R --> X["Extras: ui, mcp-figma, craft, design-systems"]
+    R --> X["Extras: ui, craft, design-systems"]
 ```
 
 Qué se debe ver: siete grupos. Solo dos (metodología y motor) son «el producto». El resto lo rodea: instalación, pruebas, documentación y piezas auxiliares.
@@ -137,7 +137,7 @@ Nota sobre los 39 comandos: son 39 archivos, no 39 funciones distintas. Muchos s
 |---|---|---|
 | `cli/` | 20 archivos. `cli/index.js` recibe la orden (`init`, `doctor`, `run`...) y la reparte; los comandos viven en `cli/comandos/` (`instalar.js`, `doctor.js`, `aprobar.js`, `guardian.js`...). | La persona, escribiendo `fragua <orden>` |
 | `core/` | 171 archivos (168 de JavaScript). El motor: ciclo, aislamiento, evidencia, proveedores, MCP, API, integraciones. | El motor; otras herramientas por MCP o API |
-| `bin/` | Dos scripts de shell (`comprimir.sh`, `mapear.sh`). | La persona o las skills |
+| `bin/` | La orden `fragua` (`fragua`, `fragua.cmd`) y un guion de shell (`mapear.sh`). | La persona o las skills |
 | `utils/` | Tres módulos auxiliares (índice, memoria episódica, decisiones de arquitectura). | El motor y los hooks |
 | `ui/` | Un panel de solo lectura sobre `.sdd/`, que se abre con `fragua ui`. | La persona, en el navegador |
 
@@ -166,7 +166,6 @@ Nota sobre los 39 comandos: son 39 archivos, no 39 funciones distintas. Muchos s
 | `docs-site/` | 5 archivos del sitio publicado. | Personas |
 | Raíz: `README.md`, `QUICK-START.md`, `AGENTS.md`, `CLAUDE.md`, `SECURITY.md`, `CHANGELOG.md`, `GOVERNANCE.md`... | Documentos de entrada y de política. `AGENTS.md` lo leen también los agentes. | Personas y agentes |
 | `.sdd/` | 246 archivos. El método aplicado al propio proyecto: 53 carpetas de especificaciones, 37 ADR, constitución, glosario, índice. | Personas, y el motor al tratar este repositorio como proyecto |
-| `mcp-figma/` | Un servidor MCP aparte con su propio `package.json`. Sin probar. | Herramientas externas |
 
 ### El corazón: `core/` por dentro
 
@@ -525,7 +524,7 @@ La estructura tiene decisiones razonables y también fricciones reales. Esta sec
 
 - **Dos «superficies» que se parecen.** Los comandos `/sdd.*` y las órdenes `fragua ...` tienen nombres cercanos y funciones distintas: los primeros son texto para el modelo, las segundas son programa. Se confunden con frecuencia.
 - **El repositorio es a la vez el producto y un proyecto de ejemplo.** `.sdd/` en la raíz son las especificaciones del propio Fragua; `.sdd/` en un proyecto de usuario es lo que crea `init`. Misma carpeta, dos significados.
-- **Carpetas sin explicar.** `mcp-figma/`, `craft/` y `design-systems/` no aparecen en `docs/mapa-de-modulos.md`.
+- **Carpetas sin explicar.** `craft/` y `design-systems/` no aparecen en `docs/mapa-de-modulos.md`.
 - **El mapa de módulos tiene fecha.** Su última revisión es 2026-11-10 (commit `c36b336`); el repositorio tiene cambios posteriores. Útil como guía, no como verdad exacta.
 - **El marco no se aplica del todo a sí mismo** (DOFA, D4): de 53 especificaciones, ninguna figura como completada. Esto afecta a quien use `.sdd/` del repositorio como ejemplo de buen uso.
 
@@ -564,7 +563,7 @@ Para que la sección no quede sesgada, lo que esta organización hace bien y se 
 | Unas 4900 pruebas, CI en verde en `9689619`, 40 pruebas en rojo en `5e83456` | Declarado por el DOFA; no se repitió (el repositorio no tiene `node_modules`) |
 | Fallo del guardián con `type: commonjs`, `fragua ui` en Windows, `/sdd.constitucion` ausente | Declarado por el DOFA; no se repitió |
 | Instalación en herramientas que no son Claude Code | Solo la escritura de archivos; sin usar la herramienta: **sin probar** |
-| `instalar.sh`, `instalar.ps1`, `mcp-figma` | **Sin probar** |
+| `instalar.sh`, `instalar.ps1` | **Sin probar** |
 
 ---
 **Navegación:** [Índice](00-indice.md) · [← La idea](01-la-idea.md) · [El primer recorrido →](03-primer-recorrido.md)

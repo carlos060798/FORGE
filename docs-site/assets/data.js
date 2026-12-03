@@ -65,7 +65,7 @@ const PAGES = {
           <tr><td>Agentes</td><td>14 agentes (el preset <code>lean</code> activa 6; el ciclo usa 3)</td></tr>
           <tr><td>Comandos</td><td>38 comandos <code>/sdd.*</code></td></tr>
           <tr><td>Skills</td><td>30 skills</td></tr>
-          <tr><td>Dependencias de npm</td><td>2 (<code>@anthropic-ai/sdk</code> y <code>acorn</code>)</td></tr>
+          <tr><td>Dependencias de npm</td><td>1 obligatoria (<code>acorn</code>) y 1 opcional (<code>@anthropic-ai/sdk</code>)</td></tr>
           <tr><td>Lenguajes con ciclo verificado</td><td>JavaScript y TypeScript, Python, Go</td></tr>
         </tbody>
       </table>
@@ -102,9 +102,9 @@ const PAGES = {
         <thead><tr><th>Piece</th><th>Count</th></tr></thead>
         <tbody>
           <tr><td>Agents</td><td>14 agents (the <code>lean</code> preset activates 6; the cycle uses 3)</td></tr>
-          <tr><td>Commands</td><td>39 <code>/sdd.*</code> commands</td></tr>
+          <tr><td>Commands</td><td>38 <code>/sdd.*</code> commands</td></tr>
           <tr><td>Skills</td><td>30 skills</td></tr>
-          <tr><td>npm dependencies</td><td>2 (<code>@anthropic-ai/sdk</code> and <code>acorn</code>)</td></tr>
+          <tr><td>npm dependencies</td><td>1 required (<code>acorn</code>) and 1 optional (<code>@anthropic-ai/sdk</code>)</td></tr>
           <tr><td>Languages with the verified cycle</td><td>JavaScript and TypeScript, Python, Go</td></tr>
         </tbody>
       </table>
@@ -1827,7 +1827,7 @@ forge ui [--port N]</code></pre>
       <p class="lead">FORGE está diseñado para ser extensible: puedes añadir agentes, skills, comandos, adaptadores de host e integraciones MCP sin tocar el núcleo.</p>
 
       <div class="callout tip">
-        <p><strong>Regla de oro:</strong> Nunca añadas dependencias npm al runtime (<code>cli/</code>, <code>claude-hooks/</code>, <code>core/</code>). FORGE tiene dos dependencias (<code>@anthropic-ai/sdk</code> y <code>acorn</code>) y cualquier otra exige un ADR.</p>
+        <p><strong>Regla de oro:</strong> Nunca añadas dependencias npm al runtime (<code>cli/</code>, <code>claude-hooks/</code>, <code>core/</code>). FORGE tiene una dependencia obligatoria (<code>acorn</code>) y una opcional (<code>@anthropic-ai/sdk</code>); cualquier otra exige un ADR.</p>
       </div>
 
       <h2>Añadir un nuevo agente</h2>
@@ -1938,7 +1938,7 @@ allowed-tools: [Read, Write, Bash]
       <p class="lead">You can add agents, skills, commands, host adapters and MCP integrations without touching the core.</p>
 
       <div class="callout tip">
-        <p><strong>Golden rule:</strong> Never add npm dependencies to the runtime. FORGE has two dependencies (<code>@anthropic-ai/sdk</code> and <code>acorn</code>); any other one requires an ADR.</p>
+        <p><strong>Golden rule:</strong> Never add npm dependencies to the runtime. FORGE has one required dependency (<code>acorn</code>) and one optional (<code>@anthropic-ai/sdk</code>); any other one requires an ADR.</p>
       </div>
 
       <h2>Add a host adapter</h2>
@@ -1983,7 +1983,6 @@ tools: ["Read", "Glob", "Grep"]
           <tr><td><strong>Vercel</strong></td><td><code>deploy-vercel</code></td><td>Deploy automático desde el pipeline</td><td>🔵 Beta</td></tr>
           <tr><td><strong>GitHub</strong></td><td><code>github-connect</code></td><td>Repos, PRs, workflows</td><td>🔵 Beta</td></tr>
           <tr><td><strong>Playwright</strong></td><td>(en .mcp.json)</td><td>Browser testing E2E</td><td>🔵 Beta</td></tr>
-          <tr><td><strong>Figma</strong></td><td>(referenciado en docs)</td><td>Importar especificaciones de diseño</td><td>🧪 Experimental</td></tr>
           <tr><td><strong>Slack</strong></td><td>Roadmap</td><td>Notificaciones de pipeline</td><td>🗺️ Roadmap</td></tr>
           <tr><td><strong>Linear</strong></td><td>Roadmap</td><td>Sync de tareas con tickets</td><td>🗺️ Roadmap</td></tr>
         </tbody>
@@ -2032,7 +2031,6 @@ tools: ["Read", "Glob", "Grep"]
           <tr><td><strong>Vercel</strong></td><td><code>deploy-vercel</code></td><td>Auto-deploy from pipeline</td><td>🔵 Beta</td></tr>
           <tr><td><strong>GitHub</strong></td><td><code>github-connect</code></td><td>Repos, PRs, workflows</td><td>🔵 Beta</td></tr>
           <tr><td><strong>Playwright</strong></td><td>(in .mcp.json)</td><td>E2E browser testing</td><td>🔵 Beta</td></tr>
-          <tr><td><strong>Figma</strong></td><td>—</td><td>Import design specs</td><td>🧪 Experimental</td></tr>
         </tbody>
       </table>
     `

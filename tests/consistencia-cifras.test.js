@@ -6,7 +6,8 @@
  * Qué verifica:
  *  1. Las cifras de agentes, comandos y skills que aparecen en README.md, package.json,
  *     .claude-plugin/*.json, docs/introduction.md, docs/0-INDICE.md, docs/GLOSARIO.md,
- *     docs-site/assets/data.js y docs-site/index.html coinciden con agents/, commands/ y skills/.
+ *     docs/PRIMEROS-15-MINUTOS.md, docs-site/assets/data.js y docs-site/index.html coinciden con agents/,
+ *     commands/ y skills/.
  *     Si una cifra no coincide, se corrige el documento, no esta prueba.
  *  2. Las cifras que no son «el total» (agentes de solo lectura, agentes del preset lean, comandos
  *     principales del pipeline) coinciden con su fuente: el guardia de escritura, presets/lean.yaml
@@ -25,6 +26,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve, dirname, sep } from "node:path";
 import { mdFiles, skillNamesAll, stem, ROOT } from "./helpers.js";
 import { PAQUETE, PAQUETE_ANTIGUO } from "../core/nombres.js";
+import { DOCUMENTOS_DE_USUARIO } from "../core/instalacion/documentos-usuario.js";
 
 const leer = (/** @type {string} */ ruta) => readFileSync(join(ROOT, ruta), "utf8").replace(/\r\n/g, "\n");
 
@@ -62,6 +64,7 @@ const ARCHIVOS_CON_CIFRAS = [
   "docs/introduction.md",
   "docs/0-INDICE.md",
   "docs/GLOSARIO.md",
+  "docs/PRIMEROS-15-MINUTOS.md",
   "docs-site/assets/data.js",
   "docs-site/index.html",
 ];
@@ -112,7 +115,8 @@ describe("cifras en prosa — documentos y manifiestos contra el disco", () => {
     assert.ok(AGENTES > 0 && COMANDOS > 0 && SKILLS > 0 && SOLO_LECTURA.length > 0 && LEAN.length > 0);
   });
 
-  const re = /(\d+)(?:\*{0,2})\s+(agentes|agents|comandos|commands|skills)\b/gi;
+  // Entre la cifra y la palabra puede ir el patrón de los nombres: «39 <code>/sdd.*</code> commands» (o entre comillas invertidas).
+  const re = /(\d+)(?:\*{0,2})\s+(?:(?:<code>\/sdd\.\*<\/code>|`\/sdd\.\*`)\s+)?(agentes|agents|comandos|commands|skills)\b/gi;
 
   for (const archivo of ARCHIVOS_CON_CIFRAS) {
     test(`${archivo}: cada «N agentes/comandos/skills» coincide con el disco`, () => {
@@ -468,6 +472,30 @@ describe("documentos — frases que ya no son ciertas", () => {
     const i = t.indexOf("### API HTTP local");
     const j = t.indexOf("### Seguridad", i);
     assert.doesNotMatch(t.slice(i, j), /\*\*Sin revisión independiente ni de seguridad\*\*/);
+  });
+
+  test("los documentos que reciben los proyectos no nombran módulos del motor que no existen", () => {
+    /** @type {string[]} */
+    const faltan = [];
+    // La guía de migración es la única que nombra lo retirado, precisamente para decir que ya no está.
+    for (const doc of DOCUMENTOS_DE_USUARIO.filter((d) => d !== "MIGRACION-5.0.md")) {
+      for (const m of leer(`docs/${doc}`).matchAll(/(?<![\w/.-])((?:core|cli|guardian|scripts|utils)\/[\w./-]+\.m?js)\b/g)) {
+        if (!existsSync(join(ROOT, m[1]))) faltan.push(`${doc}: ${m[1]}`);
+      }
+    }
+    assert.deepEqual(faltan, []);
+  });
+
+  test("el sitio no presenta como obligatoria una dependencia opcional ni ofrece el servidor de diseño retirado", () => {
+    const pkg = JSON.parse(leer("package.json"));
+    assert.deepEqual(Object.keys(pkg.dependencies), ["acorn"]);
+    assert.deepEqual(Object.keys(pkg.optionalDependencies), ["@anthropic-ai/sdk"]);
+    const t = leer("docs-site/assets/data.js");
+    assert.doesNotMatch(t, /dos dependencias|two dependencies|<td>2 \(<code>@anthropic-ai\/sdk/i);
+    for (const l of t.split("\n").filter((x) => /<code>@anthropic-ai\/sdk<\/code>/.test(x) && /depend/i.test(x))) {
+      assert.match(l, /opcional|optional/i, `presenta el SDK sin decir que es opcional: ${l.trim()}`);
+    }
+    assert.doesNotMatch(t, /<td><strong>Figma<\/strong><\/td>/, "la tabla de integraciones aún ofrece Figma");
   });
 
   test("README.md y package.json declaran la misma versión que el CHANGELOG", () => {

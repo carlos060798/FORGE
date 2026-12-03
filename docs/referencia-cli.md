@@ -115,7 +115,6 @@ Si nadie fija el proveedor (ni `FRAGUA_LLM_PROVIDER`/`FORGE_LLM_PROVIDER` ni `ll
 | `OLLAMA_BASE_URL` | `core/llm-providers/` | Servidor de Ollama |
 | `OLLAMA_HOST` | `core/recuperacion/embeddings.js` | Servidor de Ollama para `motor.embeddings: ollama` (por defecto `http://127.0.0.1:11434`) |
 | `GEMINI_API_KEY` | `core/llm-providers/` | Clave de Gemini (va la última en el orden de credenciales). `GOOGLE_API_KEY` no cuenta: es la variable genérica de Google y no elige Gemini sola |
-| `FIGMA_PAT` | `mcp-figma/` | Token de Figma |
 | `CLAUDE_AGENT_NAME`, `CLAUDE_SESSION_ID` | hooks, `doctor`, `decisions add` | Las pone Claude Code; sirven para detectar que se ejecuta dentro de él y para atribuir una decisión a un agente |
 
 ## Subcomandos
@@ -140,7 +139,7 @@ fragua init [--global] [--preset lean|startup|enterprise] [--ui]
 | `--preset <nombre>` | Alias antiguo que sigue funcionando (el nombre nuevo del nivel de exigencia es `--modo`: `lean` es `personal`, `startup` es `mvp`, `enterprise` es `producto`). Aplica `presets/<nombre>.yaml` a `.sdd/sdd.config.yaml` (conserva los bloques `rutas`, `protecciones`, `figma`, `mapeos`, `memoria`, `compresion` y `control_versiones`). Un nombre desconocido avisa y no aplica nada |
 | `--modo <riesgo>` | Escribe `modo.riesgo` en `.sdd/sdd.config.yaml`. Solo sube: por debajo de lo declarado, de lo registrado o del preset pedido sale con 9; por debajo de lo que exigen las señales del proyecto ([DETECTORES-DE-RIESGO.md](DETECTORES-DE-RIESGO.md)), con 8; un valor no válido o `prototipo` (aún no se ofrece), con 7. En ninguno de esos casos se escribe nada. `producto` y `plataforma` se aceptan y avisan «modo no soportado: puertas parciales» |
 | `--persona <x>` | Guarda tu persona en el estado de tu usuario (nunca en el repositorio) y, sin `--perfil`, fija la instalación: `guiado` e `individual` el perfil esencial; `experto` y `equipo` (sin funciones de equipo todavía) el completo. Nunca cambia las exigencias |
-| `--template <nombre>` | Aplica `presets/templates/<nombre>/` (IR, spec y configuración de partida). Uno de `api-rest`, `cli-tool`, `saas-mvp`; otro valor aborta con error |
+| `--template <nombre>` | Aplica `presets/templates/<nombre>/` (IR, spec y configuración de partida). Su configuración se aplica encima de la del perfil elegido, o de la que el proyecto ya tuviera: lo que la plantilla no nombra se conserva. Uno de `api-rest`, `cli-tool`, `saas-mvp`; otro valor aborta con error |
 | `--ui` | Copia el dashboard a `.forge-ui/` |
 | `--guided` | Asistente interactivo, una respuesta por línea (teclado o tubería): seis preguntas de riesgo y una sobre si programas, modo recomendado y confirmación (nunca ofrece uno menor), perfil de conducción, nivel de modelo neutral alto/medio/economico y modo de sesión. Sin respuesta completa sale con 1 y no escribe nada; tres respuestas no válidas, igual. Escribe `modo:`, `.sdd/selector-modo.json` y la persona en el estado de tu usuario. Probado con tubería; en una consola de teclado real, no verificado |
 | `--integracion <clave[,clave]>` | Herramientas de destino, una o varias separadas por comas: `claude`, `codex`, `gemini`, `antigravity`, `copilot`, `cursor`, `windsurf`, `opencode`, `kiro`, `zed`, `goose`, `agents` (carpeta común) y `generica`. La instalación acumula con lo ya instalado. Sin la opción: lo guardado en el proyecto; si no, las herramientas cuyas carpetas ya existan; sin ninguna señal, `claude` |
@@ -165,7 +164,7 @@ fragua update [--global] [--integracion <clave[,clave]>] [--perfil esencial|comp
               [--con-hooks | --sin-hooks] [--con-mcp]
 ```
 
-Nunca borra comandos ya instalados. Si ni la línea de comandos ni la configuración fijan un perfil y la instalación existente ya tiene comandos fuera del perfil esencial, se actualizan todos. Sale con 1 si no existe la carpeta de destino.
+Nunca borra comandos ya instalados; si quedan restos de lo que Fragua dejó de instalar ([MIGRACION-5.0.md](MIGRACION-5.0.md), sección 8), los lista para que decidas (con `--global`, los de tus carpetas personales). Si ni la línea de comandos ni la configuración fijan un perfil y la instalación existente ya tiene comandos fuera del perfil esencial, se actualizan todos. Sale con 1 si no existe la carpeta de destino.
 
 ```bash
 fragua update --perfil completo
@@ -175,7 +174,7 @@ fragua update --perfil completo
 
 ### `doctor`
 
-Diagnostica la instalación: integridad del plugin, instalación en el proyecto, `sdd.config.yaml`, integración y perfil instalados, hooks de `settings.json`, `CLAUDE.md`, `estado.json`, MCP, dashboard, aislamiento del ciclo verificado, integraciones externas y proveedor de modelos. Con `.sdd/`, comprueba que la orden `fragua` se encuentra y, si algo instalado la llama y no está, lo cuenta como problema y dice cómo resolverlo sin instalar nada global. Con `.sdd/`, dice el modo de riesgo y tu persona y lista, para el modo siguiente, cada puerta como `[existe]` o `[falta]` (informativo: no cuenta como problema). Termina con un apartado «Siguiente paso».
+Diagnostica la instalación: integridad del plugin, instalación en el proyecto, `sdd.config.yaml`, integración y perfil instalados, hooks de `settings.json`, `CLAUDE.md`, `estado.json`, MCP, dashboard, aislamiento del ciclo verificado, integraciones externas y proveedor de modelos. Con `.sdd/`, comprueba que la orden `fragua` se encuentra y, si algo instalado la llama y no está, lo cuenta como problema y dice cómo resolverlo sin instalar nada global. Con `.sdd/`, dice el modo de riesgo y tu persona y lista, para el modo siguiente, cada puerta como `[existe]` o `[falta]` (informativo: no cuenta como problema). Lista también los restos retirados que sigan en el proyecto (no cuentan como problema ni se borran). Termina con un apartado «Siguiente paso».
 
 ```text
 fragua doctor [--integraciones-red] [--estricto]
@@ -308,7 +307,7 @@ fragua step spec
 
 ### `state`
 
-Vuelca `.sdd/estado.json` formateado. Sale con 1 si no existe.
+Vuelca `.sdd/estado.json` formateado. Sale con 1 si no existe; en un proyecto ya iniciado dice que nace con la primera especificación (`init` no lo crea).
 
 ```text
 fragua state
@@ -402,9 +401,10 @@ Registra una aprobación humana.
 ```text
 fragua aprobar spec
 fragua aprobar delegacion <carpeta>/<archivo>.md
+fragua aprobar modo <riesgo> --motivo "<por qué>"
 ```
 
-Exige un **terminal interactivo real** y que la persona teclee un código de un solo uso; no existe opción para saltarlo y no admite opciones (una opción desconocida sale con 1). `spec` aprueba la spec activa y habilita la planificación; `delegacion` registra que tú aprobaste un archivo de `.sdd/especificaciones/` marcado `aprobado_por_delegacion`. Deja el registro en `.sdd/aprobaciones.jsonl` con quién, cuándo, qué y el hash del archivo. Con el mismo usuario del sistema operativo no hay separación criptográfica total (límite declarado en `core/aprobaciones-identidad.js`). **Escribe** `.sdd/aprobaciones.jsonl` y `.sdd/estado.json`. Sin objetivo válido imprime el uso y sale con 0.
+Exige un **terminal interactivo real** y que la persona teclee un código de un solo uso; no existe opción para saltarlo. `spec` y `delegacion` no admiten opciones y `modo` solo `--motivo` (una opción desconocida sale con 1). `spec` aprueba la spec activa y habilita la planificación; `delegacion` registra que tú aprobaste un archivo de `.sdd/especificaciones/` marcado `aprobado_por_delegacion`. Deja el registro en `.sdd/aprobaciones.jsonl` con quién, cuándo, qué y el hash del archivo. Con el mismo usuario del sistema operativo no hay separación criptográfica total (límite declarado en `core/aprobaciones-identidad.js`). **Escribe** `.sdd/aprobaciones.jsonl` y `.sdd/estado.json`. `modo` registra que tú apruebas **bajar** el modo de riesgo del proyecto (subirlo no necesita aprobación): exige `--motivo` de al menos 10 caracteres, no baja por debajo de lo que exigen las señales del proyecto y sale con 1 si no es una bajada; solo registra la aprobación: `modo.riesgo` lo cambias tú después en `sdd.config.yaml`. Sin objetivo válido imprime el uso y sale con 0.
 
 ```bash
 fragua aprobar spec
@@ -442,14 +442,16 @@ fragua verificar [--cwd <dir>] [--comando "<pruebas>"] [--json] [--registrar] [-
 fragua verificar --comprobar-evidencia [--cwd <dir>] [--json]
 fragua verificar --comprobar-aprobaciones [--cwd <dir>] [--json]
 fragua verificar --criterios [--exigir-cobertura-de-criterios] [--cwd <dir>] [--json]
+fragua verificar --informe-entrega [--guardar] [--cwd <dir>] [--json]
 ```
 
-Acepta `--opcion valor` y `--opcion=valor`. Un argumento que no empiece por `--` o una opción desconocida salen con 1. La ayuda de `fragua help` solo muestra `--cwd`, `--comando` y `--json`; el resto (`--registrar`, `--mutacion`, `--archivos`, `--desde`, `--mutacion-minima`, `--comprobar-evidencia`, `--comprobar-aprobaciones`, `--criterios`, `--exigir-cobertura-de-criterios`) no está en la ayuda.
+Acepta `--opcion valor` y `--opcion=valor`. Un argumento que no empiece por `--` o una opción desconocida salen con 1. La ayuda de `fragua help` solo muestra `--cwd`, `--comando` y `--json`; el resto (`--registrar`, `--mutacion`, `--archivos`, `--desde`, `--mutacion-minima`, `--comprobar-evidencia`, `--comprobar-aprobaciones`, `--criterios`, `--exigir-cobertura-de-criterios`, `--informe-entrega`, `--guardar`) no está en la ayuda.
 
 - `--mutacion` exige `--archivos` o `--desde`: no se muta el proyecto entero. `--mutacion-minima` es un número de 0 a 1 y con él una puntuación por debajo del mínimo (o no concluyente) da código 1.
 - `--registrar` anota el resultado en la cadena de evidencia.
 - `--rojo-desde <ref>` (spec `2026-12-04-verificar-rojo-verde`, borrador) comprueba rojo→verde en la misma orden y el mismo aislamiento: tras pasar las pruebas sobre el código actual, las ejecuta otra vez sobre una copia temporal en la que el código de producción cambiado desde `<ref>` vuelve a su versión y el nuevo se quita (las pruebas, manifiestos y configuración no se revierten; los archivos borrados desde `<ref>` no se restauran). Debe **fallar**; si pasan también, o no hay código de producción cambiado, el veredicto es fallo (1). Solo con este rojo comprobado, contenedor y sin rebajas, `--registrar` registra el nivel `G2`; sin la opción el techo es `G1`. No se combina con los modos de solo lectura.
 - `--comprobar-evidencia`, `--comprobar-aprobaciones` y `--criterios` son de solo lectura y no se combinan con `--registrar`, `--mutacion`, `--comando`, `--archivos`, `--desde` ni `--mutacion-minima`.
+- `--informe-entrega` (spec `2026-12-05-informe-de-entrega-llano`, borrador) escribe en español llano qué dice la última verificación registrada: resultado, qué se comprobó, qué no y el nivel de garantía. Solo lee la evidencia (no ejecuta pruebas ni llama a modelos) y no se combina con las demás opciones salvo `--cwd`, `--json` y `--guardar` (que lo deja en `.sdd/entregas/` sin sobrescribir un archivo distinto). **Su código de salida no es el veredicto**: 0 informe generado, 1 no se generó (cadena rota o sin verificaciones) o no se pudo guardar. Para un programa, el resultado está en el campo `resultado` de `--json`. Ver [cadena-de-evidencia.md](cadena-de-evidencia.md#informe-de-entrega).
 - `--criterios` muestra la matriz de criterios de aceptación de la spec activa; con `--exigir-cobertura-de-criterios`, un criterio sin tarea o sin prueba da código 1.
 
 Códigos: 0 pasa, 1 falla, cero pruebas, rojo→verde no comprobado o uso incorrecto, 4 sin Docker o error de infraestructura, 5 no verificable (sin lenguaje cubierto; no se ejecutó nada). Ver [ciclo-verificado.md](ciclo-verificado.md) y [cadena-de-evidencia.md](cadena-de-evidencia.md).
@@ -614,7 +616,7 @@ fragua resume [--cwd <ruta>] [--decision continuar|aceptar|abortar] [--tarea <id
               [--iteraciones-extra N] [--presupuesto-extra USD] [--motor clasico|ciclo] [--force]
 ```
 
-Si una tarea espera tu decisión, la muestra sin gastar nada hasta que indiques `--decision`: `continuar` (opcionalmente con más iteraciones o presupuesto), `aceptar` (dar la tarea por buena) o `abortar` (restaurar los archivos al estado previo). `--tarea` limita la decisión a una tarea (no está en la ayuda); sin él vale para todas las pendientes de decisión. `--decision` sin ninguna tarea en revisión sale con 1. Mismos códigos de salida que `run`.
+Si una tarea espera tu decisión, la muestra sin gastar nada hasta que indiques `--decision`: `continuar` (opcionalmente con más iteraciones o presupuesto), `aceptar` (dar la tarea por buena) o `abortar` (restaurar los archivos al estado previo). `--tarea` limita la decisión a una tarea (no está en la ayuda); sin él vale para todas las pendientes de decisión. Con tareas pendientes y ninguna en revisión, `--decision` sale con 1. Si no hay nada que retomar (sin registro de una ejecución anterior, o con todas las tareas completadas) lo dice y sale con 0, sin mirar `--decision`. En lo demás, mismos códigos de salida que `run`.
 
 ```bash
 fragua resume --decision continuar --presupuesto-extra 1

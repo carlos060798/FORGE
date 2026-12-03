@@ -109,8 +109,9 @@ En todos los casos `forge run` termina con el código 3 y `forge resume` muestra
 
 | # | Cambio | A quién afecta | Cómo evitarlo | Dónde se comprueba |
 |---|---|---|---|---|
-| 8.1 | **Se retira la orden `/sdd.optimizar-memoria`**, que era un alias | Quien la tenga en un guion o por costumbre | Usa `/sdd.comprimir aplicar`, que hace lo mismo. `fragua update` no borra la copia ya instalada: quítala a mano si no la quieres | spec `2026-12-04-limpieza-del-repositorio` (en borrador) |
-| 8.2 | **Se retira la skill `compresion-tokens`**, que ya estaba declarada obsoleta y solo redirigía | Quien la pidiera por su nombre | Para el contexto y el presupuesto, el hook de contexto; para la memoria, `fragua memoria consultar` y `/sdd.comprimir`. La copia ya instalada tampoco se borra sola | la misma spec |
+| 8.1 | **Se retira la orden `/sdd.optimizar-memoria`**, que era un alias | Quien la tenga en un guion o por costumbre | Usa `/sdd.comprimir aplicar`, que hace lo mismo. `fragua update` no borra la copia ya instalada (`update` y `fragua doctor` la nombran): quítala a mano si no la quieres | spec `2026-12-04-limpieza-del-repositorio` (en borrador) |
+| 8.2 | **Se retira la skill `compresion-tokens`**, que ya estaba declarada obsoleta y solo redirigía | Quien la pidiera por su nombre | Para el contexto y el presupuesto, el hook de contexto; para la memoria, `fragua memoria consultar` y `/sdd.comprimir`. La copia ya instalada tampoco se borra sola; `fragua update` y `fragua doctor` la nombran | la misma spec |
+| 8.3 | **Salen restos sin uso**: el guion `bin/comprimir.sh`, las plantillas `dependencias-mapa.md`, `estructura-mapa.md` e `index-especificaciones.md`, y el servidor experimental de Figma, que solo estaba en el repositorio | Quien ejecutara el guion o arrancara ese servidor desde una copia del repositorio | Para comprimir, `/sdd.comprimir`; para Figma, el MCP de Figma de tu herramienta. Las plantillas ya copiadas en `.sdd/plantillas/` se quedan donde están; `fragua update` y `fragua doctor` las nombran | la misma spec |
 
 ## Lo que no cambia si no lo activas
 

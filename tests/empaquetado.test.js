@@ -67,6 +67,19 @@ describe("empaquetado", () => {
     assert.ok(seEmpaqueta("utils/adr-parser.js"));
   });
 
+  test("lo que enlazan las guías rápidas viaja en el paquete, incluida la traducción", () => {
+    const rotos = [];
+    for (const guia of ["QUICK-START.md", "QUICK-START.en.md"]) {
+      assert.ok(seEmpaqueta(guia), `${guia} no viaja en el paquete`);
+      for (const m of readFileSync(join(ROOT, guia), "utf8").matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)) {
+        const destino = m[1];
+        if (/^[a-z][a-z0-9+.-]*:/i.test(destino)) continue;
+        if (!existsSync(join(ROOT, destino)) || !seEmpaqueta(destino)) rotos.push(`${guia} → ${destino}`);
+      }
+    }
+    assert.deepEqual(rotos, []);
+  });
+
   test("`forge adr` escanea un proyecto y `forge help` y `forge run --help` muestran la ayuda", () => {
     const dir = mkdtempSync(join(tmpdir(), "forge-adr-"));
     mkdirSync(join(dir, "src"));
