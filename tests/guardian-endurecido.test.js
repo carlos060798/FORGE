@@ -14,7 +14,7 @@ import { join, dirname } from "node:path";
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(__dir, "..");
-const HOOK = join(RAIZ, "claude-hooks", "pre-tool-guard.js");
+const HOOK = join(RAIZ, "guardian", "pre-tool-guard.js");
 
 /** @param {any} evento @param {{ cwd?: string, env?: Record<string,string>, hook?: string }} [o] */
 function correr(evento, o = {}) {
@@ -30,7 +30,7 @@ describe("guardián endurecido — falla cerrado (C-07)", () => {
   test("si un módulo compartido no carga, bloquea todo en vez de dejar pasar", () => {
     const tmp = realpathSync(mkdtempSync(join(tmpdir(), "guardian-roto-")));
     try {
-      cpSync(join(RAIZ, "claude-hooks"), join(tmp, "hooks"), { recursive: true });
+      cpSync(join(RAIZ, "guardian"), join(tmp, "hooks"), { recursive: true });
       // El stub reexporta ../../core/...: en el temporal no existe, así que la carga falla
       const r = correr(bash("ls"), { hook: join(tmp, "hooks", "pre-tool-guard.js"), cwd: tmp });
       assert.equal(r.codigo, 2, r.stderr);
@@ -41,7 +41,7 @@ describe("guardián endurecido — falla cerrado (C-07)", () => {
 
 describe("guardián endurecido — su propio registro (C-01)", () => {
   test("nadie reescribe .claude/settings.json, los hooks, el nivel ni .git", () => {
-    for (const file_path of [".claude/settings.json", ".claude/hooks/pre-tool-guard.js", "claude-hooks/shared/config.js", ".sdd/execution-level.json", ".git/config"]) {
+    for (const file_path of [".claude/settings.json", ".claude/hooks/pre-tool-guard.js", "guardian/shared/config.js", ".sdd/execution-level.json", ".git/config"]) {
       for (const tool_name of ["Write", "Edit", "MultiEdit", "NotebookEdit"]) {
         const input = tool_name === "NotebookEdit" ? { notebook_path: file_path } : { file_path, content: "x", new_string: "x", old_string: "y" };
         const r = correr({ tool_name, tool_input: input });
@@ -54,7 +54,7 @@ describe("guardián endurecido — su propio registro (C-01)", () => {
     assert.equal(correr({ tool_name: "Write", tool_input: { file_path: "src/../.claude/settings.json", content: "{}" } }).codigo, 2);
   });
   test("el dueño puede editar el guardián con FORGE_EDITAR_GUARDIAN=1", () => {
-    const r = correr({ tool_name: "Write", tool_input: { file_path: "claude-hooks/shared/config.js", content: "x" } }, { env: { FORGE_EDITAR_GUARDIAN: "1" } });
+    const r = correr({ tool_name: "Write", tool_input: { file_path: "guardian/shared/config.js", content: "x" } }, { env: { FORGE_EDITAR_GUARDIAN: "1" } });
     assert.equal(r.codigo, 0, r.stderr);
   });
   test("pero el dueño con la variable tampoco puede escribir secretos ni .env", () => {

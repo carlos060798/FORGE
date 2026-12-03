@@ -1,6 +1,7 @@
 ---
 name: explicame
-description: Lee el estado actual del proyecto y explica en lenguaje no técnico qué hizo Fragua, por qué y qué sigue. Úsala cuando el usuario pregunte qué ha pasado o pida entender el pipeline.
+description: "Lee el estado del proyecto y explica en lenguaje no técnico qué hizo Fragua, por qué y qué sigue. Úsala cuando la persona pregunte qué ha pasado o pida entender el pipeline."
+compatibility: "Solo lee el estado del proyecto. Para sumar lo que la instalación esencial no trae hace falta la CLI fragua."
 allowed-tools: Read
 metadata:
   forge-id: "explicame"
@@ -11,6 +12,8 @@ metadata:
 ---
 
 # Skill: Explícame
+
+> **Solo lo instalado.** La instalación por defecto (perfil esencial) trae pocos agentes y skills. Si algo de esta guía nombra uno que no está en este proyecto, no finjas usarlo: dilo y di que se instala con `fragua update --perfil completo` (perfil completo).
 
 ## Propósito
 

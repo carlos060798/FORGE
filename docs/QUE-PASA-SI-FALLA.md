@@ -1,8 +1,8 @@
-# ¿Qué Pasa Si Algo Sale Mal? Guía de Recuperación
+# ¿Qué pasa si algo sale mal? Guía de recuperación
 
 > Tipo: Guía · Última revisión: sin registrar (este documento no lleva fecha ni commit de revisión)
 
-Este documento responde a las preguntas más comunes de usuarios no-técnicos cuando algo no sale como esperaban.
+Para quien no es técnico: qué puedes recuperar, qué no, y a quién preguntar. Lo que solo describe el comportamiento esperado de un comando, sin que se haya ejecutado de extremo a extremo, se marca como **no verificado**. Para un síntoma concreto (un mensaje, un código de salida), ve a [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ---
 
@@ -11,350 +11,73 @@ Este documento responde a las preguntas más comunes de usuarios no-técnicos cu
 Fragua no guarda tu código por su cuenta. Lo que te permite volver atrás es **Git**, y solo si lo usas:
 
 - Si haces commit con frecuencia, puedes volver a cualquier commit (`git log`, `git checkout`).
-- Si además haces push a GitHub u otro remoto, hay una copia fuera de tu equipo.
-- Si no haces commit, un cambio mal hecho puede no tener vuelta atrás. Haz commit antes de lanzar `/sdd.implementar`.
-- Lo que Fragua sí deja es un registro en `.sdd/` (spec, plan, tareas, aprobaciones en `.sdd/aprobaciones.jsonl`). Es un archivo del proyecto: léelo, no lo da por seguro nadie más.
+- Si además haces push a un remoto (GitHub u otro), hay una copia fuera de tu equipo.
+- Si no haces commit, un cambio mal hecho puede no tener vuelta atrás. **Haz commit antes de lanzar `/sdd.implementar`.**
+- Lo que Fragua sí deja es un registro en `.sdd/` (spec, plan, tareas, aprobaciones en `.sdd/aprobaciones.jsonl`, gasto y eventos del ciclo en `.sdd/motor/`). Son archivos de tu proyecto: léelos, nadie más los custodia.
 
-Las secciones de abajo describen el comportamiento esperado de los comandos; no se han ejecutado de extremo a extremo contra Vercel ni GitHub reales (no verificado, ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
-
----
-
-## Escenario 1: "El deploy falló — mi app no está en internet"
-
-### ¿Por qué pasó?
-
-```
-Vercel rechazó el código porque:
-→ Falta una variable de entorno
-→ Un archivo obligatorio no se generó
-→ El código tiene un error que no detectamos en pruebas
-```
-
-### ¿Qué hago?
-
-**Opción A: Reintentar** (si fue un error pasajero)
-
-```
-Claude responde:
-"Voy a intentar publicar de nuevo..."
-
-[Reintentos automáticos con espera]
-```
-
-**Opción B: Arreglar el código**
-
-```
-Si el error es técnico (variable faltante, etc.):
-
-Tú dices: "Cambio X cosa"
-Claude: "¿Qué cambias?"
-Tú: "Agrega soporte para pagos"
-
-Claude:
-1. Edita el código
-2. Prueba de nuevo
-3. Intenta publicar
-
-Tu versión anterior sigue en GitHub → sin miedo de cambiar
-```
-
-**Opción C: Esperar y intentar después**
-
-```
-Tú dices: "Dejar para después"
-
-Claude:
-✅ Tu código está seguro en GitHub
-✅ Puedes intentar publicar mañana
-✅ Nada se perdió
-```
+Sin Docker, el ciclo verificado no ejecuta nada y se detiene con el código 4; con `fragua run --motor clasico` las pruebas se ejecutan **en tu equipo, sin aislamiento** (ver [TROUBLESHOOTING.md](TROUBLESHOOTING.md)).
 
 ---
 
-## Escenario 2: "Cambié de idea a mitad del proceso"
+## Escenario 1: «El ciclo se detuvo a mitad»
 
-### Caso: Empezamos a construir, pero quiero otra cosa
+El ciclo verificado se **pausa** cuando no puede seguir solo (dependencia nueva, configuración protegida, sin progreso, tope de gasto, Docker apagado). Mientras no decidas, no gasta nada.
 
-**Ejecuta `/sdd.constitucion` de nuevo:**
+1. `fragua status` dice en qué paso está y si hay una tarea esperando.
+2. `fragua resume` lista lo pendiente sin gastar; `fragua resume --decision continuar|aceptar|abortar` lo decide.
+3. Qué significa cada pausa y qué hacer: [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md) y [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
-```
-Claude detecta: "Ya hay una constitución"
+## Escenario 2: «Cambié de idea a mitad del proceso»
 
-¿Quieres actualizar los principios?
+- Las especificaciones y planes anteriores siguen en `.sdd/especificaciones/`; una spec nueva no borra la anterior.
+- El código que ya se escribió está en tu árbol de trabajo. Si lo habías confirmado con Git, vuelve a ese commit; si no, no hay copia de Fragua (ver la premisa).
+- Para cambiar los principios del proyecto, `/sdd.constitucion` (perfil completo). Ratificar la constitución es decisión tuya: Fragua no la ratifica por ti.
+- Un consejo práctico que **no es una función de Fragua**: trabaja los cambios grandes en una rama de Git, para poder volver a la anterior.
 
-Tú: "Sí, cambio X"
+## Escenario 3: «Quiero deshacer un cambio»
 
-Claude:
-1. Actualiza la constitución
-2. Carga la especificación anterior
-3. ¿Modifico la especificación también?
-```
+Con Git: `git revert <commit>` crea un commit que lo deshace; `git checkout <commit> -- <archivo>` recupera un archivo. Solo funciona para lo que estaba en un commit. Fragua no tiene una orden propia de «deshacer».
 
-**Lo que NO se pierde:**
+## Escenario 4: «El despliegue falló»
 
-```
-✅ Especificación anterior (en GitHub)
-✅ Plan anterior (en GitHub)
-✅ Código que se construyó (en GitHub — rama anterior)
+`/sdd.desplegar` pide confirmación explícita antes de publicar (hay que responder `desplegar`). Cómo se comporta con una plataforma real (Vercel, Netlify, Railway, etc.) **no se ha verificado de extremo a extremo** ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)). Si falla:
 
-Tú empiezas una nueva rama con los cambios.
-Si cambias de idea de vuelta, la anterior sigue disponible.
-```
+- Lee el mensaje de la plataforma: lo habitual es una variable de entorno que falta o un error de compilación, y eso se arregla en el proyecto, no en Fragua.
+- Tu código sigue en tu equipo y, si hiciste push, en tu remoto. Un despliegue fallido no borra nada de eso.
+- Para volver a una versión anterior, usa Git y vuelve a desplegar. Las condiciones de cobro, límites y plazos de cada plataforma las fija esa plataforma: consúltalas allí, no aquí.
 
----
+## Escenario 5: «Un cliente dice que algo no funciona»
 
-## Escenario 3: "Publiqué pero después quiero cambiar algo"
+Describe el problema con exactitud (qué hizo, qué esperaba, qué vio) y pásalo a una tarea nueva con su prueba: si el fallo se puede reproducir con una prueba que falla, el ciclo verificado puede arreglarlo con esa prueba como criterio. Sin una forma de reproducirlo, no hay nada que verificar. No se ha medido con qué frecuencia el ciclo logra arreglarlo solo.
 
-### Opción A: Cambio rápido (antes de compartir)
+## Escenario 6: «¿Y si alguien hackea mi sitio?»
 
-```
-Tú dices: "Cambio el color del botón"
+Fragua reduce riesgos, no los elimina:
 
-Claude:
-1. Edita el código
-2. Prueba
-3. Publica la nueva versión (3 minutos)
-
-Usuarios no notan nada (refresca la página y ven la versión nueva)
-```
-
-### Opción B: Cambio importante (que afecta datos)
-
-```
-Tú dices: "Quiero agregar una nueva pregunta al formulario"
-
-Claude:
-1. Actualiza la especificación
-2. Genera un plan
-3. Pide tu aprobación
-4. Construye
-5. Prueba
-6. Publica
-
-[Igual que la primera vez, pero más rápido porque ya tiene contexto]
-```
-
-### Opción C: "Me arrepiento — vuelvo a la versión anterior"
-
-```
-Tú dices: "Vuelve a cómo estaba hace 2 horas"
-
-Claude:
-1. Ve a GitHub
-2. Encuentra ese commit
-3. Publica esa versión
-
-Tu sitio está igual que antes. Sin pérdida de datos.
-```
-
----
-
-## Escenario 4: "Mi cliente dice que algo no funciona"
-
-### Paso 1: Reproducir el problema
-
-```
-Tú dices: "Mi cliente dice que X no funciona"
-
-Claude:
-1. Prueba el sitio en vivo
-2. Intenta reproducir el problema
-3. Pregunta: "¿Qué exactamente hizo tu cliente?"
-```
-
-**Ejemplo:**
-
-```
-Tú: "Mi cliente dice que el formulario no calcula el precio"
-
-Claude:
-"¿A qué tipo de proyecto selecciona?"
-Tú: "Logo simple"
-
-Claude:
-"¿Cuántas revisiones elige?"
-Tú: "Normal"
-
-[Claude llena el formulario con esos datos]
-
-Claude:
-"Aquí veo el problema: el precio dice $200, pero debería ser $300"
-```
-
-### Paso 2: Identificar la causa
-
-```
-Claude diagnostica:
-
-❌ Error de cálculo (la fórmula está mal)
-❌ Falta una opción (ej: urgencia 24 horas)
-❌ Base de datos no guarda bien los datos
-✅ Problema del navegador del cliente (caché viejo)
-```
-
-### Paso 3: Arreglar
-
-**Si es cálculo incorrecto:**
-
-```
-Tú: "El precio está mal"
-
-Claude:
-"¿Cuál debería ser el precio correcto para logo + normal?"
-Tú: "$400"
-
-Claude:
-1. Edita la fórmula
-2. Prueba con diferentes opciones
-3. Publica
-
-Listo. Tu cliente verá el precio correcto.
-```
-
-**Si es caché del navegador:**
-
-```
-Claude:
-"Dile a tu cliente que actualice la página (Ctrl+F5 o Cmd+Shift+R)"
-
-Eso borra la copia antigua del sitio de su navegador
-y carga la versión nueva.
-```
-
----
-
-## Escenario 5: "¿Qué pasa si GitHub desaparece?"
-
-### Respuesta: No es realista, pero aquí está el plan
-
-```
-GitHub es propiedad de Microsoft. Es tan importante como AWS o Google.
-La probabilidad de que desaparezca es 0.001%.
-
-Pero si quieres dormir tranquilo:
-
-1. Tu código está en Vercel también (servidor en vivo)
-2. Puedes hacer "backup" a tu computadora en cualquier momento
-   (comando: git clone https://github.com/tu-user/tu-repo)
-3. Puedes mover tu repo a GitLab o Gitea en 5 minutos
-```
-
----
-
-## Escenario 6: "¿Qué pasa si Vercel cobra y no puedo pagar?"
-
-### Respuesta: No sucede sin advertencia
-
-```
-Vercel es gratis hasta 100GB de ancho de banda (datos descargados).
-
-Si algo cambia:
-1. Te lo avisan con 30 días de anticipación
-2. Tu sitio NO desaparece (sigue funcionando)
-3. Puedes mover a otro servidor gratis (Netlify, Railway, etc.)
-4. Tus datos en GitHub no se pierden
-
-Claude puede ayudarte a mover en 30 minutos.
-```
-
----
-
-## Escenario 7: "¿Qué pasa si cambia mi requerimiento legal?"
-
-### Ejemplo: Necesito cumplir GDPR, HIPAA, etc.
-
-```
-Tú: "Mi cliente quiere que el sitio cumpla GDPR"
-
-Claude:
-1. Ejecuta /sdd.compliance automáticamente
-2. Identifica qué falta
-3. Genera un plan
-4. Pregunta: "¿Apruebo estos cambios?"
-5. Implementa
-
-Ejemplo de cambios:
-- Agregar "política de privacidad"
-- Permitir que usuarios descarguen sus datos
-- Encriptar datos sensibles
-- Otros cambios específicos
-```
-
----
-
-## Escenario 8: "¿Qué pasa si alguien hackea mi sitio?"
-
-### Respuesta: Fragua reduce el riesgo, no lo elimina
-
-```
-Durante el proceso, si ejecutas los comandos de seguridad:
-
-- El agente de seguridad revisa el código; es un modelo, puede dejarse cosas.
 - Los secretos en lo que escribe el modelo se rechazan (garantía G13 de [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md)).
-- Nada de esto sustituye una auditoría de seguridad independiente
+- El agente de seguridad revisa el código, pero es un modelo y puede dejarse cosas.
+- Nada de esto sustituye una auditoría de seguridad independiente.
+- Si pasara algo, Git te dice quién cambió qué (si hiciste commit) y puedes volver a una versión anterior.
 
-Si algo pasara:
+## Escenario 7: «Mi cliente necesita cumplir una norma (GDPR, HIPAA…)»
 
-1. Git registra quién cambió qué, si hiciste commit
-2. Puedes volver a una versión anterior con Git
-3. Investigar qué pasó (historial de cambios)
+`/sdd.compliance` existe como comando de la metodología. Que su resultado **cumpla** la norma no está verificado y no es asesoría legal: consulta a una persona cualificada.
+
+## Escenario 8: «Pasó algo raro, no sé qué está mal»
+
+Ejecuta en una terminal (no existe `/sdd.doctor` dentro de Claude Code):
+
+```bash
+fragua doctor
+fragua status
 ```
 
----
-
-## Escenario 9: "¿Y si alguien lo copia?"
-
-### Respuesta: Depende del contexto
+`doctor` comprueba Node, la clave del proveedor, Docker, los hooks, la configuración y el proveedor, y acaba con una sección «Siguiente paso». Lo que no funciona y es accionable cuenta como problema; lo opcional que falta se marca como información. Ejemplo ilustrativo (los números y versiones cambian en cada equipo):
 
 ```
-Casos:
-
-❌ Algo muy valioso (algoritmo secreto, datos únicos)
-   → Considera cerrar el repo (private en GitHub)
-   → Requiere autenticación para acceder al sitio
-
-✅ Algo público (herramienta útil, componente reutilizable)
-   → Está bien que la copien
-   → Agrega tu licencia (MIT: "úsalo gratis, dame crédito")
-```
-
----
-
-## Escenario 10: "Pasó algo raro — no sé qué está mal"
-
-### Paso 1: Ejecutar el diagnóstico
-
-```
-Tú: "Algo no funciona bien"
-
-Claude:
-"Voy a revisar todo..."
-
-Ejecuta en una terminal: `fragua doctor` (no existe un comando `/sdd.doctor` dentro de Claude Code)
-
-Este comando verifica Node, la clave de API, Docker, los hooks, la configuración y la conexión con el modelo. Salida real (recortada):
-✓ Node 24.20.0 (>=20 requerido) ✓
-✓ commands/ (39 entradas)
-⚠  ANTHROPIC_API_KEY no está definida — los agentes LLM no funcionarán
-✓ Docker 29.7.2 disponible ✓
-⚠  9 problema(s) detectado(s). Revisa arriba.
-```
-
-### Paso 2: Obtener un reporte
-
-```
-Claude te muestra:
-
-DIAGNOSTICO:
-✅ Código bien
-✅ Tests pasando
-❌ Base de datos no conecta
-
-CAUSA PROBABLE:
-El archivo de base de datos se eliminó accidentalmente.
-
-SOLUCION:
-Voy a restaurar desde GitHub...
+✓ Node 24.x (>=20 requerido)
+⚠ ANTHROPIC_API_KEY no está definida — los agentes LLM no funcionarán
+✓ Docker disponible
 ```
 
 ---
@@ -363,10 +86,10 @@ Voy a restaurar desde GitHub...
 
 | Problema | Qué lo hace reversible | Condición |
 |----------|------------------------|-----------|
-| Deploy falló | Reintentar el deploy | Que el error sea pasajero; si es de código, hay que corregirlo |
-| Cambié de idea | Una rama de Git | Que hayas hecho commit antes |
-| Cliente reporta bug | Un fix con su prueba | Que se pueda reproducir |
+| El ciclo se pausó | `fragua resume --decision …` | Que decidas tú; no gasta mientras esperas |
+| Cambié de idea | Git (una rama o un commit anterior) | Que hayas hecho commit antes |
 | Un cambio mal hecho | `git revert` o `git checkout` | Que ese cambio esté en un commit |
+| Despliegue fallido | Corregir y repetir `/sdd.desplegar` | Que el error se pueda corregir en el proyecto |
 
 ## Si necesitas ayuda
 

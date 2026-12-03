@@ -135,7 +135,9 @@ export function adquirir(archivo, que = 'El recurso') {
         // Dañado dos veces seguidas: se retira. Ausente o transitorio: no se toca
         const sigueHuerfano = !ahora ? estadoAhora.tipo === 'danado' && !dueno
           : ahora.pid === dueno?.pid && !(procesoVivo(ahora.pid) && ahora.ts <= Date.now() + 60_000 && Date.now() - ahora.ts < EDAD_MAXIMA_MS);
-        if (sigueHuerfano) { try { fs.unlinkSync(archivo); } catch { /* ya no está */ } }
+        // La reclamación caduca a los 10 s: si este proceso estuvo parado más que eso (equipo muy cargado), otro pudo quitársela,
+        // retirar el huérfano y tomar el candado. Solo se retira si la reclamación sigue siendo de este proceso justo antes.
+        if (sigueHuerfano && leer(archivo + '.reclamar')?.pid === process.pid) { try { fs.unlinkSync(archivo); } catch { /* ya no está */ } }
       } finally {
         liberarReclamacion();
       }

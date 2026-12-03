@@ -1,0 +1,49 @@
+{
+  "description": "Hooks de Fragua: guardián antes de cada herramienta (bloquea); memoria, contexto y convenciones después (registran y avisan)",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/guardian/plugin-hook.js", "guardian"],
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/guardian/plugin-hook.js", "contexto"],
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/guardian/plugin-hook.js", "memoria"],
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/guardian/plugin-hook.js", "convenciones"],
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

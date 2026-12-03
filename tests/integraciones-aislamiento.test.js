@@ -18,6 +18,7 @@
  *     y debe quedar en verde sin una sola llamada a fetch ni lectura de tokens (F1.7).
  */
 
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe } from 'node:test';
 import './fixtures/integraciones/entorno-usuario.mjs';
 import assert from 'node:assert/strict';

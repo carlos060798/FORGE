@@ -1,0 +1,7 @@
+# Conexión con GitHub (lo escribe la skill github-connect en .sdd/github.yaml; no contiene credenciales)
+remote_url: "https://github.com/usuario/nombre-proyecto.git"
+connected_at: "2026-06-13T14:32:45Z"
+github_user: "usuario"
+repo_name: "nombre-proyecto"
+branch: "main"
+visibility: "private"

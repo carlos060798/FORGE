@@ -9,7 +9,7 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import http from "node:http";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -87,5 +87,13 @@ describe('ui/server.js: frontera de red', () => {
       req.end();
     });
     assert.equal(cab['access-control-allow-origin'], undefined);
+  });
+});
+
+describe("cli/comandos/ui.js importa el servidor por URL (CA-I02)", () => {
+  test("usa pathToFileURL, válido con rutas de Windows", () => {
+    const src = readFileSync(join(ROOT, "cli", "comandos", "ui.js"), "utf8");
+    assert.match(src, /pathToFileURL\(serverJs\)\.href/);
+    assert.doesNotMatch(src, /import\(serverJs\)/);
   });
 });

@@ -8,12 +8,12 @@ sesion:
   idioma: es
 
 agentes:
-  arquitecto: claude-opus-4-8
-  product-designer: claude-opus-4-8
-  desarrollador-backend: claude-sonnet-4-6
-  desarrollador-frontend: claude-sonnet-4-6
-  tester: claude-sonnet-4-6
-  documentador: claude-haiku-4-5-20251001
+  arquitecto: claude-opus-5-5
+  product-designer: claude-opus-5-5
+  desarrollador-backend: claude-sonnet-5-5
+  desarrollador-frontend: claude-sonnet-5-5
+  tester: claude-sonnet-5-5
+  documentador: claude-haiku-5-5
 
 memoria:
   umbral_bytes: 50000

@@ -1,0 +1,170 @@
+# Configuración de Fragua (perfil esencial). Cámbiala con «fragua config set <clave> <valor>».
+# Todas las claves y su explicación: .sdd/docs/configuration.md. La versión completa: fragua init --perfil completo.
+idioma: español
+
+# Proveedor de modelos. Fragua no supone ninguno: fíjalo aquí (llm.provider; valores en .sdd/docs/configuration.md)
+# o en FRAGUA_LLM_PROVIDER, o define la credencial en tu entorno. La clave nunca va en este archivo.
+llm:
+  model: medio
+  cache: true
+
+# guiado: sin jerga y confirmando antes de actuar. experto: tú decides lo técnico. El rigor no cambia.
+perfil: guiado
+
+# Nivel de modelo de cada agente: alto | medio | economico. Los inactivos no se instalan con este perfil:
+# para sumar uno, pon activo: true y ejecuta «fragua update».
+agentes:
+  arquitecto:
+    activo: true
+    modelo: medio
+  architecture-designer:
+    activo: false
+    modelo: medio
+  product-designer:
+    activo: false
+    modelo: alto
+  disenador-api:
+    activo: true
+    modelo: medio
+  asesor-datos:
+    activo: true
+    modelo: medio
+  desarrollador-backend:
+    activo: true
+    modelo: medio
+  desarrollador-frontend:
+    activo: true
+    modelo: medio
+  operaciones:
+    activo: false
+    modelo: medio
+  tester:
+    activo: true
+    modelo: medio
+  revisor:
+    activo: false
+    modelo: alto
+  critico:
+    activo: false
+    modelo: alto
+  seguridad:
+    activo: false
+    modelo: alto
+  documentador:
+    activo: false
+    modelo: economico
+  investigador:
+    activo: false
+    modelo: medio
+
+rutas:
+  raiz_sdd: ".sdd"
+  constitucion: ".sdd/memoria/constitucion.md"
+  estado_global: ".sdd/estado.json"
+  especificaciones: ".sdd/especificaciones"
+  cambios: ".sdd/cambios"
+  arquitectura: ".sdd/arquitectura"
+  dominio: ".sdd/dominio"
+  indice: ".sdd/INDICE.md"
+  snapshot: ".sdd/SNAPSHOT.md"
+
+comportamiento:
+  deteccion_tamano_automatica: true
+  ruta_rapida_micro: true
+  marcador_clarificacion: "[NECESITA_ACLARACION]"
+  marcador_pendiente: "[PENDIENTE]"
+  marcador_decidir: "[POR_DECIDIR]"
+  numeracion_especificaciones: "fecha"
+  requerir_aprobacion_plan: true
+  requerir_aprobacion_tareas: false
+  versionado_constitucion: true
+
+calidad:
+  cobertura_tests_minima: 80     # declarativa: nada la aplica (para exigirla: puertas.cobertura)
+  longitud_funcion_maxima: 50
+
+# Rutas y órdenes que no se tocan sin tu permiso.
+protecciones:
+  no_tocar_archivos:
+    - ".env*"
+    - "*.pem"
+    - "*.key"
+    - "*.p12"
+    - "secrets/**"
+    - "**/credentials*"
+    - "**/*secret*"
+    - ".aws/credentials"
+    - ".ssh/*"
+    - ".sdd/memoria/constitucion.md"
+  comandos_prohibidos:
+    - "rm -rf /"
+    - "rm -rf ~"
+    - "rm -rf ."
+    - "DROP DATABASE"
+    - "DROP SCHEMA"
+    - "git push --force"
+    - "git push -f"
+    - "git reset --hard"
+    - "git clean -fxd"
+  requerir_confirmacion:
+    - "rm -rf"
+    - "DROP TABLE"
+    - "DELETE FROM"
+    - "TRUNCATE"
+    - "git reset"
+    - "git branch -D"
+    - "git push"
+    - "npm publish"
+    - "pip uninstall"
+    - "terraform apply"
+    - "terraform destroy"
+    - "kubectl delete"
+    - "helm uninstall"
+    - "docker push"
+  ramas_protegidas:
+    - main
+    - master
+    - develop
+    - release
+    - production
+    - staging
+
+memoria:
+  umbral_bytes: 50000
+  backend: "sqlite"
+  recuperacion_por_defecto: 10
+
+sesion:
+  modo: "normal"                 # normal | rapido | prototipo
+  omitir_pasos: []
+
+# Ciclo verificado: cada tarea se corrige hasta que sus pruebas pasan, en un contenedor sin red (exige Docker).
+motor:
+  modo: ciclo
+  grafo: auto
+  recuperador: archivos
+  embeddings: hash
+  embeddings_modelo: nomic-embed-text
+  nivel_maximo: alto
+  max_iteraciones: 5
+  sin_progreso: 3
+  mutacion: informar
+  mutacion_minima: 0.6
+  mutacion_max: 10
+  mutacion_timeout_s: 300
+  contexto_max_bytes: 65536
+  implementador: bloque
+  turnos_max: 30
+  turnos_pruebas_max: 5
+
+sandbox:
+  cpus: 1
+  memoria: 512m
+  pids: 256
+  timeout_s: 120
+  salida_max_bytes: 1048576
+
+presupuesto:
+  tope_usd: 2.00
+  umbral_degradacion_usd: 1.50
+  degradar_a: escalon

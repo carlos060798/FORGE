@@ -1,7 +1,8 @@
 ---
 name: gestion-estado
-description: Gestiona el estado persistente del flujo SDD entre sesiones. Lee y escribe estado.json y .estado-tareas.json. Permite reanudar exactamente donde se dejó.
-allowed-tools: Read, Write, Bash
+description: "Gestiona el estado persistente del flujo SDD entre sesiones: lee y escribe estado.json y .estado-tareas.json y permite reanudar donde se dejó. Úsala cuando haya que guardar el avance, reanudar una sesión o consultar la fase actual."
+compatibility: "Avanzar la etapa y aprobar usan la CLI fragua (fragua step, fragua aprobar spec)."
+allowed-tools: Read Write Bash
 ---
 
 # Skill: Gestión de Estado
@@ -74,11 +75,17 @@ cat .sdd/estado.json 2>/dev/null || echo '{"inicializado": false}'
 Lee el estado actual, hace merge con el patch, escribe de vuelta. Siempre actualiza `ultima_actualizacion`.
 
 ```bash
-# Pseudocódigo
-ESTADO=$(cat .sdd/estado.json)
-NUEVO=$(echo "$ESTADO" | jq '. * $patch | .ultima_actualizacion = now | tostring' --argjson patch "$PATCH")
-echo "$NUEVO" > .sdd/estado.json
+# PARCHE es un objeto JSON con los campos que cambian; el resto del estado se conserva
+PARCHE='{"fase_actual":"implementacion"}' node -e "
+  const fs = require('fs');
+  const p = '.sdd/estado.json';
+  const e = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8') || '{}') : {};
+  Object.assign(e, JSON.parse(process.env.PARCHE), { ultima_actualizacion: new Date().toISOString() });
+  fs.writeFileSync(p, JSON.stringify(e, null, 2) + '\\n');
+"
 ```
+
+No lo escribas con una redirección (`> .sdd/estado.json`): reemplaza el archivo entero y el guardián lo bloquea. La etapa (`pipeline_step`) se avanza con `fragua step` y la aprobación la da el dueño con `fragua aprobar spec`.
 
 ### obtener_spec_activa()
 ```bash

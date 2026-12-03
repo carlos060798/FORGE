@@ -2,7 +2,7 @@
 /**
  * adr-prohibidos.js — Patrones que una decisión de arquitectura aceptada prohíbe escribir
  *
- * Es la regla que el hook de Claude Code (claude-hooks/pre-tool-guard.js) aplica al escribir, llevada al motor
+ * Es la regla que el hook de Claude Code (guardian/pre-tool-guard.js) aplica al escribir, llevada al motor
  * para que valga con cualquier modelo. Fuente: `.sdd/arquitectura/ADR-NN-*.md`.
  *  - Solo cuentan los ADR con «> Estado: aceptada».
  *  - Solo los términos de la sección «## Patrones prohibidos», uno por línea y entre comillas invertidas.

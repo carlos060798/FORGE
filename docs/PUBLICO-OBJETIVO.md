@@ -1,7 +1,7 @@
 # Público objetivo de Fragua (antes FORGE) 5.0 (beta)
 
-> Fecha: 2026-10-13. Base: `FORGE-5.0-GUIA.md`, `archivo/EVALUACION-PUBLICACION.md`, `archivo/PLAN-GO-TO-MARKET.md`, `archivo/ANALISIS-COMPETITIVO-FINAL.md`. Datos de mercado: búsqueda web (URL citada); lo no confirmado va como «no verificado».
-> Nota: `archivo/PLAN-GO-TO-MARKET.md` y el análisis competitivo describen SDD-ES/FORGE 4.2 y citan cifras («0 bugs», «40h a 15h») sin respaldo en el repositorio. No se reutilizan aquí.
+> Fecha: 2026-10-13. Base: `FORGE-5.0-GUIA.md` y tres documentos anteriores (evaluación de publicación, plan de salida al mercado y análisis competitivo), retirados del árbol el 2026-12-04 (ver [archivo/INDICE.md](archivo/INDICE.md)). Datos de mercado: búsqueda web (URL citada); lo no confirmado va como «no verificado».
+> Nota: el plan de salida al mercado y el análisis competitivo describían SDD-ES/FORGE 4.2 y citaban cifras («0 bugs», «40h a 15h») sin respaldo en el repositorio. No se reutilizan aquí.
 
 ## Contexto de mercado (fuentes)
 
@@ -68,10 +68,10 @@ Ajuste 0-5 con lo que FORGE ofrece HOY (JS/TS, Python, Go; Docker; Windows proba
 | Fase | Quién | Canal | Métrica de éxito | Criterio para ampliar |
 |---|---|---|---|---|
 | 1. Cerrada (4 semanas, 5-10) | Usuarios Windows+Docker+Claude Code, proyectos pequeños, conocidos del autor | Invitación directa, repo, issues | ≥70 % completa instalación y 1ª ejecución; ≥1 tarea verificada por usuario | CI Linux en verde; gasto contrastado con factura (≤5 %); 0 incidencias críticas |
-| 2. Abierta acotada (6 semanas, 20-50) | Individuales y educadores, incl. Linux/macOS | Comunidad de Claude Code, dev.to, Reddit r/ClaudeAI (canales a validar) | ≥50 % repite en 7 días; mediana de coste por tarea estable; retroalimentación en issues | Linux/macOS con evidencia; ≥3 usuarios con proyecto no trivial |
+| 2. Abierta acotada (6 semanas, 20-50) | Individuales y educadores en Windows (Linux solo como experimental; macOS sin probar) | Comunidad de Claude Code, dev.to, Reddit r/ClaudeAI (canales a validar) | ≥50 % repite en 7 días; mediana de coste por tarea estable; retroalimentación en issues | Linux/macOS con evidencia; ≥3 usuarios con proyecto no trivial |
 | 3. Pública `beta` (continuo) | Equipos pequeños, 1-2 consultoras piloto | npm `beta`, documentación, casos publicados con datos medidos | Retención a 30 días ≥30 %; casos con medición real | Una integración probada con cuenta real; decisión del dueño sobre `latest` |
 
-No publicar en `latest` hasta cumplir los bloqueantes de `archivo/EVALUACION-PUBLICACION.md` §6. Los umbrales son propuestas, no datos.
+No publicar en `latest` hasta cumplir las condiciones que fijó la evaluación de publicación del 2026-10-13: integración continua en verde en Linux; tres pasadas seguidas de la suite con Docker sin fallos; clave de API usada en pruebas rotada; specs y decisiones de arquitectura ratificadas por el dueño; gasto calculado comparado con la facturación; medición con Docker de Python y TypeScript; cada plataforma de integración probada con una cuenta real o declarada «sin probar»; y al menos un usuario externo en Linux o macOS. El estado de cada punto no se repite aquí: ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Los umbrales son propuestas, no datos.
 
 **Cuándo y a quién se anuncia no está decidido.** Este plan propone publicar en dev.to y Reddit en la fase 2; [PLAN-DOCUMENTACION-PUBLICA](informes/PLAN-DOCUMENTACION-PUBLICA.md) §4 recomienda no anunciar antes de cerrar sus fases 0, 1 y 2, y la [hoja de ruta](roadmap.md) deja la beta pendiente de decisión del dueño. Hasta que el dueño decida, no hay anuncio público planificado.
 

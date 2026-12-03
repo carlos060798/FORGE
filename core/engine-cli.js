@@ -31,7 +31,7 @@ import { runnerForStack, ErrorRunnerNoDisponible } from './runners/index.js';
 import { parseSpecMd, validateSpec, checkCoverage } from './spec.js';
 import { sessionBudget } from './session-budget.js';
 import { abrirLibroClasico } from './libro-clasico.js';
-import { ErrorProveedorDesconocido, ErrorClaveAusente, ErrorStubNoPedido, crearProvider } from './llm-providers/index.js';
+import { ErrorProveedorDesconocido, ErrorProveedorNoConfigurado, ErrorClaveAusente, ErrorSdkAusente, ErrorStubNoPedido, ErrorSinHerramientas, crearProvider } from './llm-providers/index.js';
 import { leerVariable, fijarVariable } from './entorno.js';
 import { lineaRevision } from './precios.js';
 import { circuitBreaker } from './execution-context.js';
@@ -44,8 +44,23 @@ import { DockerCli } from './sandbox/docker-cli.js';
 import { firmarEvento, identidadDelAprobador, motivoSinAprobacionParaEjecutar } from './aprobaciones-identidad.js';
 import { comprobarEntorno, construirSandbox } from './sandbox/crear-sandbox.js';
 import { exigirModo } from './modos/puerta.js';
+import { MARCA_SIN_MODELO_REAL } from './modos/garantia.js';
+import { CODIGOS_SALIDA_MODO } from './modos/tabla.js';
 
-export const SALIDA = { OK: 0, FALLO: 1, REVISION: 3, SIN_AISLAMIENTO: 4, RUNNER_NO_DISPONIBLE: 5, CLAVE_AUSENTE: 6 };
+export const SALIDA = {
+  OK: 0, FALLO: 1, REVISION: 3, SIN_AISLAMIENTO: 4, RUNNER_NO_DISPONIBLE: 5, CLAVE_AUSENTE: 6,
+  // Los del modo de riesgo (core/modos/tabla.js), después de los anteriores para no chocar
+  MODO_CONFIGURACION: CODIGOS_SALIDA_MODO.CONFIGURACION, MODO_RIESGO_NO_DECLARADO: CODIGOS_SALIDA_MODO.RIESGO_NO_DECLARADO,
+  MODO_BAJADA_SIN_APROBAR: CODIGOS_SALIDA_MODO.BAJADA_SIN_APROBAR, MODO_PISO_MODELO: CODIGOS_SALIDA_MODO.PISO_MODELO,
+  // Sin proveedor configurado ni credenciales (spec 2026-12-01-independencia-del-anfitrion, D4; el 11 es SALIDA_SIN_HERRAMIENTAS)
+  PROVEEDOR_NO_CONFIGURADO: 12,
+};
+/**
+ * Con `motor.implementador: turnos` y un proveedor sin herramientas. Fuera de `SALIDA` a propósito: `commands/sdd.implementar.md`
+ * tiene una fila por cada código de SALIDA (tests/implementar-por-motor.test.js) y aún no tiene la de este; mientras tanto el
+ * comando lo trata como «cualquier otro código: fallo». Para moverlo a `SALIDA`, añadir esa fila.
+ */
+export const SALIDA_SIN_HERRAMIENTAS = 11;
 const DECISIONES = ['continuar', 'aceptar', 'abortar'];
 
 // ── Colores de terminal ───────────────────────────────────────────────────────
@@ -105,16 +120,16 @@ export function resolverClave(cwd) {
   try { proveedor = crearProvider({ cwd }); } catch {
     // Configuración ilegible: se conserva el comportamiento anterior y los agentes darán el error claro
     const clave = process.env['ANTHROPIC_API_KEY'];
-    return { apiKey: clave, aviso: clave ? null : 'ANTHROPIC_API_KEY no está definida — el engine correrá en modo stub.' };
+    return { apiKey: clave, aviso: clave ? null : 'ANTHROPIC_API_KEY no está definida — fragua run no arranca sin ella (salida 6).' };
   }
   const nombre = proveedor.nombre;
   const apiKey = nombre === 'anthropic' ? (process.env['ANTHROPIC_API_KEY'] || undefined) : undefined;
   const variable = VARIABLE_DE_CLAVE[nombre];
   const sinClave = variable !== undefined && !(/** @type {any} */ (proveedor).apiKey);
-  return { apiKey, aviso: sinClave ? `${variable} no está definida — el engine correrá en modo stub.` : null };
+  return { apiKey, aviso: sinClave ? `${variable} no está definida — fragua run no arranca sin ella (salida 6).` : null };
 }
 
-const BANNER_STUB = '*** SIN MODELO REAL / NO REAL MODEL: respuestas de relleno del proveedor de pruebas (stub); el resultado NO es evidencia. ***';
+const BANNER_STUB = `*** ${MARCA_SIN_MODELO_REAL}: respuestas de relleno del proveedor de pruebas (stub); el resultado NO es evidencia. ***`;
 
 /**
  * Antes de cualquier efecto (Docker, estado, llamadas): el proveedor elegido debe poder usarse. Sin clave es un error (antes se
@@ -127,18 +142,33 @@ const BANNER_STUB = '*** SIN MODELO REAL / NO REAL MODEL: respuestas de relleno 
 export function exigirProveedorUsable(cwd) {
   let proveedor;
   try { proveedor = crearProvider({ cwd }); } catch (e) {
-    if (e instanceof ErrorProveedorDesconocido) throw e;
-    // Configuración ilegible: se conserva el comportamiento anterior (Anthropic) y los agentes darán el error claro
-    if (!process.env['ANTHROPIC_API_KEY']) throw new ErrorClaveAusente('anthropic', 'ANTHROPIC_API_KEY');
-    return { stub: false };
+    if (e instanceof ErrorProveedorDesconocido || e instanceof ErrorProveedorNoConfigurado) throw e;
+    // Configuración ilegible: si tampoco hay señal de proveedor en el entorno, es «no configurado»; si la hay, el error es el de la
+    // configuración y se propaga (antes se caía en Anthropic en silencio: Principio III)
+    if (!leerVariable('LLM_PROVIDER') && !process.env['ANTHROPIC_API_KEY'] && !process.env['OPENAI_API_KEY'] && !process.env['GEMINI_API_KEY'] && !process.env['OLLAMA_BASE_URL']) throw new ErrorProveedorNoConfigurado();
+    throw e;
   }
   if (proveedor.nombre === 'stub') {
     if (!leerVariable('LLM_PROVIDER')) throw new ErrorStubNoPedido();
+    exigirHerramientasSiTurnos(cwd, proveedor);
     return { stub: true };
   }
   const variable = VARIABLE_DE_CLAVE[proveedor.nombre];
   if (variable !== undefined && !(/** @type {any} */ (proveedor).apiKey)) throw new ErrorClaveAusente(proveedor.nombre, variable);
+  exigirHerramientasSiTurnos(cwd, proveedor);
   return { stub: false };
+}
+
+/**
+ * Se pidió el implementador por turnos (`motor.implementador` del archivo o FORGE_IMPLEMENTADOR): el proveedor elegido debe
+ * saber conversar con herramientas. No se cae a bloque ni a otro proveedor (spec 2026-11-29-turnos-multiproveedor, CA-T06).
+ * @param {string} cwd @param {any} proveedor
+ * @throws {ErrorSinHerramientas}
+ */
+function exigirHerramientasSiTurnos(cwd, proveedor) {
+  let implementador = 'bloque';
+  try { implementador = leerConfigCiclo(cwd).motor.implementador; } catch { /* configuración ilegible: la leerá y reportará el ciclo */ }
+  if (implementador === 'turnos' && proveedor.admiteHerramientas !== true) throw new ErrorSinHerramientas(proveedor.nombre);
 }
 
 /**
@@ -159,9 +189,45 @@ function exigirProveedor(cwd, flags) {
       console.error(`${c.rojo('✗')} ${e.message}`);
       process.exit(SALIDA.CLAVE_AUSENTE);
     }
+    if (e instanceof ErrorSinHerramientas) {
+      console.error(`${c.rojo('✗')} ${e.message}`);
+      process.exit(SALIDA_SIN_HERRAMIENTAS);
+    }
+    if (e instanceof ErrorProveedorNoConfigurado) {
+      console.error(`${c.rojo('✗')} ${e.message}`);
+      process.exit(SALIDA.PROVEEDOR_NO_CONFIGURADO);
+    }
     if (e instanceof ErrorProveedorDesconocido || e instanceof ErrorStubNoPedido) err(e.message);
     throw e;
   }
+}
+
+/**
+ * ¿Le falta al proveedor el paquete opcional de su cliente? (spec 2026-12-04-sdk-anthropic-opcional). El cliente se carga de forma
+ * perezosa, así que sin esta comprobación el error salía a mitad de una tarea, sin código propio. No llama a ningún modelo: solo
+ * intenta construir el cliente. Se decide por la clase del error; cualquier otro fallo se propaga.
+ * @param {any} proveedor
+ * @returns {Promise<{ codigo: number, mensaje: string }|null>}
+ */
+export async function codigoSiFaltaElClienteDelProveedor(proveedor) {
+  if (typeof proveedor?.clienteConClave !== 'function') return null;
+  try { await proveedor.clienteConClave(); } catch (e) {
+    if (e instanceof ErrorSdkAusente) return { codigo: SALIDA.PROVEEDOR_NO_CONFIGURADO, mensaje: e.message };
+    if (e instanceof ErrorClaveAusente) return null; // la clave la juzga exigirProveedor, con su propio código
+    throw e;
+  }
+  return null;
+}
+
+/** Puerta de `run` y `resume`, tras `exigirProveedor`: el proveedor elegido tiene instalado su cliente. @param {string} cwd */
+async function exigirClienteDelProveedor(cwd) {
+  let proveedor;
+  try { proveedor = crearProvider({ cwd }); } catch { return; /* ya lo juzgó exigirProveedor */ }
+  if (proveedor.nombre === 'stub') return;
+  const falta = await codigoSiFaltaElClienteDelProveedor(proveedor);
+  if (falta === null) return;
+  console.error(`${c.rojo('✗')} ${falta.mensaje}`);
+  process.exit(falta.codigo);
 }
 
 function buildDeps(cwd) {
@@ -205,10 +271,18 @@ function exigirAprobacionDeSpec(cwd, flags, deps) {
     err(`${motivo} (etapa: "${etapa}"; --force lo omite, y queda registrado)`);
   }
   warn(`aprobación de spec no verificada, forzado (--force): ${motivo}`);
-  // Mismo evento y misma forma firmada que `forge step --force` (pipeline_step_forzado): from = step = la etapa en la que se ejecuta
+  registrarEjecucionForzada(cwd, deps, etapa, `sin comprobar la aprobación registrada de la spec (--force): ${motivo}`);
+}
+
+/**
+ * Deja el evento firmado de una ejecución forzada: mismo evento y misma forma que `fragua step --force` (pipeline_step_forzado),
+ * con from = step = la etapa en la que se ejecuta.
+ * @param {string} cwd @param {any} deps @param {string} etapa @param {string} motivo
+ */
+function registrarEjecucionForzada(cwd, deps, etapa, motivo) {
   let quien = null;
   try { quien = identidadDelAprobador(cwd); } catch { /* sin identidad: queda null */ }
-  const datos = { step: etapa, from: etapa, motivo: `sin comprobar la aprobación registrada de la spec (--force): ${motivo}`.slice(0, 500), quien, cuando: new Date().toISOString() };
+  const datos = { step: etapa, from: etapa, motivo: motivo.slice(0, 500), quien, cuando: new Date().toISOString() };
   let firma = null;
   try { firma = firmarEvento(cwd, datos); } catch { /* sin clave local: el evento queda sin firma */ }
   deps.log.append('pipeline_step_forzado', { ...datos, firma }, { pipelineStep: etapa });
@@ -245,7 +319,13 @@ async function prepararCiclo(cwd, flags, deps, apiKey, nueva, taskIds = [], opci
   const etapa = deps.fsm.currentStep();
   const avanza = etapa === 'tasks' && deps.fsm.availableTransitions().includes('code');
   if (etapa !== 'code' && !avanza && flags['force'] !== 'true') {
-    err(`El ciclo verificado solo se ejecuta en la etapa "code" (etapa actual: "${etapa}"). Avanza con "forge step code" o añade --force. ${SALIDA_CLASICA}`);
+    err(`El ciclo verificado solo se ejecuta en la etapa "code" (etapa actual: "${etapa}"). Avanza con "fragua step code" o añade --force. ${SALIDA_CLASICA}`);
+  }
+  // Forzado fuera de su etapa: desde una etapa anterior a `plan` la puerta de la spec no aplica, así que sin esto `--force` ejecutaba
+  // el ciclo sin dejar nada escrito (hallazgo de la revisión de documentación, 2026-12-04)
+  if (etapa !== 'code' && !avanza) {
+    warn(`ciclo verificado fuera de la etapa "code", forzado (--force): la etapa actual es "${etapa}". Queda registrado.`);
+    registrarEjecucionForzada(cwd, deps, etapa, `ciclo verificado ejecutado fuera de la etapa "code" (--force); etapa actual: "${etapa}"`);
   }
 
   const entorno = await comprobarEntorno({ cwd, lenguaje: deps.stack.lenguaje, testCmd: deps.stack.test_cmd, runtime: config.sandbox.runtime, cli: opciones.cli });
@@ -339,9 +419,9 @@ function informarRevision(pausadas) {
     if (t.detalle) dim(`     ${t.detalle}`);
   }
   console.log('\n  Opciones:');
-  console.log('    forge resume --decision continuar [--iteraciones-extra N] [--presupuesto-extra USD]');
-  console.log('    forge resume --decision aceptar     (dar la tarea por buena tal como está)');
-  console.log('    forge resume --decision abortar     (restaurar los archivos al estado previo)');
+  console.log('    fragua resume --decision continuar [--iteraciones-extra N] [--presupuesto-extra USD]');
+  console.log('    fragua resume --decision aceptar     (dar la tarea por buena tal como está)');
+  console.log('    fragua resume --decision abortar     (restaurar los archivos al estado previo)');
   dim('  Mientras no decidas, no se gasta nada.');
 }
 
@@ -377,6 +457,7 @@ async function cmdStatus(cwd) {
 
 async function cmdResume(cwd, flags = {}, opciones = {}) {
   exigirProveedor(cwd, flags);
+  await exigirClienteDelProveedor(cwd);
   exigirModo(cwd);
   const deps = buildDeps(cwd);
   exigirAprobacionDeSpec(cwd, flags, deps);
@@ -384,7 +465,7 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
   const { apiKey } = resolverClave(cwd);
 
   if (!log.exists()) {
-    warn('No hay event log — nada que retomar. Usa "forge run" para iniciar.');
+    warn('No hay event log — nada que retomar. Usa "fragua run" para iniciar.');
     return;
   }
 
@@ -441,7 +522,7 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
       informarRevision(sinDecision);
       process.exit(SALIDA.REVISION);
     }
-    dim('  Ejecuta "forge run --tasks <json>" con las tareas pendientes para continuar.');
+    dim('  Ejecuta "fragua run --tasks <json>" con las tareas pendientes para continuar.');
     return;
   }
 
@@ -498,6 +579,7 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
 
 async function cmdRun(cwd, flags, opciones = {}) {
   exigirProveedor(cwd, flags);
+  await exigirClienteDelProveedor(cwd);
   exigirModo(cwd);   // modos de riesgo: antes de crear estado o llamar a un modelo (sale con su código propio)
   const deps = buildDeps(cwd);
   exigirAprobacionDeSpec(cwd, flags, deps);
@@ -535,7 +617,7 @@ async function cmdRun(cwd, flags, opciones = {}) {
     // lo ejecutaría en tu equipo, sin aislamiento
     const sinTerminar = tareasSinTerminarEnElProyecto(cwd);
     if (sinTerminar.length > 0) {
-      err(`Hay tareas del ciclo verificado sin terminar (${sinTerminar.join(', ')}). El modo clásico ejecutaría en tu equipo, sin aislamiento, código que escribió un modelo. Usa --motor ciclo y forge resume, o --force si lo asumes.`);
+      err(`Hay tareas del ciclo verificado sin terminar (${sinTerminar.join(', ')}). El modo clásico ejecutaría en tu equipo, sin aislamiento, código que escribió un modelo. Usa --motor ciclo y fragua resume, o --force si lo asumes.`);
     }
   }
   if (motor) {
@@ -572,7 +654,7 @@ async function cmdRun(cwd, flags, opciones = {}) {
     for (const t of result.failedTasks) {
       console.log(`  ${c.rojo('✗')} ${t.taskId} (${t.agente}): ${t.error?.slice(0, 120) ?? 'sin detalle'}`);
     }
-    warn(`${result.failedTasks.length} tareas fallidas. Usa "forge resume" para retomar.`);
+    warn(`${result.failedTasks.length} tareas fallidas. Usa "fragua resume" para retomar.`);
     process.exit(1);
   }
 }

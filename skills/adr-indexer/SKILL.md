@@ -1,8 +1,10 @@
 ---
 name: adr-indexer
-model: haiku
-description: Indexa decisiones arquitectónicas (ADR) escritas como comentarios en el código en .sdd/arquitectura/ADRs.jsonl. Úsala cuando un agente deje notas ADR o quieras consultar las decisiones tomadas.
-allowed-tools: Read, Write, Bash
+description: "Indexa las decisiones arquitectónicas (ADR) escritas como comentarios en el código en .sdd/arquitectura/ADRs.jsonl. Úsala cuando un agente deje notas ADR o quieras consultar las decisiones tomadas."
+compatibility: "El índice lo alimenta el hook agent-memory.js del guardián de Fragua: sin ese hook instalado en tu herramienta, hay que indexar a mano."
+allowed-tools: Read Write Bash
+metadata:
+  fragua-nivel: "economico"
 ---
 
 # Skill: ADR Indexer

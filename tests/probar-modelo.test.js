@@ -46,5 +46,14 @@ describe("probar-modelo", () => {
     const t = textoDelInforme(r);
     assert.match(t, /formato de archivos/);
     assert.match(t, /Gasto: \$/);
+    assert.match(t, /sin comprobar la aprobación/);
+  });
+
+  test("CA-002 el informe dice que la aprobación de la spec se omitió en el proyecto desechable", () => {
+    const t = textoDelInforme({ ok: false, codigoSalida: 3, resultado: "revision_pendiente", motivoRevision: "salida_invalida", aprobacionOmitida: true, salida: "" });
+    assert.match(t, /sin comprobar la aprobación de una spec/);
+    assert.match(t, /desechable/);
+    // Un informe de algo que no se ejecutó no lo dice
+    assert.doesNotMatch(textoDelInforme({ ok: false, motivoNoEjecutada: "x" }), /aprobación/);
   });
 });

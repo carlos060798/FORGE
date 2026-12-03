@@ -130,8 +130,14 @@ describe("T014 — puntos de guardado", () => {
   test("un bloqueo de un proceso que ya no existe se retira", () => {
     const g = new GuardadorArchivos(tmp("forge-cp-"));
     mkdirSync(g.dirHilo(HILO), { recursive: true });
-    writeFileSync(join(g.dirHilo(HILO), "en-curso.lock"), "2147483646");
-    g.bloquear(HILO)();
+    const lock = join(g.dirHilo(HILO), "en-curso.lock");
+    writeFileSync(lock, "2147483646");
+    const liberar = g.bloquear(HILO);
+    // el candado huérfano se retiró y lo ocupa ahora este proceso
+    assert.equal(JSON.parse(readFileSync(lock, "utf8")).pid, process.pid);
+    assert.throws(() => g.bloquear(HILO), ErrorHiloEnUso);
+    liberar();
+    assert.equal(existsSync(lock), false, "al liberar no queda candado");
   });
 });
 

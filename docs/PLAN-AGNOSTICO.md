@@ -3,7 +3,9 @@
 > Tipo: Plan · Fecha: 2026-11-10 · Árbol: `5.0.0-beta.1` (commit `05e74da`) · Estado: **propuesta sin aprobar por el dueño; F0 a F4 y F6 implementadas (ver §8), F5 pendiente (prueba manual)**.
 > Convención del repositorio: nada de esto se implementa sin su especificación en `.sdd/especificaciones/` aprobada por el dueño (AGENTS.md, «Cómo se cambia algo»). Este documento es el diagnóstico y el orden de trabajo; cada fase se convierte en una spec.
 
-## 1. Diagnóstico: qué está amarrado a Claude Code y qué no
+> **Aviso (2026-12-02):** el diagnóstico de la sección 1 es una foto del 2026-11-10 y **ya no describe el producto**: comandos, agentes y hooks salen de una fuente neutral con una variante por herramienta; `plugin.json` ya no tiene `userConfig`; `forge dispatch` prepara el contexto para la herramienta instalada (adaptador `anfitrion`); el plugin trae sus hooks. Qué hay hoy: [ANFITRIONES.md](ANFITRIONES.md) y [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
+
+## 1. Diagnóstico (2026-11-10): qué estaba amarrado a Claude Code y qué no
 
 Medido sobre el árbol actual con `grep` y lectura de los módulos. «Agnóstico» aquí significa: *otra herramienta de código (Codex, Cursor, Copilot, Gemini CLI, opencode, Kiro, Windsurf) recibe la misma capacidad que Claude Code, o el documento dice con claridad qué no recibe*.
 
@@ -13,9 +15,9 @@ Medido sobre el árbol actual con `grep` y lectura de los módulos. «Agnóstico
 | **Skills propias** (31, `skills/`) | `SKILL.md` | **Casi agnóstico** | Formato abierto Agent Skills (agentskills.io). Residuos: 7 de 41 archivos mencionan «Claude Code» en el cuerpo; `allowed-tools` es experimental en el estándar; 3 skills traen cabeceras fuera del estándar (`id`, `nombre`, `descripcion`, `version`, `inputs`, `outputs`, `requisitos`); `orquestacion-ptc` describe un patrón que solo existe con subagentes de Claude Code. |
 | **Comandos** (39, `commands/`) | slash commands | **Nativos de Claude Code**; se exportan como skills con avisos | Cabecera propia (`allowed-tools` con comas, `handoffs`, `aliases`). Cuerpos con unas 900 referencias a la sintaxis `/sdd.x`, 4 usos de `Task(`, 3 de `TodoWrite`, `/effort`, `$CLAUDE_PLUGIN_ROOT`, `$1`. El generador (`core/instalacion/skills-de-comandos.js`) los convierte a `SKILL.md` **copiando el cuerpo sin cambios** y solo avisa de lo que no funcionará fuera. |
 | **Agentes** (14, `agents/`) | subagentes | **Solo Claude Code** | Cabecera de subagente (`model: opus`, `color`, `tools: [...]`) más campos propios (`goal`, `backstory`). **No se instalan en ninguna otra herramienta**: `copiarNucleo` los omite cuando la integración no es nativa (`cli/comandos/instalar.js:50`). La spec de instalación agnóstica lo dejó fuera de alcance explícitamente («Convertir los 14 agentes a un formato neutral: es otra especificación»). Los comandos los invocan con la herramienta `Task`. 4 agentes citan el hook `agent-memory.js` en su cuerpo. |
-| **Hooks** (`claude-hooks/`) | guardián, memoria, convenciones, contexto | **Solo Claude Code** | Protocolo `PreToolUse`/`PostToolUse` por stdin, registro en `.claude/settings.json`, identidad del agente por `CLAUDE_AGENT_NAME`. Fuera de Claude Code **no hay guardián, ni memoria de agentes, ni validación de convenciones**. Las reglas sí tienen fuente única agnóstica en `core/evidencia/` (`guardian-reglas.js`, `protegidos.js`). |
-| **Adaptadores** (`core/adapters/`) | `claude-code`, `speckit` | **Incompletos** | `speckit` solo escribe archivos de traspaso (`speckit-handoff/`); no hay adaptador real de ninguna otra herramienta. `forge dispatch` resuelve siempre a Claude Code o al traspaso. |
-| **Vocabulario de modelos** | agentes, presets, `plugin.json` | **Dos vocabularios** | `core/` habla de `alto/medio/economico`; agentes y presets dicen `opus/sonnet/haiku`; `plugin.json → userConfig` lista identificadores concretos de Claude. |
+| **Hooks** (`guardian/`) | guardián, memoria, convenciones, contexto | **Solo Claude Code** | Protocolo `PreToolUse`/`PostToolUse` por stdin, registro en `.claude/settings.json`, identidad del agente por `CLAUDE_AGENT_NAME`. Fuera de Claude Code **no hay guardián, ni memoria de agentes, ni validación de convenciones**. Las reglas sí tienen fuente única agnóstica en `core/evidencia/` (`guardian-reglas.js`, `protegidos.js`). |
+| **Adaptadores** (`core/adapters/`) | `claude-code`, `speckit` | **Incompletos** | `speckit` solo escribe archivos de traspaso (`speckit-handoff/`); no había adaptador real de ninguna otra herramienta, y `forge dispatch` resolvía siempre a Claude Code o al traspaso (superado el 2026-12-02: adaptador `anfitrion`). |
+| **Vocabulario de modelos** | agentes, presets, `plugin.json` | **Dos vocabularios** | `core/` habla de `alto/medio/economico`; agentes y presets dicen `opus/sonnet/haiku`; `plugin.json → userConfig` listaba identificadores concretos de Claude (superado: `userConfig` se retiró entero el 2026-12-02). |
 | **Diagnóstico** (`cli/comandos/doctor.js`) | | **Sesgado a Anthropic** | Hace ping con `claude-haiku-4-5-20251001` fijo, trata `ANTHROPIC_API_KEY` como «la» clave, habla de «Modo Claude Code detectado» y audita `CLAUDE.md`; no usa `crearProvider()` ni `core/probar-modelo.js`. |
 | **Metadatos y documentación** | `package.json`, `plugin.json`, `README.md`, `docs/`, `docs-site/` | **Se presenta como producto de Claude Code** | `package.json`: «Tu equipo técnico completo en Claude Code»; README: «SDD para Claude Code»; requisito «Claude Code» en la tabla; `docs/RELACION-CON-CLAUDE-CODE.md`: «FORGE no es un reemplazo de Claude Code. Es una capa de opinión… sobre las primitivas nativas de Claude Code». 82 menciones en `docs-site/assets/data.js`. |
 
@@ -80,12 +82,12 @@ Las reglas ya son agnósticas (`core/evidencia/`); lo que falta es el **punto de
 2. **CLI:** `fragua guardian evaluar` (stdin JSON → código 0/2 y mensaje) y `fragua memoria registrar`. Mismo código que los hooks; los hooks de Claude Code pasan a ser envoltorios finos.
 3. **Adaptadores de hook por herramienta** (nivel C) solo para las que S0.2 confirme con capacidad de bloquear. Cada uno: plantilla de configuración que `init` instala, traducción de su evento al contrato, pruebas con ejemplos estáticos (como `hooks-contract.test.js`).
 4. **Vía MCP** para herramientas sin hooks: herramienta `guardian_evaluar` en el servidor MCP existente (perfil `verificacion`). Es **consultiva**: el modelo puede no llamarla. `GARANTIAS-Y-LIMITES.md` lo dice con una matriz «impuesto / consultivo / no disponible» por herramienta.
-5. **Identidad del agente:** `FRAGUA_AGENTE` (con `FORGE_AGENTE`) leída por `claude-hooks/shared/entorno.js`; `CLAUDE_AGENT_NAME` sigue como respaldo en el adaptador de Claude Code. Sin identidad, las guardas por agente quedan desactivadas y se avisa (como hoy).
-6. Renombrar `claude-hooks/` → `anfitriones/claude-code/` con hermanos `anfitriones/<herramienta>/`. Toca instalador, plantilla de `settings.json`, `doctor`, `docs/hooks.md` y pruebas: **última tarea de la fase, con ADR**, o se deja para F4 si el dueño prefiere menos ruido.
+5. **Identidad del agente:** `FRAGUA_AGENTE` (con `FORGE_AGENTE`) leída por `guardian/shared/entorno.js`; `CLAUDE_AGENT_NAME` sigue como respaldo en el adaptador de Claude Code. Sin identidad, las guardas por agente quedan desactivadas y se avisa (como hoy).
+6. Renombrar `guardian/` → `anfitriones/claude-code/` con hermanos `anfitriones/<herramienta>/`. Toca instalador, plantilla de `settings.json`, `doctor`, `docs/hooks.md` y pruebas: **última tarea de la fase, con ADR**, o se deja para F4 si el dueño prefiere menos ruido.
 
 ### F4 — Vocabulario, diagnóstico y metadatos neutrales
 
-- **Niveles de modelo:** `agents/` y `presets/*.yaml` pasan a `alto/medio/economico`; `plugin.json → userConfig.modelo_principal` deja de listar identificadores de Claude (o se deriva del generador). Solo el generador de Claude Code y cada proveedor traducen a nombres concretos. `claude-hooks/model-registry.js` consume el nivel neutral.
+- **Niveles de modelo:** `agents/` y `presets/*.yaml` pasan a `alto/medio/economico`; `plugin.json → userConfig.modelo_principal` deja de listar identificadores de Claude (o se deriva del generador). Solo el generador de Claude Code y cada proveedor traducen a nombres concretos. `guardian/model-registry.js` consume el nivel neutral.
 - **`doctor.js`:** el ping usa `crearProvider()` + `core/probar-modelo.js` con el proveedor configurado; «Modo Claude Code detectado» → «Anfitrión detectado: <x> / ninguno»; la auditoría de `CLAUDE.md` solo si la integración es `claude`; la clave que busca es la del proveedor activo.
 - **Metadatos:** `package.json` y `plugin.json` describen Fragua por lo que hace, no por dónde corre («…en Claude Code» pasa a «…para Claude Code, Codex, Cursor, Copilot…» con la lista real confirmada). Palabras clave: se añaden las herramientas verificadas en F5, no antes.
 - **`.claude-plugin/` se conserva:** es el canal de distribución para Claude Code; agnóstico no significa dejar de ser plugin de Claude Code.
@@ -125,7 +127,7 @@ Si solo cabe una cosa: **F1 + F2 para Codex y Cursor** (las dos de más uso prev
 | Un guardián «consultivo» da falsa sensación de seguridad | Matriz impuesto/consultivo por herramienta en `GARANTIAS-Y-LIMITES.md`; `doctor` lo imprime; nunca se usa la palabra «protegido» para el modo consultivo |
 | Doble fuente de verdad durante la transición | La prueba de divergencia existente se amplía a agentes desde el primer commit de F1 |
 | Afirmar compatibilidad con herramientas no probadas | Ninguna herramienta pasa a `package.json`, README o matriz como «probada» sin su fila en `verificacion.md` (F5) |
-| Churn de renombrar `claude-hooks/` | Última tarea, con ADR, o se pospone sin bloquear el resto |
+| Churn de renombrar `guardian/` | Última tarea, con ADR, o se pospone sin bloquear el resto |
 
 ## 6. Qué no se hace
 
@@ -152,7 +154,7 @@ Si solo cabe una cosa: **F1 + F2 para Codex y Cursor** (las dos de más uso prev
 | F5 | Pendiente | Prueba manual por herramienta; la hace una persona. |
 | F6 | Hecha | `docs/ANFITRIONES.md`, README, estado, roadmap, changelog, spec en borrador. |
 
-Fuera de alcance por riesgo: renombrar `claude-hooks/` (toca guardián, instalador y pruebas; ganancia solo de nombre).
+Fuera de alcance por riesgo: renombrar `guardian/` (toca guardián, instalador y pruebas; ganancia solo de nombre).
 
 ### Actualización 2026-11-26 (rama `desarrollo`)
 
@@ -160,7 +162,7 @@ Suite: 4522 pruebas, 4488 pasan, 0 fallos, 34 saltadas (`npm test`, 2026-11-26).
 
 Hecho desde el 2026-11-11, todo **sin probar en una herramienta real**:
 
-- **Guardián:** protege los archivos de hooks de Cursor, Copilot, Gemini, Codex, Windsurf y opencode (además de `.claude/settings.json`); `FORGE_EDITAR_GUARDIAN=1` lo permite al dueño. Rodeos **declarados como NO detectados**: cambiar de directorio con `cd` y escribir con ruta relativa, y borrar la carpeta que contiene el archivo de hooks.
+- **Guardián:** protege los archivos de hooks de Cursor, Copilot, Gemini, Codex, Windsurf y opencode (además de `.claude/settings.json`); `FORGE_EDITAR_GUARDIAN=1` lo permite al dueño. Entonces no se detectaban `cd` más ruta relativa ni borrar la carpeta (cerrado después; el 2026-12-02 la protección pasó a cubrir agentes, comandos, skills e interruptores de cada herramienta: [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md), G60).
 - **`doctor` e instalador neutros** (F4): ya no suponen Anthropic ni Claude Code.
 - **Skills:** fuera de Claude Code salen sin `model:`; `validarSkill` estricto del estándar abierto sobre lo instalado; `SKILLS_SOLO_CLAUDE` (`indexar-proyecto`, `compresion-tokens`, `cache-audit`, `effort-router`, `sdd-crear-agente`) no se instalan en otras herramientas.
 - **`AGENTS.md` por herramienta:** sintaxis de invocación propia y bloque «Flujo Fragua en esta herramienta».

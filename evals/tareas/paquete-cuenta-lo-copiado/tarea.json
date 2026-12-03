@@ -1,0 +1,14 @@
+{
+  "id": "paquete-cuenta-lo-copiado",
+  "titulo": "Un paquete no dice que incluye lo que no copió",
+  "origen": {
+    "resumen": "Auditoría 2026-12-02, H11: la exportación declaraba 10 archivos incluidos y creaba 3, con salida correcta.",
+    "archivo": "docs/informes/plan-maestro-2026-12-02/insumos/informes/auditoria-cumplimiento-2026-12-02.md"
+  },
+  "instrucciones": "commands/sdd.exportar.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Corrige src/empaquetar.js. `empaquetar(origen, destino, lista)` copia cada ruta relativa de lista desde origen a destino (creando carpetas) y devuelve cuántos archivos copió. Si falta alguno, debe lanzar un error que lo nombre."
+  ]
+}

@@ -395,7 +395,7 @@ export function crearProveedorJira(opciones) {
     }
     // El texto saliente no puede traer líneas de idempotencia propias: envenenarían otra tarea (R7)
     if (/^\s*FORGE-ID\s*:/im.test(texto)) {
-      throw new ErrorJira('texto_no_valido', 'El comentario no puede traer líneas «FORGE-ID:» propias de FORGE.');
+      throw new ErrorJira('texto_no_valido', 'El comentario no puede traer líneas «FORGE-ID:» propias de Fragua.');
     }
     // Lo saliente también se redacta: la barrera de FORGE no depende de quien llame
     const limpio = redactar(texto);

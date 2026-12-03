@@ -10,13 +10,18 @@
  *
  * Sin formato confirmado (no se genera nada): Windsurf (la doc no da formato ni carpeta), la carpeta común
  * `agents` y la genérica (no son una herramienta).
+ *
+ * Antigravity (spec 2026-12-03-antigravity-y-mcp, R003): formato y carpeta de antigravity.google/docs/subagents; vocabulario de
+ * herramientas de esa página y de la de hooks (read_file, write_file, edit_file, run_command), sin probar en la herramienta.
  */
 
-import { adaptarCuerpo } from './adaptar-anfitrion.js';
+import { aplicarConstrucciones as adaptarCuerpo } from './construcciones-claude.js';
 import { separarCabecera } from './skills-de-comandos.js';
 import { AGENTES_SOLO_LECTURA } from '../evidencia/guardian-reglas.js';
+import { aClaude, herramientasNeutralesDe, soloLecturaDe } from './vocabulario-herramientas.js';
 
 const FECHA = '2026-11-11';
+const FECHA_ANTIGRAVITY = '2026-12-03';
 
 /**
  * @typedef {Object} FormatoNativo
@@ -54,6 +59,11 @@ export const FORMATOS_NATIVOS = Object.freeze({
     nombre: 'Kiro', carpeta: '.kiro/agents', extension: '.json',
     fuente: 'https://kiro.dev/docs/custom-agents/', consultado: FECHA,
     nota: 'forma JSON; solo se traducen las herramientas read, write y shell (los únicos nombres confirmados); los agentes de workspace solo cargan si el workspace es de confianza',
+  },
+  antigravity: {
+    nombre: 'Antigravity', carpeta: '.agents/agents', extension: '.md',
+    fuente: 'https://antigravity.google/docs/subagents', consultado: FECHA_ANTIGRAVITY,
+    nota: 'herramientas confirmadas en la documentación de subagentes y de hooks (read_file, write_file, edit_file, run_command); Grep, Glob, WebFetch y Task no tienen equivalente confirmado y se omiten (la búsqueda no es una herramienta propia: el agente lee por ruta o usa el terminal si lo tiene); model: inherit; commandExecutionPolicy: sandbox (el valor por defecto documentado: la documentación no define qué hace cada valor); un agente sin ninguna herramienta traducible no se genera; sin probar en la herramienta',
   },
   gemini: {
     nombre: 'Gemini CLI', carpeta: '.gemini/agents', extension: '.md',
@@ -139,6 +149,13 @@ const GEMINI = {
 };
 
 /**
+ * Claude Code → herramientas de los subagentes de Antigravity que constan en su documentación (subagents y hooks): read_file,
+ * write_file, edit_file, run_command. Sin equivalente confirmado (se omiten, lista más estricta): Grep, Glob, WebFetch, WebSearch
+ * (`search_web` solo consta en la página de hooks, no en la de subagentes), Task, TodoWrite, NotebookEdit, NotebookRead.
+ */
+const ANTIGRAVITY = { Read: 'read_file', Write: 'write_file', Edit: 'edit_file', MultiEdit: 'edit_file', Bash: 'run_command', PowerShell: 'run_command' };
+
+/**
  * @param {string} clave  clave de integración
  * @param {string} archivo  nombre del agente sin `.md`
  * @param {string} texto  contenido de `agents/<archivo>.md`
@@ -150,13 +167,16 @@ export function agenteANativo(clave, archivo, texto, opciones) {
   if (!formato) return null;
   const { campos, cuerpo } = separarCabecera(texto);
   const nombre = sinComillas(campos.get('name')) || archivo;
-  const descripcion = sinComillas(campos.get('description')).replace(/\s+/g, ' ').trim();
-  if (!descripcion) return { omitido: `${archivo}: sin description` };
-  // Fuente única de «solo lectura» (la del guardián): estos agentes nunca reciben herramientas de escritura
-  const soloLectura = AGENTES_SOLO_LECTURA.includes(nombre) || AGENTES_SOLO_LECTURA.includes(archivo);
+  const descripcionCruda = sinComillas(campos.get('description')).replace(/\s+/g, ' ').trim();
+  if (!descripcionCruda) return { omitido: `${archivo}: sin description` };
+  // La descripción también nombra órdenes (`/sdd.planificar`) y construcciones de Claude Code: se adapta como el cuerpo
+  const descripcion = adaptarCuerpo(descripcionCruda, opciones);
+  // Fuente única de «solo lectura» (la del guardián) o la cabecera neutral `solo_lectura: true`: nunca reciben herramientas de escritura
+  const soloLectura = AGENTES_SOLO_LECTURA.includes(nombre) || AGENTES_SOLO_LECTURA.includes(archivo) || soloLecturaDe(campos);
   // Sin guardián fuera de Claude Code, un agente de solo lectura no conserva el shell salvo que lo necesite de verdad
   const sinShell = soloLectura && !Object.hasOwn(SOLO_LECTURA_CON_SHELL, nombre) && !Object.hasOwn(SOLO_LECTURA_CON_SHELL, archivo);
-  const herramientas = herramientasDe(campos.get('tools')).filter((h) => !(soloLectura && ESCRIBE.has(h)) && !(sinShell && SHELL.has(h)));
+  // La fuente es neutral (`herramientas: ["leer", …]`); se traduce a los nombres de Claude Code, que es el vocabulario de las tablas de abajo
+  const herramientas = aClaude(herramientasNeutralesDe(campos).neutrales).filter((h) => !(soloLectura && ESCRIBE.has(h)) && !(sinShell && SHELL.has(h)));
   const escribe = herramientas.some((h) => ESCRIBE.has(h));
   const usaShell = herramientas.some((h) => SHELL.has(h));
   const base = sinShell ? cuerpoSinShell(cuerpo.replace(/^\n+/, '')) : cuerpo.replace(/^\n+/, '');
@@ -195,6 +215,18 @@ export function agenteANativo(clave, archivo, texto, opciones) {
     if (herramientas.length && t.length === 0) return { omitido: `${archivo}: ninguna de sus herramientas tiene equivalente confirmado en Kiro` };
     const obj = { name: nombre, description: descripcion, ...(herramientas.length ? { tools: t } : {}), prompt: instrucciones };
     return { ruta, contenido: JSON.stringify(obj, null, 2) + '\n' };
+  }
+
+  if (clave === 'antigravity') {
+    const t = unicos(herramientas.map((h) => ANTIGRAVITY[h]).filter(Boolean));
+    // Sin `tools` el valor por defecto no está definido en la documentación: nunca se omite la lista
+    if (t.length === 0) return { omitido: `${archivo}: ninguna de sus herramientas tiene equivalente confirmado en Antigravity` };
+    const lineas = [
+      '---', `name: ${nombre.replace(/[^a-z0-9_-]/g, '-')}`, `description: ${yamlCadena(descripcion)}`,
+      'tools:', ...t.map((x) => `  - ${x}`),
+      'subagent: true', 'mainAgent: false', 'model: inherit', 'commandExecutionPolicy: sandbox', '---', '',
+    ];
+    return { ruta, contenido: lineas.join('\n') + '\n' + instrucciones };
   }
 
   if (clave === 'gemini') {

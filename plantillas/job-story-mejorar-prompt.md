@@ -7,11 +7,11 @@ versión: 1.0.0
 autor: SDD-ES
 ---
 
-# Job Story — Mejorar Prompts con Claude Code
+# Job Story — Mejorar Prompts
 
 ## Historia principal
 
-**Cuando** estoy a punto de pedirle algo a Claude Code y no sé cómo formularlo con precisión,
+**Cuando** estoy a punto de pedirle algo a mi agente de código y no sé cómo formularlo con precisión,
 **quiero** una guía que transforme mi intención vaga en un prompt profesional paso a paso,
 **para** obtener resultados predecibles, manteniendo el trabajo dentro del plan de la spec activa.
 
@@ -19,12 +19,12 @@ autor: SDD-ES
 
 ## Contexto del problema
 
-Un prompt vago produce resultados impredecibles porque Claude toma decisiones discrecionales
+Un prompt vago produce resultados impredecibles porque el agente toma decisiones discrecionales
 sobre el alcance, el enfoque y las dependencias. El mismo prompt puede generar desde un
 try-catch de 3 líneas hasta un sistema de logging con Winston, rotación de archivos y niveles
 de severidad — dependiendo del momento y el contexto de la sesión.
 
-La diferencia entre un resultado útil y uno que hay que descartar no está en Claude Code,
+La diferencia entre un resultado útil y uno que hay que descartar no está en la herramienta,
 está en la calidad de las instrucciones. Esta job story captura la necesidad de cerrar esa
 brecha de forma sistemática, sin depender de la experiencia del usuario.
 
@@ -102,6 +102,6 @@ Entonces: la skill responde "Este prompt ya tiene 4/5 componentes. Está bien es
 ## Notas de implementación
 
 - La skill vive en `skills/mejorar-prompt/SKILL.md`
-- El agente que la ejecuta es `sonnet` (balance razonamiento / coste)
+- El agente que la ejecuta es de nivel `medio` (balance razonamiento / coste)
 - Lee `.sdd/estado.json` antes de reescribir para detectar el scope de la spec activa
 - Los 7 patrones de referencia están documentados en `docs-site/` bajo la sección Prompts

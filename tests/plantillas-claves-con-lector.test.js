@@ -17,7 +17,7 @@ const PRESETS = readdirSync(join(RAIZ, 'presets')).filter((f) => f.endsWith('.ya
 /** Clave (ruta con puntos) → archivo que la lee. */
 const LECTORES = /** @type {Record<string, string>} */ ({
   'modo.riesgo': 'core/modos/lector.js',
-  'calidad.longitud_funcion_maxima': 'claude-hooks/post-write-conventions.js',
+  'calidad.longitud_funcion_maxima': 'guardian/post-write-conventions.js',
 });
 
 /** @param {string} texto @returns {{ clave: string, declarativa: boolean }[]} */

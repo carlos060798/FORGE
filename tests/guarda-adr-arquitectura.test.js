@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 
-const HOOK = join(dirname(fileURLToPath(import.meta.url)), "../claude-hooks/pre-tool-guard.js");
+const HOOK = join(dirname(fileURLToPath(import.meta.url)), "../guardian/pre-tool-guard.js");
 
 function proyecto(adrs) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "forge-guarda-")));

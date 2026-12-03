@@ -17,7 +17,7 @@
  */
 
 import * as path from 'path';
-import { agenteActivo } from '../../claude-hooks/shared/entorno.js';
+import { agenteActivo } from '../../guardian/shared/entorno.js';
 
 /** Herramientas del contrato (docs/contrato/evento-herramienta.md). */
 export const HERRAMIENTAS_DEL_CONTRATO = Object.freeze(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Read', 'Bash', 'PowerShell']);

@@ -52,7 +52,9 @@ export function ordenesDeLaCli() {
 const EXCEPCIONES = [];
 
 // Una orden citada: «fragua» o «forge», un espacio y una palabra; sin barra, letra, punto o guion delante.
-const RE_ORDEN = /(?<![/\w.-])(fragua|forge) ([a-z][\w-]*)/g;
+// Tampoco es una orden «la CLI fragua en …»: tras «CLI », el nombre es un sustantivo (spec 2026-12-02-salidas-y-textos-instalados-honestos,
+// CA-001-03). Las órdenes se citan entre comillas invertidas o en bloques, donde esto no aplica.
+const RE_ORDEN = /(?<![/\w.-])(?<!\bCLI )(fragua|forge) ([a-z][\w-]*)/g;
 
 /** @returns {Array<{ archivo: string, linea: number, orden: string, texto: string }>} */
 export function ordenesCitadas() {
@@ -94,6 +96,8 @@ describe("órdenes del terminal citadas en commands/ y skills/", () => {
     const re = new RegExp(RE_ORDEN.source, "g");
     assert.equal([...("/forge why y /forge.explicame").matchAll(re)].length, 0);
     assert.equal([...("ejecuta forge inexistente ya").matchAll(re)].length, 1);
+    assert.equal([...("funciona con la CLI fragua en cualquier herramienta").matchAll(re)].length, 0);
+    assert.equal([...("con la CLI `fragua inexistente`").matchAll(re)].length, 1);
   });
 
   test("cada alias `/forge <palabra>` citado está declarado en el skill o comando que lo define", () => {

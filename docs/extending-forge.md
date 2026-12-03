@@ -21,15 +21,15 @@ Cualquier cambio en el repositorio de Fragua sigue el flujo de [CONTRIBUTING.md]
 
 ## Agente
 
-Un agente es un Markdown con una cabecera YAML y un cuerpo con su rol. No hay plantilla en `plantillas/`: copia uno existente parecido (`agents/revisor.md` para uno de solo lectura, `agents/tester.md` para uno que escribe) y respeta su cabecera.
+Un agente es un Markdown con una cabecera YAML **neutral** (no nombra modelos ni herramientas de ningún producto; spec `2026-12-01-independencia-del-anfitrion`, ADR-44) y un cuerpo con su rol. No hay plantilla en `plantillas/`: copia uno existente parecido (`agents/revisor.md` para uno de solo lectura, `agents/tester.md` para uno que escribe) y respeta su cabecera. Lo que recibe cada herramienta se **genera** desde esa fuente: Claude Code, en `anfitriones/claude/agents/` (`node scripts/generar-anfitriones.mjs`; el repositorio lo versiona y una prueba exige que esté al día); las demás, al instalar (`core/instalacion/agentes-nativos.js`).
 
 ```markdown
 ---
 name: auditor-accesibilidad
 description: Audita componentes de interfaz contra WCAG 2.1 y reporta las violaciones. Solo lee.
-model: sonnet
-color: orange
-tools: ["Read", "Grep", "Glob"]
+nivel: medio
+herramientas: ["leer", "buscar"]
+solo_lectura: true
 goal: "Que cada violación reportada lleve el criterio WCAG y el archivo"
 backstory: "Una auditoría sin criterio citado no se puede corregir"
 ---
@@ -43,13 +43,16 @@ backstory: "Una auditoría sin criterio citado no se puede corregir"
 Lo que comprueban las pruebas de catálogo (`tests/catalogo.test.js`, `tests/agent-cabecera-tools.test.js`):
 
 - `name` igual al nombre del archivo; `description` no vacía.
-- `model` solo `opus`, `sonnet` o `haiku` (alias, no identificadores de modelo concretos).
-- `tools` como **lista entre corchetes y entre comillas**, no vacía. `tools: Read, Write` sin corchetes, o `[Read, Grep]` sin comillas, produce un aviso de la prueba porque se leería como una lista vacía.
+- `nivel` solo `alto`, `medio` o `economico` (niveles neutrales de ADR-19; cada proveedor los traduce a un modelo). Claude Code recibe `model: opus|sonnet|haiku` generado desde ahí.
+- `herramientas` como **lista entre corchetes y entre comillas**, no vacía, con el vocabulario de Fragua: `leer`, `escribir`, `editar`, `buscar`, `terminal`, `web`, `delegar` (`core/instalacion/vocabulario-herramientas.js`). Claude Code recibe `tools: ["Read", "Grep", "Glob", "Bash"]` generado; las demás herramientas, su tabla. Sin corchetes o sin comillas se leería como una lista vacía y la prueba avisa.
+- `solo_lectura: true` en los agentes que no escriben; debe coincidir con la lista del guardián (`AGENTES_SOLO_LECTURA`, `tests/anfitriones-claude.test.js`).
+- Si añades un agente, añade su color a `COLORES_CLAUDE` en `core/instalacion/generar-anfitrion.js` (un dato de presentación de Claude Code que la fuente no lleva) y ejecuta `node scripts/generar-anfitriones.mjs`.
+- La cabecera antigua (`model:`, `tools:` con nombres de Claude Code) se sigue leyendo para agentes de terceros, con aviso.
 - Un agente que cita `skills/<x>.md` necesita que esa skill exista.
 
 `goal` y `backstory` son campos propios de Fragua. No existe un campo `phases`.
 
-**Solo lectura frente a escritura.** Si el agente no debe modificar archivos, añádelo a `AGENTES_SOLO_LECTURA` en `core/evidencia/guardian-reglas.js`: el guardián le bloquea las escrituras. Para que tenga memoria, añádelo a `AGENTES_CON_MEMORIA` en `claude-hooks/agent-memory.js`. El guardián reconoce al agente por `FRAGUA_AGENTE` (o `FORGE_AGENTE`) y, si no está, por `CLAUDE_AGENT_NAME`; si ninguna está definida, esos bloqueos no actúan (hoy solo Claude Code fija `CLAUDE_AGENT_NAME`) ([SECURITY.md](../SECURITY.md)).
+**Solo lectura frente a escritura.** Si el agente no debe modificar archivos, añádelo a `AGENTES_SOLO_LECTURA` en `core/evidencia/guardian-reglas.js`: el guardián le bloquea las escrituras. Para que tenga memoria, añádelo a `AGENTES_CON_MEMORIA` en `guardian/agent-memory.js`. El guardián reconoce al agente por `FRAGUA_AGENTE` (o `FORGE_AGENTE`) y, si no está, por `CLAUDE_AGENT_NAME`; si ninguna está definida, esos bloqueos no actúan (hoy solo Claude Code fija `CLAUDE_AGENT_NAME`) ([SECURITY.md](../SECURITY.md)).
 
 **Asistente.** `/sdd.crear-agente` es un comando que guía la creación con preguntas (nombre, rol, tipo, herramientas) y escribe el archivo. Es un texto que sigue el modelo, no un generador determinista: ejecuta después `npm test` para ver qué se le olvidó registrar.
 

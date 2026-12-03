@@ -20,6 +20,8 @@ export const GARANTIA_ANFITRION = 'G0';
 export const VEREDICTO_CONSULTIVO = Object.freeze({ es: 'consultivo: sin verificar', en: 'advisory: not verified' });
 export const FIRMA_LOCAL = Object.freeze({ es: 'firma local, no verificable por terceros', en: 'local signature, not third-party verifiable' });
 export const MARCA_STUB = 'STUB — sin modelo real';
+/** Marca única de todo lo hecho con el proveedor de pruebas: consola, evidencia legible y respuestas de relleno (C-03). */
+export const MARCA_SIN_MODELO_REAL = 'SIN MODELO REAL / NO REAL MODEL';
 
 const NOMBRES = Object.freeze({
   G0: { es: VEREDICTO_CONSULTIVO.es, en: VEREDICTO_CONSULTIVO.en },
@@ -31,7 +33,7 @@ const NOMBRES = Object.freeze({
 /**
  * @typedef {{ ejecutor?: 'motor'|'anfitrion', pruebasEjecutadas?: boolean, aislado?: boolean, rojoVerde?: boolean,
  *   topeDuro?: boolean, noEvaluables?: string[], proveedor?: string|null, bypasses?: string[],
- *   firmaAsimetrica?: boolean, ciReproducible?: boolean }} Hechos
+ *   firmaAsimetrica?: boolean, ciReproducible?: boolean, aislamiento?: 'aislado'|'aislado-so'|'local' }} Hechos
  */
 
 /** @param {Hechos} h @returns {'G0'|'G1'|'G2'|'G3'} */
@@ -41,7 +43,8 @@ export function calcularGarantia(h) {
   const noEvaluables = lista(h?.noEvaluables);
   const bypasses = lista(h?.bypasses);
   if (h?.ejecutor !== 'motor' || !si(h.pruebasEjecutadas) || h.proveedor === 'stub' || (bypasses ?? []).includes('stub')) return 'G0';
-  const g2 = si(h.aislado) && si(h.rojoVerde) && si(h.topeDuro) && noEvaluables !== null && noEvaluables.length === 0 && bypasses !== null && bypasses.length === 0;
+  // aislado-so (sistema operativo, sin contenedor) nunca es G2: no tiene límites de recursos ni aísla la lectura (C-05)
+  const g2 = h.aislamiento !== 'aislado-so' && h.aislamiento !== 'local' && si(h.aislado) && si(h.rojoVerde) && si(h.topeDuro) && noEvaluables !== null && noEvaluables.length === 0 && bypasses !== null && bypasses.length === 0;
   if (!g2) return 'G1';
   // G3 (firma asimétrica + CI reproducible, `h.firmaAsimetrica`/`h.ciReproducible`) no existe todavía: no hay rama que lo devuelva.
   return 'G2';

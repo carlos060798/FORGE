@@ -17,7 +17,7 @@ El paquete **no declara `main` ni `exports`** en `package.json`: no ofrece una A
 | API HTTP local del ciclo | Pública, apagada por defecto | [api-http.md](api-http.md) |
 | Servidor del panel (`fragua ui`) | **Sin contrato**: lo usa el propio panel | Esta página, más abajo |
 | Archivos de registro `consumo.jsonl` y `mutaciones.jsonl` | **Sin contrato** | Esta página, más abajo |
-| Módulos de `core/`, `cli/` y `claude-hooks/` | **Internos**: pueden cambiar en cualquier versión | [mapa-de-modulos.md](mapa-de-modulos.md) |
+| Módulos de `core/`, `cli/` y `guardian/` | **Internos**: pueden cambiar en cualquier versión | [mapa-de-modulos.md](mapa-de-modulos.md) |
 
 Importar un módulo con una ruta profunda (por ejemplo `fragua/core/project-memory.js`) funciona porque no hay `exports` que lo impida, pero **no está soportado**.
 

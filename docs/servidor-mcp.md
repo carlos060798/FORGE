@@ -1,12 +1,12 @@
 # Servidor MCP de FORGE
 
 > Tipo: Referencia
-> Última revisión: 2026-11-10 contra el commit 55a9dd9
+> Última revisión: 2026-12-02 (transporte HTTP, specs `2026-12-02-mcp-http` y `2026-12-02-mcp-desplegable`); antes 2026-11-10 contra el commit 55a9dd9
 
 > Disponible desde la versión en desarrollo posterior a 4.2.0.
 > Especificación: `.sdd/especificaciones/2026-10-03-herramientas-mcp/`. Decisión: `.sdd/arquitectura/ADR-12`.
 
-`forge mcp` arranca un servidor del protocolo [MCP](https://modelcontextprotocol.io) con el perfil `completo` (por defecto), que expone tres herramientas. Con `--perfil verificacion` expone una sola, `verificar` ([mcp-verificar.md](mcp-verificar.md)). Con `--perfil guardian` expone una sola, `guardian_evaluar`: dice si el guardián de Fragua permitiría o bloquearía una acción antes de hacerla. Es **consultiva**, no una barrera: el modelo puede no llamarla o ignorar su respuesta, así que solo impone algo si el anfitrión la invoca desde un hook que pueda bloquear (`fragua guardian evaluar --anfitrion <x>`, ver [contrato/evento-herramienta.md](contrato/evento-herramienta.md)). No lee ni escribe archivos, no ejecuta el comando que se le describe, no llama a ningún modelo y no gasta; la identidad del agente sale de `FRAGUA_AGENTE` en el entorno del usuario, nunca de lo que diga el llamante (`core/mcp/herramientas-guardian.js`). Sin probar con un cliente MCP real de otra herramienta. Un perfil desconocido o una opción mal escrita impide arrancar (`core/mcp/perfiles.js`, `core/mcp/argumentos.js`); las únicas opciones son `--cwd <carpeta>` y `--perfil <nombre>`. Sirve para que **otro agente** (Claude Code u otro cliente MCP) use el aislamiento y las reglas de escritura del [ciclo verificado](ciclo-verificado.md): ejecutar las pruebas del proyecto en un contenedor sin red, y leer y escribir archivos sin salirse del proyecto.
+`forge mcp` arranca un servidor del protocolo [MCP](https://modelcontextprotocol.io) con el perfil `completo` (por defecto), que expone tres herramientas. Con `--perfil verificacion` expone una sola, `verificar` ([mcp-verificar.md](mcp-verificar.md)). Con `--perfil guardian` expone una sola, `guardian_evaluar`: dice si el guardián de Fragua permitiría o bloquearía una acción antes de hacerla. Es **consultiva**, no una barrera: el modelo puede no llamarla o ignorar su respuesta, así que solo impone algo si el anfitrión la invoca desde un hook que pueda bloquear (`fragua guardian evaluar --anfitrion <x>`, ver [contrato/evento-herramienta.md](contrato/evento-herramienta.md)). No lee ni escribe archivos, no ejecuta el comando que se le describe, no llama a ningún modelo y no gasta; la identidad del agente sale de `FRAGUA_AGENTE` en el entorno del usuario, nunca de lo que diga el llamante (`core/mcp/herramientas-guardian.js`). Sin probar con un cliente MCP real de otra herramienta. Un perfil desconocido o una opción mal escrita impide arrancar (`core/mcp/perfiles.js`, `core/mcp/argumentos.js`); las opciones son `--cwd <carpeta>`, `--perfil <nombre>`, `--transporte stdio|http` y, solo con `http`, `--port <n>`, `--host <ip>`, `--host-permitido <nombre>` y `--origen-permitido <origen>` (ver [Transporte HTTP](#transporte-http-desplegable)). Sirve para que **otro agente** (Claude Code u otro cliente MCP) use el aislamiento y las reglas de escritura del [ciclo verificado](ciclo-verificado.md): ejecutar las pruebas del proyecto en un contenedor sin red, y leer y escribir archivos sin salirse del proyecto.
 
 No lo usa el propio ciclo, que sigue llamando a las mismas funciones directamente.
 
@@ -17,7 +17,7 @@ En el cliente, como servidor por entrada y salida estándar. Por ejemplo, en el 
 ```json
 {
   "mcpServers": {
-    "forge": { "command": "npx", "args": ["forge", "mcp"] }
+    "forge": { "command": "fragua", "args": ["mcp"] }
   }
 }
 ```
@@ -32,7 +32,9 @@ O con la ruta de una instalación concreta, sobre otro proyecto:
 }
 ```
 
-Con Claude Code: `claude mcp add forge -- npx fragua mcp`.
+Con Claude Code: `claude mcp add forge -- fragua mcp`.
+
+`fragua` debe estar instalado y en el `PATH`: el paquete no está publicado en npm (no verificado), así que se instala desde el clon con `npm install -g .`. Si tu cliente no lo encuentra, usa la forma con `node` y la ruta de `cli/index.js`. No se ha probado el arranque desde un cliente MCP real en Windows, donde el binario global es un `.cmd` (no verificado).
 
 No se añade al `.mcp.json` del propio plugin: lo activa quien lo quiera.
 
@@ -68,9 +70,33 @@ Las mismas reglas que el ciclo, con una sola implementación (`core/ciclo/protoc
 - **Peticiones sin `_meta` de versión y sin saludo**: `tools/list` y `tools/call` se atienden como siempre, con la forma de las revisiones con saludo y sin `resultType` (es lo que hacía el servidor antes y lo que esperan los clientes que nunca saludan). `server/discover` y `subscriptions/listen`, que solo existen en la revisión sin estado, responden `-32602` si falta `_meta`.
 - **Suscripciones** (`subscriptions/listen`): como mucho 64 abiertas a la vez por conexión y sin ids repetidos; en otro caso `-32602`. Cancelar una libera su sitio.
 
+## Transporte HTTP (desplegable)
+
+> Especificaciones: `.sdd/especificaciones/2026-12-02-mcp-http/` y `2026-12-02-mcp-desplegable/` (borradores); ADR-50 (propuesta). Código: `core/mcp/transporte-http.js`, `core/mcp/acceso-http.js`. Pruebas: `tests/mcp-http*.test.js`. **Guía para ponerlo en un servidor: [DESPLIEGUE.md](DESPLIEGUE.md).**
+
+`fragua mcp --transporte http [--port N]` sirve el perfil `verificacion` por **Streamable HTTP**: una petición `POST /mcp` por mensaje JSON-RPC y respuesta en JSON, **sin sesiones**, así que cabe detrás de un balanceador corriente. Es el mismo `ServidorMcp` que habla por stdio, con un par de flujos en memoria por petición: no hay una segunda implementación de las herramientas. Atiende las dos épocas del protocolo:
+
+- **Con saludo** (2024-11-05 a 2025-11-25, lo que usan hoy los clientes corrientes): `initialize` (no se emite `Mcp-Session-Id`, que la especificación deja a elección del servidor), notificaciones y respuestas del cliente (`202`), `tools/list`, `tools/call` y `ping`. `MCP-Protocol-Version` es opcional; si viene después del saludo y no es una admitida, `400`. `GET` y `DELETE` responden `405` (no hay flujo SSE ni sesión que cerrar). Los mensajes agrupados (lotes) no se admiten (`400`).
+- **Sin estado** (2026-07-28): exige la cabecera `Mcp-Method` igual al `method` del cuerpo, `Mcp-Name` igual a `params.name` en `tools/call`, y `params._meta["io.modelcontextprotocol/protocolVersion"]` (`400` si faltan o no coinciden). Una petición se trata como de esta revisión si lleva ese `_meta`, la cabecera `Mcp-Method`, `MCP-Protocol-Version: 2026-07-28` o es `server/discover` o `subscriptions/listen`.
+
+Qué hace y qué exige:
+
+- **Solo el perfil `verificacion`** por red: no escribe, no gasta y ya tiene cupos, tiempos e interruptor (`FRAGUA_MCP_*`, que rigen igual). `--perfil completo` o `--perfil guardian` con `--transporte http` no arrancan y dicen por qué; siguen disponibles por stdio.
+- **Escucha en `127.0.0.1`** (puerto `3003` por defecto; `--port 0` elige uno libre) y acepta como `Host` `127.0.0.1:<puerto>`, `localhost:<puerto>` o `[::1]:<puerto>`. Al arrancar imprime **una sola línea JSON** por la salida estándar, `{"url":"http://127.0.0.1:3003/mcp","token":"…"}`, igual que `fragua api`. El secreto es aleatorio (64 hexadecimales) o el de `FRAGUA_MCP_TOKEN` (mínimo 16 caracteres, sin espacios).
+- **Exponerlo es explícito**: otra interfaz solo con `--host <ip>` y además `--host-permitido <nombre[:puerto]>` (repetible) o `FRAGUA_MCP_HOSTS`. Con `--host` fuera de la máquina **o** con algún `Host` declarado (proxy en la misma máquina), `FRAGUA_MCP_TOKEN` es obligatorio, de **al menos 32 caracteres**, y la línea de arranque no lo incluye (`{"url":…,"expuesto":true,"interfaz":…,"hosts":[…]}`).
+- **Rechaza** un secreto ausente o distinto (`401` con `WWW-Authenticate: Bearer`, también en rutas inexistentes; comparación en tiempo constante), cualquier cabecera `Origin` que no figure en `--origen-permitido` o `FRAGUA_MCP_ORIGENES` (`403`), un `Host` no declarado (`403`, contra DNS rebinding), `Host` repetido (`400`), un `Content-Type` que no sea JSON (`415`), otros métodos (`405`), otras rutas (`404`), cuerpos de más de 1 MiB (`413`) y JSON ilegible (`400`, `-32700`).
+
+Ejemplo con `curl` (el secreto sale de la línea JSON del arranque):
+
+```bash
+curl -s http://127.0.0.1:3003/mcp   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json"   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+**Alcance, dicho sin adornos.** No hay TLS propio ni OAuth. Para exponerlo fuera de la máquina hace falta **un proxy TLS delante** que conserve el `Host` público (declarado con `--host-permitido`) y repartir el secreto por un canal privado: ver [DESPLIEGUE.md](DESPLIEGUE.md). El secreto es único y compartido, sin límite de intentos fallidos. Para abrirlo a **terceros** falta un servidor de recursos OAuth 2.1 (metadatos RFC 9728, validación de tokens emitidos por un servidor de autorización): no está implementado y queda como límite declarado, no como promesa. Comprobado sin modelo con Gemini CLI 0.71.1 (conecta) y Codex 0.172.0 (conecta, lista y llama a `verificar`); con los demás clientes y con el cliente oficial del SDK de MCP, sin probar por HTTP.
+
 ## Límites conocidos
 
-- **Sin autenticación ni transporte de red**: el servidor lo lanza tu cliente como proceso hijo y confía en él. No lo expongas por otro canal.
+- **Por stdio no hay autenticación**: el servidor lo lanza tu cliente como proceso hijo y confía en él. Por HTTP (solo el perfil `verificacion`) hay secreto, `Origin` y `Host`, pero no TLS ni OAuth: ver [Transporte HTTP](#transporte-http-desplegable) y [DESPLIEGUE.md](DESPLIEGUE.md) antes de exponerlo fuera de la máquina. Por HTTP y con saludo no hay sesión: la cancelación del cliente no detiene una verificación en curso, que acota `FRAGUA_MCP_TIMEOUT_S`.
 - **Un agente con estas herramientas puede escribir código dañino en `src/`.** Se ejecuta solo dentro del contenedor, pero queda en tu proyecto. Revisa el diff antes de hacer commit. Una configuración ejecutable que no esté en las listas de rutas se escribiría.
 - **Los respaldos se guardan, pero no hay herramienta para restaurarlos**: están en `.sdd/motor/mcp-<n>/respaldo/mcp/archivos/`.
 - **Cancelar una petición no detiene la herramienta**: sin estado, la respuesta de una petición cancelada ya no se envía, pero `ejecutar_pruebas` o `escribir_archivo` terminan y sus efectos se aplican (la especificación pide dejar de trabajar, «SHOULD»). Abierto (revisión H-09).
@@ -79,6 +105,6 @@ Las mismas reglas que el ciclo, con una sola implementación (`core/ciclo/protoc
 - **No hay mensajes agrupados** (retirados en la versión 2025-06-18 del protocolo); solo herramientas: ni recursos, ni prompts, ni muestreo.
 - **El resultado de las pruebas se decide por el código de salida**, con los mismos límites que el ciclo: un `process.exit(0)` en el código falsea un éxito.
 - **La revisión 2026-07-28 no se ha probado con el cliente oficial**, solo con un cliente mínimo escrito a partir de la especificación (`tests/mcp-sin-estado.test.js`). De esa revisión se implementa lo que necesita un servidor de herramientas: `server/discover`, `tools/list`, `tools/call`, la cancelación y una suscripción que no notifica nada (la lista de herramientas no cambia).
-- Las revisiones con saludo: probado con el cliente oficial del SDK de MCP y con Docker real en Windows. **No probado con Claude Code ni con otros clientes**, ni en Linux con Docker.
+- Las revisiones con saludo: por stdio, probado con el cliente oficial del SDK de MCP y con Docker real en Windows; por HTTP, con Gemini CLI 0.71.1 y Codex 0.172.0 sin modelo. **No probado con Claude Code ni con otros clientes**, ni en un servidor Linux con Docker.
 
 Esquemas públicos del resultado de `verificar`: [`docs/contrato/resultado-verificar.schema.json`](contrato/resultado-verificar.schema.json).

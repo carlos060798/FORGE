@@ -6,7 +6,7 @@ Esta carpeta publica la forma **estable** de lo que Fragua entrega a otras herra
 
 | Archivo | Describe | Versión del artefacto |
 |---|---|---|
-| `resultado-verificar.schema.json` | Salida de `fragua verificar --json` y el archivo de `--registrar` (este último con el bloque opcional `evidencia`, `$id` 1.1; y el bloque opcional `puertas`, `$id` 1.2: ver `docs/cadena-de-evidencia.md` y `docs/puertas-de-calidad.md`; copia congelada de la 1.2 en `tests/fixtures/contrato/v1.2/`; 1.3: `evidencia.spec.aprobacion` (`verificada`/`declarada`/`sin_dato`) sustituye a `aprobada` y `evidencia.aprobador` puede ser un objeto, copia en `tests/fixtures/contrato/v1.3/`) | campo `formato` (entero `1`) |
+| `resultado-verificar.schema.json` | Salida de `fragua verificar --json` y el archivo de `--registrar` (este último con el bloque opcional `evidencia`, `$id` 1.1; y el bloque opcional `puertas`, `$id` 1.2: ver `docs/cadena-de-evidencia.md` y `docs/puertas-de-calidad.md`; copia congelada de la 1.2 en `tests/fixtures/contrato/v1.2/`; 1.3: `evidencia.spec.aprobacion` (`verificada`/`declarada`/`sin_dato`) sustituye a `aprobada` y `evidencia.aprobador` puede ser un objeto, copia en `tests/fixtures/contrato/v1.3/`; 1.4: `evidencia.version` 2 con `evidencia.garantia` (G0-G3) y `evidencia.honestidad`, y `registro.garantia`, copia en `tests/fixtures/contrato/v1.4/`) | campo `formato` (entero `1`) |
 | `veredicto.schema.json` | Vocabulario del veredicto de verificación y su mapa a otros vocabularios | `$id` |
 | `estado-ciclo.schema.json` | Estado de una tarea del ciclo verificado (puntos de guardado) | campo `schemaVersion` (`"1.0"`) |
 | `estado-pipeline.schema.json` | `.sdd/estado.json` real del proyecto | `schemaVersion` opcional (`"1.0"`) |
@@ -53,7 +53,7 @@ Reglas:
 | `fragua verificar` | 0 | `pasa` |
 | | 1 | `falla`, `sin_pruebas` o uso incorrecto |
 | | 4 | `infraestructura`: no hay aislamiento; no se ejecutó nada en tu equipo |
-| `fragua run` | 0 / 1 / 3 / 4 / 5 / 6 | ok / fallo / revisión pendiente / sin aislamiento / sin runner para el lenguaje (solo `--motor clasico`) / falta la clave del proveedor (`core/engine-cli.js`, `SALIDA`) |
+| `fragua run` | 0 / 1 / 3 / 4 / 5 / 6 / 7 / 8 / 9 / 10 | ok / fallo / revisión pendiente / sin aislamiento / sin runner para el lenguaje (solo `--motor clasico`) / falta la clave del proveedor / configuración del modo no válida / riesgo no declarado / bajada de modo sin aprobar / piso de modelo del modo (`core/engine-cli.js`, `SALIDA`) |
 
 `codigoSalida` del resultado coincide con el código del proceso.
 

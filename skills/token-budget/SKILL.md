@@ -1,8 +1,10 @@
 ---
 name: token-budget
-description: Dado el estado actual del proyecto (fase, tareas pendientes, historial de consumo), estima el presupuesto de tokens por fase restante y recomienda si usar PTC paralelo o serial. Reutiliza criterios de orquestacion-ptc para la recomendación de paralelización.
-model: haiku
+description: "Estima el presupuesto de tokens por fase restante a partir del estado del proyecto (fase, tareas pendientes, historial de consumo) y recomienda si despachar en paralelo o en serie. Úsala antes de una fase larga o cuando preocupe el consumo."
+compatibility: "Toma de la skill orquestacion-ptc el criterio para decidir qué se ejecuta en paralelo."
 allowed-tools: Read
+metadata:
+  fragua-nivel: "economico"
 ---
 
 # Skill: Token Budget

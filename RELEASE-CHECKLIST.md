@@ -104,6 +104,64 @@ Las tres filas del 2026-10-24 (`f195354`, `1d728f5`, `be747d6`) se lanzaron una 
 8. **Etiqueta de git:** `git tag -a v5.0.0-beta.1 -m "FORGE 5.0.0-beta.1"` y `git push origin v5.0.0-beta.1`.
 9. **Anunciarla** con el enlace a `docs/PROBLEMAS-CONOCIDOS.md` y a la plantilla de fallos (`.github/ISSUE_TEMPLATE/fallo.md`).
 
+### Publicar con procedencia firmada (propuesta, sin ejecutar)
+
+> **Estado: propuesta del 2026-12-02 (spec `2026-12-02-higiene-proyecto-abierto`, R004).** El archivo del flujo **no existe** en el repositorio (`.github/workflows/publicar.yml` no está creado) y nada de esto se ha ejecutado. Lo que sigue es lo que habría que crear y comprobar antes de publicar, y la decisión de crearlo es del dueño.
+
+Qué aporta. Publicar desde GitHub Actions con `--provenance` hace que npm guarde, junto al paquete, una atestación firmada (Sigstore) de **qué repositorio, qué commit y qué flujo lo construyó**, y la muestra en la página del paquete. Quien lo instale puede comprobarlo con `npm audit signatures`. Publicar a mano desde el equipo del dueño (el paso 5 de arriba) **no** da procedencia: es la alternativa si el flujo no se crea.
+
+Qué hace falta:
+
+- Que la publicación corra en un ejecutor alojado por GitHub y no en un equipo propio, con `permissions: id-token: write` (es lo que permite pedir la identidad federada, OIDC) y `contents: read`.
+- Que el campo `repository.url` de `package.json` coincida con el repositorio desde el que se publica (hoy apunta a `https://github.com/carlos060798/FORGE.git`).
+- Un secreto `NPM_TOKEN` (token de publicación de npm) en el repositorio. Existe también la publicación de confianza de npm, sin token; **no se verificó en esta redacción** y no se propone hasta comprobarla.
+- Un **entorno** de GitHub (`npm-publish`) con revisores obligatorios, para que el flujo no publique sin que el dueño lo apruebe cada vez, y que solo se pueda lanzar a mano (`workflow_dispatch`), nunca por un push.
+
+Esbozo del flujo (no comprobado; las acciones se fijan por su suma de verificación como en `ci.yml`):
+
+```yaml
+name: Publicar
+on:
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: "Etiqueta de npm (beta para la beta; latest solo para la estable)"
+        default: beta
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm ci --ignore-scripts
+      - run: npm publish --provenance --access public --tag ${{ inputs.etiqueta }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+```
+
+`prepublishOnly` ejecuta las skills y los agentes generados y la suite completa (`npm test`); con ellos el flujo tarda unos 30 minutos y no cabe quitarlos: son la comprobación de que lo que se publica es lo que se probó. Después: `npm view fragua dist-tags` (que `latest` no se haya movido, como en el paso 6) y `npm audit signatures` en una carpeta vacía tras instalar el paquete.
+
+**Firma de la etiqueta.** El paso 8 crea la etiqueta con `-a` (anotada, sin firma). Para que quien clone pueda comprobar que la puso el dueño, se firma: `git tag -s v5.0.0-beta.1 -m "Fragua 5.0.0-beta.1"` y se comprueba con `git tag -v v5.0.0-beta.1`. Necesita una clave de firma del dueño (GPG o SSH) registrada en GitHub, que hoy no consta que exista. Con la procedencia de npm y la etiqueta firmada el proyecto se acercaría a lo que la insignia OpenSSF Best Practices espera de los lanzamientos (no se contrastó criterio por criterio en esta redacción); ninguna de las dos cosas está hecha.
+
+### Preparar y comprobar un paquete sin publicarlo
+
+Lo que se puede hacer hoy, sin publicar ni crear flujos (spec `2026-12-04-higiene-ejecutable`; ADR-60, en propuesta). Deja en una carpeta fuera del repositorio el paquete, `SUMAS.sha256` y `manifiesto.json` (versión, confirmación de origen y si había cambios sin confirmar):
+
+```bash
+node scripts/version-verificable.mjs preparar --salida ../version
+ssh-keygen -Y sign -f <tu-clave> -n file ../version/SUMAS.sha256        # la firma es tuya
+node scripts/version-verificable.mjs comprobar ../version --firmantes <firmantes-autorizados> --identidad <tu-correo> --exigir-firma
+```
+
+El archivo de firmantes autorizados tiene una línea por persona: correo y clave pública. El guion no crea ni guarda claves, y hoy no consta que el proyecto tenga una clave de publicación. Esta firma prueba quién firmó las sumas, no dónde se construyó el paquete: eso lo daría la procedencia de npm de la sección anterior.
+
 ### Después de la beta
 
 - **Otra beta:** `5.0.0-beta.2` con los mismos pasos. La etiqueta `beta` pasa a la nueva.

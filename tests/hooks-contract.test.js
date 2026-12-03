@@ -12,6 +12,7 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { traducirEventoV2 } from "../core/instalacion/hooks-anfitrion.js";
 
 // ── Fixtures — schema conocido de Claude Code hooks ─────────────────────────
 // Actualizar estos fixtures si Anthropic cambia el formato del payload.
@@ -203,5 +204,75 @@ describe("Lógica de extracción de hooks", () => {
     assert.ok(erroresPost.length > 0, "PostToolUse vacío debe reportar errores");
     assert.ok(erroresPre[0].includes("tool_name"),  "primer error debe mencionar tool_name");
     assert.ok(erroresPost[0].includes("tool_name"), "primer error debe mencionar tool_name");
+  });
+});
+
+// ── Un evento por anfitrión, tal como lo documenta su página oficial (leída el 2026-12-01) ─────────────────────────────
+// Los nombres de herramienta y de campos son los de la comprobación documental de la spec 2026-12-01-independencia-del-anfitrion;
+// NO son capturas de una herramienta real (ninguna se probó). Si una herramienta cambia sus nombres, falla aquí y no en el usuario.
+// Cursor: docs.grok.com/build/agents-window/hooks · Codex: .codex/hooks.json (PreToolUse, matcher sobre tool_name) ·
+// Gemini: settings.json → hooks.BeforeTool · Copilot: .github/hooks/*.json (preToolUse) · Windsurf/Devin: lifecycle-hooks.md (2026-11-11) ·
+// opencode: opencode.ai/docs/tools (2026-11-11) · Kiro: kiro.dev/docs/hooks/types (2026-11-11; sin adaptador).
+
+describe("contrato v2: un evento real por anfitrión se traduce a una palabra del vocabulario (documentación del 2026-12-01)", () => {
+  /** @type {[string, string, any, string, string|undefined][]} anfitrión, descripción, evento, palabra, modo */
+  const EJEMPLOS = [
+    ["cursor", "Shell (preToolUse)", { hook_event_name: "preToolUse", tool_name: "Shell", tool_input: { command: "npm test" } }, "terminal", undefined],
+    ["cursor", "Read (preToolUse)", { hook_event_name: "preToolUse", tool_name: "Read", tool_input: { file_path: "src/a.js" } }, "leer", undefined],
+    ["cursor", "Write (preToolUse)", { hook_event_name: "preToolUse", tool_name: "Write", tool_input: { file_path: "src/a.js", content: "x" } }, "escribir", undefined],
+    ["cursor", "Grep (preToolUse)", { hook_event_name: "preToolUse", tool_name: "Grep", tool_input: { pattern: "x", path: "src" } }, "buscar", "contenido"],
+    ["cursor", "Task (preToolUse)", { hook_event_name: "preToolUse", tool_name: "Task", tool_input: { prompt: "revisa" } }, "delegar", undefined],
+    ["codex", "Bash (PreToolUse)", { hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "ls" } }, "terminal", undefined],
+    ["codex", "spawn_agent (PreToolUse)", { hook_event_name: "PreToolUse", tool_name: "spawn_agent", tool_input: { message: "revisa" } }, "delegar", undefined],
+    ["gemini", "read_file (BeforeTool)", { hook_event_name: "BeforeTool", tool_name: "read_file", tool_input: { file_path: "src/a.js" } }, "leer", undefined],
+    ["gemini", "run_shell_command (BeforeTool)", { hook_event_name: "BeforeTool", tool_name: "run_shell_command", tool_input: { command: "ls" } }, "terminal", undefined],
+    ["gemini", "write_file (BeforeTool; nombre de la referencia de herramientas, no de la de hooks)", { hook_event_name: "BeforeTool", tool_name: "write_file", tool_input: { file_path: "a", content: "b" } }, "escribir", undefined],
+    ["gemini", "replace (BeforeTool; ídem)", { hook_event_name: "BeforeTool", tool_name: "replace", tool_input: { file_path: "a", old_string: "b", new_string: "c" } }, "editar", undefined],
+    ["copilot", "bash (preToolUse, camelCase)", { toolName: "bash", toolArgs: JSON.stringify({ command: "ls" }) }, "terminal", undefined],
+    ["copilot", "view (preToolUse)", { toolName: "view", toolArgs: JSON.stringify({ path: "src/a.js" }) }, "leer", undefined],
+    ["windsurf", "exec (PreToolUse)", { hook_event_name: "PreToolUse", tool_name: "exec", tool_input: { command: "ls", shell_id: "1" } }, "terminal", undefined],
+    ["windsurf", "edit (PreToolUse)", { hook_event_name: "PreToolUse", tool_name: "edit", tool_input: { file_path: "a", old_string: "b", new_string: "c" } }, "editar", undefined],
+    ["opencode", "shell (tool.execute.before)", { tool_name: "shell", tool_input: { command: "ls" } }, "terminal", undefined],
+    ["opencode", "edit (tool.execute.before)", { tool_name: "edit", tool_input: { path: "a", oldString: "b", newString: "c" } }, "editar", undefined],
+  ];
+  for (const [anfitrion, descripcion, evento, palabra, modo] of EJEMPLOS) {
+    test(`${anfitrion}: ${descripcion} → ${palabra}${modo ? "/" + modo : ""}`, () => {
+      const [e, ...resto] = traducirEventoV2(anfitrion, evento);
+      assert.equal(resto.length, 0);
+      assert.equal(e.formato, 2);
+      assert.equal(e.herramienta, palabra);
+      assert.equal(e.modo, modo);
+      assert.equal(typeof e.entrada, "object");
+    });
+  }
+
+  test("cursor: beforeShellExecution, beforeReadFile y afterFileEdit (hooks propios de Cursor) también", () => {
+    assert.equal(traducirEventoV2("cursor", { hook_event_name: "beforeShellExecution", command: "ls", cwd: "." })[0].herramienta, "terminal");
+    assert.equal(traducirEventoV2("cursor", { hook_event_name: "beforeReadFile", file_path: "a" })[0].herramienta, "leer");
+    assert.equal(traducirEventoV2("cursor", { hook_event_name: "afterFileEdit", file_path: "a", edits: [{ old_string: "x", new_string: "y" }] })[0].herramienta, "editar");
+  });
+
+  test("codex: apply_patch da un evento escribir por archivo del parche", () => {
+    const parche = "*** Begin Patch\n*** Add File: a.js\n+1\n*** Update File: src/b.js\n@@\n-1\n+2\n*** End Patch";
+    const ev = traducirEventoV2("codex", { hook_event_name: "PreToolUse", tool_name: "apply_patch", tool_input: { command: parche } });
+    assert.deepEqual(ev.map((e) => e.herramienta), ["escribir", "escribir"]);
+    assert.deepEqual(ev.map((e) => e.entrada.file_path), ["a.js", "src/b.js"]);
+  });
+
+  test("Delete de Cursor se clasifica por su entrada (solo ruta: leer, que NO protege rutas de escritura); los MCP sin ruta pasan con su nombre: límites declarados", () => {
+    const [borrar] = traducirEventoV2("cursor", { hook_event_name: "preToolUse", tool_name: "Delete", tool_input: { target_file: "src/a.js" } });
+    assert.equal(borrar.herramienta, "leer");
+    assert.equal(borrar.entrada.file_path, "src/a.js");
+    for (const [anfitrion, evento] of /** @type {[string, any][]} */ ([
+      ["cursor", { hook_event_name: "preToolUse", tool_name: "MCP:buscar", tool_input: { q: "x" } }],
+      ["codex", { hook_event_name: "PreToolUse", tool_name: "mcp__servidor__consulta", tool_input: { q: "x" } }],
+    ])) {
+      const [e] = traducirEventoV2(anfitrion, evento);
+      assert.equal(e.herramienta, evento.tool_name, "sin palabra del vocabulario: el nombre original");
+    }
+  });
+
+  test("kiro: las categorías documentadas (read, write, shell) no tienen adaptador: se rechazan en vez de pasar sin reglas", () => {
+    assert.throws(() => traducirEventoV2("kiro", { hook_event_name: "PreToolUse", tool_name: "shell", tool_input: { command: "ls" } }), /desconocido/i);
   });
 });

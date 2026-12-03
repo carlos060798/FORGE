@@ -7,7 +7,7 @@
  * RESULTADO que produce el motor (`imagen`, `veredicto`, `codigoPruebas`, `puertas`) y de los modelos registrados;
  * las claves `garantia`, `rojoVerde` u otras que traiga el resultado no se aceptan como hechos (RF-003).
  *
- * `forge verificar` no comprueba rojo→verde en la misma ejecución, así que hoy su techo es G1 (sin redondeo).
+ * Sin `--rojo-desde`, `forge verificar` no comprueba rojo→verde y su techo es G1 (sin redondeo); con él y el rojo comprobado, G2.
  * No llama a ningún modelo: el tope de gasto se da por cumplido (no hay gasto posible).
  */
 
@@ -21,7 +21,7 @@ const t = (v, max = 200) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u
 /**
  * @param {string} cwd
  * @param {Record<string, any>} resultado  el de crearResultado (core/verificar/resultado.js)
- * @param {{ env?: Record<string, string|undefined>, modelos?: Record<string, any>[], firmado?: boolean }} [o]
+ * @param {{ env?: Record<string, string|undefined>, modelos?: Record<string, any>[], firmado?: boolean, rojoVerde?: boolean }} [o]
  * @returns {{ garantia: string, honestidad: Record<string, any>, omitidos: Record<string, string> }}
  */
 export function bloqueDeGarantia(cwd, resultado, o = {}) {
@@ -59,7 +59,7 @@ export function bloqueDeGarantia(cwd, resultado, o = {}) {
     ejecutor: 'motor',
     pruebasEjecutadas: (resultado?.veredicto === 'pasa' || resultado?.veredicto === 'falla') && typeof resultado?.codigoPruebas === 'number',
     aislado: typeof resultado?.imagen === 'string' && resultado.imagen !== '',
-    rojoVerde: false,           // forge verificar no lo comprueba en la misma ejecución
+    rojoVerde: o.rojoVerde === true,   // solo con --rojo-desde y rojo comprobado; lo pasa el verificador, no el resultado (C-04)
     topeDuro: true,             // forge verificar no llama a ningún modelo
     noEvaluables, proveedor: stub ? 'stub' : null, bypasses,
   });
@@ -73,7 +73,7 @@ export function bloqueDeGarantia(cwd, resultado, o = {}) {
       proveedor: stub ? 'stub' : proveedores.length > 0 ? proveedores.join(',') : 'ninguno',
       no_evaluables: noEvaluables,
       bypasses,
-      rojo_verde: 'no_comprobado',
+      rojo_verde: o.rojoVerde === true ? 'comprobado' : 'no_comprobado',
       firma: 'local',
       marcas,
     },

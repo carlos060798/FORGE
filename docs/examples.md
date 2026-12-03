@@ -16,11 +16,11 @@ Para un recorrido largo con salidas de ejemplo de cada agente, ver [EJEMPLO-API-
 Qué ejecuta: instalación en el proyecto actual y diagnóstico.
 
 ```bash
-npx fragua init --preset lean
-npx fragua doctor
+fragua init --preset lean
+fragua doctor
 ```
 
-- `init` copia el núcleo, comandos, agentes y hooks al proyecto y crea `.sdd/` (ver [referencia-cli.md](referencia-cli.md#init)). `--guided` ejecuta además un asistente interactivo que pregunta cuestiones de configuración (`wizardGuiado` en `cli/comandos/instalar.js`); `--ui` instala también el dashboard.
+- `init` copia el núcleo, comandos, agentes y hooks al proyecto y crea `.sdd/` (ver [referencia-cli.md](referencia-cli.md#init)). `--guided` pregunta antes de escribir nada: seis preguntas sobre qué está en juego (y una opcional sobre si programas), recomienda un modo de riesgo y pide confirmación; después, perfil de conducción, nivel de modelo y modo de sesión (`cli/comandos/asistente.js`); `--ui` instala también el dashboard.
 - `doctor` comprueba Node (>= 20), Docker, hooks, configuración y la clave del proveedor. Si Docker falla, indica si no está instalado, no está arrancado o falta permiso (`core/sandbox/diagnostico.js`).
 
 Resultado esperado: un informe de líneas informativas y avisos. `doctor` sale con 0 aunque detecte problemas. No ejecutado en esta revisión.
@@ -33,7 +33,7 @@ Qué ejecuta: el comando `/forge` en el chat de Claude Code (`commands/forge.md`
 /forge una API REST para gestionar tareas de equipos, con autenticación
 ```
 
-La spec generada queda en `.sdd/especificaciones/`. **Para pasar de spec a plan hace falta una aprobación humana** que no puede dar el modelo: en una terminal real, `npx fragua aprobar spec` muestra lo que se aprueba y pide teclear un código de un solo uso (`cli/comandos/aprobar.js`, `core/aprobaciones-identidad.js`). Queda registrada en `.sdd/aprobaciones.jsonl` con el hash del archivo; si la spec cambia después, hay que aprobarla de nuevo.
+La spec generada queda en `.sdd/especificaciones/`. **Para pasar de spec a plan hace falta una aprobación humana** que no puede dar el modelo: en una terminal real, `fragua aprobar spec` muestra lo que se aprueba y pide teclear un código de un solo uso (`cli/comandos/aprobar.js`, `core/aprobaciones-identidad.js`). Queda registrada en `.sdd/aprobaciones.jsonl` con el hash del archivo; si la spec cambia después, hay que aprobarla de nuevo.
 
 Límite: la calidad de la spec y del plan depende del modelo. No ejecutado en esta revisión.
 
@@ -42,7 +42,7 @@ Límite: la calidad de la spec y del plan depende del modelo. No ejecutado en es
 Qué ejecuta: el motor `ciclo`, por defecto desde 5.0.0 (referencia: [`run`](referencia-cli.md#run)).
 
 ```bash
-npx fragua run --tasks tareas.json
+fragua run --tasks tareas.json
 ```
 
 Cada tarea de código se corrige hasta que sus pruebas pasan, en un contenedor Docker sin red. Salidas posibles:
@@ -54,10 +54,10 @@ Cada tarea de código se corrige hasta que sus pruebas pasan, en un contenedor D
 | 3 | una tarea espera tu decisión |
 | 4 | Docker no disponible |
 
-Puede gastar dinero: el tope por sesión es `presupuesto.tope_usd` (2,00 USD por defecto). Si el ciclo se pausa, no gasta nada hasta que decidas:
+Puede gastar dinero: el tope por sesión es de 2,00 USD por defecto. `presupuesto.tope_usd` en `.sdd/sdd.config.yaml` solo puede bajarlo; para subirlo, define `FRAGUA_BUDGET_USD` en tu entorno o amplía al reanudar con `--presupuesto-extra`. Si el ciclo se pausa, no gasta nada hasta que decidas:
 
 ```bash
-npx fragua resume --decision continuar --presupuesto-extra 1
+fragua resume --decision continuar --presupuesto-extra 1
 ```
 
 `--decision` admite `continuar`, `aceptar` (dar la tarea por buena) y `abortar` (restaurar los archivos). Causas de pausa y qué hacer: [TROUBLESHOOTING.md](TROUBLESHOOTING.md#el-ciclo-se-pausa-código-de-salida-3). No ejecutado en esta revisión (requiere Docker y modelo; ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) sobre qué se ha probado con Docker real).
@@ -71,7 +71,7 @@ Qué ejecuta (en el chat de Claude Code):
 /sdd.modo normal
 ```
 
-`/sdd.modo` lee y escribe `sesion.modo` en `.sdd/sdd.config.yaml`. Según `commands/sdd.modo.md`: `normal` es el flujo completo, `rapido` omite el crítico y `prototipo` omite crítico, seguridad y ADR. Sin argumento muestra el modo actual. Alternativa desde la CLI: `npx fragua config set sesion.modo rapido`. No ejecutado en esta revisión.
+`/sdd.modo` lee y escribe `sesion.modo` en `.sdd/sdd.config.yaml`. Según `commands/sdd.modo.md`: `normal` es el flujo completo, `rapido` omite el crítico y `prototipo` omite crítico, seguridad y ADR. Sin argumento muestra el modo actual. Alternativa desde la CLI: `fragua config set sesion.modo rapido`. No ejecutado en esta revisión.
 
 ## 5. Consultar el estado y reanudar
 
@@ -82,8 +82,8 @@ Qué ejecuta (en el chat de Claude Code):
 Muestra la fase, la spec activa y el progreso (`commands/sdd.estado.md`). Desde la CLI, sin modelo:
 
 ```bash
-npx fragua status     # paso del pipeline y transiciones disponibles
-npx fragua resume     # si hay tareas esperando decisión, las lista sin gastar
+fragua status     # paso del pipeline y transiciones disponibles
+fragua resume     # si hay tareas esperando decisión, las lista sin gastar
 ```
 
 El formato exacto de la salida de `/sdd.estado` lo decide el modelo; no se reproduce aquí. No ejecutado en esta revisión.
@@ -100,7 +100,7 @@ El formato exacto de la salida de `/sdd.estado` lo decide el modelo; no se repro
 ## 7. Proyecto existente
 
 ```bash
-npx fragua init
+fragua init
 ```
 ```
 /sdd.mapear
@@ -112,7 +112,7 @@ npx fragua init
 
 ## 8. Historial de memoria de un agente
 
-Los agentes dejan memoria en `.sdd/memoria/agente-<nombre>.md` cuando el hook usa el formato markdown (`claude-hooks/agent-memory.js`; con Node >= 22.5 puede usar SQLite en su lugar):
+Los agentes dejan memoria en `.sdd/memoria/agente-<nombre>.md` cuando el hook usa el formato markdown (`guardian/agent-memory.js`; con Node >= 22.5 puede usar SQLite en su lugar):
 
 ```bash
 cat .sdd/memoria/agente-asesor-datos.md
@@ -123,7 +123,7 @@ El contenido depende de lo que haya hecho el agente. No ejecutado en esta revisi
 ## 9. Exportar a otro formato
 
 ```bash
-npx fragua export --format=speckit --out=export
+fragua export --format=speckit --out=export
 ```
 
 Escribe `spec.md`, `plan.md`, `tasks.md`, `README.md` y, si hay ADR, `decisions.md` (ver [`export`](referencia-cli.md#export)). No ejecutado en esta revisión.

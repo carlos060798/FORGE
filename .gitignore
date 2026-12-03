@@ -34,3 +34,6 @@ FORGE/
 
 # Registros locales de sesiones: no se versionan
 logs/
+
+# Informes de las mediciones de evals (las líneas base sí se versionan)
+evals/resultados/

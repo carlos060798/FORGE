@@ -21,9 +21,9 @@ No todas las claves del archivo de ejemplo tienen un lector en código. Las tabl
 | Etiqueta | Significado |
 |---|---|
 | **código** | La lee y la valida código del repositorio (se indica el módulo) |
-| **hook** | La lee un hook de `claude-hooks/` |
+| **hook** | La lee un hook de `guardian/` |
 | **prompt** | La lee el texto de un comando (`commands/*.md`), es decir, la aplica el modelo que sigue ese comando, no código determinista |
-| **declarativa** | Ningún archivo del repositorio la lee (búsqueda en `cli/`, `core/`, `claude-hooks/`, `commands/`, `agents/`, `skills/`, `utils/`, `ui/`). Existe como convención del archivo de ejemplo; cambiarla no tiene efecto comprobable |
+| **declarativa** | Ningún archivo del repositorio la lee (búsqueda en `cli/`, `core/`, `guardian/`, `commands/`, `agents/`, `skills/`, `utils/`, `ui/`). Existe como convención del archivo de ejemplo; cambiarla no tiene efecto comprobable |
 
 ## Quién manda sobre quién
 
@@ -53,20 +53,20 @@ Esta sección explica lo que `fragua init` hace sin opciones (ADR-24, `.sdd/arqu
 
 | Perfil | Comandos | Cómo se pide |
 |---|---|---|
-| `esencial` (por defecto) | 6: `forge`, `sdd.especificar`, `sdd.planificar`, `sdd.tareas`, `sdd.implementar`, `sdd.estado` | sin opciones, o `--perfil esencial` |
-| `completo` | todos los de `commands/` (39) | `--perfil completo` |
+| `esencial` (por defecto) | 6: `forge`, `sdd.especificar`, `sdd.planificar`, `sdd.tareas`, `sdd.implementar`, `sdd.estado`; los agentes activos (6) y las 9 skills que esos comandos usan; configuración corta | sin opciones, o `--perfil esencial` |
+| `completo` | todos los de `commands/` (38), los 14 agentes, las 30 skills y la configuración completa | `--perfil completo` |
 
 El perfil se guarda en `.sdd/sdd.config.yaml`, sección `instalacion`:
 
 | Clave | Valores | Quién la lee |
 |---|---|---|
-| `instalacion.integracion` | `claude` (por defecto), `generica`, `agents`, `copilot`, `cursor`, `gemini`, `windsurf`, `opencode`, `kiro` | código (`cli/comandos/instalar.js`); la escribe `init` cuando se pidió integración o perfil |
+| `instalacion.integracion` | una o varias de `claude`, `codex`, `gemini`, `antigravity`, `copilot`, `cursor`, `windsurf`, `opencode`, `kiro`, `zed`, `goose`, `agents`, `generica` | código (`cli/comandos/instalar.js`); la escribe `init` cuando se pidió integración o perfil, o la detectó por las carpetas |
 | `instalacion.perfil` | `esencial`, `completo` | código (`cli/comandos/instalar.js`) |
 | `instalacion.carpeta_skills` | ruta | código; solo con la integración `generica` (la guardada en el proyecto solo vale dentro del proyecto) |
 
-Orden de precedencia: opción de la línea de comandos > configuración guardada > por defecto. `fragua update` no borra comandos ya instalados; si la instalación ya tiene comandos fuera del perfil esencial y nadie fija un perfil, actualiza todos. Los comandos de la CLI (`aprobar`, `verificar`, `doctor`) no dependen del perfil.
+Orden de precedencia: opción de la línea de comandos > configuración guardada > por defecto. `fragua update` no borra nada ya instalado y refresca también los agentes y skills que ya estaban fuera del perfil; un agente que actives (`activo: true`) se instala al ejecutarlo (`doctor` avisa si falta); si la instalación ya tiene comandos fuera del perfil esencial y nadie fija un perfil, actualiza todos. Los comandos de la CLI (`aprobar`, `verificar`, `doctor`) no dependen del perfil.
 
-**Preset de agentes `lean` por defecto.** El bloque `agentes:` de `configuracion-ejemplo/sdd.config.yaml` es el de `presets/lean.yaml`: seis agentes activos, todos con `modelo: sonnet`: `arquitecto`, `disenador-api`, `asesor-datos`, `desarrollador-backend`, `desarrollador-frontend` y `tester`. Los otros ocho aparecen con `activo: false`. Para otro conjunto: `fragua init --preset startup|enterprise`, o cambia `activo` a mano. Consecuencia declarada en el ADR: con lean no hay revisor ni crítico activos; la revisión la hace la persona.
+**Preset de agentes `lean` por defecto.** El bloque `agentes:` de `configuracion-ejemplo/sdd.config.yaml` (completa) y de `sdd.config.esencial.yaml` (la que escribe el perfil esencial: los mismos valores, sin las secciones `control_versiones`, `figma`, `mapeos` y `compresion`) es el de `presets/lean.yaml`: seis agentes activos, todos con `modelo: medio` (nivel neutral; los archivos de `presets/` conservan los alias `opus`, `sonnet`, `haiku`): `arquitecto`, `disenador-api`, `asesor-datos`, `desarrollador-backend`, `desarrollador-frontend` y `tester`. Los otros ocho aparecen con `activo: false`. Para otro conjunto: `fragua init --preset startup|enterprise`, o cambia `activo` a mano. Consecuencia declarada en el ADR: con lean no hay revisor ni crítico activos; la revisión la hace la persona.
 
 Limitación importante: ver la sección `agentes` más abajo. Los valores `activo` y `modelo` de ese bloque no tienen lector en el código del repositorio, de modo que el preset describe una intención de configuración; no está verificado en esta revisión que el pipeline la aplique.
 
@@ -89,8 +89,8 @@ Proveedor de modelos para el motor (`core/llm-providers/index.js`). Un solo nive
 
 | Clave | Valores | Defecto | Lectura |
 |---|---|---|---|
-| `llm.provider` | `anthropic`, `openai`, `ollama`, `gemini`, `stub`; alias: `claude`, `gpt`, `codex`, `azure`, `github-models`, `cursor` (OpenAI), `local`, `deepseek`, `llama` (Ollama), `google` (Gemini; **sin probar con la API real**, clave en `GEMINI_API_KEY` o `GOOGLE_API_KEY`, servidor en `GEMINI_BASE_URL`), `test` (stub), o una URL `http(s)` de Ollama. **Un nombre que no se reconoce es un error**: la orden se detiene y lista los válidos, no cae en Anthropic (desde el 2026-11-24; antes avisaba y seguía con Anthropic, que recibía el código y los prompts) | `anthropic` (solo si no hay ninguna señal de proveedor; la detección por claves sigue el orden Anthropic, OpenAI, Ollama y, al final, Gemini) | código (`crearProvider`); `FRAGUA_LLM_PROVIDER` manda |
-| `llm.model` | texto | `sonnet` | se lee con la sección, pero ningún proveedor la consulta (búsqueda en `core/llm-providers/`): el modelo de cada agente sale de su cabecera `model:` en `agents/*.md` y de la sección `modelos`. Trátala como declarativa |
+| `llm.provider` | `anthropic`, `openai`, `ollama`, `gemini`, `stub`; alias: `claude`, `gpt`, `codex`, `azure`, `github-models`, `cursor` (OpenAI), `local`, `deepseek`, `llama` (Ollama), `google` (Gemini; **sin probar con la API real**, clave en `GEMINI_API_KEY` o `GOOGLE_API_KEY`, servidor en `GEMINI_BASE_URL`), `test` (stub), o una URL `http(s)` de Ollama. **Un nombre que no se reconoce es un error**: la orden se detiene y lista los válidos, no cae en Anthropic (desde el 2026-11-24; antes avisaba y seguía con Anthropic, que recibía el código y los prompts) | **ninguno** (desde el 2026-12-02): sin `FRAGUA_LLM_PROVIDER`, sin `llm.provider` y sin credencial de ningún proveedor, el motor se detiene con el código 12 y dice las tres formas de elegirlo; no cae en Anthropic. La detección por credenciales sigue el orden Anthropic, OpenAI, Ollama y, al final, Gemini | código (`crearProvider`); `FRAGUA_LLM_PROVIDER` manda |
+| `llm.model` | texto | `medio` | se lee con la sección, pero ningún proveedor la consulta (búsqueda en `core/llm-providers/`): el nivel de cada agente sale de la cabecera `nivel:` de `agents/*.md` y la sección `modelos` dice qué modelo es cada nivel. Trátala como declarativa |
 | `llm.cache` | `true` \| `false` | `true` | código (`cacheActiva` en `anthropic-provider.js`); solo Anthropic. Otro valor lanza un error |
 | `llm.base_url` | URL | no está en el ejemplo | código; sujeta a las reglas de «Quién manda» |
 | `llm.timeout_s` | número de 1 a 3600 | 120 s en el código | código (`leerTimeoutLlmMs`); no está en el ejemplo |
@@ -103,9 +103,9 @@ Un bloque por agente (14 en el ejemplo: `arquitecto`, `architecture-designer`, `
 | Clave | Valores | Lectura |
 |---|---|---|
 | `agentes.<nombre>.activo` | `true` \| `false` | declarativa. `fragua config validate` y `fragua doctor` solo comprueban que exista la clave `agentes:` (`cli/comandos/config.js`, `cli/comandos/doctor.js`) |
-| `agentes.<nombre>.modelo` | `opus` \| `sonnet` \| `haiku` | `fragua config validate` comprueba que cualquier `modelo:` del archivo sea uno de esos tres; ningún código lo aplica a la ejecución. El modelo real de cada agente sale de la cabecera `model:` de `agents/<nombre>.md` (`core/agent-registry.js`). Ejemplo de la diferencia: `agents/arquitecto.md` declara `model: opus` y el ejemplo de configuración `sonnet` |
+| `agentes.<nombre>.modelo` | `alto` \| `medio` \| `economico` (alias `opus` \| `sonnet` \| `haiku`) | ningún código lo aplica a la ejecución: el nivel real de cada agente sale de la cabecera `nivel:` de `agents/<nombre>.md` (`core/agent-registry.js`). Ejemplo de la diferencia: `agents/arquitecto.md` declara `nivel: alto` y el ejemplo de configuración `medio`. `fragua doctor` acepta los dos juegos de nombres; `fragua config validate` **todavía solo admite los alias** y avisa «modelo desconocido» sobre la configuración que instala `init` (defecto abierto, comprobado el 2026-12-02) |
 | `agentes.<nombre>.descripcion` | texto | declarativa |
-| `agentes.<nombre>.timeout_ms` | entero (ms) | el ejemplo lo muestra comentado. `core/agent-registry.js` usa `definition.timeout_ms`, pero la definición se construye solo con las cabeceras de `agents/*.md` (`name`, `description`, `model`, `tools`, `goal`, `backstory`), así que **esta clave del archivo de configuración no se lee** |
+| `agentes.<nombre>.timeout_ms` | entero (ms) | el ejemplo lo muestra comentado. `core/agent-registry.js` usa `definition.timeout_ms`, pero la definición se construye solo con las cabeceras de `agents/*.md` (`name`, `description`, `nivel`, `herramientas`, `goal`, `backstory`), así que **esta clave del archivo de configuración no se lee** |
 
 Para cambiar el tiempo de las llamadas al modelo, la clave con lector es `llm.timeout_s`.
 
@@ -137,7 +137,7 @@ La aprobación de la spec no depende de esta sección: `fragua aprobar spec` y l
 
 | Clave | Defecto | Lectura |
 |---|---|---|
-| `cobertura_tests_minima` | `80` | El hook (`claude-hooks/post-write-conventions.js`) la lee, pero **ningún código la aplica**: hoy no impide ni avisa de nada. Para exigir un umbral, usa una puerta (`puertas.cobertura`) |
+| `cobertura_tests_minima` | `80` | El hook (`guardian/post-write-conventions.js`) la lee, pero **ningún código la aplica**: hoy no impide ni avisa de nada. Para exigir un umbral, usa una puerta (`puertas.cobertura`) |
 | `longitud_funcion_maxima` | `50` | Hook (mismo archivo): **solo avisa** al escribir una función más larga; no bloquea |
 | `permitir_warnings_lint`, `permitir_codigo_comentado`, `longitud_archivo_maxima` | `false`, `false`, `400` | declarativas |
 
@@ -164,7 +164,7 @@ El encabezado del ejemplo lo dice así: «Esta sección es DECLARATIVA».
 
 | Clave | Valores | Defecto | Lectura |
 |---|---|---|---|
-| `umbral_bytes` | entero | 50000 en el ejemplo; el código usa 40000 si falta (`forge.config.json`) | hook (`claude-hooks/shared/config.js`); `fragua config validate` exige > 0 |
+| `umbral_bytes` | entero | 50000 en el ejemplo; el código usa 40000 si falta (`forge.config.json`) | hook (`guardian/shared/config.js`); `fragua config validate` exige > 0 |
 | `backend` | `sqlite` \| `markdown` | `sqlite` en el ejemplo; sin la clave, `sqlite` si Node ≥ 22.5 y `markdown` si no | hook |
 | `recuperacion_por_defecto` | entero | `10` | hook |
 | `consumo_max_mb` | entero | 10 en el código; no está en el ejemplo | hook (rotación de `consumo.jsonl`) |
@@ -203,7 +203,7 @@ Motor del ciclo verificado (`core/ciclo/config.js`, todas **código**). Varias c
 | `mutacion_max_archivos` | entero ≥ 1 | `5` | no está en el ejemplo |
 | `mutacion_min_concluyentes` | entero ≥ 1 | `3` | no está en el ejemplo; con `exigir` |
 | `contexto_max_bytes` | entero | `65536` | tope del contexto entregado a cada agente |
-| `implementador` | `bloque` \| `turnos` | `bloque` | `turnos` (ADR-21) lee, busca y edita por pasos; según el comentario del ejemplo, hoy solo con el proveedor `anthropic`. `FRAGUA_IMPLEMENTADOR` manda |
+| `implementador` | `bloque` \| `turnos` | `bloque` | `turnos` (ADR-21) lee, busca y edita por pasos; funciona con cualquier proveedor que declare herramientas (anthropic, openai, ollama, gemini); solo Anthropic está probado con un modelo real, los otros tres contra un servidor falso, sin probar con el modelo real. Con `turnos` y un proveedor que no las admita, la orden se detiene (código de salida 11 antes de empezar, o revisión por infraestructura si el servidor las rechaza), sin pasar a `bloque` ni a otro proveedor. `FRAGUA_IMPLEMENTADOR` manda |
 | `turnos_max` | entero 1 a 200 | `30` | con `turnos` |
 | `turnos_pruebas_max` | entero 0 a 200 | `5` | con `turnos` |
 
@@ -251,7 +251,7 @@ Tienen lector en el código y se añaden a mano:
 
 ## `forge.config.json` (raíz del proyecto)
 
-Archivo aparte, de los hooks (`claude-hooks/shared/config.js`, `leerForgeConfig`). Si falta o es inválido se usan los valores por defecto. La plantilla está en `configuracion-ejemplo/forge.config.json`.
+Archivo aparte, de los hooks (`guardian/shared/config.js`, `leerForgeConfig`). Si falta o es inválido se usan los valores por defecto. La plantilla está en `configuracion-ejemplo/forge.config.json`.
 
 | Clave | Defecto | Lectura |
 |---|---|---|
@@ -259,8 +259,8 @@ Archivo aparte, de los hooks (`claude-hooks/shared/config.js`, `leerForgeConfig`
 | `memoria.max_archivos_agente` | `3` | hook |
 | `routing.usar_complexity_ir` | `true` | hook |
 | `routing.complexity_umbral_opus` | `"high"` | hook |
-| `guardrails.write_safety` | `true` | `claude-hooks/pre-tool-guard.js` |
-| `guardrails.verify_local_imports` | `false` | `claude-hooks/pre-tool-guard.js` |
+| `guardrails.write_safety` | `true` | `guardian/pre-tool-guard.js` |
+| `guardrails.verify_local_imports` | `false` | `guardian/pre-tool-guard.js` |
 | `ignore_patterns` | `[]` | hook |
 
 Los efectos concretos de `memoria.max_archivos_agente`, `routing.*` e `ignore_patterns` no se han verificado en esta revisión; solo consta que el lector los devuelve.
@@ -280,10 +280,10 @@ Los efectos concretos de `memoria.max_archivos_agente`, `routing.*` e `ignore_pa
 ## Modificar la configuración
 
 ```bash
-npx fragua config show agentes          # una sección
-npx fragua config get sesion.modo      # una clave
-npx fragua config set sesion.modo rapido
-npx fragua config validate
+fragua config show agentes          # una sección
+fragua config get sesion.modo      # una clave
+fragua config set sesion.modo rapido
+fragua config validate
 ```
 
 `config set` reemplaza el valor de una clave que ya existe, conservando sangría y comentarios; no crea claves nuevas. Dentro de Claude Code, `/sdd.configurar` hace lo mismo con más claves y presets. `config validate` solo comprueba lo descrito en [referencia-cli.md](referencia-cli.md#config); las secciones del ciclo se validan al ejecutar `fragua status`, `doctor` o `run`.

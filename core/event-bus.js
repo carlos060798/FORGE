@@ -29,7 +29,7 @@ export class EventBus {
         Promise.resolve()
           .then(() => h(payload))
           .catch(err => {
-            process.stderr.write(`[forge/event-bus] Error en listener de "${event}": ${err?.message ?? err}\n`);
+            process.stderr.write(`[fragua/event-bus] Error en listener de "${event}": ${err?.message ?? err}\n`);
           })
       )
     );

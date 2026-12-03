@@ -120,13 +120,15 @@ async function cmdStatus(cwd) {
   const log   = new EventLog(join(cwd, '.sdd', 'observabilidad'));
   const fsm   = new PipelineStateMachine(store, log);
 
+  // Sin estado.json aún no hay spec: el siguiente paso es el mismo que dicen `init` y `doctor` (spec 2026-11-30-camino-ligero-accesible, RF-002)
+  const hayEstado = existsSync(join(cwd, '.sdd', 'estado.json'));
   const step  = fsm.currentStep();
   const next  = fsm.availableTransitions();
   const warns = fsm.validateCurrentStep();
   const estado = store.read();
 
   console.log('');
-  console.log(COLORES.negrita('FORGE — Estado del pipeline'));
+  console.log(COLORES.negrita('Fragua — Estado del pipeline'));
   console.log('');
   console.log(dibujarPipeline(step));
   console.log('');
@@ -134,9 +136,13 @@ async function cmdStatus(cwd) {
   console.log(`Actualizado:    ${estado.ultima_actualizacion ?? COLORES.gris('n/a')}`);
   console.log('');
 
-  if (next.length > 0) {
+  if (!hayEstado) {
+    console.log(`Siguiente paso: ${COLORES.verde('/sdd.especificar')} en tu herramienta de código`);
+    console.log('  → el camino de cinco comandos: /sdd.especificar → /sdd.planificar → /sdd.tareas → /sdd.implementar → /sdd.estado');
+    console.log(COLORES.gris('  (Aún no hay .sdd/estado.json: se crea al ejecutar /sdd.especificar o /forge.)'));
+  } else if (next.length > 0) {
     console.log(`Siguiente paso: ${next.map(s => COLORES.verde(s)).join(' | ')}`);
-    console.log(`  → forge step ${next[0]}`);
+    console.log(`  → fragua step ${next[0]}`);
   } else {
     console.log(COLORES.verde('Pipeline completado ✓'));
   }
@@ -209,7 +215,7 @@ async function cmdStep(args, cwd) {
   const force  = args.includes('--force');
 
   if (!paso) {
-    console.error('✗ Uso: forge step <paso> [--force --motivo "por qué"]');
+    console.error('✗ Uso: fragua step <paso> [--force --motivo "por qué"]');
     console.error('  Pasos válidos: ' + STEPS_PIPELINE.join(', '));
     process.exit(1);
   }
@@ -236,7 +242,7 @@ async function cmdStep(args, cwd) {
   if (force) {
     const motivo = idm.motivoDeArgs(args);
     if (!motivo || motivo.length < idm.MIN_MOTIVO) {
-      console.error(`✗ --force exige un motivo de al menos ${idm.MIN_MOTIVO} caracteres: forge step ${paso} --force --motivo "por qué"`);
+      console.error(`✗ --force exige un motivo de al menos ${idm.MIN_MOTIVO} caracteres: fragua step ${paso} --force --motivo "por qué"`);
       process.exit(1);
     }
     opcionesForce = { ...opcionesForce, motivo, quien: idm.identidadDelAprobador(cwd), firmar: (payload) => idm.firmarEvento(cwd, payload) };
@@ -246,7 +252,7 @@ async function cmdStep(args, cwd) {
   if (!resultado.ok) {
     console.error(`✗ ${resultado.error}`);
     if (!force) {
-      console.error(`  Para forzar la transición: forge step ${paso} --force --motivo "por qué"`);
+      console.error(`  Para forzar la transición: fragua step ${paso} --force --motivo "por qué"`);
     }
     process.exit(1);
   }
@@ -257,14 +263,14 @@ async function cmdStep(args, cwd) {
 
   const next = fsm.availableTransitions();
   if (next.length > 0) {
-    console.log(`  Siguiente: forge step ${next[0]}`);
+    console.log(`  Siguiente: fragua step ${next[0]}`);
   }
 }
 
 async function cmdState(args, cwd) {
   const sddPath = join(cwd, '.sdd', 'estado.json');
   if (!existsSync(sddPath)) {
-    console.error('✗ estado.json no encontrado. Ejecuta: forge init');
+    console.error('✗ estado.json no encontrado. Ejecuta: fragua init');
     process.exit(1);
   }
   const estado = JSON.parse(readFileSync(sddPath, 'utf8'));
@@ -293,8 +299,8 @@ async function cmdValidate(cwd) {
 async function cmdReset(args, cwd) {
   const force = args.includes('--force');
   if (!force) {
-    console.error('✗ forge reset requiere --force por seguridad.');
-    console.error('  forge reset --force  → resetea el pipeline a "idea" sin borrar .sdd/');
+    console.error('✗ fragua reset requiere --force por seguridad.');
+    console.error('  fragua reset --force  → resetea el pipeline a "idea" sin borrar .sdd/');
     process.exit(1);
   }
 
@@ -306,7 +312,7 @@ async function cmdReset(args, cwd) {
   const desde = fsm.currentStep();
   fsm.forceStep('idea');
   console.log(COLORES.amarillo(`Pipeline reseteado: ${desde} → idea`));
-  console.log('Los artefactos .sdd/ se conservan. Usa forge status para verificar.');
+  console.log('Los artefactos .sdd/ se conservan. Usa fragua status para verificar.');
 }
 
 // ── Punto de entrada ──────────────────────────────────────────────────────────

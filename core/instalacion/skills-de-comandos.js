@@ -91,6 +91,10 @@ export function comandoASkill(comando, texto) {
 
   const lineas = ['---', `name: ${nombre}`, `description: ${yamlCadena(descripcion)}`];
 
+  // `compatibility` es un campo del estándar (hasta 500 caracteres): si el comando lo declara, pasa tal cual a la skill
+  const compatibilidad = sinComillas(campos.get('compatibility') ?? '').replace(/\s+/g, ' ').trim();
+  if (compatibilidad !== '') lineas.push(`compatibility: ${yamlCadena(compatibilidad)}`);
+
   const herramientas = sinComillas(campos.get('allowed-tools') ?? '').split(/[,\s]+/).filter(Boolean);
   if (herramientas.length) {
     lineas.push(`allowed-tools: ${herramientas.join(' ')}`);

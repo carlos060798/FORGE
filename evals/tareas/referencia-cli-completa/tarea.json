@@ -1,0 +1,14 @@
+{
+  "id": "referencia-cli-completa",
+  "titulo": "Todo subcomando que existe aparece en la referencia",
+  "origen": {
+    "resumen": "Auditoría 2026-12-02, H04: un subcomando despachado no estaba en la referencia y la suite quedó en rojo.",
+    "archivo": "docs/informes/plan-maestro-2026-12-02/insumos/informes/auditoria-cumplimiento-2026-12-02.md"
+  },
+  "instrucciones": "agents/documentador.md",
+  "rol": "coder",
+  "calificador": "estatico",
+  "enunciado": [
+    "Completa docs/referencia.md para que cada subcomando que despacha src/cli.js tenga su apartado «### nombre», sin quitar los que ya están."
+  ]
+}

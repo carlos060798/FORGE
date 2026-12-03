@@ -130,7 +130,7 @@ export class Orchestrator {
     const p = this.options.libro.presupuesto;
     const detalle = this._consumoNoInformado
       ? `Un proveedor respondió sin datos de consumo y no se puede contabilizar el gasto (${p.gastado_usd.toFixed(2)} de ${p.tope_usd.toFixed(2)} USD contabilizados). No se inicia ninguna llamada más.`
-      : `Se alcanzó el tope de gasto: ${p.gastado_usd.toFixed(2)} de ${p.tope_usd.toFixed(2)} USD. No se inicia ninguna llamada más; para seguir: forge resume --decision continuar --presupuesto-extra <USD>`;
+      : `Se alcanzó el tope de gasto: ${p.gastado_usd.toFixed(2)} de ${p.tope_usd.toFixed(2)} USD. No se inicia ninguna llamada más; para seguir: fragua resume --decision continuar --presupuesto-extra <USD>`;
     const datos = { taskId: task.id, motivo: 'presupuesto', detalle, gastado_usd: p.gastado_usd, tope_usd: p.tope_usd };
     this.log.append('task_paused', datos, { taskId: task.id, agent: task.agente });
     return {

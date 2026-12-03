@@ -4,7 +4,7 @@ Fragua (FORGE) es un proyecto de código abierto en **pre-beta**, mantenido por 
 
 ## Honestidad sobre el soporte
 
-- No hay acuerdo de nivel de servicio, ni plazos de respuesta, ni soporte garantizado.
+- No hay acuerdo de nivel de servicio, ni plazos de respuesta, ni soporte garantizado. La única excepción es el acuse de recibo de un aviso de seguridad (14 días naturales; [SECURITY.md](SECURITY.md)).
 - Las preguntas y los bugs se atienden cuando se puede. Un reporte claro y reproducible se atiende antes que uno vago.
 - No hay chat, Discord, foro ni correo de soporte. El único canal es el repositorio: https://github.com/carlos060798/FORGE
 - Antes de preguntar, la respuesta probablemente está en la documentación.

@@ -105,7 +105,7 @@ describe("CA-002-01: modelos y precios de la configuración mandan sobre la list
         const anthropic = crearProvider({ cwd, config: { provider: "anthropic" } });
         assert.equal(anthropic.resolveModelId("sonnet"), "claude-sonnet-5-5");
         assert.equal(anthropic.resolveModelId("haiku"), "modelo-nuevo-1.0");
-        assert.equal(anthropic.resolveModelId("opus"), "claude-opus-4-8", "un nivel sin configurar conserva el de la lista");
+        assert.equal(anthropic.resolveModelId("opus"), "claude-opus-5-5", "un nivel sin configurar conserva el de la lista");
         assert.equal(anthropic.resolveModelId("claude-x"), "claude-x", "un identificador directo no se toca");
         assert.equal(crearProvider({ cwd, config: { provider: "openai" } }).resolveModelId("sonnet"), "claude-sonnet-5-5");
         assert.equal(crearProvider({ cwd, config: { provider: "ollama" } }).resolveModelId("haiku"), "modelo-nuevo-1.0");
@@ -240,12 +240,12 @@ describe("CA-002-05: sin nada indicado, el comportamiento es el de la lista incl
     } finally { rmSync(cwd, { recursive: true, force: true }); }
   });
 
-  test("los niveles por defecto de cada proveedor no cambian", () => {
+  test("los niveles por defecto de cada proveedor son los de la generación 5.5 (spec 2026-12-02-modelos-vigentes)", () => {
     const cwd = proyecto("llm:\n  model: sonnet\n");
     try {
       sinEntorno(() => {
         const a = crearProvider({ cwd, config: { provider: "anthropic" } });
-        assert.deepEqual(["opus", "sonnet", "haiku"].map((n) => a.resolveModelId(n)), ["claude-opus-4-8", "claude-sonnet-4-6", "claude-haiku-4-5-20251001"]);
+        assert.deepEqual(["opus", "sonnet", "haiku"].map((n) => a.resolveModelId(n)), ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]);
         const o = crearProvider({ cwd, config: { provider: "openai" } });
         assert.deepEqual(["opus", "sonnet", "haiku"].map((n) => o.resolveModelId(n)), ["gpt-4o", "gpt-4o-mini", "gpt-4o-mini"]);
         const l = crearProvider({ cwd, config: { provider: "ollama" } });

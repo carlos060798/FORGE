@@ -84,7 +84,7 @@ export function exigirTerminal(stdin, stdout) {
   if (stdin?.isTTY === true && stdout?.isTTY === true) return;
   throw new ErrorIdentidad('sin_tty',
     'Aprobar exige un terminal interactivo real (stdin y stdout deben ser un TTY) y que una persona teclee el código que se muestra. '
-    + 'No hay forma de saltarse este requisito: ejecuta «forge aprobar» tú, en tu propia terminal, no desde un agente, un script ni la CI.');
+    + 'No hay forma de saltarse este requisito: ejecuta «fragua aprobar» tú, en tu propia terminal, no desde un agente, un script ni la CI.');
 }
 
 /** Código de un solo uso: 6 caracteres de un alfabeto sin ambigüedades. @param {(n: number) => Buffer} [aleatorio] */
@@ -247,10 +247,22 @@ export function buscarAprobacion(cwd, q, env = process.env) {
  * @returns {{ ruta: string, id: string }}
  */
 export function specDeEstado(cwd, estado) {
+  const activa = specActivaDeEstado(estado);
   const ruta = estado.spec_draft_path
     ? (isAbsolute(String(estado.spec_draft_path)) ? String(estado.spec_draft_path) : join(cwd, String(estado.spec_draft_path)))
-    : join(cwd, '.sdd', 'especificaciones', String(estado.spec_activa), 'spec.md');
-  return { ruta, id: String(estado.spec_activa ?? estado.spec_draft_path) };
+    : join(cwd, '.sdd', 'especificaciones', String(activa), 'spec.md');
+  return { ruta, id: String(activa ?? estado.spec_draft_path) };
+}
+
+/**
+ * Id de la spec activa. Los comandos `/sdd.*` y los agentes escriben `especificacion_activa`; el motor, `spec_activa`:
+ * los dos nombres valen, y manda el del motor si están los dos. Un solo lector para la puerta de aprobación, `fragua aprobar`
+ * y la cadena de evidencia (antes leían solo `spec_activa` y un usuario real no podía aprobar ni avanzar).
+ * @param {Record<string, any>|null|undefined} estado
+ * @returns {string|null}
+ */
+export function specActivaDeEstado(estado) {
+  return estado?.spec_activa ?? estado?.especificacion_activa ?? null;
 }
 
 /**
@@ -266,7 +278,7 @@ export function verificarAprobacionDeSpec(cwd, estado, env = process.env) {
   try { sha = hashDeArchivo(cwd, ruta); } catch { sha = null; }
   if (sha === null) return 'No se puede leer la spec para comprobar su aprobación.';
   if (buscarAprobacion(cwd, { tipo: 'spec', id, sha256: sha }, env) === null) {
-    return 'La spec no tiene una aprobación registrada y vigente en .sdd/aprobaciones.jsonl (nadie la aprobó con `forge aprobar spec` en un terminal, o el archivo cambió después). Ejecuta: forge aprobar spec';
+    return 'La spec no tiene una aprobación registrada y vigente en .sdd/aprobaciones.jsonl (nadie la aprobó con `fragua aprobar spec` en un terminal, o el archivo cambió después). Ejecuta: fragua aprobar spec';
   }
   return null;
 }
@@ -350,7 +362,7 @@ export function comprobarDelegaciones(cwd, env = process.env) {
       const sha = sha256De(texto);
       if (registro.errores.length > 0) { delegaciones.push({ id, ok: false, motivo: 'el registro de aprobaciones no es íntegro o no se puede verificar' }); continue; }
       const aprobacion = [...registro.registros].reverse().find((r) => r.tipo === 'delegacion' && r.id === id);
-      if (!aprobacion) delegaciones.push({ id, ok: false, motivo: `sin registro verificable: la persona debe ejecutar «forge aprobar delegacion ${id}» en su terminal` });
+      if (!aprobacion) delegaciones.push({ id, ok: false, motivo: `sin registro verificable: la persona debe ejecutar «fragua aprobar delegacion ${id}» en su terminal` });
       else if (aprobacion.sha256 !== sha) delegaciones.push({ id, ok: false, motivo: 'el archivo cambió después de la aprobación registrada (el hash no coincide)' });
       else delegaciones.push({ id, ok: true });
     }

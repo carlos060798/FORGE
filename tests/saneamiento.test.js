@@ -219,7 +219,7 @@ describe("S0 — CA-003-04: el registro de memoria carga la tabla de modelos", (
     const { readFileSync, existsSync } = await import("node:fs");
     const { join, dirname } = await import("node:path");
     const { fileURLToPath } = await import("node:url");
-    const raiz = join(dirname(fileURLToPath(import.meta.url)), "..", "claude-hooks");
+    const raiz = join(dirname(fileURLToPath(import.meta.url)), "..", "guardian");
     const fuente = readFileSync(join(raiz, "agent-memory.js"), "utf8");
     const usos = [...fuente.matchAll(/\b_{1,2}registryPath\b/g)].map((m) => m[0]);
     assert.ok(usos.length >= 2, "se define y se usa");

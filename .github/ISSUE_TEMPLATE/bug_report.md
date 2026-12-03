@@ -31,7 +31,7 @@ assignees: ''
 - **FORGE versión**: <!-- node cli/index.js --version -->
 - **Node.js versión**: <!-- node --version -->
 - **OS**: <!-- Windows 11 / macOS 14 / Ubuntu 22.04 -->
-- **Claude Code versión**: <!-- claude --version -->
+- **Herramienta de código y versión**: <!-- la que usas con Fragua: Claude Code (claude --version), Cursor, Codex, Gemini CLI, etc. -->
 
 ## Output de `doctor`
 

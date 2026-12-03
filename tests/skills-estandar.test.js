@@ -6,9 +6,10 @@
  * todas las herramientas) y de agnosticismo (H-C1, H-C2). Criterios CA-004-01 a CA-004-04 de la spec
  * 2026-11-10-metodologia-agnostica.
  *
- * Las fuentes de `skills/` conservan campos propios de Claude Code (`model:`, `allowed-tools` con comas) y no se
- * tocan: se quitan al instalar fuera de Claude Code. Hasta ahora la prueba de lint solo recorría `skills-generadas/`,
- * no las 31 skills propias de `skills/`, que son las que llevan `model:`.
+ * Desde la spec 2026-12-01-independencia-del-anfitrion (CA-002-01) las fuentes de `skills/` ya no llevan `model:`: el nivel
+ * va en `metadata.fragua-nivel` con un nivel neutral (ADR-19). `allowed-tools` con comas sigue en las fuentes (deuda declarada
+ * hasta la fase 2) y se normaliza al instalar fuera de Claude Code. `adaptarSkill` sigue quitando `model:` por si una skill
+ * de terceros lo trae.
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -95,21 +96,40 @@ describe("avisosDeSkill: el cuerpo largo es un aviso, no un error", () => {
     assert.equal(avisosDeSkill(con(501)).length, 1);
     assert.match(avisosDeSkill(con(501))[0], /501|500/);
   });
-  test("ninguna de las 31 skills propias pasa del límite recomendado", () => {
+  test("ninguna de las 30 skills propias pasa del límite recomendado", () => {
     for (const [n, md] of propias) assert.deepEqual(avisosDeSkill(md), [], n);
   });
   // La especificación RECOMIENDA menos de 500 líneas (carga progresiva); no lo exige. Estas skills salen de comandos largos
   // y partirlos queda fuera de esta entrega. La lista fija las excepciones conocidas: una quinta hace fallar la prueba, y si
   // se acorta una hay que quitarla de aquí (docs/limitations.md lo recoge como límite).
-  const LARGAS_CONOCIDAS = ["sdd-compliance", "sdd-constitucion", "sdd-planificar"];
+  // `sdd-constitucion` salió de la lista el 2026-12-02 (spec skills-y-comandos-que-no-danan: sus pasos de publicación se acortaron).
+  // El 2026-12-04 (spec skills-compactas) salieron las dos que quedaban: la lista está vacía y así debe seguir.
+  const LARGAS_CONOCIDAS = [];
   test(`las skills generadas de comandos con más de 500 líneas son exactamente las conocidas: ${LARGAS_CONOCIDAS.join(", ")}`, () => {
     const largas = [...generadas].filter(([, md]) => avisosDeSkill(md).length > 0).map(([n]) => n).sort();
     assert.deepEqual(largas, LARGAS_CONOCIDAS);
   });
 });
 
+describe("las fuentes de skills/ no fijan modelo (CA-002-01, spec independencia-del-anfitrion)", () => {
+  test("ninguna SKILL.md fuente lleva model: en la cabecera; el nivel, si lo hay, es neutral en metadata.fragua-nivel", () => {
+    for (const [nombre, md] of propias) {
+      const { campos, bloques } = separarCabecera(md);
+      assert.equal(campos.get("model"), undefined, `${nombre}: conserva model:`);
+      const cabecera = md.split("\n---\n")[0];
+      const m = /^ {2}fragua-nivel:\s*"?(\w+)"?/m.exec(cabecera);
+      if (m) assert.ok(["alto", "medio", "economico"].includes(m[1]), `${nombre}: nivel «${m[1]}» no es neutral`);
+      void bloques;
+    }
+  });
+  test("al menos las 14 skills que fijaban modelo declaran ahora su nivel neutral", () => {
+    const conNivel = [...propias].filter(([, md]) => /^ {2}fragua-nivel:/m.test(md.split("\n---\n")[0]));
+    assert.ok(conNivel.length >= 14, `solo ${conNivel.length} skills con fragua-nivel`);
+  });
+});
+
 describe("lo instalado para cada herramienta que no es Claude Code cumple el estándar (skills propias, de comandos y roles)", () => {
-  assert.equal(propias.size, 31, "hay 31 skills propias");
+  assert.equal(propias.size, 30, "hay 30 skills propias");
   assert.equal(agentes.length, 14);
   for (const clave of CLAVES.filter((c) => c !== "claude")) {
     test(`${clave}: ninguna cabecera instalada tiene campos fuera de estándar`, () => {
@@ -125,7 +145,7 @@ describe("lo instalado para cada herramienta que no es Claude Code cumple el est
       }
     });
   }
-  test("las 14 skills propias con `model:` en la fuente salen sin él, y las 31 conservan name y description", () => {
+  test("ninguna skill propia lleva `model:` en la fuente (CA-002-01) ni tras adaptar, y las 30 conservan name y description", () => {
     let conModel = 0;
     for (const [nombre, md] of propias) {
       const src = separarCabecera(md).campos;
@@ -135,6 +155,6 @@ describe("lo instalado para cada herramienta que no es Claude Code cumple el est
       assert.equal(r.get("name")?.replace(/["']/g, ""), nombre);
       assert.ok(r.get("description"), nombre);
     }
-    assert.equal(conModel, 14, "las fuentes de Claude Code siguen llevando `model:`");
+    assert.equal(conModel, 0, "una skill fuente volvió a fijar `model:` (campo fuera del estándar; el nivel va en metadata.fragua-nivel)");
   });
 });

@@ -18,6 +18,7 @@
  *  5. VERSIONING.md y docs/servidor-mcp.md no dicen lo que el código desmiente.
  */
 
+import { nivelDe } from "../core/llm-providers/niveles.js";
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -245,7 +246,9 @@ describe("configuracion-ejemplo/sdd.config.yaml — preset lean por defecto de v
   function activosDe(/** @type {string} */ yaml) {
     const seccion = yaml.split(/^agentes:/m)[1]?.split(/^[a-z_]+:/m)[0] ?? "";
     /** @type {Record<string, string>} */ const out = {};
-    for (const m of seccion.matchAll(/^ {2}([\w-]+):\s*\n\s+activo: (true|false)[^\n]*\n\s+modelo: (\w+)/gm)) if (m[2] === "true") out[m[1]] = m[3];
+    // Se compara el nivel, no la palabra: la configuración de ejemplo usa los nombres neutrales y los presets conservan los heredados
+    // (spec 2026-12-02-skills-y-comandos-que-no-danan, CA-003-01)
+    for (const m of seccion.matchAll(/^ {2}([\w-]+):\s*\n\s+activo: (true|false)[^\n]*\n\s+modelo: (\w+)/gm)) if (m[2] === "true") out[m[1]] = String(nivelDe(m[3]));
     return out;
   }
   test("los agentes activos del ejemplo son los de presets/lean.yaml, con el mismo modelo", () => {

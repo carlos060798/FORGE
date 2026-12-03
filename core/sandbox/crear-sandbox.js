@@ -10,6 +10,7 @@ import { DockerCli } from './docker-cli.js';
 import { SandboxRunner } from './sandbox-runner.js';
 import { comprobarProyecto } from './preparar-imagen.js';
 import { runtimePermitido } from './politica.js';
+import { esMecanismoSo, errorAislamientoSoNoDisponible } from './aislamiento-so.js';
 
 /**
  * Todo lo que puede fallar antes de ejecutar nada: proyecto, mecanismo de aislamiento y Docker.
@@ -17,7 +18,7 @@ import { runtimePermitido } from './politica.js';
  *
  * @param {{ cwd: string, lenguaje: string, testCmd: string, runtime?: string, cli?: DockerCli }} o
  * @returns {Promise<{ ok: true, cli: DockerCli, version: string }
- *   | { ok: false, causa: 'proyecto'|'runtime_no_permitido'|'docker'|'runtime_docker', error: string, salida: 1|4 }>}
+ *   | { ok: false, causa: 'proyecto'|'runtime_no_permitido'|'aislamiento_so_no_disponible'|'docker'|'runtime_docker', error: string, salida: 1|4 }>}
  */
 export async function comprobarEntorno(o) {
   const problema = comprobarProyecto(o.cwd, o.lenguaje, o.testCmd);
@@ -26,6 +27,9 @@ export async function comprobarEntorno(o) {
   // El runtime lo escribe el archivo del proyecto: debe estar autorizado por el usuario (H-05)
   const permitido = runtimePermitido(o.runtime);
   if (permitido.ok === false) return { ok: false, causa: 'runtime_no_permitido', error: permitido.error, salida: 4 };
+  // Aislamiento de sistema operativo pedido y autorizado: no implementado. Se detiene ANTES de mirar Docker para que nunca
+  // se use el contenedor por defecto en su lugar ni se ejecute sin aislamiento (spec 2026-12-04-aislamiento-so-declarado)
+  if (esMecanismoSo(o.runtime)) return { ok: false, causa: 'aislamiento_so_no_disponible', error: errorAislamientoSoNoDisponible(String(o.runtime)), salida: 4 };
 
   const cli = o.cli ?? new DockerCli();
   const disp = await cli.disponible();

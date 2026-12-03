@@ -1,8 +1,10 @@
 ---
 name: wireframe-mvp
-description: Genera un wireframe HTML de la pantalla P0 del MVP. Usa el DESIGN.md activo para colores, tipografía y estilo. Guarda el HTML en .sdd/diseño/ con la tool Write. Respeta {PLUGIN_DIR}/craft/anti-ai-slop.md.
-model: sonnet
-allowed-tools: Read, Write, Bash
+description: "Genera un wireframe HTML de la pantalla P0 del MVP usando el DESIGN.md activo (colores, tipografía, estilo) y lo guarda en .sdd/diseño/. Úsala cuando haya IR y dirección visual y falte el primer boceto de la pantalla principal."
+compatibility: "Requiere la CLI fragua, con la que lee los sistemas de diseño del paquete. La revisión posterior la hace la skill critica-diseno."
+allowed-tools: Read Write Bash
+metadata:
+  fragua-nivel: "medio"
 ---
 
 # Skill: Wireframe MVP
@@ -27,12 +29,12 @@ cat .sdd/product-design.json | node -e "
 # DESIGN.md activo
 DESIGN_PATH=$(cat .sdd/estado.json | node -e "
   const d = JSON.parse(require('fs').readFileSync('/dev/stdin','utf8'));
-  console.log(d.design_system_path || '{PLUGIN_DIR}/design-systems/neutral-modern/DESIGN.md');
+  console.log(d.design_system_path || '$(fragua ruta-paquete)/design-systems/neutral-modern/DESIGN.md');
 ")
 cat "$DESIGN_PATH"
 
 # Reglas anti-slop
-cat "{PLUGIN_DIR}/craft/anti-ai-slop.md" | head -80
+cat "$(fragua ruta-paquete)/craft/anti-ai-slop.md" | head -80
 ```
 
 ---

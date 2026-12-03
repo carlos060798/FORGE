@@ -47,7 +47,7 @@ function guardar(cwd, datos, aviso) {
     fs.writeFileSync(temporal, JSON.stringify({ ...datos, sello: sellar({ gasto: datos }) }, null, 2), 'utf8');
     fs.renameSync(temporal, destino);
   } catch (e) {
-    aviso(`[Fragua] No se pudo guardar el gasto del motor clásico (${e instanceof Error ? e.message : e}): un \`forge resume\` no lo verá.`);
+    aviso(`[Fragua] No se pudo guardar el gasto del motor clásico (${e instanceof Error ? e.message : e}): un \`fragua resume\` no lo verá.`);
   }
 }
 

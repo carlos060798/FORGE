@@ -34,17 +34,17 @@ Abreviaturas de la evidencia (rutas del repositorio; el paquete de npm no incluy
 
 ---
 
-## Fuera de Claude Code (anfitriones, 2026-11-11)
+## Fuera de Claude Code (anfitriones, revisado el 2026-12-02)
 
 Problemática vigente de usar Fragua desde otra herramienta de código. El detalle, con su evidencia, está en [limitations.md](limitations.md) («Fuera de Claude Code») y en [ANFITRIONES.md](ANFITRIONES.md). Todo está *abierto*:
 
-- **Sin probar en real:** ninguna herramienta distinta de Claude Code se ha probado en una instalación real. Los esquemas de hooks y agentes salen de resúmenes de la documentación oficial.
-- **Hooks que fallan abiertos:** Gemini CLI, Codex y Windsurf dejan pasar la acción si el hook se rompe o si falta `fragua` en el PATH.
-- **Cobertura parcial:** el guardián de Windsurf solo evalúa comandos de terminal; el de opencode, solo lectura de archivos.
-- **Kiro sin guardián:** la documentación no da los nombres de herramienta.
+- **Sin probar con un modelo:** ninguna herramienta se ha probado de extremo a extremo. Con Codex CLI 0.172.0 y Gemini CLI 0.71.1 se comprobó sin modelo que descubren lo instalado; con Antigravity, Cursor, GitHub Copilot, Windsurf, opencode, Kiro, Zed y Goose, nada en la herramienta. Los esquemas de hooks y agentes salen de resúmenes de la documentación oficial.
+- **Hooks que fallan abiertos:** Codex, Gemini CLI, Antigravity y Windsurf dejan pasar la acción si `node` no arranca, el hook agota su tiempo o la herramienta lo apaga.
+- **Cobertura parcial:** el guardián evalúa terminal, lectura y escritura cuando reconoce el evento. En Windsurf solo la terminal tiene claves de entrada documentadas (en las herramientas de archivo la ruta se busca por heurística, probada con eventos construidos) y no se sabe con qué intérprete lanza el hook en Windows: si fuera PowerShell, el bloqueo se perdería. En opencode no están confirmadas la forma del evento ni que un plugin pueda lanzar un proceso.
+- **Kiro sin guardián:** la documentación no da los nombres de herramienta. Zed y Goose tampoco tienen.
 - **`Bash` en agentes de solo lectura:** los agentes nativos lo conservan; fuera de Claude Code nada impide escribir por la terminal sin hook.
-- **Requisitos:** Node ≥ 20 y `fragua` en el PATH para cualquier hook.
-- **Sin subagentes:** un rol se ejecuta en la misma conversación y lo paralelo pasa a secuencial.
+- **Requisitos:** Node ≥ 20 en el `PATH` de la herramienta para cualquier hook. La orden `fragua` no la necesita el hook, pero sí algunas skills y la declaración MCP.
+- **Sin subagentes** (Windsurf, Zed, Goose, carpeta común y genérica): un rol se ejecuta en la misma conversación y lo paralelo pasa a secuencial.
 
 ## 1. Ciclo
 
@@ -126,8 +126,9 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 - **Cómo evitarlo hoy.** `docker info` antes de `forge run`.
 - **Evidencia.** `cli/index.js:1174-1183`. PD-V, «Pruebas inestables», cuenta que antes lo consultaba siempre y se quitó porque una prueba del diagnóstico agotó su tiempo.
 
-### C-12 · Sin clave, el proveedor de Anthropic no da error (abierto, comprobado el 2026-10-10)
+### C-12 · Sin clave, el proveedor de Anthropic no da error (corregido; comprobado el 2026-12-02)
 
+- **Corregido.** Antes de cualquier efecto, `fragua run` y `fragua resume` exigen un proveedor utilizable: sin la clave del elegido salen con 6 y sin ningún proveedor, con 12 (`core/engine-cli.js`; comprobado con la CLI el 2026-12-02). Lo que sigue describe el comportamiento anterior.
 - **Qué pasa.** Sin `ANTHROPIC_API_KEY`, `complete` devuelve el texto `[stub-anthropic] sin SDK o API key…` en lugar de fallar, sin datos de consumo. En el ciclo, una respuesta sin datos de consumo de un proveedor de pago se trata como error y la tarea va a revisión. No se comprobó para este documento qué hace el modo clásico con ese texto.
 - **A quién afecta.** A quien lance `forge run` sin clave.
 - **Cómo evitarlo hoy.** `forge doctor` valida la clave y la conexión.
@@ -160,6 +161,13 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 - **A quién afecta.** A tareas sobre código existente cuyos archivos no declara la tarea.
 - **Cómo evitarlo hoy.** Declara en la tarea los archivos que importan.
 - **Evidencia.** EVID, hallazgo H9 (abierto).
+
+---
+
+### C-17 · `fragua config validate` rechazaba los niveles neutrales (corregido el 2026-12-02)
+
+- **Qué pasaba.** Sobre un proyecto recién creado avisaba «modelo desconocido» porque solo admitía `opus`, `sonnet` y `haiku` y leía comentarios.
+- **Hoy.** Usa la misma comprobación que `fragua doctor` (`core/instalacion/modelos-config.js`). Prueba: `tests/restos-de-la-auditoria.test.js`.
 
 ---
 
@@ -241,12 +249,12 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 
 ## 3. Implementador por turnos (`motor.implementador: turnos`, opcional)
 
-### T-1 · Solo funciona con Anthropic, y el aviso no sale en la terminal (abierto)
+### T-1 · Con `turnos` y un proveedor sin herramientas, ya no se degrada en silencio (resuelto el 2026-11-29)
 
-- **Qué pasa.** Con OpenAI (y compatibles) u Ollama, el ciclo trabaja en modo de bloque y solo deja un evento `ciclo:implementador_sin_herramientas` en `.sdd/events.jsonl`. Con `degradar_a: local`, al cruzar el umbral de gasto los turnos se detienen.
-- **A quién afecta.** Quien active `turnos` con otro proveedor: creerá que lo está usando.
-- **Cómo evitarlo hoy.** Busca ese evento en `.sdd/events.jsonl`.
-- **Evidencia.** IH-V, CA-006-02 y RF-004. GUÍA, «Implementador por turnos».
+- **Qué pasaba.** Con OpenAI (y compatibles) u Ollama, el ciclo trabajaba en modo de bloque y solo dejaba un evento `ciclo:implementador_sin_herramientas` en `.sdd/events.jsonl`; quien activaba `turnos` creía que lo estaba usando.
+- **Qué pasa ahora.** Con `motor.implementador: turnos` y un proveedor que no admite herramientas, el implementador **falla cerrado** (`ErrorSinHerramientas`) y `forge run` sale con el **código 11** (`SALIDA_SIN_HERRAMIENTAS`); con `degradar_a: local`, si el modelo al que se degrada no admite herramientas, los turnos se detienen con el motivo `sin_herramientas`. El código 11 sigue fuera de la tabla `SALIDA` hasta que el dueño decida el CA-006-02 de ADR-21 (`/sdd.implementar` lo trata hoy como fallo).
+- **Evidencia.** `core/llm-providers/errores.js`, `core/engine-cli.js` (`exigirProveedorUsable`), `tests/turnos-multiproveedor.test.js` y la spec `2026-11-29-turnos-multiproveedor` (antes: IH-V, CA-006-02 y RF-004).
+- **Lo que no está verificado.** El comportamiento contra un servicio real de OpenAI u Ollama: las pruebas usan dobles.
 
 ### T-2 · La evidencia con un modelo real son dos ejecuciones de una misma tarea (sin comprobar)
 
@@ -427,11 +435,11 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 | M-2 | La prueba con el cliente oficial de las revisiones con saludo no se repitió después de los últimos cambios: se omite si el paquete oficial no está instalado. El 2026-10-10 se omitió | Todos los clientes | — | PD-V, CA-002-03; `docs/COBERTURA.md` |
 | M-3 | Cancelar una petición no detiene la herramienta en marcha: `ejecutar_pruebas` y `escribir_archivo` terminan y sus efectos se aplican (abierto; desde 2026-10-12 la herramienta recibe una señal abortada y una cancelación previa al inicio no la ejecuta, pero ninguna herramienta la usa aún) | Clientes que cancelan | No des por deshecho lo cancelado | PD-R, H-09 |
 | M-4 | El error `-32022` lista como admitida solo `2026-07-28`; el ejemplo oficial lista más (abierto) | Clientes que negocian por ese campo | — | PD-R, H-12 |
-| M-5 | Sin autenticación: el servidor confía en el proceso que lo lanza | Quien lo exponga por otro canal | No lo expongas | `docs/servidor-mcp.md` |
+| M-5 | Por stdio no hay autenticación: el servidor confía en el proceso que lo lanza. Por HTTP (solo el perfil `verificacion`) hay secreto, `Origin` y `Host`, pero no TLS propio, OAuth ni límite de intentos fallidos, y el secreto es único y compartido (abierto) | Quien lo exponga fuera de su equipo | Solo detrás de un proxy TLS y para quien ya tiene tu confianza: [DESPLIEGUE.md](DESPLIEGUE.md) | `docs/servidor-mcp.md`, `core/mcp/acceso-http.js` |
 | M-6 | Guarda respaldos de lo que escribe, pero no hay herramienta para restaurarlos | Quien quiera deshacer | Están en `.sdd/motor/mcp-<n>/respaldo/mcp/archivos/` | `docs/servidor-mcp.md` |
-| M-7 | No probado con Claude Code ni con otros clientes, ni en Linux con Docker | — | — | `docs/servidor-mcp.md`; `CHANGELOG.md`, 4.3.0 |
+| M-7 | Probado sin modelo con Gemini CLI 0.71.1 (conecta por stdio y por HTTP) y Codex 0.172.0 (arranca el servidor, lista y llama a `verificar`). No probado: una llamada desde una sesión con modelo, Claude Code y los demás clientes, ni Linux con Docker (sin comprobar) | Todos los clientes | Prueba el tuyo antes de depender de él | `.sdd/especificaciones/2026-12-02-mcp-desplegable/verificacion.md`, `.sdd/especificaciones/2026-12-03-pruebas-por-anfitrion/verificacion.md` |
 | M-8 | El ciclo no usa servidores MCP ajenos (GitHub, GitLab): no hay cliente MCP en los nodos. Las integraciones externas usan REST directo con adaptadores propios (ADR-22), no un cliente MCP | Quien lo espere | — | PLAN, «Abierto»; ADR-12, ADR-15 y ADR-22 |
-| M-10 | `initialize` con una versión desconocida o superior a las admitidas (por ejemplo `2026-07-28` con saludo) se contesta con `2025-06-18`, no con la más reciente que el servidor soporta (`2025-11-25`) (abierto) | Clientes que dependen de esa negociación | Pide una revisión de las admitidas | REV-3, N-10; `core/mcp/protocolo.js` (`VERSION_POR_DEFECTO`) |
+| M-10 | (corregido) `initialize` con una versión desconocida o superior a las admitidas se contesta con la revisión con saludo más reciente que el servidor soporta (`2025-11-25`). Los lotes JSON-RPC que pide aceptar la revisión 2025-03-26 no se admiten (abierto) | Clientes que envíen lotes | No envíes lotes | `core/mcp/protocolo.js` (`VERSION_POR_DEFECTO`); `.sdd/especificaciones/2026-12-02-mcp-desplegable/verificacion.md` |
 | M-9 | API HTTP: solo local y de un usuario; sin TLS, sin caducidad del secreto, sin límite de intentos fallidos. No probada con clientes externos ni en Linux | Quien la use desde otro programa | No la expongas fuera de `127.0.0.1` | `docs/api-http.md`, «Límites» |
 
 ---
@@ -481,8 +489,7 @@ Encontrados al reunir este documento. **El 2026-10-12 se corrigieron en su sitio
 
 | Dónde | Qué dice | Qué es cierto hoy | Evidencia |
 |---|---|---|---|
-| `.sdd/memoria/constitucion.md`, razón del Principio IV | «El paquete tiene dos dependencias» | Tiene **tres** desde que `@anthropic-ai/sdk` pasó a `dependencies` (`@anthropic-ai/sdk`, `@sqlite.org/sqlite-wasm` y `acorn`). **No se ha editado: la constitución es decisión del dueño (Principio II)**; la corrección es una enmienda PATCH de la razón, sin tocar el principio | `package.json`, `dependencies` |
-| `docs/archivo/ESTADO-IMPLEMENTACION.md` | Describe 4.3.0 entero | Solo se pusieron al día sus cifras y la fila del ciclo verificado; el resto del documento sigue siendo el estado de 4.3.0, como avisa su cabecera | Aviso al comienzo de ese archivo |
+| `.sdd/memoria/constitucion.md`, razón del Principio IV | «El paquete tiene dos dependencias» | Tiene **tres** desde que `@anthropic-ai/sdk` pasó a `dependencies` (`@anthropic-ai/sdk`, `@sqlite.org/sqlite-wasm` y `acorn`). **Superado (2026-12-02):** `@sqlite.org/sqlite-wasm` se retiró por orden del dueño (ADR-33, en propuesta); son dos otra vez y la razón de la constitución vuelve a ser cierta. **No se ha editado: la constitución es decisión del dueño (Principio II)**; la corrección es una enmienda PATCH de la razón, sin tocar el principio | `package.json`, `dependencies` |
 | `.sdd/especificaciones/2026-10-03-herramientas-mcp/verificacion.md` | Cabecera: «sin verificación independiente todavía» | `CHANGELOG.md` (4.3.0, «Corregido tras la tercera ronda») dice que el MCP tuvo verificación independiente, aprobada con observaciones. No se ha podido comprobar cuál de las dos describe la carpeta, porque no guarda ese informe | `CHANGELOG.md`; esa cabecera |
 
 ## 9. Integraciones externas (en construcción)

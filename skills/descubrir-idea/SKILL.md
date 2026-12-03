@@ -1,8 +1,9 @@
 ---
 name: descubrir-idea
-description: Discovery form de 5 preguntas para entender la idea del usuario antes de interpretar. Genera contexto estructurado que alimenta el Interpreter.
-model: opus
+description: "Hace un formulario de descubrimiento de 5 preguntas para entender la idea de la persona antes de interpretarla, y deja un contexto estructurado que alimenta al intérprete. Úsala al empezar un proyecto, antes de interpretar la idea."
 allowed-tools: Write
+metadata:
+  fragua-nivel: "alto"
 ---
 
 # Skill: Descubrir Idea

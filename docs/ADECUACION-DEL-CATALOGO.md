@@ -36,7 +36,7 @@
 | 6 | Fusionar `arquitecto` y `architecture-designer` | **Delimitar, no fusionar** | `arquitecto` es parte del ciclo verificado; `architecture-designer` está en motor, presets y manifiesto. Se deja el límite por escrito en las dos descripciones |
 | 7 | Delimitar `revisor` y `crítico` | **Hacer** | Barato; evita el doble coste |
 | 8 | Consolidar las 4 skills de enrutado | **Aplazar** | Las usan `sdd.planificar`, `sdd.optimizar`, `sdd.implementar` y `sdd.crear-agente`; la propia investigación apunta a sustituirlas por reglas deterministas. Es una especificación, no un ajuste |
-| 9 | Eliminar duplicados (`deploy-vercel`/`vercel-deploy`, `indexador`/`indexar-proyecto`) y `compresion-tokens` | **Hacer con migración** | Cada una está referenciada por un comando distinto; elegir una, redirigir y probar |
+| 9 | Eliminar duplicados (`deploy-vercel`/`vercel-deploy`, `indexador`/`indexar-proyecto`) y `compresion-tokens` (esta, retirada el 2026-12-04) | **Hacer con migración** | Cada una está referenciada por un comando distinto; elegir una, redirigir y probar |
 | 10 | Política de modelo (6 agentes en `opus`) | **Documentar y medir** | Sin medición no se cambia; hoy el nivel se acota con `motor.nivel_maximo` |
 | 11 | Hueco de roles: depuración, rendimiento, accesibilidad, cumplimiento | **Skills, no agentes** | Cada una como skill de carga bajo demanda; solo `cumplimiento` y `seguridad` se acoplan a la evidencia |
 | 12 | No añadir agente «manager» | **De acuerdo** | El orquestador es el motor determinista, no un agente |
@@ -44,7 +44,7 @@
 
 ## 4. Mínimo privilegio por rol (propuesta, no aplicada)
 
-> **Corrección tras comprobarlo en el código (2026-10-14).** La lista `tools:` de la cabecera de un agente se lee en `core/agent-registry.js:102` y **no se usa en ningún otro punto del motor**. En el ciclo verificado el modelo no recibe `Bash` ni `Write`: recibe texto y un protocolo de archivos (modo bloque) o las cinco herramientas propias de `core/ciclo/herramientas-coder.js` (modo turnos). Por tanto, quitar `Bash` de una cabecera **solo cambia el flujo interactivo de Claude Code**, que es quien lo impone; no cambia lo que el ciclo permite. Y el gancho de agentes de solo lectura de `claude-hooks/pre-tool-guard.js` se desactiva si el entorno no trae `CLAUDE_AGENT_NAME` (aviso en `pre-tool-guard.js:215`).
+> **Corrección tras comprobarlo en el código (2026-10-14).** La lista `tools:` de la cabecera de un agente se lee en `core/agent-registry.js:102` y **no se usa en ningún otro punto del motor**. En el ciclo verificado el modelo no recibe `Bash` ni `Write`: recibe texto y un protocolo de archivos (modo bloque) o las cinco herramientas propias de `core/ciclo/herramientas-coder.js` (modo turnos). Por tanto, quitar `Bash` de una cabecera **solo cambia el flujo interactivo de Claude Code**, que es quien lo impone; no cambia lo que el ciclo permite. Y el gancho de agentes de solo lectura de `guardian/pre-tool-guard.js` se desactiva si el entorno no trae `CLAUDE_AGENT_NAME` (aviso en `pre-tool-guard.js:215`).
 > La contención real del ciclo está en el protocolo de archivos y en el sandbox, no en las cabeceras. Convertir las cabeceras en una garantía del motor es el objeto de la especificación `2026-10-14-perfiles-de-agente`.
 
 Regla: **cada agente declara las herramientas que necesita su rol y nada más**, y lo que se declara debe imponerlo el motor, no el prompt ni solo la herramienta anfitriona.

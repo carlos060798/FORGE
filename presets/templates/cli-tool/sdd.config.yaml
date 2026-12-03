@@ -8,10 +8,10 @@ sesion:
   idioma: es
 
 agentes:
-  arquitecto: claude-sonnet-4-6
-  desarrollador-backend: claude-sonnet-4-6
-  tester: claude-haiku-4-5-20251001
-  documentador: claude-haiku-4-5-20251001
+  arquitecto: claude-sonnet-5-5
+  desarrollador-backend: claude-sonnet-5-5
+  tester: claude-haiku-5-5
+  documentador: claude-haiku-5-5
 
 memoria:
   umbral_bytes: 50000

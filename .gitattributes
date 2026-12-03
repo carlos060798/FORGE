@@ -1,0 +1,5 @@
+# Un guion de terminal con fin de línea de Windows no arranca
+bin/fragua text eol=lf
+# Los guiones de shell van siempre con finales de línea de Unix: con CRLF no arrancan en Linux ni en macOS
+# (visto al ejecutar la suite en un contenedor desde una copia hecha en Windows, 2026-12-04)
+*.sh text eol=lf

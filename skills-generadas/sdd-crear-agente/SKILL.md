@@ -1,6 +1,7 @@
 ---
 name: sdd-crear-agente
-description: "Wizard interactivo para crear un nuevo agente SDD-ES. Genera agents/{nombre}.md, lo registra en plugin.json y actualiza el enrutador de agentes."
+description: "Wizard interactivo para crear un nuevo agente de Fragua. Genera agents/{nombre}.md en el formato neutral (nivel, herramientas, solo_lectura), regenera las copias por herramienta y actualiza el enrutador de agentes."
+compatibility: "Edita agents/ del paquete Fragua y ejecuta sus scripts: úsalo dentro del repositorio de Fragua (no en un proyecto que solo lo tiene instalado)."
 allowed-tools: Read Write Edit Bash
 metadata:
   forge-comando: "sdd.crear-agente"
@@ -13,11 +14,9 @@ Eres el **Constructor de Agentes**. Guías al usuario a través de un wizard que
 ## PASO 1 — Cargar contexto
 
 ```bash
-cat .claude-plugin/plugin.json | python3 -c "import json,sys; d=json.load(sys.stdin); print('\n'.join(d.get('agents',[])))" 2>/dev/null || \
-  grep -o '"[a-z-]*"' .claude-plugin/plugin.json | tr -d '"'
-
-ls agents/ 2>/dev/null || echo "(no hay agents/ — ejecuta init primero)"
-cat agents/arquitecto.md | head -30  # plantilla de referencia
+ls agents/ 2>/dev/null || echo "(no hay agents/ — este comando se usa dentro del repositorio de Fragua)"
+head -12 agents/arquitecto.md  # plantilla de referencia: fíjate en la cabecera neutral
+ls anfitriones/ 2>/dev/null | head -3  # copias generadas por herramienta
 ```
 
 ## PASO 2 — Wizard de definición
@@ -29,7 +28,7 @@ Haz las siguientes preguntas **una a una**. No avances hasta tener respuesta:
 > Ejemplo: `auditor-accesibilidad`, `revisor-contratos`, `analista-seo`
 
 Valida que:
-- No existe ya en `agents/` ni en `plugin.json`
+- No existe ya en `agents/`
 - Solo contiene `[a-z0-9-]`
 
 **Pregunta 2 — Rol en una línea:**
@@ -38,19 +37,20 @@ Valida que:
 
 **Pregunta 3 — Tipo:**
 > ¿Qué tipo de agente es?
-> 1. **Analista / revisor** — solo lee y reporta (read-only)
-> 2. **Implementador** — lee y también escribe archivos
+> 1. **Analista / revisor** — solo lee y reporta (`solo_lectura: true`)
+> 2. **Implementador** — lee y también escribe archivos (`solo_lectura: false`)
 > 3. **Orquestador** — coordina otros agentes con sub-tareas
 
 **Pregunta 4 — Herramientas:**
-> ¿Qué herramientas de Claude Code necesita?
-> (marca todas las que aplican: Read, Write, Edit, Bash, Task)
+> ¿Qué herramientas necesita? Se declaran con el vocabulario propio de Fragua, que cada herramienta de código traduce a las suyas:
+> `leer`, `escribir`, `editar`, `buscar`, `terminal`, `web`, `delegar`
+> (marca todas las que aplican; un analista de solo lectura no lleva `escribir` ni `editar`)
 
-**Pregunta 5 — Modelo:**
-> ¿Qué modelo usar por defecto?
-> 1. `claude-opus-4-8` — máxima calidad (decisiones complejas)
-> 2. `claude-sonnet-4-6` — balanceado (implementación)
-> 3. `claude-haiku-4-5-20251001` — rápido y económico (tareas repetitivas)
+**Pregunta 5 — Nivel de modelo:**
+> ¿Qué nivel usar por defecto? (el modelo concreto lo elige tu proveedor configurado)
+> 1. `alto` — máxima calidad (decisiones complejas)
+> 2. `medio` — balanceado (implementación)
+> 3. `economico` — rápido y barato (tareas repetitivas)
 
 **Pregunta 6 — Disparadores:**
 > ¿Cuándo se invoca este agente? (describir 2-3 situaciones concretas)
@@ -58,13 +58,17 @@ Valida que:
 
 ## PASO 3 — Generar el archivo del agente
 
-Crea `agents/{nombre}.md` con esta estructura:
+Crea `agents/{nombre}.md` con esta estructura (la cabecera neutral; no escribas `model:`, `tools:` ni `color:`: eso lo genera cada herramienta):
 
 ```markdown
 ---
+name: {nombre}
 description: {ROL_EN_UNA_LINEA}
-model: {MODELO}
-allowed-tools: {HERRAMIENTAS}
+nivel: {NIVEL}
+herramientas: [{HERRAMIENTAS_ENTRE_COMILLAS}]
+solo_lectura: {true|false}
+goal: "{OBJETIVO_EN_UNA_FRASE}"
+backstory: "{CRITERIO_EN_UNA_FRASE}"
 ---
 
 # Agente: {nombre}
@@ -80,7 +84,7 @@ Eres el **{Nombre en título}**. {ROL_EXPANDIDO_2_ORACIONES}
 ```bash
 cat .sdd/estado.json 2>/dev/null
 cat .sdd/sdd.config.yaml | head -30
-{SI_TIENE_MEMORIA: node claude-hooks/query-memory.js --agente {nombre} --ultimas 10}
+{SI_TIENE_MEMORIA: fragua memoria consultar --agente {nombre} --ultimas 10}
 ```
 
 ## PASO 2 — {TAREA_PRINCIPAL}
@@ -99,25 +103,21 @@ cat .sdd/sdd.config.yaml | head -30
 - Si encuentras un bloqueo crítico, detente y avisa al usuario antes de continuar
 ```
 
-## PASO 4 — Registrar en plugin.json
+## PASO 4 — Regenerar las copias por herramienta
+
+Las copias de cada herramienta (`anfitriones/<herramienta>/agents/*.md`) se **generan** desde `agents/`, y el manifiesto del plugin las lee de ahí: no hay que registrar el agente en `plugin.json`. El guion de generación solo existe en el repositorio de Fragua (en un proyecto instalado no está: para ahí y dilo). Regenera y comprueba:
 
 ```bash
-# Añadir "{nombre}" al array "agents" en .claude-plugin/plugin.json
+node scripts/generar-anfitriones.mjs
+node scripts/generar-anfitriones.mjs --verificar
 ```
 
-Edita `.claude-plugin/plugin.json` añadiendo `"{nombre}"` al array `agents`.
+## PASO 5 — Registrar como solo lectura si aplica
 
-## PASO 5 — Registrar en read-only si aplica
+Si el agente es de tipo **Analista / revisor** (`solo_lectura: true`), el guardián debe conocerlo: añade su nombre a `AGENTES_SOLO_LECTURA` en `core/evidencia/guardian-reglas.js` (una prueba exige que esa lista coincida con los agentes de `agents/` que declaran `solo_lectura: true`):
 
-Si el agente es de tipo **Analista / revisor** (solo lectura):
-
-```bash
-# Añadir el nombre al Set READ_ONLY_AGENTS en claude-hooks/pre-tool-guard.js
-```
-
-Edita `claude-hooks/pre-tool-guard.js` y añade `"{nombre}"` al `Set`:
 ```javascript
-const READ_ONLY_AGENTS = new Set([
+export const AGENTES_SOLO_LECTURA = Object.freeze([
   "arquitecto", "critico", "seguridad", "asesor-datos", "revisor",
   "{nombre}",   // ← añadir aquí
 ]);
@@ -135,15 +135,15 @@ Edita `skills/enrutador-agentes/SKILL.md` y añade una entrada en la tabla de en
 ## PASO 7 — Confirmar resultado
 
 ```bash
-node cli/index.js doctor
+fragua doctor
 ```
 
 Muestra al usuario:
 ```
 ✅ Agente "{nombre}" creado:
    agents/{nombre}.md
-   Registrado en plugin.json
-   {Si read-only: Añadido a READ_ONLY_AGENTS en pre-tool-guard.js}
+   Copias por herramienta regeneradas (anfitriones/)
+   {Si read-only: Añadido a AGENTES_SOLO_LECTURA en core/evidencia/guardian-reglas.js}
 
 Próximos pasos:
   1. Revisa agents/{nombre}.md y ajusta el prompt a tu caso de uso

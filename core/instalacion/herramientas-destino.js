@@ -13,6 +13,7 @@
  */
 
 import { isAbsolute, relative, resolve } from 'node:path';
+import { CLAVES_PERFIL, PERFILES } from '../enrutador/perfiles.js';
 
 /**
  * @typedef {Object} Integracion
@@ -26,84 +27,21 @@ import { isAbsolute, relative, resolve } from 'node:path';
  * @property {string} consultado Fecha de consulta de la fuente (AAAA-MM-DD).
  */
 
-const FECHA = '2026-10-13';
-/** Fecha de consulta de las filas añadidas después del spike S0.1 (Zed y Goose). */
-const FECHA_2 = '2026-11-11';
 /**
- * Fecha en que se releyeron las fuentes que habían cambiado de sitio (Codex: developers.openai.com/codex/skills redirige a
- * learn.chatgpt.com; Windsurf: docs.windsurf.com redirige a docs.devin.ai). Ver tests/fuentes-integraciones.test.js.
+ * Vista de la tabla de perfiles (core/enrutador/perfiles.js) con los campos que usa quien solo necesita saber dónde van las skills
+ * de una herramienta. No se escribe a mano: añadir una herramienta es añadir su perfil.
+ * `nativa`: la herramienta lee la fuente de la metodología sin adaptar (solo se conserva para quien aún la consulta).
+ * @type {Readonly<Record<string, Integracion>>}
  */
-const FECHA_3 = '2026-11-24';
+export const INTEGRACIONES = Object.freeze(Object.fromEntries(CLAVES_PERFIL.map((clave) => {
+  const p = PERFILES[clave];
+  return [clave, Object.freeze({
+    clave, nombre: p.nombre, carpetaSkills: p.skills.proyecto, nativa: p.sustituciones.textoNativo,
+    invocacion: p.invocacion, ejemplo: p.ejemplo, fuente: p.fuente, consultado: p.consultado,
+  })];
+})));
 
-/** @type {Readonly<Record<string, Integracion>>} */
-export const INTEGRACIONES = Object.freeze({
-  claude: {
-    clave: 'claude', nombre: 'Claude Code', carpetaSkills: '.claude/skills', nativa: true,
-    invocacion: '/<comando> en Claude Code', ejemplo: '/forge "describe tu idea"',
-    // Confirmada el 2026-10-14: .claude/skills/<nombre>/SKILL.md y .claude/agents/ (docs.claude.com redirige aquí)
-    fuente: 'https://code.claude.com/docs/en/skills', consultado: '2026-10-14',
-  },
-  generica: {
-    clave: 'generica', nombre: 'Genérica (carpeta a elegir)', carpetaSkills: null, nativa: false,
-    invocacion: 'según tu herramienta: skill por nombre', ejemplo: 'skill forge',
-    fuente: 'https://agentskills.io/specification', consultado: FECHA,
-  },
-  agents: {
-    clave: 'agents', nombre: 'Carpeta común .agents/skills', carpetaSkills: '.agents/skills', nativa: false,
-    invocacion: 'según la herramienta (Codex: $nombre; Gemini, Cursor, opencode, Copilot, Windsurf leen esta carpeta)', ejemplo: '$forge',
-    fuente: 'https://learn.chatgpt.com/docs/build-skills', consultado: FECHA_3,
-  },
-  codex: {
-    clave: 'codex', nombre: 'Codex CLI', carpetaSkills: '.agents/skills', nativa: false,
-    invocacion: '$<nombre> o /skills; implícita por descripción', ejemplo: '$forge',
-    fuente: 'https://learn.chatgpt.com/docs/build-skills', consultado: FECHA_3,
-  },
-  // Zed y Goose: carpeta confirmada el 2026-11-11 en su documentación oficial (ambas leen `.agents/skills/` del proyecto)
-  zed: {
-    clave: 'zed', nombre: 'Zed', carpetaSkills: '.agents/skills', nativa: false,
-    invocacion: '/<nombre> o @skill en el editor del mensaje; automática por descripción', ejemplo: '/forge',
-    fuente: 'https://zed.dev/docs/ai/skills', consultado: FECHA_2,
-  },
-  goose: {
-    clave: 'goose', nombre: 'Goose', carpetaSkills: '.agents/skills', nativa: false,
-    invocacion: 'por descripción o pidiendo «usa la skill <nombre>»; /skills <nombre> en la CLI', ejemplo: 'pide "usa la skill forge"',
-    fuente: 'https://goose-docs.ai/docs/guides/context-engineering/using-skills', consultado: FECHA_2,
-  },
-  copilot: {
-    clave: 'copilot', nombre: 'GitHub Copilot', carpetaSkills: '.github/skills', nativa: false,
-    invocacion: 'automática por descripción; /<nombre> en el chat', ejemplo: '/forge',
-    fuente: 'https://code.visualstudio.com/docs/copilot/customization/agent-skills', consultado: FECHA,
-  },
-  cursor: {
-    clave: 'cursor', nombre: 'Cursor', carpetaSkills: '.cursor/skills', nativa: false,
-    invocacion: '/<nombre> en el chat del agente; automática', ejemplo: '/forge',
-    fuente: 'https://cursor.com/docs/context/skills', consultado: FECHA,
-  },
-  gemini: {
-    clave: 'gemini', nombre: 'Gemini CLI', carpetaSkills: '.gemini/skills', nativa: false,
-    invocacion: 'la herramienta activate_skill la activa por descripción; /skills la gestiona', ejemplo: 'pide "usa la skill forge"',
-    fuente: 'https://geminicli.com/docs/cli/skills/', consultado: FECHA,
-  },
-  windsurf: {
-    clave: 'windsurf', nombre: 'Windsurf', carpetaSkills: '.devin/skills', nativa: false,
-    // `@<nombre>` es lo que Fragua genera, pero NO está confirmado: la documentación vigente (docs.devin.ai, leída el 2026-11-24)
-    // documenta `/<nombre>` y no menciona Cascade. Decisión pendiente del dueño hasta la prueba manual (F5).
-    invocacion: '@<nombre> en Cascade (sin confirmar: la documentación vigente muestra /<nombre>); automática', ejemplo: '@forge',
-    fuente: 'https://docs.devin.ai/desktop/cascade/skills', consultado: FECHA_3,
-  },
-  opencode: {
-    clave: 'opencode', nombre: 'opencode', carpetaSkills: '.opencode/skills', nativa: false,
-    invocacion: 'herramienta skill({name}); /<nombre> solo con opencode/slash', ejemplo: 'skill({ name: "forge" })',
-    fuente: 'https://opencode.ai/docs/skills/', consultado: FECHA,
-  },
-  kiro: {
-    clave: 'kiro', nombre: 'Kiro', carpetaSkills: '.kiro/skills', nativa: false,
-    invocacion: '/<nombre>; automática', ejemplo: '/forge',
-    fuente: 'https://kiro.dev/docs/skills/', consultado: FECHA,
-  },
-});
-
-/** Integración por defecto: el camino de siempre de `forge init`. */
+/** La que se instala por compatibilidad cuando nadie dice nada (ver plan-instalacion.js). */
 export const INTEGRACION_POR_DEFECTO = 'claude';
 
 /** Claves válidas, en el orden de la tabla. */

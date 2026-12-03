@@ -1,11 +1,15 @@
 ---
 name: observabilidad-consumo
-description: Lee .sdd/observabilidad/consumo.jsonl y genera un reporte de actividad de agentes — invocaciones por agente, archivos tocados, picos y señales de fan-out excesivo. Referencia cruzada con orquestacion-ptc y compresion-tokens.
-model: haiku
-allowed-tools: Read, Bash
+description: "Lee .sdd/observabilidad/consumo.jsonl y genera un reporte de actividad de agentes: invocaciones por agente, archivos tocados, picos y señales de fan-out excesivo. Úsala cuando quieras ver cuánto consumen los agentes o diagnosticar un gasto alto."
+compatibility: "El registro de consumo lo escribe el hook agent-memory.js del guardián de Fragua; sin ese hook en tu herramienta, no hay datos que leer."
+allowed-tools: Read Bash
+metadata:
+  fragua-nivel: "economico"
 ---
 
 # Skill: Observabilidad de Consumo
+
+> **Solo lo instalado.** La instalación por defecto (perfil esencial) trae pocos agentes y skills. Si algo de esta guía nombra uno que no está en este proyecto, no finjas usarlo: dilo y di que se instala con `fragua update --perfil completo` (perfil completo).
 
 ## Propósito
 
@@ -68,7 +72,7 @@ Umbrales por defecto (ajustables en `.sdd/sdd.config.yaml`):
 |-------|--------|-----------------|
 | >5 agentes distintos en una fase | Alto | Revisar si la orquestación PTC puede colapsar en menos agentes |
 | >20 invocaciones de un mismo agente | Medio | Revisar si el agente entra en loop o hace trabajo redundante |
-| >500 KB de bytes escritos totales | Informativo | Considerar comprimir memoria con `compresion-tokens` |
+| >500 KB de bytes escritos totales | Informativo | Considerar comprimir memoria con `/sdd.comprimir` |
 
 ```
 node -e "
@@ -96,7 +100,7 @@ if (agentes.size > 5) alertas.push('⚠️  Fan-out alto: ' + agentes.size + ' a
 for (const [a, n] of Object.entries(invocPorAgente)) {
   if (n > 20) alertas.push('⚠️  Agente en loop posible: ' + a + ' (' + n + ' invocaciones)');
 }
-if (bytesTotal > 500_000) alertas.push('ℹ️  Escritura alta: ' + Math.round(bytesTotal/1024) + ' KB — considera compresion-tokens');
+if (bytesTotal > 500_000) alertas.push('ℹ️  Escritura alta: ' + Math.round(bytesTotal/1024) + ' KB — considera comprimir la memoria');
 
 if (alertas.length === 0) {
   console.log('✅ Sin alertas de fan-out');
@@ -162,4 +166,4 @@ for (const [m, n] of top) console.log('  ' + m + '  →  ' + n + ' eventos');
 - Los `bytes` miden el contenido de cada escritura — son un **proxy de magnitud**, no el consumo real de tokens del modelo
 - Para vaciar el ledger al inicio de una sesión nueva: `echo "" > .sdd/observabilidad/consumo.jsonl`
 - Cruzar con `orquestacion-ptc` para decidir cuándo paralelizar vs. serializar agentes
-- Cruzar con `compresion-tokens` para decidir cuándo comprimir los archivos `.sdd/memoria/`
+- Cruzar con `/sdd.comprimir` para decidir cuándo comprimir los archivos `.sdd/memoria/`

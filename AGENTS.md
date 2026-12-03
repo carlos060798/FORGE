@@ -5,7 +5,9 @@ Instrucciones para agentes de código que trabajan en este repositorio. Léelas 
 ## Qué es este proyecto
 
 FORGE convierte una idea en software especificado, construido y verificado, siguiendo una metodología de desarrollo guiado por especificaciones en español.
-Es un paquete de npm (`fragua`; antes `forja-mvp`) y un plugin de Claude Code: un motor en JavaScript (módulos ESM, Node ≥20, sin paso de compilación) más comandos, agentes y plantillas en Markdown.
+Es un paquete de npm (`fragua`; antes `forja-mvp`): un motor en JavaScript (módulos ESM, Node ≥20, sin paso de compilación) más una metodología neutral (comandos, skills, agentes y plantillas en Markdown) que un enrutador adapta a cada herramienta de código; para Claude Code se distribuye además como plugin.
+
+Este archivo es el de instrucciones del repositorio para cualquier agente. `CLAUDE.md` solo lo importa (`@AGENTS.md`), porque Claude Code no lo lee si existe su propio archivo.
 
 ## Cómo ejecutar las pruebas
 
@@ -17,6 +19,7 @@ npm test
 - `npm run test:rapido` salta los archivos lentos (los de `tests/lentos.txt`) y `npm run test:lento` ejecuta solo esos. `npm test` (`scripts/pruebas.mjs todo`) sigue ejecutándolos todos y es lo que corre la CI; usa la rápida mientras trabajas y la completa antes de entregar.
 - **Cuarentena** (`tests/cuarentena.txt`, ADR-23): una prueba que falla solo bajo carga o por el entorno, y pasa aislada, se puede apartar **solo** con una incidencia abierta que la nombre, la fecha y un motivo (`ruta | #N | AAAA-MM-DD | motivo`). `npm test` la excluye; `npm run test:cuarentena` (job `cuarentena` de la CI, no bloqueante) la sigue ejecutando. Caduca a los 30 días (hay que renovar la fecha tras revisar la incidencia, o sacarla), hay un tope de 5, y sale cuando pasa tres veces seguidas en ese job. No se suben tiempos límite a ciegas ni se reintentan pruebas.
 - Las pruebas que necesitan Docker se saltan solas. Para ejecutarlas, con Docker en marcha: `FORGE_TEST_DOCKER=1 npm test` (o un archivo concreto: `FORGE_TEST_DOCKER=1 node --test tests/sandbox-real.test.js`).
+- **Sin residuos:** `npm test` y sus variantes dan a cada ejecución su carpeta temporal y la borran al terminar, también si falla o se interrumpe. Un archivo lanzado suelto escribe en la zona temporal del sistema: si crea muchas carpetas, impórtale antes que nada `tests/helpers-sin-residuos.js` y anótalo en `tests/pesados-en-temporales.txt`.
 - Un archivo suelto: `node --test tests/<módulo>.test.js`.
 - Tipos (opcional): `npm run typecheck`, que comprueba `core/**/*.js` sobre JSDoc.
 - Las pruebas no llaman a modelos de pago: usan el proveedor de pruebas (`FORGE_LLM_PROVIDER=stub`) y dobles de prueba. No añadas una prueba que necesite una clave.
@@ -28,7 +31,8 @@ npm test
 |---------|--------------|
 | `core/` | Motor ejecutable, sin dependencia del anfitrión. `core/ciclo/` (ciclo verificado), `core/sandbox/` (aislamiento con Docker), `core/mcp/` (servidor de herramientas), `core/llm-providers/` (proveedores de modelos) |
 | `cli/` | Punto de entrada de terminal (`forge`) |
-| `claude-hooks/` | Integración con Claude Code |
+| `core/enrutador/` | Perfiles por herramienta (única fuente de sus diferencias) y generadores de variantes |
+| `guardian/` | Guardián y memoria de agentes: los hooks de cada herramienta (plantilla propia o copia autónoma). `claude-hooks/` queda como compatibilidad (reexports) durante una versión menor |
 | `commands/`, `agents/`, `skills/`, `plantillas/` | La metodología, en Markdown |
 | `tests/` | Un archivo `<módulo>.test.js` por módulo de `core/` |
 | `docs/` | Documentación de uso |
@@ -49,6 +53,12 @@ Resumen de [`.sdd/memoria/constitucion.md`](.sdd/memoria/constitucion.md), que e
 - Las decisiones que dirigen el flujo (éxito, reintento, parada) se basan en códigos de resultado y en el estado, nunca en buscar texto en una salida ni en el juicio de un modelo.
 - Toda sesión que consuma un modelo tiene un tope de gasto.
 - Ningún documento afirma una capacidad que el código no tiene. Lo no verificado se marca como tal.
+
+## Herramientas de código
+
+- Nada del motor, del instalador ni de la metodología depende de una herramienta: lo propio de cada una es un dato de `core/enrutador/perfiles.js`. Añadir una herramienta es añadir un perfil.
+- La fuente (`commands/`, `skills/`, `agents/`) no nombra productos en su camino principal; lo propio va en apartados `## En <herramienta>` o en `references/en-<herramienta>.md`.
+- Tras tocar la fuente: `node scripts/generar-skills.mjs` y `node scripts/generar-anfitriones.mjs`, y sus `--verificar` en verde.
 
 ## Convenciones
 

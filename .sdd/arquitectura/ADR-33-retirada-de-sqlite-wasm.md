@@ -56,3 +56,9 @@ Si una funcionalidad futura necesitara SQLite en Node 20 o 22.0-22.4 sin alterna
 - `core/decisions/decision-store.js:22-31`; `claude-hooks/agent-memory.js:258-273`; `claude-hooks/shared/config.js:61-78`.
 - ADR-14 (precedente: capacidad resuelta sin dependencia nueva).
 - `docs/PROBLEMAS-CONOCIDOS.md:484`; `reports/Plan consolidado de modos y componentes Forja.md` §6.
+
+## Nota de 2026-12-02: retiro ejecutado por orden del dueño
+
+El 2026-12-02 el dueño ordenó retirar la dependencia, en el chat de la sesión (spec `2026-12-02-retiro-sqlite-wasm`). Se repitió la búsqueda: ningún archivo de código, prueba ni script la importa, y en `package-lock.json` solo el proyecto raíz la exigía. Se quitó de `package.json` y de `package-lock.json` a mano, sin `npm install`, y se corrigieron los documentos vigentes; los informes con fecha conservan su texto con una nota de superado. Una instalación limpia con `npm ci` y la matriz de la CI no se han ejecutado con este cambio.
+
+Este ADR sigue en `propuesta`: el cambio de estado (pasar a `aceptada`) queda para el dueño, como cualquier otro.

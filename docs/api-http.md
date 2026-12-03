@@ -8,8 +8,10 @@ Una API para que un programa de tu equipo lance el ciclo verificado, consulte su
 ## Arrancar
 
 ```bash
-npx fragua api [--port 3002] [--cwd <proyecto>]
+fragua api [--port 3002] [--cwd <proyecto>]
 ```
+
+`fragua` es el binario del paquete, que no está publicado en npm (no verificado): instálalo desde el repositorio (`npm install -g .`) o ejecuta `node <ruta-al-clon>/cli/index.js api`.
 
 Escribe **una línea JSON** por la salida estándar con la dirección y el secreto, y el resto por la de errores:
 
@@ -70,3 +72,7 @@ curl -s -H "Authorization: Bearer $T" http://127.0.0.1:3002/v1/ejecuciones/<id>
 - Hereda todos los límites del ciclo (ver `docs/ciclo-verificado.md`).
 - **El modo y el modelo no se eligen por la API**: siempre `run --motor ciclo` o `resume --motor ciclo`.
 - **No hay ruta para cancelar una ejecución**: solo termina por sí sola, a las 2 horas o al cerrar la API.
+
+## Relación con el servidor MCP por HTTP
+
+`fragua mcp --transporte http` (spec `2026-12-02-mcp-http`) es otro servidor, en otro puerto (`3003` por defecto), que habla el protocolo MCP y no esta API; por defecto comparte el mismo contrato de acceso (secreto `Bearer` impreso al arrancar, `127.0.0.1`, rechazo de `Origin` y de `Host` ajeno) y los mismos límites (sin TLS ni OAuth propios). A diferencia de esta API, puede exponerse de forma explícita (`--host`, `--host-permitido`, secreto de 32 caracteres; ver [DESPLIEGUE.md](DESPLIEGUE.md)). Detalle en [servidor-mcp.md](servidor-mcp.md#transporte-http-desplegable).

@@ -16,6 +16,7 @@ import {
 } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { validateArtefacto } from '../core/schemas/index.js';
+import { specActivaDeEstado } from '../core/aprobaciones-identidad.js';
 import { crearDirectorio, escribirArchivo } from '../core/escritura-segura.js';
 
 /** Versión del paquete: se lee de package.json para que lo exportado no declare una versión antigua (spec 2026-11-11-correcciones-de-precision). */
@@ -39,7 +40,7 @@ function leerIR(cwd) {
 }
 
 function leerSpec(cwd, estado) {
-  const specId = estado.spec_activa;
+  const specId = specActivaDeEstado(estado);
   if (!specId) return null;
   const path = join(cwd, '.sdd', 'especificaciones', specId, 'spec.md');
   if (!existsSync(path)) return null;
@@ -220,7 +221,7 @@ function exportarOpenSpec(ir, estado, tareas, adrs) {
     adrs,
     meta: {
       ir_id: ir?.id ?? null,
-      spec_activa: estado.spec_activa ?? null,
+      spec_activa: specActivaDeEstado(estado),
       plan_activo: estado.plan_activo ?? null,
     },
   };

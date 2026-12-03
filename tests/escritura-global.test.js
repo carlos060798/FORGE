@@ -13,6 +13,7 @@
  * Con un HOME falso: nada de esto toca el ~/.claude de quien ejecuta las pruebas.
  */
 
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -73,7 +74,7 @@ describe("N-04 — cada destino con su raíz, y sin éxito si faltó algo", () =
     assert.ok(existsSync(join(cwd, ".sdd", "estado.json")));
     assert.ok(existsSync(join(cwd, ".sdd", "especificaciones", "template-api-rest", "spec.md")));
     assert.ok(!existsSync(join(home, ".claude", ".sdd")));
-    assert.match(r.salida, /FORGE listo/);
+    assert.match(r.salida, /Fragua listo/);
   });
 
   test("init --global --ui instala el dashboard en el proyecto", () => {
@@ -259,7 +260,7 @@ describe("N-13 — destinos raros: aviso y se sigue, nunca una traza ni un cuelg
     assert.equal(r.status, 1, r.salida);
     assert.ok(!hayTraza(r.salida), "sin traza:\n" + r.salida);
     assert.match(r.salida, /NO terminó bien/);
-    assert.doesNotMatch(r.salida, /FORGE instalado/);
+    assert.doesNotMatch(r.salida, /Fragua instalado/);
     // Lo que no depende del destino raro sí se hizo
     assert.ok(existsSync(join(cwd, ".claude", "commands", "forge.md")) || existsSync(join(cwd, ".sdd")), r.salida);
     esperado?.(cwd, r);

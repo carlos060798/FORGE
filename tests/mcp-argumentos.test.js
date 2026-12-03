@@ -12,9 +12,9 @@ import { leerArgumentosMcp } from '../core/mcp/argumentos.js';
 const CLI = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'cli', 'index.js');
 
 test('acepta la forma con espacio y la forma con «=»', () => {
-  assert.deepEqual(leerArgumentosMcp(['--perfil', 'verificacion', '--cwd', '/p']), { ok: true, perfil: 'verificacion', cwd: '/p' });
-  assert.deepEqual(leerArgumentosMcp(['--perfil=verificacion', '--cwd=/p']), { ok: true, perfil: 'verificacion', cwd: '/p' });
-  assert.deepEqual(leerArgumentosMcp([]), { ok: true });
+  assert.deepEqual(leerArgumentosMcp(['--perfil', 'verificacion', '--cwd', '/p']), { ok: true, perfil: 'verificacion', cwd: '/p', transporte: 'stdio' });
+  assert.deepEqual(leerArgumentosMcp(['--perfil=verificacion', '--cwd=/p']), { ok: true, perfil: 'verificacion', cwd: '/p', transporte: 'stdio' });
+  assert.deepEqual(leerArgumentosMcp([]), { ok: true, transporte: 'stdio' });
 });
 
 test('rechaza lo desconocido, lo repetido y lo que no trae valor', () => {

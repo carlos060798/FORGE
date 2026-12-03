@@ -1,0 +1,25 @@
+# Archivos de prueba que más dejaban en la zona temporal (medición archivo a archivo del 2026-12-02: 299 archivos,
+# 2681 carpetas, 66 715 entradas y unos 490 MB por pasada; estos suman la mayor parte). Cada uno importa primero
+# tests/helpers-sin-residuos.js. Un archivo por línea; '#' comenta.
+tests/proyecto-hostil.test.js
+tests/instalador-invertido.test.js
+tests/guardian-autonomo-instalacion.test.js
+tests/puesta-al-dia-revision.test.js
+tests/instalacion-integraciones.test.js
+tests/doctor-guardian-autonomo.test.js
+tests/integraciones-extremo-a-extremo.test.js
+tests/agents-md.test.js
+tests/hooks-anfitrion.test.js
+tests/pruebas-por-anfitrion.test.js
+tests/escritura-global.test.js
+tests/agentes-nativos.test.js
+tests/instalacion-con-hooks.test.js
+tests/integraciones-aislamiento.test.js
+tests/skills-exportar-bundle.test.js
+tests/instalacion-anfitrion.test.js
+tests/ciclo-mutacion.test.js
+tests/ciclo-motor.test.js
+tests/instalacion-equivalencia.test.js
+tests/ciclo-turnos.test.js
+tests/guardian-orden-anclada.test.js
+tests/instalacion-skills-comandos.test.js

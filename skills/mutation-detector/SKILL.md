@@ -1,8 +1,9 @@
 ---
 name: mutation-detector
-model: haiku
-description: Detecta mutaciones (cambios) en archivos del proyecto para el seguimiento de calidad. Úsala tras implementar o verificar para saber qué archivos cambiaron y alimentar el reporte de defectos.
-allowed-tools: Read, Bash
+description: "Detecta qué archivos del proyecto cambiaron para el seguimiento de calidad y alimenta el reporte de defectos. Úsala tras implementar o verificar, para saber qué archivos cambiaron."
+allowed-tools: Read Bash
+metadata:
+  fragua-nivel: "economico"
 ---
 
 # Skill: Mutation Detector

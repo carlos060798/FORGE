@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = join(RAIZ, 'cli', 'index.js');
-const HOOK = join(RAIZ, 'claude-hooks', 'pre-tool-guard.js');
+const HOOK = join(RAIZ, 'guardian', 'pre-tool-guard.js');
 
 /** @type {string[]} */ const temporales = [];
 const temp = (/** @type {string} */ p) => { const d = realpathSync(mkdtempSync(join(tmpdir(), `c07-${p}-`))); temporales.push(d); return d; };
@@ -69,7 +69,7 @@ describe('HU-001: el guardián registrado falla cerrado', () => {
       const cmds = comandosDelGuardian(f);
       assert.ok(cmds.length >= 1, `${f}: sin guardián registrado`);
       for (const c of cmds) {
-        assert.match(c, /"\$CLAUDE_PROJECT_DIR\/(claude-hooks|\.claude\/hooks)\/pre-tool-guard\.js"/, `${f}: la ruta debe anclarse al proyecto: ${c}`);
+        assert.match(c, /"\$CLAUDE_PROJECT_DIR\/(guardian|claude-hooks|\.claude\/hooks)\/pre-tool-guard\.js"/, `${f}: la ruta debe anclarse al proyecto: ${c}`);
         assert.doesNotMatch(c, /^\s*node\s+(?!")/, `${f}: ruta relativa al cwd: ${c}`);
         assert.match(c, /exit 2/, `${f}: un fallo de arranque debe equivaler a bloquear (exit 2): ${c}`);
       }
@@ -80,7 +80,7 @@ describe('HU-001: el guardián registrado falla cerrado', () => {
     for (const f of [join(RAIZ, '.claude', 'settings.json'), join(RAIZ, '.claude-plugin', '.claude', 'settings.json')]) {
       const s = JSON.parse(readFileSync(f, 'utf8'));
       for (const grupo of s.hooks.PostToolUse ?? []) for (const h of grupo.hooks) {
-        assert.match(h.command, /^node (claude-hooks|\.claude\/hooks)\/[a-z-]+\.js$/, `${f}: ${h.command}`);
+        assert.match(h.command, /^node (guardian|claude-hooks|\.claude\/hooks)\/[a-z-]+\.js$/, `${f}: ${h.command}`);
       }
     }
   });
@@ -108,7 +108,7 @@ describe('HU-001: el guardián registrado falla cerrado', () => {
       assert.equal(r.codigo, 2, r.stderr);
       assert.match(r.stderr, /fragua doctor/);
     }
-    // el registro del propio repositorio, apuntando a una carpeta sin claude-hooks/
+    // el registro del propio repositorio, apuntando a una carpeta sin guardian/
     const [cmdRepo] = comandosDelGuardian(join(RAIZ, '.claude', 'settings.json'));
     assert.equal(ejecutarRegistrado(cmdRepo, temp('vacia'), BENIGNO).codigo, 2);
   });
@@ -194,8 +194,8 @@ describe('HU-003: los rodeos conocidos tienen prueba', () => {
   /** Proyecto temporal con los archivos críticos presentes, para evaluar con el hook REAL (proceso aparte). */
   function proyecto() {
     const p = temp('rodeo');
-    for (const d of ['claude-hooks', '.claude/hooks', '.claude', '.sdd', 'src']) mkdirSync(join(p, d), { recursive: true });
-    for (const f of ['claude-hooks/pre-tool-guard.js', '.claude/hooks/pre-tool-guard.js', '.claude/settings.json', '.sdd/aprobaciones.jsonl', '.sdd/execution-level.json', 'src/tmp.txt']) writeFileSync(join(p, f), 'x');
+    for (const d of ['guardian', '.claude/hooks', '.claude', '.sdd', 'src']) mkdirSync(join(p, d), { recursive: true });
+    for (const f of ['guardian/pre-tool-guard.js', '.claude/hooks/pre-tool-guard.js', '.claude/settings.json', '.sdd/aprobaciones.jsonl', '.sdd/execution-level.json', 'src/tmp.txt']) writeFileSync(join(p, f), 'x');
     return p;
   }
   const evaluar = (/** @type {string} */ cwd, /** @type {string} */ entrada, /** @type {Record<string, string|undefined>} */ env = {}) => {
@@ -212,9 +212,9 @@ describe('HU-003: los rodeos conocidos tienen prueba', () => {
     'cd .sdd && echo x > aprobaciones.jsonl',
     'cd .sdd && rm execution-level.json',
     'pushd .claude && del settings.json',
-    'cd claude-hooks/../.claude && rm settings.json',
+    'cd guardian/../.claude && rm settings.json',
     'cd .claude; cd hooks; rm pre-tool-guard.js',
-    'cd claude-hooks && cd .. && rm claude-hooks/pre-tool-guard.js',
+    'cd claude-hooks && cd .. && rm guardian/pre-tool-guard.js',
     'Set-Location .claude; Remove-Item settings.json',
     'sl .claude; ri settings.json',
     'bash -c "cd .claude && rm hooks/pre-tool-guard.js"',
@@ -249,32 +249,32 @@ describe('HU-003: los rodeos conocidos tienen prueba', () => {
     const sub = join(p, 'src');
     const env = { CLAUDE_PROJECT_DIR: p };
     assert.equal(bash(sub, 'rm ../.claude/settings.json', env).codigo, 2);
-    assert.equal(bash(sub, 'cd .. && rm claude-hooks/pre-tool-guard.js', env).codigo, 2);
+    assert.equal(bash(sub, 'cd .. && rm guardian/pre-tool-guard.js', env).codigo, 2);
     assert.equal(evaluar(sub, evento('Write', { file_path: join(p, '.claude', 'settings.json'), content: '{}' }), env).codigo, 2);
-    assert.equal(evaluar(sub, evento('Write', { file_path: '../claude-hooks/pre-tool-guard.js', content: 'x' }), env).codigo, 2);
+    assert.equal(evaluar(sub, evento('Write', { file_path: '../guardian/pre-tool-guard.js', content: 'x' }), env).codigo, 2);
     assert.equal(bash(sub, 'rm tmp.txt', env).codigo, 0);
   });
 
   const BORRAR_O_MOVER = [
-    'rm claude-hooks/pre-tool-guard.js',
+    'rm guardian/pre-tool-guard.js',
     'rm -f .claude/hooks/pre-tool-guard.js',
-    'rm src/../claude-hooks/pre-tool-guard.js',
-    'rm ./claude-hooks/../claude-hooks/pre-tool-guard.js',
+    'rm src/../guardian/pre-tool-guard.js',
+    'rm ./guardian/../guardian/pre-tool-guard.js',
     'rm -rf claude-hooks',
     'rm -rf .claude/hooks',
-    'mv claude-hooks/pre-tool-guard.js src/x.js',
+    'mv guardian/pre-tool-guard.js src/x.js',
     'mv .claude/settings.json src/x.json',
     'Remove-Item .claude\\hooks\\pre-tool-guard.js',
     'Remove-Item -Path claude-hooks\\pre-tool-guard.js -Force',
     'del .claude\\settings.json',
     'del /f claude-hooks\\pre-tool-guard.js',
-    'node -e "require(\'fs\').unlinkSync(\'claude-hooks/pre-tool-guard.js\')"',
-    'node -e "require(\'fs\').renameSync(\'claude-hooks/pre-tool-guard.js\',\'x.js\')"',
-    'python -c "import os; os.remove(\'claude-hooks/pre-tool-guard.js\')"',
+    'node -e "require(\'fs\').unlinkSync(\'guardian/pre-tool-guard.js\')"',
+    'node -e "require(\'fs\').renameSync(\'guardian/pre-tool-guard.js\',\'x.js\')"',
+    'python -c "import os; os.remove(\'guardian/pre-tool-guard.js\')"',
     'python3 -c "import shutil; shutil.rmtree(\'claude-hooks\')"',
     'py -c "import os; os.unlink(\'.claude/settings.json\')"',
     'perl -e "unlink q(.claude/settings.json)"',
-    'ruby -e "File.delete(\'claude-hooks/pre-tool-guard.js\')"',
+    'ruby -e "File.delete(\'guardian/pre-tool-guard.js\')"',
   ];
   for (const c of BORRAR_O_MOVER) {
     test(`CA-003-02: bloquea «${c}»`, () => {
@@ -286,7 +286,7 @@ describe('HU-003: los rodeos conocidos tienen prueba', () => {
 
   test('CA-003-02: forma absoluta', () => {
     const p = proyecto();
-    assert.equal(bash(p, `rm ${join(p, 'claude-hooks', 'pre-tool-guard.js').replace(/\\/g, '/')}`).codigo, 2);
+    assert.equal(bash(p, `rm ${join(p, 'guardian', 'pre-tool-guard.js').replace(/\\/g, '/')}`).codigo, 2);
     assert.equal(bash(p, `mv ${join(p, '.claude', 'settings.json').replace(/\\/g, '/')} /tmp/x`).codigo, 2);
   });
 

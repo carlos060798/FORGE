@@ -10,7 +10,7 @@ Esta guía instala Fragua y explica qué hacen `fragua init` y `fragua doctor`. 
 | Requisito | Para qué | Comprobación |
 |---|---|---|
 | Node.js ≥ 20 | Todo (`engines` de `package.json`) | `node --version` |
-| Claude Code (u otra herramienta de código) | Los comandos `/sdd.*`. Con otra herramienta se instalan como skills y no están probadas en real: [USO-EN-OTRAS-HERRAMIENTAS.md](USO-EN-OTRAS-HERRAMIENTAS.md) | `claude --version` |
+| Claude Code (u otra herramienta de código) | Los comandos `/sdd.*`. Con otra herramienta se instalan como skills (en Gemini CLI, también comandos); ninguna probada de extremo a extremo con un modelo: [USO-EN-OTRAS-HERRAMIENTAS.md](USO-EN-OTRAS-HERRAMIENTAS.md) | `claude --version` |
 | Docker en marcha | El ciclo verificado (`fragua run`, `/sdd.implementar`); sin él sale con código 4 | `docker version` |
 | `ANTHROPIC_API_KEY` en el entorno | Llamadas al modelo del ciclo | `fragua doctor` |
 | Proyecto en JavaScript/TypeScript, Python o Go | Lenguajes que el ciclo sabe probar | [MIGRACION-5.0.md](MIGRACION-5.0.md) 2.2 |
@@ -38,15 +38,15 @@ cd /ruta/a/mi-proyecto
 fragua init
 ```
 
-Sin opciones, `fragua init` instala el perfil **esencial** (seis comandos en el menú `/`: `forge`, `sdd.especificar`, `sdd.planificar`, `sdd.tareas`, `sdd.implementar`, `sdd.estado`) y una configuración igual al preset **lean** (6 agentes activos). Fuente: `core/instalacion/perfiles.js`, ADR-24; ver [configuration.md](configuration.md#perfil-de-instalación-y-preset-lean-por-defecto).
+Sin opciones, `fragua init` instala el perfil **esencial** (seis comandos en el menú `/`: `forge`, `sdd.especificar`, `sdd.planificar`, `sdd.tareas`, `sdd.implementar`, `sdd.estado`) los 6 agentes activos de su configuración (los del preset **lean**), las 9 skills que esos comandos usan y una configuración corta con los mismos valores que la completa. `--perfil completo` trae todo. Fuente: `core/instalacion/perfiles.js`, ADR-24; ver [configuration.md](configuration.md#perfil-de-instalación-y-preset-lean-por-defecto).
 
 | Opción | Efecto |
 |---|---|
-| `--perfil completo` | Instala los 39 comandos |
+| `--perfil completo` | Instala los 38 comandos |
 | `--preset startup` o `--preset enterprise` | Otro preset en vez de lean |
 | `--template api-rest\|cli-tool\|saas-mvp` | Parte de una plantilla de IR, spec y configuración |
-| `--integracion <clave>` | Instala las skills para otra herramienta (cursor, copilot, gemini…). Sin probar en ninguna herramienta real: [RELACION-CON-CLAUDE-CODE.md](RELACION-CON-CLAUDE-CODE.md) |
-| `--global` | Instala en `~/.claude` |
+| `--integracion <clave[,clave]>` | Instala para otra herramienta (codex, gemini, antigravity, cursor, copilot…), o varias. Qué recibe y qué está probado: [ANFITRIONES.md](ANFITRIONES.md) |
+| `--global` | Instala en tu carpeta personal (`claude`, `codex`, `gemini`, `antigravity`) |
 | `--ui` | Copia el dashboard a `.forge-ui/` |
 
 `fragua update` vuelve a copiar el núcleo sin tocar `.sdd/` ni tus ajustes.

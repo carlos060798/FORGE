@@ -1,0 +1,4 @@
+# Modelo de lenguaje
+llm:
+  # Sin proveedor el programa no elige ninguno: se detiene y lo dice.
+  # provider: <anthropic | openai | ollama | gemini>

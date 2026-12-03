@@ -1,7 +1,7 @@
 ---
 name: enrutador-agentes
-description: Decide qué agente especializado activar para cada tarea según su tipo, fase y la configuración del proyecto.
-allowed-tools: Read, Bash
+description: "Decide qué agente especializado activar para cada tarea según su tipo, la fase y la configuración del proyecto. Úsala cuando haya que asignar una tarea a un agente o repartir el trabajo entre varios."
+allowed-tools: Read Bash
 ---
 
 # Skill: Enrutador de Agentes

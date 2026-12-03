@@ -18,6 +18,7 @@ import * as presupuestoCiclo from "../core/ciclo/presupuesto.js";
 import { SessionBudget, PRECIOS_POR_PROVEEDOR, precioDe } from "../core/session-budget.js";
 import { bus } from "../core/event-bus.js";
 import { abrirLibroClasico } from "../core/libro-clasico.js";
+import { aprobarSpecDePrueba } from "./helpers-spec-aprobada.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
@@ -264,6 +265,8 @@ describe("HU-002 — el motor clásico se detiene en el tope", () => {
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "demo", scripts: { test: "node --test" } }));
     writeFileSync(join(dir, ".sdd", "estado-tareas.json"), JSON.stringify({ tareas }));
     if (yaml) writeFileSync(join(dir, ".sdd", "sdd.config.yaml"), yaml);
+    // La CLI exige la aprobación firmada de la spec en `code`: con la clave del FORGE_HOME temporal de este archivo
+    aprobarSpecDePrueba(dir, { FORGE_HOME: HOME });
     return dir;
   }
   /** El proveedor de pruebas responde y declara un millón de tokens de entrada por llamada. */

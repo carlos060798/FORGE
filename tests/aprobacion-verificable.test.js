@@ -8,7 +8,7 @@
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -136,6 +136,29 @@ describe('HU-002: `fragua run` comprueba el registro firmado antes de gastar nad
     assert.equal(e.payload.from, 'code');
     assert.match(String(e.payload.firma), /^[0-9a-f]{64}$/, 'firmado con la clave local');
     assert.equal(eventoForzadoValido(cwd, e, env), true, 'la firma vale (misma forma que step --force)');
+  });
+
+  // Hallazgo de la revisión de documentación (2026-12-04): desde una etapa anterior a `plan` la puerta de la spec no aplica, y
+  // `--force` saltaba la comprobación de la etapa del ciclo sin dejar nada escrito, aunque el mensaje promete que queda registrado.
+  test('--force desde una etapa anterior a plan: el ciclo fuera de su etapa avisa y deja el evento firmado', () => {
+    const { cwd, env } = proyecto({ pipeline_step: 'spec', spec_aprobado: false });
+    // Sin Docker alcanzable la orden se detiene después de registrar: aquí solo se mide el registro
+    const r = correr(cwd, { ...env, DOCKER_HOST: 'tcp://127.0.0.1:1', FORGE_DOCKER_TIMEOUT_S: '5' }, ['run', '--tasks', TAREAS, '--motor', 'ciclo', '--force']);
+    assert.match(r.salida, /fuera de la etapa "code", forzado/);
+    const ruta = join(cwd, '.sdd', 'events.jsonl');
+    const eventos = existsSync(ruta) ? readFileSync(ruta, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
+    const e = eventos.find((x) => x.type === 'pipeline_step_forzado' && /fuera de la etapa/.test(String(x.payload?.motivo)));
+    assert.ok(e, 'hay un evento pipeline_step_forzado por ejecutar el ciclo fuera de su etapa');
+    assert.equal(e.payload.from, 'spec');
+    assert.equal(eventoForzadoValido(cwd, e, env), true, 'la firma vale');
+  });
+
+  test('control: sin --force, desde una etapa anterior el ciclo no se ejecuta y no hay evento', () => {
+    const { cwd, env } = proyecto({ pipeline_step: 'spec', spec_aprobado: false });
+    const r = correr(cwd, env, ['run', '--tasks', TAREAS, '--motor', 'ciclo']);
+    assert.notEqual(r.codigo, 0);
+    assert.match(r.salida, /solo se ejecuta en la etapa "code"/);
+    assert.equal(existsSync(join(cwd, '.sdd', 'events.jsonl')) && /pipeline_step_forzado/.test(readFileSync(join(cwd, '.sdd', 'events.jsonl'), 'utf8')), false);
   });
 });
 
@@ -326,7 +349,7 @@ describe('HU-003: la evidencia dice lo que se verificó', () => {
 });
 
 describe('HU-004: los comandos del anfitrión no saltan la puerta', () => {
-  const HOOK = join(RAIZ, 'claude-hooks', 'pre-tool-guard.js');
+  const HOOK = join(RAIZ, 'guardian', 'pre-tool-guard.js');
   /** Proyecto temporal con .sdd/estado.json real, para evaluar con el hook REAL (proceso aparte). */
   function conEstado() {
     const { cwd } = proyecto();

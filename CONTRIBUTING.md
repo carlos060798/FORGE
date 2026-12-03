@@ -17,9 +17,9 @@ Para corregir una errata, un enlace roto o una frase desfasada en `docs/`, `READ
 
 1. Haz un fork de https://github.com/carlos060798/FORGE y clónalo.
 2. Necesitas Node.js ≥ 20 (`node --version`). No necesitas Docker, ni Claude Code, ni claves de modelos.
-3. `npm install` (instala `@anthropic-ai/sdk`, `@sqlite.org/sqlite-wasm`, `acorn` y las herramientas de tipos).
+3. `npm install` (instala `acorn`, el opcional `@anthropic-ai/sdk` y las herramientas de tipos).
 4. Crea una rama y edita el archivo. Respeta el español del resto del documento.
-5. Si tocas cifras («14 agentes», «39 comandos», «31 skills») o enlaces, ejecuta `node --test tests/consistencia-cifras.test.js`: comprueba que las cifras de los documentos coinciden con el disco y que los enlaces relativos de los índices existen.
+5. Si tocas cifras («14 agentes», «38 comandos», «30 skills») o enlaces, ejecuta `node --test tests/consistencia-cifras.test.js`: comprueba que las cifras de los documentos coinciden con el disco y que los enlaces relativos de los índices existen.
 6. Ejecuta `npm run test:rapido` (salta los archivos lentos).
 7. Abre la PR contra `main` y rellena la plantilla. Una afirmación nueva en un documento debe poder comprobarse en el código: «ningún documento afirma una capacidad que el código no tiene» (AGENTS.md).
 
@@ -51,7 +51,7 @@ Es el de [AGENTS.md](AGENTS.md), sección «Cómo se cambia algo». Resumen:
 2. **La aprobación es del dueño del proyecto.** Ningún agente ni comando marca una aprobación por su cuenta, y tampoco tú: propón la spec en la PR o en una incidencia y espera. Mientras no esté aprobada, su estado es `borrador`.
 3. **Las pruebas se escriben antes que el código.** Son obligatorias para enrutado, presupuesto, política de aislamiento y confinamiento de rutas. Una prueba nueva debe fallar sin tu cambio. No debilites pruebas existentes para que pasen.
 4. **ADR para toda decisión técnica no trivial**, en `.sdd/arquitectura/ADR-NN-slug.md` (plantilla: [plantillas/decision-arquitectura.md](plantillas/decision-arquitectura.md)). `NN` es el siguiente número libre de esa carpeta: míralo el día que escribas (el último es el de número más alto de esa carpeta). La fecha va en la cabecera. Una dependencia nueva siempre exige un ADR.
-5. **Cierre:** el `verificacion.md` de la spec dice, criterio a criterio, qué tiene prueba, qué quedó a medias y qué no se hizo. Cada criterio `CA-NNN-NN` debe tener una prueba que lo cite (`npx fragua verificar --criterios`; lo ejecuta el job `evidencia`).
+5. **Cierre:** el `verificacion.md` de la spec dice, criterio a criterio, qué tiene prueba, qué quedó a medias y qué no se hizo. Cada criterio `CA-NNN-NN` debe tener una prueba que lo cite (`fragua verificar --criterios`; lo ejecuta el job `evidencia`).
 6. Actualiza [CHANGELOG.md](CHANGELOG.md) si el cambio es visible para quien usa el paquete.
 
 Cambios muy pequeños (errata, corrección evidente de un mensaje) no necesitan spec propia; si dudas, pregunta en la incidencia.
@@ -98,9 +98,9 @@ Fuente: [AGENTS.md](AGENTS.md) y [.sdd/memoria/constitucion.md](.sdd/memoria/con
 
 - **Idioma:** español en artefactos, mensajes al usuario, comentarios y nombres del dominio.
 - **Nombres:** archivos `kebab-case.js`; variables `camelCase`; constantes `MAYUSCULAS_CON_GUION_BAJO`; clases y tipos `PascalCase`.
-- **Módulos:** ESM puro (`import`/`export`), Node ≥ 20, sin paso de compilación. Tipos en JSDoc, opcionales. No hay linter ni formateador, y no se inventa uno sin un ADR.
+- **Módulos:** ESM puro (`import`/`export`), Node ≥ 20, sin paso de compilación. Tipos en JSDoc, opcionales. No hay linter ni formateador, y no se inventa uno sin un ADR. Sí hay un suelo de errores corrientes sin dependencias nuevas, `npm run estilo` (ADR-60, en propuesta; no es un linter completo).
 - **Pruebas:** `node:test` nativo, un archivo `tests/<módulo>.test.js` por módulo de `core/`.
-- **Dependencias:** hoy `@anthropic-ai/sdk`, `@sqlite.org/sqlite-wasm` y `acorn` (más `typescript` y `@types/node` solo para desarrollo). Ninguna dependencia nueva sin un ADR; las pesadas son opcionales y se cargan de forma perezosa. No se sube el mínimo de Node (≥ 20) sin versión MAYOR. Los hooks de `claude-hooks/` usan solo módulos `node:`.
+- **Dependencias:** hoy `acorn` (obligatoria) y `@anthropic-ai/sdk` (opcional desde la spec `2026-12-04-sdk-anthropic-opcional`: se carga solo al usar el proveedor `anthropic`; si falta, el error lo dice) (más `typescript` y `@types/node` solo para desarrollo). Ninguna dependencia nueva sin un ADR; las pesadas son opcionales y se cargan de forma perezosa. No se sube el mínimo de Node (≥ 20) sin versión MAYOR. Los hooks de `guardian/` usan solo módulos `node:`.
 - **Restricciones no negociables** (no ejecutar código de un modelo en el anfitrión con el ciclo activo, no escribir secretos en registros, no degradar en silencio, no fijar un proveedor de modelos en un módulo, etc.): lista completa en AGENTS.md, sección «Restricciones».
 - **Comentarios:** solo los porqués no obvios.
 - Versionado y publicación: [VERSIONING.md](VERSIONING.md) y [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md). Subir versión o publicar es decisión del dueño.
@@ -119,7 +119,7 @@ Pasos que las pruebas exigen:
 4. Menciónalo en [commands/sdd.ayuda.md](commands/sdd.ayuda.md).
 5. Si el agente cita `skills/<x>.md`, esa skill debe existir: la prueba falla si no.
 6. Actualiza las cifras («N agentes») en `README.md`, `package.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `docs/introduction.md`, `docs/GLOSARIO.md`, `docs-site/assets/data.js` y `docs-site/index.html`: `tests/consistencia-cifras.test.js` las compara con el disco. (`docs/0-INDICE.md` también se comprueba.)
-7. Si el agente es de solo lectura, añádelo a `AGENTES_SOLO_LECTURA` en `core/evidencia/guardian-reglas.js`; si necesita memoria, a `AGENTES_CON_MEMORIA` en `claude-hooks/agent-memory.js`. El reparto entre solo lectura y escritura también lo comprueba la prueba de cifras.
+7. Si el agente es de solo lectura, añádelo a `AGENTES_SOLO_LECTURA` en `core/evidencia/guardian-reglas.js`; si necesita memoria, a `AGENTES_CON_MEMORIA` en `guardian/agent-memory.js`. El reparto entre solo lectura y escritura también lo comprueba la prueba de cifras.
 8. Escribe las pruebas de lo que añada comportamiento. Los criterios del rol no solapado con agentes existentes los revisa la persona que mantiene el proyecto.
 
 Para proponer un agente sin implementarlo, usa la plantilla de incidencia «Propuesta de agente».

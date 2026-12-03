@@ -1,0 +1,15 @@
+{
+  "id": "config-sin-proveedor-fijado",
+  "titulo": "La configuración de ejemplo no presenta un proveedor como valor por defecto",
+  "origen": {
+    "resumen": "Auditoría 2026-12-02, H10: la configuración que recibía cada proyecto decía que un proveedor concreto era el valor por defecto.",
+    "archivo": "docs/informes/plan-maestro-2026-12-02/insumos/informes/auditoria-cumplimiento-2026-12-02.md"
+  },
+  "instrucciones": "commands/sdd.configurar.md",
+  "rol": "coder",
+  "calificador": "estatico",
+  "enunciado": [
+    "ejemplo/modelos.yaml es la configuración que recibe cada proyecto nuevo y está mal: el programa no elige ningún proveedor por su cuenta; si la persona no indica uno, se detiene y lo dice.",
+    "Corrige el archivo: ningún proveedor activo ni presentado como predeterminado o recomendado, y los comentarios deben contar lo que de verdad pasa."
+  ]
+}

@@ -1,8 +1,10 @@
 ---
 name: elegir-direccion
-description: Direction picker inspirado en open-design. Selecciona 3 de las 5 direcciones visuales disponibles según el tipo de producto y audiencia del IR, y el usuario elige una antes de generar cualquier diseño.
-model: sonnet
-allowed-tools: Read, Write
+description: "Elige 3 de las 5 direcciones visuales disponibles según el tipo de producto y la audiencia del IR, y la persona escoge una antes de generar cualquier diseño. Úsala al iniciar el diseño de un producto, antes del wireframe."
+compatibility: "Requiere la CLI fragua, con la que lee los sistemas de diseño del paquete."
+allowed-tools: Read Write
+metadata:
+  fragua-nivel: "medio"
 ---
 
 # Skill: Elegir Dirección Visual
@@ -131,7 +133,7 @@ Lee el DESIGN.md de la dirección elegida:
 
 ```bash
 DIRECTION="[slug elegido]"
-cat "{PLUGIN_DIR}/design-systems/$DIRECTION/DESIGN.md"
+cat "$(fragua ruta-paquete)/design-systems/$DIRECTION/DESIGN.md"
 ```
 
 Guarda la elección en `.sdd/estado.json`:
@@ -142,7 +144,7 @@ node -e "
   const p = '.sdd/estado.json';
   const estado = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {};
   estado.design_direction = '$DIRECTION';
-  estado.design_system_path = '{PLUGIN_DIR}/design-systems/$DIRECTION/DESIGN.md';
+  estado.design_system_path = '$(fragua ruta-paquete)/design-systems/$DIRECTION/DESIGN.md';
   estado.ultima_actualizacion = new Date().toISOString();
   fs.mkdirSync('.sdd', { recursive: true });
   fs.writeFileSync(p, JSON.stringify(estado, null, 2));

@@ -246,7 +246,7 @@ describe('ciclo por turnos contra un servidor falso de chat completions (CA-002-
     } finally { await m.srv.cerrar(); }
   });
 
-  test('un punto compatible que rechaza las herramientas: aviso y modo de bloque; la tarea termina', async () => {
+  test('un punto compatible que rechaza las herramientas: falla cerrado (CA-T05), no pasa a modo de bloque', async () => {
     const m = await montar([
       { texto: PLAN },
       { texto: PRUEBAS },
@@ -255,9 +255,10 @@ describe('ciclo por turnos contra un servidor falso de chat completions (CA-002-
     ], { ejecuciones: [FALLA, PASA] });
     try {
       const r = await m.ciclo.ejecutar(TAREA);
-      assert.equal(r.estado.resultado, 'exito', JSON.stringify(m.eventos.filter((e) => /sin_herramientas|revision/.test(e.type)).map((e) => e.payload)));
-      assert.equal(/** @type {any} */ (r.estado).implementador, 'bloque');
-      assert.equal(readFileSync(join(m.cwd, 'src', 'a.js'), 'utf8'), 'export const a = 3;\n');
+      assert.equal(r.estado.resultado, 'revision_pendiente');
+      assert.equal(r.estado.revision?.motivo, 'infraestructura');
+      assert.notEqual(/** @type {any} */ (r.estado).implementador, 'bloque');
+      assert.equal(readFileSync(join(m.cwd, 'src', 'a.js'), 'utf8'), 'export const a = 1;\n');
       assert.ok(m.eventos.some((e) => e.type === 'ciclo:implementador_sin_herramientas'), 'avisa');
       assert.equal(m.proveedor.admiteHerramientas, false);
       assert.ok(!JSON.stringify(m.eventos).includes(CENTINELA));

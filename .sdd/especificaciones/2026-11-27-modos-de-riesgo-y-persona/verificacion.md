@@ -46,12 +46,12 @@ Rojo comprobado: todas las pruebas nuevas se ejecutaron antes del código y fall
 | CA-003-03 | P1 | ✅ | En mvp+ la puerta `seguridad` es obligatoria (`tests/modos-minimos.test.js`, `tests/modos-lectores.test.js`) y una puerta no ejecutable no aprueba |
 | CA-003-04 | P1 | ⚠️ parcial | La etiqueta está en la evidencia y en `comprobarModo` (`tests/garantia-evidencia.test.js`, `tests/modos-minimos.test.js`). **Falta**: la plantilla inicial (`init`), diferida con el selector |
 | CA-004-01 | P1 | ✅ | `tests/modos-resolver.test.js` |
-| CA-004-02 | P1 | ✅ | `tests/modos-disparadores.test.js` (código 6; `fragua run` sale antes de crear `.sdd/estado.json` o `events.jsonl`, es decir, antes de llamar a un modelo) |
+| CA-004-02 | P1 | ✅ | `tests/modos-disparadores.test.js` (código 8; `fragua run` sale antes de crear `.sdd/estado.json` o `events.jsonl`, es decir, antes de llamar a un modelo) |
 | CA-004-03 | P1 | ✅ | `tests/modos-propiedad-suelo.test.js` |
 | CA-004-04 | P1 | ✅ | `tests/modos-disparadores.test.js` |
 | CA-004-05 | P2 | ❌ diferido | Sin corpus ni tasa publicada |
 | CA-004-06 | P1 | ✅ (regla) | `tests/modos-disparadores.test.js` sobre `disparadoresDeRespuestas`; el selector que la usa no existe |
-| CA-005-01 | P1 | ✅ | `tests/modos-bajada.test.js` (código 7, estado sin avanzar; estado editado a mano = el más alto) |
+| CA-005-01 | P1 | ✅ | `tests/modos-bajada.test.js` (código 9, estado sin avanzar; estado editado a mano = el más alto) |
 | CA-005-02 | P1 | ✅ (con TTY inyectado) · TTY real [NV] | `tests/modos-bajada.test.js` (función y orden real sin terminal) |
 | CA-005-03 | P1 | ✅ | `tests/modos-bajada.test.js` |
 | CA-005-04 | P1 | ⚠️ parcial | La marca «modo rebajado: de X a Y, motivo, fecha» sale en `comprobarModo` y en `evidencia.honestidad` (bypass `modo_rebajado`): `tests/modos-bajada.test.js`. No hay prueba de esquema sobre la evidencia tras una bajada real |
@@ -62,7 +62,7 @@ Rojo comprobado: todas las pruebas nuevas se ejecutaron antes del código y fall
 | CA-007-01 | P1 | ✅ | `tests/plantillas-claves-con-lector.test.js` |
 | CA-007-02 | P1 | ⚠️ parcial | Borradas de las plantillas: `comportamiento.*` salvo `numeracion_especificaciones` (declarativa, la lee un prompt), `calidad.permitir_*`, `longitud_archivo_maxima`. `agentes.*.activo/modelo` quedan como **declarativa** (no se borran: otras pruebas y el ejemplo de configuración las usan). `sesion.modo` y `perfil` (de `fragua config`) **no se tocaron**: la persona ya existe en el estado del usuario, pero `fragua config` sigue leyéndolas |
 | CA-008-01 | P1 | ❌ diferido | La degradación por gasto no consulta el piso (toca `core/ciclo/presupuesto.js`/`session-budget.js`, editados por otros) |
-| CA-008-02 | P1 | ✅ | `tests/modos-lectores.test.js` (código 8) |
+| CA-008-02 | P1 | ✅ | `tests/modos-lectores.test.js` (código 10) |
 | CA-009-01 | P1 | ❌ diferido | `init --modo/--persona`: otra entrega. Punto de extensión: `core/modos/selector.js` y `guardarPersona` |
 | CA-009-02 | P1 | ❌ diferido | Alias `--preset`: hoy `--preset` copia la plantilla, que ya escribe `modo.riesgo` (`tests/plantillas-claves-con-lector.test.js`); sin aviso de obsolescencia |
 | CA-009-03 | P1 | ❌ diferido | — |
@@ -71,7 +71,7 @@ Rojo comprobado: todas las pruebas nuevas se ejecutaron antes del código y fall
 ## Decisiones tomadas por delegación (pendientes de ratificar)
 
 1. **Sin `modo:` el modo es `personal`** (opción recomendada en §11), y entonces nada cambia: el mínimo de `motor.mutacion` en `personal` es `no` (el valor por defecto sigue siendo `informar`). La tabla de §6.3 se lee como «valor por defecto», no como suelo, para no romper los proyectos que tienen `mutacion: no`.
-2. **Códigos de salida** [NV]: 5 configuración del modo (incluida la persona en el repo), 6 riesgo no declarado, 7 bajada sin aprobar, 8 piso de modelo. Distintos de 0/1/3/4. Nota: dentro de `fragua run`, los errores de modo de `leerConfigCiclo` (p. ej. motor clásico en mvp) salen hoy por el desenlace general (1); los de `comprobarModo` sí salen con su código.
+2. **Códigos de salida** [NV]: 7 configuración del modo (incluida la persona en el repo), 8 riesgo no declarado, 9 bajada sin aprobar, 10 piso de modelo. Distintos de 0/1/3/4 y de 5 (sin runner) y 6 (sin clave); en la integración se renumeraron de 5–8 a 7–10 por el choque con runner-falla-cerrado y stub-explicito [pendiente de ratificar por el dueño]. Nota: dentro de `fragua run`, los errores de modo de `leerConfigCiclo` (p. ej. motor clásico en mvp) salen hoy por el desenlace general (1); los de `comprobarModo` sí salen con su código.
 3. **Umbrales [NV]** en `UMBRALES_NV`: `mutacion_minima` 0 / 0 / 0,5 / 0,6 / 0,7; piso `qa ≥ medio` desde mvp; techo del tope del proyecto 2 USD en todos los modos (el de hoy).
 4. **mvp exige la puerta `seguridad` declarada** (fila «seguridad: secretos» de §6.3) y ejecución en contenedor (prohíbe `motor.modo: clasico`). `tipos`/`linter` «obligatoria si hay herramienta» no se aplica (no hay detección de herramienta).
 5. **Disparadores declarados también paran**: `modo.datos: [pagos]` con `riesgo < mvp` sale con 6 (la spec dice «declarar o subir»; declarar sin subir no basta).
@@ -87,3 +87,7 @@ Rojo comprobado: todas las pruebas nuevas se ejecutaron antes del código y fall
 - `npm test` completo, `npm run typecheck` en Linux y `node scripts/emular-instalacion.mjs`: no se ejecutaron en esta entrega (no se tocó el instalador).
 - Mutación sobre `core/modos/` (umbral [NV]): no medida.
 - Que `agentes:` de las plantillas no tenga efecto en ejecución (se marca declarativa con [NV]).
+
+## Actualización del 2026-12-04
+
+El selector, `init --modo/--persona`, la graduación, el texto de modo sin soporte y el corpus (CA-004-05, CA-006-01 a CA-006-03, CA-009-01 a CA-009-04) se verifican en `2026-12-04-modos-en-init-y-diagnostico/verificacion.md`. La tabla de arriba queda como historia de la primera entrega.

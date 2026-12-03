@@ -63,9 +63,9 @@ const PAGES = {
         <thead><tr><th>Pieza</th><th>Cantidad</th></tr></thead>
         <tbody>
           <tr><td>Agentes</td><td>14 agentes (el preset <code>lean</code> activa 6; el ciclo usa 3)</td></tr>
-          <tr><td>Comandos</td><td>39 comandos <code>/sdd.*</code></td></tr>
-          <tr><td>Skills</td><td>31 skills</td></tr>
-          <tr><td>Dependencias de npm</td><td>3 (<code>@anthropic-ai/sdk</code>, <code>@sqlite.org/sqlite-wasm</code> y <code>acorn</code>)</td></tr>
+          <tr><td>Comandos</td><td>38 comandos <code>/sdd.*</code></td></tr>
+          <tr><td>Skills</td><td>30 skills</td></tr>
+          <tr><td>Dependencias de npm</td><td>2 (<code>@anthropic-ai/sdk</code> y <code>acorn</code>)</td></tr>
           <tr><td>Lenguajes con ciclo verificado</td><td>JavaScript y TypeScript, Python, Go</td></tr>
         </tbody>
       </table>
@@ -103,8 +103,8 @@ const PAGES = {
         <tbody>
           <tr><td>Agents</td><td>14 agents (the <code>lean</code> preset activates 6; the cycle uses 3)</td></tr>
           <tr><td>Commands</td><td>39 <code>/sdd.*</code> commands</td></tr>
-          <tr><td>Skills</td><td>31 skills</td></tr>
-          <tr><td>npm dependencies</td><td>3 (<code>@anthropic-ai/sdk</code>, <code>@sqlite.org/sqlite-wasm</code> and <code>acorn</code>)</td></tr>
+          <tr><td>Skills</td><td>30 skills</td></tr>
+          <tr><td>npm dependencies</td><td>2 (<code>@anthropic-ai/sdk</code> and <code>acorn</code>)</td></tr>
           <tr><td>Languages with the verified cycle</td><td>JavaScript and TypeScript, Python, Go</td></tr>
         </tbody>
       </table>
@@ -224,7 +224,7 @@ const PAGES = {
       <p class="lead">Lo que FORGE puede hacer hoy, con qué madurez y qué componentes están involucrados.</p>
 
       <h2>Pipeline SDD+TDD completo</h2>
-      <p>39 comandos que implementan el ciclo completo de desarrollo de software, desde la idea hasta el despliegue. La state machine valida las transiciones — ningún paso puede saltarse sin <code>--force</code>.</p>
+      <p>38 comandos que implementan el ciclo completo de desarrollo de software, desde la idea hasta el despliegue. La state machine valida las transiciones — ningún paso puede saltarse sin <code>--force</code>.</p>
 
       <table>
         <thead><tr><th>Fase</th><th>Paso pipeline</th><th>Artefacto</th><th>CLI runner</th></tr></thead>
@@ -502,7 +502,7 @@ forge decisions search "authentication"  # TF-IDF semantic search</code></pre>
 ║                          ║           ║                          ║
 ║  hooks JS (PreToolUse,   ║           ║  TASK.md + spec.md +     ║
 ║  PostToolUse) · 14 agentes║          ║  pipeline-state.json     ║
-║  39 comandos .md          ║           ║  Cursor / Copilot /      ║
+║  38 comandos .md          ║           ║  Cursor / Copilot /      ║
 ║  slash commands           ║           ║  Gemini / cualquier LLM  ║
 ╚══════════════════════════╝           ╚══════════════════════════╝</code></pre>
 
@@ -524,7 +524,6 @@ core/
   execution-context.js ← contexto compartido entre módulos del core
   session-budget.js ← presupuesto USD ($FORGE_BUDGET_USD)
   stack-detector.js ← detección automática del stack tecnológico
-  quality-gate.js   ← validaciones de calidad antes de avanzar
   ir-to-spec-mapper.js ← mapea ir.json → spec.md estructurada
   project-memory.js ← memoria de proyecto persistente
   adapters/
@@ -584,10 +583,8 @@ utils/
           <tr><td><code>core/session-budget.js</code></td><td>Core JS</td><td>Presupuesto USD por sesión ($FORGE_BUDGET_USD, default 1.00)</td><td>✅ Core</td></tr>
           <tr><td><code>core/execution-context.js</code></td><td>Core JS</td><td>Contexto compartido entre módulos durante ejecución</td><td>✅ Core</td></tr>
           <tr><td><code>core/stack-detector.js</code></td><td>Core JS</td><td>Detección automática de stack tecnológico del proyecto</td><td>✅ Core</td></tr>
-          <tr><td><code>core/quality-gate.js</code></td><td>Core JS</td><td>Validaciones de calidad antes de transiciones de paso</td><td>✅ Core</td></tr>
           <tr><td><code>core/ir-to-spec-mapper.js</code></td><td>Core JS</td><td>Convierte ir.json a estructura spec.md (HUs, CAs, RF, NFR)</td><td>✅ Core</td></tr>
           <tr><td><code>core/project-memory.js</code></td><td>Core JS</td><td>Memoria de proyecto compartida entre agentes</td><td>✅ Core</td></tr>
-          <tr><td><code>core/checkpoint.js</code></td><td>Core JS</td><td>Snapshots atómicos del estado — permite forge resume</td><td>✅ Core</td></tr>
           <tr><td><code>core/agent-registry.js</code></td><td>Core JS</td><td>Registro de agentes disponibles, sus modelos y permisos</td><td>✅ Core</td></tr>
           <tr><td><code>model-registry.js</code></td><td>Librería hook</td><td>Resolución de provider/modelo (observabilidad, no routing)</td><td>🧪 Experimental</td></tr>
           <tr><td><code>cli/index.js</code></td><td>CLI</td><td>forge init/update/doctor/logs/ui/config</td><td>✅ Core</td></tr>
@@ -599,7 +596,7 @@ utils/
       <table>
         <thead><tr><th>Patrón</th><th>Dónde</th><th>Propósito</th></tr></thead>
         <tbody>
-          <tr><td>Pipeline con gates</td><td>39 comandos SDD + state machine</td><td>Transiciones validadas, guards por paso</td></tr>
+          <tr><td>Pipeline con gates</td><td>38 comandos SDD + state machine</td><td>Transiciones validadas, guards por paso</td></tr>
           <tr><td>Observer (hooks)</td><td>PreToolUse / PostToolUse</td><td>Interceptar cada tool call sin modificar el agente</td></tr>
           <tr><td>Strategy</td><td>Backends memoria + adaptadores host</td><td>SQLite/Markdown intercambiables; Claude Code/SpecKit intercambiables</td></tr>
           <tr><td>Registry</td><td><code>AdapterRegistry</code>, <code>model-registry.js</code></td><td>Resolución de adaptador por disponibilidad</td></tr>
@@ -632,7 +629,7 @@ utils/
 ╔════════════════════════╗     ╔════════════════════════╗
 ║  Claude Code adapter   ║     ║  Spec Kit adapter       ║
 ║  hooks + 14 agents     ║     ║  TASK.md + spec.md      ║
-║  39 commands .md       ║     ║  Cursor / Copilot /     ║
+║  38 commands .md       ║     ║  Cursor / Copilot /     ║
 ╚════════════════════════╝     ║  Gemini / any LLM       ║
                                ╚════════════════════════╝</code></pre>
 
@@ -1830,7 +1827,7 @@ forge ui [--port N]</code></pre>
       <p class="lead">FORGE está diseñado para ser extensible: puedes añadir agentes, skills, comandos, adaptadores de host e integraciones MCP sin tocar el núcleo.</p>
 
       <div class="callout tip">
-        <p><strong>Regla de oro:</strong> Nunca añadas dependencias npm al runtime (<code>cli/</code>, <code>claude-hooks/</code>, <code>core/</code>). FORGE tiene tres dependencias (<code>@anthropic-ai/sdk</code>, <code>acorn</code> y <code>@sqlite.org/sqlite-wasm</code>) y cualquier otra exige un ADR.</p>
+        <p><strong>Regla de oro:</strong> Nunca añadas dependencias npm al runtime (<code>cli/</code>, <code>claude-hooks/</code>, <code>core/</code>). FORGE tiene dos dependencias (<code>@anthropic-ai/sdk</code> y <code>acorn</code>) y cualquier otra exige un ADR.</p>
       </div>
 
       <h2>Añadir un nuevo agente</h2>
@@ -1941,7 +1938,7 @@ allowed-tools: [Read, Write, Bash]
       <p class="lead">You can add agents, skills, commands, host adapters and MCP integrations without touching the core.</p>
 
       <div class="callout tip">
-        <p><strong>Golden rule:</strong> Never add npm dependencies to the runtime. FORGE has three dependencies (<code>@anthropic-ai/sdk</code>, <code>acorn</code> and <code>@sqlite.org/sqlite-wasm</code>); any other one requires an ADR.</p>
+        <p><strong>Golden rule:</strong> Never add npm dependencies to the runtime. FORGE has two dependencies (<code>@anthropic-ai/sdk</code> and <code>acorn</code>); any other one requires an ADR.</p>
       </div>
 
       <h2>Add a host adapter</h2>

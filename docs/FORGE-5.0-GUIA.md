@@ -18,7 +18,7 @@
 
 ## 1. Qué es y para quién
 
-FORGE es una herramienta de línea de comandos (`forge`, paquete `forja-mvp`) que organiza el desarrollo asistido por modelos de lenguaje alrededor de una especificación escrita y aprobada por una persona. Se usa dentro de Claude Code (comandos `/forge`, `/sdd.*`, anfitrión nativo), desde otras herramientas de código mediante skills adaptadas (sin probar en real: [ANFITRIONES.md](ANFITRIONES.md), [USO-EN-OTRAS-HERRAMIENTAS.md](USO-EN-OTRAS-HERRAMIENTAS.md)) y desde la terminal con `forge run`.
+FORGE es una herramienta de línea de comandos (`forge`, paquete `forja-mvp`) que organiza el desarrollo asistido por modelos de lenguaje alrededor de una especificación escrita y aprobada por una persona. Se usa dentro de Claude Code (comandos `/forge`, `/sdd.*`), desde otras herramientas de código con lo que genera para cada una (ninguna probada de extremo a extremo con un modelo: [ANFITRIONES.md](ANFITRIONES.md), [USO-EN-OTRAS-HERRAMIENTAS.md](USO-EN-OTRAS-HERRAMIENTAS.md)) y desde la terminal con `forge run`.
 
 Es para quien quiere que un modelo escriba código **y que algo distinto de otro modelo diga si funciona**: un contenedor que ejecuta las pruebas y devuelve un código de salida.
 
@@ -130,7 +130,7 @@ Archivo `.sdd/sdd.config.yaml`. Cada clave con **exactamente dos espacios** de s
 | `recuperador` | `archivos` | `archivos` o `semantico` |
 | `embeddings` | `hash` | `hash` (local) u `ollama` |
 | `embeddings_modelo` | `nomic-embed-text` | con `embeddings: ollama` |
-| `nivel_maximo` | `opus` | `opus`, `sonnet`, `haiku` |
+| `nivel_maximo` | `alto` (alias `opus`) | `alto`, `medio`, `economico` (alias `opus`, `sonnet`, `haiku`) |
 | `max_iteraciones` | 5 | ejecuciones de pruebas por tarea |
 | `sin_progreso` | 3 | mismo fallo seguido antes de pedir revisión; 0 lo desactiva |
 | `contexto_max_bytes` | 65536 | contexto para agentes |
@@ -169,13 +169,13 @@ Fuente: `core/llm-providers/index.js` y los proveedores.
 
 | Clave | Defecto / nota |
 |---|---|
-| `provider` | Variable `FORGE_LLM_PROVIDER` manda; si no, esta clave; si no, detección por entorno (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OLLAMA_BASE_URL`); por último `anthropic`. Valores: `anthropic`, `openai`, `ollama`, `stub` y alias |
+| `provider` | Variable `FORGE_LLM_PROVIDER` manda; si no, esta clave; si no, detección por credenciales del entorno (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OLLAMA_BASE_URL`, `GEMINI_API_KEY`); sin ninguna, se detiene (código 12), sin suponer un proveedor. Valores: `anthropic`, `openai`, `ollama`, `gemini`, `stub` y alias |
 | `model` | Nivel o identificador del modelo |
 | `base_url` | Para `openai` (defecto `https://api.openai.com/v1`) y `ollama` (defecto `http://localhost:11434`) |
 | `cache` | Caché de prompts de Anthropic; `false` la apaga |
 | `timeout_s` | Segundos por intento, entre 1 y 3600; sin la clave se usan 120 s |
 
-Además, `modelos:` (`opus`, `sonnet`, `haiku` con identificadores) y `precios:` (claves planas `<modelo>_entrada` y `<modelo>_salida`, USD por millón de tokens). `forge config show|get|set|validate` lee y valida el archivo.
+Además, `modelos:` (`alto`, `medio`, `economico`, o sus alias `opus`, `sonnet`, `haiku`, con identificadores) y `precios:` (claves planas `<modelo>_entrada` y `<modelo>_salida`, USD por millón de tokens). `forge config show|get|set|validate` lee y valida el archivo.
 
 ## 7. Comandos del CLI
 
@@ -205,11 +205,12 @@ El código también despacha `dispatch`, `adapters` y `decisions`; no están en 
 
 ### Instalar en otra herramienta: `--integracion`, `--perfil`, `--carpeta-skills`
 
-`forge init` y `forge update` aceptan tres opciones (lista en `uso()`; tabla de herramientas y fuentes en `core/instalacion/herramientas-destino.js`):
+`forge init` y `forge update` aceptan estas opciones (referencia completa en [referencia-cli.md](referencia-cli.md); tabla de herramientas y fuentes en `core/enrutador/perfiles.js`):
 
 | Opción | Qué hace |
 |---|---|
-| `--integracion <clave>` | Herramienta de destino: `claude` (por defecto), `generica`, `agents`, `copilot`, `cursor`, `gemini`, `windsurf`, `opencode`, `kiro`. Solo `claude` instala comandos, agentes y hooks nativos; las demás reciben skills en su carpeta |
+| `--integracion <clave[,clave]>` | Herramientas de destino: `claude`, `codex`, `gemini`, `antigravity`, `copilot`, `cursor`, `windsurf`, `opencode`, `kiro`, `zed`, `goose`, `agents` y `generica`. Qué recibe cada una: [ANFITRIONES.md](ANFITRIONES.md) |
+| `--con-hooks`, `--con-mcp` | Registran el guardián y el servidor MCP donde la herramienta lo admite |
 | `--perfil <esencial\|completo>` | `esencial` (por defecto desde el 2026-11-09, ADR-24): los seis comandos del camino principal; `completo`: todos. Ver `core/instalacion/perfiles.js` |
 | `--carpeta-skills <ruta>` | Solo con `--integracion generica`: carpeta de skills dentro del proyecto o de tu carpeta personal |
 

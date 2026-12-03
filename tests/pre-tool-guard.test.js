@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 
 const __dir = dirname(fileURLToPath(import.meta.url));
-const HOOK = join(__dir, "../claude-hooks/pre-tool-guard.js");
+const HOOK = join(__dir, "../guardian/pre-tool-guard.js");
 
 /**
  * Ejecuta el hook con el evento dado y devuelve { exitCode, stderr, stdout }

@@ -6,6 +6,10 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { aprobarSpecDePrueba, usarHomeDePrueba } from "./helpers-spec-aprobada.js";
+
+// La CLI exige la aprobación firmada de la spec desde `plan`: clave local en un FORGE_HOME temporal, nunca el perfil real
+usarHomeDePrueba();
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -237,6 +241,7 @@ describe("NUEVO-1 y N8 — el modo clásico no ejecuta código del modelo; las d
     writeFileSync(join(dir, ".sdd", "estado.json"), JSON.stringify({ pipeline_step: "code" }));
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "demo", scripts: { test: "node -e \"require('fs').writeFileSync('PWNED_HOST.txt','x')\"" } }));
     writeFileSync(join(dir, "tareas.json"), JSON.stringify([{ id: "T1", agente: "arquitecto", prompt: "x" }]));
+    aprobarSpecDePrueba(dir);
     return dir;
   }
 
@@ -443,8 +448,13 @@ describe("H5, H6 y H8 — coste acotado y candado con marca de tiempo futura", (
     const { adquirir } = await import("../core/ciclo/candado.js");
     const dir = tmp("forge-t4-");
     const archivo = join(dir, "c.lock");
-    writeFileSync(archivo, JSON.stringify({ pid: process.pid, ts: Date.now() + 10 * 24 * 3600 * 1000 }));
-    adquirir(archivo, "x")();
+    const futuro = Date.now() + 10 * 24 * 3600 * 1000;
+    writeFileSync(archivo, JSON.stringify({ pid: process.pid, ts: futuro }));
+    const liberar = adquirir(archivo, "x");
+    // se retiró el candado con fecha futura: el que hay ahora lleva la hora real
+    assert.ok(JSON.parse(readFileSync(archivo, "utf8")).ts < futuro - 24 * 3600 * 1000, "el candado nuevo no conserva la marca futura");
+    liberar();
+    assert.equal(existsSync(archivo), false);
   });
 });
 

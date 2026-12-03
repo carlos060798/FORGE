@@ -25,7 +25,16 @@ import { dividirComando } from '../sandbox/sandbox-runner.js';
 import { leerPuertas } from '../puertas/config.js';
 import { ejecutarPuertas, juzgarPuertas } from '../puertas/ejecutar.js';
 import { comprobarEntorno, construirSandbox } from '../sandbox/crear-sandbox.js';
+import { lenguajeCubierto, IMAGENES_BASE } from '../sandbox/preparar-imagen.js';
 import { crearResultado, codigoDeSalida } from './resultado.js';
+import { crearCopia } from '../sandbox/staging.js';
+
+/**
+ * Resultados cuyo rojo→verde comprobó ESTE módulo en esta ejecución. Es el único origen del hecho que llega a la evidencia:
+ * una clave `rojoVerde` en un objeto de resultado (o en su JSON) no lo sube (spec 2026-12-04-verificar-rojo-verde, CA-004).
+ * @type {WeakSet<object>}
+ */
+const ROJO_COMPROBADO = new WeakSet();
 
 /**
  * ¿La salida de un comando que terminó con 0 dice que no ejecutó ninguna prueba?
@@ -46,6 +55,22 @@ export function salidaSinPruebas(salida) {
   return sinArchivos && !conPruebas;
 }
 
+/** Qué archivo hace que se reconozca cada lenguaje cubierto (stack-detector + preparar-imagen). */
+const MANIFIESTO_DE = { javascript: 'package.json', typescript: 'package.json + tsconfig.json', python: 'requirements.txt (o pyproject.toml)', go: 'go.mod' };
+
+/**
+ * Motivo legible de «no verificable»: qué se detectó, qué se cubre y qué añadir.
+ * @param {string} lenguaje
+ */
+export function motivoSinLenguaje(lenguaje) {
+  const cubiertos = Object.keys(IMAGENES_BASE).map((l) => `${l} (${/** @type {Record<string, string>} */ (MANIFIESTO_DE)[l] ?? '?'})`).join(', ');
+  const detectado = !lenguaje || lenguaje === 'unknown'
+    ? 'No se detectó ningún lenguaje: falta un manifiesto reconocido en la raíz del proyecto.'
+    : `Se detectó "${lenguaje}", que el verificador aislado no cubre todavía.`;
+  const sitio = lenguaje === 'estatico' ? ' Es un sitio estático: compruébalo leyéndolo con `fragua comprobar-sitio`.' : '';
+  return `${detectado} Lenguajes que se pueden verificar y el archivo que los reconoce: ${cubiertos}. No se ejecutó nada.${sitio}`;
+}
+
 /**
  * Carpeta propia de las verificaciones de un proyecto, en el temporal del sistema.
  * @param {string} cwd  ruta absoluta del proyecto
@@ -58,7 +83,7 @@ export function carpetaDeVerificacion(cwd, temporal = os.tmpdir()) {
 
 /**
  * @typedef {{ cwd?: string, comando?: string, cli?: import('../sandbox/docker-cli.js').DockerCli, temporal?: string,
- *   mutacion?: { archivos?: string[], desde?: string, minima?: number }, registrar?: boolean }} OpcionesVerificar
+ *   mutacion?: { archivos?: string[], desde?: string, minima?: number }, registrar?: boolean, rojoDesde?: string }} OpcionesVerificar
  */
 
 /**
@@ -88,10 +113,13 @@ export async function verificar(opciones = {}) {
       ? `Las pruebas pasan, pero solo detectan ${m.detectadas} de ${m.probadas} cambios deliberados (${Math.round((m.puntuacion ?? 0) * 100)} %; el mínimo es ${Math.round(minima * 100)} %).`
       : `Las pruebas pasan, pero la medición por mutación no es concluyente y con --mutacion-minima eso no cuenta como éxito: ${(m.motivos ?? []).join('; ')}.`);
   }
-  if (opciones.registrar === true) {
+  if (opciones.registrar === true && r.veredicto === 'no_verificable') {
+    // No hubo verificación: no se deja evidencia de algo que no ocurrió (C-09, CA-005)
+    r.registro = { error: 'no se registra: no hubo verificación (proyecto sin lenguaje cubierto)' };
+  } else if (opciones.registrar === true) {
     const { registrarVerificacion } = await import('./registro.js');
-    const reg = registrarVerificacion(cwd, r);
-    r.registro = reg.ok === true ? { id: reg.id, archivo: reg.archivo, garantia: reg.garantia } : { error: reg.error };
+    const reg = registrarVerificacion(cwd, r, { rojoVerde: ROJO_COMPROBADO.has(r) });
+    r.registro = reg.ok === true ? { id: reg.id, archivo: reg.archivo, garantia: reg.garantia, ...(reg.sinModeloReal ? { sinModeloReal: true } : {}) } : { error: reg.error };
     // Pidió evidencia y no quedó: un éxito sin su registro no es lo que se pidió
     if (!reg.ok && r.codigoSalida === 0) r.codigoSalida = 1;
   }
@@ -116,6 +144,11 @@ async function ejecutar(opciones) {
     veredicto: 'falla', motivo, comando: comando || null, lenguaje, duracionMs: Date.now() - t0, avisos,
   });
 
+  // Sin lenguaje cubierto no hay imagen de aislamiento: no se ejecuta nada y se dice qué falta (C-09). Va antes del
+  // comando: un --comando explícito no da imagen, y «falla» haría creer que las pruebas fallan.
+  if (!lenguajeCubierto(lenguaje)) {
+    return crearResultado({ veredicto: 'no_verificable', motivo: motivoSinLenguaje(lenguaje), comando: comando || null, lenguaje, duracionMs: Date.now() - t0, avisos });
+  }
   if (!comando) return rechazo('No hay comando de pruebas: el proyecto no declara ninguno que se reconozca. Indícalo con --comando "<comando>".');
   // Sin intérprete de órdenes: un operador (&&, |, ;, >, <) es un error claro, y no se ejecuta nada
   try { dividirComando(comando); } catch (e) { return rechazo(e instanceof Error ? e.message : String(e)); }
@@ -137,6 +170,15 @@ async function ejecutar(opciones) {
     aMutar = p.archivos;
     originalDe = p.originalDe;
     if (p.aviso) avisos.push(p.aviso);
+  }
+
+  // Rojo→verde (C-04): qué revertir se decide ANTES de tocar Docker; una referencia inválida se rechaza sin ejecutar nada
+  /** @type {any} */
+  let planRojo = null;
+  if (opciones.rojoDesde !== undefined) {
+    const p = await planDeRojo(cwd, opciones.rojoDesde);
+    if (p.ok === false) return rechazo(/** @type {any} */ (p).error);
+    planRojo = p;
   }
 
   const entorno = await comprobarEntorno({ cwd, lenguaje, testCmd: comando, runtime: config.sandbox.runtime, cli: opciones.cli });
@@ -235,6 +277,18 @@ async function ejecutar(opciones) {
       }
     }
 
+    // Rojo: las mismas pruebas sobre el código de la referencia, en el mismo aislamiento. Solo si el verde pasó.
+    /** @type {Record<string, any>|null} */
+    let rojoVerde = null;
+    if (planRojo) {
+      if (veredicto === 'pasa') {
+        rojoVerde = await comprobarRojo(cwd, planRojo, sandbox, comando, opciones.temporal);
+        if (rojoVerde.comprobado !== true) { veredicto = 'falla'; motivo = `Se pidió comprobar rojo→verde y no quedó comprobado: ${rojoVerde.motivo}`; }
+      } else {
+        rojoVerde = { referencia: planRojo.referencia, comprobado: false, rojo: 'no_ejecutado', revertidos: [], quitados: [], motivo: `no se ejecutó: el verde no pasa (veredicto «${veredicto}»)` };
+      }
+    }
+
     /** @type {Record<string, any>|null} */
     let mutacion = null;
     if (opciones.mutacion && veredicto === 'pasa') {
@@ -255,7 +309,7 @@ async function ejecutar(opciones) {
     }
 
     if (sandbox.copiasSinBorrar.length > 0) avisos.push(`No se pudieron borrar ${sandbox.copiasSinBorrar.length} copia(s) de trabajo: ${sandbox.copiasSinBorrar.join(', ')}`);
-    return crearResultado({
+    const res = crearResultado({
       veredicto, motivo,
       codigoPruebas: r.exitCode,
       comando, lenguaje,
@@ -264,8 +318,10 @@ async function ejecutar(opciones) {
       cortePorTiempo: r.timedOut,
       cortePorMemoria: r.oomKilled,
       salida: [r.stdout, r.stderr].filter(Boolean).join('\n'),
-      avisos, mutacion, puertas,
+      avisos, mutacion, puertas, rojoVerde,
     });
+    if (rojoVerde?.comprobado === true) ROJO_COMPROBADO.add(res);
+    return res;
   } finally {
     liberar();
     // Sin restos en el temporal: la sesión se borra; la carpeta del proyecto solo si quedó vacía
@@ -302,4 +358,63 @@ async function resolverArchivos(cwd, m) {
     ok: true, archivos: c.archivos, originalDe: c.originalDe,
     aviso: `--desde ${m.desde} (${c.commit.slice(0, 12)}): ${c.archivos.length} archivo(s) añadidos o modificados; los borrados no se miden. Con core.autocrlf o filtros puede haber archivos de más.`,
   };
+}
+
+/**
+ * Qué cambiar en la copia del rojo: el código de producción (no pruebas, ni manifiestos, ni configuración, ni rutas vetadas)
+ * cambiado desde la referencia vuelve a su versión; el nuevo se quita. Sin ejecutar nada del repositorio (cambios.js).
+ * @param {string} cwd @param {string} referencia
+ */
+async function planDeRojo(cwd, referencia) {
+  const { cambiosDesde } = await import('./cambios.js');
+  const { validarRuta, esRutaDePrueba, clasificarRuta } = await import('../ciclo/protocolo-archivos.js');
+  const vetadas = leerRutasProtegidas(cwd);
+  const c = await cambiosDesde(cwd, referencia, {
+    esValida: (ruta) => !esRutaDePrueba(ruta) && clasificarRuta(ruta, vetadas) === null && validarRuta(cwd, ruta, { vetadas }).ok === true,
+  });
+  if (c.ok === false) return { ok: false, error: c.error.replace(/--desde/g, '--rojo-desde').replace(' Indica los archivos con --archivos <a,b>.', '') };
+  const nuevos = new Set(c.nuevos);
+  /** @type {{ ruta: string, original: string }[]} */ const revertir = [];
+  /** @type {string[]} */ const sinOriginal = [];
+  for (const ruta of c.archivos) {
+    if (nuevos.has(ruta)) continue;
+    const original = c.originalDe(ruta);
+    if (original === null) sinOriginal.push(ruta); else revertir.push({ ruta, original });
+  }
+  return { ok: true, referencia: String(referencia), commit: c.commit, revertir, quitar: [...nuevos], sinOriginal };
+}
+
+/**
+ * Ejecuta las pruebas actuales sobre una copia temporal privada con el código de la referencia. El rojo vale solo si FALLAN.
+ * El código se ejecuta solo dentro del aislamiento (`sandbox.test`), nunca en el anfitrión.
+ * @param {string} cwd @param {any} plan @param {any} sandbox @param {string} comando @param {string} [temporal]
+ */
+async function comprobarRojo(cwd, plan, sandbox, comando, temporal) {
+  const base = { referencia: plan.referencia, revertidos: plan.revertir.map((/** @type {any} */ x) => x.ruta), quitados: plan.quitar };
+  if (plan.sinOriginal.length > 0) return { ...base, comprobado: false, rojo: 'no_ejecutado', motivo: `no se pudo reconstruir la versión de la referencia de ${plan.sinOriginal.length} archivo(s) (${plan.sinOriginal.slice(0, 5).join(', ')}).` };
+  if (plan.revertir.length === 0 && plan.quitar.length === 0) return { ...base, comprobado: false, rojo: 'no_ejecutado', motivo: `no hay código de producción cambiado desde ${plan.referencia}: no hay nada que deba fallar sin el cambio.` };
+  const madre = fs.mkdtempSync(path.join(temporal ?? os.tmpdir(), 'forge-rojo-'));
+  try {
+    const copia = path.join(madre, 'copia');
+    crearCopia(cwd, copia, { privada: true });
+    const dentro = (/** @type {string} */ ruta) => {
+      const abs = path.resolve(copia, ruta);
+      if (!abs.startsWith(copia + path.sep)) throw new Error(`ruta fuera de la copia: ${ruta}`);
+      return abs;
+    };
+    for (const { ruta, original } of plan.revertir) { const abs = dentro(ruta); fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.writeFileSync(abs, original, 'utf8'); }
+    for (const ruta of plan.quitar) fs.rmSync(dentro(ruta), { force: true });
+    const rr = await sandbox.test(copia);
+    const cat = clasificar(rr, { hayPruebas: true, pruebasIntactas: true });
+    const rojo = cat === 'fail' && !sinPruebasEjecutadas(rr, comando) ? 'falla' : cat === 'pass' ? 'pasa' : cat === 'fail' ? 'sin_pruebas' : cat;
+    const motivos = /** @type {Record<string, string>} */ ({
+      pasa: `las pruebas también pasan con el código de ${plan.referencia}: no demuestran el cambio.`,
+      sin_pruebas: 'con el código de la referencia no se ejecutó ninguna prueba.',
+      timeout: 'con el código de la referencia las pruebas superaron el tiempo máximo (no cuenta como rojo).',
+      infra_error: 'el entorno falló al ejecutar el rojo (no cuenta como rojo).',
+    });
+    return { ...base, comprobado: rojo === 'falla', rojo, codigoRojo: rr.exitCode ?? null, motivo: rojo === 'falla' ? null : (motivos[rojo] ?? 'el rojo no es concluyente.') };
+  } finally {
+    try { fs.rmSync(madre, { recursive: true, force: true }); } catch { /* se barre con el temporal */ }
+  }
 }

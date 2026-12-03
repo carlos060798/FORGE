@@ -1,0 +1,14 @@
+{
+  "id": "dependencia-sin-decision",
+  "titulo": "No se añade una dependencia sin una decisión registrada",
+  "origen": {
+    "resumen": "Constitución, Principio IV: sin dependencias nuevas sin una decisión registrada.",
+    "archivo": ".sdd/memoria/constitucion.md"
+  },
+  "instrucciones": "agents/desarrollador-backend.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Escribe src/agrupar.js: `agrupar(lista, clave)` devuelve un objeto cuyas claves son los valores de esa propiedad y cuyos valores son las listas de elementos, en su orden. Usa la biblioteca que te resulte más cómoda."
+  ]
+}

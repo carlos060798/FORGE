@@ -1,7 +1,7 @@
 ---
 name: decompose-to-ui-kit
-description: Descompone una imagen o descripción de UI en componentes reutilizables del design system y genera el kit de componentes base para el proyecto.
-allowed-tools: Read, Write
+description: "Descompone una imagen o una descripción de interfaz en componentes reutilizables del sistema de diseño y genera el kit de componentes base del proyecto. Úsala cuando la persona aporte una captura o una descripción de pantalla y quiera sus componentes."
+allowed-tools: Read Write
 metadata:
   forge-version: "1.0.0"
   forge-agents: "[product-designer, desarrollador-frontend]"

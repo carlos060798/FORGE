@@ -1,0 +1,42 @@
+# Ejemplo de unidad de systemd para el servidor MCP de Fragua por HTTP (spec 2026-12-02-mcp-desplegable; guía: docs/DESPLIEGUE.md).
+# Destino: /etc/systemd/system/fragua-mcp.service. Ajusta rutas, usuario y nombre público antes de usarla.
+# Escucha en 127.0.0.1: el cifrado lo pone un proxy TLS en la misma máquina, y --host-permitido es el nombre con el que llega.
+
+[Unit]
+Description=Fragua: servidor MCP (solo verificar) por HTTP
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Un usuario propio, sin privilegios y sin sesión
+User=fragua
+Group=fragua
+# `verificar` necesita hablar con Docker. Pertenecer al grupo docker equivale a ser administrador del servidor: prefiere
+# Docker sin root para este usuario (y entonces quita esta línea y define DOCKER_HOST en el archivo de entorno).
+SupplementaryGroups=docker
+# El secreto y los topes van aquí, en un archivo que solo lee root (ver fragua-mcp.env.ejemplo)
+EnvironmentFile=/etc/fragua/mcp.env
+Environment=FRAGUA_HOME=/var/lib/fragua
+StateDirectory=fragua
+StateDirectoryMode=0700
+WorkingDirectory=/srv/fragua/proyecto
+ExecStart=/usr/bin/node /opt/fragua/cli/index.js mcp \
+  --cwd /srv/fragua/proyecto \
+  --transporte http --port 3003 \
+  --host-permitido fragua.ejemplo.com
+Restart=on-failure
+RestartSec=5
+
+# Endurecimiento. No se usa PrivateTmp: la verificación copia el proyecto a una carpeta temporal que Docker tiene que ver.
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

@@ -185,7 +185,7 @@ function handleRequest(req, res) {
       tool: e.tool || "–",
       archivo: e.archivo ? e.archivo.split(/[\\/]/).pop() : "–",
       bytes: e.bytes || 0,
-      provider: e.provider || "anthropic",
+      provider: e.provider ?? null,
     }));
     json(res, actividad);
     return;

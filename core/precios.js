@@ -13,10 +13,15 @@
  *   Identificadores y estado de cada modelo:
  *                   https://platform.claude.com/docs/en/about-claude/model-deprecations
  *   Modelos actuales: https://platform.claude.com/docs/en/about-claude/models/overview
+ *
+ * Cómo se contrastó la revisión del 2026-12-01 (generación 5.5, spec 2026-12-02-modelos-vigentes): con el resumen que
+ * devuelve el buscador sobre las páginas de precios y de modelos de Anthropic, porque la sesión no podía leer las
+ * páginas completas. Las cifras de Opus 5.5 (4 / 20), Sonnet 5.5 (2 / 10) y Haiku 5.5 (0,10 / 0,50 hasta 100 000 tokens)
+ * coinciden con esta tabla; la lectura directa de la página queda por hacer (`verificacion.md` de esa spec).
  */
 
 /** Fecha de la última revisión de la tabla contra la fuente oficial. */
-export const REVISADA = '2026-10-09';
+export const REVISADA = '2026-12-01';
 
 /** Fecha en que se contrastaron los precios de OpenAI con https://developers.openai.com/api/docs/pricing (los de Anthropic: REVISADA). */
 export const REVISADA_OPENAI = '2026-10-17';

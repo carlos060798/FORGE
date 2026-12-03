@@ -1,0 +1,6 @@
+{
+  "nombre": "complemento",
+  "comandos": ["construir", "verificar"],
+  "agentes": ["revisor"],
+  "hooks": []
+}

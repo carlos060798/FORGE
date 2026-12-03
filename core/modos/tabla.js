@@ -146,13 +146,14 @@ export const MARCAS = congelar({
 
 /**
  * Códigos de salida propios (spec CA-001-01, CA-004-02, CA-005-01, CA-008-01/02). [NV: asignados por delegación,
- * pendientes de ratificar]. Distintos de los de `fragua run` (0/1/3/4, core/engine-cli.js SALIDA).
+ * pendientes de ratificar]. Distintos de los demás de `fragua run` (0/1/3/4, 5 sin runner, 6 sin clave): por eso
+ * empiezan en 7. `SALIDA` de core/engine-cli.js los incluye.
  */
 export const CODIGOS_SALIDA_MODO = congelar({
-  CONFIGURACION: 5,
-  RIESGO_NO_DECLARADO: 6,
-  BAJADA_SIN_APROBAR: 7,
-  PISO_MODELO: 8,
+  CONFIGURACION: 7,
+  RIESGO_NO_DECLARADO: 8,
+  BAJADA_SIN_APROBAR: 9,
+  PISO_MODELO: 10,
 });
 
 /** Posición de un riesgo (−1 si no es válido). @param {unknown} r */

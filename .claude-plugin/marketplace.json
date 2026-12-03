@@ -5,14 +5,14 @@
     "url": "https://github.com/carlos060798/FORGE"
   },
   "metadata": {
-    "description": "FORGE — Spec-Driven Development en español. Plugin de Claude Code; skills y roles para otras herramientas de código.",
+    "description": "Fragua (antes FORGE): desarrollo guiado por especificaciones en español, independiente de la herramienta de código. Plugin para Claude Code; skills, roles y guardián para otras herramientas.",
     "version": "5.0.0-beta.1"
   },
   "plugins": [
     {
-      "name": "forge",
+      "name": "fragua",
       "source": "./",
-      "description": "Desarrollo guiado por especificaciones en español, de la idea al código verificado: ciclo aislado en Docker sin red, aprobación humana antes de planificar y 39 comandos, 14 agentes y 31 skills. Motor con proveedores Anthropic, OpenAI y Ollama. En otras herramientas de código recibe skills y roles; el guardián por hooks es opcional y está sin probar.",
+      "description": "Desarrollo guiado por especificaciones en español, de la idea al código verificado: ciclo aislado en Docker sin red, aprobación humana antes de planificar y 38 comandos, 14 agentes y 30 skills. Motor con proveedores Anthropic, OpenAI y Ollama. En otras herramientas de código recibe skills y roles; el guardián por hooks es opcional y está sin probar.",
       "version": "5.0.0-beta.1",
       "author": {
         "name": "Danilo Angarita",

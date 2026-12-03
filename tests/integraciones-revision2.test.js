@@ -117,7 +117,7 @@ describe('H1 la cola no se puede fabricar desde el repositorio', () => {
     assert.equal(m.gh.peticiones.length, 0, 'el servidor no recibió nada');
     const lista = await m.cli('pendientes');
     assert.match(lista.salida, /no autenticado/);
-    assert.match(lista.salida, /forge integraciones publicar/);
+    assert.match(lista.salida, /fragua integraciones publicar/);
     assert.deepEqual(listarNoAutenticados(m.cwd, m.env), [{ id: p.id, origen: 'arbol' }]);
     assert.deepEqual(listarPendientes(m.cwd, m.env), []);
   });
@@ -172,7 +172,7 @@ describe('H1 la cola no se puede fabricar desde el repositorio', () => {
     assert.match(r.salida, /org\/repo#7/);
     assert.match(r.salida, /Cuenta:\s+github, modo proponer/);
     const h = /Huella:\s+([0-9a-f]{64})/.exec(r.salida)?.[1] ?? '';
-    assert.match(r.error, new RegExp(`forge integraciones aprobar ${id} --huella ${h}`));
+    assert.match(r.error, new RegExp(`fragua integraciones aprobar ${id} --huella ${h}`));
     assert.equal(m.gh.peticiones.length, 0);
     // ... y con la huella COMPLETA o con un prefijo de 12 publica; uno más corto es un uso incorrecto
     const corto = await m.cli('aprobar', id, '--huella', h.slice(0, 11));
@@ -461,7 +461,7 @@ describe('H8 el repositorio no puede ampliar permisos: modo de escritura y desti
     assert.equal(cfg.proveedores.github.modoDelProyecto, 'proponer');
     const r = await m.cli('publicar', m.taskId, '--proveedor', 'github', '--referencia', 'org/repo#7');
     assert.equal(r.codigo, 1);
-    assert.match(r.error, /FORGE_INTEGRACIONES_ESCRITURA=github/);
+    assert.match(r.error, /FRAGUA_INTEGRACIONES_ESCRITURA=github/);
     assert.match(r.error, /no puede conceder escritura/);
     assert.equal(listarPendientes(m.cwd, m.env).length, 0);
     assert.equal(m.gh.peticiones.length, 0);
@@ -476,7 +476,7 @@ describe('H8 el repositorio no puede ampliar permisos: modo de escritura y desti
     const t = d.lineas.map((l) => l.texto).join('\n');
     assert.match(t, /el proyecto pide el modo «proponer»/);
     assert.match(t, /EFECTIVO es «solo_lectura»/);
-    assert.match(t, /FORGE_INTEGRACIONES_ESCRITURA/);
+    assert.match(t, /FRAGUA_INTEGRACIONES_ESCRITURA/);
     const e = lineasEstado(m.cwd, m.env).join('\n');
     assert.match(e, /modo solo_lectura \(el proyecto pide proponer/);
   });
@@ -671,7 +671,7 @@ describe('migración: lo que había en el árbol no se aprueba nunca', () => {
     writeFileSync(join(dir, 'github-0123456789ab.json'), JSON.stringify({ ...antiguo, id: 'github-0123456789ab', huellaContenido: 'a'.repeat(64) }));
     const l = await m.cli('pendientes');
     assert.match(l.salida, /github-0123456789ab\s+no autenticado \(archivo del árbol del proyecto/);
-    assert.match(l.salida, /forge integraciones publicar <tarea>/);
+    assert.match(l.salida, /fragua integraciones publicar <tarea>/);
     assert.match(l.salida, new RegExp(`${real}\\s+pendiente`), 'el real sigue ahí');
     const r = await m.cli('aprobar', 'github-0123456789ab', '--huella', antiguo.huella);
     assert.equal(r.codigo, 1);

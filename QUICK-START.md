@@ -1,13 +1,15 @@
 # Fragua (antes FORGE): inicio corto
 
-> Tipo: Tutorial
-> Última revisión: 2026-11-10 contra el commit 55a9dd9
+> English: [QUICK-START.en.md](QUICK-START.en.md) (traducción de este documento; si difieren, manda el español).
 
-Fragua es un marco de desarrollo por especificaciones. Su anfitrión nativo es Claude Code; otras herramientas de código reciben una versión adaptada, sin probar en real ([docs/ANFITRIONES.md](docs/ANFITRIONES.md), [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md)). Tiene un ciclo que da una tarea por buena solo si sus pruebas pasan en un contenedor Docker sin red. Qué hace y qué no: [docs/introduction.md](docs/introduction.md). Versión 5.0.0-beta.1, sin publicar en npm.
+> Tipo: Tutorial
+> Última revisión: 2026-12-02 (herramientas de código y proveedores); el resto, 2026-11-10 contra el commit 55a9dd9
+
+Fragua es un marco de desarrollo por especificaciones para Claude Code, Codex, Gemini CLI, Antigravity, Cursor, GitHub Copilot y otras herramientas de código: una sola metodología que se adapta a cada una. Ninguna está probada de extremo a extremo con un modelo en esta versión; qué se comprobó en cada una, en [docs/ANFITRIONES.md](docs/ANFITRIONES.md) y [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md). Tiene un ciclo que da una tarea por buena solo si sus pruebas pasan en un contenedor Docker sin red. Qué hace y qué no: [docs/introduction.md](docs/introduction.md). Versión 5.0.0-beta.1, sin publicar en npm.
 
 ## Requisitos
 
-Node ≥ 20, una herramienta de código (Claude Code es el camino nativo; para otras, [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md)), Git, Docker en marcha (para `/sdd.implementar` y `fragua run`) y `ANTHROPIC_API_KEY` en el entorno.
+Node ≥ 20, una herramienta de código (los ejemplos usan Claude Code; para otras, [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md)), Git, Docker en marcha (para `/sdd.implementar` y `fragua run`) y la clave del proveedor de modelos en el entorno: `ANTHROPIC_API_KEY` (el único probado con un modelo real), o la de otro proveedor (`OPENAI_API_KEY`, `GEMINI_API_KEY`; Ollama, local, no la necesita; ver «Proveedor de modelo»). Fragua no elige un proveedor por ti.
 
 ## Instalar (desde el repositorio)
 
@@ -43,16 +45,16 @@ fragua decisions list           # registro de decisiones de arquitectura
 
 Lista completa: `fragua help` y [docs/referencia-cli.md](docs/referencia-cli.md).
 
-## Otro proveedor de modelo (opcional)
+## Proveedor de modelo
 
-En `.sdd/sdd.config.yaml`:
+Si no fijas ninguno, el motor lo deduce de la credencial que haya en tu entorno; sin ninguna, se detiene. Para fijarlo, en `.sdd/sdd.config.yaml`:
 
 ```yaml
 llm:
   provider: ollama   # anthropic | openai | ollama | stub
 ```
 
-o la variable `FORGE_LLM_PROVIDER`. Solo Anthropic se ha probado con llamadas reales; OpenAI y Ollama, contra servidores falsos ([docs/PROBLEMAS-CONOCIDOS.md](docs/PROBLEMAS-CONOCIDOS.md)).
+o la variable `FORGE_LLM_PROVIDER`. Solo Anthropic se ha probado con llamadas reales; OpenAI, Ollama y Gemini, contra servidores falsos, sin probar con el modelo real ([docs/PROBLEMAS-CONOCIDOS.md](docs/PROBLEMAS-CONOCIDOS.md)). El modo por turnos (`motor.implementador: turnos`) funciona con cualquiera de los cuatro que declare herramientas; si el elegido no las admite, `fragua run` se detiene con el código de salida 11 en vez de pasar a otro modo u otro proveedor.
 
 ## Más
 

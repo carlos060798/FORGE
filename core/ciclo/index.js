@@ -263,7 +263,8 @@ export class CicloVerificado {
    *   admiteHerramientas?: (peticion: { agente: string, proveedorLocal?: boolean }) => boolean,
    *   destino?: (peticion: { modeloAlias: string, proveedorLocal?: boolean }) => { proveedor: string, modelo: string },
    * }} opciones
-   *   `destino`: proveedor y modelo de una petición, para estimar una llamada cortada en vuelo (sin él, se asume anthropic).
+   *   `destino`: proveedor y modelo de una petición, para estimar una llamada cortada en vuelo (sin él no se supone ningún
+   *   proveedor: se anota como desconocido y se valora al precio más caro conocido).
    *   `conversar` y `admiteHerramientas`: solo para el implementador por turnos (ADR-21); sin ellos, modo de bloque.
    */
   constructor(opciones) {
@@ -407,7 +408,7 @@ export class CicloVerificado {
     // Un proveedor local no cobra: no hay nada que estimar
     const destino = peticion?.proveedorLocal === true
       ? { proveedor: 'ollama', modelo: String(peticion?.modeloAlias ?? '') }
-      : (this.o.destino?.(peticion) ?? { proveedor: 'anthropic', modelo: String(peticion?.modeloAlias ?? 'sonnet') });
+      : (this.o.destino?.(peticion) ?? { proveedor: 'desconocido', modelo: String(peticion?.modeloAlias ?? 'medio') });
     this.diario.anotarIntencion(threadId, clave, numero, { proveedor: destino.proveedor, modelo: destino.modelo, tokensEntrada });
     return numero;
   }
@@ -529,6 +530,7 @@ export class CicloVerificado {
         // ADR-21: implementador por turnos
         conversar: this._conversador(threadId, tarea.id),
         admiteHerramientas: (peticion) => typeof this.o.conversar === 'function' && this.o.admiteHerramientas?.(peticion) === true,
+        destino: this.o.destino,
         diario: {
           obtener: (clave) => this.diario.obtener(threadId, clave),
           anotar: (clave, valor) => this.diario.anotar(threadId, clave, valor),

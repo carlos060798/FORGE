@@ -8,6 +8,22 @@ metadata:
 
 # /sdd.estado — Dashboard de Estado
 
+## Órdenes fuera del perfil esencial
+
+La instalación por defecto no trae las órdenes de abajo. Si este comando te lleva a una que no está instalada, no finjas ejecutarla: dilo, indica que se instala con `fragua update --perfil completo` (o `fragua init --perfil completo` en un proyecto nuevo) y haz mientras tanto lo siguiente.
+
+- `/sdd.constitucion`: propón `/sdd.especificar`, que crea una constitución provisional (borrador sin ratificar).
+- `/sdd.aclarar` y `/sdd.checklist`: propón repasar la especificación con `/sdd.especificar`.
+- `/sdd.analizar`: propón `/sdd.implementar` y di que la consistencia no se analizó.
+- `/sdd.verificar`: propón `fragua verificar` (exige Docker) y di que no compara con la especificación.
+- `/sdd.snapshot`: omítelo.
+
+Al recomendar el próximo paso, no ofrezcas una orden que no esté instalada sin añadir lo anterior.
+
+## Agentes fuera del perfil esencial
+
+La instalación por defecto trae los agentes activos en la configuración: `arquitecto`, `disenador-api`, `asesor-datos`, `desarrollador-backend`, `desarrollador-frontend` y `tester`. Los demás (`revisor`, `critico`, `seguridad`, `documentador`, `operaciones`, `investigador` y los de producto) están desactivados y no se instalan. Si este comando te lleva a uno que no está instalado, no finjas que participó: dilo, deja ese paso como no hecho e indica que se instala con `fragua update --perfil completo` (perfil completo), o poniendo `activo: true` en `.sdd/sdd.config.yaml` y ejecutando `fragua update`.
+
 ## PASO 1 — Cargar todo el contexto
 
 ```bash

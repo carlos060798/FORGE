@@ -18,6 +18,14 @@ Reglas que no se negocian:
 - No marcas aprobaciones ni escribes `.estado-tareas.json`: eso es del motor y de la persona.
 - No afirmas «verificado»: el motor terminó las tareas; la verificación contra la spec es `/sdd.verificar`.
 
+## Órdenes fuera del perfil esencial
+
+La instalación por defecto no trae las órdenes de abajo. Si este comando te lleva a una que no está instalada, no finjas ejecutarla: dilo, indica que se instala con `fragua update --perfil completo` (o `fragua init --perfil completo` en un proyecto nuevo) y haz mientras tanto lo siguiente.
+
+- `/sdd.verificar`: no afirmes que se cumple la especificación. Puedes ejecutar `fragua verificar` (pruebas en contenedor aislado; exige Docker) y decir que la comparación con la especificación queda pendiente.
+- `/sdd.snapshot`: omítelo y dilo.
+- `/sdd.modo`: su valor es `sesion.modo` en `.sdd/sdd.config.yaml` (`fragua config set sesion.modo <valor>`), un ajuste de texto sin efecto en el motor.
+
 ## PASO 1 — Precondiciones
 
 ```bash
@@ -39,7 +47,7 @@ El motor lee las tareas de la spec activa (`tareas.md` y su estado); no hace fal
 | `clasico` | Solo si la persona lo escribe en esta ejecución: `fragua run --motor clasico` (ver PASO 4) |
 | `revisar` | No ejecuta nada: propone `/sdd.verificar` |
 
-`T003`, `fase A`, `rapido` y `prototipo` ya no existen: el motor no tiene esas opciones y ninguna modalidad omite en silencio las pruebas. Si la persona las pide, explícale que el motor ejecuta todas las tareas pendientes y que, para una sola, debe editar `tareas.md`.
+`T003`, `fase A`, `rapido` y `prototipo` ya no existen como argumentos de este comando: el motor no tiene esas opciones (`sesion.modo` de `/sdd.modo` es un ajuste de texto de los comandos, sin efecto en el motor; ADR-42) y ninguna modalidad omite en silencio las pruebas. Si la persona las pide, explícale que el motor ejecuta todas las tareas pendientes y que, para una sola, debe editar `tareas.md`.
 
 ## PASO 3 — Ejecutar y decidir por código de salida
 
@@ -65,6 +73,13 @@ Lee `$?` en cuanto termine y ramifica solo con esta tabla (es la de `SALIDA` en 
 | `1` | Fallo | Lees el estado que dejó el motor, informas las tareas fallidas, paras y ofreces `fragua resume`. No declaras completada ninguna tarea |
 | `3` | Revisión pendiente | Muestras las tareas que esperan decisión y paras. La persona elige `--decision continuar`, `aceptar` o `abortar`; tú no |
 | `4` | Sin aislamiento (Docker no disponible) | Dices que el ciclo verificado necesita aislamiento y cómo resolverlo (arrancar o instalar Docker). Como única alternativa, muestras aparte la orden expresa del PASO 4, sin elegirla por la persona |
+| `5` | Sin runner para el lenguaje del proyecto (solo con `--motor clasico`); no se ejecutó nada | Se trata como fallo: dices que ese lenguaje no tiene runner y paras. No declaras completada ninguna tarea |
+| `6` | Falta la clave del proveedor de modelos; no se llamó a ningún modelo | Se trata como fallo: dices qué clave falta y paras. No eliges `--proveedor stub` por la persona |
+| `7` | Configuración del modo de riesgo no válida (incluida la persona en el repositorio) | Se trata como fallo: muestras el motivo que imprimió el motor y paras |
+| `8` | Riesgo no declarado: el proyecto tiene señales que exigen declarar un modo | Se trata como fallo: muestras el motivo y paras; declarar el modo lo decide la persona |
+| `9` | Bajada de modo sin aprobar | Se trata como fallo: la persona la aprueba con `fragua aprobar modo` si quiere; tú no |
+| `10` | El modo exige un nivel de modelo mayor que `motor.nivel_maximo` | Se trata como fallo: muestras el motivo y paras |
+| `12` | No hay proveedor de modelos configurado ni credenciales; no se llamó a ningún modelo | Se trata como fallo: dices las tres formas de elegirlo (`FRAGUA_LLM_PROVIDER`, `llm.provider` en `.sdd/sdd.config.yaml`, o la credencial del proveedor) y paras. Fragua no elige un proveedor por la persona, y tú tampoco |
 | cualquier otro código | Desconocido o ilegible | Se trata como fallo (`1`), nunca como éxito |
 
 ```bash

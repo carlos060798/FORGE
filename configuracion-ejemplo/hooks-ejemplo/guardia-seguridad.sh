@@ -295,7 +295,7 @@ escanear_secrets() {
     "BEGIN OPENSSH PRIVATE KEY"
     "AWS_SECRET_ACCESS_KEY"
     "GITHUB_TOKEN\s*=\s*['\"][^'\"]"
-    "sk-[a-zA-Z0-9]{20,}"   # OpenAI key pattern
+    "sk-[a-zA-Z0-9]{20,}"   # patrón de clave de API de un proveedor de modelos
     "xox[baprs]-[0-9]"      # Slack token pattern
   )
 

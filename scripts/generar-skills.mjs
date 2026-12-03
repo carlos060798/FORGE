@@ -7,11 +7,15 @@
  *   node scripts/generar-skills.mjs --verificar  no escribe; sale 1 si lo que hay en disco diverge
  *
  * Fuente única: los comandos. Las skills generadas no se editan a mano.
+ * Con --verificar valida además la matriz de variantes por perfil (spec 2026-12-03-enrutador-de-anfitriones, R005): cada skill,
+ * skill generada y rol, en la variante de cada herramienta, supera el estándar y los límites del perfil.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generarSkills } from '../core/instalacion/skills-de-comandos.js';
+import { validarVariantes } from './fuentes-enrutador.mjs';
+import { leerOpcionesDeGenerador } from './opciones-generador.mjs';
 
 export const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const CARPETA_GENERADAS = 'skills-generadas';
@@ -50,7 +54,7 @@ export function divergencias(raiz = RAIZ) {
 }
 
 function main() {
-  const verificar = process.argv.includes('--verificar');
+  const { verificar } = leerOpcionesDeGenerador('generar-skills.mjs');
   const { skills, avisos, errores } = calcular();
   const malos = Object.entries(errores);
   if (malos.length) {
@@ -61,7 +65,10 @@ function main() {
     const dif = divergencias();
     for (const d of dif) console.error(`DIVERGE ${d}`);
     if (dif.length) { console.error('Ejecuta: node scripts/generar-skills.mjs'); process.exit(1); }
-    console.log(`${skills.size} skills al día`);
+    const matriz = validarVariantes(RAIZ);
+    for (const e of matriz.errores) console.error(`VARIANTE ${e}`);
+    if (matriz.errores.length) { console.error(`${matriz.errores.length} error(es) en las variantes por perfil`); process.exit(1); }
+    console.log(`${skills.size} skills al día; ${matriz.total} variantes por perfil válidas (${matriz.avisos} avisos)`);
     return;
   }
   const destino = join(RAIZ, CARPETA_GENERADAS);

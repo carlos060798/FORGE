@@ -25,7 +25,7 @@ const agentNames = mdFiles(AGENTS_DIR).map((f) => stem(f));
 const VALID_MODELS = new Set(["opus", "sonnet", "haiku"]);
 const REQUIRED_PRESETS = ["lean", "startup", "enterprise"];
 // Spec 2026-11-27-modos-de-riesgo-y-persona (CA-007-02): `permitir_*` y `longitud_archivo_maxima` se borraron por no
-// tener lector; quedan las que lee claude-hooks/post-write-conventions.js.
+// tener lector; quedan las que lee guardian/post-write-conventions.js.
 const REQUIRED_CALIDAD_KEYS = [
   "cobertura_tests_minima",
   "longitud_funcion_maxima",

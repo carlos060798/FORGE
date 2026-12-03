@@ -10,6 +10,7 @@
  *  - con hooks registrados se comprueba el archivo de hooks, no solo que `fragua` esté en el PATH.
  * Sin red ni claves: el proveedor de las pruebas de CLI es Ollama en un puerto local cerrado.
  */
+import { ordenAutonoma } from "../core/instalacion/hooks-anfitrion.js";
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -90,17 +91,21 @@ describe("doctor por la CLI", () => {
     assert.match(s, /modelos válidos ✓/);
   });
   test("un modelo mal escrito se avisa, con los niveles válidos, y cuenta como problema", () => {
-    const s = doctor({ yaml: EJEMPLO.replace(/modelo: sonnet/, "modelo: sonet") });
+    const s = doctor({ yaml: EJEMPLO.replace(/modelo: medio/, "modelo: sonet") });
     assert.match(s, /modelo desconocido "sonet"/);
     assert.match(s, /alto \| medio \| economico/);
   });
   test("un nivel neutral o un modelo de OpenAI en el proyecto no se avisan", () => {
-    const s = doctor({ yaml: EJEMPLO.replace(/modelo: sonnet/, "modelo: alto").replace(/modelo: opus/, "modelo: gpt-4.1") });
+    const s = doctor({ yaml: EJEMPLO.replace(/modelo: medio/, "modelo: alto").replace(/modelo: economico/, "modelo: gpt-4.1") });
     assert.doesNotMatch(s, /modelo desconocido/);
   });
 
-  test("sin ninguna señal de proveedor, el comportamiento de siempre: Anthropic y su clave", () => {
-    assert.match(doctor(), /ANTHROPIC_API_KEY no está definida/);
+  // Enmienda del 2026-12-02 (spec independencia-del-anfitrion, D4): sin señal no se supone Anthropic; doctor lo dice y el motor se detiene
+  test("sin ninguna señal de proveedor: «ningún proveedor configurado», sin suponer Anthropic", () => {
+    const s = doctor();
+    assert.match(s, /Ningún proveedor configurado/);
+    assert.doesNotMatch(s, /ANTHROPIC_API_KEY no está definida/);
+    assert.doesNotMatch(s, /anthropic \(default\)/);
   });
   test("solo OLLAMA_BASE_URL: el proveedor es Ollama y no se pide la clave de Anthropic", () => {
     const s = doctor({ env: OLLAMA_CERRADO });
@@ -134,7 +139,8 @@ describe("doctor comprueba el archivo de hooks cuando la instalación los regist
   test("el archivo existe pero sin la orden (init no pisa uno ajeno): se avisa de añadirla a mano", () => {
     const s = doctor({ yaml: instalacion("codex", true), archivos: { [ruta]: "{}" } });
     assert.match(s, /no contiene la orden del guardián/);
-    assert.match(s, /fragua guardian evaluar --anfitrion codex/);
+    // T11: la orden que se pide añadir es la autónoma (la copia del proyecto), no la que exige `fragua` en el PATH
+    assert.ok(s.includes(ordenAutonoma("codex")), s);
   });
   test("sin hooks registrados no se comprueba ningún archivo de hooks", () => {
     const s = doctor({ yaml: instalacion("codex", false) });
@@ -172,4 +178,29 @@ describe("diagnosticoDePing: el error del ping se explica igual para todos los p
     assert.doesNotMatch(m, /JSON/);
   });
   test("lo demás sigue como error inesperado", () => assert.match(d(new Error("boom")), /Error inesperado al contactar el LLM: boom/));
+});
+
+// ── Fase 2D (spec 2026-11-29-instalacion-y-primer-paso-2d): sin falsas alarmas fuera de Claude ──
+describe("doctor con una integración que no es Claude no exige nada de .claude/", () => {
+  test("CA-D04: codex sin .claude/: no menciona commands, settings ni hooks de Claude ni dice que el guardián no funciona", () => {
+    const s = doctor({ yaml: instalacion("codex", false), env: OLLAMA_CERRADO });
+    assert.doesNotMatch(s, /\.claude\/commands/);
+    assert.doesNotMatch(s, /settings\.json no encontrado/);
+    assert.doesNotMatch(s, /\.claude\/hooks/);
+    assert.doesNotMatch(s, /El guardián NO funciona/);
+    assert.doesNotMatch(s, /pre-tool-guard NO encontrado/);
+  });
+  test("CA-D07 (T11): con una integración con hook, aunque no haya hooks registrados, informa de que el guardián se copia al proyecto con --con-hooks y solo necesita `node` en el PATH", () => {
+    for (const clave of ["codex", "cursor", "gemini"]) {
+      const s = doctor({ yaml: instalacion(clave, false), env: OLLAMA_CERRADO });
+      assert.match(s, /Guardián de .*--con-hooks.*\.fragua\/guardian.*node.*PATH/, clave);
+      assert.doesNotMatch(s, /depende de que .fragua. esté en el PATH/, clave);
+    }
+  });
+  test("CA-D07: una integración sin adaptador de hook (kiro) no recibe ese aviso", () => {
+    assert.doesNotMatch(doctor({ yaml: instalacion("kiro", false), env: OLLAMA_CERRADO }), /guardian evaluar --anfitrion/);
+  });
+  test("CA-D06: con Claude (sin integración guardada) y sin settings, la falta de settings sigue siendo un problema", () => {
+    assert.match(doctor(), /settings\.json no encontrado/);
+  });
 });

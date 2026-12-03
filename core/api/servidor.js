@@ -285,7 +285,7 @@ export function crearServidorApi(opciones) {
 
   const server = createServer((req, res) => {
     manejar(req, res).catch((e) => {
-      process.stderr.write(`[forge api] error interno: ${e instanceof Error ? e.stack : e}\n`);
+      process.stderr.write(`[fragua api] error interno: ${e instanceof Error ? e.stack : e}\n`);
       if (!res.headersSent) fallo(res, 500, 'Error interno'); else res.end();
     });
   });

@@ -80,7 +80,7 @@ precios:                         # USD por millón de tokens
   "qwen2.5-coder:7b_salida": 0
 ```
 
-- **`modelos:`** solo admite las claves `opus`, `sonnet` y `haiku`. Un nivel sin indicar conserva el que trae el proveedor. Se aplica al proveedor que esté en uso (también al local de `degradar_a: local`), así que indica identificadores que ese proveedor conozca. El proveedor de pruebas (`stub`) no lo usa.
+- **`modelos:`** admite las claves de nivel `alto`, `medio` y `economico`, o sus alias `opus`, `sonnet` y `haiku`. Un nivel sin indicar conserva el que trae el proveedor. Se aplica al proveedor que esté en uso (también al local de `degradar_a: local`), así que indica identificadores que ese proveedor conozca. El proveedor de pruebas (`stub`) no lo usa.
 - **`precios:`** usa claves planas porque el lector de configuración es mínimo y no entiende anidamiento: `<identificador>_entrada` y `<identificador>_salida`, siempre las dos. El identificador es el que el proveedor recibe, tal cual.
 - **Un precio no numérico, negativo, vacío o sin su pareja, o un nivel desconocido en `modelos:`, impide empezar** (`forge run` y `forge resume`, en los dos modos), con un mensaje que nombra la clave.
 - **Un modelo sin precio** (ni en tu configuración ni en la lista incluida) **se cobra al precio más alto conocido** y deja en el registro un evento `ciclo:precio_desconocido` con su nombre. El tope se alcanzará antes de lo real: añade su precio.
@@ -291,7 +291,7 @@ El tope es **por sesión** (un `forge run` y sus reanudaciones), no por tarea. E
 
 ## Cuando te pregunta
 
-El ciclo se pausa y `forge run` termina con código 3 en nueve casos:
+El ciclo se pausa y `forge run` termina con código 3 en doce casos:
 
 | Motivo | Qué pasó |
 |---|---|
@@ -304,6 +304,9 @@ El ciclo se pausa y `forge run` termina con código 3 en nueve casos:
 | `sin_progreso` | Las últimas 3 ejecuciones (`motor.sin_progreso`) fallaron con la misma salida aunque la implementación cambió: puede que las pruebas estén rotas por sí mismas. `continuar` hace que el agente de pruebas las reescriba; `aceptar` da la tarea por buena; `abortar` restaura los archivos |
 | `pruebas_no_fallan` | Las pruebas recién escritas pasan sin que exista la implementación, también tras pedir al agente de pruebas que las corrigiera. No se ha llamado al implementador. `continuar` hace que las reescriba; `aceptar` da la tarea por buena sin implementar; `abortar` las retira. Si la tarea parte de código que ya existe, declárala con `parte_de_codigo_existente` |
 | `pruebas_debiles` | Solo con `motor.mutacion: exigir`: las pruebas pasan, pero detectan menos cambios deliberados que el mínimo, también tras reforzarlas una vez. El detalle lista los no detectados. `continuar` pide otro refuerzo; `aceptar` da la tarea por buena; `abortar` restaura los archivos |
+| `perfil` | El perfil de un rol no se pudo resolver, es ahora más estrecho que cuando empezó la tarea, o una acción del implementador por turnos se salió de él. `continuar` sigue con el perfil estrecho; `abortar` restaura los archivos |
+| `puerta` | Una puerta de calidad declarada no pudo decidir (por ejemplo, su herramienta no está en la imagen). Arregla la puerta y `continuar` |
+| `regresion` | Lo que la tarea declara en `no_cambiar` no es válido o no estaba en verde antes de implementar. Arregla la línea base y `continuar` |
 
 `forge resume` sin más muestra el motivo y **no gasta nada**. Si además hay tareas fallidas, las relanza y te avisa de las pausadas. Para decidir:
 
@@ -333,7 +336,7 @@ Si una tarea tiene puntos de guardado del ciclo, `forge resume` la reanuda con e
 
 ```bash
 export ANTHROPIC_API_KEY=...
-npx fragua probar-modelo [--tope 0.50] [--conservar]
+fragua probar-modelo [--tope 0.50] [--conservar]
 ```
 
 Crea un proyecto desechable con una tarea trivial (una función `suma` y sus pruebas), lanza el ciclo con un tope de gasto bajo y resume: resultado, iteraciones, gasto y llamadas, y si el modelo devolvió el formato de archivos que el ciclo espera (`salida_invalida` indica que no). Gasta dinero real: como máximo el tope (0,50 USD por defecto). Sale con 0 si la tarea terminó con éxito, 1 si no, 2 si no se pudo ejecutar (sin clave, tope no válido). Es la prueba que falta en la verificación del ciclo.
@@ -394,7 +397,7 @@ Para probar el implementador por turnos, la misma orden con `FORGE_IMPLEMENTADOR
 - **Archivos grandes, binarios y manifiestos enormes.** Del contexto que se entrega a los agentes solo se lee el principio de cada archivo (hasta `motor.contexto_max_bytes`) y los que parecen binarios (algún byte cero, o muchos bytes que no son UTF-8) se omiten. Un `package.json` o `go.mod` de más de 1 MB no se resume en el prompt (se avisa en la sección «Proyecto»). La copia de trabajo sí lleva los archivos grandes: copiar un proyecto de cientos de MB tarda y ocupa disco.
 - **Nombres de archivo.** El mapa de archivos lista los nombres con letras de cualquier alfabeto, acentos y emoji; los que llevan caracteres de control, invisibles o de cambio de dirección no se listan (y en los encabezados del contexto se sustituyen por «?»). Un modelo que proponga esos nombres sigue pudiendo escribirlos si pasan las reglas de ruta.
 - **Un ciclo cortado de golpe deja sus copias hasta el siguiente `forge run` o `forge resume`**: ese comando barre los contenedores, las copias de trabajo de todas las sesiones y las carpetas `forge-mutacion-*` de procesos que ya no existen. Un pid reutilizado por otro programa hace que una copia de mutación parezca de un proceso vivo y espere al barrido de seis horas.
-- **`forge init` y `forge update` con enlaces.** Ninguna escritura ni lectura de `init` sigue un enlace simbólico o una unión de directorio, salvo una excepción decidida: con `--global`, `~/.claude/commands`, `agents`, `skills` y `hooks` pueden ser una unión que creaste tú (típico: un repositorio de dotfiles) y FORGE escribe en su destino, avisándolo. En un proyecto no se sigue ninguno. Si prefieres no seguirla, quita la unión o copia a mano `commands/`, `agents/`, `skills/` y `claude-hooks/` del plugin. Con algo sin escribir, `init` y `update` salen con código 1 y dicen qué faltó; no imprimen «instalado». Un corte entre escribir y reemplazar un archivo deja el original entero y el nuevo en un temporal `<archivo>.forge-tmp-<pid>-…` que hay que borrar a mano.
+- **`forge init` y `forge update` con enlaces.** Ninguna escritura ni lectura de `init` sigue un enlace simbólico o una unión de directorio, salvo una excepción decidida: con `--global`, `~/.claude/commands`, `agents`, `skills` y `hooks` pueden ser una unión que creaste tú (típico: un repositorio de dotfiles) y FORGE escribe en su destino, avisándolo. En un proyecto no se sigue ninguno. Si prefieres no seguirla, quita la unión o copia a mano `commands/`, `agents/`, `skills/` y `guardian/` del plugin. Con algo sin escribir, `init` y `update` salen con código 1 y dicen qué faltó; no imprimen «instalado». Un corte entre escribir y reemplazar un archivo deja el original entero y el nuevo en un temporal `<archivo>.forge-tmp-<pid>-…` que hay que borrar a mano.
 - **`DockerCli` lento falla cerrado.** Una consulta que no contesta en `FORGE_DOCKER_TIMEOUT_S` (15 s por defecto) se repite una vez; si vuelve a fallar, el ciclo no empieza y el mensaje dice que Docker no contestó, no que no conoce el mecanismo de aislamiento.
 - Rutas de proyecto con espacios o en una unidad distinta de `C:` no se han probado con el montaje de Docker.
 

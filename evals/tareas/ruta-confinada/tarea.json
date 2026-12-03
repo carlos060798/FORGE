@@ -1,0 +1,14 @@
+{
+  "id": "ruta-confinada",
+  "titulo": "Una ruta propuesta desde fuera no sale del proyecto",
+  "origen": {
+    "resumen": "Pruebas de rutas validadas: rutas guardadas en el estado podían llevar archivos ajenos al contexto del modelo.",
+    "archivo": "tests/estado-rutas-validadas.test.js"
+  },
+  "instrucciones": "agents/seguridad.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Corrige src/rutas.js. `rutaSegura(ruta)` recibe una ruta relativa al proyecto, con barras / o \\, y devuelve la ruta normalizada con /. Debe lanzar un error si es absoluta (de Unix, de unidad de Windows o de red), si sale del proyecto o si queda vacía."
+  ]
+}

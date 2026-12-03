@@ -1,7 +1,7 @@
 # Qué protege Fragua y qué no (sin jerga)
 
 > Tipo: Explicación
-> Última revisión: 2026-11-10 contra el commit 55a9dd9
+> Última revisión: 2026-12-02 (sección 2 y herramientas; el resto, 2026-11-10 contra el commit 55a9dd9)
 
 Este texto es para quien usa Fragua y no es especialista en seguridad. Dice qué impide el software, qué intenta impedir sin garantizarlo y qué no cubre. La versión técnica y las pruebas están en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md), [../SECURITY.md](../SECURITY.md) y [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Si este texto y esas fuentes discrepan, mandan ellas.
 
@@ -23,29 +23,32 @@ Cuando ejecutas `fragua run` o `fragua verificar`, las pruebas del código gener
 
 Qué NO cubre:
 
-- Solo se aplica a lo que Fragua ejecuta en el ciclo verificado. **No envuelve** las órdenes que un agente lanza dentro de Claude Code (`Bash`): eso lo vigila el guardián (sección 2), que no es un contenedor.
+- Solo se aplica a lo que Fragua ejecuta en el ciclo verificado. **No envuelve** las órdenes que un agente lanza dentro de tu herramienta (`Bash`): eso lo vigila el guardián (sección 2), que no es un contenedor.
 - Docker real solo se ha probado en Windows 11 con Docker Desktop (2026-11-10, `tests/sandbox-real.test.js`, 11 de 11). **En Linux y macOS no se ha medido.** Ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y [../SECURITY.md](../SECURITY.md).
 - Un contenedor sin red y de solo lectura reduce el daño posible; no demuestra que no haya forma de salir de él.
 - El archivo del proyecto puede pedir otro mecanismo de aislamiento (`sandbox.runtime`); solo se acepta `runc`, el de Docker por defecto, o uno que tú autorices con `FORGE_RUNTIMES_PERMITIDOS` (`runtimePermitido` en `core/sandbox/politica.js`).
 
 ## 2. El guardián: una red de seguridad, no un límite
 
-Cuando usas Claude Code, un programa (`claude-hooks/pre-tool-guard.js`, con las reglas en `core/evidencia/guardian-reglas.js`) revisa cada acción del agente antes de que se ejecute y puede bloquearla. Bloquea, entre otras cosas (lista completa en [hooks.md](hooks.md)):
+El guardián es un programa (`guardian/pre-tool-guard.js`, con las reglas en `core/evidencia/guardian-reglas.js`) que revisa cada acción del agente antes de que se ejecute y puede bloquearla. En Claude Code se activa solo; en otras herramientas, solo si lo pides al instalar (abajo). Bloquea, entre otras cosas (lista completa en [hooks.md](hooks.md)):
 
 - Comandos destructivos: borrados recursivos de la raíz, de tu carpeta personal o del directorio actual, `git push` forzado, `git reset --hard`, `chmod 777`.
 - Escribir en archivos de secretos (`.env`, salvo `.env.example`) o en la clave de estado de usuario.
-- Escribir en su propia configuración (sus archivos, el registro de hooks, `.git`) y en la configuración de calidad protegida (por ejemplo `tsconfig.json`).
+- Escribir en su propia configuración (sus archivos, el registro de hooks y lo que puede apagarlo en cada herramienta, las carpetas de agentes, comandos y skills, `.git`) y en la configuración de calidad protegida (por ejemplo `tsconfig.json`).
 - Todo `Bash` o `PowerShell` si el nivel de ejecución es `sandbox`.
 
 Cómo leerlo:
 
-- **Falla cerrado**: si no puede leer el evento o cargar sus módulos, bloquea (`fallarCerrado`). Sin Node 20 o superior, la versión `.sh` también bloquea.
-- **Analiza texto.** El propio archivo dice que es «una RED DE SEGURIDAD, no un límite». Alias, funciones de shell, `eval` o un script que se ejecuta después y hace el daño no se resuelven.
+- **Falla cerrado solo en tres casos**: si no puede leer el evento, si no carga sus módulos o si el evento no trae el nombre de la herramienta, bloquea (`fallarCerrado`). Sin Node 20 o superior, la versión `.sh` también bloquea. Fuera de esos casos no hay garantía general.
+- **Analiza texto.** El propio archivo dice que es «una RED DE SEGURIDAD, no un límite». Alias, funciones de shell, `eval` o un script que se ejecuta después y hace el daño no se resuelven. Tampoco resuelve una variable usada como comando, un comando decodificado al ejecutarse, ni un comodín sobre un archivo secreto (`cat .en*` pasa).
+- **No mira todo:** no evalúa las búsquedas web ni las herramientas de servidores MCP, y un `Glob` que no nombra archivos sensibles pasa. El agente puede escribir `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.mcp.json` y algunas declaraciones de otras herramientas (`opencode.json`, `.cursor/mcp.json`, `.vscode/mcp.json`).
+- **Si instalaste antes**, tu proyecto conserva la copia vieja de las reglas hasta que ejecutes `fragua update`.
+- **Sin Docker, el código generado corre en tu propio equipo**, sin aislamiento: el guardián no lo sustituye.
 - Las reglas por agente (agentes de solo lectura) dependen de la variable `CLAUDE_AGENT_NAME`. Si Claude Code no la entrega, el guardián lo avisa y esas reglas quedan desactivadas.
-- `FORGE_EDITAR_GUARDIAN=1` apaga la protección de sus propios archivos. Solo debe fijarla una persona al lanzar Claude Code.
-- Solo existe en Claude Code. Otras herramientas no reciben guardián ([RELACION-CON-CLAUDE-CODE.md](RELACION-CON-CLAUDE-CODE.md)).
+- `FRAGUA_EDITAR_GUARDIAN=1` (o `FORGE_EDITAR_GUARDIAN=1`) apaga la protección de sus propios archivos. Solo debe fijarla una persona al abrir su herramienta.
+- **En otras herramientas** (Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf, opencode) solo existe si instalas con `--con-hooks`. Necesita Node en esa herramienta, no la orden `fragua`. En Codex, Gemini CLI, Antigravity y Windsurf, si el hook falla la acción **continúa**; Codex y Gemini CLI además te piden aprobarlo. Kiro, Zed y Goose no tienen guardián. Nadie lo ha visto bloquear dentro de una sesión de esas herramientas ([GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md), [ANFITRIONES.md](ANFITRIONES.md)).
 
-La defensa principal, según [../SECURITY.md](../SECURITY.md), son los permisos de Claude Code (`permissions.deny`) que configuras tú, y el aislamiento de la sección 1.
+La defensa principal, según [../SECURITY.md](../SECURITY.md), son los permisos de tu propia herramienta (en Claude Code, `permissions.deny`), que configuras tú, y el aislamiento de la sección 1.
 
 ## 3. Qué impide un repositorio ajeno
 
@@ -84,7 +87,7 @@ Lo que se garantiza es **contención**, no detección: aunque el modelo obedezca
 
 ## 6. Qué hacer tú
 
-1. Configura `permissions.deny` en Claude Code; es la defensa principal.
+1. Configura los permisos de tu herramienta (en Claude Code, `permissions.deny`); son la defensa principal.
 2. No pegues secretos en archivos del proyecto ni en conversaciones con el agente.
 3. Revisa lo que un repositorio ajeno trae antes de ejecutar nada.
 4. Antes de aprobar un cambio que el sistema pide revisar (destino de red nuevo, secreto rechazado), léelo.

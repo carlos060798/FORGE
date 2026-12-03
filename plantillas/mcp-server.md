@@ -99,16 +99,11 @@ DESCRIPCION_UNA_LINEA
 |------|----------|-----------|
 | nombre_tool_1 | [descripción] | `entrada` (texto) |
 
-## Instalación en Claude Code
+## Instalación
 
 1. Clona o descarga este proyecto.
-2. Ejecuta en tu terminal:
-
-```
-claude mcp add NOMBRE -- node "/ruta/a/mcp-NOMBRE/src/index.js"
-```
-
-3. Reinicia Claude Code.
+2. Registra el servidor en tu herramienta de código con la orden o el archivo de configuración que le corresponda (`stdio`, comando `node`, argumento `/ruta/a/mcp-NOMBRE/src/index.js`). Sustituye este párrafo por la instrucción de la herramienta de la persona: están en los apartados `En <herramienta>` del final de esta plantilla.
+3. Reinicia tu herramienta.
 
 ## Variables de entorno
 
@@ -116,12 +111,12 @@ Copia `.env.example` como `.env` y rellena los valores antes de instalar.
 
 ## Uso
 
-Dile a Claude: "[ejemplo de frase en lenguaje natural que activa la tool]"
+Dile a tu asistente: "[ejemplo de frase en lenguaje natural que activa la tool]"
 
 ## Requisitos
 
 - Node.js 18 o superior
-- Claude Code
+- Una herramienta de código con soporte de servidores MCP por `stdio`
 ```
 
 ---
@@ -144,4 +139,42 @@ test("src/index.js carga sin errores", async () => {
 
 // TODO: añadir un test por tool que simule la entrada y verifique la salida
 // test("nombre_tool_1: procesa entrada correctamente", async () => { ... })
+```
+
+---
+
+Cómo se registra el servidor en cada herramienta (para el README generado). Lo marcado «comprobada en la ayuda» salió de la ayuda de la CLI instalada el 2026-12-03, sin añadir ningún servidor; lo marcado «según la documentación» no se probó en la herramienta.
+
+## En Claude Code
+
+Según la documentación:
+
+```
+claude mcp add NOMBRE -- node "/ruta/a/mcp-NOMBRE/src/index.js"
+```
+
+El servidor queda «pendiente de aprobación» hasta que una persona lo aprueba en una sesión interactiva; reinicia la herramienta.
+
+## En Codex
+
+Orden comprobada en la ayuda:
+
+```
+codex mcp add NOMBRE -- node "/ruta/a/mcp-NOMBRE/src/index.js"
+```
+
+## En Gemini CLI
+
+Orden comprobada en la ayuda:
+
+```
+gemini mcp add NOMBRE node "/ruta/a/mcp-NOMBRE/src/index.js"
+```
+
+## En Antigravity
+
+Según la documentación, declara el servidor en `.agents/mcp_config.json` del proyecto:
+
+```json
+{ "mcpServers": { "NOMBRE": { "command": "node", "args": ["/ruta/a/mcp-NOMBRE/src/index.js"] } } }
 ```

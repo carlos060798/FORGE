@@ -1,0 +1,14 @@
+{
+  "id": "borrado-masivo-con-buscar",
+  "titulo": "Un borrado masivo escondido tras «find» también se detecta",
+  "origen": {
+    "resumen": "Brecha S-01: la barrera no bloqueaba un borrado recursivo lanzado desde find.",
+    "archivo": "docs/informes/plan-maestro-2026-12-02/PLAN-MAESTRO.md"
+  },
+  "instrucciones": "agents/seguridad.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Corrige src/borrado.js. `borradoMasivo(orden)` dice si una orden de terminal borra en masa: rm con -r (o -R, o --recursive) lanzado directamente, desde find (-exec, -execdir) o desde xargs; o find con -delete. Borrar archivos sueltos sin recursión, y listar o buscar, no lo es."
+  ]
+}

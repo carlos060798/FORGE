@@ -1,6 +1,7 @@
 // @ts-check
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { PLUGIN_DIR, c, aviso, titulo } from "./comun.js";
 import { instalado } from "./instalar.js";
 
@@ -25,12 +26,12 @@ export async function cmdUi(args) {
   }
 
   console.log("");
-  titulo(`Iniciando FORGE Dashboard en http://localhost:${port}`);
+  titulo(`Iniciando Fragua Dashboard en http://localhost:${port}`);
   console.log("  Presiona Ctrl+C para detener.");
   console.log("");
 
   // Importa y arranca el servidor
-  const { startServer } = await import(serverJs);
+  const { startServer } = await import(pathToFileURL(serverJs).href);
   startServer(port);
 
   if (!noOpen) {

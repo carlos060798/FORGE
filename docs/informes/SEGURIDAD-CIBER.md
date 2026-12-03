@@ -158,7 +158,7 @@ Positivo: `TSCONFIG.JSON`, `tsconfig.json.` y `tsconfig.json::$DATA` sí se bloq
 - `ci.yml:9-10` y `evals-modelo-real.yml` usan `permissions: contents: read`. Correcto.
 - `docs.yml:13-14` tiene `pages: write` e `id-token: write` a nivel de workflow. Es aceptable para Pages, pero conviene moverlo al job.
 - `evals-modelo-real.yml` solo se lanza con `workflow_dispatch` y pasa `inputs.tope` por variable de entorno, no interpolado en `run`. No hay inyección de expresiones. Correcto.
-- `npm ci` se ejecuta **sin** `--ignore-scripts` en todos los jobs. Hay 3 dependencias directas (`@anthropic-ai/sdk`, `@sqlite.org/sqlite-wasm`, `acorn`) con rango `^`, mitigado por el lockfile.
+- `npm ci` se ejecuta **sin** `--ignore-scripts` en todos los jobs. Hay 3 dependencias directas (`@anthropic-ai/sdk`, `@sqlite.org/sqlite-wasm`, `acorn`) con rango `^`, mitigado por el lockfile. *Superado (2026-12-02): `@sqlite.org/sqlite-wasm` se retiró por orden del dueño (ADR-33); hoy son 2 dependencias directas.*
 
 **Corrección.** Fijar las acciones por SHA con Dependabot o Renovate, usar `npm ci --ignore-scripts` y añadir `npm audit signatures` en CI.
 

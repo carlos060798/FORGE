@@ -9,11 +9,16 @@
  * EXCLUYEN de todo, rapido y lento, y solo corren con el modo `cuarentena` (job de CI no bloqueante).
  * Cada entrada de cuarentena lleva incidencia, fecha y motivo; caduca a los DIAS_CADUCIDAD días; hay un tope.
  * No se mueve ningún archivo: las especificaciones citan las pruebas por su ruta.
+ *
+ * Sin residuos (spec 2026-12-04-pruebas-sin-residuos): cada ejecución tiene su carpeta temporal propia, a la que apuntan
+ * TEMP, TMP y TMPDIR, y se borra al terminar, también si las pruebas fallan o se interrumpe con una señal. El borrado
+ * actúa solo sobre esa carpeta y no sigue enlaces. Una terminación forzosa (matar el proceso) no se puede atender.
  */
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { dirname, join, resolve } from 'node:path';
+import { chmodSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmdirSync, unlinkSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { leerVariableRestrictiva } from '../core/entorno.js';
 
@@ -132,7 +137,141 @@ export function argumentosDeRegistro(env) {
   return ['--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=spec', `--test-reporter-destination=${destino}`];
 }
 
-function main() {
+/** Nombre de las carpetas de ejecución (corto a propósito: en Windows las rutas largas fallan). */
+const PREFIJO_EJECUCION = 'ejec-';
+const NOMBRE_DE_EJECUCION = /^ejec-[A-Za-z0-9]{6}$/;
+const VARIABLES_TEMPORALES = ['TEMP', 'TMP', 'TMPDIR'];
+/** Señales que se atienden, con el código de salida que les corresponde. */
+const SENALES = Object.freeze({ SIGHUP: 129, SIGINT: 130, SIGTERM: 143, SIGBREAK: 149 });
+/** Tiempo total que se insiste con lo que otro proceso aún tiene abierto. */
+const PLAZO_DE_BORRADO_MS = 20_000;
+
+/** @param {string} [base] zona temporal @returns {string} carpeta nueva, solo de esta ejecución */
+export function crearCarpetaDeEjecucion(base = tmpdir()) {
+  return mkdtempSync(join(realpathSync(base), PREFIJO_EJECUCION));
+}
+
+/**
+ * Copia de `env` cuya zona temporal es `carpeta`.
+ * @param {NodeJS.ProcessEnv} env @param {string} carpeta
+ * @returns {NodeJS.ProcessEnv}
+ */
+export function entornoDeEjecucion(env, carpeta) {
+  /** @type {NodeJS.ProcessEnv} */
+  const copia = {};
+  // En Windows los nombres no distinguen mayúsculas: una grafía distinta que quedara ganaría
+  for (const [k, v] of Object.entries(env)) if (!VARIABLES_TEMPORALES.includes(k.toUpperCase())) copia[k] = v;
+  for (const k of VARIABLES_TEMPORALES) copia[k] = carpeta;
+  return copia;
+}
+
+const esperar = (/** @type {number} */ ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+
+/**
+ * Borra `ruta` sin atravesar nunca un enlace (tampoco una unión de Windows): del enlace se quita solo el enlace.
+ * @param {string} ruta @param {{ restos: string[], fin: number }} estado
+ */
+function borrarSinSeguirEnlaces(ruta, estado) {
+  let info;
+  try { info = lstatSync(ruta); } catch (e) {
+    if (/** @type {any} */ (e).code !== 'ENOENT') estado.restos.push(ruta);
+    return;
+  }
+  const insistir = (/** @type {() => void} */ accion, /** @type {(() => void)|null} */ remedio) => {
+    for (let i = 1; ; i++) {
+      try { accion(); return; } catch (e) {
+        if (/** @type {any} */ (e).code === 'ENOENT') return;
+        if (i === 1 && remedio) { try { remedio(); continue; } catch { /* se insiste igual */ } }
+        if (i >= 8 || Date.now() > estado.fin) { estado.restos.push(ruta); return; }
+        esperar(50 * i);
+      }
+    }
+  };
+  if (info.isSymbolicLink()) {
+    // Nunca se cambian permisos a través de un enlace: se cambiarían los de su destino
+    insistir(() => { try { unlinkSync(ruta); } catch { rmdirSync(ruta); } }, null);
+    return;
+  }
+  if (!info.isDirectory()) {
+    insistir(() => unlinkSync(ruta), () => chmodSync(ruta, 0o600));
+    return;
+  }
+  // Una carpeta sin permiso de escritura no deja quitar lo que contiene
+  if ((info.mode & 0o700) !== 0o700) { try { chmodSync(ruta, 0o700); } catch { /* se verá al borrar */ } }
+  let nombres = /** @type {string[]} */ ([]);
+  insistir(() => { nombres = readdirSync(ruta); }, () => chmodSync(ruta, 0o700));
+  for (const n of nombres) borrarSinSeguirEnlaces(join(ruta, n), estado);
+  insistir(() => rmdirSync(ruta), () => chmodSync(ruta, 0o700));
+}
+
+/**
+ * Borra una carpeta creada por `crearCarpetaDeEjecucion` en `base`. Cualquier otra ruta es un error y no se toca.
+ * @param {string} carpeta @param {string} [base]
+ * @returns {{ restos: string[] }} lo que no se pudo borrar
+ */
+export function borrarCarpetaDeEjecucion(carpeta, base = tmpdir()) {
+  const ruta = resolve(carpeta);
+  if (!carpeta || dirname(ruta) !== realpathSync(base) || !NOMBRE_DE_EJECUCION.test(basename(ruta))) {
+    throw new Error(`«${carpeta}» no es una carpeta de ejecución de ${base}: no se borra.`);
+  }
+  const estado = { restos: /** @type {string[]} */ ([]), fin: Date.now() + PLAZO_DE_BORRADO_MS };
+  borrarSinSeguirEnlaces(ruta, estado);
+  return { restos: estado.restos };
+}
+
+/** Detiene un proceso y los que lanzó. @param {import('node:child_process').ChildProcess} hijo @param {boolean} enGrupo */
+function detener(hijo, enGrupo) {
+  if (hijo.pid === undefined || hijo.exitCode !== null) return;
+  if (process.platform === 'win32') { spawnSync('taskkill', ['/pid', String(hijo.pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true }); return; }
+  try { process.kill(enGrupo ? -hijo.pid : hijo.pid, 'SIGKILL'); } catch { /* ya terminó */ }
+}
+
+/**
+ * Lanza `node <argumentos>` con una carpeta temporal propia y la borra al terminar, pase lo que pase.
+ * @param {{ raiz: string, argumentos: string[], env: NodeJS.ProcessEnv, baseTemporal?: string,
+ *   stdio?: 'inherit'|'ignore', senal?: AbortSignal, atenderSenales?: boolean }} o
+ * @returns {Promise<{ codigo: number, carpeta: string, restos: string[] }>}
+ */
+export async function ejecutarConCarpetaPropia(o) {
+  const base = o.baseTemporal ?? tmpdir();
+  const carpeta = crearCarpetaDeEjecucion(base);
+  /** @type {string[]|null} */
+  let restos = null;
+  const limpiar = () => { restos ??= borrarCarpetaDeEjecucion(carpeta, base).restos; return restos; };
+  // Si algo termina este proceso a mitad, la carpeta no se queda
+  process.on('exit', limpiar);
+  /** @type {[string, () => void][]} */
+  const oyentes = [];
+  let interrumpido = 0;
+  let codigo = 1;
+  try {
+    // Con grupo propio (fuera de Windows) se puede detener todo el árbol; solo cuando hay quien reenvíe la interrupción
+    const enGrupo = process.platform !== 'win32' && (o.atenderSenales === true || o.senal !== undefined);
+    codigo = await new Promise((resolver) => {
+      const salida = o.stdio ?? 'inherit';
+      const hijo = spawn(process.execPath, o.argumentos, { cwd: o.raiz, env: entornoDeEjecucion(o.env, carpeta), stdio: ['ignore', salida, salida], detached: enGrupo });
+      const cortar = (/** @type {number} */ c) => { interrumpido ||= c; detener(hijo, enGrupo); };
+      if (o.atenderSenales === true) {
+        for (const [nombre, c] of Object.entries(SENALES)) {
+          const f = () => cortar(c);
+          process.on(nombre, f);
+          oyentes.push([nombre, f]);
+        }
+      }
+      if (o.senal?.aborted) cortar(SENALES.SIGINT);
+      else o.senal?.addEventListener('abort', () => cortar(SENALES.SIGINT), { once: true });
+      hijo.on('error', () => resolver(1));
+      hijo.on('close', (c) => resolver(interrumpido || (c ?? 1)));
+    });
+  } finally {
+    limpiar();
+    process.off('exit', limpiar);
+    for (const [nombre, f] of oyentes) process.off(nombre, f);
+  }
+  return { codigo, carpeta, restos: limpiar() };
+}
+
+async function main() {
   const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const [modo = 'todo', ...extra] = process.argv.slice(2);
   if (!MODOS.includes(modo)) {
@@ -159,8 +298,13 @@ function main() {
     (codigo === 0 ? console.log : console.error)(`[pruebas] nada que ejecutar en el modo ${modo}${codigo === 0 ? '.' : ': el descubrimiento no encontró ningún archivo de prueba (¿carpeta renombrada o directorio de trabajo distinto?)'}`);
     process.exit(codigo);
   }
-  const r = spawnSync(process.execPath, ['--test', ...argumentosDeRegistro(process.env), ...extra, ...archivos], { cwd: raiz, stdio: 'inherit' });
-  process.exit(r.status ?? 1);
+  const r = await ejecutarConCarpetaPropia({ raiz, argumentos: ['--test', ...argumentosDeRegistro(process.env), ...extra, ...archivos], env: process.env, atenderSenales: true });
+  if (r.restos.length > 0) console.error(`[pruebas] no se pudo borrar del todo la carpeta temporal ${r.carpeta} (${r.restos.length} elemento(s), p. ej. ${r.restos[0]})`);
+  process.exit(r.codigo);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) main();
+// Sin `await` en el nivel superior: haría asíncrono el módulo y quien lo importa (tests/helpers-sin-residuos.js) dejaría de
+// ejecutarse antes que los demás imports de un archivo de prueba
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  main().catch((e) => { console.error(e); process.exit(1); });
+}

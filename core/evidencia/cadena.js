@@ -47,7 +47,7 @@ import { GARANTIAS } from '../modos/garantia.js';
 /** Espera síncrona corta (el registro es síncrono como el resto de la cadena). @param {number} ms */
 function esperarMs(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
 import { leerArchivo } from '../escritura-segura.js';
-import { buscarAprobacion } from '../aprobaciones-identidad.js';
+import { buscarAprobacion, specActivaDeEstado } from '../aprobaciones-identidad.js';
 
 // 2: campos `garantia` (G0-G3, obligatorio) y `honestidad` (spec 2026-11-27-nivel-de-garantia-en-evidencia; core/modos/evidencia.js)
 export const VERSION_EVIDENCIA = 2;
@@ -98,7 +98,7 @@ function leerSpec(cwd, env) {
     if (t === null) return { valor: null, motivo: 'el proyecto no tiene .sdd/estado.json', aprobador: null };
     estado = JSON.parse(t);
   } catch (e) { return { valor: null, motivo: `no se pudo leer .sdd/estado.json: ${texto(e instanceof Error ? e.message : String(e), 120)}`, aprobador: null }; }
-  const id = idSeguro(estado?.spec_activa);
+  const id = idSeguro(specActivaDeEstado(estado));
   if (id === null) return { valor: null, motivo: 'no hay spec activa válida en .sdd/estado.json', aprobador: null };
   let contenido;
   try { contenido = leerArchivo(cwd, path.join(cwd, '.sdd', 'especificaciones', id, 'spec.md')); } catch { contenido = null; }
@@ -487,7 +487,7 @@ function resumenDePuertas(p) {
  * No escribe el informe: devuelve el objeto completo para que `registro.js` lo cree en exclusiva; luego
  * `guardarCabeza`. Si no hay clave, no se firma y se dice.
  * @param {string} cwd @param {string} id @param {Record<string, any>} resultado  ya redactado
- * @param {{ env?: Record<string, string|undefined>, modelos?: unknown, dockerBin?: string }} [opciones]
+ * @param {{ env?: Record<string, string|undefined>, modelos?: unknown, dockerBin?: string, rojoVerde?: boolean }} [opciones]
  * @returns {{ informe: Record<string, any>, clave: Buffer|null, estadoDir: string|null }}
  */
 export function construirInforme(cwd, id, resultado, opciones = {}) {
@@ -508,7 +508,8 @@ export function construirInforme(cwd, id, resultado, opciones = {}) {
   const anterior = previa.tip ? evDe(previa.tip).sha256 : null;
   if (previa.tip && !previa.ok) omitidos.cadenaPrevia = 'la cadena anterior no pasa la comprobación: este informe se encadena al último informe legible';
   // Nivel de garantía calculado por el código a partir de hechos del motor (nunca declarado): core/modos/evidencia.js
-  const g = bloqueDeGarantia(raiz, resultado, { env, modelos });
+  // rojoVerde: hecho que aporta el verificador al llamar (nunca el resultado ni el proyecto): C-04
+  const g = bloqueDeGarantia(raiz, resultado, { env, modelos, rojoVerde: /** @type {any} */ (opciones).rojoVerde === true });
   Object.assign(omitidos, g.omitidos);
 
   const leidaSpec = leerSpec(raiz, env);
@@ -561,7 +562,7 @@ export function guardarCabeza(dir, clave, informe, n) {
  * Registro completo: construye, crea el archivo en exclusiva y guarda la cabeza.
  * @param {string} cwd @param {string} id @param {Record<string, any>} resultado
  * @param {(informe: Record<string, any>) => boolean} crear  crea el archivo (false si ya existía)
- * @param {{ env?: Record<string, string|undefined>, modelos?: unknown, dockerBin?: string }} [opciones]
+ * @param {{ env?: Record<string, string|undefined>, modelos?: unknown, dockerBin?: string, rojoVerde?: boolean }} [opciones]
  * @returns {{ informe: Record<string, any>, firmado: boolean, cabeza: { ok: boolean, motivo: string|null } }}
  */
 export function registrarEncadenado(cwd, id, resultado, crear, opciones = {}) {

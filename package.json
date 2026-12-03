@@ -1,7 +1,7 @@
 {
   "name": "fragua",
   "version": "5.0.0-beta.1",
-  "description": "Desarrollo guiado por especificaciones en español, de la idea al código verificado: especifica, construye, prueba y verifica con un ciclo aislado. 14 agentes especializados, 39 comandos, 31 skills, pipeline SDD+TDD. Plugin de Claude Code; skills y roles para otras herramientas de código.",
+  "description": "Desarrollo guiado por especificaciones en español, de la idea al código verificado: especifica, construye, prueba y verifica con un ciclo aislado. 14 agentes especializados, 38 comandos, 30 skills, pipeline SDD+TDD. Plugin de Claude Code; skills y roles para otras herramientas de código.",
   "type": "module",
   "bin": {
     "fragua": "cli/index.js",
@@ -22,8 +22,13 @@
     "doctor": "node cli/index.js doctor",
     "generar-skills": "node scripts/generar-skills.mjs",
     "emular": "node scripts/emular-instalacion.mjs",
+    "estilo": "node scripts/estilo.mjs",
+    "cobertura:umbral": "node scripts/cobertura.mjs",
+    "demostracion": "node scripts/demostracion.mjs",
+    "evals": "node evals/ejecutar.mjs",
     "probar:linux": "node scripts/probar-en-linux.mjs",
-    "prepublishOnly": "node scripts/generar-skills.mjs && npm test"
+    "generar-anfitriones": "node scripts/generar-anfitriones.mjs",
+    "prepublishOnly": "node scripts/generar-skills.mjs && node scripts/generar-anfitriones.mjs && npm test"
   },
   "engines": {
     "node": ">=20.0.0"
@@ -35,12 +40,15 @@
     "utils/",
     "commands/",
     "agents/",
+    "anfitriones/",
     "skills/",
     "skills-generadas/",
     "craft/",
     "design-systems/",
     "plantillas/",
     "presets/",
+    "guardian/",
+    "hooks/",
     "claude-hooks/",
     "configuracion-ejemplo/",
     "docs/",
@@ -49,7 +57,6 @@
     "ui/",
     ".claude-plugin/",
     "scripts/",
-    "!scripts/test-bus.mjs",
     ".gitignore",
     ".mcp.json",
     "instalar.sh",
@@ -71,8 +78,7 @@
     "agentes",
     "mcp",
     "plugin",
-    "no-code",
-    "citizen-developer"
+    "local-first"
   ],
   "license": "MIT",
   "homepage": "https://github.com/carlos060798/FORGE",
@@ -81,9 +87,10 @@
     "url": "https://github.com/carlos060798/FORGE.git"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.132.1",
-    "@sqlite.org/sqlite-wasm": "^3.53.0-build1",
     "acorn": "^8.17.0"
+  },
+  "optionalDependencies": {
+    "@anthropic-ai/sdk": "^0.132.1"
   },
   "devDependencies": {
     "@types/node": "^26.0.1",

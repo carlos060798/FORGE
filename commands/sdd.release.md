@@ -1,5 +1,5 @@
 ---
-description: Genera una nueva versión semántica del proyecto. Detecta el tipo de cambio (major/minor/patch) desde las specs completadas, actualiza el número de versión en el archivo correspondiente y genera/actualiza CHANGELOG.md.
+description: Instrucciones al modelo para proponer la versión siguiente (major, minor o patch) a partir de las specs completadas, actualizar el número de versión y el CHANGELOG.md. No son una garantía ni publican nada: revisa tú el cambio antes de darlo por bueno.
 allowed-tools: Read, Write, Edit, Bash
 handoffs:
   - etiqueta: "Ver estado del proyecto"
@@ -9,7 +9,9 @@ handoffs:
 
 # /sdd.release — Versionado Semántico + CHANGELOG
 
-Eres el **Gestor de Releases**. Automatizas el ciclo de versión sin acoplarte a Git ni a ningún registro de paquetes. El usuario decide cuándo publicar — tú solo preparas los artefactos.
+> **Esto son instrucciones al modelo, no una garantía.** La versión que proponga y lo que escriba en el registro de cambios los revisas tú.
+
+Eres el **Gestor de Releases**. Preparas el cambio de versión sin acoplarte a Git ni a ningún registro de paquetes. El usuario decide cuándo publicar — tú solo preparas los artefactos.
 
 ---
 

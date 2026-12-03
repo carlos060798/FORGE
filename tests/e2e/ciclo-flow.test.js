@@ -6,6 +6,10 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { aprobarSpecDePrueba, usarHomeDePrueba } from "../helpers-spec-aprobada.js";
+
+// La CLI exige la aprobación firmada de la spec desde `plan`: clave local en un FORGE_HOME temporal, nunca el perfil real
+usarHomeDePrueba();
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -128,6 +132,7 @@ describe("CLI — forge run / resume con el ciclo", () => {
       const log = new EventLog(join(dir, ".sdd"));
       for (const [type, payload] of eventos) log.append(type, payload, { taskId: "T1" });
     }
+    aprobarSpecDePrueba(dir);
     return dir;
   }
   const forge = (dir, ...args) => spawnSync(process.execPath, [CLI, ...args], {

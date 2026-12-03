@@ -7,6 +7,7 @@
  * Docker real y solo corre con FORGE_TEST_DOCKER=1.
  */
 
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";

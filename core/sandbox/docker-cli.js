@@ -70,7 +70,7 @@ export function crearEjecutor(bin = 'docker') {
 }
 
 /** Variable de entorno (del usuario, no del proyecto) con los segundos que se espera cada consulta a Docker. */
-export const VARIABLE_TIMEOUT = 'FORGE_DOCKER_TIMEOUT_S';
+export const VARIABLE_TIMEOUT = 'FRAGUA_DOCKER_TIMEOUT_S';
 /** Espera por defecto de una consulta (version, info, inspect, ps, kill, rm): Docker sano contesta en menos de 1 s. */
 export const TIMEOUT_CONSULTA_MS = 15_000;
 const TIMEOUT_CONSULTA_MIN_MS = 1_000;

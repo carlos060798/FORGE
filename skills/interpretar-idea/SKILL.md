@@ -1,8 +1,9 @@
 ---
 name: interpretar-idea
-description: Convierte una idea en texto libre a un IR (Interpreted Requirement) JSON validado. Trabaja en 2 fases - razonamiento libre + extracción JSON. Lee .sdd/descubrimiento.md si existe.
-model: opus
-allowed-tools: Read, Write
+description: "Convierte una idea en texto libre en un IR (requisito interpretado) JSON validado, en dos fases: razonamiento libre y extracción del JSON; lee .sdd/descubrimiento.md si existe. Úsala cuando la persona cuente su idea y haya que pasarla a requisitos estructurados."
+allowed-tools: Read Write
+metadata:
+  fragua-nivel: "alto"
 ---
 
 # Skill: Interpretar Idea → IR
@@ -154,42 +155,7 @@ Si el IR no cumple alguna regla, corrígelo antes de guardarlo.
 
 1. Muestra el IR en formato legible:
 
-```
-═══════════════════════════════════════════
-🎯 TU IDEA INTERPRETADA
-═══════════════════════════════════════════
-
-Producto: [product.name]
-Tipo:     [product.type en español: "aplicación web" / "app móvil" / etc.]
-Para:     [target_users]
-
-Qué hace: [value_proposition]
-
-Features del MVP:
-  ✦ [core[0]]
-  ✦ [core[1]]
-  ✦ [core[2]]
-  [... hasta 5]
-
-Para más adelante:
-  · [nice_to_have[0] si existe]
-
-Confianza: [██████████░░] [confidence*100]%
-
-Asunciones que hice:
-  → [assumption[0]]
-  → [assumption[1] si existe]
-
-[Si hay ambiguities:]
-Preguntas resueltas:
-  ✓ [ambiguity[0].issue] → [ambiguity[0].resolution]
-
-═══════════════════════════════════════════
-¿Es esto lo que querías?
-  Escribe "sí" para continuar al diseño
-  Escribe "no, cambia [qué]" para corregir
-═══════════════════════════════════════════
-```
+(El cuadro con el IR legible, con sus bloques y la pregunta de confirmación, está en [`references/ejemplos-y-formatos.md`](references/ejemplos-y-formatos.md).)
 
 2. Guarda en `.sdd/ir.json` (solo tras confirmación del usuario)
 3. Guarda el análisis de Fase A en `.sdd/ir-analysis.md`
@@ -219,37 +185,10 @@ El IR JSON completo. Se guarda solo después de que el usuario confirme.
 ### `.sdd/ir-analysis.md`
 El análisis de Fase A. Se guarda siempre (útil para auditoría).
 
-```markdown
-# IR Analysis — [product.name]
-
-**Fecha**: [timestamp]
-**Idea original**: [raw_input]
-
-## Análisis libre (Fase A)
-
-[Texto completo del análisis en prosa]
-
-## IR generado (Fase B)
-
-```json
-[IR JSON completo]
-```
-
-## Validación
-
-- confidence: [valor]
-- requires_clarification: [true/false]
-- errores de validación: [lista o "ninguno"]
-```
+Plantilla de `ir-analysis.md`: [`references/ejemplos-y-formatos.md`](references/ejemplos-y-formatos.md).
 
 ---
 
 ## Casos de prueba esperados
 
-| Idea | Confidence esperado | requires_clarification |
-|------|---------------------|----------------------|
-| "App para dentistas que gestionen citas" | 0.82–0.88 | false |
-| "Quiero algo para mis pedidos" | 0.55–0.65 | true |
-| "Plataforma de e-commerce con pagos, inventario y envíos" | 0.80–0.88 | false |
-| "No sé bien, algo para organizar cosas" | 0.40–0.55 | true |
-| "API REST para un sistema de autenticación con JWT y refresh tokens" | 0.88–0.95 | false |
+Los casos de ejemplo, con el confidence esperado de cada uno, están en [`references/ejemplos-y-formatos.md`](references/ejemplos-y-formatos.md).

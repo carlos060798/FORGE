@@ -83,8 +83,10 @@ for (const f of md('agents')) {
     const c = cabecera(f);
     assert.equal(c.name, path.basename(f, '.md'), `${rel(f)}: regla "name igual al archivo" (name=${c.name})`);
     assert.ok((c.description || '').length > 0, `${rel(f)}: regla "description presente"`);
-    assert.ok(ALIAS.includes(c.model), `${rel(f)}: regla "model alias opus|sonnet|haiku" (model=${c.model})`);
-    assert.ok(c.tools && !/^\[\s*\]$/.test(c.tools), `${rel(f)}: regla "tools no vacío"`);
+    // Fuente neutral (spec independencia-del-anfitrion, R003): nivel y herramientas, sin nombres de producto
+    assert.ok(['alto', 'medio', 'economico'].includes(c.nivel), `${rel(f)}: regla "nivel alto|medio|economico" (nivel=${c.nivel})`);
+    assert.ok(c.herramientas && !/^\[\s*\]$/.test(c.herramientas), `${rel(f)}: regla "herramientas no vacío"`);
+    assert.equal(c.model, undefined, `${rel(f)}: regla "sin model: (es del destino Claude Code)"`);
   });
   test(`agente ${rel(f)}: el lector del motor no descarta ni aplana nada de la cabecera`, () => {
     // `tools: [Read, Grep]` sin comillas o con guiones se leía como [] sin aviso (spec perfiles-de-agente, spike S0.2)

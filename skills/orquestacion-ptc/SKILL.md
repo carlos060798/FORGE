@@ -1,16 +1,17 @@
 ---
 name: orquestacion-ptc
-description: Patrón Programmatic Tool Calling para despachar subagentes en paralelo y agregar solo resultados mínimos. Reduce ~85% de tokens en orquestación multi-agente. Aplica en /sdd.implementar y /sdd.analizar.
-allowed-tools: Read, Task
+description: "Patrón de llamada programática a herramientas para despachar subagentes en paralelo y agregar solo resultados mínimos (referencia: −85 % de tokens con 3 o más agentes independientes). Úsala cuando /sdd.implementar o /sdd.analizar tengan varias tareas independientes que repartir."
+compatibility: "Requiere que tu herramienta pueda ejecutar un bloque de código que despache subagentes en paralelo (llamada programática a herramientas); si no, despáchalos en serie."
+allowed-tools: Read Task
 ---
 
 # Skill: Orquestación PTC (Programmatic Tool Calling)
 
 ## ¿Qué es PTC?
 
-En lugar de invocar subagentes uno a uno (secuencial, cada resultado en contexto completo), el orquestador **escribe un bloque de código** que despacha todos los agentes independientes en paralelo dentro de un sandbox de Claude Code, luego **agrega solo el resumen** — estado PASA/FALLA + diff mínimo — antes de devolver el control al modelo.
+En lugar de invocar subagentes uno a uno (secuencial, cada resultado en contexto completo), el orquestador **escribe un bloque de código** que despacha todos los agentes independientes en paralelo dentro de un entorno de ejecución de código que ofrezca tu herramienta, luego **agrega solo el resumen** — estado PASA/FALLA + diff mínimo — antes de devolver el control al modelo.
 
-Resultado: −85% de tokens en orquestación con 3+ agentes independientes (referencia: PTC cookbook de Anthropic).
+Resultado esperado: −85% de tokens en orquestación con 3+ agentes independientes, según una referencia externa que Fragua no ha medido (ver [`references/en-claude-code.md`](references/en-claude-code.md)). Si tu herramienta no puede ejecutar un bloque de código que despache subagentes, despáchalos en serie.
 
 ---
 
@@ -94,4 +95,4 @@ Ahorro esperado: −70 a −85% en tokens de entrada del orquestador.
 
 ## Referencia
 
-Patrón documentado en: Anthropic Cookbook — "Programmatic Tool Calling" (parallel subagent dispatch + result aggregation).
+Referencia y origen del patrón: [`references/en-claude-code.md`](references/en-claude-code.md).

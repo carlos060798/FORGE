@@ -6,6 +6,10 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { aprobarSpecDePrueba, usarHomeDePrueba } from "./helpers-spec-aprobada.js";
+
+// La CLI exige la aprobación firmada de la spec desde `plan`: clave local en un FORGE_HOME temporal, nunca el perfil real
+usarHomeDePrueba();
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -255,9 +259,11 @@ describe("candado atómico (hallazgo 5)", () => {
       while (Date.now() < Number(inicio)) { /* espera activa: ambos arrancan a la vez */ }
       try {
         const liberar = adquirir(archivo, "x");
-        console.log("OK");
+        const desde = Date.now();
         await new Promise((r) => setTimeout(r, 2500));
+        const hasta = Date.now();
         liberar();
+        console.log("OK " + desde + " " + hasta);
       } catch (e) {
         console.log(e instanceof ErrorBloqueado ? "BLOQUEADO" : "ERROR " + e.message);
       }
@@ -275,9 +281,15 @@ describe("candado atómico (hallazgo 5)", () => {
       writeFileSync(archivo, JSON.stringify({ pid: 2147483646, ts: Date.now() })); // dueño que no existe
       const inicio = Date.now() + 1000;
       const [a, b] = await Promise.all([lanzar(archivo, inicio), lanzar(archivo, inicio)]);
-      const tomaron = [a, b].filter((x) => x === "OK").length;
-      assert.equal(tomaron, 1, `ronda ${ronda}: ${a} / ${b}`);
-      assert.ok([a, b].includes("BLOQUEADO"), `ronda ${ronda}: ${a} / ${b}`);
+      // Lo que se mide es que nunca lo tengan los dos A LA VEZ. Antes se exigía «exactamente uno lo toma», que falla sin que haya
+      // carrera cuando, con el equipo cargado, un proceso arranca tan tarde que llega después de que el otro lo soltó (lo tuvo
+      // 2,5 s): eso es tomarlo uno detrás de otro, que es correcto. Cada proceso da el intervalo en que lo tuvo y se comprueba
+      // que no se solapan; si solo uno lo tomó, el otro tuvo que encontrarlo ocupado.
+      const tramos = [a, b].map((x) => /^OK (\d+) (\d+)$/.exec(x)).filter(Boolean).map((m) => [Number(m[1]), Number(m[2])]).sort((x, y) => x[0] - y[0]);
+      assert.ok(tramos.length >= 1, `ronda ${ronda}: nadie lo tomó: ${a} / ${b}`);
+      for (const x of [a, b]) assert.match(x, /^(OK \d+ \d+|BLOQUEADO)$/, `ronda ${ronda}: ${a} / ${b}`);
+      if (tramos.length === 2) assert.ok(tramos[1][0] >= tramos[0][1], `ronda ${ronda}: lo tuvieron los dos a la vez: ${a} / ${b}`);
+      else assert.ok([a, b].includes("BLOQUEADO"), `ronda ${ronda}: ${a} / ${b}`);
     }
   });
 
@@ -287,7 +299,11 @@ describe("candado atómico (hallazgo 5)", () => {
     for (const contenido of ["", "no es json", '{"pid":"x"}']) {
       const archivo = join(dir, "c.lock");
       writeFileSync(archivo, contenido);
-      adquirir(archivo, "x")();
+      const liberar = adquirir(archivo, "x");
+      // se retiró el candado dañado y el que hay ahora es el nuestro, legible
+      assert.equal(JSON.parse(readFileSync(archivo, "utf8")).pid, process.pid, JSON.stringify(contenido));
+      liberar();
+      assert.equal(existsSync(archivo), false, JSON.stringify(contenido));
     }
   });
 
@@ -548,6 +564,7 @@ describe("CLI — hallazgos 1, 13, 14 y modo clásico", () => {
       writeFileSync(join(dir, ".sdd", "events.jsonl"), lineas.join("\n") + "\n");
     }
     if (sesion) { mkdirSync(join(dir, ".sdd", "motor"), { recursive: true }); writeFileSync(join(dir, ".sdd", "motor", "sesion.json"), JSON.stringify(sesionSellada(sesion))); }
+    aprobarSpecDePrueba(dir);
     return dir;
   }
   const T = (id) => ({ id, agente: "arquitecto", prompt: `Tarea ${id}` });

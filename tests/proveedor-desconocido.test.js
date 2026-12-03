@@ -14,7 +14,7 @@ import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
-import { ErrorProveedorDesconocido, crearProvider } from "../core/llm-providers/index.js";
+import { ErrorProveedorDesconocido, ErrorProveedorNoConfigurado, crearProvider } from "../core/llm-providers/index.js";
 
 const CLI = join(resolve(dirname(fileURLToPath(import.meta.url)), ".."), "cli", "index.js");
 const VARIABLES = ["FORGE_LLM_PROVIDER", "FRAGUA_LLM_PROVIDER", "ANTHROPIC_API_KEY", "CLAUDE_API_KEY", "OPENAI_API_KEY", "OLLAMA_BASE_URL", "OPENAI_BASE_URL"];
@@ -85,8 +85,8 @@ describe("crearProvider: lo que sí es válido sigue funcionando", () => {
   test("una URL http(s) sigue siendo un Ollama en esa dirección", () => {
     assert.equal(crearProvider({ cwd, config: { provider: "http://127.0.0.1:11434" } }).nombre, "ollama");
   });
-  test("sin ninguna señal el respaldo histórico sigue siendo Anthropic (nadie eligió otro)", () => {
-    assert.equal(crearProvider({ cwd }).nombre, "anthropic");
+  test("sin ninguna señal no hay respaldo: se detiene con «proveedor no configurado» (spec independencia-del-anfitrion, D4)", () => {
+    assert.throws(() => crearProvider({ cwd }), ErrorProveedorNoConfigurado);
   });
   test("el resto de alias de OpenAI y Ollama no se confunden con «desconocido»", () => {
     for (const nombre of ["codex", "azure", "github-models", "cursor", "deepseek", "llama"]) {

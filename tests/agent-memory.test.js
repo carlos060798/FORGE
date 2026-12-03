@@ -27,7 +27,7 @@ import { createRequire } from "node:module";
 const _require = createRequire(import.meta.url);
 
 const __dir = dirname(fileURLToPath(import.meta.url));
-const HOOK = join(__dir, "../claude-hooks/agent-memory.js");
+const HOOK = join(__dir, "../guardian/agent-memory.js");
 
 /**
  * Devuelve true si el runtime de Node.js incluye node:sqlite (>= 22.5.0).
@@ -712,7 +712,7 @@ describe("índice invertido JSONL para recuperación selectiva", () => {
 
     const resultado = spawnSync(
       process.execPath,
-      [join(process.cwd(), "claude-hooks", "query-memory.js"), "--agente", "arquitecto", "--ultimas", "2"],
+      [join(process.cwd(), "guardian", "query-memory.js"), "--agente", "arquitecto", "--ultimas", "2"],
       { cwd: tmpDir, encoding: "utf8" }
     );
     assert.strictEqual(resultado.status, 0, "debe salir con código 0");
@@ -734,7 +734,7 @@ describe("índice invertido JSONL para recuperación selectiva", () => {
 
     const resultado = spawnSync(
       process.execPath,
-      [join(process.cwd(), "claude-hooks", "query-memory.js"), "--agente", "arquitecto", "--buscar", "auth"],
+      [join(process.cwd(), "guardian", "query-memory.js"), "--agente", "arquitecto", "--buscar", "auth"],
       { cwd: tmpDir, encoding: "utf8" }
     );
     assert.strictEqual(resultado.status, 0, "debe salir con código 0");
@@ -881,7 +881,7 @@ describe("rotarJSONL — rotación automática de consumo.jsonl", () => {
       tool_input: { path: join(tmpDir, "src/index.js"), content: "x" },
       tool_response: "ok",
     });
-    spawnSync("node", [join(process.cwd(), "claude-hooks", "agent-memory.js")], {
+    spawnSync("node", [join(process.cwd(), "guardian", "agent-memory.js")], {
       input: evento,
       env: { ...process.env, CLAUDE_AGENT_NAME: "tester" },
       cwd: tmpDir,
@@ -912,7 +912,7 @@ describe("rotarJSONL — rotación automática de consumo.jsonl", () => {
       tool_input: { path: join(tmpDir, "src/index.js"), content: "x" },
       tool_response: "ok",
     });
-    spawnSync("node", [join(process.cwd(), "claude-hooks", "agent-memory.js")], {
+    spawnSync("node", [join(process.cwd(), "guardian", "agent-memory.js")], {
       input: evento,
       env: { ...process.env, CLAUDE_AGENT_NAME: "tester" },
       cwd: tmpDir,

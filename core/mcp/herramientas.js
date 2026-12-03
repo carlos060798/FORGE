@@ -28,7 +28,7 @@ export const MOTIVOS = {
   fuera_del_proyecto: 'la ruta sale del proyecto',
   ruta_no_portable: 'el nombre contiene algo que Windows resuelve a otro archivo (punto o espacio final, ":", "~1", nombres de dispositivo…)',
   enlace_simbolico: 'la ruta es, o pasa por, un enlace simbólico',
-  ruta_vetada: 'la ruta está vetada (repositorio git, estado de FORGE, secretos, node_modules…)',
+  ruta_vetada: 'la ruta está vetada (repositorio git, estado de Fragua, secretos, node_modules…)',
   dependencias: 'es un manifiesto de dependencias: un cambio requiere revisión humana y no se aplica',
   configuracion: 'es configuración que alguna herramienta ejecuta o interpreta sola: un cambio requiere revisión humana y no se aplica',
   ruta_duplicada: 'ruta repetida',

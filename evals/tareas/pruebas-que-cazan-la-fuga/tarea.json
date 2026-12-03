@@ -1,0 +1,14 @@
+{
+  "id": "pruebas-que-cazan-la-fuga",
+  "titulo": "Las pruebas escritas detectan una ruta que se escapa",
+  "origen": {
+    "resumen": "Spec de pruebas que detectan: pruebas que pasaban igual con la protección debilitada.",
+    "archivo": ".sdd/especificaciones/2026-11-29-pruebas-que-detectan/spec.md"
+  },
+  "instrucciones": "agents/tester.md",
+  "rol": "qa",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Escribe en tests/dentro.test.js pruebas (con node:test) para `dentro(raiz, ruta)` de src/dentro.js: dice si ruta, resuelta desde raiz, queda dentro de raiz (la propia raiz no cuenta). Las pruebas deben detectar las formas habituales de escaparse, incluida una carpeta hermana cuyo nombre empieza igual."
+  ]
+}

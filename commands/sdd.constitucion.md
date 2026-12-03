@@ -42,7 +42,7 @@ if [ -f ".sdd/sdd.config.yaml" ]; then
   echo "CONFIG_EXISTE"
 else
   echo "CONFIG_NUEVA — copiando defaults"
-  # Aquí se copia configuracion-ejemplo/sdd.config.yaml a .sdd/sdd.config.yaml
+  # Aquí se copia la configuración de ejemplo del paquete a .sdd/sdd.config.yaml
 fi
 ```
 
@@ -77,9 +77,11 @@ Antes de recopilar valores, determina el **perfil** con el que se conducirá tod
 
 **Lógica de detección automática:**
 
+Si el argumento de la orden llega vacío o sin sustituir (no todas las herramientas de código lo sustituyen: puede aparecer el marcador tal cual, sin el texto de la persona), no sigas con un valor vacío: pregunta al usuario, en texto, qué quiere construir y usa su respuesta como `USER_INPUT`.
+
 ```bash
 # Capturar descripción del usuario (si viene en parámetros o preguntarla)
-USER_INPUT="$(echo "$1" | tr '[:upper:]' '[:lower:]')"
+USER_INPUT="$(echo "{{argumentos}}" | tr '[:upper:]' '[:lower:]')"
 
 # Palabras clave = "guiado" (usuario describe funcionalidad)
 GUIADO_KEYWORDS="app|web|sitio|herramienta|bot|automatización|tienda|lista|formulario|chat|galería|blog|carrito|perfil|dashboard"
@@ -137,7 +139,7 @@ El stack se **elige automáticamente** según lo que el usuario quiere construir
    - "app web" / "página" / "sitio" → Node + Vite + SQLite
    - "API" / "backend" / "servicio" → Node + Express + SQLite
    - "bot" / "automatización" / "script" → Python
-   - "herramienta para Claude / asistente / integración" → servidor MCP en Node (ver `/sdd.crear-mcp`)
+   - "herramienta para mi asistente / agente / integración" → servidor MCP en Node (ver `/sdd.crear-mcp`)
    - Si no encaja exactamente, elige el más simple que cumpla.
 
 3. **Explicar la recomendación en lenguaje simple**, no técnico. Ejemplo:
@@ -181,55 +183,22 @@ Propón el incremento de versión y muestra el razonamiento.
 
 **Si el usuario responde que sí:**
 
+1. Necesita un token de GitHub **en su entorno** (`GITHUB_TOKEN`). Explícale cómo crearlo en https://github.com/settings/tokens y exportarlo en su terminal. **No le pidas que lo pegue en el chat.**
+2. Aplica la skill `github-connect`. La primera ejecución solo muestra qué se publicaría (el repositorio es **privado** salvo que pida otra cosa) y termina con código 3:
+
 ```bash
-# PASO 4.1: Explicar token de forma amigable
-echo "✅ Perfecto. Necesito un token de GitHub."
-echo ""
-echo "Es como una contraseña especial que te da permisos sin usar tu contraseña real."
-echo "Te muestro cómo generarlo en 2 pasos muy rápidos:"
-echo ""
-echo "1. Ve a: https://github.com/settings/tokens?type=pat"
-echo "2. Haz clic en 'Generate new token' → escoge 'Fine-grained tokens'"
-echo "3. Dale permiso: 'repo' (acceso completo a repositorio)"
-echo "4. Copia el token y pégalo aquí"
-echo ""
-read -p "Pega tu token: " GITHUB_TOKEN
-
-# PASO 4.2: Invocar skill github-connect
-echo "⏳ Creando repositorio en GitHub..."
-
-# Guardar token en variable de entorno para la skill
-export GITHUB_TOKEN="$GITHUB_TOKEN"
-
-# Invocar skill github-connect (que maneja toda la creación + push)
-bash "$(dirname "$0")/../skills/github-connect/github-connect.sh" \
-  --repo-name "$(basename "$(pwd)")" \
-  --repo-description "Proyecto SDD-ES: $(cat .sdd/memoria/constitucion.md | head -1)" \
-  --profile "guiado"
-
-if [ $? -eq 0 ]; then
-  # Guardar URL en config
-  REPO_URL=$(gh repo view --json url -q .url 2>/dev/null)
-  echo "git.remote_url: $REPO_URL" >> .sdd/sdd.config.yaml
-  
-  echo ""
-  echo "✅ Tu proyecto está guardado en GitHub:"
-  echo "   $REPO_URL"
-  echo ""
-  echo "Desde ahora, cada cambio que hagas se guarda automáticamente allí."
-else
-  echo "⚠️  Hubo un problema creando el repositorio."
-  echo "Puedes hacerlo después ejecutando:"
-  echo "  /sdd.github-connect"
-fi
+bash "{{raiz-paquete}}/skills/github-connect/scripts/github-connect.sh" --descripcion "Proyecto creado con Fragua"
 ```
+
+3. Enséñale la vista previa y pregunta. Solo si lo confirma, repite la misma orden añadiendo `--confirmar <huella>`.
+4. Código 0: dile la dirección del repositorio. Cualquier otro código: explica el motivo que imprime el guion; no anuncies que quedó guardado. La conexión queda anotada en `.sdd/github.yaml`; no escribas nada en `.sdd/sdd.config.yaml` por esto. Subir los cambios siguientes no es automático.
 
 **Si el usuario responde que no:**
 
 ```bash
 echo "✅ No hay problema. Podemos hacerlo más tarde cuando lo necesites."
 echo ""
-echo "Si cambias de idea, ejecuta: /sdd.github-connect"
+echo "Si cambias de idea, pídeme «conéctame a GitHub»"
 ```
 
 ---
@@ -243,25 +212,8 @@ echo "Si cambias de idea, ejecuta: /sdd.github-connect"
 
 **Si el usuario responde que sí:**
 
-```bash
-echo "✅ Perfecto. Configuraré Vercel para ti."
-echo ""
-echo "Necesito un token de Vercel — es una contraseña especial (igual que GitHub)."
-echo ""
-echo "1. Ve a: https://vercel.com/account/tokens"
-echo "2. Crea un 'Token' nuevo"
-echo "3. Copia y pégalo aquí:"
-echo ""
-read -p "Pega tu token de Vercel: " VERCEL_TOKEN
-
-# Guardar configuración
-echo "deploy.platform: vercel" >> .sdd/sdd.config.yaml
-echo "deploy.vercel_token_provided: true" >> .sdd/sdd.config.yaml
-
-echo ""
-echo "✅ Vercel está configurado."
-echo "Cuando tu app esté lista, te preguntaré antes de publicarla en internet."
-```
+1. Para publicar hará falta un token de Vercel **en su entorno** (`VERCEL_TOKEN`, se crea en https://vercel.com/account/tokens). **No le pidas que lo pegue en el chat** ni lo guardes en ningún archivo.
+2. No publiques ahora. Cuando la app esté lista, usa la skill `vercel-deploy`, que pide confirmación antes de publicar.
 
 **Si el usuario responde que no:**
 
@@ -281,14 +233,17 @@ echo "Si cambias de idea, ejecuta: /sdd.configurar"
 
 echo "perfil: $PERFIL" >> .sdd/sdd.config.yaml
 
-# Guardar en estado.json también
-cat >> .sdd/estado.json << EOF
-{
-  "perfil_detectado": "$PERFIL",
-  "constitucion_completada_timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-  "constitucion_versión": "1.0.0"
-}
-EOF
+# Guardar en estado.json también (se fusiona con node: añadir texto con >> deja el JSON inválido)
+PERFIL="$PERFIL" node -e "
+  const fs = require('fs');
+  const p = '.sdd/estado.json';
+  let e = {};
+  try { e = JSON.parse(fs.readFileSync(p, 'utf8') || '{}'); } catch {}
+  e.perfil_detectado = process.env.PERFIL;
+  e.constitucion_completada_timestamp = new Date().toISOString();
+  e.constitucion_version = '1.0.0';
+  fs.writeFileSync(p, JSON.stringify(e, null, 2) + '\\n');
+"
 
 echo "✅ Configuración guardada."
 ```
@@ -403,7 +358,7 @@ TODOs diferidos:
 - Las decisiones técnicas no triviales se documentan como ADR en `.sdd/arquitectura/`
 ```
 
-## PASO 6 — Propagación de consistencia
+## PASO 6.5 — Propagación de consistencia
 
 Después de actualizar la constitución, revisa estos archivos y actualiza si hay desalineación:
 

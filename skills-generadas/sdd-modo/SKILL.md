@@ -36,7 +36,8 @@ if [ ! -f "$CONFIG" ]; then
   exit 1
 fi
 
-MODO=$(grep -E "^  modo:" "$CONFIG" | head -1 | sed 's/.*modo: *"\?\([^"#]*\).*/\1/' | tr -d ' ')
+# Solo la línea `modo:` de la sección `sesion:` (no la de `motor:`)
+MODO=$(awk '/^sesion:/{d=1;next} /^[^ #]/{d=0} d && /^  modo:/{print;exit}' "$CONFIG" | sed 's/.*modo: *"\?\([^"#]*\).*/\1/' | tr -d ' ')
 echo "Modo actual: ${MODO:-normal}"
 ```
 
@@ -55,15 +56,20 @@ Verifica que el archivo sdd.config.yaml existe y contiene `sesion:`:
 ```bash
 CONFIG=".sdd/sdd.config.yaml"
 [ ! -f "$CONFIG" ] && echo "ERROR: no se encontró .sdd/sdd.config.yaml" && exit 1
-grep -q "^sesion:" "$CONFIG" || echo "ERROR: falta la sección 'sesion:' en sdd.config.yaml" && exit 1
+if ! grep -q "^sesion:" "$CONFIG"; then
+  echo "ERROR: falta la sección 'sesion:' en sdd.config.yaml"
+  exit 1
+fi
 ```
 
-Edita la línea `modo:` dentro de la sección `sesion:`:
+Edita la línea `modo:` **solo dentro de la sección `sesion:`**. `motor.modo` (`ciclo` o `clasico`) es otro ajuste, con el mismo nombre de clave, y este comando no lo toca:
 
 ```bash
-# Reemplaza la línea "  modo: ..." con el nuevo valor
-sed -i "s/^  modo: .*/  modo: \"NUEVO_MODO\"/" "$CONFIG"
+# El rango va desde "sesion:" hasta la siguiente clave de primer nivel; fuera de él no se reemplaza nada
+sed -i '/^sesion:/,/^[^ #]/ s/^  modo: .*/  modo: "NUEVO_MODO"/' "$CONFIG"
 ```
+
+`sesion.modo` es un ajuste que leen los textos de los comandos: no tiene efecto en el motor (`fragua run`), que se rige por `motor.modo` y por los ejes `modo.riesgo`, `modo.persona` y `modo.datos` (ADR-28; ADR-42).
 
 **Si el modo es `prototipo`**: añade una advertencia al responder:
 
@@ -76,7 +82,7 @@ Los agentes crítico, seguridad y ADR se omitirán hasta /sdd.modo normal.
 ## PASO 4 — Confirmar cambio
 
 ```bash
-MODO_NUEVO=$(grep -E "^  modo:" "$CONFIG" | head -1 | sed 's/.*modo: *"\?\([^"#]*\).*/\1/' | tr -d ' ')
+MODO_NUEVO=$(awk '/^sesion:/{d=1;next} /^[^ #]/{d=0} d && /^  modo:/{print;exit}' "$CONFIG" | sed 's/.*modo: *"\?\([^"#]*\).*/\1/' | tr -d ' ')
 echo "Modo actualizado: ${MODO_NUEVO}"
 ```
 

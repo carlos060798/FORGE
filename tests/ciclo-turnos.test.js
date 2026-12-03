@@ -5,6 +5,7 @@
  * Cubre HU-003 (CA-003-03), HU-004, HU-005, HU-006 y HU-007, y el contrato de proveedor.
  */
 
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -464,9 +465,13 @@ describe("HU-005 — reanudar sin pagar dos veces", () => {
     assert.deepEqual(modoImplementador(estado({ implementacion: { archivos: [{ ruta: "a" }] } }), base([])), { modo: "bloque", marca: "bloque" });
     assert.equal(eventos.length, 0);
 
-    // Sin herramientas: aviso y bloque; un hilo que ya iba por turnos conserva su marca
-    assert.deepEqual(modoImplementador(estado(), { ...base([]), admiteHerramientas: () => false }), { modo: "bloque", marca: "bloque" });
-    assert.deepEqual(modoImplementador(estado({ implementador: "turnos" }), { ...base([]), conversar: undefined }), { modo: "bloque", marca: "turnos" });
+    // Sin herramientas (spec 2026-11-29-turnos-multiproveedor, CA-T05): se pidió turnos y no se cae a bloque, se detiene con un error claro
+    for (const [e, d] of /** @type {[any, any][]} */ ([[estado(), { ...base([]), admiteHerramientas: () => false }], [estado({ implementador: "turnos" }), { ...base([]), conversar: undefined }]])) {
+      const r = /** @type {any} */ (modoImplementador(e, d));
+      assert.equal(r.modo, "detenido");
+      assert.equal(r.marca, "turnos");
+      assert.match(r.error, /no admite conversaciones con herramientas[\s\S]*implementador: bloque/);
+    }
     assert.deepEqual(eventos.map((ev) => ev.type), ["ciclo:implementador_sin_herramientas", "ciclo:implementador_sin_herramientas"]);
   });
 });
@@ -521,16 +526,18 @@ describe("HU-006 — elegir y conservar la forma actual", () => {
     ["el proveedor declara que no admite herramientas", { admite: () => false }],
     ["el ciclo no tiene ninguna forma de conversar", { conConversar: false }],
   ])) {
-    test(`CA-006-02 / Escenario 2: ${caso}: el ciclo avisa y completa la tarea en modo de bloque`, async () => {
+    test(`CA-006-02 (cambiado por CA-T05) / Escenario 2: ${caso}: el ciclo falla cerrado, no cae a bloque`, async () => {
       const e = entorno({ ...opciones, ejecuciones: [FALLA, PASA] });
       const r = await e.nuevoCiclo().ejecutar(TAREA);
-      assert.equal(r.estado.resultado, "exito");
+      assert.equal(r.estado.resultado, "revision_pendiente");
+      assert.equal(r.estado.revision?.motivo, "infraestructura");
+      assert.match(String(r.estado.revision?.detalle), /no admite conversaciones con herramientas[\s\S]*implementador: bloque/);
       assert.equal(e.conversaciones.length, 0);
-      assert.equal(e.llamadas.filter((l) => l.agente === "desarrollador-backend").length, 1);
+      assert.equal(e.llamadas.filter((l) => l.agente === "desarrollador-backend").length, 0, "ninguna llamada de bloque");
       const [aviso] = tipos(e, "ciclo:implementador_sin_herramientas");
-      assert.match(aviso.payload.aviso, /no admite conversaciones con herramientas[\s\S]*modo de bloque/);
+      assert.match(aviso.payload.aviso, /no admite conversaciones con herramientas/);
       assert.equal(aviso.meta.taskId, "T1");
-      assert.equal(/** @type {any} */ (r.estado).implementador, "bloque");
+      assert.notEqual(/** @type {any} */ (r.estado).implementador, "bloque");
     });
   }
 });
@@ -686,7 +693,7 @@ describe("Contrato de proveedor — conversar y admiteHerramientas (RF-004)", ()
     });
 
     assert.deepEqual(cliente.recibidas[0].params, {
-      model: "claude-sonnet-4-6",
+      model: "claude-sonnet-5-5",
       max_tokens: 2048,
       system: "Eres el implementador.",
       tools: [{ name: "leer_archivo", description: "Lee un archivo", input_schema: HERRAMIENTAS[0].esquema }],
@@ -750,7 +757,7 @@ describe("Contrato de proveedor — conversar y admiteHerramientas (RF-004)", ()
   test("Anthropic: sin clave ni cliente no admite herramientas y no inventa una conversación", async () => {
     const p = new AnthropicProvider({ api_key: "" });
     assert.equal(p.admiteHerramientas, false);
-    await assert.rejects(p.conversar({ model: "sonnet", systemPrompt: "s", mensajes: [{ rol: "usuario", contenido: "x" }], herramientas: [] }), /falta el SDK o la clave/);
+    await assert.rejects(p.conversar({ model: "sonnet", systemPrompt: "s", mensajes: [{ rol: "usuario", contenido: "x" }], herramientas: [] }), /Falta la clave/); // spec 2026-12-04-sdk-anthropic-opcional CA-004: sin clave es ErrorClaveAusente en las dos vías
     // El método de siempre no cambia de comportamiento
     await assert.rejects(p.complete({ model: "sonnet", systemPrompt: "s", userPrompt: "hola" }), /Falta la clave/);
   });

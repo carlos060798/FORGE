@@ -102,7 +102,7 @@ describe("proveedor de pruebas — guion por reglas para `complete`", () => {
 
       for (const malo of ['"texto"', "7", JSON.stringify({ conversar: "no es una lista" }), JSON.stringify({ completar: "no es una lista" })]) {
         writeFileSync(archivo, malo);
-        assert.throws(() => new StubProvider(), /FORGE_STUB_GUION/, malo);
+        assert.throws(() => new StubProvider(), /FRAGUA_STUB_GUION/, malo);
       }
     } finally {
       if (previo === undefined) delete process.env.FORGE_STUB_GUION; else process.env.FORGE_STUB_GUION = previo;

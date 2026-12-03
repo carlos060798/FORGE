@@ -5,7 +5,7 @@ Este documento describe cómo se toman decisiones en Fragua (FORGE) tal como fun
 ## Modelo actual: mantenedor único
 
 - El proyecto tiene **un mantenedor**, **carlos060798** (propietario del repositorio https://github.com/carlos060798/FORGE, titular de la [licencia MIT](LICENSE)). En estos documentos se le llama «el dueño».
-- No hay comité, junta, votaciones, fundación ni empresa detrás. No hay acuerdos de nivel de servicio ni plazos garantizados.
+- No hay comité, junta, votaciones, fundación ni empresa detrás. No hay acuerdos de nivel de servicio ni plazos garantizados, salvo el acuse de recibo de un aviso de seguridad (14 días naturales; [SECURITY.md](SECURITY.md)).
 - Las decisiones finales son del dueño. Las contribuciones externas son bienvenidas y se aceptan cuando cumplen el proceso de abajo.
 
 ## Cómo se decide: spec y ADR

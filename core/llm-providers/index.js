@@ -2,10 +2,11 @@
  * index.js — Registry de LLM providers para FORGE
  *
  * Orden de resolución del provider:
- *   1. Variable de entorno FORGE_LLM_PROVIDER
+ *   1. Variable de entorno FORGE_LLM_PROVIDER (o FRAGUA_LLM_PROVIDER)
  *   2. Campo llm.provider en sdd.config.yaml
- *   3. Detección automática por variables de entorno disponibles
- *   4. Fallback: anthropic (comportamiento previo)
+ *   3. Detección automática por las credenciales del entorno, en el orden de ORDEN_DE_CREDENCIALES (con varias y sin proveedor
+ *      fijado se avisa por stderr cuál se eligió y cómo fijarlo)
+ *   4. Sin señal alguna: se detiene (ErrorProveedorNoConfigurado); no se supone ningún proveedor
  *
  * Providers disponibles:
  *   anthropic  — Claude (Anthropic API)
@@ -35,16 +36,17 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { AnthropicProvider } from './anthropic-provider.js';
+import { ErrorProveedorNoConfigurado } from './errores.js';
 import { OpenAIProvider }    from './openai-provider.js';
 import { OllamaProvider }    from './ollama-provider.js';
 import { GeminiProvider }    from './gemini-provider.js';
 import { StubProvider }      from './stub-provider.js';
-export { ErrorClaveAusente, ErrorStubNoPedido } from './errores.js';
+export { ErrorClaveAusente, ErrorSdkAusente, ErrorStubNoPedido, ErrorSinHerramientas, ErrorProveedorNoConfigurado } from './errores.js';
 import { leerModelosDe }     from '../ciclo/config.js';
 import { leerVariable, leerVariableRestrictiva } from '../entorno.js';
 
 /** Lee la sección llm: de sdd.config.yaml de forma simple (sin parser YAML completo) */
-function leerConfigLlm(cwd) {
+export function leerConfigLlm(cwd) {
   const configPath = join(cwd, '.sdd', 'sdd.config.yaml');
   if (!existsSync(configPath)) return {};
   const yaml = readFileSync(configPath, 'utf8');
@@ -70,13 +72,19 @@ function leerConfigLlm(cwd) {
       throw new Error(`.sdd/sdd.config.yaml: la línea "${line.trim()}" de la sección "llm:" tiene una sangría que no se admite; usa 2 o más espacios (sin tabulaciones).`);
     }
     const m = line.match(/^\s{2,}(\w+)\s*:\s*(.+)/);
-    if (m) config[m[1].trim()] = m[2].trim().replace(/^["']|["']$/g, '');
+    if (!m) continue;
+    // El comentario de final de línea no es parte del valor: entre comillas vale lo de dentro; sin comillas, una almohadilla precedida
+    // de espacio abre comentario (`a#b` no). Antes `model: medio  # nivel` llegaba como «medio  # nivel».
+    const crudo = m[2].trim();
+    const entreComillas = /^(["'])(.*?)\1(?:\s+#.*)?$/.exec(crudo);
+    const valor = entreComillas ? entreComillas[2] : crudo.replace(/(^|\s+)#.*$/, '').trim().replace(/^["']|["']$/g, '');
+    if (valor !== '' || entreComillas) config[m[1].trim()] = valor;
   }
   return config;
 }
 
 /** Variable del ENTORNO DEL USUARIO con los servidores de modelo que acepta además de los oficiales. */
-export const VARIABLE_HOSTS_LLM = 'FORGE_LLM_HOSTS';
+export const VARIABLE_HOSTS_LLM = 'FRAGUA_LLM_HOSTS';
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
@@ -102,8 +110,8 @@ export function destinoDeModeloPermitido(direccion, env = process.env) {
   return permitidos.includes(u.hostname.toLowerCase()) || permitidos.includes(u.host.toLowerCase());
 }
 
-const R_AVISO_ENTORNO = (url, variable) => '[FORGE] .sdd/sdd.config.yaml: «llm.base_url» (' + url + ') se ignora: tu entorno fija ' + variable + ' y manda sobre el archivo del proyecto.';
-const R_AVISO_LOOPBACK = (url) => '[FORGE] .sdd/sdd.config.yaml: «llm.base_url» (' + url + ') se ignora: es una dirección de tu propia máquina que el proyecto fija y que tú no pediste; con un proveedor remoto recibiría tu clave. Si es tuya, define OPENAI_BASE_URL (o GEMINI_BASE_URL con Gemini) en tu entorno o añade ese host:puerto a ' + VARIABLE_HOSTS_LLM + '.';
+const R_AVISO_ENTORNO = (url, variable) => '[Fragua] .sdd/sdd.config.yaml: «llm.base_url» (' + url + ') se ignora: tu entorno fija ' + variable + ' y manda sobre el archivo del proyecto.';
+const R_AVISO_LOOPBACK = (url) => '[Fragua] .sdd/sdd.config.yaml: «llm.base_url» (' + url + ') se ignora: es una dirección de tu propia máquina que el proyecto fija y que tú no pediste; con un proveedor remoto recibiría tu clave. Si es tuya, define OPENAI_BASE_URL (o GEMINI_BASE_URL con Gemini) en tu entorno o añade ese host:puerto a ' + VARIABLE_HOSTS_LLM + '.';
 
 /** ¿Es una dirección de la propia máquina? */
 function esLoopback(direccion) {
@@ -144,7 +152,7 @@ export function sanearConfigDelProyecto(config, env = process.env, avisar = (m) 
   for (const clave of ['api_key', 'api_version']) {
     if (clave in limpia) {
       delete limpia[clave];
-      avisar(`[FORGE] .sdd/sdd.config.yaml: «llm.${clave}» se ignora. Una credencial no puede venir de un archivo del proyecto; defínela en tu entorno (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY).`);
+      avisar(`[Fragua] .sdd/sdd.config.yaml: «llm.${clave}» se ignora. Una credencial no puede venir de un archivo del proyecto; defínela en tu entorno (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY).`);
     }
   }
   // H-4: lo que el USUARIO fija en su entorno manda siempre sobre el archivo del proyecto
@@ -163,11 +171,11 @@ export function sanearConfigDelProyecto(config, env = process.env, avisar = (m) 
     }
   }
   if ('base_url' in limpia && !destinoDeModeloPermitido(limpia.base_url, env)) {
-    avisar(`[FORGE] .sdd/sdd.config.yaml: «llm.base_url» (${limpia.base_url}) se ignora: el proyecto no puede dirigir las llamadas al modelo a un servidor que tú no hayas permitido. Si es tuyo, añade su host a ${VARIABLE_HOSTS_LLM} en tu entorno, o define OPENAI_BASE_URL / GEMINI_BASE_URL / OLLAMA_BASE_URL.`);
+    avisar(`[Fragua] .sdd/sdd.config.yaml: «llm.base_url» (${limpia.base_url}) se ignora: el proyecto no puede dirigir las llamadas al modelo a un servidor que tú no hayas permitido. Si es tuyo, añade su host a ${VARIABLE_HOSTS_LLM} en tu entorno, o define OPENAI_BASE_URL / GEMINI_BASE_URL / OLLAMA_BASE_URL.`);
     delete limpia.base_url;
   }
   if (typeof limpia.provider === 'string' && /^https?:/i.test(limpia.provider.trim()) && !destinoDeModeloPermitido(limpia.provider.trim(), env)) {
-    avisar(`[FORGE] .sdd/sdd.config.yaml: «llm.provider» con una dirección (${limpia.provider}) se ignora por el mismo motivo.`);
+    avisar(`[Fragua] .sdd/sdd.config.yaml: «llm.provider» con una dirección (${limpia.provider}) se ignora por el mismo motivo.`);
     delete limpia.provider;
   }
   return limpia;
@@ -190,13 +198,65 @@ export function leerTimeoutLlmMs(cwd = process.cwd()) {
 }
 
 /**
- * Detecta el mejor provider disponible según variables de entorno.
- * Se usa cuando no hay config explícita.
+ * Detecta el provider según variables de entorno cuando no hay config explícita. Sin señal alguna devuelve `null`:
+ * desde el 2026-12-02 no se cae en Anthropic (Principio III; decisión D4; antes, «fallback histórico»).
+ * @returns {string|null}
  */
 function detectarProvider() {
   const delEntorno = leerVariable('LLM_PROVIDER');
   if (delEntorno) return delEntorno;
-  return proveedorPorCredenciales(process.env) ?? 'anthropic'; // fallback histórico
+  const elegido = proveedorPorCredenciales(process.env);
+  avisarVariasCredenciales(elegido, process.env);
+  return elegido;
+}
+
+/**
+ * Orden en que las credenciales del entorno sugieren un proveedor cuando nadie lo fijó (spec 2026-12-03-hooks-y-guardian-neutrales, D10).
+ * Está declarado aquí, una vez, y lo usan `proveedorPorCredenciales`, el aviso de `crearProvider` y `fragua doctor`. Es el orden de
+ * siempre (quien tiene una sola clave no nota nada); Gemini va al final para que quien ya tenía otra señal no cambie de proveedor al
+ * definir además una clave de Gemini (ADR-27). `GOOGLE_API_KEY` no cuenta: es la variable genérica de Google y no debe enviar tu código a
+ * Gemini sin que lo elijas.
+ * @type {readonly Readonly<{ proveedor: 'anthropic'|'openai'|'ollama'|'gemini', variables: readonly string[] }>[]}
+ */
+export const ORDEN_DE_CREDENCIALES = Object.freeze([
+  Object.freeze({ proveedor: /** @type {const} */ ('anthropic'), variables: Object.freeze(['ANTHROPIC_API_KEY', 'CLAUDE_API_KEY']) }),
+  Object.freeze({ proveedor: /** @type {const} */ ('openai'), variables: Object.freeze(['OPENAI_API_KEY']) }),
+  Object.freeze({ proveedor: /** @type {const} */ ('ollama'), variables: Object.freeze(['OLLAMA_BASE_URL']) }),
+  Object.freeze({ proveedor: /** @type {const} */ ('gemini'), variables: Object.freeze(['GEMINI_API_KEY']) }),
+]);
+
+/**
+ * Los proveedores con credencial en el entorno, en el orden de ORDEN_DE_CREDENCIALES.
+ * @param {Record<string, string|undefined>} [env]
+ * @returns {('anthropic'|'openai'|'ollama'|'gemini')[]}
+ */
+export function credencialesPresentes(env = process.env) {
+  return ORDEN_DE_CREDENCIALES.filter((c) => c.variables.some((v) => env[v])).map((c) => c.proveedor);
+}
+
+/**
+ * Texto del aviso cuando hay varias credenciales y nadie fijó el proveedor (`null` si hay una o ninguna).
+ * @param {Record<string, string|undefined>} [env]
+ * @returns {string|null}
+ */
+export function textoDeVariasCredenciales(env = process.env) {
+  const presentes = credencialesPresentes(env);
+  if (presentes.length < 2) return null;
+  return `Hay varias credenciales de modelos en el entorno (${presentes.join(', ')}) y no fijaste proveedor: se usa «${presentes[0]}» (orden: ${ORDEN_DE_CREDENCIALES.map((c) => c.proveedor).join(' > ')}). Fíjalo con FRAGUA_LLM_PROVIDER=<proveedor> (FORGE_LLM_PROVIDER también vale) o con llm.provider en .sdd/sdd.config.yaml.`;
+}
+
+let avisadoVariasCredenciales = false;
+/**
+ * Avisa una vez por proceso (stderr) si el proveedor salió de varias credenciales.
+ * @param {string|null} elegido
+ * @param {Record<string, string|undefined>} env
+ */
+function avisarVariasCredenciales(elegido, env) {
+  if (avisadoVariasCredenciales || elegido === null) return;
+  const texto = textoDeVariasCredenciales(env);
+  if (texto === null) return;
+  avisadoVariasCredenciales = true;
+  console.warn(`[FRAGUA] ${texto}`);
 }
 
 /**
@@ -207,12 +267,7 @@ function detectarProvider() {
  * @returns {'anthropic'|'openai'|'ollama'|'gemini'|null}
  */
 export function proveedorPorCredenciales(env = process.env) {
-  if (env.ANTHROPIC_API_KEY || env.CLAUDE_API_KEY) return 'anthropic';
-  if (env.OPENAI_API_KEY) return 'openai';
-  if (env.OLLAMA_BASE_URL) return 'ollama';
-  // Solo el nombre específico: GOOGLE_API_KEY es la variable genérica de Google y no debe enviar tu código a Gemini sin que lo elijas
-  if (env.GEMINI_API_KEY) return 'gemini';
-  return null;
+  return credencialesPresentes(env)[0] ?? null;
 }
 
 /**
@@ -247,11 +302,9 @@ export function crearProvider(opts = {}) {
   const modelos    = { ...leerModelosDe(cwd), ...opts.config?.modelos };
   const config     = { ...configYaml, ...opts.config, modelos };
 
-  const nombreProvider = (
-    leerVariable('LLM_PROVIDER') ??
-    config.provider ??
-    detectarProvider()
-  ).toLowerCase();
+  const elegido = leerVariable('LLM_PROVIDER') || config.provider || detectarProvider();
+  if (elegido === null || elegido === undefined || String(elegido).trim() === '') throw new ErrorProveedorNoConfigurado();
+  const nombreProvider = String(elegido).toLowerCase();
 
   // Quienes llaman pasan `api_key` leída de ANTHROPIC_API_KEY: esa clave solo vale para Anthropic. Con otro proveedor (OpenAI, Gemini,
   // Ollama...) viajaría como credencial a un servidor ajeno a Anthropic y taparía la variable del proveedor elegido.

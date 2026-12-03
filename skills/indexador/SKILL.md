@@ -1,7 +1,7 @@
 ---
 name: indexador
-description: Detecta lenguajes del proyecto y genera mapas estáticos (estructura, símbolos, dependencias) usando regex por lenguaje. Se invoca por /sdd.mapear.
-allowed-tools: Read, Write, Bash
+description: "Detecta los lenguajes del proyecto y genera mapas estáticos (estructura, símbolos, dependencias) con expresiones regulares por lenguaje. Úsala cuando haga falta un mapa del proyecto; se invoca desde /sdd.mapear."
+allowed-tools: Read Write Bash
 ---
 
 # Skill: Indexador de Proyecto
@@ -148,48 +148,7 @@ md5sum -c .sdd/mapa/.checksums 2>/dev/null | grep FAILED
 
 ## Output de la skill
 
-Tres archivos `.sdd/mapa/`:
-
-```markdown
-# estructura.md
-src/
-├── auth/
-│   ├── login.service.ts        — Servicio: autenticación local+JWT
-│   ├── magic-link.service.ts   — Servicio: magic links por email
-│   └── ...
-├── users/
-│   └── ...
-└── shared/
-    └── logger.ts               — Utilidad: logger con contexto
-
-# simbolos.md
-## src/auth/login.service.ts
-- autenticarUsuario(email, password): Promise<Session>
-- cerrarSesion(sessionId): Promise<void>
-- type AuthResult = { session, user }
-
-## src/users/user.service.ts
-- crearUsuario(datos): Promise<User>
-- obtenerPorId(id): Promise<User>
-- ...
-
-# dependencias.md
-auth/login.service.ts
-  ↳ depende: users/user.repo.ts, shared/logger.ts, auth/session.repo.ts
-  ↳ usado por: auth/auth.controller.ts
-  ↳ importado por: [1 archivo]
-
-users/user.service.ts
-  ↳ depende: users/user.repo.ts, shared/logger.ts
-  ↳ usado por: users/user.controller.ts, auth/login.service.ts
-  ↳ importado por: [2 archivos]
-
-Acoplamientos:
-  shared/logger.ts    → 47 usos (alto, esperado)
-  errors.ts           → 23 usos (medio)
-  
-Ciclos detectados: NINGUNO ✅
-```
+Tres archivos `.sdd/mapa/` (estructura, símbolos y dependencias). Un ejemplo de cada uno está en [`references/ejemplo-de-salida.md`](references/ejemplo-de-salida.md).
 
 ## Limitaciones honestas
 

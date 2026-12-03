@@ -1,0 +1,5 @@
+# Modelo de lenguaje
+llm:
+  # anthropic es el proveedor por defecto (recomendado)
+  provider: anthropic
+  # otros: openai, ollama, gemini

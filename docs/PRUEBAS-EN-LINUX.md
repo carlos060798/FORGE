@@ -1,5 +1,7 @@
 # Probar Fragua en Linux desde Windows
 
+> **Linux es experimental en esta versión** (ADR-43, propuesta): la plataforma admitida es Windows. Esta guía sirve para ver qué falla en Linux y corregirlo, no para prometer que funciona. macOS está sin probar.
+
 Esta guía explica cómo ejecutar la suite de Fragua en Linux sin salir de Windows 11. Hay tres vías: la CI de GitHub (A), un contenedor con Docker Desktop (B) y WSL2 con Ubuntu (C).
 
 ## Por qué importa Linux
@@ -12,16 +14,29 @@ Esta guía explica cómo ejecutar la suite de Fragua en Linux sin salir de Windo
   - **Finales de línea:** un `\r\n` roto en un script de shell.
   - **Separadores de ruta:** `\` frente a `/`.
 
-Nota: al escribir esta guía no existía ninguna pasada verificada de la suite completa en Linux. Los fallos que salgan en la primera ejecución son información nueva, no regresiones.
+## Última pasada medida en Linux (2026-12-02)
+
+Contenedor `node:22` (Debian, Node 22.23.5), usuario sin privilegios, `CI=true`, sin Docker dentro, sobre el commit `c43bb6d`, en tandas. **6117 pruebas, 4 fallos, 25 saltadas.** No es una pasada de la CI de GitHub, que sigue sin verde.
+
+| Prueba | Qué pasó | Estado |
+|---|---|---|
+| `guardian-autonomo`: instalación desde el paquete | Esperaba que Codex bloqueara con código 2; la orden registrada bloquea con código 0 y «deny». En Windows se saltaba con el `tar` de Git y fallaba con el del sistema | Prueba corregida después |
+| `guardian-hook-enlaces`: ruta con barras invertidas por un enlace | La barrera deja pasar. En Linux `\` no separa carpetas, así que la escritura no atraviesa el enlace; la prueba espera el criterio de Windows | **Abierto**: decidir si la barrera resuelve también la forma normalizada |
+| `ciclo-hallazgos`: dos procesos disputan un candado huérfano | Los dos lo tomaron en una ronda, con otras pruebas en paralelo. Sola pasó 3 de 3 | **Abierto**: probablemente carga (un proceso arranca tarde); no descartada una carrera |
+| `doctor-instalacion`: CA-D05 | Sin Docker en el contenedor, la línea de resumen de problemas cuenta como ruido | Se espera que pase donde hay Docker; sin comprobar |
+
+Segunda pasada con `node:20` (Node 20.20.2), sobre la rama de trabajo con las correcciones de ese día (`ca2e6d0`): **6172 pruebas, 4 fallos, 31 saltadas**. Dos fallos son las filas de índice que faltan a especificaciones aún sin integrar; los otros dos son los de las barras invertidas y CA-D05. El candado huérfano pasó.
+
+No se probó en Linux el ciclo con Docker real.
 
 ## Vía A: la CI de GitHub
 
-No necesita nada instalado. El flujo `.github/workflows/ci.yml` se dispara con `push` y con `pull_request` hacia `main`, `master`, `develop` o `desarrollo`.
+No necesita nada instalado. El flujo `.github/workflows/ci.yml` se dispara con `push` y con `pull_request` hacia `main`, `master`, `develop`, `desarrollo` o `pruebas/**`, y se puede lanzar a mano (Actions → CI → Run workflow).
 
 1. Sube la rama a GitHub: `git push origin <rama>`.
-2. Haz `git push` a `desarrollo` (dispara la CI sin abrir nada) o abre un pull request hacia `main`, `develop` o `desarrollo`. Un `push` a cualquier otra rama no dispara la CI.
+2. Haz `git push` a `desarrollo` o a una rama `pruebas/…` (dispara la CI sin abrir nada) o abre un pull request hacia ellas o hacia `main`. Un `push` a cualquier otra rama no la dispara.
 3. En la pestaña **Actions**, abre la ejecución **CI**. Los trabajos «Tests (Node …)» corren en Ubuntu.
-4. Para ver un fallo, abre el trabajo en rojo, despliega el paso «Run tests» y busca la primera línea `not ok`.
+4. Para ver un fallo, abre el trabajo en rojo, despliega el paso «Run tests» y busca la primera línea `not ok`. Si la suite falla, el registro completo queda además como artefacto (`registro-linux-node-…` o `registro-windows`).
 
 Es la vía más fiel (es lo que cuenta de verdad), pero la más lenta: hay que subir el código.
 

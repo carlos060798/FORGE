@@ -3,6 +3,7 @@
  * `forge update` recuerda `--con-hooks` (sección `instalacion` de .sdd/sdd.config.yaml) y `--sin-hooks` lo desactiva.
  * Plan docs/PLAN-AGNOSTICO.md, F3.
  */
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -79,13 +80,20 @@ describe("el proyecto solo puede activar el registro, no elegir rutas", () => {
     assert.ok(existsSync(rutaHook(cwd, "cursor")));
     assert.ok(!existsSync(join(cwd, "..", "fuera")));
   });
-  test("un archivo propio del usuario en la ruta del hook no se pisa en update", () => {
+  test("un archivo propio del usuario en la ruta del hook se fusiona en update sin perder nada", () => {
     const cwd = temporal("forge-ch-"), home = temporal("forge-ch-h-");
     assert.equal(forge(cwd, home, "init", "--integracion", "cursor", "--con-hooks").status, 0);
     writeFileSync(rutaHook(cwd, "cursor"), '{"mio":true}\n');
     const r = forge(cwd, home, "update");
     assert.equal(r.status, 0, r.salida);
-    assert.equal(readFileSync(rutaHook(cwd, "cursor"), "utf8"), '{"mio":true}\n');
-    assert.match(r.salida, /no se modifica/);
+    const fusionado = JSON.parse(readFileSync(rutaHook(cwd, "cursor"), "utf8"));
+    assert.equal(fusionado.mio, true, "lo de la persona se conserva");
+    assert.ok(JSON.stringify(fusionado.hooks).includes("entrada.js"));
+    // Lo que no se puede interpretar no se toca
+    writeFileSync(rutaHook(cwd, "cursor"), "no es json {\n");
+    const r2 = forge(cwd, home, "update");
+    assert.equal(r2.status, 0, r2.salida);
+    assert.equal(readFileSync(rutaHook(cwd, "cursor"), "utf8"), "no es json {\n");
+    assert.match(r2.salida, /no se modifica/);
   });
 });

@@ -35,7 +35,7 @@ describe("resolverClave: la clave y el aviso salen del proveedor que se usa", ()
   test("sin ninguna variable, el proveedor por defecto sigue siendo Anthropic y el aviso es el de siempre", () => {
     const r = resolverClave(cwd);
     assert.equal(r.apiKey, undefined);
-    assert.equal(r.aviso, "ANTHROPIC_API_KEY no está definida — el engine correrá en modo stub.");
+    assert.equal(r.aviso, "ANTHROPIC_API_KEY no está definida — fragua run no arranca sin ella (salida 6).");
   });
   test("solo OPENAI_API_KEY: sin aviso de Anthropic y sin clave de Anthropic", () => {
     process.env.OPENAI_API_KEY = "sk-openai";

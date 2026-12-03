@@ -1,7 +1,7 @@
 ---
 name: share-progress
-description: Genera un resumen compartible en Markdown del estado del pipeline Fragua con estadísticas de fases, tareas y agentes. Úsala cuando el usuario quiera compartir o reportar el avance del proyecto.
-allowed-tools: Read, Bash
+description: "Genera un resumen compartible en Markdown del estado del pipeline de Fragua, con estadísticas de fases, tareas y agentes. Úsala cuando la persona quiera compartir o reportar el avance del proyecto."
+allowed-tools: Read Bash
 metadata:
   forge-id: "share-progress"
   forge-nombre: "Compartir progreso del proyecto"

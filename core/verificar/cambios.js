@@ -93,7 +93,7 @@ export function idDeBlob(bytes) {
  * @param {string} cwd  carpeta del proyecto (dentro de un repositorio git)
  * @param {string} referencia  rama, etiqueta o hash
  * @param {{ esValida?: (ruta: string) => boolean }} [opciones]  filtro de rutas (validarRuta y lenguaje)
- * @returns {Promise<{ ok: true, archivos: string[], commit: string, originalDe: (ruta: string) => string|null }
+ * @returns {Promise<{ ok: true, archivos: string[], commit: string, originalDe: (ruta: string) => string|null, nuevos: string[] }
  *   | { ok: false, error: string }>}
  */
 export async function cambiosDesde(cwd, referencia, opciones = {}) {
@@ -144,5 +144,5 @@ export async function cambiosDesde(cwd, referencia, opciones = {}) {
     const c = await git(cwd, ['cat-file', 'blob', id]);
     if (c.ok) originales.set(ruta, c.stdout.toString('utf8'));
   }
-  return { ok: true, archivos, commit, originalDe: (ruta) => originales.get(ruta) ?? null };
+  return { ok: true, archivos, commit, originalDe: (ruta) => originales.get(ruta) ?? null, nuevos: archivos.filter((a) => !enReferencia.has(a)) };
 }

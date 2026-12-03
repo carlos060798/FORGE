@@ -84,65 +84,49 @@ describe("ui/ — archivos del dashboard", () => {
 });
 
 // ─── model-registry ───────────────────────────────────────────────────────────
+// Spec 2026-12-03-hooks-y-guardian-neutrales (R005): el registro del guardián solo da un nivel neutral a la observabilidad; no
+// nombra proveedores ni prefiere a Anthropic (antes: «anthropic siempre disponible», «agentes críticos siempre resuelven a anthropic»).
 
-describe("claude-hooks/model-registry.js", () => {
-  const registryPath = join(ROOT, "claude-hooks", "model-registry.js");
+describe("guardian/model-registry.js", () => {
+  const registryPath = join(ROOT, "guardian", "model-registry.js");
 
   test("archivo existe", () => {
     assert.ok(existsSync(registryPath));
   });
 
-  test("exporta resolveProvider, resolveModel, getAvailableProviders, resolveForAgent", async () => {
+  test("exporta resolveForAgent, agentToTier y NIVELES (y ya no resolveProvider, resolveModel ni getAvailableProviders)", async () => {
     const mod = await import(toFileUrl(registryPath));
-    assert.ok(typeof mod.resolveProvider        === "function");
-    assert.ok(typeof mod.resolveModel           === "function");
-    assert.ok(typeof mod.getAvailableProviders  === "function");
-    assert.ok(typeof mod.resolveForAgent        === "function");
+    assert.ok(typeof mod.resolveForAgent === "function");
+    assert.ok(typeof mod.agentToTier === "function");
+    assert.deepEqual([...mod.NIVELES], ["alto", "medio", "economico"]);
+    for (const quitada of ["resolveProvider", "resolveModel", "getAvailableProviders"]) assert.equal(mod[quitada], undefined, quitada);
   });
 
-  test("anthropic siempre disponible", async () => {
-    const { getAvailableProviders } = await import(toFileUrl(registryPath));
-    const providers = getAvailableProviders();
-    assert.equal(providers.anthropic, true);
-  });
-
-  test("agentes críticos siempre resuelven a anthropic", async () => {
-    const { resolveProvider } = await import(toFileUrl(registryPath));
-    const criticos = ["arquitecto", "critico", "revisor", "seguridad", "asesor-datos"];
-    for (const agente of criticos) {
-      assert.equal(resolveProvider(agente, "high"), "anthropic",
-        `${agente} no resuelve a anthropic`);
+  test("los agentes críticos piden el nivel alto, sin proveedor", async () => {
+    const { resolveForAgent } = await import(toFileUrl(registryPath));
+    for (const agente of ["arquitecto", "critico", "revisor", "seguridad", "asesor-datos"]) {
+      assert.deepEqual(resolveForAgent(agente), { provider: null, tier: "alto" }, agente);
     }
   });
 
-  test("resolveForAgent devuelve provider, model y tier", async () => {
+  test("resolveForAgent devuelve provider (null) y tier neutral", async () => {
     const { resolveForAgent } = await import(toFileUrl(registryPath));
     const result = resolveForAgent("tester");
-    assert.ok(result.provider, "falta provider");
-    assert.ok(result.model,    "falta model");
-    assert.ok(result.tier,     "falta tier");
+    assert.equal(result.provider, null, "el guardián no sabe qué proveedor llama al modelo");
+    assert.equal(result.tier, "medio");
   });
 
-  test("sin API keys alternativas → todo resuelve a anthropic", async () => {
-    const saved = {
-      openai: process.env.OPENAI_API_KEY,
-      google: process.env.GOOGLE_API_KEY,
-      gemini: process.env.GEMINI_API_KEY,
-    };
-    delete process.env.OPENAI_API_KEY;
-    delete process.env.GOOGLE_API_KEY;
-    delete process.env.GEMINI_API_KEY;
-
+  test("el resultado no depende de las claves del entorno", async () => {
+    const guardadas = { openai: process.env.OPENAI_API_KEY, google: process.env.GOOGLE_API_KEY, gemini: process.env.GEMINI_API_KEY };
     try {
-      // El módulo ya está en caché — verificamos la lógica directamente
-      const { resolveProvider } = await import(toFileUrl(registryPath));
-      // Sin API keys, high y medium deben caer en anthropic
-      assert.equal(resolveProvider("tester", "high"),   "anthropic");
-      assert.equal(resolveProvider("arquitecto", "high"), "anthropic");
+      const { resolveForAgent } = await import(toFileUrl(registryPath));
+      const sin = resolveForAgent("tester");
+      process.env.OPENAI_API_KEY = "x"; process.env.GEMINI_API_KEY = "y";
+      assert.deepEqual(resolveForAgent("tester"), sin);
     } finally {
-      if (saved.openai) process.env.OPENAI_API_KEY = saved.openai;
-      if (saved.google) process.env.GOOGLE_API_KEY = saved.google;
-      if (saved.gemini) process.env.GEMINI_API_KEY = saved.gemini;
+      for (const [k, v] of [["OPENAI_API_KEY", guardadas.openai], ["GOOGLE_API_KEY", guardadas.google], ["GEMINI_API_KEY", guardadas.gemini]]) {
+        if (v === undefined) delete process.env[k]; else process.env[k] = v;
+      }
     }
   });
 });
@@ -198,9 +182,9 @@ describe("package.json — manifiesto del paquete", () => {
       "ui/ no está en package.json#files — no se publicará el dashboard");
   });
 
-  test("files[] incluye claude-hooks/", () => {
-    assert.ok(pkg.files?.includes("claude-hooks/"),
-      "claude-hooks/ no está en package.json#files");
+  test("files[] incluye guardian/", () => {
+    assert.ok(pkg.files?.includes("guardian/"),
+      "guardian/ no está en package.json#files");
   });
 
   test("engines.node >= 20", () => {

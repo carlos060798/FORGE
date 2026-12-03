@@ -1,0 +1,11 @@
+# Contexto de construcción de este ejemplo: solo lo que `fragua mcp` necesita. Todo lo demás (historial, pruebas,
+# dependencias del equipo, archivos de entorno) queda fuera de la imagen.
+**
+!package.json
+!package-lock.json
+!cli
+!core
+!guardian
+!utils
+**/node_modules
+**/.env*

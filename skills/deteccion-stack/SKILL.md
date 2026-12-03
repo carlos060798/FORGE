@@ -1,7 +1,7 @@
 ---
 name: deteccion-stack
-description: Detecta automáticamente el stack del proyecto (lenguaje, framework, BD, tests, build) analizando archivos de configuración. Se invoca internamente por /sdd.constitucion y otros comandos.
-allowed-tools: Read, Bash
+description: "Detecta el stack del proyecto (lenguaje, framework, base de datos, pruebas, build) leyendo sus archivos de configuración. Úsala cuando un comando necesite conocer el stack, por ejemplo al fijar la constitución; se invoca internamente."
+allowed-tools: Read Bash
 ---
 
 # Skill: Detección de Stack

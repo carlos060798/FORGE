@@ -3,6 +3,7 @@
  * Plan docs/PLAN-AGNOSTICO.md, F2: agentes en el formato propio de cada herramienta, solo donde está confirmado.
  * Los formatos salen de la documentación oficial leída el 2026-11-11; no se probaron en una herramienta real.
  */
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -11,8 +12,10 @@ import { tmpdir } from "node:os";
 
 import { CLAVES_CON_AGENTE_NATIVO, FORMATOS_NATIVOS, SOLO_LECTURA_CON_SHELL, agenteANativo, cuerpoSinShell, herramientasDe } from "../core/instalacion/agentes-nativos.js";
 import { INTEGRACIONES } from "../core/instalacion/herramientas-destino.js";
+import { perfilDe } from "../core/enrutador/perfiles.js";
 import { AGENTES_SOLO_LECTURA } from "../core/evidencia/guardian-reglas.js";
 import { separarCabecera } from "../core/instalacion/skills-de-comandos.js";
+import { aClaude, herramientasNeutralesDe } from "../core/instalacion/vocabulario-herramientas.js";
 import { ROOT, forge } from "./instalacion-ayudas.js";
 
 const agentes = readdirSync(join(ROOT, "agents")).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3));
@@ -27,12 +30,13 @@ const ESCRIBE = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
 describe("tabla de formatos", () => {
   test("cada formato cita https y fecha, y es una integración del instalador sin carpeta compartida", () => {
     for (const [clave, f] of Object.entries(FORMATOS_NATIVOS)) {
-      assert.ok(Object.hasOwn(INTEGRACIONES, clave), clave);
+      // Antigravity aún no está en el catálogo heredado del instalador (lo añade la entrega del instalador invertido): basta con su perfil
+      assert.ok(Object.hasOwn(INTEGRACIONES, clave) || perfilDe(clave), clave);
       assert.match(f.fuente, /^https:\/\//, clave);
-      assert.match(f.consultado, /^2026-11-\d\d$/, clave);
+      assert.match(f.consultado, /^2026-1[12]-\d\d$/, clave);
       assert.ok(!f.carpeta.startsWith("/") && !f.carpeta.includes(".."), clave);
     }
-    assert.deepEqual([...CLAVES_CON_AGENTE_NATIVO].sort(), ["codex", "copilot", "cursor", "gemini", "kiro", "opencode"]);
+    assert.deepEqual([...CLAVES_CON_AGENTE_NATIVO].sort(), ["antigravity", "codex", "copilot", "cursor", "gemini", "kiro", "opencode"]);
   });
   test("sin formato confirmado devuelve null (Windsurf, carpeta común, genérica, Claude)", () => {
     for (const c of ["windsurf", "agents", "generica", "claude"]) assert.equal(agenteANativo(c, "revisor", texto("revisor"), opciones), null, c);
@@ -124,6 +128,63 @@ describe("agenteANativo", () => {
         assert.ok(!/Claude Code|agent-memory\.js/.test(r.contenido), `${c}/${a}`);
       }
     }
+  });
+});
+
+// Spec 2026-12-03-antigravity-y-mcp, requisito 003. Vocabulario: documentación oficial de Antigravity leída el 2026-12-03
+// (subagents y hooks: read_file, write_file, edit_file, run_command); sin probar en la herramienta.
+describe("Antigravity (CA-003-01 a CA-003-04)", () => {
+  const CONFIRMADAS = ["read_file", "write_file", "edit_file", "run_command"];
+  const generar = (/** @type {string} */ a) => /** @type {any} */ (agenteANativo("antigravity", a, texto(a), opciones));
+  const herramientasDeSalida = (/** @type {string} */ contenido) => [...contenido.matchAll(/^ {2}- (\S+)$/gm)].map((m) => m[1]);
+
+  test("genera los 14 en .agents/agents/<nombre>.md con name, description y solo herramientas confirmadas", () => {
+    for (const a of agentes) {
+      const r = generar(a);
+      assert.equal(r.ruta, `.agents/agents/${a}.md`, a);
+      const { campos } = separarCabecera(r.contenido);
+      assert.equal(campos.get("name"), a);
+      assert.ok((campos.get("description") ?? "").length > 10, a);
+      const t = herramientasDeSalida(r.contenido);
+      assert.ok(t.length > 0 && t.every((x) => CONFIRMADAS.includes(x)), `${a}: ${t}`);
+    }
+  });
+  test("model: inherit y commandExecutionPolicy: sandbox (el valor por defecto documentado); sin skills ni mcpServers", () => {
+    for (const a of agentes) {
+      const c = generar(a).contenido;
+      assert.match(c, /^model: inherit$/m, a);
+      assert.match(c, /^commandExecutionPolicy: sandbox$/m, a);
+      assert.match(c, /^subagent: true$/m, a);
+      assert.match(c, /^mainAgent: false$/m, a);
+      assert.ok(!/^(skills|mcpServers|plugins):/m.test(c), a);
+    }
+  });
+  test("nunca da más que el original: solo lectura sin write_file/edit_file; sin terminal sin run_command; con terminal lo conserva", () => {
+    for (const a of SOLO_LECTURA) {
+      const t = herramientasDeSalida(generar(a).contenido);
+      assert.ok(!t.includes("write_file") && !t.includes("edit_file"), `${a}: ${t}`);
+      if (!Object.hasOwn(SOLO_LECTURA_CON_SHELL, a)) assert.ok(!t.includes("run_command"), `${a}: ${t}`);
+    }
+    for (const a of Object.keys(SOLO_LECTURA_CON_SHELL)) assert.ok(herramientasDeSalida(generar(a).contenido).includes("run_command"), a);
+  });
+  test("traducción: Read→read_file, Write→write_file, Edit y MultiEdit→edit_file, Bash→run_command; Grep, Glob, WebFetch y Task se omiten", () => {
+    const t = "---\nname: x\ndescription: d\ntools: [\"Read\", \"Grep\", \"Glob\", \"Write\", \"Edit\", \"MultiEdit\", \"Bash\", \"WebFetch\", \"Task\"]\n---\ncuerpo\n";
+    const r = /** @type {any} */ (agenteANativo("antigravity", "x", t, opciones));
+    assert.deepEqual(herramientasDeSalida(r.contenido).sort(), ["edit_file", "read_file", "run_command", "write_file"]);
+    assert.ok(!/grep|glob|web_fetch|search_web|invoke_subagent/.test(r.contenido.split("---")[1]));
+  });
+  test("sin ninguna herramienta traducible el agente no se genera y se dice por qué", () => {
+    const t = "---\nname: x\ndescription: d\ntools: [\"Grep\", \"Glob\"]\n---\ncuerpo\n";
+    const r = /** @type {any} */ (agenteANativo("antigravity", "x", t, opciones));
+    assert.match(r.omitido, /Antigravity/);
+  });
+  test("la fila de FORMATOS_NATIVOS coincide con el perfil y cita la documentación de subagentes", () => {
+    const f = FORMATOS_NATIVOS.antigravity;
+    assert.equal(f.carpeta, perfilDe("antigravity")?.agentes.carpeta);
+    assert.equal(perfilDe("antigravity")?.agentes.formato, "antigravity");
+    assert.equal(f.extension, ".md");
+    assert.match(f.fuente, /antigravity\.google\/docs\/subagents/);
+    assert.match(f.nota, /Grep|búsqueda/);
   });
 });
 
@@ -219,24 +280,25 @@ describe("forge init escribe los agentes nativos", () => {
   for (const [clave, [carpeta, ext, n]] of Object.entries(esperado)) {
     test(`${clave}: ${n} agentes en ${carpeta}; una segunda pasada no avisa; un archivo ajeno no se pisa`, () => {
       const cwd = temporal("forge-an-"), home = temporal("forge-an-h-");
-      const r = forge(cwd, home, "init", "--integracion", clave);
+      // Los 14 agentes son de la instalación completa
+      const r = forge(cwd, home, "init", "--integracion", clave, "--perfil", "completo");
       assert.equal(r.status, 0, r.salida);
       const lista = readdirSync(join(cwd, ...carpeta.split("/"))).filter((x) => x.endsWith(ext));
       assert.equal(lista.length, n);
       assert.match(r.salida, new RegExp(`Agentes nativos de .*: ${n} en`));
       const r2 = forge(cwd, home, "update");
       assert.equal(r2.status, 0, r2.salida);
-      assert.ok(!/no es de FORGE, no se pisa/.test(r2.salida), r2.salida);
+      assert.ok(!/no es de Fragua, no se pisa/.test(r2.salida), r2.salida);
     });
   }
   test("un archivo ajeno con el mismo nombre en una instalación nueva no se pisa", () => {
     const cwd = temporal("forge-an-"), home = temporal("forge-an-h-");
     mkdirSync(join(cwd, ".cursor", "agents"), { recursive: true });
     writeFileSync(join(cwd, ".cursor", "agents", "revisor.md"), "MIO\n");
-    const r = forge(cwd, home, "init", "--integracion", "cursor");
+    const r = forge(cwd, home, "init", "--integracion", "cursor", "--perfil", "completo");
     assert.equal(r.status, 0, r.salida);
     assert.equal(readFileSync(join(cwd, ".cursor", "agents", "revisor.md"), "utf8"), "MIO\n");
-    assert.match(r.salida, /no es de FORGE, no se pisa/);
+    assert.match(r.salida, /no es de Fragua, no se pisa/);
   });
   test("Windsurf y la genérica no generan agentes nativos y lo dicen", () => {
     const cwd = temporal("forge-an-"), home = temporal("forge-an-h-");
@@ -250,22 +312,22 @@ describe("forge init escribe los agentes nativos", () => {
 describe("una sola fuente de «solo lectura»", () => {
   test("la lista del guardián nombra solo agentes que existen y es la que usa pre-tool-guard.js", () => {
     for (const a of SOLO_LECTURA) assert.ok(agentes.includes(a), `${a} no existe en agents/`);
-    const guardian = readFileSync(join(ROOT, "claude-hooks", "pre-tool-guard.js"), "utf8");
+    const guardian = readFileSync(join(ROOT, "guardian", "pre-tool-guard.js"), "utf8");
     assert.ok(guardian.includes("new Set(AGENTES_SOLO_LECTURA)"), "el guardián importa la lista, no la duplica");
     assert.ok(!guardian.includes("'disenador-api'"), "el guardián no repite nombres de agentes");
   });
   test("ningún agente de solo lectura declara herramientas de escritura en su cabecera (14 agentes cruzados)", () => {
     assert.equal(agentes.length, 14);
     for (const a of agentes) {
-      const declaradas = herramientasDe(separarCabecera(texto(a)).campos.get("tools"));
+      const declaradas = aClaude(herramientasNeutralesDe(separarCabecera(texto(a)).campos).neutrales);
       if (SOLO_LECTURA.includes(a)) assert.deepEqual(declaradas.filter((h) => ESCRIBE.includes(h)), [], `${a} es de solo lectura pero declara escritura`);
     }
   });
   test("ningún formato nativo da herramientas de escritura a un agente de solo lectura, ni aunque la cabecera las declarara", () => {
     // Una cabecera que declara escritura no debe llegar a ningún destino: se compara con la misma cabecera sin ella
     for (const a of SOLO_LECTURA) {
-      const conEscritura = texto(a).replace(/^tools:.*$/m, 'tools: ["Read", "Write", "Edit", "Grep", "Bash"]');
-      const sinEscritura = texto(a).replace(/^tools:.*$/m, 'tools: ["Read", "Grep", "Bash"]');
+      const conEscritura = texto(a).replace(/^herramientas:.*$/m, 'herramientas: ["leer", "escribir", "editar", "buscar", "terminal"]');
+      const sinEscritura = texto(a).replace(/^herramientas:.*$/m, 'herramientas: ["leer", "buscar", "terminal"]');
       for (const clave of CLAVES_CON_AGENTE_NATIVO) {
         const r = agenteANativo(clave, a, conEscritura, opciones);
         const base = agenteANativo(clave, a, sinEscritura, opciones);

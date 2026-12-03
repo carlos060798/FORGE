@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 import { EventLog } from "../../core/event-log.js";
+import { aprobarSpecDePrueba } from "../helpers-spec-aprobada.js";
 
 export const ROOT  = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const CLI   = join(ROOT, "cli", "index.js");
@@ -109,8 +110,13 @@ export function escenario(opciones = {}) {
     docker: join(base, "docker.jsonl"),
     /** Identificador del proyecto en las etiquetas de sus contenedores (ver SandboxRunner). */
     proyectoId: createHash("sha256").update(resolve(dir)).digest("hex").slice(0, 12),
+    /** Estado del usuario (clave de firma de aprobaciones) del escenario. */
+    home: join(base, "home"),
   };
   escribirGuion(e);
+  // La CLI exige la aprobación firmada de la spec (en `code`): la deja como `forge aprobar spec`, con la clave
+  // local en un FORGE_HOME propio del escenario, fuera del proyecto y del perfil real
+  aprobarSpecDePrueba(dir, { ...process.env, FORGE_HOME: e.home, FRAGUA_HOME: e.home });
   return e;
 }
 
@@ -143,6 +149,7 @@ export function lanzar(e, args, opciones = {}) {
     // La medición por mutación crea sus copias en la carpeta temporal: una propia, para poder mirarla
     TEMP: e.temporal, TMP: e.temporal, TMPDIR: e.temporal,
     FALSO_REGISTRO: e.docker,
+    FORGE_HOME: e.home, FRAGUA_HOME: e.home,
     // Con Docker de verdad y la suite en paralelo, las consultas a Docker tardan: aquí no se mide eso
     FORGE_DOCKER_TIMEOUT_S: process.env.FORGE_DOCKER_TIMEOUT_S ?? "180",
     ...opciones.env,

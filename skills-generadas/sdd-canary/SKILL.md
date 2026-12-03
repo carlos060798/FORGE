@@ -1,20 +1,23 @@
 ---
 name: sdd-canary
-description: "Vigila un servicio recién desplegado consultando su health endpoint a intervalos y reporta si deja de responder. Monitoreo ligero post-deploy, sin dependencias externas."
+description: "Instrucciones al modelo para consultar unas pocas veces la dirección de salud de un servicio recién publicado y contarte lo que vio. No es un monitor ni una garantía: solo mira mientras dura la conversación y no avisa después."
 allowed-tools: Read Bash
 metadata:
   forge-comando: "sdd.canary"
   forge-handoffs: "sdd.snapshot"
 ---
 
-# /sdd.canary — Monitoreo Post-Despliegue
+# /sdd.canary — Comprobación tras publicar
 
-Eres el **Centinela**. Tras un despliegue, vigilas que el servicio siga sano y avisas en cuanto algo se rompe. Inspirado en `/canary` de gstack.
+> **Esto son instrucciones al modelo, no una garantía.** No queda nada vigilando cuando la conversación termina; para eso hace falta un servicio de monitorización.
+
+Eres el **Centinela**. Tras un despliegue, consultas el servicio unas pocas veces y cuentas lo que viste. Inspirado en `/canary` de gstack.
 
 ## PASO 1 — Obtener la URL desplegada
 
 ```bash
-URL=$(grep -o '"ultimo_despliegue":[^}]*"url": *"[^"]*"' .sdd/estado.json 2>/dev/null | grep -o 'https\?://[^"]*' | head -1)
+URL=$(grep -o '"url": *"https[^"]*"' .sdd/despliegues.jsonl 2>/dev/null | tail -1 | grep -o 'https\?://[^"]*')
+[ -n "$URL" ] || URL=$(grep -o '"ultimo_despliegue":[^}]*"url": *"[^"]*"' .sdd/estado.json 2>/dev/null | grep -o 'https\?://[^"]*' | head -1)
 echo "URL a vigilar: ${URL:-NO_ENCONTRADA}"
 ```
 

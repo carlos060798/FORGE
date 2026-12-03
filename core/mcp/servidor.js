@@ -38,7 +38,7 @@ const INSTRUCCIONES_GUARDIAN = [
   'Si responde bloquear, no hagas la acción y díselo al usuario. No lee ni escribe archivos, no ejecuta comandos, no gasta.',
 ].join(' ');
 
-function versionDelPaquete() {
+export function versionDelPaquete() {
   try {
     const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
     return JSON.parse(fs.readFileSync(path.join(raiz, 'package.json'), 'utf8')).version ?? '0.0.0';
@@ -127,25 +127,40 @@ export function conInterruptorYAuditoria(herramientas, o) {
  *   entrada?: import('stream').Readable, salida?: import('stream').Writable }} [opciones]
  * @returns {Promise<void>} se resuelve cuando el cliente cierra la conexión
  */
+/** Texto de `instructions` para cada perfil. */
+export function instruccionesDe(/** @type {string} */ perfil) {
+  return perfil === 'verificacion' ? INSTRUCCIONES_VERIFICACION : perfil === 'guardian' ? INSTRUCCIONES_GUARDIAN : INSTRUCCIONES;
+}
+
+/**
+ * Herramientas de un perfil ya resuelto, con interruptor y auditoría donde toca. La comparten el transporte por stdio
+ * (`iniciarServidor`) y el transporte HTTP (`transporte-http.js`): una sola construcción de herramientas.
+ * @param {{ cwd: string, perfil: string, env?: Record<string, string|undefined>, cli?: import('../sandbox/docker-cli.js').DockerCli }} o
+ * @returns {import('./protocolo.js').Herramienta[]}
+ */
+export function herramientasDelPerfil({ cwd, perfil, env, cli }) {
+  const herramientas = perfil === 'verificacion'
+    ? [crearHerramientaVerificar({ cwd, env, cli })]
+    : perfil === 'guardian'
+      ? conInterruptorYAuditoria([crearHerramientaGuardian({ cwd, env })], { cwd, env })
+      : conInterruptorYAuditoria(crearHerramientas({ cwd, crearRunner: () => crearRunnerDocker(cwd) }), { cwd, env });
+  return aplicarPerfil(herramientas, perfil);
+}
+
 export function iniciarServidor(opciones = {}) {
   const cwd = path.resolve(opciones.cwd ?? process.cwd());
   // El perfil lo elige el usuario (argumento de arranque o su entorno); un nombre desconocido no arranca
   const p = resolverPerfil({ argumento: opciones.perfil, env: opciones.env });
   if (p.ok === false) return Promise.reject(new Error(p.error));
   const perfil = p.perfil;
-  const herramientas = perfil === 'verificacion'
-    ? [crearHerramientaVerificar({ cwd, env: opciones.env, cli: opciones.cli })]
-    : perfil === 'guardian'
-      ? conInterruptorYAuditoria([crearHerramientaGuardian({ cwd, env: opciones.env })], { cwd, env: opciones.env })
-      : conInterruptorYAuditoria(crearHerramientas({ cwd, crearRunner: () => crearRunnerDocker(cwd) }), { cwd, env: opciones.env });
   const servidor = new ServidorMcp({
     nombre: 'forge',
     version: versionDelPaquete(),
-    instrucciones: perfil === 'verificacion' ? INSTRUCCIONES_VERIFICACION : perfil === 'guardian' ? INSTRUCCIONES_GUARDIAN : INSTRUCCIONES,
-    herramientas: aplicarPerfil(herramientas, perfil),
+    instrucciones: instruccionesDe(perfil),
+    herramientas: herramientasDelPerfil({ cwd, perfil, env: opciones.env, cli: opciones.cli }),
     entrada: opciones.entrada ?? process.stdin,
     salida: opciones.salida ?? process.stdout,
-    avisar: (m) => process.stderr.write(`[forge mcp] ${m}\n`),
+    avisar: (m) => process.stderr.write(`[fragua mcp] ${m}\n`),
   });
   return servidor.iniciar();
 }

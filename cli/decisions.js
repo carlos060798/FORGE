@@ -20,7 +20,7 @@ async function cargarStore(cwd) {
   const selfDir = resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1'), '..', '..', 'core', 'decisions');
   const localDir = join(cwd, 'core', 'decisions');
   const base = existsSync(localDir) ? localDir : existsSync(selfDir) ? selfDir : null;
-  if (!base) throw new Error('core/decisions/ no encontrado. Verifica la instalación de FORGE.');
+  if (!base) throw new Error('core/decisions/ no encontrado. Verifica la instalación de Fragua.');
 
   const { DecisionStore } = await import(toFileURL(join(base, 'decision-store.js')));
   const adrDir = join(cwd, '.sdd', 'arquitectura');
@@ -51,7 +51,7 @@ export async function cmdDecisions(args, cwd = process.cwd()) {
       const decisiones = store.listar({ soloActivas: true, limite: 20 });
       if (decisiones.length === 0) {
         console.log(COLORES.gris('\nNo hay decisiones registradas aún.\n'));
-        console.log(`  Registra una: forge decisions add "Usar SQLite para persistencia"\n`);
+        console.log(`  Registra una: fragua decisions add "Usar SQLite para persistencia"\n`);
         return;
       }
       console.log(`\n${COLORES.negrita('Decisiones arquitectónicas activas')}\n`);
@@ -69,7 +69,7 @@ export async function cmdDecisions(args, cwd = process.cwd()) {
     case 'search': {
       const consulta = args.slice(1).join(' ');
       if (!consulta) {
-        console.error('✗ Uso: forge decisions search "<consulta>"');
+        console.error('✗ Uso: fragua decisions search "<consulta>"');
         process.exit(1);
       }
       const resultados = store.buscar(consulta, { top: 5 });
@@ -90,7 +90,7 @@ export async function cmdDecisions(args, cwd = process.cwd()) {
     case 'add': {
       const texto = args.slice(1).join(' ');
       if (!texto) {
-        console.error('✗ Uso: forge decisions add "<texto de la decisión>"');
+        console.error('✗ Uso: fragua decisions add "<texto de la decisión>"');
         process.exit(1);
       }
       const agente = process.env.CLAUDE_AGENT_NAME ?? 'main';

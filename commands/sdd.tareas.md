@@ -22,6 +22,16 @@ Una buena tarea:
 - **Ordenable**: sus dependencias están claras.
 - **Asignable**: tiene un agente responsable.
 
+## Órdenes fuera del perfil esencial
+
+La instalación por defecto no trae las órdenes de abajo. Si este comando te lleva a una que no está instalada, no finjas ejecutarla: dilo, indica que se instala con `fragua update --perfil completo` (o `fragua init --perfil completo` en un proyecto nuevo) y haz mientras tanto lo siguiente.
+
+- `/sdd.analizar`: comprueba tú que cada criterio de la especificación tiene al menos una tarea y que ninguna tarea sobra.
+
+## Agentes fuera del perfil esencial
+
+La instalación por defecto trae los agentes activos en la configuración: `arquitecto`, `disenador-api`, `asesor-datos`, `desarrollador-backend`, `desarrollador-frontend` y `tester`. Los demás (`revisor`, `critico`, `seguridad`, `documentador`, `operaciones`, `investigador` y los de producto) están desactivados y no se instalan. Si este comando te lleva a uno que no está instalado, no finjas que participó: dilo, deja ese paso como no hecho e indica que se instala con `fragua update --perfil completo` (perfil completo), o poniendo `activo: true` en `.sdd/sdd.config.yaml` y ejecutando `fragua update`.
+
 ## PASO 1 — Verificar prerequisitos
 
 ```bash
@@ -237,7 +247,7 @@ Si hay huecos, añade tareas faltantes o documéntalos.
 
 ```json
 {
-  "fase_actual": "tareas_generadas",
+  "pipeline_step": "tasks",
   "tareas_generadas": true,
   "ultima_actualizacion": "{FECHA}"
 }

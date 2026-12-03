@@ -191,7 +191,7 @@ describe('aprobado_por_delegacion exige registro verificable', () => {
     plan(cwd);
     const c = comprobarDelegaciones(cwd, env);
     assert.equal(c.ok, false);
-    assert.match(c.delegaciones[0].motivo ?? '', /forge aprobar delegacion x\/plan\.md/);
+    assert.match(c.delegaciones[0].motivo ?? '', /fragua aprobar delegacion x\/plan\.md/);
   });
 
   test('con registro de la persona y el mismo hash: vale; si el archivo cambia, deja de valer', async () => {

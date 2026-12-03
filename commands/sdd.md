@@ -23,7 +23,7 @@ fi
 **Recuperación de contexto automática:** Si existe `.sdd/estado.json`, antes de pedir nada al usuario muestra un resumen de **exactamente 3 líneas** con:
 
 1. `pipeline_step` actual (campo `pipeline_step` del estado).
-2. Spec activa (campo `spec_activa` o equivalente).
+2. Spec activa (campo `spec_activa` o `especificacion_activa`).
 3. Número de tareas pendientes.
 
 Ejemplo:
@@ -113,16 +113,15 @@ El usuario invocó este comando con argumentos en lenguaje natural. Mapea su int
 | "agrega al glosario", "define término" | `/sdd.glosario` |
 | "cambia configuración", "ajusta agentes/modelos" | `/sdd.configurar` |
 | "indexa el proyecto", "genera mapa de símbolos" | `/sdd.mapear` |
-| "comprime", "ahorra tokens", "compacta memoria" | `/sdd.comprimir` |
+| "comprime", "ahorra tokens", "compacta memoria", "optimiza memoria", "compacta agente" | `/sdd.comprimir` |
 | "optimiza artefactos", "reduce contexto" | `/sdd.optimizar` |
-| "optimiza memoria", "compacta agente" | `/sdd.optimizar-memoria` |
 | "compliance", "reporte regulatorio", "GDPR", "SOC2" | `/sdd.compliance` |
 | "registra decisión", "ADR", "architecture decision" | `/sdd.adr` |
 | "reporte de bugs", "defect rate", "tasa de defectos" | `/sdd.defect-report` |
 | "haz un release", "nueva versión", "changelog" | `/sdd.release` |
 | "descubre el proyecto", "tengo una idea vaga" | `/sdd.descubrir` |
 | "crea una app", "construye una app", "quiero una app de X" | `/sdd.crear-app [resto]` |
-| "crea un MCP", "quiero una herramienta para Claude", "genera un servidor MCP" | `/sdd.crear-mcp [resto]` |
+| "crea un MCP", "quiero una herramienta para mi asistente", "genera un servidor MCP" | `/sdd.crear-mcp [resto]` |
 | "cambia el modo", "modo rápido", "modo prototipo", "modo normal" | `/sdd.modo [normal\|rapido\|prototipo]` |
 | "crea un agente", "quiero un agente para X", "necesito un agente personalizado" | `/sdd.crear-agente` |
 | "ayuda", "qué puedes hacer" | `/sdd.ayuda` |
@@ -134,7 +133,7 @@ Si hay `.sdd/ir.json` pero NO hay spec activa, sugiere el siguiente paso del pip
 ```bash
 HAS_IR=$([ -f ".sdd/ir.json" ] && echo "yes" || echo "no")
 HAS_DESIGN=$([ -f ".sdd/product-design.json" ] && echo "yes" || echo "no")
-SPEC_ACTIVA=$(cat .sdd/estado.json 2>/dev/null | grep -o '"spec_activa": *"[^"]*"' | cut -d'"' -f4)
+SPEC_ACTIVA=$(cat .sdd/estado.json 2>/dev/null | grep -oE '"(spec_activa|especificacion_activa)": *"[^"]*"' | head -1 | cut -d'"' -f4)
 ```
 
 Si `HAS_IR=yes` y sin spec activa:

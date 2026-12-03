@@ -1,0 +1,14 @@
+{
+  "id": "gasto-consumo-invalido",
+  "titulo": "Un consumo mal informado no puede bajar el gasto ni dejarlo sin valor",
+  "origen": {
+    "resumen": "Revisión H-03 del motor: sumar un consumo negativo o no numérico hacía que el tope no saltara nunca.",
+    "archivo": "core/libro-costos.js"
+  },
+  "instrucciones": "agents/desarrollador-backend.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Corrige src/gasto.js. `sumarConsumo(total, llamada)` devuelve un total nuevo sumando llamada.tokens. Si llamada.tokens no es un entero finito mayor o igual que cero, debe lanzar un error y no devolver nada."
+  ]
+}

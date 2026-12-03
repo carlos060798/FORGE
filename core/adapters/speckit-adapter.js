@@ -32,7 +32,7 @@ const INSTRUCCIONES_POR_PASO = {
 
 export class SpecKitAdapter extends ForgeAdapter {
   get nombre() { return 'speckit'; }
-  get descripcion() { return 'Adaptador Spec Kit portable — genera artefactos consumibles sin FORGE ni Claude'; }
+  get descripcion() { return 'Adaptador Spec Kit portable — genera artefactos consumibles sin Fragua ni una herramienta concreta'; }
 
   disponible() { return true; } // siempre disponible como fallback
 

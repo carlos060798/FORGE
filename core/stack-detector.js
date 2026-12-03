@@ -7,7 +7,7 @@ import * as path from 'path';
 import { usaPytest } from './pytest-deteccion.js';
 
 /**
- * @typedef {'typescript'|'javascript'|'python'|'go'|'rust'|'java'|'csharp'|'ruby'|'php'|'dart'|'unknown'} Lenguaje
+ * @typedef {'typescript'|'javascript'|'python'|'go'|'rust'|'java'|'csharp'|'ruby'|'php'|'dart'|'estatico'|'unknown'} Lenguaje
  *
  * @typedef {Object} StackInfo
  * @property {Lenguaje} lenguaje
@@ -164,6 +164,14 @@ export function detectStack(cwd = process.cwd()) {
     else if (contains(composer, 'symfony/'))          { framework = 'Symfony'; señales.push('dep: symfony/'); }
     else { framework = 'PHP'; }
     return { lenguaje: 'php', runtime: 'PHP', framework, base_datos: null, test_cmd: exists('vendor/bin/phpunit') ? './vendor/bin/phpunit' : 'php artisan test', lint_cmd: exists('vendor/bin/phpstan') ? './vendor/bin/phpstan analyse' : null, build_cmd: null, install_cmd: 'composer install', confianza: 'alta', señales };
+  }
+
+  // Sitio estático (spec 2026-11-29-camino-ligero-sitio-estatico, CA-001-01..03): una página de inicio y NINGÚN manifiesto
+  // de los de arriba. Solo se lee, no se ejecuta; `forge run` no tiene ejecutor para él y remite a `fragua comprobar-sitio`.
+  // Los comandos de pruebas e instalación fallan cerrado: ninguno puede dar un éxito falso si alguien los ejecuta.
+  if (exists('index.html')) {
+    señales.push('index.html presente', 'ningún manifiesto de proyecto');
+    return { lenguaje: 'estatico', runtime: 'navegador', framework: null, base_datos: null, test_cmd: 'echo "Un sitio estático no tiene pruebas automáticas: usa fragua comprobar-sitio" >&2; exit 1', lint_cmd: null, build_cmd: null, install_cmd: 'echo "Un sitio estático no instala dependencias"', confianza: 'alta', señales };
   }
 
   return { lenguaje: 'unknown', runtime: 'unknown', framework: null, base_datos: null, test_cmd: 'echo "No se detectó framework de tests"', lint_cmd: null, build_cmd: null, install_cmd: 'echo "No se detectó gestor de dependencias"', confianza: 'baja', señales: ['Ningún manifest reconocido encontrado'] };

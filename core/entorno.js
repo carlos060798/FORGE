@@ -1,2 +1,2 @@
-/** Punto único de lectura de variables FRAGUA_* / FORGE_*. Implementación en claude-hooks/shared/entorno.js. */
-export * from '../claude-hooks/shared/entorno.js';
+/** Punto único de lectura de variables FRAGUA_* / FORGE_*. Implementación en guardian/shared/entorno.js. */
+export * from '../guardian/shared/entorno.js';

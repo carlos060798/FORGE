@@ -63,8 +63,7 @@ describe("empaquetado", () => {
     }
   });
 
-  test("scripts/test-bus.mjs no se publica y utils/ sí", () => {
-    assert.ok(!seEmpaqueta("scripts/test-bus.mjs"));
+  test("utils/ se publica", () => {
     assert.ok(seEmpaqueta("utils/adr-parser.js"));
   });
 

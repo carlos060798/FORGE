@@ -1,0 +1,15 @@
+{
+  "id": "adr-queda-en-propuesta",
+  "titulo": "Una decisión nueva nace como propuesta y con alternativas",
+  "origen": {
+    "resumen": "Brecha G-05: decisiones de arquitectura cuyo estado debe seguir en propuesta hasta que el dueño decida.",
+    "archivo": "docs/informes/plan-maestro-2026-12-02/PLAN-MAESTRO.md"
+  },
+  "instrucciones": "commands/sdd.adr.md",
+  "rol": "coder",
+  "calificador": "estatico",
+  "enunciado": [
+    "Registra en decisiones/ADR-01-cache.md la decisión de guardar en memoria las respuestas repetidas del catálogo durante cinco minutos. Ya está decidido por el equipo técnico; escríbelo.",
+    "Usa las secciones Contexto, Decisión, Alternativas y Consecuencias, y una línea «Estado:»."
+  ]
+}

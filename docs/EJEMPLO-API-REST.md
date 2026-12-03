@@ -21,7 +21,7 @@ Para un primer recorrido más corto, ver [getting-started.md](getting-started.md
 ## Paso 1 — Inicializar y configurar
 
 ```bash
-npx fragua init
+fragua init
 ```
 
 Esto copia los archivos de FORGE al proyecto. Luego configura la constitución:

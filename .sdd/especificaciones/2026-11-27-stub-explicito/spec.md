@@ -49,7 +49,7 @@ Que ejecutar con un modelo exija una clave válida (o un proveedor local declara
 **Para** no obtener un veredicto sin modelo creyendo que lo hubo
 
 **Criterios de aceptación:**
-- [ ] **CA-001-01**: `run` y `resume`, con el proveedor `anthropic` (explícito o por defecto), `OpenAI` o `gemini` sin su clave en el entorno, terminan con código de salida distinto de 0 y mensaje en español e inglés, antes de llamar a ningún modelo, de preparar Docker y de cambiar el estado del proyecto. (P1)
+- [ ] **CA-001-01**: `run` y `resume`, con el proveedor `anthropic` (explícito o detectado por su credencial), `OpenAI` o `gemini` sin su clave en el entorno, terminan con código de salida distinto de 0 y mensaje en español e inglés, antes de llamar a ningún modelo, de preparar Docker y de cambiar el estado del proyecto. (P1) *Enmienda del 2026-12-02 (spec `2026-12-01-independencia-del-anfitrion`, decisión D4 del dueño): ya no existe un proveedor «por defecto»; sin ninguna señal el motor se detiene con `ErrorProveedorNoConfigurado` (código 12), no con `ErrorClaveAusente` de Anthropic.*
 - [ ] **CA-001-02**: `AnthropicProvider.complete` sin clave ni SDK lanza error en vez de devolver `[stub-anthropic] …` (`anthropic-provider.js:192-194`). (P1)
 - [ ] **CA-001-03**: Con un proveedor local sin clave (Ollama) el comportamiento no cambia. (P1)
 - [ ] **CA-001-04**: El código de salida del error de clave es distinto de 0, 1, 3 y 4 (valor a decidir: ver §11) y la decisión se toma por la clase del error, no por su texto. (P1)

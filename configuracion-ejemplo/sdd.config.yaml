@@ -9,53 +9,51 @@
 idioma: español
 
 # ============================================================
-# LLM — Provider y modelo a usar para los agentes
+# LLM — proveedor y nivel de modelo para los agentes
 # ============================================================
-# provider: anthropic   → Claude (Anthropic API) — default
-#           openai      → GPT-4o / Codex / Azure / GitHub Models / Cursor
-#           ollama      → Modelos locales (llama3, deepseek, qwen, mistral…)
-#           stub        → Sin LLM — solo para tests y CI
+# Fragua no supone ningún proveedor. Usa el que fijes aquí (llm.provider) o en FRAGUA_LLM_PROVIDER
+# (FORGE_LLM_PROVIDER también vale); si no fijas ninguno, el que tenga credencial en tu entorno; y si
+# no hay ninguno, «fragua run» se detiene y te lo dice.
 #
-# Variables de entorno alternativas (sin tocar este archivo):
-#   FORGE_LLM_PROVIDER=ollama
-#   FORGE_LLM_PROVIDER=openai  OPENAI_API_KEY=sk-...
-#   FORGE_LLM_PROVIDER=stub    (para CI)
+# Proveedores que sabe usar el motor, con la variable de entorno de su credencial:
+#   anthropic   ANTHROPIC_API_KEY
+#   openai      OPENAI_API_KEY      (y los compatibles, con OPENAI_BASE_URL)
+#   ollama      OLLAMA_BASE_URL     (modelos en tu equipo)
+#   gemini      GEMINI_API_KEY
+#   stub        sin modelo: solo para pruebas y CI, y solo si lo pides desde tu entorno
 #
-# Ejemplos de config por provider:
+# Ejemplos:
 #
-#   # Anthropic (default — requiere ANTHROPIC_API_KEY)
-#   llm:
-#     provider: anthropic
-#     model: sonnet
-#
-#   # OpenAI  (la clave va en tu ENTORNO: OPENAI_API_KEY; un archivo del proyecto no puede traerla)
-#   llm:
-#     provider: openai
-#     model: gpt-4o
-#
-#   # GitHub Models / Azure (endpoint compatible con OpenAI)
-#   # El servidor lo fijas TÚ en tu entorno, no en el proyecto:
-#   #   OPENAI_BASE_URL=https://models.inference.ai.azure.com   (y la clave en OPENAI_API_KEY)
-#   # o lo permites por nombre:  FORGE_LLM_HOSTS=models.inference.ai.azure.com
-#   llm:
-#     provider: openai
-#     base_url: https://models.inference.ai.azure.com
-#     model: gpt-4o
-#
-#   # Ollama local (una dirección de tu propia máquina se acepta sin más)
+#   # Un modelo en tu equipo (una dirección de tu propia máquina se acepta sin más)
 #   llm:
 #     provider: ollama
 #     base_url: http://localhost:11434
 #     model: qwen2.5-coder:7b
 #
+#   # Un servicio alojado (la clave va en tu ENTORNO; un archivo del proyecto no puede traerla)
+#   llm:
+#     provider: openai
+#     model: medio
+#
+#   # Un servidor compatible que no es el oficial: la dirección la fijas TÚ en tu entorno
+#   #   OPENAI_BASE_URL=https://models.inference.ai.azure.com
+#   # o la permites por nombre:  FORGE_LLM_HOSTS=models.inference.ai.azure.com
+#   llm:
+#     provider: openai
+#     base_url: https://models.inference.ai.azure.com
+#     model: gpt-4o
+#
 #   Por seguridad, «api_key» en este archivo se ignora, y un «base_url» que no sea de tu
 #   máquina solo vale si tu entorno lo permite (FORGE_LLM_HOSTS): un repositorio ajeno no
 #   puede dirigir tu clave a otro servidor.
+#
+# NIVELES de modelo: alto, medio o economico. Cada proveedor traduce el nivel a un modelo suyo; puedes
+# fijar la traducción en una sección «modelos:». También vale escribir el identificador de un modelo.
 # ============================================================
 llm:
-  provider: anthropic
-  model: sonnet
-  cache: true                   # caché de prompts (solo Anthropic): las instrucciones repetidas se cobran reducidas; false la desactiva
+  # provider: anthropic | openai | ollama | gemini   (sin indicar: ninguno por defecto, ver arriba)
+  model: medio
+  cache: true                   # caché de prompts con marca explícita en los proveedores que la admiten; false la desactiva
 
 # PERFIL — cómo se conduce el flujo con el usuario
 #   guiado  → (POR DEFECTO) no programa: el sistema decide lo técnico, explica
@@ -69,17 +67,16 @@ perfil: guiado
 # ============================================================
 # AGENTES — activa/desactiva y asigna modelo a cada agente
 # ============================================================
-# Modelos recomendados (al momento, 2026):
-#   - opus      → Tareas complejas: razonamiento profundo, revisión, BD, arquitectura
-#   - sonnet    → Implementación: código, tests, docs, operaciones (uso general)
-#   - haiku     → Tareas simples: estados, verificaciones rápidas, formateo
+# Nivel de cada agente (neutral, vale con cualquier proveedor):
+#   - alto       → tareas complejas: razonamiento profundo, revisión, datos, arquitectura
+#   - medio      → implementación: código, pruebas, documentación, operaciones (uso general)
+#   - economico  → tareas simples: estados, verificaciones rápidas, formateo
 #
-# Recomendación de Anthropic: usa el modelo MÁS PEQUEÑO que resuelva el problema
-# bien. Subir de tier solo si el agente falla repetidamente.
+# Usa el nivel MÁS BAJO que resuelva bien el problema. Subir solo si el agente falla repetidamente.
 # ============================================================
 
 agentes:
-  # Preset "lean" por defecto (ADR-24): exactamente los seis agentes activos de presets/lean.yaml, todos en sonnet.
+  # Preset "lean" por defecto (ADR-24): exactamente los seis agentes activos de presets/lean.yaml, todos en nivel medio.
   # Para más: `forge init --preset startup|enterprise`, o pon activo: true a los que necesites.
   # Agentes opcionales (inactivos): revisor, critico, seguridad, documentador, investigador, operaciones, product-designer, architecture-designer
 
@@ -96,76 +93,76 @@ agentes:
   # ---------- Diseño y arquitectura ----------
   arquitecto:
     activo: true     # Preset lean (ADR-24)
-    modelo: sonnet  # sonnet basta para decisiones de un proyecto personal; sube a opus si lo necesitas
+    modelo: medio  # el nivel medio basta para decisiones de un proyecto personal; sube a alto si lo necesitas
     descripcion: "Toma decisiones de arquitectura del sistema y diseño técnico de alto nivel."
 
   architecture-designer:
     activo: false         # Opcional — actívalo para proyectos nuevos que necesitan elegir stack
-    modelo: sonnet        # Recomendado: sonnet (stack técnico para MVPs)
+    modelo: medio        # Recomendado: medio (stack técnico para MVPs)
     descripcion: "Recomienda el stack técnico más simple viable: frontend, backend, BD, deploy."
 
   product-designer:
     activo: false         # Opcional — actívalo para diseño de producto completo (P0/P1/P2)
-    modelo: opus          # Recomendado: opus (decisiones de producto son difíciles de revertir)
+    modelo: alto          # Recomendado: alto (decisiones de producto son difíciles de revertir)
     descripcion: "Genera el ProductDesign completo: pantallas P0/P1/P2, user flow, mvp_scope."
 
   disenador-api:
     activo: true     # Preset lean
-    modelo: sonnet  # contratos de API con sonnet
+    modelo: medio  # contratos de API
     descripcion: "Diseña contratos de API (OpenAPI, GraphQL, gRPC, eventos)."
 
   asesor-datos:
     activo: true     # Preset lean
-    modelo: sonnet  # sonnet para esquemas y migraciones simples; opus si la BD es crítica
+    modelo: medio  # medio para esquemas y migraciones simples; alto si la base de datos es crítica
     descripcion: "Diseño de esquemas, queries, índices, migraciones, performance de BD."
 
   # ---------- Implementación ----------
   desarrollador-backend:
     activo: true     # Preset lean
-    modelo: sonnet  # codificación
+    modelo: medio  # codificación
     descripcion: "Implementa lógica de servidor: servicios, APIs, manejo de datos."
 
   desarrollador-frontend:
     activo: true     # Preset lean
-    modelo: sonnet  # codificación
+    modelo: medio  # codificación
     descripcion: "Implementa UI: componentes, vistas, estado del cliente."
     # Desactívalo si tu proyecto es backend-only:
     # activo: false
 
   operaciones:
     activo: false         # Opcional — actívalo para proyectos con CI/CD o despliegue automatizado
-    modelo: sonnet        # Recomendado: sonnet
+    modelo: medio        # Recomendado: medio
     descripcion: "CI/CD, despliegues, infraestructura, configuración."
 
   # ---------- Calidad ----------
   tester:
     activo: true     # Preset lean
-    modelo: sonnet  # genera pruebas útiles
+    modelo: medio  # genera pruebas útiles
     descripcion: "Genera y ejecuta tests unitarios, integración y E2E."
 
   revisor:
     activo: false    # Opcional — en lean tú eres el revisor; actívalo para revisión formal
-    modelo: opus    # Recomendado: opus
+    modelo: alto    # Recomendado: alto
     descripcion: "Revisa código contra spec, calidad y constitución."
 
   critico:
     activo: false         # Opcional — actívalo para análisis de riesgos en cambios importantes
-    modelo: opus          # Recomendado: opus (encontrar puntos ciegos requiere abstracción)
+    modelo: alto          # Recomendado: alto (encontrar puntos ciegos requiere abstracción)
     descripcion: "Identifica riesgos, puntos ciegos y asunciones del plan."
 
   seguridad:
     activo: false         # Opcional — actívalo para auditorías de seguridad o cambios sensibles
-    modelo: opus          # Recomendado: opus (auditoría de seguridad seria)
+    modelo: alto          # Recomendado: alto (auditoría de seguridad seria)
     descripcion: "Audita vulnerabilidades en cambios sensibles."
 
   documentador:
     activo: false    # Opcional — actívalo para proyectos que requieren docs formales
-    modelo: haiku   # Recomendado: haiku
+    modelo: economico   # Recomendado: economico
     descripcion: "Genera documentación técnica útil (no obvia)."
 
   investigador:
     activo: false         # Opcional — actívalo para proyectos existentes con deuda técnica compleja
-    modelo: sonnet
+    modelo: medio
     descripcion: "Analiza el proyecto existente — stack, patrones, deuda técnica — antes de especificar."
 
 # ============================================================
@@ -422,7 +419,7 @@ motor:
   recuperador: archivos         # fuente de contexto de los agentes: archivos | semantico (añade trozos parecidos del repositorio)
   embeddings: hash              # con semantico: hash (local, sin red; léxico, no semántico) | ollama (servidor local, vectores semánticos)
   embeddings_modelo: nomic-embed-text   # modelo de Ollama para los vectores
-  nivel_maximo: opus            # nivel de modelo más alto que puede usar un agente: opus (sin límite) | sonnet | haiku
+  nivel_maximo: alto            # nivel de modelo más alto que puede usar un agente: alto (sin límite) | medio | economico
   max_iteraciones: 5            # ejecuciones fallidas antes de pedir revisión humana
   sin_progreso: 3               # ejecuciones fallidas seguidas con la misma salida antes de pedir revisión (0 lo desactiva)
   # Pruebas confiables (ADR-20). Tras un pase se hacen cambios pequeños en el código escrito, de uno en uno y
@@ -432,7 +429,7 @@ motor:
   mutacion_max: 10              # cambios probados por tarea, como mucho (cada uno es una ejecución de las pruebas)
   mutacion_timeout_s: 300       # tiempo máximo de la medición por tarea
   contexto_max_bytes: 65536     # tope del contexto entregado a cada agente
-  implementador: bloque         # bloque (una respuesta con los archivos completos) | turnos (opcional, ADR-21: lee, busca y edita por pasos; hoy solo con el proveedor anthropic; con otros avisa y usa bloque)
+  implementador: bloque         # bloque (una respuesta con los archivos completos) | turnos (opcional, ADR-21: lee, busca y edita por pasos; con cualquier proveedor que declare herramientas; solo anthropic está probado con modelo real, los demás contra servidor falso; si el elegido no las admite, se detiene, no cae a bloque)
   turnos_max: 30                # con turnos: respuestas del modelo por intento antes de ejecutar las pruebas finales (no son iteraciones)
   turnos_pruebas_max: 5         # con turnos: veces que el implementador puede ejecutar las pruebas por intento
 
@@ -448,25 +445,25 @@ sandbox:
 presupuesto:
   tope_usd: 2.00                # al alcanzarlo no se inicia ninguna llamada más
   umbral_degradacion_usd: 1.50  # a partir de aquí se usa un modelo más barato
-  degradar_a: escalon           # escalon (opus → sonnet → haiku) | local
+  degradar_a: escalon           # escalon (alto → medio → economico) | local
 
 # Modelos y precios (ADR-19). Opcional: sin estas secciones se usa la lista incluida
 # (core/precios.js), cuya fecha de revisión muestran `forge status` y `forge doctor`.
 # Lo que indiques aquí manda sobre la lista incluida.
 #
-# modelos:                        # identificador de modelo de cada nivel (solo opus, sonnet, haiku)
-#   opus: claude-opus-5-5
-#   sonnet: claude-sonnet-5-5
-#   haiku: claude-haiku-5-5
+# modelos:                        # identificador de modelo de cada nivel, con tu proveedor
+#   alto: <identificador>
+#   medio: <identificador>
+#   economico: <identificador>
 #
 # precios:                        # USD por millón de tokens; claves planas <identificador>_entrada y _salida
-#   claude-sonnet-5-5_entrada: 2
-#   claude-sonnet-5-5_salida: 10
+#   <identificador>_entrada: 2
+#   <identificador>_salida: 10
 #   "qwen2.5-coder:7b_entrada": 0 # un identificador con dos puntos va entre comillas
 #   "qwen2.5-coder:7b_salida": 0
 #
-#   claude-sonnet-5-5_cache_escritura: 2.5   # opcionales: caché de prompts (guardar y reutilizar).
-#   claude-sonnet-5-5_cache_lectura: 0.1     # Sin ellos: lista incluida o, si no, el precio de entrada
+#   <identificador>_cache_escritura: 2.5     # opcionales: caché de prompts (guardar y reutilizar).
+#   <identificador>_cache_lectura: 0.1       # Sin ellos: lista incluida o, si no, el precio de entrada
 #
 # Un precio no numérico, negativo o sin su pareja impide empezar. Un modelo sin precio
 # se cobra al más alto conocido y deja un aviso con su nombre en el registro.

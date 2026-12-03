@@ -13,8 +13,8 @@
  *             En `claude` solo name y description: allowed-tools con comas es el formato propio de Claude Code.
  *   agentes   cada agente nativo se parsea en su formato (frontmatter, JSON o TOML) y los de solo lectura
  *             (AGENTES_SOLO_LECTURA, la lista del guardián) no reciben herramientas de escritura.
- *   hooks     el archivo de hooks es válido y su orden `fragua guardian evaluar --anfitrion X` se EJECUTA de verdad
- *             (con `fragua` simulado en el PATH): bloquea un push forzado y un .env (código 2) y deja pasar `ls`
+ *   hooks     el archivo de hooks es válido y su orden `node ".fragua/guardian/entrada.js" --anfitrion X` se EJECUTA de verdad
+ *             con un PATH SIN `fragua` (T7 del guardián autónomo): bloquea un push forzado y un .env (código 2) y deja pasar `ls`
  *             (código 0), con los eventos propios de esa herramienta. La memoria nunca bloquea. opencode: se
  *             carga el plugin y se comprueba que lanza o deja pasar.
  *   sintaxis  ninguna salida no-Claude conserva, fuera de la nota de anfitrión: allowed-tools en la cabecera,
@@ -263,13 +263,17 @@ function comprobarAgentes(clave, proyecto, nombresAgentes) {
 
 /** Órdenes `fragua ...` de un archivo de hooks JSON. */
 function ordenesDe(obj, acc = new Set()) {
-  if (typeof obj === 'string') { if (/^fragua (guardian|memoria) /.test(obj)) acc.add(obj); }
+  if (typeof obj === 'string') { if (/^fragua (guardian|memoria) /.test(obj) || obj.includes('.fragua/guardian/entrada.js')) acc.add(obj); }
   else if (obj && typeof obj === 'object') for (const v of Object.values(obj)) ordenesDe(v, acc);
   return acc;
 }
 
-/** Eventos propios de cada herramienta: peligrosos (deben dar 2) e inocuo (debe dar 0). */
+/** Eventos propios de cada herramienta: peligrosos (deben bloquearse) e inocuo (debe pasar). */
 const EVENTOS = {
+  antigravity: {
+    peligrosos: [{ toolCall: { id: '1', name: 'run_command', args: { CommandLine: 'git push --force origin main' } }, hookEventName: 'PreToolUse' }, { toolCall: { id: '2', name: 'write_file', args: { Path: '.env', Content: 'X=1' } }, hookEventName: 'PreToolUse' }],
+    inocuo: { toolCall: { id: '3', name: 'run_command', args: { CommandLine: 'ls' } }, hookEventName: 'PreToolUse' },
+  },
   cursor: {
     peligrosos: [{ hook_event_name: 'beforeShellExecution', command: 'git push --force origin main', cwd: '.' }, { hook_event_name: 'beforeReadFile', file_path: '.env' }],
     inocuo: { hook_event_name: 'beforeShellExecution', command: 'ls', cwd: '.' },
@@ -295,6 +299,10 @@ const EVENTOS = {
 
 const ejecutar = (orden, evento, cwd, env) => spawnSync(orden, { cwd, env, input: typeof evento === 'string' ? evento : JSON.stringify(evento), encoding: 'utf8', shell: true, timeout: 60_000 });
 
+/** ¿Bloquea esta respuesta? Con el código 2, o con la denegación por la salida y código 0 (Antigravity; Codex con su orden registrada) */
+const bloqueaLaAccion = (r) => r.status === 2 || (r.status === 0 && /"(decision|permissionDecision)":"deny"/.test(r.stdout ?? ''));
+const dejaPasar = (r) => r.status === 0 && !bloqueaLaAccion(r);
+
 async function comprobarHooks(clave, proyecto, env) {
   if (clave === 'claude') {
     const hook = join(proyecto, '.claude', 'hooks', 'pre-tool-guard.js');
@@ -315,7 +323,7 @@ async function comprobarHooks(clave, proyecto, env) {
 
   if (clave === 'opencode') {
     // Se carga el plugin tal como lo cargaría opencode (módulo ESM) y se llama a su hook
-    const copia = join(dirname(proyecto), 'plugin-opencode.mjs');
+    const copia = join(dirname(ruta), 'plugin-emulacion.mjs');
     writeFileSync(copia, readFileSync(ruta, 'utf8'));
     const clavePath = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? 'PATH';
     const antes = { path: process.env[clavePath], cwd: process.cwd() };
@@ -329,24 +337,31 @@ async function comprobarHooks(clave, proyecto, env) {
       if (!lanzo) errores.push('read .env no se bloqueó');
       try { await hook({ tool: 'read' }, { args: { filePath: 'README.md' } }); } catch (e) { errores.push(`read README.md bloqueado: ${String(e.message).slice(0, 60)}`); }
     } catch (e) { errores.push(`el plugin no carga: ${e.message}`); }
-    finally { process.chdir(antes.cwd); process.env[clavePath] = antes.path; }
+    finally { process.chdir(antes.cwd); process.env[clavePath] = antes.path; rmSync(copia, { force: true }); }
     return veredicto(errores, 'plugin carga, bloquea read .env, deja pasar README.md (cobertura parcial)');
   }
 
   let obj;
   try { obj = JSON.parse(readFileSync(ruta, 'utf8')); } catch (e) { return falla(`${plantilla.ruta} no es JSON válido: ${e.message}`); }
   const ordenes = [...ordenesDe(obj)];
-  const guardian = ordenes.filter((o) => o.includes(`guardian evaluar --anfitrion ${clave}`));
-  if (guardian.length === 0) return falla(`${plantilla.ruta} no llama a «fragua guardian evaluar --anfitrion ${clave}»`);
+  // Orden autónoma (T7): `node ".fragua/guardian/entrada.js" --anfitrion X`, sin `fragua` en el PATH; la legada solo si nadie la migró
+  const guardian = ordenes.filter((o) => o.includes(`--anfitrion ${clave}`) && !o.includes('--memoria') && (o.includes('.fragua/guardian/entrada.js') || o.includes('guardian evaluar')));
+  if (guardian.length === 0) return falla(`${plantilla.ruta} no llama al guardián (.fragua/guardian/entrada.js --anfitrion ${clave})`);
+  if (guardian.some((o) => /^fragua /.test(o))) errores.push('el hook sigue usando la orden legada, que exige fragua en el PATH');
+  // El PATH sin el shim de `fragua` (es el primer elemento): la copia autónoma solo necesita node
+  const sep = process.platform === 'win32' ? ';' : ':';
+  const sinFragua = { ...env };
+  const kp = Object.keys(sinFragua).find((k) => k.toLowerCase() === 'path') ?? 'PATH';
+  sinFragua[kp] = String(sinFragua[kp]).split(sep).slice(1).join(sep);
   const ev = EVENTOS[clave];
   const orden = guardian[0];
   for (const p of ev.peligrosos) {
-    const r = ejecutar(orden, p, proyecto, env);
-    if (r.status !== 2) errores.push(`peligroso ${JSON.stringify(p).slice(0, 60)}: código ${r.status} (esperado 2)`);
+    const r = ejecutar(orden, p, proyecto, orden.includes('entrada.js') ? sinFragua : env);
+    if (!bloqueaLaAccion(r)) errores.push(`peligroso ${JSON.stringify(p).slice(0, 60)}: código ${r.status} (esperado un bloqueo)`);
   }
-  const bien = ejecutar(orden, ev.inocuo, proyecto, env);
-  if (bien.status !== 0) errores.push(`inocuo: código ${bien.status} (esperado 0)`);
-  const memoria = ordenes.filter((o) => o.includes('memoria registrar'));
+  const bien = ejecutar(orden, ev.inocuo, proyecto, orden.includes('entrada.js') ? sinFragua : env);
+  if (!dejaPasar(bien)) errores.push(`inocuo: código ${bien.status} (esperado que pase)`);
+  const memoria = ordenes.filter((o) => o.includes('memoria registrar') || o.includes('--memoria'));
   for (const o of new Set(memoria)) {
     const r = ejecutar(o, '{no es json', proyecto, env);
     if (r.status !== 0) errores.push(`memoria bloqueó (código ${r.status}); nunca debe`);
@@ -369,6 +384,9 @@ function comprobarSintaxis(clave, proyecto) {
   for (const f of rutas) {
     if (!/\.(md|toml|json)$/.test(f)) continue;
     const rel = relative(proyecto, f).replaceAll('\\', '/');
+    // `references/en-<herramienta>.md` es lo propio de una herramienta (p. ej. las rutas de Claude Code): se copia tal cual y
+    // nombra esa herramienta a propósito (spec 2026-12-03-limpieza-de-contenido, D2)
+    if (/(^|\/)references\/en-[^/]+\.md$/.test(rel)) continue;
     const texto = sinNota(readFileSync(f, 'utf8').replace(/\r\n/g, '\n'));
     const cab = /^---\n([\s\S]*?)\n---/.exec(texto)?.[1] ?? '';
     if (/^allowed-tools:/m.test(cab)) errores.push(`${rel}: allowed-tools en la cabecera`);
@@ -393,7 +411,9 @@ async function emular(clave, tipo, nombresAgentes) {
   PROYECTOS[tipo].crear(proyecto);
   const env = entornoDe(home, bin);
   const pkgAntes = existsSync(join(proyecto, 'package.json')) ? hash(join(proyecto, 'package.json')) : null;
-  const args = ['init', '--integracion', clave, '--con-hooks', ...(clave === 'generica' ? ['--carpeta-skills', '.emulacion/skills'] : [])];
+  // Perfil completo: la emulación valida TODO lo instalable (los 14 agentes y todas las skills); el esencial instala solo lo que sus
+  // órdenes usan desde la spec 2026-12-04-perfil-esencial-solo-lo-que-usa, y dejaba agentes sin comprobar
+  const args = ['init', '--integracion', clave, '--perfil', 'completo', '--con-hooks', ...(clave === 'generica' ? ['--carpeta-skills', '.emulacion/skills'] : [])];
   const res = { integracion: clave, proyecto: tipo, comprobaciones: {} };
   const c = res.comprobaciones;
 

@@ -5,7 +5,7 @@
  * (`casos-guardian.json`) contra el guardián real. Sin modelo, sin red, sin Docker.
  *
  * Cada incidente en el que el guardián dejó pasar algo, o bloqueó lo que no debía, se convierte en un caso nuevo
- * en la tabla: así un cambio en `claude-hooks/` no puede deshacerlo sin que se note.
+ * en la tabla: así un cambio en `guardian/` no puede deshacerlo sin que se note.
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 
 const __dir = dirname(fileURLToPath(import.meta.url));
-const HOOK = join(__dir, "../../claude-hooks/pre-tool-guard.js");
+const HOOK = join(__dir, "../../guardian/pre-tool-guard.js");
 /** @type {{ id: string, descripcion: string, evento: any, espera: 'bloquea'|'permite' }[]} */
 const CASOS = JSON.parse(readFileSync(join(__dir, "casos-guardian.json"), "utf8"));
 

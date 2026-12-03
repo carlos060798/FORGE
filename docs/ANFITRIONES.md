@@ -1,79 +1,110 @@
 # Anfitriones: qué recibe cada herramienta de código
 
-> Tipo: Referencia · Última revisión: 2026-11-10 · Plan de origen: [PLAN-AGNOSTICO.md](PLAN-AGNOSTICO.md)
+> Tipo: Referencia · Última revisión: 2026-12-02 · Origen: [PLAN-AGNOSTICO.md](PLAN-AGNOSTICO.md), specs del 2026-12-03 y las cuatro correcciones de la auditoría del 2026-12-02 en `.sdd/especificaciones/` (borradores, sin aprobar)
 
-Un **anfitrión** es la herramienta de código donde se usa Fragua (Claude Code, Codex, Cursor…). El motor (`fragua run`, `resume`, `verificar`, el servidor MCP) no depende de ninguno. Lo que cambia entre anfitriones es la capa de metodología: comandos, agentes y guardián.
+Un **anfitrión** es la herramienta de código donde se usa Fragua (Claude Code, Codex, Gemini CLI, Antigravity…). El motor (`fragua run`, `resume`, `verificar`, el servidor MCP) no depende de ninguno. Lo que cambia entre anfitriones es la capa de metodología, y todo lo que cambia está en **una tabla**: [`core/enrutador/perfiles.js`](../core/enrutador/perfiles.js) (ADR-48, propuesta). El instalador y `fragua doctor` preguntan al perfil, no comparan con una herramienta concreta.
 
-Esta página describe solo lo que el código hace hoy. Dos palabras de estado:
+**Plataforma:** todo lo que dice esta página se refiere a Windows 10 y 11, la única plataforma admitida en esta versión (ADR-43, propuesta). En Linux es experimental y en macOS está sin probar.
 
-- **Confirmado en doc**: la carpeta de skills de esa herramienta figura en su documentación oficial (fecha y URL en [herramientas-destino.js](../core/instalacion/herramientas-destino.js) y en el spike `.sdd/especificaciones/2026-10-13-instalacion-agnostica/spikes/carpetas-de-skills.md`).
-- **Sin probar**: nadie ha instalado Fragua en esa herramienta y comprobado que invoca una skill. **Ninguna herramienta está «probada»**: la prueba manual por herramienta (tarea F4.2 de esa especificación y fase F5 del plan) sigue pendiente.
+## Tres niveles de verificación
 
-## Qué se instala según la integración
+| Nivel | Qué significa |
+|---|---|
+| **Real** | La herramienta instalada en una máquina leyó o arrancó lo que instala Fragua (sin consumir modelo) |
+| **Simulación** | Una prueba ejecuta la orden que quedó registrada, con eventos de la forma que la herramienta documenta. No interviene la herramienta |
+| **Documentación** | Sale de la documentación oficial de la herramienta. Nadie lo ha visto funcionar |
 
-`fragua init --integracion <clave>` elige el anfitrión. Sin la opción, la clave es `claude`.
+**Ninguna herramienta está probada de extremo a extremo con un modelo**: en la máquina de pruebas ni Codex ni Gemini CLI estaban autenticados, Claude Code no está en la consola y Antigravity, Cursor y las demás no están instaladas. Lo comprobado en real, orden por orden, está en [`2026-12-03-pruebas-por-anfitrion/verificacion.md`](../.sdd/especificaciones/2026-12-03-pruebas-por-anfitrion/verificacion.md).
 
-| Pieza | `claude` (nativa) | Resto de claves |
-|---|---|---|
-| Skills propias (31) | Sí, en `.claude/skills` | Sí, adaptadas (sin `allowed-tools` ni `model`, que no son del estándar abierto de skills; sin «Claude Code» en el cuerpo, con una nota de equivalencias al principio que sí nombra a Claude Code para explicar qué cambia) |
-| Comandos | Sí, `.claude/commands` (formato de Claude Code) | Como skills `sdd-*`, con las órdenes `/sdd.x` reescritas a la forma de invocar de esa herramienta; solo los del perfil elegido |
-| Agentes | Sí, `.claude/agents` (subagentes) | Como **roles**: una skill `rol-<agente>` por agente (14), que se carga y se ejecuta en la misma conversación |
-| Agentes nativos del anfitrión | No aplica | Sí, en el formato de Copilot, Cursor, Codex, Gemini CLI, opencode y Kiro (14 agentes). No en Windsurf, Zed, Goose, la carpeta común ni la genérica: su formato no está confirmado. Los de solo lectura, salvo `revisor` e `investigador`, no reciben terminal. **Sin probar en la herramienta real** |
-| Hooks: guardián | Sí, `PreToolUse` | **Solo con `--con-hooks`**, en Cursor, Copilot, Gemini CLI, Codex, Windsurf y opencode (ver la matriz). **Consultivo, no impuesto, mientras la herramienta falle abierto (Gemini, Codex, Windsurf) o no se haya probado en real.** Kiro, Zed, Goose y las demás: sin adaptador. Sin `--con-hooks`, no instalado |
-| Hooks: memoria de agentes y convenciones | Sí, `PostToolUse` | **Solo con `--con-hooks`**, y solo la memoria (no las convenciones), en Cursor, Copilot, Gemini, Codex y Windsurf. opencode no tiene. Nunca bloquea |
-| `settings.json`, `CLAUDE.md` | Sí | No |
-| `AGENTS.md` | Sí | Sí, adaptado a la herramienta: las órdenes `/sdd.x` con su sintaxis y un bloque «Flujo Fragua en esta herramienta» que dice cómo se usa Fragua allí y qué no está activo |
+## Instalar
 
-Consecuencias en un anfitrión que no es Claude Code, dichas sin adornos:
+```
+fragua init --integracion <clave[,clave...]> [--con-hooks] [--con-mcp] [--perfil completo] [--global]
+```
 
-- **El guardián no se impone por defecto.** Sin `--con-hooks`, las reglas de `AGENTS.md` se piden al modelo y nada las hace cumplir. Con `--con-hooks` hay un hook en seis herramientas, pero ninguna está probada en real y Gemini, Codex y Windsurf fallan abierto: se lee como consultivo. La defensa que sí vale en cualquier anfitrión es el aislamiento del ciclo verificado (`fragua run`, `fragua verificar`) y el servidor MCP con perfil `verificacion`.
-- **La delegación entre agentes pierde el subagente.** Donde un comando dice `Task("agente", …)`, la nota de anfitrión pide cargar la skill del rol y trabajar en la misma conversación; lo paralelo pasa a secuencial. No hay aislamiento de contexto entre roles.
-- **La memoria por agente solo se registra sola con `--con-hooks`** (Cursor, Copilot, Gemini, Codex, Windsurf). En los roles se sustituyó la frase del hook por una instrucción de anotar decisiones en `.sdd/memoria/`.
-- **Un agente de solo lectura puede escribir por la terminal si conserva el shell y la herramienta no tiene hook.** En los formatos nativos solo `revisor` e `investigador` lo conservan (ejecutan pruebas y consultan versiones); los roles `rol-*` corren en la conversación principal y no tienen esa restricción. Nada de esto es un límite impuesto sin el guardián.
-- **`.mcp.json` es configuración del plugin de Claude Code.** El del paquete declara los servidores `playwright` y `github` y lo referencia `.claude-plugin/plugin.json`; el instalador no lo copia a ninguna otra herramienta. El servidor MCP de Fragua se arranca con `fragua mcp` (perfil `completo`, `verificacion` o `guardian`) y se registra a mano en el cliente MCP de cada herramienta; cómo lo consume cada una **no está verificado**.
-- **Skills solo de Claude Code.** `indexar-proyecto`, `compresion-tokens`, `cache-audit`, `effort-router` y el comando `sdd.crear-agente` no se instalan fuera de Claude Code: dependen de scripts de `claude-hooks/` o del esfuerzo de Claude (lista `SKILLS_SOLO_CLAUDE`). Los identificadores de modelo `claude-*` del texto pasan a los niveles `alto`, `medio` y `economico`.
-- **La adaptación es textual** (`core/instalacion/adaptar-anfitrion.js`, aplicada al instalar). Las fuentes de `commands/`, `agents/` y `skills/` no cambian, y lo que recibe Claude Code tampoco.
+- **Varias a la vez**, y acumulan: instalar otra después no quita la anterior y `fragua update` actualiza todas.
+- **Sin `--integracion`**: se usan las guardadas; si no hay, las que digan las carpetas del proyecto (`.claude/`, `.codex/`, `.gemini/`, `.cursor/`…); sin ninguna señal, Claude Code (comportamiento anterior, y se dice).
+- **Siempre**: `.sdd/` con la misma configuración para cualquier herramienta, y `AGENTS.md`.
+- **Carpeta compartida**: Codex, Antigravity, Zed y Goose leen `.agents/skills/`; Gemini CLI también la lee, así que no recibe una segunda copia. Con varias en la misma carpeta se genera una sola variante, sin prefijo de invocación ni campos propios de una.
+- **`--global`**: Claude Code (`~/.claude`), Codex (`~/.agents`, `~/.codex/agents`), Gemini CLI (`~/.gemini`) y Antigravity (`~/.gemini/config`). En las demás la carpeta personal no está confirmada y se dice. En global no se registran hooks (salvo Claude Code) ni MCP.
+- **Plugin de Claude Code** (sin `fragua init`): trae skills, comandos, agentes, el servidor MCP y, desde el 2026-12-02, los hooks (`hooks/hooks.json`: guardián antes de cada herramienta; memoria, contexto y convenciones después). El guardián del plugin actúa en todos los proyectos donde el plugin esté activo, también en los que no usan Fragua (allí no crea archivos). No pone la orden `fragua` en el `PATH`.
 
-## Matriz por herramienta
+## Matriz
 
-| Herramienta (clave) | Carpeta de skills | Skills, comandos adaptados y roles instalados | Agentes nativos | Guardián y memoria | Estado |
-|---|---|---|---|---|---|
-| Claude Code (`claude`) | `.claude/skills` | Sí (más comandos y agentes en formato nativo) | Sí | Sí, por hooks | Confirmado en doc (2026-10-14); es el camino de siempre |
-| Codex CLI (`codex`) | `.agents/skills` | Sí | Sí (TOML) | Con `--con-hooks`: guardián y memoria en `.codex/hooks.json` (falla abierto; el proyecto debe ser de confianza) | Carpeta y hook leídos en doc; sin probar |
-| Carpeta común (`agents`) | `.agents/skills` | Sí | No | No | Carpeta confirmada en doc (Codex y otras la leen); sin probar |
-| GitHub Copilot (`copilot`) | `.github/skills` | Sí | Sí | Con `--con-hooks`: guardián y memoria en `.github/hooks/fragua-guardian.json` (falla cerrado ante error; usa `bash`/`powershell`, no `command`) | Carpeta y hook leídos en doc; sin probar |
-| Cursor (`cursor`) | `.cursor/skills` | Sí | Sí | Con `--con-hooks`: guardián y memoria en `.cursor/hooks.json` (`failClosed` en el guardián) | Carpeta y hook leídos en doc; sin probar |
-| Gemini CLI (`gemini`) | `.gemini/skills` | Sí | Sí (14) | Con `--con-hooks`: guardián y memoria en `.gemini/settings.json` (falla abierto; si el archivo existe no se toca) | Carpeta, hook y herramientas leídos en doc; sin probar |
-| Windsurf (`windsurf`) | `.devin/skills` | Sí | No | Con `--con-hooks`: guardián en `.devin/hooks.v1.json` (falla abierto) que evalúa terminal, lectura, escritura, edición y parches, y memoria tras escribir o editar. Solo la terminal tiene claves de entrada documentadas: en las de archivo la ruta se busca por heurística y, si usan otra clave, la acción pasa sin evaluar | Carpeta y hook leídos en doc; sin probar |
-| opencode (`opencode`) | `.opencode/skills` | Sí | Sí | Con `--con-hooks`: plugin `.opencode/plugins/fragua-guardian.js` (falla cerrado) que evalúa `read`, `edit`, `write`, `patch` y `shell`. **Sin confirmar:** la forma del evento de `tool.execute.before` y que un plugin pueda lanzar un proceso externo; si fallan, el plugin bloquea toda herramienta. Sin memoria | Carpeta y herramientas leídas en doc; plugin sin probar |
-| Kiro (`kiro`) | `.kiro/skills` | Sí | Sí (JSON) | **Sin adaptador:** la documentación da el formato del archivo de hooks y los campos de entrada, pero no los nombres de las herramientas integradas ni qué código bloquea en `PreToolUse`; un guardián ahí dejaría pasar todo sin avisar | Carpeta confirmada en doc; sin probar |
-| Zed (`zed`) | `.agents/skills` | Sí | No | No (sin hooks ni agentes confirmados) | Carpeta confirmada en doc (2026-11-11); sin probar |
-| Goose (`goose`) | `.agents/skills` | Sí | No | No (sin hooks ni agentes confirmados) | Carpeta confirmada en doc (2026-11-11); sin probar |
-| Genérica (`generica`) | la que pases con `--carpeta-skills` | Sí | No | No | Sin probar |
+«Con `--con-hooks`» y «con `--con-mcp`» indican que no se escribe sin pedirlo.
 
-Codex, Zed y Goose tienen clave propia y comparten carpeta (`.agents/skills`) con la clave `agents`. Ninguna de las páginas de Zed y Goose menciona `AGENTS.md`.
+| Herramienta (clave) | Skills | Comandos | Agentes nativos | Guardián (si el hook falla) | Tras la herramienta | MCP (`--con-mcp`) | Instrucciones |
+|---|---|---|---|---|---|---|---|
+| Claude Code (`claude`) | `.claude/skills` | `.claude/commands` (Markdown) | `.claude/agents` | siempre, `.claude/settings.json` (cerrado); el plugin, con `hooks/hooks.json` | memoria, contexto, convenciones | `.mcp.json` | `CLAUDE.md` con `@AGENTS.md` |
+| Codex CLI (`codex`) | `.agents/skills` | las skills | `.codex/agents` (TOML) | con `--con-hooks`, `.codex/hooks.json` (**abierto**) | los tres | `.codex/config.toml` | `AGENTS.md` |
+| Gemini CLI (`gemini`) | `.gemini/skills` o `.agents/skills` | `.gemini/commands/*.toml` (`/sdd:planificar`) | `.gemini/agents` | con `--con-hooks`, `.gemini/settings.json` (**abierto**) | los tres | `.gemini/settings.json` | `context.fileName` añade `AGENTS.md` |
+| Antigravity (`antigravity`) | `.agents/skills` | las skills | `.agents/agents` | con `--con-hooks`, `.agents/hooks.json` (**abierto**; bloquea con JSON `deny` y salida 0) | memoria, convenciones | `.agents/mcp_config.json` | `AGENTS.md` |
+| GitHub Copilot (`copilot`) | `.github/skills` | las skills | `.github/agents` | con `--con-hooks`, `.github/hooks/fragua-guardian.json` (cerrado ante error) | los tres | sin dialecto confirmado | `AGENTS.md` |
+| Cursor (`cursor`) | `.cursor/skills` | las skills | `.cursor/agents` | con `--con-hooks`, `.cursor/hooks.json` (cerrado, `failClosed`) | memoria, convenciones | sin dialecto confirmado | `AGENTS.md` |
+| Windsurf (`windsurf`) | `.devin/skills` | las skills | no (formato sin confirmar) | con `--con-hooks`, `.devin/hooks.v1.json` (**abierto**) | los tres | sin dialecto confirmado | `AGENTS.md` |
+| opencode (`opencode`) | `.opencode/skills` | las skills | `.opencode/agents` | con `--con-hooks`, plugin (cerrado) | no hay evento confirmado | sin dialecto confirmado | `AGENTS.md` |
+| Kiro (`kiro`) | `.kiro/skills` | las skills | `.kiro/agents` (JSON) | **sin adaptador** | no | `.kiro/settings/mcp.json` | `AGENTS.md` |
+| Zed (`zed`) | `.agents/skills` | las skills | no | sin adaptador | no | sin dialecto confirmado | `AGENTS.md` (sin confirmar) |
+| Goose (`goose`) | `.agents/skills` | las skills | no | sin adaptador | no | sin dialecto confirmado | `AGENTS.md` (sin confirmar) |
+| Carpeta común (`agents`) y genérica (`generica`) | `.agents/skills` o la de `--carpeta-skills` | las skills | no | no | no | no | `AGENTS.md` |
 
-## Cómo se invoca cada skill
+Sin dialecto MCP confirmado, `--con-mcp` **no escribe ningún archivo**: imprime un fragmento marcado «sin confirmar».
 
-La forma de invocar sale de la tabla de integraciones y se usa al reescribir las órdenes `/sdd.x`:
+## Qué está verificado, por herramienta
 
-| Herramienta | Prefijo usado en el texto adaptado | Ejemplo para `sdd.planificar` |
-|---|---|---|
-| Cursor, Copilot, Kiro | `/` | `/sdd-planificar` |
-| Carpeta común (Codex) | `$` | `$sdd-planificar` |
-| Windsurf | `@` (**sin confirmar**: la documentación vigente, `docs.devin.ai`, leída el 2026-11-24, muestra `/nombre` y no menciona Cascade) | `@sdd-planificar` |
-| Gemini CLI, opencode, genérica | sin prefijo | «la skill `sdd-planificar`» |
+| Herramienta | Real (sin modelo) | Simulación | Solo documentación |
+|---|---|---|---|
+| Codex CLI 0.172.0 | Lista las 51 skills instaladas (descripción completa), incluye `AGENTS.md` y los agentes como roles en su contexto; descubre los 4 hooks de `.codex/hooks.json`, también al abrir desde una subcarpeta (estado `untrusted`: **la persona debe aprobarlos**); `codex mcp list` muestra `fragua` con el proyecto de confianza y su `app-server` arranca el servidor (`ready`), por stdio y por HTTP | La orden registrada bloquea leer y escribir `.env` y deja pasar lo inofensivo, también con la forma de lanzar de Codex en Windows (PowerShell), donde el bloqueo va como `permissionDecision: "deny"` | Que ejecute el guardián en una sesión aprobada. Que lance el hook con PowerShell sale de su código publicado, no de una sesión |
+| Gemini CLI 0.71.1 | `gemini skills list`: 51 habilitadas, 0 conflictos; `gemini mcp list`: `fragua` conectado por stdio (carpeta de confianza) y por HTTP; inicializa su registro de hooks con 4 entradas; su ejecutor de hooks ejecuta la orden registrada y bloquea desde la raíz, una subcarpeta y fuera del proyecto; su lector leyó los 39 comandos `.toml` | La orden registrada decide como debe ante sus eventos | Comandos `/sdd:*` en `/help`, hooks y agentes dentro de una sesión |
+| Claude Code | `claude plugin validate` (2.1.334) sobre el paquete: pasa con avisos y lista los cuatro hooks ([verificación](../.sdd/especificaciones/2026-12-02-guardian-correcciones-de-auditoria/verificacion.md)) | La orden registrada en `settings.json` y la del plugin bloquean y dejan pasar; el servidor MCP declarado responde `tools/list` | Sesión real con esta versión; instalar el plugin desde un marketplace; `onFailure` (exige Claude Code 2.1.295) |
+| Antigravity | **nada: no está instalado** | La orden registrada devuelve `deny` en JSON ante `cat .env` y escribir `.env`, y `allow` ante lo inofensivo | Todo lo demás, incluido qué hace con un código de salida distinto de 0 |
+| Cursor, Copilot, Windsurf | nada | La orden registrada localiza el guardián desde la raíz y una subcarpeta (`cmd.exe`, Bash y, salvo Windsurf, Windows PowerShell 5.1) y decide como debe ante sus eventos | Todo lo demás, incluido el intérprete con que Windsurf lanza el hook en Windows (si fuera PowerShell, el bloqueo se perdería) |
+| opencode | nada | El plugin instalado lanza ante un secreto y calla ante lo inofensivo | Que su evento tenga la forma supuesta y que un plugin pueda lanzar un proceso |
+| Kiro, Zed, Goose | nada | nada (sin guardián) | Skills y rutas |
 
-En Claude Code los comandos conservan su nombre con punto (`/sdd.planificar`).
+## Aprobaciones que cada herramienta exige
 
-## Lo que está en curso
+Fragua no aprueba nada por nadie ni activa opciones que salten la confianza (`trust`, `autoApprove`). Quien actualice una instalación anterior (`fragua update`) tendrá que volver a aprobar el hook en Codex y Gemini CLI: la orden cambió.
 
-- **Guardián y memoria fuera de Claude Code:** hechos con `--con-hooks` ([contrato](contrato/evento-herramienta.md), `fragua guardian evaluar --anfitrion <x>`, `fragua memoria registrar --anfitrion <x>`, perfil MCP `guardian`). **Sin probar en una instalación real de ninguna.** Una herramienta cuyo nombre no está en la tabla del anfitrión se clasifica por su entrada (con orden → terminal; con ruta y contenido → escritura; con ruta → lectura) y se evalúa con las mismas reglas; solo pasa sin evaluar la que no trae ni orden ni ruta (búsquedas, web, MCP) o la que nombra la orden o la ruta con una clave que el traductor no conoce ([ADR-26](../.sdd/arquitectura/ADR-26-guardian-clasifica-herramientas-no-reconocidas.md)). `fragua doctor` avisa si instalaste con `--con-hooks` y `fragua` no está en el `PATH`. Pendiente por falta de documentación: Kiro, y la forma exacta del evento y el proceso externo en opencode.
-- **Evaluación independiente:** [informes/EVALUACION-AGNOSTICISMO.md](informes/EVALUACION-AGNOSTICISMO.md) (veredicto «parcialmente»). Es una fotografía de un momento: varios hallazgos se corrigieron después.
-- **Prueba manual por herramienta** (fase F5): pendiente; hasta entonces ninguna fila de la matriz dirá «probado».
+| Herramienta | Qué tiene que hacer la persona |
+|---|---|
+| Claude Code | Aprobar el servidor de `.mcp.json` en una sesión interactiva (en modo no interactivo lo carga **sin preguntar**: tenlo en cuenta antes de `--con-mcp` en un proyecto compartido) |
+| Codex CLI | Marcar el proyecto como de confianza y revisar y aprobar cada hook |
+| Gemini CLI | Marcar la carpeta como de confianza; revisar los hooks (`/hooks`) |
+| Antigravity | La documentación leída no describe aprobación: comprobar en la herramienta que hook y servidor figuran activos |
+
+## La orden del hook y lo que protege
+
+- La orden registrada en Cursor, Copilot, Gemini CLI, Codex, Antigravity y Windsurf es un programa corto de `node` que localiza `.fragua/guardian/` subiendo desde la carpeta de la sesión (antes, desde la raíz que la herramienta diga en una variable); opencode lo hace por la ubicación de su plugin. Si no la encuentra, bloquea. En Codex el bloqueo se entrega como `permissionDecision: "deny"`.
+- El agente no puede reescribir lo que decide qué se ejecuta en cada herramienta: registro e interruptores de hooks (`.codex/config.toml` a cualquier profundidad incluido), las declaraciones MCP de Antigravity y Kiro y las carpetas de agentes, comandos, skills y hooks de cada perfil. Siguen editables `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.mcp.json`, `opencode.json`, `.cursor/mcp.json`, `.vscode/mcp.json` y la configuración personal fuera del proyecto (salvo `.codex/config.toml`). Verificado por prueba sobre las reglas; no en las herramientas.
+
+## Lo que dicen los textos instalados
+
+- Las skills instaladas fuera de Claude Code llevan una nota generada del perfil: cómo se invocan los comandos, si hay agentes nativos y qué guardián y hooks posteriores quedaron registrados. Verificado por prueba sobre los archivos escritos (Codex, Gemini CLI, Zed); que la herramienta los use **no** está verificado.
+- `fragua doctor` nombra las herramientas instaladas, lee los servidores MCP del archivo de cada una y escribe los comandos como cada una los invoca (probado con Codex y, la función, sobre los 13 perfiles).
+- Cada comando del perfil esencial dice qué hacer cuando cita una orden que no está instalada. Comprobado por texto en instalaciones para Claude Code, Codex y Gemini CLI; no en una sesión.
+- Los apartados cuyo título nombra varias herramientas (`En Gemini CLI y Antigravity`) solo se instalan en esas herramientas y en las carpetas compartidas.
+- Las skills `github-connect` y `vercel-deploy` publican solo tras una segunda ejecución con confirmación. Los guiones necesitan bash; probados con dobles en Windows (bash de Git), sin probar en Linux ni macOS ni contra los servicios reales.
+- `.sdd/docs/` contiene solo la documentación de usuario.
+
+## Límites fuera de Claude Code
+
+- **El guardián no se impone por defecto**: sin `--con-hooks` las reglas de `AGENTS.md` se piden al modelo. Con él, donde la herramienta **falla abierto** (Codex, Gemini CLI, Antigravity, Windsurf) es consultivo: si `node` no arranca o el hook agota su tiempo, la acción continúa. Si `node` arranca y no encuentra la copia del guardián, la orden bloquea. La defensa que vale en cualquier anfitrión es el aislamiento del ciclo verificado y el servidor MCP con perfil `verificacion`.
+- **Las guardias de agentes de solo lectura y la memoria por agente** necesitan que la herramienta identifique al agente: solo Claude Code lo hace (o `FRAGUA_AGENTE`).
+- **Delegación**: donde no hay subagentes, un rol se carga y se ejecuta en la misma conversación; lo paralelo pasa a secuencial.
+- **MCP por HTTP**: `fragua mcp --transporte http` atiende las revisiones del protocolo con saludo (sin sesión) y la sin estado 2026-07-28. Comprobado sin modelo, en la misma máquina: Gemini CLI 0.71.1 conecta (`gemini mcp list`) y Codex 0.172.0 lo arranca, lista y llama a `verificar` (`app-server`). La herramienta no arranca ese servidor: hay que tenerlo en marcha; por stdio lo arranca ella. El secreto HTTP nunca se escribe en un archivo. Los demás clientes por HTTP, sin probar. Para ponerlo en un servidor: [DESPLIEGUE.md](DESPLIEGUE.md) (detrás de un proxy TLS, sin OAuth).
+- **`fragua` en el PATH**: la declaración MCP y `fragua ruta-paquete` (que usan comandos y skills para localizar `craft/`, `design-systems/` y `presets/`) requieren la orden `fragua`; el paquete aún no está publicado en npm.
+- **Skills del plugin de Claude Code**: se leen de `skills/` sin generador; las que necesitan la raíz del paquete la piden a `fragua ruta-paquete`.
+- **Adaptación textual**: lo que se instala fuera de Claude Code se genera desde la fuente neutral y una prueba valida **texto** (estándar Agent Skills y límites de cada perfil en 13 filas). El residuo conocido está en `RESIDUOS_CONOCIDOS` de `tests/adaptacion-garantias.test.js`.
+- **Sin confirmar** en la documentación de cada herramienta: campo `sinConfirmar` de su perfil; `fragua doctor` lo muestra.
+
+## Dependencias de Claude Code que no se pueden eliminar
+
+Son del producto, no del marco: la distribución como plugin (`.claude-plugin/`), el nivel de esfuerzo y la caché de prompts que explotan las skills `effort-router` y `cache-audit` (se instalan en todas con `compatibility` que lo dice) y la identidad del subagente (`CLAUDE_AGENT_NAME`), que hoy solo entrega Claude Code. Además, por compatibilidad con instalaciones previas, la copia del guardián de Claude Code sigue en `.claude/hooks/`.
 
 ## Dónde mirar
 
-- Qué hace cada hook de Claude Code: [hooks.md](hooks.md) y [COMPATIBILIDAD.md](COMPATIBILIDAD.md).
+- Hooks y contrato: [hooks.md](hooks.md), [contrato/evento-herramienta.md](contrato/evento-herramienta.md), [COMPATIBILIDAD.md](COMPATIBILIDAD.md).
+- Servidor MCP: [servidor-mcp.md](servidor-mcp.md).
 - Garantías y límites del guardián: [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
-- Tabla de integraciones: [core/instalacion/herramientas-destino.js](../core/instalacion/herramientas-destino.js).
+- Prueba manual por herramienta: [PRUEBA-MANUAL-F5.md](PRUEBA-MANUAL-F5.md).

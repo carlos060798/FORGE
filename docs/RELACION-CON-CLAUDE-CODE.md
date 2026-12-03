@@ -1,25 +1,25 @@
 # Relación con Claude Code
 
 > Tipo: Explicación
-> Última revisión: 2026-11-24 contra el commit 6e7d32d
+> Última revisión: 2026-12-02
 
 Qué usa Fragua de Claude Code, qué no, y qué funciona sin él. Detalle por herramienta: [ANFITRIONES.md](ANFITRIONES.md). El plan de volver el resto agnóstico es una propuesta sin aprobar ([PLAN-AGNOSTICO.md](PLAN-AGNOSTICO.md)); este documento describe solo lo que el código hace hoy.
 
 ## Dos capas
 
-- **Motor** (`core/`, `cli/`): ciclo verificado, aislamiento, proveedores de modelo, servidor MCP, API local. No depende de Claude Code. Admite los proveedores Anthropic, OpenAI y Ollama, y uno simulado para pruebas.
-- **Metodología** (`commands/`, `agents/`, `skills/`, `claude-hooks/`): escrita para Claude Code; al instalar en otra herramienta se adapta (ver más abajo).
+- **Motor** (`core/`, `cli/`): ciclo verificado, aislamiento, proveedores de modelo, servidor MCP, API local. No depende de Claude Code. Admite los proveedores Anthropic, OpenAI, Gemini y Ollama, y uno simulado para pruebas.
+- **Metodología** (`commands/`, `agents/`, `skills/`, `guardian/`): una fuente neutral; un enrutador genera lo que cada herramienta entiende, Claude Code incluido (ver más abajo).
 
 ## Primitivas de Claude Code que usa
 
 | Primitiva | Uso en Fragua | Dónde |
 |---|---|---|
-| Comandos (slash) | 39 comandos `/sdd.*` | `commands/`, instalados en `.claude/commands` |
-| Subagentes | 14 agentes con cabecera propia de Claude Code | `agents/`, instalados en `.claude/agents`; los comandos los invocan con `Task` |
-| Hooks `PreToolUse` y `PostToolUse` | Guardián, memoria de agentes, convenciones | `claude-hooks/`; contrato en [COMPATIBILIDAD.md](COMPATIBILIDAD.md) |
-| Skills | 31 skills propias (formato `SKILL.md`) | `skills/`, instaladas en `.claude/skills` |
+| Comandos (slash) | 38 comandos `/sdd.*` | `commands/`, instalados en `.claude/commands` |
+| Subagentes | 14 agentes (cabecera neutral en `agents/`; la de Claude Code se genera) | `anfitriones/claude/agents/`, instalados en `.claude/agents` |
+| Hooks `PreToolUse` y `PostToolUse` | Guardián, memoria de agentes, convenciones | `guardian/`; contrato en [COMPATIBILIDAD.md](COMPATIBILIDAD.md) |
+| Skills | 30 skills propias (formato `SKILL.md`) | `skills/`, instaladas en `.claude/skills` |
 | `CLAUDE.md` y `settings.json` | Se instalan en el proyecto | `forge init` ([ANFITRIONES.md](ANFITRIONES.md)) |
-| Servidores MCP del plugin | `playwright` y `github` declarados para Claude Code | `.mcp.json`, referenciado por `.claude-plugin/plugin.json` |
+| Servidor MCP del plugin | Solo el de Fragua (`fragua mcp --perfil verificacion`): desde el 2026-12-01 el paquete no declara servidores ajenos; `playwright` y `github` son un ejemplo opcional en `configuracion-ejemplo/mcp-opcionales.json` | `.mcp.json` de la raíz, que el plugin carga siempre y es la **única** declaración (`plugin.json` no lleva `mcpServers`: el validador oficial listaba el servidor dos veces). La ruta es `${CLAUDE_PLUGIN_ROOT:-.}/cli/index.js` y el proyecto `${CLAUDE_PROJECT_DIR:-.}`: instalado como plugin se ancla a su raíz; en este repositorio valen `.`. **Sin probar** con una instalación real del plugin (la forma de expansión con valor por defecto en `.mcp.json` de un plugin la acepta el validador, pero no se ha visto arrancar el servidor desde un marketplace) |
 
 ## Qué no usa
 
@@ -29,7 +29,7 @@ Qué usa Fragua de Claude Code, qué no, y qué funciona sin él. Detalle por he
 
 ## Qué recibe otra herramienta
 
-Con `fragua init --integracion <clave>` distinta de `claude` (tabla en `core/instalacion/herramientas-destino.js`): las skills propias adaptadas, los comandos convertidos en skills `sdd-*`, los 14 agentes como skills de rol `rol-*` y `AGENTS.md`. Donde el formato está confirmado, también los agentes en el formato nativo de la herramienta. Guardián y memoria de agentes solo con `--con-hooks` y solo en las herramientas con adaptador. **No** recibe validación de convenciones, `settings.json` ni `CLAUDE.md`, ni subagentes de Claude Code: lo que un comando delega con `Task` pasa a hacerse en la misma conversación. Ninguna de esas herramientas está probada en uso real (estado «Confirmado en doc; sin probar» en [ANFITRIONES.md](ANFITRIONES.md)).
+Con `fragua init --integracion <clave>` distinta de `claude` (tabla en `core/enrutador/perfiles.js`): las skills propias adaptadas, los comandos como skills `sdd-*` (en Gemini CLI, además, comandos), los 14 agentes como skills de rol `rol-*` y `AGENTS.md`. Donde el formato está confirmado (Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, opencode, Kiro), también los agentes en formato nativo. Con `--con-hooks` y solo en las herramientas con adaptador (Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf, opencode): el guardián y, donde hay evento posterior, memoria, contexto y convenciones. Con `--con-mcp`, el servidor MCP donde el formato está confirmado. **No** recibe `.claude/`, `settings.json` ni `CLAUDE.md`. Ninguna está probada de extremo a extremo con un modelo; qué se comprobó en cada una, en [ANFITRIONES.md](ANFITRIONES.md).
 
 ## Qué funciona sin Claude Code
 
@@ -37,7 +37,7 @@ Con `fragua init --integracion <clave>` distinta de `claude` (tabla en `core/ins
 |---|---|---|
 | Ciclo verificado | `fragua run`, `fragua resume`; aislamiento Docker | Docker real probado solo en Windows ([SEGURIDAD-PARA-NOTECNICOS.md](SEGURIDAD-PARA-NOTECNICOS.md)) |
 | Veredicto de pruebas sin modelo | `fragua verificar` | Igual |
-| Servidor MCP | `fragua mcp` con `--perfil completo`, `--perfil verificacion` o `--perfil guardian` ([mcp-verificar.md](mcp-verificar.md), [servidor-mcp.md](servidor-mcp.md)) | Cómo lo consume cada cliente MCP real: no verificado |
+| Servidor MCP | `fragua mcp` con `--perfil completo`, `--perfil verificacion` o `--perfil guardian`; `verificacion` también por HTTP ([mcp-verificar.md](mcp-verificar.md), [servidor-mcp.md](servidor-mcp.md)) | Comprobado sin modelo con Gemini CLI y Codex; los demás clientes, sin probar |
 | CLI de gestión | `init`, `doctor`, `config`, `status`, `export`, `import`… | Ver `fragua help` |
 
-Lo que no existe fuera de Claude Code es el guardián como hook. Sus reglas viven en `core/evidencia/` y el motor aplica otros controles propios (aislamiento, perfiles, estado sellado), pero el filtro de órdenes en otra herramienta existe solo como orden (`fragua guardian evaluar`) y como plantilla de hook opcional (`--con-hooks`) para Cursor, Copilot, Gemini, Codex, Windsurf y opencode: sin probar en una herramienta real y consultivo donde la herramienta falla abierto (matriz en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md)) (spec `2026-11-11-guardian-fuera-de-claude-code`, en borrador).
+Fuera de Claude Code el guardián no se activa solo: es un hook opcional (`--con-hooks`) en Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf y opencode, además de la orden `fragua guardian evaluar`. No se ha visto bloquear dentro de una sesión de esas herramientas y es consultivo donde la herramienta falla abierto (matriz en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md)). El motor aplica además controles propios (aislamiento, perfiles, estado sellado).

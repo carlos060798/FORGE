@@ -67,33 +67,26 @@ describe("release-safety — comandos sin rutas ejecutables rotas", () => {
 
 // ─── 4. Cada comando de plugin.json tiene su .md ─────────────────────────────
 
-describe("release-safety — plugin.json ↔ commands/", () => {
+describe("release-safety — plugin.json ↔ commands/ y agents/", () => {
   const plugin = JSON.parse(readFile(join(ROOT, ".claude-plugin", "plugin.json")));
-  for (const cmd of plugin.commands || []) {
-    test(`comando '${cmd}' tiene archivo en commands/`, () => {
-      const ruta = join(ROOT, "commands", `${cmd}.md`);
-      assert.ok(
-        existsSync(ruta),
-        `plugin.json declara '${cmd}' pero no existe commands/${cmd}.md`
-      );
+  // Desde la spec 2026-12-01-independencia-del-anfitrion, `commands` es la carpeta y `agents` la lista de archivos (referencia oficial).
+  for (const ruta of [...(plugin.commands || []), ...(plugin.agents || []), ...(plugin.skills || [])]) {
+    test(`la ruta declarada '${ruta}' existe`, () => {
+      assert.ok(existsSync(join(ROOT, ruta)), `plugin.json declara '${ruta}' pero no existe`);
     });
   }
 });
 
-// ─── 5. Nombre del MCP coherente entre comandos y .mcp.json ──────────────────
+// ─── 5. El MCP de navegador que usa sdd.qa.md es opcional y está en el ejemplo ─
 
 describe("release-safety — clave del MCP coherente", () => {
-  const mcp = JSON.parse(readFile(join(ROOT, ".mcp.json")));
-  const claves = Object.keys(mcp.mcpServers || {});
+  const opcionales = JSON.parse(readFile(join(ROOT, "configuracion-ejemplo", "mcp-opcionales.json")));
+  const claves = Object.keys(opcionales.mcpServers || {});
 
-  test("sdd.qa.md referencia una clave de MCP declarada en .mcp.json", () => {
+  test("sdd.qa.md remite al ejemplo opcional, que declara el servidor de navegador que nombra", () => {
     const qa = readFile(join(ROOT, "commands", "sdd.qa.md"));
-    const m = qa.match(/mcpServers\.([a-zA-Z0-9_-]+)/);
-    if (!m) return; // no referencia ninguna: nada que validar
-    assert.ok(
-      claves.includes(m[1]),
-      `sdd.qa.md usa mcpServers.${m[1]} pero .mcp.json declara: ${claves.join(", ")}`
-    );
+    assert.match(qa, /mcp-opcionales\.json/, "sdd.qa.md debe remitir a configuracion-ejemplo/mcp-opcionales.json");
+    assert.ok(claves.includes("playwright"), `el ejemplo opcional declara: ${claves.join(", ")}`);
   });
 });
 

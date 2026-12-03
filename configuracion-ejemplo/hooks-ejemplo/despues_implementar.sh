@@ -22,7 +22,8 @@ echo "✅ Hook despues_implementar completado"
 # ===== NUEVO: Actualizar mapas =====
 if [ -d ".sdd/mapa" ]; then
   echo "🗺️  Actualizando mapas..."
-  bash ./.claude/bin/mapear.sh validar > /dev/null 2>&1 || true
+  # RUTA_MAPEAR: ruta de bin/mapear.sh del paquete de Fragua (por omisión, desde la raíz del paquete)
+  bash "${RUTA_MAPEAR:-./bin/mapear.sh}" validar > /dev/null 2>&1 || true
   
   # Obtener archivos modificados en esta sesión
   # (esto es aproximado, en producción usarías git diff)

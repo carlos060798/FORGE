@@ -175,7 +175,7 @@ export function motivoVariableNoPermitida(nombre) {
     return 'debe empezar por «FRAGUA_» (o «FORGE_», el nombre antiguo) y seguir con mayúsculas, dígitos y «_» (por ejemplo FRAGUA_GITHUB_TOKEN): una variable arbitraria del entorno no se puede leer';
   }
   if (VARIABLES_RESERVADAS.includes(nombre) || PREFIJOS_RESERVADOS.some((p) => nombre === p || nombre.startsWith(`${p}_`))) {
-    return 'es el de una variable que FORGE usa para otra cosa (presupuesto, modelos, API, interruptor…); elige otro nombre, por ejemplo FRAGUA_GITHUB_TOKEN';
+    return 'es el de una variable que Fragua usa para otra cosa (presupuesto, modelos, API, interruptor…); elige otro nombre, por ejemplo FRAGUA_GITHUB_TOKEN';
   }
   return null;
 }
@@ -391,9 +391,9 @@ export function decodificarTexto(b) {
 // ── La política del USUARIO manda sobre la del repositorio (revisión 2, H8) ─────────────────────
 
 /** Proveedores (separados por comas, comparación exacta) en los que el USUARIO permite escribir. */
-export const VARIABLE_ESCRITURA = 'FORGE_INTEGRACIONES_ESCRITURA';
+export const VARIABLE_ESCRITURA = 'FRAGUA_INTEGRACIONES_ESCRITURA';
 /** Destinos (separados por comas) fuera de los cuales el USUARIO no permite nada, aunque el proyecto los liste. */
-export const VARIABLE_DESTINOS = 'FORGE_INTEGRACIONES_DESTINOS';
+export const VARIABLE_DESTINOS = 'FRAGUA_INTEGRACIONES_DESTINOS';
 
 /** @param {string|undefined} v @returns {string[]|null} null si no está definida (o en blanco) */
 function listaDelUsuario(v) {

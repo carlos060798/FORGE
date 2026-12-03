@@ -35,12 +35,17 @@ describe("adaptarAgentsMd (pura)", () => {
     assert.match(r, /\.sdd\/docs\/ANFITRIONES\.md/);
     assert.match(r, /no está probada/i);
   });
-  test("la sintaxis cambia con la herramienta: `/` en Cursor, `@` en Windsurf, el nombre de la skill sin prefijo en Gemini", () => {
+  // Spec 2026-12-02-salidas-y-textos-instalados-honestos (CA-003-04): Gemini CLI tiene comandos propios con espacio de nombres
+  test("la sintaxis cambia con la herramienta: `/` en Cursor, `@` en Windsurf, `/sdd:<nombre>` en Gemini, la skill sin prefijo en opencode", () => {
     assert.match(adaptarAgentsMd(PLANTILLA, opciones({ integracion: { clave: "cursor", nombre: "Cursor" }, prefijo: "/" })), /\/forge\b/);
     assert.match(adaptarAgentsMd(PLANTILLA, opciones({ integracion: { clave: "windsurf", nombre: "Windsurf" }, prefijo: "@" })), /@forge\b/);
     const g = adaptarAgentsMd(PLANTILLA, opciones({ integracion: { clave: "gemini", nombre: "Gemini CLI" }, prefijo: "" }));
-    assert.match(g, /la skill `forge`/);
-    assert.doesNotMatch(g, /[$@]forge\b/);
+    assert.match(g, /\/sdd:constitucion/);
+    assert.match(g, /pide \/forge\b/);
+    assert.doesNotMatch(g, /[$@]forge\b|\/sdd\./);
+    const o = adaptarAgentsMd(PLANTILLA, opciones({ integracion: { clave: "opencode", nombre: "opencode" }, prefijo: "" }));
+    assert.match(o, /la skill `forge`/);
+    assert.doesNotMatch(o, /[$@]forge\b/);
   });
   test("sin hooks dice que el guardián no está instalado y cómo registrarlo", () => {
     const r = adaptarAgentsMd(PLANTILLA, opciones());
@@ -97,7 +102,7 @@ describe("init para otra herramienta deja un AGENTS.md que explica el flujo en e
   });
   test("cursor y gemini: la sintaxis de cada una", () => {
     assert.match(instalar(["--integracion", "cursor"]).agents, /\/forge\b/);
-    assert.match(instalar(["--integracion", "gemini"]).agents, /la skill `forge`/);
+    assert.match(instalar(["--integracion", "gemini"]).agents, /\/sdd:especificar/);
   });
   test("repetir la instalación dice «ya está al día» y no deja una propuesta", () => {
     const r = instalar(["--integracion", "codex"], { dos: true });

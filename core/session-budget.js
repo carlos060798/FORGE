@@ -7,7 +7,7 @@
  */
 
 import { bus } from './event-bus.js';
-import { preciosCache, preciosCachePorDefecto } from './precios.js';
+import { TABLA, preciosCache, preciosCachePorDefecto } from './precios.js';
 import { leerVariableRestrictiva } from './entorno.js';
 import { PRECIOS_POR_PROVEEDOR, PRECIO_DESCONOCIDO, esSinCosto, esRecuentoValido, precioCompletoDe, recuento } from './precio-llamada.js';
 import { TOPE_POR_DEFECTO_USD, esTopeValido } from './libro-costos.js';
@@ -18,13 +18,32 @@ export {
   PRECIOS_POR_PROVEEDOR, PRECIO_DESCONOCIDO, tienePrecio, precioDe, precioCompletoDe,
 } from './precio-llamada.js';
 
-/** Precio de un modelo cuando el evento no dice de qué proveedor es: Anthropic primero, luego las demás tablas, y el más caro conocido. */
-function precioParaModelo(modelo) {
-  const anthropic = PRECIOS_POR_PROVEEDOR.anthropic;
-  if (anthropic[modelo]) return anthropic[modelo];
-  for (const tabla of Object.values(PRECIOS_POR_PROVEEDOR)) if (Object.hasOwn(tabla, modelo)) return tabla[modelo];
-  // Último recurso: el precio más caro conocido (spec 2026-11-12-proveedor-no-fijado), como en el resto del motor; nunca marca menos de lo real
-  return PRECIO_DESCONOCIDO;
+/**
+ * Precio de un modelo cuando el evento no dice de qué proveedor es. Ningún proveedor tiene preferencia (spec
+ * 2026-12-03-hooks-y-guardian-neutrales, CA-005-05): se miran todas las tablas; si el identificador está en una, ese precio; si está en
+ * varias con precios distintos, el más caro de ellos (entrada y salida por separado, para no marcar menos de lo real); y si no está en
+ * ninguna, el más caro conocido (spec 2026-11-12-proveedor-no-fijado), como en el resto del motor.
+ * @param {string} modelo
+ * @param {Record<string, Record<string, { input: number, output: number }>>} [tablas]  por proveedor (por defecto, la lista incluida)
+ * @returns {{ input: number, output: number }}
+ */
+export function precioParaModelo(modelo, tablas = PRECIOS_POR_PROVEEDOR) {
+  const hallados = Object.values(tablas).filter((tabla) => Object.hasOwn(tabla, modelo)).map((tabla) => tabla[modelo]);
+  if (hallados.length === 0) return PRECIO_DESCONOCIDO;
+  if (hallados.length === 1) return hallados[0];
+  return { input: Math.max(...hallados.map((p) => p.input)), output: Math.max(...hallados.map((p) => p.output)) };
+}
+
+/**
+ * Precios de caché de un modelo cuando el evento no dice de qué proveedor es: de la tabla de cualquier proveedor que lo traiga, sin
+ * preferir a ninguno; con varios, el más caro. `null` si ninguno los trae.
+ * @param {string} modelo
+ * @returns {{ escritura: number, lectura: number } | null}
+ */
+function preciosCacheParaModelo(modelo) {
+  const hallados = Object.keys(TABLA).map((proveedor) => preciosCache(proveedor, modelo)).filter((c) => c !== null);
+  if (hallados.length === 0) return null;
+  return { escritura: Math.max(...hallados.map((c) => c.escritura)), lectura: Math.max(...hallados.map((c) => c.lectura)) };
 }
 
 export class SessionBudget {
@@ -73,11 +92,11 @@ export class SessionBudget {
           + recuento(payload.tokens_cache_lectura) * p.cacheRead;
       } else {
         // Evento sin proveedor (quien lo emite no lo informa): la tabla de siempre
-        const configurado = Object.hasOwn(this.precios, payload.modelo) ? precioCompletoDe('anthropic', payload.modelo, undefined, this.precios) : null;
+        const configurado = Object.hasOwn(this.precios, payload.modelo) ? precioCompletoDe('', payload.modelo, undefined, this.precios) : null;
         const precio = configurado ?? precioParaModelo(payload.modelo);
         // Con caché de prompts parte de la entrada llega aparte (guardada o reutilizada): si no se
         // contara, este acumulador registraría menos de lo que cobra el proveedor
-        const cache = configurado ? { escritura: configurado.cacheWrite, lectura: configurado.cacheRead } : (preciosCache('anthropic', payload.modelo) ?? preciosCachePorDefecto(precio.input));
+        const cache = configurado ? { escritura: configurado.cacheWrite, lectura: configurado.cacheRead } : (preciosCacheParaModelo(payload.modelo) ?? preciosCachePorDefecto(precio.input));
         costo = entrada * precio.input + salida * precio.output
           + recuento(payload.tokens_cache_escritura) * cache.escritura
           + recuento(payload.tokens_cache_lectura) * cache.lectura;

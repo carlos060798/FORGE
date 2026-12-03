@@ -1,0 +1,225 @@
+{
+  "_nota": "Baseline de construcciones propias de Claude Code en el fuente (commands/, agents/, skills/). Trinquete de tests/adaptacion-garantias.test.js (CA-N03): una construcción nueva o una cuenta que sube falla; si baja, se actualiza este archivo a propósito. Medido el 2026-12-03 con tests/ayudas/medir-construcciones.js.",
+  "archivos": {
+    "commands/compact.md": {
+      "allowed-tools:": 1
+    },
+    "commands/forge.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.aclarar.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.adr.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.analizar.md": {
+      "Task(": 1,
+      "subagente": 2,
+      "allowed-tools:": 1
+    },
+    "commands/sdd.ayuda.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.canary.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.checklist.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.compliance.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.comprimir.md": {
+      "CLAUDE.md": 2,
+      "allowed-tools:": 1
+    },
+    "commands/sdd.configurar.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.constitucion.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.construir.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.crear-agente.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.crear-app.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.crear-mcp.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.defect-report.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.descubrir.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.desplegar.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.diseñar.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.especificar.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.estado.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.exportar.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.glosario.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.implementar.md": {
+      "TodoWrite": 2,
+      "allowed-tools:": 1
+    },
+    "commands/sdd.importar.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.interpretar.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.mapear.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.modo.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.optimizar.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.planificar.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.qa.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.release.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.retro.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.snapshot.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.tareas.md": {
+      "allowed-tools:": 1
+    },
+    "commands/sdd.verificar.md": {
+      "Task(": 1,
+      "allowed-tools:": 1
+    },
+    "agents/arquitecto.md": {},
+    "agents/asesor-datos.md": {},
+    "agents/critico.md": {},
+    "agents/disenador-api.md": {},
+    "agents/seguridad.md": {
+      "$ARGUMENTS": 1
+    },
+    "skills/adr-indexer/SKILL.md": {
+      "agent-memory.js": 2,
+      "allowed-tools:": 1
+    },
+    "skills/cache-audit/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/constitucion-constraint/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/critica-diseno/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/decompose-to-ui-kit/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/deploy-vercel/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/descubrir-idea/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/deteccion-stack/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/effort-router/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/elegir-direccion/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/enrutador-agentes/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/explicame/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/gestion-estado/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/github-connect/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/indexador/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/indexar-proyecto/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/interpretar-idea/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/mejorar-prompt/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/memory-compactor/SKILL.md": {
+      "agent-memory.js": 2,
+      "allowed-tools:": 1
+    },
+    "skills/modo-guiado/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/mutation-detector/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/observabilidad-consumo/SKILL.md": {
+      "agent-memory.js": 1,
+      "allowed-tools:": 1
+    },
+    "skills/orquestacion-ptc/SKILL.md": {
+      "subagente": 4,
+      "allowed-tools:": 1
+    },
+    "skills/resource-selector/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/share-progress/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/token-budget/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/validacion-spec/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/vercel-deploy/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/verificador-implementacion/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/wireframe-mvp/SKILL.md": {
+      "allowed-tools:": 1
+    }
+  }
+}

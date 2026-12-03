@@ -3,6 +3,7 @@
  * Plan docs/PLAN-AGNOSTICO.md, F1 y F2: comandos, skills y agentes llegan a otras herramientas
  * sin sintaxis exclusiva de Claude Code, y cada agente se instala como un rol.
  */
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync } from "node:fs";
@@ -28,7 +29,8 @@ describe("adaptarCuerpo", () => {
   test("«Claude Code» pasa a un nombre neutral y la frase del hook de memoria se sustituye", () => {
     const t = adaptarCuerpo("Corre en Claude Code. Al final, el hook `agent-memory.js` registrará tus cambios automáticamente. Sigue.", { prefijo: "/", comandos });
     assert.ok(!/Claude Code|agent-memory/.test(t));
-    assert.match(t, /no hay hook de memoria/);
+    // Spec 2026-12-02-salidas-y-textos-instalados-honestos (CA-003-05): ya no se niega el hook donde puede estar registrado
+    assert.match(t, /solo ocurre donde el hook de memoria esté registrado/);
     assert.match(t, /Sigue\./);
   });
 });
@@ -150,9 +152,10 @@ function require_generar() {
 }
 
 describe("instalación real", () => {
-  test("init --integracion cursor instala 14 roles y los comandos con la sintaxis de Cursor", () => {
+  test("init --integracion cursor --perfil completo instala 14 roles y los comandos con la sintaxis de Cursor", () => {
     const cwd = realpathSync(mkdtempSync(join(tmpdir(), "forge-anf-"))), home = realpathSync(mkdtempSync(join(tmpdir(), "forge-anf-h-")));
-    const r = forge(cwd, home, "init", "--integracion", "cursor");
+    // Los 14 roles son de la instalación completa (spec 2026-12-04-perfil-esencial-solo-lo-que-usa)
+    const r = forge(cwd, home, "init", "--integracion", "cursor", "--perfil", "completo");
     assert.equal(r.status, 0, r.salida);
     const carpeta = join(cwd, ".cursor", "skills");
     const roles = readdirSync(carpeta).filter((n) => n.startsWith("rol-"));
@@ -162,7 +165,7 @@ describe("instalación real", () => {
     assert.ok(!/allowed-tools/.test(plan));
     assert.match(r.salida, /14 roles/);
     // Segunda pasada idéntica: no avisa de archivos ajenos ni cambia nada
-    const r2 = forge(cwd, home, "init", "--integracion", "cursor");
+    const r2 = forge(cwd, home, "init", "--integracion", "cursor", "--perfil", "completo");
     assert.equal(r2.status, 0, r2.salida);
     assert.ok(!/no se pisa/.test(r2.salida), r2.salida);
   });
@@ -206,7 +209,10 @@ describe("pseudocódigo de Claude Code fuera de Claude (paquete I)", () => {
     const nota = notaDeAnfitrion("$");
     assert.match(nota, /delegar_a_rol/);
     assert.match(nota, /mostrar_lista_de_tareas/);
-    assert.match(nota, /claude-hooks/);
+    // La nota habla del guardián como condición y remite a la CLI para los scripts (spec 2026-12-02-salidas-y-textos-instalados-honestos)
+    assert.match(nota, /guardián/);
+    assert.match(nota, /fragua indice/);
+    assert.doesNotMatch(nota, /Claude/);
   });
 });
 
@@ -221,7 +227,8 @@ describe("resumen de la instalación y .claudeignore (paquete I)", () => {
     assert.equal(con.status, 0, con.salida);
     assert.match(con.salida, /Hooks registrados en \.cursor\/hooks\.json/);
     assert.ok(!/No instalado: hooks \(guardián/.test(con.salida), con.salida);
-    assert.match(con.salida, /context-manager/);
+    // Los hooks posteriores ya no son exclusivos de Claude Code: se dice cuáles se registran en esta herramienta
+    assert.match(con.salida, /tras la herramienta, memoria, convenciones/);
   });
   test(".claudeignore solo se crea con la integración claude; el README de hooks se crea siempre", () => {
     const cwd = realpathSync(mkdtempSync(join(tmpdir(), "forge-i-"))), home = realpathSync(mkdtempSync(join(tmpdir(), "forge-i-h-")));

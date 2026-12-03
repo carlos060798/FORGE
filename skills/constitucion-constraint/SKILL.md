@@ -1,7 +1,7 @@
 ---
 name: constitucion-constraint
-description: Verifica que cualquier artefacto generado (spec, plan, código) cumple los principios de la constitución activa. Actúa como constraint explícito, no como sugerencia. Úsalo antes de entregar cualquier salida relevante.
-allowed-tools: Read, Bash
+description: "Verifica que cualquier artefacto generado (spec, plan, código) cumple los principios de la constitución activa; actúa como restricción explícita, no como sugerencia. Úsala antes de entregar una salida relevante o cuando pidan comprobarla contra la constitución."
+allowed-tools: Read Bash
 ---
 
 # Skill: Constitución como Constraint

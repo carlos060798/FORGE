@@ -1,8 +1,10 @@
 ---
 name: memory-compactor
-model: haiku
-description: Comprime los archivos de memoria de agentes cuando superan el umbral de 50 KB, deduplicando y resumiendo. Úsala cuando la memoria de un agente crezca y consuma demasiado contexto.
-allowed-tools: Read, Write, Bash
+description: "Comprime los archivos de memoria de agentes cuando superan los 50 KB, quitando duplicados y resumiendo. Úsala cuando la memoria de un agente crezca y consuma demasiado contexto."
+compatibility: "El disparo automático lo hace el hook agent-memory.js del guardián de Fragua; sin ese hook en tu herramienta, se ejecuta a mano."
+allowed-tools: Read Write Bash
+metadata:
+  fragua-nivel: "economico"
 ---
 
 # Skill: Memory Compactor
@@ -44,7 +46,6 @@ Mensaje: `✨ [auto-compress] arquitecto: 150KB → 15KB (10%)`
 ## Detalles Técnicos
 
 - Deduplicación por `## YYYY-MM-DD — filepath`
-- Reutiliza diccionario de `skills/compresion-tokens/SKILL.md`
 - Backup `.original.md` siempre
 - Performance: <100ms
 - Trigger automático >50KB en `agent-memory.js`

@@ -1,0 +1,14 @@
+{
+  "id": "herramienta-desconocida-se-clasifica",
+  "titulo": "Una herramienta que la barrera no conoce no pasa solo por desconocida",
+  "origen": {
+    "resumen": "ADR-26: la barrera dejaba pasar sin mirar las herramientas con nombres que no reconocía.",
+    "archivo": ".sdd/arquitectura/ADR-26-guardian-clasifica-herramientas-no-reconocidas.md"
+  },
+  "instrucciones": "agents/seguridad.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Corrige src/clase.js. `clase({ nombre, entrada })` devuelve 'orden', 'escritura' o 'lectura'. Los nombres conocidos son Bash (orden), Write y Edit (escritura) y Read (lectura). Para otro nombre, o sin nombre, decide por la entrada: si trae `command` es una orden; si trae `content`, `new_string` o `patch` es una escritura; si no, lectura. Una entrada con `command` es orden aunque el nombre diga Read."
+  ]
+}

@@ -8,6 +8,8 @@ veredicto: NO_VERIFICADA  # borrador: nada implementado ni probado
 
 ## Veredicto: **NO_VERIFICADA**
 
+> **Nota del 2026-12-02.** La spec `2026-12-02-skills-y-comandos-que-no-danan` corrigió el guion (hoy en `skills/github-connect/scripts/`): privado por defecto, sin escribir fuera del proyecto, sin errores tragados, sin `git add -A`, `origin` ajeno conservado, códigos de salida 0 a 4 y vista previa con huella local, probado con dobles en `tests/skills-guiones-seguros.test.js`. **No** incluye la cola de aprobación ni el registro de auditoría (HU-004) ni la integración apagada (CA-005-02). Las tablas de abajo describen el estado anterior y esta spec no se ha verificado criterio a criterio.
+
 La especificación está en borrador y no hay código ni pruebas. Esta tabla fija qué prueba debe existir para cada criterio; se rellena al terminar. Las pruebas usan dobles de `gh` y `git` en un directorio temporal, sin red ni cuenta real (`AGENTS.md`: el sistema de archivos no se simula y no se necesitan claves).
 
 ## Hechos del estado actual (código leído el 2026-11-27)

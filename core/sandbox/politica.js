@@ -65,7 +65,7 @@ export function validarRuntime(valor) {
 /** Variable de entorno con los mecanismos de aislamiento que el usuario autoriza, separados por comas. */
 import { leerVariableRestrictiva } from '../entorno.js';
 
-export const VARIABLE_RUNTIMES ='FORGE_RUNTIMES_PERMITIDOS';
+export const VARIABLE_RUNTIMES ='FRAGUA_RUNTIMES_PERMITIDOS';
 
 /** Siempre permitido: es el mecanismo estándar de Docker. Vacío (sin `sandbox.runtime`) es el de por defecto. */
 export const RUNTIMES_SIEMPRE_PERMITIDOS = Object.freeze(['runc']);

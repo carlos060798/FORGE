@@ -45,9 +45,9 @@ const FLAGS_BOOLEANOS = new Set(['--archivos', '--red']);
 /** Códigos de error de preparación que son un uso incorrecto (la entrada no tiene forma válida). */
 const CODIGOS_DE_USO = new Set(['referencia_no_valida', 'proveedor_no_valido', 'tipo_no_valido', 'tarea_no_valida', 'base_no_valida', 'destino_no_coincide', 'id_no_valido', 'huella_requerida', 'huella_no_valida']);
 
-const USO = `Uso: forge integraciones <subcomando>
+const USO = `Uso: fragua integraciones <subcomando>
 
-  leer <proveedor> <referencia>     Trae una incidencia o ticket y deja una tarea lista para «forge run --tasks»
+  leer <proveedor> <referencia>     Trae una incidencia o ticket y deja una tarea lista para «fragua run --tasks»
                                     (proveedor: github | gitlab | jira; referencia: org/repo#7, grupo/proyecto#7, ABC-7)
   publicar <tarea> --proveedor <p> --referencia <r> [--tipo comentario|propuesta] [--base <rama>]
                                     Arma la publicación desde el estado del ciclo y la deja PENDIENTE (no escribe en la plataforma)
@@ -58,7 +58,7 @@ const USO = `Uso: forge integraciones <subcomando>
   rechazar <id> [--motivo <texto>]  Descarta una publicación
   estado                            Interruptor, operaciones por proveedor y cola
   doctor [--red]                    Diagnóstico de las integraciones (--red: comprueba el alcance de GitLab con una petición)
-  apagar | encender                 Interruptor general (también: FORGE_INTEGRACIONES=apagado)
+  apagar | encender                 Interruptor general (también: FRAGUA_INTEGRACIONES=apagado)
 
 Opciones comunes: --cwd <ruta>. Códigos de salida: 0 bien · 1 rechazo o fallo · 2 uso incorrecto.`;
 
@@ -149,10 +149,10 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
   if (sub === 'apagar' || sub === 'encender') {
     if (posicionales.length > 0) return uso(`«${sub}» no lleva argumentos`);
     try {
-      if (sub === 'apagar') { apagar(cwd); salida('Integraciones APAGADAS: no se hará ninguna operación, tampoco las ya aprobadas. «forge integraciones encender» las vuelve a permitir.'); } else {
+      if (sub === 'apagar') { apagar(cwd); salida('Integraciones APAGADAS: no se hará ninguna operación, tampoco las ya aprobadas. «fragua integraciones encender» las vuelve a permitir.'); } else {
         encender(cwd);
         salida('Interruptor encendido (se quitó .sdd/integraciones/apagado).');
-        if (estadoInterruptor(cwd, env).apagado) salida('Sigue apagado por la variable de entorno FORGE_INTEGRACIONES=apagado: quítala.');
+        if (estadoInterruptor(cwd, env).apagado) salida('Sigue apagado por la variable de entorno FRAGUA_INTEGRACIONES=apagado: quítala.');
       }
       return 0;
     } catch (e) { err(`No se pudo cambiar el interruptor: ${corta(e instanceof Error ? e.message : e)}`); return 1; }
@@ -162,7 +162,7 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
   if (!SUBS.includes(sub)) return uso(`Subcomando desconocido: «${corta(sub, 40)}»`);
 
   // Forma de los argumentos, antes de leer configuración, entorno o red
-  const exacto = (/** @type {number} */ n, /** @type {string} */ forma) => (posicionales.length === n ? null : uso(`Uso: forge integraciones ${forma}`));
+  const exacto = (/** @type {number} */ n, /** @type {string} */ forma) => (posicionales.length === n ? null : uso(`Uso: fragua integraciones ${forma}`));
   if (sub === 'leer') { const m = exacto(2, 'leer <proveedor> <referencia>'); if (m !== null) return m; }
   if (sub === 'publicar') {
     const m = exacto(1, 'publicar <tarea> --proveedor <p> --referencia <r> [--tipo comentario|propuesta] [--base <rama>]');
@@ -268,7 +268,7 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
     salida(prompt);
     salida('');
     salida(`Guardado: ${dir}/${id}.json y ${dir}/${id}.tareas.json`);
-    salida(`Siguiente paso: forge run --motor ciclo --tasks ${dir}/${id}.tareas.json`);
+    salida(`Siguiente paso: fragua run --motor ciclo --tasks ${dir}/${id}.tareas.json`);
     return 0;
   }
 
@@ -288,7 +288,7 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
     }
     const necesario = tipo === 'propuesta' ? 'proponer' : 'comentar';
     if (MODOS.indexOf(/** @type {any} */ (cfg.modo)) < MODOS.indexOf(necesario)) {
-      err(`${proveedor}: el modo efectivo es «${cfg.modo}»${cfg.modoDelProyecto ? ` (el proyecto pide «${cfg.modoDelProyecto}», pero el proyecto no puede conceder escritura)` : ''} y publicar ${tipo === 'propuesta' ? 'una propuesta de cambio' : 'un comentario'} necesita «${necesario}». Si de verdad quieres que FORGE escriba en ${proveedor}: ${proveedor}_modo: ${necesario} en .sdd/sdd.config.yaml Y, en TU entorno, FORGE_INTEGRACIONES_ESCRITURA=${proveedor}. No se preparó nada.`);
+      err(`${proveedor}: el modo efectivo es «${cfg.modo}»${cfg.modoDelProyecto ? ` (el proyecto pide «${cfg.modoDelProyecto}», pero el proyecto no puede conceder escritura)` : ''} y publicar ${tipo === 'propuesta' ? 'una propuesta de cambio' : 'un comentario'} necesita «${necesario}». Si de verdad quieres que Fragua escriba en ${proveedor}: ${proveedor}_modo: ${necesario} en .sdd/sdd.config.yaml Y, en TU entorno, FRAGUA_INTEGRACIONES_ESCRITURA=${proveedor}. No se preparó nada.`);
       return 1;
     }
     if (!destinoPermitido(cfg, destino)) {
@@ -306,8 +306,8 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
       salida(`  ${c.archivos.length} archivo(s) a proponer en la rama ${c.rama}; ${c.excluidos.length} excluido(s) a la espera de aprobación expresa por archivo.`);
     }
     salida('NO se escribió nada en la plataforma. Revísala con:');
-    salida(`  forge integraciones vista ${pendiente.id}`);
-    salida(`  forge integraciones aprobar ${pendiente.id} --huella <la huella de la vista>`);
+    salida(`  fragua integraciones vista ${pendiente.id}`);
+    salida(`  fragua integraciones aprobar ${pendiente.id} --huella <la huella de la vista>`);
     return 0;
   }
 
@@ -324,7 +324,7 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
       salida(`${x.id}  no autenticado (${x.origen === 'arbol' ? 'archivo del árbol del proyecto: no autoriza nada' : 'firma que no vale'}); NO se aprueba nunca.`);
     }
     if (sinAutenticar.length > 0) {
-      salida('  Para recrearlo con una firma válida: «forge integraciones publicar <tarea> --proveedor <p> --referencia <r>» (el original no se usa).');
+      salida('  Para recrearlo con una firma válida: «fragua integraciones publicar <tarea> --proveedor <p> --referencia <r>» (el original no se usa).');
     }
     return 0;
   }
@@ -401,7 +401,7 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
       return 0;
     }
     err(`La plataforma no completó la publicación (${r.error?.codigo}): ${masc(r.error?.mensaje)}`);
-    err('La tarea y su evidencia no se tocaron. La publicación queda FALLIDA y reintentable: repite «forge integraciones aprobar ' + r.id + '» cuando se resuelva.');
+    err('La tarea y su evidencia no se tocaron. La publicación queda FALLIDA y reintentable: repite «fragua integraciones aprobar ' + r.id + '» cuando se resuelva.');
     return 1;
   }
 
@@ -444,13 +444,13 @@ export function lineasEstado(cwd, env = process.env, config) {
   const e = a.estado();
   const alcance = leerAlcance(cwd, env);
   const l = ['Integraciones externas'];
-  l.push(`  Interruptor: ${e.interruptor.apagado ? `APAGADO (${e.interruptor.origen === 'variable' ? 'FORGE_INTEGRACIONES' : 'archivo'})` : 'encendido'} · sesión ${e.sesion}`);
+  l.push(`  Interruptor: ${e.interruptor.apagado ? `APAGADO (${e.interruptor.origen === 'variable' ? 'FRAGUA_INTEGRACIONES' : 'archivo'})` : 'encendido'} · sesión ${e.sesion}`);
   if (e.interruptor.aviso) l.push(`  AVISO: ${e.interruptor.aviso}`);
   for (const nombre of PROVEEDORES) {
     const cfg = c.proveedores[/** @type {'github'} */ (nombre)];
     if (cfg.modo === 'apagado') { l.push(`  ${nombre}: apagado`); continue; }
     const bloqueo = alcance[nombre]?.bloqueaEscritura ? ' · ESCRITURA BLOQUEADA por el alcance del token' : '';
-    l.push(`  ${nombre}: modo ${cfg.modo}${cfg.modoDelProyecto ? ` (el proyecto pide ${cfg.modoDelProyecto}; sin FORGE_INTEGRACIONES_ESCRITURA=${nombre} en tu entorno no se escribe)` : ''} · host ${cfg.host} · ${cfg.destinos.length} destino(s) · operaciones en la sesión: ${e.contadores[nombre] ?? 0} de ${e.tope}${bloqueo}`);
+    l.push(`  ${nombre}: modo ${cfg.modo}${cfg.modoDelProyecto ? ` (el proyecto pide ${cfg.modoDelProyecto}; sin FRAGUA_INTEGRACIONES_ESCRITURA=${nombre} en tu entorno no se escribe)` : ''} · host ${cfg.host} · ${cfg.destinos.length} destino(s) · operaciones en la sesión: ${e.contadores[nombre] ?? 0} de ${e.tope}${bloqueo}`);
   }
   const cola = listarPendientes(cwd, env);
   const n = (/** @type {string} */ s) => cola.filter((x) => x.estado === s).length;
@@ -459,7 +459,7 @@ export function lineasEstado(cwd, env = process.env, config) {
     l.push(`    ${x.id} · ${x.estado} · ${x.proveedor} ${corta(x.referencia, 60)}${x.error ? ` · ${corta(x.error.codigo, 30)}` : ''}`);
   }
   const sinAutenticar = listarNoAutenticados(cwd, env);
-  if (sinAutenticar.length > 0) l.push(`  ${sinAutenticar.length} publicación(es) NO AUTENTICADA(S): no se aprueban nunca («forge integraciones pendientes»)`);
+  if (sinAutenticar.length > 0) l.push(`  ${sinAutenticar.length} publicación(es) NO AUTENTICADA(S): no se aprueban nunca («fragua integraciones pendientes»)`);
   return l.map((s) => paraTerminal(s));
 }
 

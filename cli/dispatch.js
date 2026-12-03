@@ -2,25 +2,22 @@
  * cli/dispatch.js — Despacho de tareas a través del sistema de adaptadores
  *
  * Comandos:
- *   forge dispatch --agente=<nombre> --tarea="<descripción>" [--tier=low|medium|high] [--adapter=speckit|claude-code]
+ *   forge dispatch --agente=<nombre> --tarea="<descripción>" [--tier=low|medium|high] [--adapter=claude-code|anfitrion|speckit]
  *   forge adapters  → lista los adaptadores disponibles
  */
 
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-function toFileURL(p) {
-  return new URL('file:///' + p.replace(/\\/g, '/')).href;
-}
-
-async function cargarAdapters(cwd) {
-  const selfDir = resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1'), '..', '..', 'core', 'adapters');
-  const localDir = join(cwd, 'core', 'adapters');
-  const base = existsSync(localDir) ? localDir : existsSync(selfDir) ? selfDir : null;
-
-  if (!base) throw new Error('core/adapters/ no encontrado. Verifica la instalación de FORGE.');
-
-  const { adapterRegistry } = await import(toFileURL(join(base, 'index.js')));
+/**
+ * Solo los adaptadores del paquete. La carpeta del proyecto puede ser ajena: importar su `core/adapters/` sería ejecutar
+ * código de un tercero con solo listar adaptadores.
+ */
+async function cargarAdapters() {
+  const propios = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'core', 'adapters');
+  if (!existsSync(propios)) throw new Error('core/adapters/ no encontrado. Verifica la instalación de Fragua.');
+  const { adapterRegistry } = await import(pathToFileURL(join(propios, 'index.js')).href);
   return adapterRegistry;
 }
 
@@ -31,13 +28,13 @@ export async function cmdDispatch(args, cwd = process.cwd()) {
   const adapter = args.find(a => a.startsWith('--adapter='))?.split('=')[1];
 
   if (!agente || !tarea) {
-    console.error('✗ Uso: forge dispatch --agente=<nombre> --tarea="<descripción>" [--tier=low|medium|high] [--adapter=speckit|claude-code]');
+    console.error('✗ Uso: fragua dispatch --agente=<nombre> --tarea="<descripción>" [--tier=low|medium|high] [--adapter=claude-code|anfitrion|speckit]');
     process.exit(1);
   }
 
   let registry;
   try {
-    registry = await cargarAdapters(cwd);
+    registry = await cargarAdapters();
   } catch (e) {
     console.error(`✗ ${e.message}`);
     process.exit(1);
@@ -45,15 +42,15 @@ export async function cmdDispatch(args, cwd = process.cwd()) {
 
   const adapterInstancia = adapter
     ? registry.obtener(adapter)
-    : registry.resolver();
+    : registry.resolver(cwd);
 
   if (!adapterInstancia) {
     console.error(`✗ Adaptador ${adapter ? `"${adapter}"` : 'disponible'} no encontrado.`);
-    console.error(`  Usa 'forge adapters' para ver los disponibles.`);
+    console.error(`  Usa 'fragua adapters' para ver los disponibles.`);
     process.exit(1);
   }
 
-  if (adapter && !adapterInstancia.disponible()) {
+  if (adapter && !adapterInstancia.disponible(cwd)) {
     console.error(`✗ El adaptador "${adapter}" no está disponible en este entorno.`);
     process.exit(1);
   }
@@ -78,7 +75,7 @@ export async function cmdDispatch(args, cwd = process.cwd()) {
   }
 
   if (resultado.handoff) {
-    console.log('\nHandoff para Claude Code:');
+    console.log(`\nHandoff para ${resultado.handoff.herramienta}:`);
     console.log(`  Paso actual: ${resultado.handoff.paso_actual}`);
     console.log(`  Artefactos disponibles: ${resultado.handoff.artefactosDisponibles.join(', ') || 'ninguno'}`);
   }
@@ -89,13 +86,13 @@ export async function cmdDispatch(args, cwd = process.cwd()) {
 export async function cmdAdapters(cwd = process.cwd()) {
   let registry;
   try {
-    registry = await cargarAdapters(cwd);
+    registry = await cargarAdapters();
   } catch (e) {
     console.error(`✗ ${e.message}`);
     process.exit(1);
   }
 
-  console.log('\nAdaptadores FORGE registrados:\n');
-  registry.listar().forEach(a => console.log(`  • ${a}`));
+  console.log('\nAdaptadores Fragua registrados:\n');
+  registry.listar(cwd).forEach(a => console.log(`  • ${a}`));
   console.log('');
 }

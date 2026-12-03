@@ -37,12 +37,6 @@
     ]
   },
   "permissions": {
-    "allow": [
-      "Bash(node --test tests/commands.test.js)",
-      "Bash(node --test --reporter=spec tests/commands.test.js tests/agents.test.js tests/presets.test.js tests/consistency.test.js)",
-      "Bash(node --test tests/commands.test.js tests/agents.test.js tests/presets.test.js tests/consistency.test.js)",
-      "WebFetch(domain:arxiv.org)",
-      "Bash(node --test tests/)"
-    ]
+    "allow": []
   }
 }

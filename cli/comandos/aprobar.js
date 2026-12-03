@@ -2,9 +2,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, isAbsolute, relative } from "node:path";
 import { c, info, aviso, error, paso, escribirSeguro } from "./comun.js";
+import { perfilesDelProyecto } from "./instalar.js";
+import { nombresDe, ordenesDe } from "../../core/instalacion/invocacion.js";
+
+/** El comando como lo pide cada herramienta instalada en este proyecto. */
+const orden = (/** @type {string} */ comando) => ordenesDe(perfilesDelProyecto(), comando);
 
 /**
- * forge aprobar spec | forge aprobar delegacion <carpeta>/<archivo>.md
+ * fragua aprobar spec | fragua aprobar delegacion <carpeta>/<archivo>.md
  *
  * Exige un terminal interactivo real y que la persona teclee un código de un solo uso; deja la aprobación en
  * `.sdd/aprobaciones.jsonl` con quién, cuándo, qué y el hash del archivo. NO existe opción para saltarse el
@@ -15,9 +20,9 @@ export async function cmdAprobar(subArgs) {
   const objetivo = subArgs[0];
   if (objetivo === "modo") return aprobarModo(subArgs.slice(1));
   const desconocida = subArgs.slice(1).find((a) => a.startsWith("-"));
-  if (desconocida) error(`Opción desconocida: ${desconocida}. «forge aprobar» no tiene opciones: exige un terminal real y un código que tecleas tú.`);
+  if (desconocida) error(`Opción desconocida: ${desconocida}. «fragua aprobar» no tiene opciones: exige un terminal real y un código que tecleas tú.`);
   if (objetivo !== "spec" && objetivo !== "delegacion") {
-    aviso("Uso: forge aprobar spec | forge aprobar delegacion <carpeta>/<archivo>.md | forge aprobar modo <riesgo> --motivo \"...\"");
+    aviso("Uso: fragua aprobar spec | fragua aprobar delegacion <carpeta>/<archivo>.md | fragua aprobar modo <riesgo> --motivo \"...\"");
     aviso("  modo: registra que TÚ apruebas BAJAR el modo de riesgo del proyecto (subir no necesita aprobación).");
     aviso("  spec: aprueba la spec activa para permitir avanzar a la fase de planificación.");
     aviso("  delegacion: registra que TÚ aprobaste un archivo marcado «aprobado_por_delegacion».");
@@ -38,7 +43,7 @@ export async function cmdAprobar(subArgs) {
 
   if (objetivo === "delegacion") {
     const rel = subArgs[1];
-    if (!rel || !/^[\w.-]+\/[\w.-]+\.md$/.test(rel)) { aviso("Uso: forge aprobar delegacion <carpeta>/<archivo>.md  (dentro de .sdd/especificaciones/)"); return; }
+    if (!rel || !/^[\w.-]+\/[\w.-]+\.md$/.test(rel)) { aviso("Uso: fragua aprobar delegacion <carpeta>/<archivo>.md  (dentro de .sdd/especificaciones/)"); return; }
     const abs = join(process.cwd(), ".sdd", "especificaciones", rel);
     let sha = null;
     try { sha = idm.hashDeArchivo(process.cwd(), abs); } catch (e) { error(`No se lee ${rel}: ${e.message}`); }
@@ -50,16 +55,19 @@ export async function cmdAprobar(subArgs) {
 
   const estadoPath = join(process.cwd(), ".sdd", "estado.json");
   if (!existsSync(estadoPath)) {
-    aviso("No existe .sdd/estado.json — ejecuta primero 'forge init' y luego /forge en Claude Code");
+    // `init` no crea estado.json: lo crea `sdd.especificar` (o `forge`). Sin él no hay nada que aprobar, y eso no es un éxito.
+    aviso("Todavía no hay ninguna spec que aprobar: falta .sdd/estado.json.", `ejecuta ${orden("sdd.especificar")} (o ${orden("forge")}) en ${nombresDe(perfilesDelProyecto())}; esa orden lo crea.`);
+    process.exitCode = 1;
     return;
   }
   let estado;
   try { estado = JSON.parse(readFileSync(estadoPath, "utf8")); } catch {
-    aviso("estado.json malformado — borra o regenera con /sdd.estado"); return;
+    aviso(".sdd/estado.json no se puede leer (no es un JSON válido).", `bórralo o regenéralo con ${orden("sdd.estado")}.`); return;
   }
-  if (!estado.spec_activa && !estado.spec_draft_path) {
-    aviso("No hay spec activa ni draft para aprobar.");
-    aviso("  Ejecuta primero /sdd.diseñar en Claude Code para generar la spec.");
+  const specActiva = idm.specActivaDeEstado(estado);
+  if (!specActiva && !estado.spec_draft_path) {
+    aviso("No hay spec activa ni borrador para aprobar.", `ejecuta primero ${orden("sdd.especificar")} en ${nombresDe(perfilesDelProyecto())} para generar la spec.`);
+    process.exitCode = 1;
     return;
   }
   // Aprobada de verdad = booleano en estado.json Y registro firmado con el hash vigente de la spec.
@@ -70,8 +78,7 @@ export async function cmdAprobar(subArgs) {
       info("La spec ya está aprobada ✓ — puedes avanzar a la planificación.");
       return;
     }
-    aviso(`estado.json dice que la spec está aprobada, pero no consta de forma verificable: ${pendiente.split(" Ejecuta:")[0]}`);
-    aviso("  Se aprueba de nuevo para dejar el registro.");
+    aviso(`estado.json dice que la spec está aprobada, pero no consta de forma verificable: ${pendiente.split(" Ejecuta:")[0]}`, "nada: se aprueba de nuevo ahora para dejar el registro.");
   }
   // Qué se aprueba: el archivo de la spec (borrador indicado, o spec.md de la spec activa) y su hash
   const rutaSpec = idm.specDeEstado(process.cwd(), estado).ruta;
@@ -80,7 +87,7 @@ export async function cmdAprobar(subArgs) {
   if (sha === null) error(`No se encuentra el archivo de la spec a aprobar (${relative(process.cwd(), rutaSpec)}): no se aprueba algo que no se puede leer ni fijar con un hash.`);
 
   await aprobar({
-    tipo: "spec", id: String(estado.spec_activa ?? estado.spec_draft_path), artefacto: relative(process.cwd(), rutaSpec).split("\\").join("/"), sha256: sha,
+    tipo: "spec", id: String(specActiva ?? estado.spec_draft_path), artefacto: relative(process.cwd(), rutaSpec).split("\\").join("/"), sha256: sha,
   });
   const nuevo = { ...estado, spec_aprobado: true, ultima_actualizacion: new Date().toISOString() };
   // Por escritura segura: no se aprueba "a través" de un enlace hacia fuera del proyecto
@@ -88,11 +95,11 @@ export async function cmdAprobar(subArgs) {
     error("No se aprobó nada: .sdd/estado.json o su carpeta es un enlace.");
   }
   info("✅ Spec aprobada y registrada en .sdd/aprobaciones.jsonl. Ahora puedes avanzar a la fase de planificación.");
-  info("   Siguiente paso: /sdd.planificar en Claude Code");
+  info(`   Siguiente paso: ${orden("sdd.planificar")} en ${nombresDe(perfilesDelProyecto())}`);
 }
 
 /**
- * forge aprobar modo <riesgo> --motivo "..." — bajada de modo de riesgo (spec 2026-11-27-modos-de-riesgo-y-persona, HU-005).
+ * fragua aprobar modo <riesgo> --motivo "..." — bajada de modo de riesgo (spec 2026-11-27-modos-de-riesgo-y-persona, HU-005).
  * Mismo mecanismo que `aprobar spec`: terminal real y código tecleado; sin TTY o sin motivo no registra nada.
  * @param {string[]} args
  */
@@ -101,8 +108,8 @@ async function aprobarModo(args) {
   const { aprobarBajadaDeModo } = await import("../../core/modos/aprobacion.js");
   const nuevo = args.find((a, i) => !a.startsWith("-") && args[i - 1] !== "--motivo");
   const desconocida = args.find((a) => a.startsWith("-") && a !== "--motivo" && !a.startsWith("--motivo="));
-  if (desconocida) error(`Opción desconocida: ${desconocida}. «forge aprobar modo» solo admite --motivo.`);
-  if (!nuevo) error("Uso: forge aprobar modo <prototipo|personal|mvp|producto|plataforma> --motivo \"<por qué>\"");
+  if (desconocida) error(`Opción desconocida: ${desconocida}. «fragua aprobar modo» solo admite --motivo.`);
+  if (!nuevo) error("Uso: fragua aprobar modo <prototipo|personal|mvp|producto|plataforma> --motivo \"<por qué>\"");
   try {
     const r = await aprobarBajadaDeModo({
       cwd: process.cwd(), nuevo, motivo: idm.motivoDeArgs(args),

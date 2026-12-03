@@ -61,7 +61,10 @@ describe('AnthropicProvider.complete sin clave (CA-001-02)', () => {
 });
 
 describe('exigirProveedorUsable (CA-001-01, CA-001-03, CA-002-03)', () => {
-  test('anthropic por defecto, sin clave: ErrorClaveAusente con la variable', () => {
+  // Enmienda del 2026-12-02 (spec independencia-del-anfitrion, D4): sin proveedor configurado el motor ya no cae en Anthropic
+  // (tests/proveedor-no-configurado.test.js). Con Anthropic elegido y sin clave, el error sigue siendo ErrorClaveAusente.
+  test('anthropic elegido, sin clave: ErrorClaveAusente con la variable', () => {
+    process.env.FORGE_LLM_PROVIDER = 'anthropic';
     assert.throws(() => exigirProveedorUsable(cwd), (e) => e instanceof ErrorClaveAusente && e.variable === 'ANTHROPIC_API_KEY');
   });
   for (const [prov, variable] of [['anthropic', 'ANTHROPIC_API_KEY'], ['openai', 'OPENAI_API_KEY'], ['gemini', 'GEMINI_API_KEY']]) {
@@ -102,10 +105,10 @@ describe('exigirProveedorUsable (CA-001-01, CA-001-03, CA-002-03)', () => {
 
 describe('run y resume por la línea de órdenes', () => {
   for (const orden of ['run', 'resume']) {
-    test(`${orden} sin clave sale con 6, antes de Docker y sin tocar el estado (CA-001-01)`, () => {
+    test(`${orden} con Anthropic elegido y sin clave sale con 6, antes de Docker y sin tocar el estado (CA-001-01)`, () => {
       const { dir, tareas } = proyecto();
       const antes = readdirSync(join(dir, '.sdd')).sort();
-      const r = correr([orden, '--tasks', tareas], dir);
+      const r = correr([orden, '--tasks', tareas], dir, { FORGE_LLM_PROVIDER: 'anthropic' });
       assert.equal(r.status, SALIDA.CLAVE_AUSENTE, r.stdout + r.stderr);
       assert.match(r.stderr, /falta la clave/i);
       assert.match(r.stderr, /ANTHROPIC_API_KEY/);

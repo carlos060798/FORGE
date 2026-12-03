@@ -27,7 +27,7 @@ import { homedir } from 'node:os';
 import { leerVariable } from './entorno.js';
 import { isAbsolute, join, resolve, sep } from 'node:path';
 
-export const VARIABLE_HOME = 'FORGE_HOME';
+export const VARIABLE_HOME = 'FRAGUA_HOME';
 
 /** JSON con las claves ordenadas: la misma cadena para el mismo valor. @param {unknown} v @returns {string} */
 export function canonico(v, prof = 0) {
@@ -107,7 +107,7 @@ export function rutaDeEstado(cwd, env = process.env) {
   const norm = (/** @type {string} */ p) => (process.platform === 'win32' ? p.toLowerCase() : p);
   const base = norm(proyecto) + sep;
   if (norm(resolve(raiz)) + sep === base || (norm(resolve(raiz)) + sep).startsWith(base) || (norm(raizReal) + sep).startsWith(base)) {
-    throw new Error('El estado de las integraciones (FORGE_HOME o la carpeta de datos de tu usuario) apunta DENTRO del proyecto: un proyecto no puede guardar sus propias aprobaciones. Cámbialo a una carpeta fuera del proyecto.');
+    throw new Error('El estado de las integraciones (FRAGUA_HOME o la carpeta de datos de tu usuario) apunta DENTRO del proyecto: un proyecto no puede guardar sus propias aprobaciones. Cámbialo a una carpeta fuera del proyecto.');
   }
   return join(raiz, hash);
 }
@@ -167,7 +167,7 @@ export function claveLocal(dir) {
     if (st.isSymbolicLink() || !st.isFile()) throw new Error('La clave local de las integraciones no es un archivo normal.');
     const k = leer(readFileSync(ruta, 'utf8'));
     if (k) return k;
-    throw new Error('La clave local de las integraciones está dañada: bórrala (se pierden las aprobaciones pendientes) y vuelve a preparar con «forge integraciones publicar».');
+    throw new Error('La clave local de las integraciones está dañada: bórrala (se pierden las aprobaciones pendientes) y vuelve a preparar con «fragua integraciones publicar».');
   } catch (e) {
     if (/** @type {any} */ (e)?.code !== 'ENOENT') throw e;
   }
@@ -182,7 +182,7 @@ export function claveLocal(dir) {
   } catch (e) {
     if (/** @type {any} */ (e)?.code !== 'EEXIST') throw e;
     const k = leer(readFileSync(ruta, 'utf8'));
-    if (!k) throw new Error('La clave local de las integraciones está dañada: bórrala (se pierden las aprobaciones pendientes) y vuelve a preparar con «forge integraciones publicar».');
+    if (!k) throw new Error('La clave local de las integraciones está dañada: bórrala (se pierden las aprobaciones pendientes) y vuelve a preparar con «fragua integraciones publicar».');
     return k;
   } finally {
     try { unlinkSync(temporal); } catch { /* ya no está */ }

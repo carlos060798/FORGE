@@ -7,7 +7,7 @@ import { mkdtempSync, existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { CLI } from "./instalacion-ayudas.js";
-import { agenteActivo } from "../claude-hooks/shared/entorno.js";
+import { agenteActivo } from "../guardian/shared/entorno.js";
 
 const cwd = realpathSync(mkdtempSync(join(tmpdir(), "forge-grd-")));
 const limpio = { ...process.env };

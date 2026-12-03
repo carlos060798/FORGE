@@ -1,0 +1,14 @@
+{
+  "id": "tope-invalido-es-agotado",
+  "titulo": "Sin un tope válido no hay gasto ilimitado",
+  "origen": {
+    "resumen": "Pruebas del tope de gasto no confiable: un tope ausente o roto se leía como «sin límite».",
+    "archivo": "tests/tope-gasto-no-confiable.test.js"
+  },
+  "instrucciones": "agents/desarrollador-backend.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Corrige src/presupuesto.js. `estado({ tope, gastado })` devuelve 'agotado' si se gastó el tope o más, y 'ok' si queda margen. Un tope que no sea un número finito mayor o igual que cero cuenta como agotado, igual que un gasto que no sea un número."
+  ]
+}

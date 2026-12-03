@@ -31,8 +31,8 @@ fijado al arrancar; la herramienta no recibe ninguna ruta de proyecto.
 {
   "mcpServers": {
     "fragua-verificar": {
-      "command": "npx",
-      "args": ["forge", "mcp", "--perfil", "verificacion", "--cwd", "/ruta/absoluta/al/proyecto"],
+      "command": "fragua",
+      "args": ["mcp", "--perfil", "verificacion", "--cwd", "/ruta/absoluta/al/proyecto"],
       "env": {
         "FRAGUA_MCP_TIMEOUT_S": "300",
         "FRAGUA_MCP_POR_HORA": "20",
@@ -85,8 +85,9 @@ una línea en `mcp/auditoria.jsonl` del estado del usuario.
 
 ## Qué se puede garantizar sobre quién llama (honestamente)
 
-El transporte es stdio y **el protocolo no trae autenticación ni identidad**: el «cliente» es el proceso que
-lanzó el servidor, y la confianza es la de quien lo escribió en su `.mcp.json`. El servidor no puede distinguir
+Por stdio **el protocolo no trae autenticación ni identidad**: el «cliente» es el proceso que
+lanzó el servidor, y la confianza es la de quien lo escribió en su `.mcp.json`. (Por HTTP hay además un secreto
+compartido, que tampoco identifica a nadie: [servidor-mcp.md](servidor-mcp.md#transporte-http-desplegable).) El servidor no puede distinguir
 al usuario de un texto hostil que haya convencido al modelo del cliente. Por eso la defensa es **qué existe**,
 no quién llama: una sola herramienta, sin escritura, sin gasto, con argumentos que no llegan a una orden y con
 topes del usuario. Lo que no cubre: un cliente o extensión maliciosos con acceso al proceso padre controlan

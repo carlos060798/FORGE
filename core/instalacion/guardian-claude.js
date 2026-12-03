@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /** Rutas del guardián, relativas al proyecto: en este repositorio y en un proyecto instalado con `fragua init`. */
-export const RUTAS_GUARDIAN = Object.freeze(['claude-hooks/pre-tool-guard.js', '.claude/hooks/pre-tool-guard.js']);
+export const RUTAS_GUARDIAN = Object.freeze(['guardian/pre-tool-guard.js', 'claude-hooks/pre-tool-guard.js', '.claude/hooks/pre-tool-guard.js']);
 
 /**
  * El comando que se registra en PreToolUse para el guardián.
@@ -24,6 +24,47 @@ export const RUTAS_GUARDIAN = Object.freeze(['claude-hooks/pre-tool-guard.js', '
  */
 export function comandoDelGuardian(rutaRelativa) {
   return `node "$CLAUDE_PROJECT_DIR/${rutaRelativa}" || { [ $? -eq 2 ] || echo "FORGE bloqueó la acción: el guardián no se pudo ejecutar (¿falta ${rutaRelativa} o node?). Ejecuta: fragua doctor" >&2; exit 2; }`;
+}
+
+/** Ruta, en la carpeta personal, del guardián de una instalación global. */
+export const RUTA_GUARDIAN_GLOBAL = '.claude/hooks/pre-tool-guard.js';
+
+/**
+ * El comando del guardián de una instalación global: anclado en la carpeta personal, porque en un proyecto sin instalación
+ * local no existe `$CLAUDE_PROJECT_DIR/.claude/hooks/` y la orden del proyecto lo bloquearía todo.
+ * @returns {string}
+ */
+export function comandoDelGuardianGlobal() {
+  return `node "$HOME/${RUTA_GUARDIAN_GLOBAL}" || { [ $? -eq 2 ] || echo "Fragua bloqueó la acción: el guardián global no se pudo ejecutar (¿falta ~/${RUTA_GUARDIAN_GLOBAL} o node?). Ejecuta: fragua init --global" >&2; exit 2; }`;
+}
+
+/**
+ * La plantilla de ganchos de una instalación global y la corrección de las órdenes del proyecto que dejó una anterior.
+ * @param {any} plantilla  la plantilla ya apuntando a `.claude/hooks/` del proyecto
+ * @returns {{ plantilla: any, corregir: (settings: any) => boolean }}  `corregir` modifica el objeto y dice si cambió algo
+ */
+export function ganchosGlobales(plantilla) {
+  const aGlobal = (/** @type {string} */ orden) => {
+    if (orden === comandoDelGuardian(RUTA_GUARDIAN_GLOBAL)) return comandoDelGuardianGlobal();
+    const m = /^node \.claude\/hooks\/([\w.-]+\.js)$/.exec(orden);
+    return m ? `node "$HOME/.claude/hooks/${m[1]}"` : orden;
+  };
+  const corregir = (/** @type {any} */ settings) => {
+    let cambiado = false;
+    for (const grupos of Object.values(settings?.hooks ?? {})) {
+      for (const g of Array.isArray(grupos) ? grupos : []) {
+        for (const h of Array.isArray(g?.hooks) ? g.hooks : []) {
+          if (typeof h?.command !== 'string') continue;
+          const nueva = aGlobal(h.command);
+          if (nueva !== h.command) { h.command = nueva; cambiado = true; }
+        }
+      }
+    }
+    return cambiado;
+  };
+  const copia = structuredClone(plantilla);
+  corregir(copia);
+  return { plantilla: copia, corregir };
 }
 
 /**
@@ -49,6 +90,7 @@ export function comandosDeGuardian(settings) {
 export function clasificarComando(comando) {
   const c = String(comando).trim();
   for (const r of RUTAS_GUARDIAN) if (c === comandoDelGuardian(r)) return { tipo: 'anclado', ruta: r };
+  if (c === comandoDelGuardianGlobal()) return { tipo: 'anclado', ruta: `~/${RUTA_GUARDIAN_GLOBAL}` };
   const rel = /^node\s+"?([^"\s|&;$]*pre-tool-guard\.js)"?$/.exec(c);
   if (rel) return { tipo: 'relativo', ruta: rel[1] };
   return { tipo: 'otro', ruta: null };

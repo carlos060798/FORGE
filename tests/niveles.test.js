@@ -146,3 +146,41 @@ describe('CA-005-01 y CA-005-02: dónde se aceptan', () => {
 });
 
 void aNeutral;
+
+describe('limitarNivel: motor.nivel_maximo es un control de gasto (spec 2026-11-29-pruebas-que-detectan, CA-P)', () => {
+  const todos = [...NEUTRAL, ...HEREDADO];
+  const rangoDe = (/** @type {string} */ n) => NEUTRAL.indexOf(/** @type {string} */ (nivelDe(n)));
+
+  test('nunca supera el máximo, con los dos juegos de nombres y mezclados', () => {
+    for (const agente of todos) {
+      for (const maximo of todos) {
+        const r = limitarNivel(agente, maximo);
+        assert.ok(rangoDe(r) <= rangoDe(maximo), `${agente}/${maximo} -> ${r} supera el máximo`);
+      }
+    }
+  });
+
+  test('nunca sube un nivel que ya estaba por debajo (ni lo cambia)', () => {
+    for (const agente of todos) {
+      for (const maximo of todos) {
+        if (rangoDe(agente) <= rangoDe(maximo)) assert.equal(limitarNivel(agente, maximo), agente, `${agente}/${maximo}`);
+      }
+    }
+  });
+
+  test('casos concretos: alto con máximo económico baja; económico con máximo alto se queda', () => {
+    assert.equal(limitarNivel('alto', 'economico'), 'economico');
+    assert.equal(limitarNivel('opus', 'economico'), 'haiku');
+    assert.equal(limitarNivel('alto', 'medio'), 'medio');
+    assert.equal(limitarNivel('economico', 'alto'), 'economico');
+    assert.equal(limitarNivel('haiku', 'opus'), 'haiku');
+  });
+
+  test('el control de gasto del ciclo (presupuesto.limitarNivel) cumple lo mismo', () => {
+    for (const agente of todos) {
+      for (const maximo of todos) {
+        assert.ok(rangoDe(limitarDePresupuesto(agente, maximo)) <= rangoDe(maximo), `${agente}/${maximo}`);
+      }
+    }
+  });
+});

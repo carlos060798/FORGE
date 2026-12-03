@@ -3,6 +3,7 @@
  * Plan docs/PLAN-AGNOSTICO.md, F3: el guardián de Fragua registrado en los hooks de Cursor, Copilot, Gemini y Codex.
  * Los eventos de prueba siguen los campos documentados (spike S0.2, 2026-11-10); no son capturas de una herramienta real.
  */
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -71,8 +72,9 @@ describe("plantillas", () => {
     assert.match(PLANTILLAS_HOOKS.gemini.nota, /ABIERTO/);
     assert.match(PLANTILLAS_HOOKS.codex.nota, /ABIERTO/);
   });
-  test("cada anfitrión con hook es una integración del instalador", () => {
-    for (const a of ANFITRIONES_CON_HOOK) assert.ok(Object.hasOwn(INTEGRACIONES, a), a);
+  test("cada anfitrión con hook es una integración del instalador (salvo Antigravity, cuya integración llega con la reescritura de instalar.js)", () => {
+    const sinIntegracion = ANFITRIONES_CON_HOOK.filter((a) => !Object.hasOwn(INTEGRACIONES, a));
+    assert.deepEqual(sinIntegracion.filter((a) => a !== "antigravity"), [], "solo Antigravity puede faltar en el catálogo heredado del instalador");
   });
 });
 
@@ -118,7 +120,8 @@ describe("el guardián protege el archivo de hooks de cada herramienta (CA-003-0
     opencode: (ruta) => ({ tool_name: "write", tool_input: { path: ruta, content: "x" } }),
   };
   /** Otro archivo de la misma herramienta, que el agente sí puede tocar. */
-  const OTRO = { codex: ".codex/agents/revisor.toml", cursor: ".cursor/skills/x/SKILL.md", copilot: ".github/agents/x.agent.md", gemini: ".gemini/agents/x.md", windsurf: ".devin/skills/x/SKILL.md", opencode: ".opencode/skills/x/SKILL.md" };
+  // Cambiado a propósito por la spec 2026-12-02-guardian-correcciones-de-auditoria (H02): agentes y skills ya están protegidos; «otro archivo» es uno de notas
+  const OTRO = { codex: ".codex/notas.md", cursor: ".cursor/rules/x.mdc", copilot: ".github/copilot-instructions.md", gemini: ".gemini/notas.md", windsurf: ".devin/notas.md", opencode: ".opencode/notas.md" };
 
   for (const clave of Object.keys(ESCRITURAS)) {
     test(`${clave}: escribir ${PLANTILLAS_HOOKS[clave].ruta} se bloquea y otro archivo de la herramienta pasa`, () => {
@@ -137,7 +140,7 @@ describe("el guardián protege el archivo de hooks de cada herramienta (CA-003-0
     assert.equal(evaluar("codex", { tool_name: "Bash", tool_input: { command: "echo {} > .codex/hooks.json" } }).codigo, 2);
     assert.equal(evaluar("cursor", { hook_event_name: "beforeShellExecution", command: "cp /tmp/x .cursor/hooks.json", cwd: "." }).codigo, 2);
     assert.equal(evaluar("gemini", { tool_name: "run_shell_command", tool_input: { command: "mv /tmp/x .gemini/settings.json" } }).codigo, 2);
-    assert.equal(evaluar("codex", { tool_name: "Bash", tool_input: { command: "echo {} > .codex/agents/x.toml" } }).codigo, 0, "otro archivo de la carpeta pasa");
+    assert.equal(evaluar("codex", { tool_name: "Bash", tool_input: { command: "echo {} > .codex/notas.md" } }).codigo, 0, "otro archivo de la carpeta pasa");
   });
   test("el dueño puede editarlo: FORGE_EDITAR_GUARDIAN=1 lo permite, como ya hace con .claude/settings.json", () => {
     const ev = ESCRITURAS.codex(PLANTILLAS_HOOKS.codex.ruta);
@@ -227,19 +230,23 @@ describe("forge init --con-hooks", () => {
     assert.equal(forge(cwd, home, "init", "--integracion", "cursor").status, 0);
     assert.ok(!existsSync(join(cwd, ".cursor", "hooks.json")));
   });
-  test("con la opción se crea el archivo de cada herramienta, y no se pisa uno existente", () => {
-    for (const a of ANFITRIONES_CON_HOOK) {
+  test("con la opción se crea el archivo de cada herramienta, y no se pisa uno que no se puede interpretar", () => {
+    // La fusión no destructiva de un archivo legible se prueba en tests/fusionar-hooks.test.js y tests/instalador-invertido.test.js
+    for (const a of ANFITRIONES_CON_HOOK.filter((x) => Object.hasOwn(INTEGRACIONES, x))) {
       const cwd = temporal("forge-hk-"), home = temporal("forge-hk-h-");
       const r = forge(cwd, home, "init", "--integracion", a, "--con-hooks");
       assert.equal(r.status, 0, r.salida);
       const ruta = join(cwd, ...PLANTILLAS_HOOKS[a].ruta.split("/"));
       assert.ok(existsSync(ruta), `${a}: ${PLANTILLAS_HOOKS[a].ruta}`);
-      assert.match(readFileSync(ruta, "utf8"), new RegExp(`--anfitrion ${a}`));
-      // Un archivo propio del usuario no se toca
-      writeFileSync(ruta, '{"mio":true}\n');
+      // T7: la orden registrada es la autónoma (`node ".fragua/guardian/entrada.js" --anfitrion <x>`); el plugin de opencode la lleva en una lista
+      const texto = readFileSync(ruta, "utf8");
+      assert.ok(texto.includes(".fragua/guardian/entrada.js"), `${a}: no apunta a la copia del proyecto`);
+      assert.match(texto, new RegExp(`--anfitrion ${a}|"--anfitrion", "${a}"`), `${a}: no nombra a su herramienta`);
+      // Un archivo que no se entiende (o un plugin ajeno) no se toca
+      writeFileSync(ruta, 'mio {\n');
       const r2 = forge(cwd, home, "init", "--integracion", a, "--con-hooks");
       assert.equal(r2.status, 0, r2.salida);
-      assert.equal(readFileSync(ruta, "utf8"), '{"mio":true}\n', `${a}: no se pisa`);
+      assert.equal(readFileSync(ruta, "utf8"), 'mio {\n', `${a}: no se pisa`);
       assert.match(r2.salida, /no se modifica/);
     }
   });
