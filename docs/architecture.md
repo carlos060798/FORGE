@@ -14,9 +14,9 @@ FORGE tiene dos superficies que comparten los artefactos de `.sdd/` pero no el m
 | Superficie | Qué la ejecuta | Qué aporta | Qué la protege |
 |---|---|---|---|
 | **Dentro de Claude Code** | El propio Claude Code lee los comandos de `commands/*.md`, los agentes de `agents/*.md` y las skills de `skills/` | La metodología guiada: descubrir, interpretar, especificar, planificar, implementar | Los hooks de `guardian/` (guardián, memoria, convenciones) |
-| **Motor propio (`forge run` / `forge resume`)** | Código de `core/` con un proveedor de modelos configurado (Anthropic, OpenAI u Ollama) | El **ciclo verificado**: implementar hasta que las pruebas pasen, en un contenedor aislado, con tope de gasto | El aislamiento con Docker, el estado sellado, los perfiles de agente |
+| **Motor propio (`fragua run` / `fragua resume`)** | Código de `core/` con un proveedor de modelos configurado (Anthropic, OpenAI u Ollama) | El **ciclo verificado**: implementar hasta que las pruebas pasen, en un contenedor aislado, con tope de gasto | El aislamiento con Docker, el estado sellado, los perfiles de agente |
 
-Los comandos son texto para el modelo; no son código ejecutable. Lo que sí es código, y se prueba como tal, es `core/` y `cli/`. Las restricciones que valen para ambos (por ejemplo, «el código generado por un modelo no se ejecuta en el equipo anfitrión con el ciclo verificado activo») están en [AGENTS.md](../AGENTS.md) y, como fuente, en [.sdd/memoria/constitucion.md](../.sdd/memoria/constitucion.md).
+Los comandos son texto para el modelo; no son código ejecutable. Lo que sí es código, y se prueba como tal, es `core/` y `cli/`. Las restricciones que valen para ambos (por ejemplo, «el código generado por un modelo no se ejecuta en el equipo anfitrión con el ciclo verificado activo») están en [AGENTS.md](https://github.com/carlos060798/FORGE/blob/main/AGENTS.md) y, como fuente, en [.sdd/memoria/constitucion.md](https://github.com/carlos060798/FORGE/blob/main/.sdd/memoria/constitucion.md).
 
 ---
 
@@ -109,7 +109,7 @@ Cuatro tipos de estado, con dueños distintos:
 | Estado | Dónde | Quién lo escribe |
 |---|---|---|
 | Etapa del pipeline | `.sdd/estado.json` | `core/state-store.js` y `core/state-machine.js` (9 estados, 8 transiciones con guardas); véase [core-concepts.md](core-concepts.md#etapas-comandos-y-estados) |
-| Eventos | `.sdd/events.jsonl` | `core/event-log.js`, de solo adición. Lo leen el panel y `forge mantenimiento` |
+| Eventos | `.sdd/events.jsonl` | `core/event-log.js`, de solo adición. Lo leen el panel y `fragua mantenimiento` |
 | Estado del ciclo | `.sdd/motor/sesion.json` y, por sesión, `.sdd/motor/<sesión>/` (`checkpoints/<hilo>/NNNNNN.json`, `diario/`, `gasto.jsonl`, `tope.json`, `respaldo/`, `mutacion/`) | `core/ciclo/`. Cada punto de guardado se escribe de forma atómica y lleva su huella; la sesión y los puntos llevan además un sello HMAC con una clave que vive **fuera del proyecto** ([sello.js](../core/ciclo/sello.js)) |
 | Memoria de agentes y observabilidad | `.sdd/memoria/`, `.sdd/observabilidad/` | Los hooks de Claude Code; véase [runtime.md](runtime.md) |
 
@@ -170,7 +170,7 @@ El servidor MCP **no** es una capa interna del ciclo: los nodos llaman directame
 
 ---
 
-## Flujo de datos de `forge run`
+## Flujo de datos de `fragua run`
 
 ```mermaid
 sequenceDiagram
@@ -183,7 +183,7 @@ sequenceDiagram
     participant S as SandboxRunner (Docker)
     participant M as Proveedor de modelo
 
-    U->>C: forge run --tasks tareas.json
+    U->>C: fragua run --tasks tareas.json
     C->>E: run
     E->>E: comprueba Docker e imagen (si falla: salida 4)
     E->>O: tareas + ciclo
@@ -200,7 +200,7 @@ sequenceDiagram
     E-->>U: código de salida 0, 1, 3 o 4
 ```
 
-Códigos de salida de `forge run` y `forge resume` ([core/engine-cli.js:41](../core/engine-cli.js)): `0` completado, `1` fallo, `3` revisión humana pendiente, `4` aislamiento no disponible, `5` sin runner para el lenguaje (modo clásico), `6` falta la clave del proveedor de modelos. Con el código `3`, `forge resume --decision continuar|aceptar|abortar` aplica la decisión; sin decisión, no se gasta nada.
+Códigos de salida de `fragua run` y `fragua resume` ([core/engine-cli.js:41](../core/engine-cli.js)): `0` completado, `1` fallo, `3` revisión humana pendiente, `4` aislamiento no disponible, `5` sin runner para el lenguaje (modo clásico), `6` falta la clave del proveedor de modelos. Con el código `3`, `fragua resume --decision continuar|aceptar|abortar` aplica la decisión; sin decisión, no se gasta nada.
 
 ---
 

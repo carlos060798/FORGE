@@ -7,7 +7,7 @@ Inventario de los archivos de [guardian/](../guardian/), qué evento dispara cad
 
 Dos aclaraciones previas:
 
-- Los hooks conectan Fragua con la herramienta de código: Claude Code (se registran solos) y, con `--con-hooks`, Codex CLI, Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf y opencode. Los nombres de evento de las tablas de abajo son los de Claude Code. El motor (`forge run`, `forge resume`, `forge verificar`) no depende de ellos: sus controles viven en `core/` (aislamiento, perfiles, estado sellado).
+- Los hooks conectan Fragua con la herramienta de código: Claude Code (se registran solos) y, con `--con-hooks`, Codex CLI, Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf y opencode. Los nombres de evento de las tablas de abajo son los de Claude Code. El motor (`fragua run`, `fragua resume`, `fragua verificar`) no depende de ellos: sus controles viven en `core/` (aislamiento, perfiles, estado sellado).
 - El guardián se describe a sí mismo en su cabecera como «una RED DE SEGURIDAD, no un límite»; la defensa principal es `permissions.deny` gestionado y el aislamiento ([SECURITY.md](../SECURITY.md)).
 
 ## Inventario
@@ -20,7 +20,7 @@ Hay 11 archivos `.js` directamente en `guardian/` (contados el 2026-12-02), más
 | `agent-memory.js` | Hook `PostToolUse` (`Write\|Edit`) | Memoria de agentes, ledger de consumo, registro de mutaciones, extracción de ADR | Sí, delega en Node |
 | `post-write-conventions.js` | Hook `PostToolUse` (`Write\|Edit`) | Valida el archivo escrito contra la constitución, la configuración y las convenciones detectadas | Sí, delega en Node |
 | `ast-indexer.js` | Hook `PostToolUse` (`Write\|Edit`), solo en el `settings.json` de este repositorio | Índice de símbolos JS/TS en `.sdd/arquitectura/ast-index.jsonl` | No |
-| `context-manager.js` | Hook `PostToolUse` (sin filtro), en la plantilla que registra `forge init` y en el plugin (`hooks/hooks.json`) | Presupuesto y contexto: umbrales de gasto, avisos de resultados voluminosos, rotación del ledger. Solo registra y evalúa gasto si el evento trae recuentos de tokens; que Claude Code los incluya en el evento de `PostToolUse`: no verificado | No |
+| `context-manager.js` | Hook `PostToolUse` (sin filtro), en la plantilla que registra `fragua init` y en el plugin (`hooks/hooks.json`) | Presupuesto y contexto: umbrales de gasto, avisos de resultados voluminosos, rotación del ledger. Solo registra y evalúa gasto si el evento trae recuentos de tokens; que Claude Code los incluya en el evento de `PostToolUse`: no verificado | No |
 | `ast-query.js` | Herramienta de línea de comandos | Consulta el índice AST (`--archivo`, `--tipo`, `--buscar`, `--stats`) | No |
 | `query-memory.js` | Herramienta de línea de comandos | Consulta el índice de memoria (`--agente`, `--ultimas`, `--buscar`, `--archivo`, `--stats`) | No |
 | `model-registry.js` | Módulo | Da a un agente un nivel neutral (`alto`, `medio`, `economico`) para etiquetar el consumo en el ledger; no nombra proveedores ni elige el modelo del motor | No |
@@ -28,7 +28,7 @@ Hay 11 archivos `.js` directamente en `guardian/` (contados el 2026-12-02), más
 | `guardian-anfitrion.js` | Módulo | Lógica común para evaluar el evento de otra herramienta (Cursor, GitHub Copilot, Gemini CLI, Codex, Antigravity, Windsurf, opencode) con las mismas reglas del guardián; la usan `fragua guardian evaluar` y la copia autónoma | No |
 | `guardian-entrada.js` | Punto de entrada de la copia autónoma (`.fragua/guardian/entrada.js`) | Comprueba el sello de la copia, resuelve la raíz del proyecto y aplica el guardián con `--anfitrion <x>` y `--agente <nombre>`; sin `fragua` en el `PATH` | No |
 
-`shared/` contiene `config.js` (lectura de `forge.config.json` y `sdd.config.yaml`, nivel de ejecución, cola de fallos), `entorno.js` (lectura de variables `FRAGUA_*` / `FORGE_*`) y copias de las reglas del guardián (`guardian-reglas.js`, `protegidos.js`), además de `hooks-anfitrion.js` (traducción de los eventos de otras herramientas) y `sello-guardian.js` (sello de la copia autónoma). En el repositorio estos archivos reexportan la fuente única de `core/` (`core/evidencia/` y `core/instalacion/`); al instalar en un proyecto, `forge init` sustituye por copias autónomas `guardian-reglas.js` y `protegidos.js` en `.claude/hooks/shared/` (comprobado el 2026-12-01 con un `init` real: ahí quedan `config.js`, `entorno.js`, `guardian-reglas.js` y `protegidos.js`), y `hooks-anfitrion.js` y `sello-guardian.js` solo existen en `.fragua/guardian/shared/`, la copia del guardián autónomo, porque el proyecto no tiene `core/` (prueba: `tests/hook-instalado.test.js`).
+`shared/` contiene `config.js` (lectura de `forge.config.json` y `sdd.config.yaml`, nivel de ejecución, cola de fallos), `entorno.js` (lectura de variables `FRAGUA_*` / `FORGE_*`) y copias de las reglas del guardián (`guardian-reglas.js`, `protegidos.js`), además de `hooks-anfitrion.js` (traducción de los eventos de otras herramientas) y `sello-guardian.js` (sello de la copia autónoma). En el repositorio estos archivos reexportan la fuente única de `core/` (`core/evidencia/` y `core/instalacion/`); al instalar en un proyecto, `fragua init` sustituye por copias autónomas `guardian-reglas.js` y `protegidos.js` en `.claude/hooks/shared/` (comprobado el 2026-12-01 con un `init` real: ahí quedan `config.js`, `entorno.js`, `guardian-reglas.js` y `protegidos.js`), y `hooks-anfitrion.js` y `sello-guardian.js` solo existen en `.fragua/guardian/shared/`, la copia del guardián autónomo, porque el proyecto no tiene `core/` (prueba: `tests/hook-instalado.test.js`).
 
 ## Requisito: Node 20 o superior
 
@@ -112,16 +112,16 @@ Advertencias de alcance:
 
 **Fuera de Claude Code la fuerza del guardián depende de la herramienta.** En Codex, Gemini CLI, Antigravity y Windsurf falla abierto ante un error del hook (comportamiento de la herramienta, no verificado dentro de una sesión): ahí es consultivo. Cursor declara fallar cerrado, GitHub Copilot deniega ante un error y el plugin de opencode lanza; **Kiro, Zed y Goose no tienen guardián**. Ver [ANFITRIONES.md](ANFITRIONES.md) y [limitations.md](limitations.md).
 
-**El plugin de Claude Code** registra sus hooks en `hooks/hooks.json` (guardián antes de cada herramienta, con `onFailure: "block"`; contexto tras cualquiera; memoria y convenciones tras `Write|Edit`). Convive con el registro de `forge init`: el guardián del plugin no se calla; los posteriores sí, para no contar dos veces. Actúa en todos los proyectos donde el plugin esté activo. Validado con `claude plugin validate`; **sin probar en una sesión**. `onFailure` exige Claude Code 2.1.295.
+**El plugin de Claude Code** registra sus hooks en `hooks/hooks.json` (guardián antes de cada herramienta, con `onFailure: "block"`; contexto tras cualquiera; memoria y convenciones tras `Write|Edit`). Convive con el registro de `fragua init`: el guardián del plugin no se calla; los posteriores sí, para no contar dos veces. Actúa en todos los proyectos donde el plugin esté activo. Validado con `claude plugin validate`; **sin probar en una sesión**. `onFailure` exige Claude Code 2.1.295.
 
 Hay además dos `settings.json` y **no registran lo mismo**:
 
 | Archivo | Hooks registrados |
 |---|---|
 | `.claude/settings.json` (este repositorio) | `pre-tool-guard`, `agent-memory`, `post-write-conventions`, `ast-indexer` (rutas `guardian/…`) |
-| `.claude-plugin/.claude/settings.json` (plantilla que copia `forge init`; el sistema de plugins no la carga) | `pre-tool-guard`, `context-manager`, `agent-memory`, `post-write-conventions` (rutas `.claude/hooks/…`) |
+| `.claude-plugin/.claude/settings.json` (plantilla que copia `fragua init`; el sistema de plugins no la carga) | `pre-tool-guard`, `context-manager`, `agent-memory`, `post-write-conventions` (rutas `.claude/hooks/…`) |
 
-`forge init` copia `guardian/` a `.claude/hooks/` y la plantilla a `.claude/settings.json`; si ya existe uno, añade solo los hooks que faltan y conserva `permissions` y lo del usuario (`fusionarSettings`; un JSON ilegible no se toca) ([cli/comandos/instalar.js](../cli/comandos/instalar.js)). `forge doctor` comprueba que existan en `.claude/hooks/` y tengan sintaxis válida exactamente estos cuatro: `pre-tool-guard.js`, `agent-memory.js`, `post-write-conventions.js` y `context-manager.js` ([cli/comandos/doctor.js:356](../cli/comandos/doctor.js)). Por eso, ejecutado en este repositorio —cuyo `settings.json` no registra `context-manager`— el diagnóstico no es equivalente al de un proyecto instalado. Unificar ambos `settings.json` sigue pendiente de decidir.
+`fragua init` copia `guardian/` a `.claude/hooks/` y la plantilla a `.claude/settings.json`; si ya existe uno, añade solo los hooks que faltan y conserva `permissions` y lo del usuario (`fusionarSettings`; un JSON ilegible no se toca) ([cli/comandos/instalar.js](../cli/comandos/instalar.js)). `fragua doctor` comprueba que existan en `.claude/hooks/` y tengan sintaxis válida exactamente estos cuatro: `pre-tool-guard.js`, `agent-memory.js`, `post-write-conventions.js` y `context-manager.js` ([cli/comandos/doctor.js:356](../cli/comandos/doctor.js)). Por eso, ejecutado en este repositorio —cuyo `settings.json` no registra `context-manager`— el diagnóstico no es equivalente al de un proyecto instalado. Unificar ambos `settings.json` sigue pendiente de decidir.
 
 ## Los hooks en otras herramientas
 
@@ -158,6 +158,6 @@ Si las dos formas de una variable existen con valores distintos, ninguna se elig
 
 ## Hooks de fase del usuario (`.sdd/hooks/`)
 
-No son hooks de Claude Code. `forge init` crea `.sdd/hooks/README.md`, que lista nombres como `antes_implementar.sh` o `despues_cada_tarea.sh`. Los ejecutan los **comandos Markdown**, no el motor ni los hooks de Claude Code: por ejemplo [commands/sdd.implementar.md](../commands/sdd.implementar.md) contiene líneas del tipo `[ -f ".sdd/hooks/antes_implementar.sh" ] && bash .sdd/hooks/antes_implementar.sh`. Es decir, el script lo lanza el modelo siguiendo las instrucciones del comando; `forge run` no los invoca.
+No son hooks de Claude Code. `fragua init` crea `.sdd/hooks/README.md`, que lista nombres como `antes_implementar.sh` o `despues_cada_tarea.sh`. Los ejecutan los **comandos Markdown**, no el motor ni los hooks de Claude Code: por ejemplo [commands/sdd.implementar.md](../commands/sdd.implementar.md) contiene líneas del tipo `[ -f ".sdd/hooks/antes_implementar.sh" ] && bash .sdd/hooks/antes_implementar.sh`. Es decir, el script lo lanza el modelo siguiendo las instrucciones del comando; `fragua run` no los invoca.
 
 Esa línea no detiene el comando si el script falla, y el código no define variables como `SDD_SPEC_ACTIVA` o `SDD_PIPELINE_STEP`: una versión anterior de [extending-forge.md](extending-forge.md) las documentaba y no existen. Si cancelar el flujo ante un fallo está garantizado en todos los comandos: no verificado.

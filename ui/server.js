@@ -66,7 +66,7 @@ function iniciarWatchers() {
 function resetIdle(server) {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-    process.stderr.write("[forge ui] Sin actividad por 30 min — cerrando servidor.\n");
+    process.stderr.write("[fragua ui] Sin actividad por 30 min — cerrando servidor.\n");
     server.close(() => process.exit(0));
   }, IDLE_TIMEOUT_MS);
 }
@@ -309,17 +309,17 @@ export function startServer(port = 3001) {
     const addr = server.address();
     const p = typeof addr === "object" ? addr?.port : port;
     hostsPermitidos = new Set([`127.0.0.1:${p}`, `localhost:${p}`]);
-    process.stdout.write(`[forge ui] Dashboard en http://localhost:${p}\n`);
-    process.stdout.write(`[forge ui] SSE activo en http://localhost:${p}/events\n`);
+    process.stdout.write(`[fragua ui] Dashboard en http://localhost:${p}\n`);
+    process.stdout.write(`[fragua ui] SSE activo en http://localhost:${p}/events\n`);
     resetIdle(server);
     iniciarWatchers(); // arrancar fs.watch una vez que el servidor está listo
   });
 
   server.on("error", (err) => {
     if (err.code === "EADDRINUSE") {
-      process.stderr.write(`[forge ui] Puerto ${port} ocupado — prueba: forge ui --port ${port + 1}\n`);
+      process.stderr.write(`[fragua ui] Puerto ${port} ocupado — prueba: fragua ui --port ${port + 1}\n`);
     } else {
-      process.stderr.write(`[forge ui] Error: ${err.message}\n`);
+      process.stderr.write(`[fragua ui] Error: ${err.message}\n`);
     }
     process.exit(1);
   });

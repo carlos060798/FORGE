@@ -1,6 +1,7 @@
 # ADR-63: El veredicto en integración continua es un flujo reutilizable que copia Fragua en un commit fijo
 
-> Estado: propuesta  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Estado: aceptada  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Aceptada por el dueño en conversación el 2026-12-03 («recomendaciones», sobre el plan de cierre); anotada por Claude.
 > Fecha: 2026-12-02
 > Spec relacionada: 2026-12-04-veredicto-en-solicitudes-de-cambio
 > Autor: Claude (pendiente de aceptación por el dueño)

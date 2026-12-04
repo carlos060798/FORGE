@@ -13,14 +13,23 @@
  * Sin residuos (spec 2026-12-04-pruebas-sin-residuos): cada ejecución tiene su carpeta temporal propia, a la que apuntan
  * TEMP, TMP y TMPDIR, y se borra al terminar, también si las pruebas fallan o se interrumpe con una señal. El borrado
  * actúa solo sobre esa carpeta y no sigue enlaces. Una terminación forzosa (matar el proceso) no se puede atender.
+ *
+ * Fiabilidad de la suite completa (informe del arquitecto, 2026-12-03, §3). Nada de esto cambia una prueba ni su límite:
+ *   - Archivos a la vez: el menor de núcleos−1 y memoria libre / 1,5 GiB (mínimo 1). `FRAGUA_PRUEBAS_CONCURRENCIA` lo fija.
+ *   - Con `FORGE_TEST_DOCKER=1`, dos fases: primero el resto y después, de uno en uno, los archivos que leen ese interruptor.
+ *     Antes de empezar y antes de la segunda se comprueba que Docker contesta; si no, se aborta (salida 4). Se cuentan los
+ *     contenedores propios nuevos entre fases y al final (solo se cuentan: no se borra nada); si al final queda alguno, la
+ *     pasada falla. El resumen final suma las dos fases y la salida no es 0 si cualquiera falla.
+ *   - Tope de tiempo por archivo (scripts/tope-por-archivo.mjs): 3600 s; `FRAGUA_PRUEBAS_TOPE_ARCHIVO_S` lo cambia y 0 lo
+ *     quita. Requiere Node ≥20.6. `--test-concurrency` requiere Node ≥20.10; sin él, la segunda fase va archivo a archivo.
  */
 
-import { chmodSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmdirSync, unlinkSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
-import { tmpdir } from 'node:os';
+import { availableParallelism, freemem, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { leerVariableRestrictiva } from '../core/entorno.js';
+import { leerVariable, leerVariableRestrictiva } from '../core/entorno.js';
 
 /** Las carpetas de la suite (antes, los globs del script `test` de package.json). */
 const CARPETAS = ['tests', 'tests/e2e', 'tests/evals'];
@@ -230,7 +239,7 @@ function detener(hijo, enGrupo) {
  * Lanza `node <argumentos>` con una carpeta temporal propia y la borra al terminar, pase lo que pase.
  * @param {{ raiz: string, argumentos: string[], env: NodeJS.ProcessEnv, baseTemporal?: string,
  *   stdio?: 'inherit'|'ignore', senal?: AbortSignal, atenderSenales?: boolean }} o
- * @returns {Promise<{ codigo: number, carpeta: string, restos: string[] }>}
+ * @returns {Promise<{ codigo: number, carpeta: string, restos: string[], interrumpido: boolean }>}
  */
 export async function ejecutarConCarpetaPropia(o) {
   const base = o.baseTemporal ?? tmpdir();
@@ -268,7 +277,244 @@ export async function ejecutarConCarpetaPropia(o) {
     process.off('exit', limpiar);
     for (const [nombre, f] of oyentes) process.off(nombre, f);
   }
-  return { codigo, carpeta, restos: limpiar() };
+  return { codigo, carpeta, restos: limpiar(), interrumpido: interrumpido !== 0 };
+}
+
+// ---------------------------------------------------------------- orquestación de la suite
+
+/** Memoria que se reserva por archivo en paralelo. Estimación, no medida. */
+const MEMORIA_POR_ARCHIVO = 1.5 * 1024 ** 3;
+/** Tope por archivo por defecto. El más lento observado bajo carga en Windows con Docker tardó 36 minutos. */
+export const TOPE_POR_ARCHIVO_S = 3600;
+/** Espera a cada consulta a Docker. Bajo carga se observó que `docker version` tardaba hasta 18 s. */
+const ESPERA_DOCKER_MS = 30_000;
+/** Con este texto dentro, un archivo va a la fase de Docker: el mismo criterio que usa la integración continua. */
+const INTERRUPTOR_DOCKER = 'FORGE_TEST_DOCKER';
+const CAMPOS_DEL_RESUMEN = /** @type {const} */ (['tests', 'suites', 'pass', 'fail', 'cancelled', 'skipped', 'todo']);
+
+/** @typedef {Record<typeof CAMPOS_DEL_RESUMEN[number], number>} Resumen */
+/** @typedef {(args: string[]) => { codigo: number|null, salida: string, error: string }} Docker */
+
+/** Opciones del ejecutor de pruebas que existen en esa versión. @param {string} version */
+export function admiteOpciones(version) {
+  const [mayor, menor] = version.split('.').map(Number);
+  return { concurrencia: mayor > 20 || (mayor === 20 && menor >= 10), tope: mayor > 20 || (mayor === 20 && menor >= 6) };
+}
+
+/**
+ * @param {{ nucleos: number, memoriaLibre: number, env: NodeJS.ProcessEnv }} o
+ * @returns {{ valor: number, motivo: string }}
+ */
+export function concurrenciaDePruebas(o) {
+  const fijada = leerVariable('PRUEBAS_CONCURRENCIA', o.env);
+  if (fijada !== undefined) {
+    if (!/^[1-9]\d{0,2}$/.test(fijada)) throw new Error(`FRAGUA_PRUEBAS_CONCURRENCIA debe ser un entero de 1 en adelante, no «${fijada}».`);
+    return { valor: Number(fijada), motivo: 'fijada por la variable' };
+  }
+  const valor = Math.max(1, Math.min(o.nucleos - 1, Math.floor(o.memoriaLibre / MEMORIA_POR_ARCHIVO)));
+  return { valor, motivo: `${o.nucleos} núcleos, ${(o.memoriaLibre / 1024 ** 3).toFixed(1)} GiB libres` };
+}
+
+/** @param {NodeJS.ProcessEnv} env @returns {number} milisegundos; 0 es sin tope */
+export function topePorArchivoMs(env) {
+  const v = leerVariable('PRUEBAS_TOPE_ARCHIVO_S', env);
+  if (v === undefined) return TOPE_POR_ARCHIVO_S * 1000;
+  if (!/^\d{1,6}$/.test(v)) throw new Error(`FRAGUA_PRUEBAS_TOPE_ARCHIVO_S debe ser un número entero de segundos (0 quita el tope), no «${v}».`);
+  return Number(v) * 1000;
+}
+
+/** @param {string} raiz @param {string[]} archivos */
+export function repartirPorDocker(raiz, archivos) {
+  const pide = new Set(archivos.filter((a) => readFileSync(join(raiz, a), 'utf8').includes(INTERRUPTOR_DOCKER)));
+  return { sinDocker: archivos.filter((a) => !pide.has(a)), conDocker: archivos.filter((a) => pide.has(a)) };
+}
+
+/** @param {NodeJS.ProcessEnv} env @returns {Docker} */
+export function ejecutorDeDocker(env) {
+  return (args) => {
+    const r = spawnSync('docker', args, { encoding: 'utf8', timeout: ESPERA_DOCKER_MS, windowsHide: true, env });
+    const fallo = /** @type {any} */ (r.error);
+    const error = fallo ? (fallo.code === 'ETIMEDOUT' ? `no contestó en ${ESPERA_DOCKER_MS / 1000} s` : fallo.message) : String(r.stderr ?? '').trim();
+    return { codigo: r.status, salida: String(r.stdout ?? ''), error };
+  };
+}
+
+/** @param {Docker} docker @returns {{ ok: boolean, detalle: string }} */
+export function comprobarDocker(docker) {
+  const r = docker(['version', '--format', '{{.Server.Version}}']);
+  const version = r.salida.trim();
+  if (r.codigo === 0 && version) return { ok: true, detalle: version };
+  return { ok: false, detalle: r.error.split(/\r?\n/)[0] || `salida ${r.codigo}` };
+}
+
+/**
+ * Contenedores, en marcha o parados, con una etiqueta propia. Solo consulta.
+ * @param {Docker} docker @param {readonly string[]} etiquetas
+ * @returns {string[]|null} null si alguna consulta falla
+ */
+export function contenedoresPropios(docker, etiquetas) {
+  const ids = new Set();
+  for (const etiqueta of etiquetas) {
+    const r = docker(['ps', '-aq', '--filter', `label=${etiqueta}`]);
+    if (r.codigo !== 0) return null;
+    for (const id of r.salida.split(/\s+/).filter(Boolean)) ids.add(id);
+  }
+  return [...ids].sort();
+}
+
+/** @param {string} texto informe en formato TAP @returns {Resumen|null} las cifras del final, o null si faltan */
+export function leerResumenTap(texto) {
+  const r = /** @type {Resumen} */ ({});
+  for (const campo of CAMPOS_DEL_RESUMEN) {
+    const todas = [...texto.matchAll(new RegExp(`^# ${campo} (\\d+)\\r?$`, 'gm'))];
+    if (todas.length === 0) return null;
+    r[campo] = Number(todas[todas.length - 1][1]);
+  }
+  return r;
+}
+
+/** @param {Resumen[]} lista @returns {Resumen} */
+export function sumarResumenes(lista) {
+  const r = /** @type {Resumen} */ (Object.fromEntries(CAMPOS_DEL_RESUMEN.map((c) => [c, 0])));
+  for (const uno of lista) for (const c of CAMPOS_DEL_RESUMEN) r[c] += uno[c];
+  return r;
+}
+
+const lineaDeResumen = (/** @type {Resumen} */ r) => `${r.tests} pruebas, ${r.pass} pasan, ${r.fail} fallan, ${r.cancelled} canceladas, ${r.skipped} saltadas, ${r.todo} por hacer`;
+
+/**
+ * Ejecuta `archivos` en una pasada, o en dos si se piden las pruebas con Docker real.
+ * @param {{ raiz: string, archivos: string[], extra: string[], env: NodeJS.ProcessEnv, docker?: Docker, stdio?: 'inherit'|'ignore',
+ *   nucleos?: number, memoriaLibre?: number, version?: string, atenderSenales?: boolean, anotar?: (t: string) => void }} o
+ * @returns {Promise<number>} código de salida
+ */
+export async function ejecutarSuite(o) {
+  const anotar = o.anotar ?? ((t) => console.log(t));
+  const admite = admiteOpciones(o.version ?? process.versions.node);
+  let concurrencia;
+  let topeMs;
+  try {
+    concurrencia = concurrenciaDePruebas({ nucleos: o.nucleos ?? availableParallelism(), memoriaLibre: o.memoriaLibre ?? freemem(), env: o.env });
+    topeMs = topePorArchivoMs(o.env);
+  } catch (e) { anotar(`[pruebas] ${/** @type {Error} */ (e).message}`); return 2; }
+  const tope = !admite.tope ? 'no disponible en esta versión de Node' : topeMs === 0 ? 'quitado' : `${topeMs / 1000} s`;
+  anotar(`[pruebas] concurrencia ${admite.concurrencia ? `${concurrencia.valor} (${concurrencia.motivo})` : 'la del ejecutor: esta versión de Node no permite fijarla'}; tope por archivo: ${tope}`);
+  const vigilante = admite.tope && topeMs > 0 ? [`--import=${new URL('./tope-por-archivo.mjs', import.meta.url).href}?ms=${topeMs}`] : [];
+  const aLaVez = (/** @type {number} */ n) => (admite.concurrencia ? [`--test-concurrency=${n}`] : []);
+
+  /** @param {string[]} argumentos */
+  const lanzar = async (argumentos) => {
+    const r = await ejecutarConCarpetaPropia({ raiz: o.raiz, argumentos: [...vigilante, '--test', ...argumentos], env: o.env, stdio: o.stdio, atenderSenales: o.atenderSenales });
+    if (r.restos.length > 0) anotar(`[pruebas] no se pudo borrar del todo la carpeta temporal ${r.carpeta} (${r.restos.length} elemento(s), p. ej. ${r.restos[0]})`);
+    return r;
+  };
+
+  const reparto = o.env[INTERRUPTOR_DOCKER] === '1' ? repartirPorDocker(o.raiz, o.archivos) : { sinDocker: o.archivos, conDocker: /** @type {string[]} */ ([]) };
+  if (reparto.conDocker.length === 0) {
+    return (await lanzar([...aLaVez(concurrencia.valor), ...argumentosDeRegistro(o.env), ...o.extra, ...o.archivos])).codigo;
+  }
+
+  const docker = o.docker ?? ejecutorDeDocker(o.env);
+  const { ETIQUETAS } = await import('../core/sandbox/politica.js');
+  const sinDocker = (/** @type {string} */ detalle, /** @type {string} */ que) => anotar(`[pruebas] Docker no contesta (${detalle}). ${que}: con ${INTERRUPTOR_DOCKER}=1 los resultados serían fallos falsos. Arranca Docker, o quita ${INTERRUPTOR_DOCKER} para ejecutar sin las pruebas de Docker real.`);
+  const primera = comprobarDocker(docker);
+  if (!primera.ok) { sinDocker(primera.detalle, 'No se ejecuta nada'); return 4; }
+  const previos = contenedoresPropios(docker, ETIQUETAS);
+  if (previos === null) { sinDocker('no se pudieron listar los contenedores', 'No se ejecuta nada'); return 4; }
+  const nuevos = () => contenedoresPropios(docker, ETIQUETAS)?.filter((id) => !previos.includes(id)) ?? null;
+
+  const registro = leerVariableRestrictiva('PRUEBAS_REGISTRO', o.env, '');
+  const traeInforme = o.extra.some((a) => a === '--test-reporter' || a.startsWith('--test-reporter='));
+  const traeDestino = o.extra.some((a) => a.startsWith('--test-reporter-destination'));
+  const extra = traeInforme && !traeDestino ? [...o.extra, '--test-reporter-destination=stdout'] : o.extra;
+  const informe = (/** @type {string} */ tipo, /** @type {string} */ destino) => [`--test-reporter=${tipo}`, `--test-reporter-destination=${destino}`];
+
+  const apartado = mkdtempSync(join(tmpdir(), 'fragua-resumen-'));
+  const quitarApartado = () => rmSync(apartado, { recursive: true, force: true });
+  process.on('exit', quitarApartado);
+  /** @type {string[]} */
+  const partesDelRegistro = [];
+  let lotes = 0;
+
+  /** @param {string[][]} grupos @param {string[]} antes @param {string[]} despues */
+  const fase = async (grupos, antes, despues) => {
+    let codigo = 0;
+    let completo = true;
+    /** @type {Resumen[]} */
+    const resumenes = [];
+    for (const archivos of grupos) {
+      const lote = ++lotes;
+      const tap = join(apartado, `lote-${lote}.tap`);
+      const parte = registro ? resolve(o.raiz, `${registro}.parte-${lote}`) : '';
+      if (parte) partesDelRegistro.push(parte);
+      const informes = [
+        ...(registro || traeInforme ? [] : informe('spec', 'stdout')),
+        ...(registro ? [...informe('spec', 'stdout'), ...informe('spec', parte)] : []),
+        ...informe('tap', tap),
+      ];
+      const r = await lanzar([...antes, ...informes, ...extra, ...despues, ...archivos]);
+      codigo ||= r.codigo;
+      const resumen = existsSync(tap) ? leerResumenTap(readFileSync(tap, 'utf8')) : null;
+      if (resumen) resumenes.push(resumen); else completo = false;
+      if (r.interrumpido) return { codigo: r.codigo, resumen: null, interrumpida: true };
+    }
+    return { codigo, resumen: completo ? sumarResumenes(resumenes) : null, interrumpida: false };
+  };
+
+  try {
+    const nombres = [`fase 1 (el resto, ${admite.concurrencia ? `${concurrencia.valor} a la vez` : 'en paralelo'})`, 'fase 2 (con Docker real, de uno en uno)'];
+    /** @type {(Awaited<ReturnType<typeof fase>>|null)[]} */
+    const hechas = [null, null];
+    let abortada = false;
+
+    if (reparto.sinDocker.length > 0) {
+      anotar(`[pruebas] ${nombres[0]}: ${reparto.sinDocker.length} archivos`);
+      hechas[0] = await fase([reparto.sinDocker], aLaVez(concurrencia.valor), []);
+      if (hechas[0].interrumpida) return hechas[0].codigo;
+    }
+    const entre = nuevos();
+    anotar(`[pruebas] contenedores propios nuevos entre fases: ${entre === null ? 'no se pudieron contar' : `${entre.length}${entre.length > 0 ? ` (${entre.join(', ')})` : ''}`}`);
+
+    const segunda = comprobarDocker(docker);
+    if (!segunda.ok) {
+      sinDocker(segunda.detalle, 'No se ejecuta la segunda fase');
+      abortada = true;
+    } else {
+      anotar(`[pruebas] ${nombres[1]}: ${reparto.conDocker.length} archivos`);
+      const grupos = admite.concurrencia ? [reparto.conDocker] : reparto.conDocker.map((a) => [a]);
+      // Después de las opciones de quien llama: en esta fase manda «de uno en uno»
+      hechas[1] = await fase(grupos, [], aLaVez(1));
+      if (hechas[1].interrumpida) return hechas[1].codigo;
+    }
+
+    const colgados = abortada ? [] : nuevos();
+    anotar('[pruebas] resumen de las dos fases');
+    const vacia = [reparto.sinDocker.length === 0, false];
+    hechas.forEach((h, i) => {
+      if (h) anotar(`[pruebas]   ${nombres[i]}: ${h.resumen ? lineaDeResumen(h.resumen) : 'sin resumen legible'}; salida ${h.codigo}`);
+      else anotar(`[pruebas]   ${nombres[i]}: ${vacia[i] ? 'sin archivos' : 'no se ejecutó'}`);
+    });
+    const total = sumarResumenes(hechas.flatMap((h) => (h?.resumen ? [h.resumen] : [])));
+    const cifras = CAMPOS_DEL_RESUMEN.map((c) => `ℹ ${c} ${total[c]}`);
+    for (const l of cifras) anotar(l);
+    if (registro) {
+      const junto = partesDelRegistro.filter((p) => existsSync(p)).map((p) => readFileSync(p, 'utf8')).join('\n');
+      writeFileSync(resolve(o.raiz, registro), `${junto}\n${cifras.join('\n')}\n`);
+      for (const p of partesDelRegistro) rmSync(p, { force: true });
+    }
+    if (abortada) return 4;
+    let codigo = hechas.reduce((c, h) => c || (h?.codigo ?? 0), 0);
+    if (hechas.some((h) => h && !h.resumen)) codigo ||= 1;
+    if (colgados === null) { anotar('[pruebas] no se pudieron contar los contenedores al terminar: la pasada cuenta como fallo.'); codigo ||= 1; }
+    else if (colgados.length > 0) {
+      anotar(`[pruebas] quedan ${colgados.length} contenedor(es) propios que no estaban antes: ${colgados.join(', ')}. Míralos con «docker ps -a --filter label=${ETIQUETAS[0]}». La pasada cuenta como fallo.`);
+      codigo ||= 1;
+    }
+    return codigo;
+  } finally {
+    quitarApartado();
+    process.off('exit', quitarApartado);
+  }
 }
 
 async function main() {
@@ -298,9 +544,7 @@ async function main() {
     (codigo === 0 ? console.log : console.error)(`[pruebas] nada que ejecutar en el modo ${modo}${codigo === 0 ? '.' : ': el descubrimiento no encontró ningún archivo de prueba (¿carpeta renombrada o directorio de trabajo distinto?)'}`);
     process.exit(codigo);
   }
-  const r = await ejecutarConCarpetaPropia({ raiz, argumentos: ['--test', ...argumentosDeRegistro(process.env), ...extra, ...archivos], env: process.env, atenderSenales: true });
-  if (r.restos.length > 0) console.error(`[pruebas] no se pudo borrar del todo la carpeta temporal ${r.carpeta} (${r.restos.length} elemento(s), p. ej. ${r.restos[0]})`);
-  process.exit(r.codigo);
+  process.exit(await ejecutarSuite({ raiz, archivos, extra, env: process.env, atenderSenales: true }));
 }
 
 // Sin `await` en el nivel superior: haría asíncrono el módulo y quien lo importa (tests/helpers-sin-residuos.js) dejaría de

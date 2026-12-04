@@ -285,7 +285,7 @@ flowchart TD
 
 - Fuera de Claude Code no hay subagentes: cada agente pasa a ser una skill `rol-<nombre>` que se carga en la misma conversación. Lo que el original hacía en paralelo se hace en secuencia.
 - `AGENTS.md` pasa a ser el lugar donde se piden las reglas. Sin guardián, nada las hace cumplir.
-- El guardián es una red de seguridad, no un límite. La documentación del propio proyecto lo dice, y el defecto D5 del análisis DOFA lo confirma: pasan, por ejemplo, `curl -d @.env` y `cat ~/.ssh/id_rsa` por Bash (`cat .en*` pasaba el 2026-11-28 y ya se bloquea desde el 2026-11-30).
+- El guardián es una red de seguridad, no un límite. La documentación del propio proyecto lo dice, y el defecto D5 del análisis DOFA (análisis interno, no publicado) lo confirma: pasan, por ejemplo, `curl -d @.env` y `cat ~/.ssh/id_rsa` por Bash (`cat .en*` pasaba el 2026-11-28 y ya se bloquea desde el 2026-11-30).
 
 **Qué pasa si falla.** `init --con-hooks` nunca pisa un archivo de hooks existente: avisa y te da la orden que debes añadir tú. Si `fragua` no está en el `PATH`, el hook no puede ejecutarse; en Cursor está marcado `failClosed`, en Codex, Gemini y Windsurf la acción continúa sin bloqueo.
 
@@ -810,7 +810,7 @@ Cabeza guardada en tu estado de usuario: coincide.
 exit=0
 
 $ fragua verificar --nada
-✗ Opción desconocida: --nada. Uso: forge verificar [--cwd <dir>] [--comando "<pruebas>"] [--json] […]
+✗ Opción desconocida: --nada. Uso: fragua verificar [--cwd <dir>] [--comando "<pruebas>"] [--json] […]
 exit=1
 ```
 
@@ -846,7 +846,7 @@ flowchart LR
 
 ```text
 $ fragua mcp --perfil nada
-[forge mcp] Perfil MCP no válido: "nada". Los que existen: completo, verificacion, guardian. El servidor no arranca con un perfil que no conoce.
+[fragua mcp] Perfil MCP no válido: "nada". Los que existen: completo, verificacion, guardian. El servidor no arranca con un perfil que no conoce.
 ```
 
 - Se puede exportar a Spec Kit u OpenSpec con `fragua export --format=speckit|openspec`; no se ejecutó aquí.

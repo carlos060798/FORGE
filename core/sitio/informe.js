@@ -66,6 +66,7 @@ export function construirInforme(o) {
       alcance: 'comprobación básica: no valida estándares ni abre el sitio en un navegador',
       sitio: c.sitio, paginas: c.paginas, archivos: c.archivos, bytes: c.bytes, incompleto: c.incompleto === true,
       errores: recorte(c.errores), avisos: recorte(c.avisos),
+      excluido: (c.excluido ?? []).slice(0, MAX_HALLAZGOS),
       omitidos: Math.max(0, c.errores.length - MAX_HALLAZGOS) + Math.max(0, c.avisos.length - MAX_HALLAZGOS),
     },
     revisionHumana: { ...revision, aviso: o.manuales.aviso, casillas: o.manuales.casillas },
@@ -81,6 +82,11 @@ const ESTADO_GLOBAL_TEXTO = /** @type {Record<string, string>} */ ({
   declarado_en_chat: 'DECLARADO EN EL CHAT, SIN COMPROBAR: lo automático pasa y la persona declaró en el chat que revisó, pero nada de eso se comprobó ni se firmó.',
   listo: 'LISTO según las comprobaciones: todo lo automático pasa y las casillas están confirmadas por la persona (sin firma).',
 });
+
+const MOTIVOS_DE_EXCLUSION = /** @type {const} */ ([
+  ['herramienta', 'Carpetas y archivos donde escribe la instalación de la herramienta (solo se buscaron secretos y credenciales)'],
+  ['no_es_del_sitio', 'Estado del proyecto, historial de versiones o dependencias instaladas (no se miró dentro)'],
+]);
 
 /**
  * Texto para una persona. No decide nada: solo muestra el informe.
@@ -106,6 +112,16 @@ export function textoDelInforme(inf) {
   lista('Errores', c.errores);
   lista('Avisos', c.avisos);
   if (c.omitidos > 0) l.push(`  (${c.omitidos} hallazgo(s) más no se muestran)`);
+  if (c.excluido.length > 0) {
+    l.push('', 'NO SE CONTÓ COMO PARTE DE TU SITIO');
+    for (const [motivo, titulo] of MOTIVOS_DE_EXCLUSION) {
+      const de = c.excluido.filter((x) => x.motivo === motivo);
+      if (de.length === 0) continue;
+      l.push(`  ${titulo}:`);
+      for (const x of de) l.push(`    - ${x.ruta} — ${x.completo ? '' : 'al menos '}${x.archivos} archivo(s), ${x.programas} de programa o página`);
+    }
+    l.push('  Si subes la carpeta entera a internet, esos archivos también se suben. Sube solo tu página y sus archivos; si pusiste ahí algo tuyo, muévelo a otra carpeta.');
+  }
   const r = inf.revisionHumana;
   const confirmadas = r.casillas.filter((x) => x.estado === 'confirmada');
   const declaradas = r.casillas.filter((x) => x.estado === 'declarada');

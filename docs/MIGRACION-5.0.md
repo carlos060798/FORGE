@@ -6,6 +6,25 @@
 
 Este documento lista lo que cambia **sin que toques tu configuración**. Lo nuevo que solo actúa si lo activas (implementador por turnos, `mutacion: exigir`, servidor MCP, API HTTP, memoria semántica) está en el [CHANGELOG](../CHANGELOG.md) y en [ciclo-verificado.md](ciclo-verificado.md).
 
+## La orden de terminal es solo `fragua`
+
+La 5.0.0 instala una única orden, `fragua`. Las órdenes `forge` y `sdd-es` se retiran: cambia en tus guiones, tareas programadas y flujos de integración continua `forge <orden>` por `fragua <orden>`. No cambian la instrucción `/forge` dentro de la herramienta de código, las variables `FORGE_*` ni el contenido de `.sdd/`. Donde esta guía diga que las órdenes antiguas siguen funcionando, vale este apartado.
+
+## Cambios incompatibles aceptados para la beta (2026-12-03)
+
+El dueño aceptó en conversación estos cambios (decisiones D5, D6, D7, D8 y D15 del plan de cierre). Las especificaciones siguen en borrador. Los códigos y órdenes nuevos de la rama de desarrollo no existían en 4.2.0: la columna «A quién afecta» lo dice cuando es así.
+
+| # | Cambio incompatible | A quién afecta | Qué hacer | Dónde se comprueba |
+|---|---|---|---|---|
+| I.1 | **`fragua verificar` sale con 5** y veredicto `no_verificable` cuando no hay un lenguaje que se pueda verificar en aislamiento. Antes, en la rama de desarrollo, salía con 1 y veredicto `falla` | Guiones y flujos que comprueben exactamente el 1 o el texto `falla` | Trata el 5 aparte: no se ejecutó nada | spec `2026-12-04-verificar-sin-lenguaje`; `tests/verificar-sin-lenguaje.test.js` |
+| I.2 | **Se retira la orden `/sdd.optimizar-memoria`** | Quien la usara | `/sdd.comprimir aplicar` (ver 8.1) | spec `2026-12-04-limpieza-del-repositorio` |
+| I.3 | **Se retira la skill `compresion-tokens`** | Quien la pidiera por su nombre | Ver 8.2 | la misma spec |
+| I.4 | **Falta el paquete opcional del proveedor: `fragua run` y `fragua resume` salen con 15.** El 12 vuelve a significar solo «ningún proveedor configurado» | Quien automatizara con la rama de desarrollo, donde el mismo caso salía con 12. 4.2.0 no tenía estos códigos | Trata el 15 aparte: instala el paquete que nombra el mensaje o elige otro proveedor | spec `2026-12-06-codigo-propio-sin-el-paquete-del-proveedor`; `tests/sdk-anthropic-opcional.test.js` |
+| I.5 | **`fragua verificar --informe-entrega` ya no sale con 0 por generar el informe.** 0 solo si la verificación pasó, hay aprobación comprobable de la especificación y no se usó el proveedor de pruebas; 4 si falló el entorno; 1 en el resto. El informe sale y se guarda igual | Quien usara el código como «informe generado» (orden nueva respecto a 4.2.0) | Lee `resultado` e `impedimentos` con `--json`, o la salida de errores | spec `2026-12-06-informe-de-entrega-no-sale-bien-sin-aprobacion`; `tests/informe-entrega.test.js` |
+| I.6 | **`fragua resume --decision` sale con 1 cuando no hay nada que decidir** (sin registro de una ejecución anterior o con todas las tareas completadas). Antes salía con 0 | Automatizaciones que lanzan la decisión sin comprobar si hay algo pendiente | Lanza `fragua resume` sin `--decision`, que sigue saliendo con 0 en esos casos | spec `2026-12-06-decision-sin-nada-que-decidir`; `tests/resume-decision-sin-nada.test.js` |
+
+La retirada de las órdenes de terminal `forge` y `sdd-es` también es incompatible: está en el apartado anterior.
+
 ## Lo primero: cómo quedarte como en 4.2.0
 
 ```bash
@@ -106,6 +125,8 @@ En todos los casos `forge run` termina con el código 3 y `forge resume` muestra
 | 7.13 | **`forge init` y `forge update` salen con código 1 y dicen qué faltó** cuando se niegan a escribir (por un enlace, un destino que no es lo esperado o un archivo en uso); ya no imprimen «instalado» o «actualizado» en ese caso. Con `--global`, `~/.claude/commands`, `agents`, `skills` y `hooks` pueden ser una unión que creaste tú (típico: un repositorio de dotfiles) y FORGE escribe en su destino, avisándolo; en un proyecto no se sigue ningún enlace. `init` escribe con un temporal y `rename`, y no lee a través de enlaces | Scripts que den por bueno el código 0 de `init`; quien tenga enlaces en el proyecto | Quita el enlace o copia a mano `commands/`, `agents/`, `skills/` y `guardian/` | `tests/escritura-global.test.js` (N-04, N-05, N-07, N-08, N-13, N-14) |
 
 ## 8. Órdenes y skills retiradas
+
+Los puntos 8.1 y 8.2 son **cambios incompatibles** aceptados por el dueño (I.2 e I.3).
 
 | # | Cambio | A quién afecta | Cómo evitarlo | Dónde se comprueba |
 |---|---|---|---|---|

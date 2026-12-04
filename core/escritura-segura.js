@@ -1,7 +1,7 @@
 /**
  * escritura-segura.js — Escribir en un proyecto ajeno sin seguir enlaces
  *
- * `forge init` corre dentro de un repositorio que puede ser hostil. Un enlace simbólico (o, en
+ * `fragua init` corre dentro de un repositorio que puede ser hostil. Un enlace simbólico (o, en
  * Windows, una unión de directorio) colocado donde `init` va a escribir lo llevaría a crear o
  * pisar un archivo FUERA del proyecto, con un contenido que el atacante influye. Revisión
  * independiente de la fase 9, H-01.

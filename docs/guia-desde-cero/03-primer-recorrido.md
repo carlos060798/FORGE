@@ -554,7 +554,7 @@ Es una buena señal de diseño: ante la duda, no ejecuta fuera del contenedor y 
 
 **Qué mirar.** El código de salida (en Claude Code lo lee el comando; en terminal, `echo $?` en Git Bash o `$LASTEXITCODE` en PowerShell). La carpeta `.sdd/motor/`. El gasto.
 
-**Pausas esperables, según la guía de los 15 minutos:**
+**Pausas esperables, según la guía de primeros pasos:**
 
 | El ciclo dice | Significa | Qué hacer |
 |---|---|---|
@@ -564,7 +564,7 @@ Es una buena señal de diseño: ante la duda, no ejecuta fuera del contenedor y 
 | «tope de gasto alcanzado» | Se gastó el límite (2 USD por defecto) | `fragua resume --decision continuar --presupuesto-extra <USD>`, o exporta `FRAGUA_BUDGET_USD` antes de lanzar. **No** sirve subir `presupuesto.tope_usd` en `.sdd/sdd.config.yaml` por encima de 2: un archivo del proyecto no puede subir el tope y el motor lo ignora con un aviso (`core/ciclo/config.js:463-465`). Un tope real y duro, en la consola de tu proveedor, es cosa tuya |
 | «código 4: sin aislamiento» | Docker no responde | Abre Docker Desktop |
 
-**Sobre el coste.** La guía dice que una tarea pequeña suele costar céntimos con el preset lean y que la cifra calculada «no se ha contrastado con una factura real todavía». No se midió aquí: era imposible sin clave.
+**Sobre el coste.** No hay una cifra de coste medida, y lo que Fragua calcula no se ha contrastado con una factura real. No se midió aquí: era imposible sin clave.
 
 **Qué puede salir mal, en concreto.** (1) Haz `git commit` antes: Fragua no guarda tu código por su cuenta; lo que te devuelve atrás es Git. (2) La integración que se publicó el 2026-11-28 (`origin/desarrollo` en `5e83456`) tenía la CI en rojo: 40 pruebas fallaban, casi todas de `run` y `resume`, por *fixtures* de prueba sin aprobación firmada (D13; no es un defecto del producto). Está reparada solo en local; el estado de la CI sobre un commit nuevo **no está verificado**. Si la versión que clonas es esa, el ciclo podría detenerse ahí aunque tengas todo lo demás. El commit anterior (`9689619`) estaba en verde. (3) Para `fragua ui` (dashboard) en Windows hay un defecto conocido: no arranca (D7); no lo uses para este recorrido.
 
@@ -604,7 +604,7 @@ Qué se debe ver: cada paso deja uno o dos archivos de texto en `.sdd/` y solo `
 
 ## 7. Dónde se atasca una persona nueva
 
-Esta sección resume lo que el análisis (`docs/analisis/DOFA-2026-11-28.md`) y las ejecuciones de este capítulo encontraron. Cada punto lleva su etiqueta de certeza.
+Esta sección resume lo que el análisis (`docs/analisis/DOFA-2026-11-28.md`, interno, no publicado) y las ejecuciones de este capítulo encontraron. Cada punto lleva su etiqueta de certeza.
 
 ### 7.1 La constitución previa que el camino no menciona (D3)
 
@@ -623,7 +623,6 @@ El proyecto cambió de nombre. Lo que se vio en las salidas reales:
 - La ayuda dice «Fragua — CLI» y explica que «forge» sigue funcionando.
 - El instalador imprime un recuadro «FORGE instalado» y `fragua status` se titula «FORGE — Estado del pipeline».
 - El repositorio sigue llamándose `FORGE`, el archivo de configuración mezcla `forge.config.json` y `.sdd/sdd.config.yaml`, y un comando del texto de `/sdd.planificar` lee `forge.config.json`.
-- Mensajes de error usan «forge aprobar» y otros «fragua aprobar». `fragua`, `forge` y `sdd-es` son el mismo ejecutable.
 
 No rompe nada, pero **buscar ayuda en Internet con el nombre equivocado te lleva a otro sitio**: `npx forge` descarga otro paquete (el README lo avisa).
 
@@ -654,7 +653,7 @@ Comprobado en las ejecuciones:
 
 ### 7.6 Lo que se espera de ti, y cuánto cuesta
 
-El propio proyecto pone la advertencia: «Tiempo medido: pendiente». La guía anuncia «15 minutos» para el recorrido, pero **esa cifra no se ha medido** (la nota al final de `PRIMEROS-15-MINUTOS.md` lo dice). Para una persona nueva, con la constitución, la instalación y las aprobaciones, cuenta con bastante más; no hay medición que cite.
+El propio proyecto pone la advertencia: «Tiempo medido: pendiente». El nombre del archivo, `PRIMEROS-15-MINUTOS.md`, expresa un objetivo: **esa cifra no se ha medido** (lo dice la propia guía). Para una persona nueva, con la constitución, la instalación y las aprobaciones, cuenta con bastante más; no hay medición que cite.
 
 ## 8. Si algo sale mal
 

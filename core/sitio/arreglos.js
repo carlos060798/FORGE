@@ -30,6 +30,7 @@ export const COMO_ARREGLARLO = Object.freeze({
   sin_idioma: 'No se dice en qué idioma está la página. Escribe «lang="es"» (o el idioma que corresponda) dentro de la marca «<html>», al principio del archivo.',
   sin_pagina_de_inicio: 'Falta la página principal del sitio. Crea un archivo llamado «index.html» en la carpeta del sitio, con el contenido de la portada.',
   sin_titulo: 'La página no tiene título, que es el texto de la pestaña del navegador. Añade «<title>Un título corto</title>» dentro de la parte «<head>».',
+  usa_carpeta_de_herramienta: 'Tu página usa archivos de una carpeta que normalmente guarda cosas de la herramienta con la que trabajas, y esos archivos se publicarían. Si son tuyos, muévelos a otra carpeta del sitio; si no los reconoces, quita esa referencia y pide a alguien de confianza que los mire.',
   sin_viewport: 'Falta la indicación para que la página se adapte a la pantalla de un móvil. Añade dentro de «<head>» la línea «<meta name="viewport" content="width=device-width, initial-scale=1">».',
 });
 

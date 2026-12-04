@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 
 import { MOTIVOS } from "../core/ciclo/estado.js";
 import { CLAVES_HERRAMIENTA } from "../core/enrutador/perfiles.js";
+import { LISTA, esNoPublicable, leerLista, motivoDeOmision } from "../scripts/copia-publica.mjs";
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const leer = (/** @type {string} */ r) => readFileSync(join(RAIZ, r), "utf8").replace(/\r\n/g, "\n");
@@ -24,6 +25,9 @@ const NUEVOS = [
   "docs/PARA-NO-TECNICOS.md",
   "docs/analisis/COMPARATIVA-2026-12-02.md",
 ];
+const NO_PUBLICABLES = leerLista(leer(LISTA));
+/** En una copia pública faltan los que la lista excluye; en el proyecto completo no se omite ninguno. */
+const PRESENTES = NUEVOS.filter((d) => motivoDeOmision(RAIZ, d) === null);
 
 /** @param {string} texto @param {RegExp} titulo */
 function apartado(texto, titulo) {
@@ -40,12 +44,22 @@ function rutasCitadas(texto) {
 }
 
 describe("CA-001: la documentación incorporada", () => {
+  for (const d of NUEVOS.filter((x) => !PRESENTES.includes(x))) {
+    test(`CA-001-01 y CA-001-05: ${d}`, { skip: String(motivoDeOmision(RAIZ, d)) }, () => {});
+  }
+
   test("CA-001-01: existe, declara su tipo y está en el índice", () => {
     const indice = leer("docs/0-INDICE.md");
-    for (const d of NUEVOS) {
+    for (const d of PRESENTES) {
       assert.ok(existsSync(join(RAIZ, d)), `falta ${d}`);
       assert.match(leer(d).split("\n").slice(0, 8).join("\n"), /^> Tipo: (Tutorial|Guía|Referencia|Explicación)/m, `${d} no declara su tipo`);
-      assert.ok(indice.includes(`](${d.replace(/^docs\//, "")})`), `el índice no enlaza ${d}`);
+    }
+    // Spec 2026-12-06-publicar-sin-enlaces-rotos, CA-001-06: un documento publicable no puede enlazar uno que no se publica;
+    // el índice lo nombra como análisis interno. Lo publicable se sigue exigiendo enlazado.
+    for (const d of NUEVOS) {
+      const corto = d.replace(/^docs\//, "");
+      if (!esNoPublicable(d, NO_PUBLICABLES)) assert.ok(indice.includes(`](${corto})`), `el índice no enlaza ${d}`);
+      else assert.ok(indice.split("\n").some((l) => l.includes(`\`${corto}\``) && /análisis interno/i.test(l)), `el índice no nombra ${d} como análisis interno`);
     }
   });
 
@@ -81,7 +95,7 @@ describe("CA-001: la documentación incorporada", () => {
   test("CA-001-05: sin afirmaciones superadas ni tablas de referencia copiadas", () => {
     const superadas = [/sqlite-wasm/i, /claude-hooks\//, /e656da5/, /ramas no fusionadas/i, /precios fijos en el hook/i, /LangGraph/,
       /por turnos[^\n|]*solo (funciona )?(con )?Anthropic/i, /sin nada, `anthropic`/, /12 (herramientas|claves)/i];
-    for (const d of NUEVOS) {
+    for (const d of PRESENTES) {
       const t = leer(d);
       for (const r of superadas) assert.doesNotMatch(t, r, `${d}: ${r}`);
       assert.doesNotMatch(t, /^##+ .*(Códigos de salida|Variables de entorno)/m, `${d} copia una referencia`);

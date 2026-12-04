@@ -17,7 +17,7 @@ Al final hay una tabla que junta las garantías con su evidencia y con lo que **
 
 | Término | Qué significa aquí |
 |---|---|
-| Ciclo verificado | El modo por defecto de `forge run`: cada tarea de código se corrige en bucle hasta que sus pruebas pasan, o hasta que se acaban los topes |
+| Ciclo verificado | El modo por defecto de `fragua run`: cada tarea de código se corrige en bucle hasta que sus pruebas pasan, o hasta que se acaban los topes |
 | Código de salida | El número con el que termina un programa. `0` suele significar «todo bien». Cualquier otro valor, «algo falló» |
 | Contenedor (Docker) | Un entorno aislado donde se ejecuta código sin tocar tu sistema directamente. Se maneja con el programa Docker |
 | Hook | Un script que Claude Code ejecuta automáticamente antes o después de usar una herramienta (leer, escribir, ejecutar un comando) |
@@ -25,7 +25,7 @@ Al final hay una tabla que junta las garantías con su evidencia y con lo que **
 | Mutación | Cambiar a propósito una línea del código para ver si las pruebas lo notan |
 | Agente | Aquí, un archivo Markdown con instrucciones para un rol (arquitecto, tester…). No es un proceso aparte |
 
-**Etiquetas de fiabilidad.** Siguen las del análisis DOFA del proyecto (`docs/analisis/DOFA-2026-11-28.md`):
+**Etiquetas de fiabilidad.** Siguen las del análisis DOFA del proyecto (`docs/analisis/DOFA-2026-11-28.md`, análisis interno, no publicado):
 
 - **Comprobado aquí**: lo ejecuté o lo leí en el código para escribir este capítulo.
 - **Declarado**: lo dice la documentación del proyecto y no lo repetí.
@@ -181,7 +181,7 @@ Es decir, por defecto la medición es un **informe**, no un freno.
 
 ### 1.7 Tope de gasto
 
-El tope es **por sesión** (un `forge run` y sus reanudaciones), no por tarea. Valores por defecto: 2,00 USD de tope y 1,50 USD de umbral de degradación.
+El tope es **por sesión** (un `fragua run` y sus reanudaciones), no por tarea. Valores por defecto: 2,00 USD de tope y 1,50 USD de umbral de degradación.
 
 ```mermaid
 flowchart LR
@@ -204,7 +204,7 @@ Detalles que importan:
 
 ### 1.8 Puntos de guardado y reanudación
 
-El estado se guarda tras cada paso en `.sdd/motor/<sesión>/checkpoints/`. Si el proceso se corta, `forge resume` continúa en el paso pendiente.
+El estado se guarda tras cada paso en `.sdd/motor/<sesión>/checkpoints/`. Si el proceso se corta, `fragua resume` continúa en el paso pendiente.
 
 Además, cada respuesta de un modelo se anota en `.sdd/motor/<sesión>/diario/` en cuanto llega. Si el corte cae dentro de un paso, después de pagar una respuesta, al reanudar se recupera del diario y **no se vuelve a pagar**.
 
@@ -213,13 +213,13 @@ Otras propiedades declaradas:
 - Un punto de guardado dañado se detecta por su huella y se usa el anterior válido.
 - Un punto de otra sesión o de otro proyecto no se obedece.
 - Solo puede haber un ciclo a la vez por proyecto (candados con enlace duro; probado con 2 y 3 procesos).
-- Si una tarea tiene puntos de guardado del ciclo, `forge resume` la reanuda con el ciclo aunque no lo pidas. Si no, el modo clásico ejecutaría en tu equipo, sin aislamiento, código escrito por un modelo.
+- Si una tarea tiene puntos de guardado del ciclo, `fragua resume` la reanuda con el ciclo aunque no lo pidas. Si no, el modo clásico ejecutaría en tu equipo, sin aislamiento, código escrito por un modelo.
 
 **Excepción conocida:** si el proceso muere en los milisegundos entre escribir los archivos del implementador y guardar el punto del nodo, la llamada se paga de nuevo.
 
 ### 1.9 Cuándo pregunta el ciclo: la revisión humana
 
-`forge run` termina con código `3` y deja la tarea esperando en **doce** casos (la lista `MOTIVOS` de `core/ciclo/estado.js`; la versión anterior de esta guía y `docs/ciclo-verificado.md` hablan de nueve, y faltan `perfil`, `puerta` y `regresion`):
+`fragua run` termina con código `3` y deja la tarea esperando en **doce** casos (la lista `MOTIVOS` de `core/ciclo/estado.js`; la versión anterior de esta guía y `docs/ciclo-verificado.md` hablan de nueve, y faltan `perfil`, `puerta` y `regresion`):
 
 | Motivo | Qué pasó |
 |---|---|
@@ -236,7 +236,7 @@ Otras propiedades declaradas:
 | `puerta` | Una puerta declarada del proyecto (`core/puertas`) no dejó pasar la ejecución (`nodos.js:709`) |
 | `regresion` | Las pruebas que no debían cambiar (línea base o no-cambiar) fallan tras el cambio del implementador (`nodos.js:573-577`) |
 
-Las decisiones se dan con `forge resume --decision continuar|aceptar|abortar`. `abortar` restaura los archivos al estado previo a la tarea.
+Las decisiones se dan con `fragua resume --decision continuar|aceptar|abortar`. `abortar` restaura los archivos al estado previo a la tarea.
 
 El diseño es deliberado: ante la duda, el ciclo **no da éxito**, pregunta. El coste es que una persona tiene que estar disponible; es una herramienta semiautomática.
 
@@ -249,7 +249,7 @@ El diseño es deliberado: ante la duda, el ciclo **no da éxito**, pregunta. El 
 ```mermaid
 flowchart TB
     subgraph EQ["Tu equipo"]
-        CLI["forge run"]
+        CLI["fragua run"]
         MOD["llamadas al modelo"]
         EST["estado en .sdd/motor"]
         COP["copia desechable del proyecto"]
@@ -320,7 +320,7 @@ El tiempo máximo (120 s) lo aplica el ejecutor del ciclo, no el comando `docker
 - **Un contenedor reduce el riesgo; no lo elimina.** Comparte el núcleo del sistema con tu equipo. Un fallo de Docker o del núcleo podría romper el aislamiento.
 - **Probado con Docker real solo en Windows 11 con Docker Desktop** (11 de 11 pruebas de `tests/sandbox-real.test.js`, según `SECURITY.md`, 2026-11-10). **Sin probar en Linux ni en macOS.** La integración continua de GitHub tiene trabajos de aislamiento y de Docker real; el análisis DOFA del 2026-11-28 registra que sobre el commit `9689619` pasaron (Linux, Windows y Docker), y que sobre el commit `5e83456`, el estado publicado hoy, **está en rojo con 40 pruebas fallidas** (debilidad D13 del DOFA). No cubre macOS.
 - **No hay cuota de disco** para la copia de trabajo.
-- **El modo clásico no aísla.** Con `forge run --motor clasico` las pruebas corren en tu equipo, sin aislamiento. Solo úsalo con código en el que ya confíes.
+- **El modo clásico no aísla.** Con `fragua run --motor clasico` las pruebas corren en tu equipo, sin aislamiento. Solo úsalo con código en el que ya confíes.
 - **Sin Docker no hay ciclo**: sale con código `4`. No cae al modo clásico por sí solo.
 - **La preparación de imágenes con bases fijadas por digest** y las acciones de CI fijadas por SHA son medidas de cadena de suministro declaradas en `SECURITY.md`, con una prueba que las vigila (`tests/endurecimiento-f3.test.js`, que no ejecuté).
 
@@ -348,7 +348,7 @@ Se describe a sí mismo en su cabecera como «una RED DE SEGURIDAD, no un límit
 
 - **Analiza texto.** Trocea el comando en palabras y lo compara con reglas. No ejecuta nada y no resuelve variables, alias ni funciones de shell; desde la fase 1A sí analiza el cuerpo de `eval`, de `sh -c` (hasta cuatro niveles) y las comillas ANSI-C.
 - **La defensa principal** es la configuración de permisos de Claude Code (`permissions.deny`) y el aislamiento del ciclo. Las garantías fuertes del proyecto son del motor del ciclo, no del hook (`docs/hooks.md`, `SECURITY.md`).
-- **Es independiente del motor.** `forge run`, `resume` y `verificar` no dependen de los hooks.
+- **Es independiente del motor.** `fragua run`, `resume` y `verificar` no dependen de los hooks.
 - Es una integración con **Claude Code**. Fuera de él, su fuerza varía (ver 3.5).
 
 El README del proyecto dice que el guardián «bloquea secretos». Según el análisis DOFA (D5), eso está inflado: el guardián bloquea ciertas formas de leer secretos, no cualquier lectura. Lo comprobé; ver la sección 3.3.
@@ -582,7 +582,7 @@ Antes de la spec `guardian-cierre-c07`, un hook que fallaba con un código disti
 
 ### 3.5 Fuera de Claude Code el guardián es consultivo en tres herramientas
 
-`forge init --con-hooks` puede instalar el guardián en otras herramientas, pero su fuerza depende de cada una (de `docs/GARANTIAS-Y-LIMITES.md`, que a su vez lo toma de la documentación de cada herramienta; **ninguna fila está probada en una instalación real**):
+`fragua init --con-hooks` puede instalar el guardián en otras herramientas, pero su fuerza depende de cada una (de `docs/GARANTIAS-Y-LIMITES.md`, que a su vez lo toma de la documentación de cada herramienta; **ninguna fila está probada en una instalación real**):
 
 | Herramienta | Si el hook falla | Lectura |
 |---|---|---|
@@ -661,7 +661,7 @@ Un código `0` no demuestra que el código sea correcto; la mutación es una mue
 ### 4.5 Un fallo corregido y uno pendiente que te afectan
 
 - **D2 (corregido e integrado en `tmp/unificar`, sin publicar):** tras `init` en proyectos con `"type": "commonjs"` (lo que escribe `npm init -y`), los hooks, que son ESM, fallaban con «Cannot use import statement outside a module». Como el guardián falla cerrado, **bloqueaba la herramienta**. Corregido en el commit `86b8d4c` (fusión `809032d`), integrado en la rama local `tmp/unificar`; **sin publicar** en `origin/desarrollo`. Si instalas desde la rama publicada en un proyecto así, te lo vas a encontrar.
-- **D13 (reparado en local, sin publicar):** la rama de integración publicada (`5e83456`) tenía 40 pruebas fallidas, casi todas de `forge run` y `forge resume`, que se detenían con «No se puede leer la spec para comprobar su aprobación». La causa eran los **fixtures de las pruebas**: no preparaban una aprobación firmada frente a la puerta nueva (mensaje del commit `8604ee2`). Era un fallo de la suite, no del producto, y no está relacionado con el alias `especificacion_activa`. La reparación vive en `desarrollo` local de la otra sesión (`e656da5`); la CI sobre un commit publicado nuevo **no está verificada**.
+- **D13 (reparado en local, sin publicar):** la rama de integración publicada (`5e83456`) tenía 40 pruebas fallidas, casi todas de `fragua run` y `fragua resume`, que se detenían con «No se puede leer la spec para comprobar su aprobación». La causa eran los **fixtures de las pruebas**: no preparaban una aprobación firmada frente a la puerta nueva (mensaje del commit `8604ee2`). Era un fallo de la suite, no del producto, y no está relacionado con el alias `especificacion_activa`. La reparación vive en `desarrollo` local de la otra sesión (`e656da5`); la CI sobre un commit publicado nuevo **no está verificada**.
 
 ---
 
@@ -709,7 +709,7 @@ Se comprueba con `fragua verificar --comprobar-evidencia`. Solo lee, y sale con 
 
 **Una incoherencia en la propia documentación.** La tabla de campos de `docs/cadena-de-evidencia.md` dice que `aprobador` guarda quién firmó la aprobación cuando la spec figura como `verificada`; la sección «Límites» del mismo documento dice que `aprobador` es «siempre `null` (`cadena.js:502`)». Lo comprobé el 2026-11-29 en el código (`core/evidencia/cadena.js:113-116`): `aprobador` se rellena (correo, nombre, usuario del sistema y fecha) cuando hay un registro de aprobación firmado, y es `null` si no lo hay; la frase «siempre `null`» de la sección «Límites» está desactualizada. Aun así, la firma usa una clave local que lee el mismo usuario (sección 6.3): no lo uses como prueba de identidad frente a otra persona.
 
-También declarado como pendiente: que la evidencia registre los modelos usados (`modelos` queda vacío en `forge verificar`, y `forge run` no produce informe de evidencia), y que la identidad de la imagen puede diferir de la usada si la etiqueta se movió entre medias.
+También declarado como pendiente: que la evidencia registre los modelos usados (`modelos` queda vacío en `fragua verificar`, y `fragua run` no produce informe de evidencia), y que la identidad de la imagen puede diferir de la usada si la etiqueta se movió entre medias.
 
 ---
 
@@ -717,7 +717,7 @@ También declarado como pendiente: que la evidencia registre los modelos usados 
 
 ### 6.1 Para qué sirven
 
-Una especificación (el documento que dice qué se va a construir) tiene que estar **aprobada** por una persona antes de que `forge run` avance. La constitución del proyecto prohíbe que un agente marque aprobaciones. Fragua lo apoya con un registro firmado, no con un simple «aprobada: true».
+Una especificación (el documento que dice qué se va a construir) tiene que estar **aprobada** por una persona antes de que `fragua run` avance. La constitución del proyecto prohíbe que un agente marque aprobaciones. Fragua lo apoya con un registro firmado, no con un simple «aprobada: true».
 
 ### 6.2 El camino de una aprobación
 
@@ -842,7 +842,7 @@ Dos columnas del mismo tamaño, a propósito.
 - El estado de la integración continua después del 2026-11-28.
 - Los códigos de salida 3 y 4: antes sin verificar; el 2026-12-01 se comprobó por lectura que se definen en `SALIDA` de `core/engine-cli.js` (`REVISION: 3`, `SIN_AISLAMIENTO: 4`) y que `run` y `resume` salen con ellos mediante `process.exit(SALIDA.REVISION)` y `process.exit(SALIDA.SIN_AISLAMIENTO)`; `docs/referencia-cli.md` los documenta. No se ejecutó un `run` real que los provoque.
 
-Fuentes de este capítulo: `docs/ciclo-verificado.md`, `docs/cadena-de-evidencia.md`, `docs/hooks.md`, `docs/GARANTIAS-Y-LIMITES.md`, `docs/limitations.md`, `SECURITY.md`, `docs/analisis/DOFA-2026-11-28.md`, `core/ciclo/grafo.js`, `core/ciclo/router.js`, `core/sandbox/politica.js` y `guardian/pre-tool-guard.js`.
+Fuentes de este capítulo: `docs/ciclo-verificado.md`, `docs/cadena-de-evidencia.md`, `docs/hooks.md`, `docs/GARANTIAS-Y-LIMITES.md`, `docs/limitations.md`, `SECURITY.md`, `docs/analisis/DOFA-2026-11-28.md` (análisis interno, no publicado), `core/ciclo/grafo.js`, `core/ciclo/router.js`, `core/sandbox/politica.js` y `guardian/pre-tool-guard.js`.
 
 ---
 **Navegación:** [Índice](00-indice.md) · [← El primer recorrido](03-primer-recorrido.md) · [Fortalezas, debilidades y competencia →](05-fortalezas-debilidades-y-competencia.md)

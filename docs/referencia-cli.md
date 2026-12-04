@@ -8,15 +8,7 @@ Referencia de la línea de comandos de Fragua. La fuente de verdad es el despach
 
 ## Órdenes y nombres
 
-El paquete (`package.json`, `bin`) instala tres órdenes que apuntan al mismo archivo, `cli/index.js`:
-
-| Orden | Estado |
-|---|---|
-| `fragua` | nombre actual |
-| `forge` | nombre antiguo, sigue funcionando |
-| `sdd-es` | nombre antiguo, sigue funcionando |
-
-La ayuda y los mensajes usan el nombre con el que se invocó el programa (`cli/index.js`, `ordenInvocada`). Si se ejecuta como `node cli/index.js`, se usa `fragua`. En esta referencia se escribe `fragua`; sustitúyelo por `forge` o `sdd-es` si prefieres.
+El paquete (`package.json`, `bin`) instala una sola orden, `fragua`, que arranca `cli/index.js`. Las órdenes `forge` y `sdd-es` se retiraron en la 5.0.0 (spec `2026-12-06-solo-la-orden-fragua`): quien las use en guiones debe cambiarlas por `fragua`. La instrucción `/forge` dentro de la herramienta de código no cambia.
 
 **Instalación:** el paquete `fragua` no está publicado en npm (no verificado; ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)). Las órdenes de esta referencia suponen `fragua` instalado desde el repositorio (`npm install -g .` dentro del clon) o, sin instalar, `node <ruta-al-clon>/cli/index.js <orden>`. Por eso no se usa `npx`.
 
@@ -49,7 +41,8 @@ No hay una tabla única: cada subcomando fija los suyos. Los de `run`, `resume` 
 | 9 | bajada de modo sin aprobar con `fragua aprobar modo` (`run`, `resume`) |
 | 10 | el modo exige un nivel de modelo para `qa` mayor que `motor.nivel_maximo` (`run`, `resume`) |
 | 11 | con `motor.implementador: turnos`, el proveedor no admite herramientas (`run`, `resume`). Código aún fuera de la tabla `SALIDA`: pendiente de decisión del dueño sobre el CA-006-02 de ADR-21; `/sdd.implementar` lo trata hoy como fallo |
-| 12 | ningún proveedor de modelos configurado (ni elegido ni deducible de las credenciales), o el elegido necesita un paquete opcional que no está instalado (`run`, `resume`) |
+| 12 | ningún proveedor de modelos configurado (ni elegido ni deducible de las credenciales) (`run`, `resume`) |
+| 15 | el proveedor elegido necesita un paquete opcional que no está instalado; el mensaje dice cómo instalarlo; no se llamó a ningún modelo ni se creó estado (`run`, `resume`). Hasta el 2026-12-03 este caso salía con 12 (spec `2026-12-06-codigo-propio-sin-el-paquete-del-proveedor`, borrador). 13 y 14 se dejan libres porque Node los usa para sus propios fallos |
 
 Desde la spec `runner-falla-cerrado`, el 5 de `run` y `resume` es «sin runner». No se confunde con el código 5 que devuelve `pytest` cuando no encuentra ninguna prueba: el ciclo verificado lo interpreta como «sin pruebas» (`core/ciclo/router.js`, `core/verificar/index.js`) y no se propaga como código del proceso.
 
@@ -100,7 +93,7 @@ La tabla usa el sufijo; antepón `FRAGUA_` (o `FORGE_`).
 | `INTEGRACIONES_HOSTS`, `INTEGRACIONES_ESCRITURA`, `INTEGRACIONES_DESTINOS` | `core/integraciones/` | Política del usuario para integraciones (hosts permitidos, proveedores en los que se puede escribir, destinos). Ver [INTEGRACIONES.md](INTEGRACIONES.md) |
 | `<NOMBRE_DEL_TOKEN>` | `core/integraciones/config.js` | El nombre lo declara el proyecto en `integraciones.<proveedor>_token_env` (debe empezar por `FORGE_` o `FRAGUA_`); no puede coincidir con una variable reservada |
 
-Los siguientes sufijos son de pruebas: `STUB_GUION` (guion del proveedor `stub`), `TEST_INTEGRACIONES`, `TEST_DOCKER` (activa las pruebas con Docker real).
+Los siguientes sufijos son de pruebas: `STUB_GUION` (guion del proveedor `stub`), `TEST_INTEGRACIONES`, `TEST_DOCKER` (activa las pruebas con Docker real), `PRUEBAS_REGISTRO` (copia del informe de la suite a un archivo), `PRUEBAS_CONCURRENCIA` y `PRUEBAS_TOPE_ARCHIVO_S` (archivos a la vez y tope por archivo en `scripts/pruebas.mjs`; ver [CONTRIBUTING.md](../CONTRIBUTING.md)).
 
 ### Orden de credenciales
 
@@ -174,10 +167,10 @@ fragua update --perfil completo
 
 ### `doctor`
 
-Diagnostica la instalación: integridad del plugin, instalación en el proyecto, `sdd.config.yaml`, integración y perfil instalados, hooks de `settings.json`, `CLAUDE.md`, `estado.json`, MCP, dashboard, aislamiento del ciclo verificado, integraciones externas y proveedor de modelos. Con `.sdd/`, comprueba que la orden `fragua` se encuentra y, si algo instalado la llama y no está, lo cuenta como problema y dice cómo resolverlo sin instalar nada global. Con `.sdd/`, dice el modo de riesgo y tu persona y lista, para el modo siguiente, cada puerta como `[existe]` o `[falta]` (informativo: no cuenta como problema). Lista también los restos retirados que sigan en el proyecto (no cuentan como problema ni se borran). Termina con un apartado «Siguiente paso».
+Diagnostica la instalación: integridad del plugin, instalación en el proyecto, `sdd.config.yaml`, integración y perfil instalados, hooks de `settings.json`, `CLAUDE.md`, `estado.json`, MCP, dashboard, aislamiento del ciclo verificado, integraciones externas y proveedor de modelos. Con `.sdd/`, comprueba que la orden `fragua` se encuentra y, si algo instalado la llama y no está, lo cuenta como problema y dice cómo resolverlo sin instalar nada global. Con `.sdd/`, dice el modo de riesgo y tu persona y, si el proyecto declara un modo o se pide con `--siguiente-modo`, lista para el modo siguiente cada puerta como `[existe]` o `[falta]` (informativo: no cuenta como problema). Lista también los restos retirados que sigan en el proyecto (no cuentan como problema ni se borran). Termina con un apartado «Siguiente paso».
 
 ```text
-fragua doctor [--integraciones-red] [--estricto]
+fragua doctor [--integraciones-red] [--estricto] [--siguiente-modo]
 ```
 
 `--estricto` hace que `doctor` salga con 1 si encuentra problemas (por defecto sale con 0 aunque diagnostique alguno). `--integraciones-red` (no está en la ayuda) añade la comprobación de red de las integraciones. El proveedor activo es el fijado (`FRAGUA_LLM_PROVIDER` o `llm.provider`) y, si no, el que sugieren las credenciales, en el [orden declarado](#orden-de-credenciales); sin ninguna no se supone ninguno. El «Siguiente paso» y las órdenes de los servicios MCP opcionales se escriben como las invoca cada herramienta instalada. Con la clave de ese proveedor definida hace una llamada mínima (`max_tokens` 32) al modelo para comprobar la conexión (`cli/comandos/doctor.js`, apartado «Ping al LLM»). Valida cada `modelo:` de `sdd.config.yaml` (un nivel, un alias o un modelo de la tabla de precios de cualquier proveedor; `embeddings_modelo` no cuenta). Si la instalación registró hooks para otra herramienta, comprueba el archivo de hooks, la copia de `.fragua/guardian/`, que `node` esté en el `PATH` y que la orden registrada responda desde la raíz y desde una subcarpeta (con una orden antigua, que `fragua` esté en el `PATH`); y fuera de Claude Code avisa de que las guardias de agentes de solo lectura no corren. Informa de los problemas en pantalla pero **no fija un código de salida distinto de 0** por ellos.
@@ -451,10 +444,16 @@ Acepta `--opcion valor` y `--opcion=valor`. Un argumento que no empiece por `--`
 - `--registrar` anota el resultado en la cadena de evidencia.
 - `--rojo-desde <ref>` (spec `2026-12-04-verificar-rojo-verde`, borrador) comprueba rojo→verde en la misma orden y el mismo aislamiento: tras pasar las pruebas sobre el código actual, las ejecuta otra vez sobre una copia temporal en la que el código de producción cambiado desde `<ref>` vuelve a su versión y el nuevo se quita (las pruebas, manifiestos y configuración no se revierten; los archivos borrados desde `<ref>` no se restauran). Debe **fallar**; si pasan también, o no hay código de producción cambiado, el veredicto es fallo (1). Solo con este rojo comprobado, contenedor y sin rebajas, `--registrar` registra el nivel `G2`; sin la opción el techo es `G1`. No se combina con los modos de solo lectura.
 - `--comprobar-evidencia`, `--comprobar-aprobaciones` y `--criterios` son de solo lectura y no se combinan con `--registrar`, `--mutacion`, `--comando`, `--archivos`, `--desde` ni `--mutacion-minima`.
-- `--informe-entrega` (spec `2026-12-05-informe-de-entrega-llano`, borrador) escribe en español llano qué dice la última verificación registrada: resultado, qué se comprobó, qué no y el nivel de garantía. Solo lee la evidencia (no ejecuta pruebas ni llama a modelos) y no se combina con las demás opciones salvo `--cwd`, `--json` y `--guardar` (que lo deja en `.sdd/entregas/` sin sobrescribir un archivo distinto). **Su código de salida no es el veredicto**: 0 informe generado, 1 no se generó (cadena rota o sin verificaciones) o no se pudo guardar. Para un programa, el resultado está en el campo `resultado` de `--json`. Ver [cadena-de-evidencia.md](cadena-de-evidencia.md#informe-de-entrega).
+- `--informe-entrega` (spec `2026-12-05-informe-de-entrega-llano`, borrador) escribe en español llano qué dice la última verificación registrada: resultado, qué se comprobó, qué no y el nivel de garantía. Solo lee la evidencia (no ejecuta pruebas ni llama a modelos) y no se combina con las demás opciones salvo `--cwd`, `--json` y `--guardar` (que lo deja en `.sdd/entregas/` sin sobrescribir un archivo distinto). El código de salida dice si lo registrado permite entregar (tabla de abajo; spec `2026-12-06-informe-de-entrega-no-sale-bien-sin-aprobacion`, borrador). El informe sale y se guarda igual aunque el código no sea 0, y los motivos van a la salida de errores; con `--json`, en `codigoSalida` e `impedimentos`. Ver [cadena-de-evidencia.md](cadena-de-evidencia.md#informe-de-entrega).
 - `--criterios` muestra la matriz de criterios de aceptación de la spec activa; con `--exigir-cobertura-de-criterios`, un criterio sin tarea o sin prueba da código 1.
 
-Códigos: 0 pasa, 1 falla, cero pruebas, rojo→verde no comprobado o uso incorrecto, 4 sin Docker o error de infraestructura, 5 no verificable (sin lenguaje cubierto; no se ejecutó nada). Ver [ciclo-verificado.md](ciclo-verificado.md) y [cadena-de-evidencia.md](cadena-de-evidencia.md).
+| Orden | Código y cuándo |
+|---|---|
+| `fragua verificar --informe-entrega` | 0: informe generado, la verificación pasó, el registro trae una aprobación comprobable de la especificación y no se hizo con el proveedor de pruebas |
+| `fragua verificar --informe-entrega` | 1: no permite entregar (fallo, ninguna prueba ejecutada, registro contradictorio, sin aprobación comprobable o proveedor de pruebas), o no se generó (cadena rota o sin verificaciones) o no se pudo guardar |
+| `fragua verificar --informe-entrega` | 4: aquella verificación no se pudo completar porque falló el entorno donde se comprueba |
+
+Códigos de las demás formas: 0 pasa, 1 falla, cero pruebas, rojo→verde no comprobado o uso incorrecto, 4 sin Docker o error de infraestructura, 5 no verificable (sin lenguaje cubierto; no se ejecutó nada). Ver [ciclo-verificado.md](ciclo-verificado.md) y [cadena-de-evidencia.md](cadena-de-evidencia.md).
 
 ```bash
 fragua verificar --cwd . --comando "npm test" --json
@@ -597,7 +596,7 @@ fragua run [--cwd <ruta>] [--tasks <json|archivo>] [--motor clasico|ciclo] [--fo
 - El ciclo solo se ejecuta en la etapa `code` (o avanza solo desde `tasks`); con `--force` se salta esa comprobación.
 - `--tasks` acepta un archivo JSON o el JSON en línea. Sin él lee las tareas de `.sdd/estado-tareas.json` o de la spec activa.
 - `--parallel-threshold` (por defecto 3) y `--stop-on-failure` (por defecto verdadero) no están en la ayuda. `--cwd` tampoco.
-- Antes de cualquier efecto exige un proveedor utilizable: sin la clave del elegido sale con 6 y sin ningún proveedor, con 12. El proveedor de pruebas (`stub`) solo vale si lo pides tú (`--proveedor stub` o `FRAGUA_LLM_PROVIDER=stub`).
+- Antes de cualquier efecto exige un proveedor utilizable: sin la clave del elegido sale con 6, sin ningún proveedor con 12 y sin el paquete opcional del elegido con 15. El proveedor de pruebas (`stub`) solo vale si lo pides tú (`--proveedor stub` o `FRAGUA_LLM_PROVIDER=stub`).
 - Un solo ciclo por proyecto a la vez (candado en el proyecto).
 - `run --help` y `run -h` muestran la ayuda general.
 
@@ -616,7 +615,7 @@ fragua resume [--cwd <ruta>] [--decision continuar|aceptar|abortar] [--tarea <id
               [--iteraciones-extra N] [--presupuesto-extra USD] [--motor clasico|ciclo] [--force]
 ```
 
-Si una tarea espera tu decisión, la muestra sin gastar nada hasta que indiques `--decision`: `continuar` (opcionalmente con más iteraciones o presupuesto), `aceptar` (dar la tarea por buena) o `abortar` (restaurar los archivos al estado previo). `--tarea` limita la decisión a una tarea (no está en la ayuda); sin él vale para todas las pendientes de decisión. Con tareas pendientes y ninguna en revisión, `--decision` sale con 1. Si no hay nada que retomar (sin registro de una ejecución anterior, o con todas las tareas completadas) lo dice y sale con 0, sin mirar `--decision`. En lo demás, mismos códigos de salida que `run`.
+Si una tarea espera tu decisión, la muestra sin gastar nada hasta que indiques `--decision`: `continuar` (opcionalmente con más iteraciones o presupuesto), `aceptar` (dar la tarea por buena) o `abortar` (restaurar los archivos al estado previo). `--tarea` limita la decisión a una tarea (no está en la ayuda); sin él vale para todas las pendientes de decisión. Si no hay nada que retomar (sin registro de una ejecución anterior, o con todas las tareas completadas) lo dice y sale con 0. Con tareas pendientes y ninguna en revisión, o sin nada que decidir, `--decision` no se aplica y la orden sale con 1 diciéndolo (lo segundo, desde la spec `2026-12-06-decision-sin-nada-que-decidir`, borrador; antes salía con 0). En lo demás, mismos códigos de salida que `run`.
 
 ```bash
 fragua resume --decision continuar --presupuesto-extra 1

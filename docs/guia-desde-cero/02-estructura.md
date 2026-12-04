@@ -2,7 +2,7 @@
 
 > Escrito para: una persona que ya sabe, a grandes rasgos, que Fragua es un marco para especificar y verificar software con ayuda de un modelo de lenguaje, pero que nunca abrió su repositorio. No hace falta saber JavaScript.
 
-> Estado de las cifras: se contaron con comandos el 2026-11-28 sobre la rama `desarrollo` (commit `5e83456`). Los hechos de calidad y los límites vienen del análisis `docs/analisis/DOFA-2026-11-28.md`. Lo que no se pudo ejecutar se marca como «sin probar».
+> Estado de las cifras: se contaron con comandos el 2026-11-28 sobre la rama `desarrollo` (commit `5e83456`). Los hechos de calidad y los límites vienen de un análisis interno, no publicado: `docs/analisis/DOFA-2026-11-28.md`. Lo que no se pudo ejecutar se marca como «sin probar».
 
 > Actualización 2026-11-29: recontados en la rama local `tmp/unificar` los archivos de `tests/` (363; 242 `*.test.js`), `guardian/` (16) y `plantillas/` (18), y los de una instalación limpia (162 archivos: 6 comandos, 14 agentes, 16 hooks, 17 plantillas, 51 documentos). El resto de cifras sigue siendo del 2026-11-28 sobre `5e83456`. `zzz-export/` no existe en este checkout; la mención anterior (`vacía al listarla`) era un error y se retira.
 
@@ -24,8 +24,8 @@ Cada término se explica aquí una vez. Los demás capítulos lo dan por sabido.
 | Término | Qué significa en este proyecto |
 |---|---|
 | **Fragua** | El nombre actual del producto. Se renombró el 2026-10-13 (según `.sdd/INDICE.md`). El paquete de npm se llama `fragua`. |
-| **FORGE / forge** | El nombre anterior. Sigue vivo en el código, en la documentación vieja y como comando (`forge`). |
-| **`sdd-es`** | Un tercer nombre de comando. `package.json` lo declara junto a `fragua` y `forge`; los tres arrancan el mismo archivo, `cli/index.js`. |
+| **FORGE / forge** | El nombre anterior. Sigue vivo en el código, en la documentación vieja y en la instrucción `/forge`; la orden de terminal `forge` se retiró en la 5.0.0. |
+| **`sdd-es`** | Un nombre de orden antiguo, retirado en la 5.0.0. La única orden es `fragua`. |
 | **SDD** | «Desarrollo guiado por especificaciones»: primero se escribe qué se quiere (la especificación), luego el plan, luego las tareas, luego el código. |
 | **Herramienta de destino** | El asistente de código donde se instala Fragua: Claude Code, Codex CLI, Cursor, etc. El repositorio la llama también «integración» o «anfitrión». |
 | **Comando** | Un archivo Markdown (texto) que se escribe como orden en el chat, por ejemplo `/sdd.especificar`. Es texto para el modelo, no código. |
@@ -498,7 +498,7 @@ La estructura tiene decisiones razonables y también fricciones reales. Esta sec
 ### Varios nombres para lo mismo
 
 - El producto es **Fragua** desde 2026-10-13, pero el código, los mensajes y gran parte de la documentación dicen **FORGE**. El propio `.sdd/INDICE.md` avisa de que los documentos anteriores a esa fecha «no se reescriben».
-- Hay **tres comandos** (`fragua`, `forge`, `sdd-es`) que hacen lo mismo. `cli/index.js` traduce el nombre en los mensajes según cómo se invocó.
+- Hay **una sola orden de terminal**, `fragua` (las otras dos se retiraron en la 5.0.0).
 - El paquete de npm es `fragua`, pero el plugin de Claude Code se llama `forge` (`.claude-plugin/plugin.json`). Antes se llamó `forja-mvp`. El `settings.json` del propio repositorio (`.claude/settings.json`, el que usa quien desarrolla Fragua) menciona `forge-sdd` en algunos permisos; la plantilla que se instala en un proyecto ajeno (`.claude-plugin/.claude/settings.json`) ya no lleva permisos de desarrollo desde la fase 2A.
 - Hay un riesgo concreto derivado de esto (DOFA, A7): la ayuda y varios documentos recomiendan `npx forge ...` y `npx fragua ...` mientras el paquete no está publicado. `npx` ejecutaría lo que exista en npm con ese nombre. El README ya avisa de que `npx forge` descarga otro paquete.
 

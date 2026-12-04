@@ -13,6 +13,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cmdVerificar, leerOpciones } from '../cli/verificar.js';
 import { registrarVerificacion } from '../core/verificar/registro.js';
+import { hashDeArchivo, registrarAprobacion } from '../core/aprobaciones-identidad.js';
 import { crearResultado } from '../core/verificar/resultado.js';
 import { hashDeInforme } from '../core/evidencia/cadena.js';
 import { MARCA_SIN_MODELO_REAL } from '../core/modos/garantia.js';
@@ -68,6 +69,14 @@ const seccion = (/** @type {string} */ t, /** @type {string} */ titulo) => {
   const f = resto.indexOf('\n## ');
   return f === -1 ? resto : resto.slice(0, f);
 };
+/** Spec activa `s1` aprobada de verdad: registro firmado con la clave local de `home` (lo que deja `fragua aprobar spec`). */
+function aprobar(/** @type {string} */ dir, /** @type {string} */ home) {
+  const spec = join(dir, '.sdd', 'especificaciones', 's1', 'spec.md');
+  mkdirSync(dirname(spec), { recursive: true });
+  writeFileSync(spec, '# spec\n');
+  writeFileSync(join(dir, '.sdd', 'estado.json'), JSON.stringify({ schemaVersion: '1.0', pipeline_step: 'code', spec_activa: 's1', spec_aprobado: true }));
+  registrarAprobacion(dir, { tipo: 'spec', id: 's1', artefacto: '.sdd/especificaciones/s1/spec.md', sha256: hashDeArchivo(dir, spec) ?? '', quien: { email: 'dueno@ejemplo.test', nombre: 'Persona Dueña', usuarioSO: 'dueno' } }, { env: { FORGE_HOME: home } });
+}
 const PROHIBIDAS = /certificad|garantizad|\bsegur[oa]s?\b|libre de errores|aprobado por (fragua|forja)/i;
 
 describe('opciones (CA-001, CA-011)', () => {
@@ -115,7 +124,8 @@ describe('contenido (CA-003, CA-004, CA-005, CA-010)', () => {
     const { dir, home } = nuevo();
     const { id } = registrar(dir, home, PASA);
     const r = await correr(['--informe-entrega', '--cwd', dir], home);
-    assert.equal(r.codigo, 0, r.err);
+    // D8: se genera, pero sin aprobación no sale con 0
+    assert.equal(r.codigo, 1, r.err);
     const t = r.out;
     assert.match(t, /^# Informe de entrega/);
     assert.match(seccion(t, 'Resumen'), /^Resultado: PASÓ lo que se comprobó/m);
@@ -139,21 +149,21 @@ describe('contenido (CA-003, CA-004, CA-005, CA-010)', () => {
     assert.match(seccion(t, 'De dónde sale cada dato'), /evidencia\.garantia/);
   });
 
-  /** @type {[string, Record<string, any>, string, RegExp][]} */
+  /** @type {[string, Record<string, any>, string, RegExp, number][]} */
   const CASOS = [
-    ['pruebas que fallan', { ...PASA, veredicto: 'falla', codigoPruebas: 1 }, 'falla', /^Resultado: NO PASÓ/m],
-    ['sin pruebas', { ...PASA, veredicto: 'sin_pruebas', codigoPruebas: 5 }, 'sin_pruebas', /^Resultado: NO SE EJECUTÓ NINGUNA PRUEBA/m],
-    ['sin aislamiento', { veredicto: 'infraestructura', comando: 'npm test' }, 'infraestructura', /^Resultado: NO SE PUDO COMPLETAR/m],
-    ['rechazada antes de ejecutar', { veredicto: 'falla', motivo: 'sin comando' }, 'falla', /^Resultado: NO PASÓ/m],
-    ['registro que se contradice', { ...PASA, codigoPruebas: 1 }, 'incoherente', /^Resultado: REGISTRO CONTRADICTORIO/m],
-    ['pasa sin código de las pruebas', { veredicto: 'pasa' }, 'incoherente', /^Resultado: REGISTRO CONTRADICTORIO/m],
+    ['pruebas que fallan', { ...PASA, veredicto: 'falla', codigoPruebas: 1 }, 'falla', /^Resultado: NO PASÓ/m, 1],
+    ['sin pruebas', { ...PASA, veredicto: 'sin_pruebas', codigoPruebas: 5 }, 'sin_pruebas', /^Resultado: NO SE EJECUTÓ NINGUNA PRUEBA/m, 1],
+    ['sin aislamiento', { veredicto: 'infraestructura', comando: 'npm test' }, 'infraestructura', /^Resultado: NO SE PUDO COMPLETAR/m, 4],
+    ['rechazada antes de ejecutar', { veredicto: 'falla', motivo: 'sin comando' }, 'falla', /^Resultado: NO PASÓ/m, 1],
+    ['registro que se contradice', { ...PASA, codigoPruebas: 1 }, 'incoherente', /^Resultado: REGISTRO CONTRADICTORIO/m, 1],
+    ['pasa sin código de las pruebas', { veredicto: 'pasa' }, 'incoherente', /^Resultado: REGISTRO CONTRADICTORIO/m, 1],
   ];
-  for (const [nombre, datos, resultado, titular] of CASOS) {
+  for (const [nombre, datos, resultado, titular, esperado] of CASOS) {
     test(`${nombre}: nunca dice que pasó`, async () => {
       const { dir, home } = nuevo();
       registrar(dir, home, datos);
       const { codigo, j } = await datosDe(dir, home);
-      assert.equal(codigo, 0, 'el informe se genera: el código no es el veredicto');
+      assert.equal(codigo, esperado, 'D8: el informe se genera y el código dice que no se puede entregar');
       assert.equal(j.resultado, resultado);
       assert.match(j.texto, titular);
       assert.doesNotMatch(j.texto, /^Resultado: PASÓ/m);
@@ -205,7 +215,8 @@ describe('contenido (CA-003, CA-004, CA-005, CA-010)', () => {
     registrar(dir, home, PASA);
     rehacerSinFirma(dir, (j) => { j.evidencia.garantia = 'G3'; });
     const { codigo, j } = await datosDe(dir, sinClave());
-    assert.equal(codigo, 0, JSON.stringify(j));
+    assert.equal(codigo, 1, JSON.stringify(j));
+    assert.equal(j.ok, true);
     assert.deepEqual(j.garantia, { registrada: 'G3', mostrada: 'G1' });
     assert.match(j.texto, /El registro dice G3/);
     assert.match(j.texto, /encadenada, no firmada/);
@@ -282,11 +293,11 @@ describe('guardar y solo lectura (CA-001, CA-009, CA-010)', () => {
     assert.equal(existsSync(join(dir, '.sdd', 'entregas')), false);
 
     const g = await datosDe(dir, home, ['--guardar']);
-    assert.equal(g.codigo, 0);
+    assert.equal(g.codigo, 1, 'se guarda igual, pero la última verificación falla');
     assert.equal(g.j.archivo, `.sdd/entregas/entrega-${id}.md`);
     const ruta = join(dir, g.j.archivo);
     assert.equal(readFileSync(ruta, 'utf8'), `${g.j.texto}\n`);
-    assert.equal((await datosDe(dir, home, ['--guardar'])).codigo, 0, 'repetir con el mismo contenido no es un error');
+    assert.equal((await datosDe(dir, home, ['--guardar'])).j.archivo, g.j.archivo, 'repetir con el mismo contenido no es un error');
     writeFileSync(ruta, 'retocado a mano\n');
     const r = await correr(['--informe-entrega', '--guardar', '--cwd', dir], home);
     assert.equal(r.codigo, 1);
@@ -308,12 +319,99 @@ describe('con la orden real (CA-001)', () => {
     const v = spawnSync(process.execPath, [join(RAIZ, 'tests', 'fixtures', 'verificar-docker-falso.mjs'), '--cwd', dir, '--registrar', '--json'], { encoding: 'utf8', timeout: 120_000, env });
     assert.equal(v.status, 0, v.stdout + v.stderr);
     const e = spawnSync(process.execPath, [join(RAIZ, 'cli', 'index.js'), 'verificar', '--informe-entrega', '--cwd', dir, '--json'], { encoding: 'utf8', timeout: 60_000, env });
-    assert.equal(e.status, 0, e.stdout + e.stderr);
+    assert.equal(e.status, 1, 'D8: sin aprobación el proceso no sale con 0\n' + e.stdout + e.stderr);
     const j = JSON.parse(e.stdout);
     assert.equal(j.resultado, 'pasa');
     assert.equal(j.garantia.mostrada, 'G1');
     assert.equal(j.informe.id, JSON.parse(v.stdout).registro.id);
     assert.doesNotMatch(j.texto, PROHIBIDAS);
     assert.ok(!j.texto.includes(base));
+
+    // Con la spec aprobada y una verificación nueva, el proceso sí sale con 0
+    aprobar(dir, join(base, 'home'));
+    const v2 = spawnSync(process.execPath, [join(RAIZ, 'tests', 'fixtures', 'verificar-docker-falso.mjs'), '--cwd', dir, '--registrar', '--json'], { encoding: 'utf8', timeout: 120_000, env });
+    assert.equal(v2.status, 0, v2.stdout + v2.stderr);
+    const e2 = spawnSync(process.execPath, [join(RAIZ, 'cli', 'index.js'), 'verificar', '--informe-entrega', '--cwd', dir, '--json'], { encoding: 'utf8', timeout: 60_000, env });
+    assert.equal(e2.status, 0, e2.stdout + e2.stderr);
+  });
+});
+
+describe('código de salida: solo 0 si lo registrado permite entregar (spec 2026-12-06, D8)', () => {
+  test('pasa y con aprobación comprobable: 0, sin impedimentos y sin nada en errores', async () => {
+    const { dir, home } = nuevo();
+    aprobar(dir, home);
+    registrar(dir, home, PASA);
+    const r = await correr(['--informe-entrega', '--json', '--cwd', dir], home);
+    assert.equal(r.codigo, 0, r.out + r.err);
+    const j = JSON.parse(r.out);
+    assert.equal(j.codigoSalida, 0);
+    assert.deepEqual(j.impedimentos, []);
+    assert.match(j.texto, /Aprobación: el registro anota una aprobación/);
+    assert.equal(r.err, '');
+  });
+
+  test('pasa sin aprobación: 1, el informe sale y se guarda igual, y la orden dice por qué', async () => {
+    const { dir, home } = nuevo();
+    registrar(dir, home, PASA);
+    const r = await correr(['--informe-entrega', '--guardar', '--cwd', dir], home);
+    assert.equal(r.codigo, 1);
+    assert.match(r.out, /^# Informe de entrega/);
+    assert.match(r.out, /Resultado: PASÓ lo que se comprobó/);
+    assert.match(r.out, /Guardado en \.sdd\/entregas\//);
+    assert.match(r.err, /no se puede dar por entregad/i);
+    assert.match(r.err, /aprobación/);
+    assert.equal(readdirSync(join(dir, '.sdd', 'entregas')).length, 1);
+    const { j } = await datosDe(dir, home);
+    assert.equal(j.codigoSalida, 1);
+    assert.deepEqual(j.impedimentos.map((/** @type {any} */ x) => x.clave), ['aprobacion']);
+  });
+
+  test('una aprobación solo declarada no vale', async () => {
+    const { dir, home } = nuevo();
+    aprobar(dir, home);
+    // La spec cambia después de aprobarse: queda solo el booleano del estado
+    writeFileSync(join(dir, '.sdd', 'especificaciones', 's1', 'spec.md'), '# otra cosa\n');
+    registrar(dir, home, PASA);
+    const { codigo, j } = await datosDe(dir, home);
+    assert.equal(codigo, 1);
+    assert.deepEqual(j.impedimentos.map((/** @type {any} */ x) => x.clave), ['aprobacion']);
+  });
+
+  /** @type {[string, Record<string, any>, number][]} */
+  const CON_APROBACION = [
+    ['pruebas que fallan', { ...PASA, veredicto: 'falla', codigoPruebas: 1 }, 1],
+    ['sin pruebas', { ...PASA, veredicto: 'sin_pruebas', codigoPruebas: 5 }, 1],
+    ['registro contradictorio', { ...PASA, codigoPruebas: 1 }, 1],
+    ['fallo del entorno', { veredicto: 'infraestructura', comando: 'npm test' }, 4],
+  ];
+  for (const [nombre, datos, esperado] of CON_APROBACION) {
+    test(`con aprobación y ${nombre}: sale con ${esperado}`, async () => {
+      const { dir, home } = nuevo();
+      aprobar(dir, home);
+      registrar(dir, home, datos);
+      const { codigo, j } = await datosDe(dir, home);
+      assert.equal(codigo, esperado, JSON.stringify(j.impedimentos));
+      assert.equal(j.codigoSalida, esperado);
+      assert.deepEqual(j.impedimentos.map((/** @type {any} */ x) => x.clave), ['resultado']);
+    });
+  }
+
+  test('con el proveedor de pruebas no sale con 0 aunque pase y esté aprobado', async () => {
+    const { dir, home } = nuevo();
+    aprobar(dir, home);
+    registrar(dir, home, PASA, { modelos: [{ proveedor: 'stub', modelo: 'doble', llamadas: 1 }] });
+    const { codigo, j } = await datosDe(dir, home);
+    assert.equal(codigo, 1);
+    assert.deepEqual(j.impedimentos.map((/** @type {any} */ x) => x.clave), ['sin-modelo-real']);
+  });
+
+  test('la referencia, la cadena de evidencia y el contrato publican la tabla', () => {
+    const leer = (/** @type {string} */ r) => readFileSync(join(RAIZ, r), 'utf8').replace(/\r\n/g, '\n');
+    for (const archivo of ['docs/referencia-cli.md', 'docs/cadena-de-evidencia.md', 'docs/contrato/LEEME.md']) {
+      const t = leer(archivo);
+      assert.match(t, /--informe-entrega`[^\n]*\|[^\n]*0[^\n]*aprobación/, `${archivo}: falta la fila del 0`);
+      assert.match(t, /--informe-entrega`[^\n]*\|[^\n]*4[^\n]*entorno/, `${archivo}: falta la fila del 4`);
+      assert.doesNotMatch(t, /código de salida no es el veredicto|0 informe generado/, `${archivo}: queda la regla antigua`);
+    }
   });
 });

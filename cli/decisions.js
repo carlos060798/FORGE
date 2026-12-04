@@ -2,13 +2,14 @@
  * cli/decisions.js — Gestión del store de decisiones arquitectónicas
  *
  * Comandos:
- *   forge decisions list                → lista decisiones activas
- *   forge decisions search "<consulta>" → búsqueda semántica TF-IDF
- *   forge decisions add "<texto>"       → registra decisión manual
- *   forge decisions consolidate         → elimina obsoletas antiguas
- *   forge decisions migrate             → importa ADRs.jsonl existente al store SQLite
+ *   fragua decisions list                → lista decisiones activas
+ *   fragua decisions search "<consulta>" → búsqueda semántica TF-IDF
+ *   fragua decisions add "<texto>"       → registra decisión manual
+ *   fragua decisions consolidate         → elimina obsoletas antiguas
+ *   fragua decisions migrate             → importa ADRs.jsonl existente al store SQLite
  */
 
+import { hayColor } from '../core/color.js';
 import { join, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 
@@ -27,12 +28,14 @@ async function cargarStore(cwd) {
   return new DecisionStore(adrDir);
 }
 
+/** @param {string} codigo */
+const color = (codigo) => (/** @type {string} */ s) => (hayColor() ? `\x1b[${codigo}m${s}\x1b[0m` : String(s));
 const COLORES = {
-  verde:   (s) => `\x1b[32m${s}\x1b[0m`,
-  cyan:    (s) => `\x1b[36m${s}\x1b[0m`,
-  gris:    (s) => `\x1b[90m${s}\x1b[0m`,
-  amarillo:(s) => `\x1b[33m${s}\x1b[0m`,
-  negrita: (s) => `\x1b[1m${s}\x1b[0m`,
+  verde:   color('32'),
+  cyan:    color('36'),
+  gris:    color('90'),
+  amarillo:color('33'),
+  negrita: color('1'),
 };
 
 export async function cmdDecisions(args, cwd = process.cwd()) {

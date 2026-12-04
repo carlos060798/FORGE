@@ -22,7 +22,7 @@ FORGE es extensible via **Model Context Protocol (MCP)**. Cada integración aña
 
 ### Requisito
 
-MCP de Vercel instalado en Claude Code. Verifica con `forge doctor`.
+MCP de Vercel instalado en Claude Code. Verifica con `fragua doctor`.
 
 ### Cómo activar
 
@@ -37,7 +37,7 @@ MCP de Vercel instalado en Claude Code. Verifica con `forge doctor`.
 /sdd.desplegar vercel → alias técnico del mismo flujo
 ```
 
-FORGE detecta automáticamente si el MCP está disponible via `forge doctor`. Si no está, sugiere instalarlo.
+FORGE detecta automáticamente si el MCP está disponible via `fragua doctor`. Si no está, sugiere instalarlo.
 
 ### Qué hace
 
@@ -114,7 +114,7 @@ Añadir a la tabla de routing en `commands/forge.md`:
 | "despliega en <servicio>" | skill `<nombre>` |
 ```
 
-### Paso 3 — Actualizar forge doctor
+### Paso 3 — Actualizar fragua doctor
 
 Añadir la detección del MCP en `cli/index.js` → función `cmdDoctor()`:
 

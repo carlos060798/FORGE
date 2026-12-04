@@ -14,14 +14,14 @@
  *                              que borrar, reordenar o editar una línea del medio se detecta.
  *   4. `comprobarDelegaciones` un artefacto con `estado: aprobado_por_delegacion` solo vale si hay un
  *                              registro verificable (firma, cadena y hash vigente del archivo).
- *   5. `firmarEvento`          firma los eventos de `forge step --force` (motivo obligatorio).
+ *   5. `firmarEvento`          firma los eventos de `fragua step --force` (motivo obligatorio).
  *
  * LÍMITE (dicho sin adornos). El agente de código corre con el MISMO usuario del sistema operativo que la
  * persona. Esa clave HMAC es un archivo que ese usuario puede leer, así que un proceso con sus permisos
  * puede, en teoría, (a) leer la clave y fabricar registros firmados, o (b) abrir un seudoterminal
  * (pty), leer el código en pantalla y teclearlo. NO hay separación criptográfica total entre «la persona» y
  * «el agente» mientras compartan usuario del SO. Lo que sí consigue esta mitigación:
- *   - un agente que ejecuta `forge aprobar` desde una herramienta sin terminal (el caso normal de Claude
+ *   - un agente que ejecuta `fragua aprobar` desde una herramienta sin terminal (el caso normal de Claude
  *     Code, scripts, CI) es rechazado; no existe ninguna opción para saltarse el terminal;
  *   - el humano ve y teclea un código: una aprobación accidental o automática por flujo es imposible;
  *   - lo aprobado queda atribuido, fechado y atado al hash del archivo: cambiar el archivo después
@@ -268,7 +268,7 @@ export function specActivaDeEstado(estado) {
 /**
  * Puerta real de la spec: el booleano `spec_aprobado` de `.sdd/estado.json` lo puede escribir cualquiera con acceso al
  * archivo (informe REVERIFICACION-SEGURIDAD, C-03), así que pasar de `spec` a `plan` exige además el registro firmado
- * por `forge aprobar spec` con el hash VIGENTE del archivo: si la spec cambió después de aprobarse, hay que aprobarla de nuevo.
+ * por `fragua aprobar spec` con el hash VIGENTE del archivo: si la spec cambió después de aprobarse, hay que aprobarla de nuevo.
  * @param {string} cwd @param {Record<string, any>} estado @param {Entorno} [env]
  * @returns {string|null}  el motivo del rechazo, o null si hay aprobación verificable
  */

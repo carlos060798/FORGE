@@ -170,7 +170,7 @@ export class LibroDeGasto {
   }
 
   /**
-   * Gasto de cada tarea de la sesión (para `forge status`).
+   * Gasto de cada tarea de la sesión (para `fragua status`).
    * @returns {Record<string, { usd: number, llamadas: number }>}
    */
   porTarea() {

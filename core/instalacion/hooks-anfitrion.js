@@ -658,7 +658,7 @@ export const PLANTILLAS_HOOKS = Object.freeze({
     // Plugin V1 (documentado en migrate-v1): función `Plugin` con "tool.execute.before"; `throw` bloquea.
     // Falla cerrado: si `fragua` no existe o sale con código distinto de 0, se lanza.
     contenido: (orden) => [
-      '// Generado por Fragua (forge init --con-hooks). Registra el guardián antes de cada herramienta.',
+      '// Generado por Fragua (fragua init --con-hooks). Registra el guardián antes de cada herramienta.',
       '// Falla cerrado: si `fragua` no se puede ejecutar o bloquea, la herramienta no se ejecuta.',
       'import { spawnSync } from "node:child_process";',
       '',

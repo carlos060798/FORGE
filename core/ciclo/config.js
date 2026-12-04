@@ -85,6 +85,8 @@ const SIN_PRECIO = ['avisar', 'rechazar'];
 const IMPLEMENTADORES = ['bloque', 'turnos'];
 const TOPE_TURNOS = 200;
 const MUTACION = ['no', 'informar', 'exigir'];
+/** Claves que se leen sin valor por defecto: `sandbox.requerido` (ADR-65, core/ciclo/entorno-pruebas.js). */
+const SIN_VALOR_POR_DEFECTO = /** @type {Record<string, string[]>} */ ({ sandbox: ['requerido'] });
 
 /**
  * ¿Es `clave` una clave que la sección `nombre` reconoce? Solo estas se vigilan por sangría: una
@@ -95,7 +97,7 @@ function claveConocida(nombre, clave) {
   if (nombre === 'modelos') return esNivel(clave);
   if (nombre === 'precios') return Object.keys(SUFIJOS_TODOS).some((s) => clave.endsWith(s) && clave.length > s.length);
   const defectos = /** @type {Record<string, object>} */ (POR_DEFECTO)[nombre];
-  return Boolean(defectos) && Object.prototype.hasOwnProperty.call(defectos, clave);
+  return (Boolean(defectos) && Object.prototype.hasOwnProperty.call(defectos, clave)) || Boolean(SIN_VALOR_POR_DEFECTO[nombre]?.includes(clave));
 }
 
 /**

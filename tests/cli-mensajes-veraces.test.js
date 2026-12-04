@@ -68,12 +68,14 @@ describe("referencia de la CLI frente a lo que hacen las órdenes (E-08)", () =>
     } finally { p.limpiar(); }
   };
 
-  test("resume --decision sin nada que retomar sale con 0; con pendientes y ninguna en revisión, con 1", () => {
+  // Antes sin nada que retomar salía con 0; la decisión D15 del dueño lo cambia (spec 2026-12-06-decision-sin-nada-que-decidir)
+  test("resume --decision sin nada que retomar sale con 1; con pendientes y ninguna en revisión, también", () => {
     const sinRegistro = reanudar([]);
-    assert.equal(sinRegistro.status, 0, sinRegistro.salida);
+    assert.equal(sinRegistro.status, 1, sinRegistro.salida);
     assert.match(sinRegistro.salida, /nada que retomar/);
+    assert.match(sinRegistro.salida, /--decision no se aplica/);
     const completas = reanudar([["task_completed", "T1"]]);
-    assert.equal(completas.status, 0, completas.salida);
+    assert.equal(completas.status, 1, completas.salida);
     assert.match(completas.salida, /completadas/);
     const pendiente = reanudar([["task_failed", "T1"]]);
     assert.equal(pendiente.status, 1, pendiente.salida);

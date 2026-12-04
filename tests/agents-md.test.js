@@ -117,7 +117,7 @@ describe("CA-003-01 — el repositorio de FORGE tiene su archivo de instruccione
     // Cada restricción aparece por sus palabras clave (el archivo resume, no copia)
     const CLAVES = [
       [/código generado/, /anfitrión/], [/dependencias nuevas/, /ADR/], [/versión mínima del runtime/, /MAYOR/],
-      [/secretos/, /registros/], [/\.git\//, /\.env/], [/degradar en silencio/], [/forge run/, /forge resume/], [/interfaz pública/, /MAYOR/],
+      [/secretos/, /registros/], [/\.git\//, /\.env/], [/degradar en silencio/], [/fragua run/, /fragua resume/], [/interfaz pública/, /MAYOR/],
     ];
     assert.equal(CLAVES.length, restricciones.length, "la constitución cambió de número de restricciones: revisa AGENTS.md");
     for (const [i, claves] of CLAVES.entries()) {

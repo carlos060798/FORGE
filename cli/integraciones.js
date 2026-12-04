@@ -1,5 +1,5 @@
 /**
- * integraciones.js — `forge integraciones ...` (F4.1, F4.3)
+ * integraciones.js — `fragua integraciones ...` (F4.1, F4.3)
  *
  *   leer <proveedor> <referencia>      trae el elemento, lo convierte en dato y deja una tarea lista
  *   publicar <tarea> --proveedor <p> --referencia <r> [--tipo comentario|propuesta] [--base <rama>]
@@ -9,7 +9,7 @@
  *   aprobar <id> --huella <hex>        publica (la aprobación explícita; sin --huella solo muestra y sale con 2)
  *   rechazar <id> [--motivo <texto>]
  *   estado                             interruptor, operaciones por proveedor, cola
- *   doctor [--red]                     el diagnóstico de `forge doctor`, solo de integraciones
+ *   doctor [--red]                     el diagnóstico de `fragua doctor`, solo de integraciones
  *   apagar | encender                  interruptor general
  *
  * Códigos de salida: 0 bien · 1 rechazo o fallo · 2 uso incorrecto.
@@ -17,8 +17,8 @@
  * Todo lo que se imprime pasa por `paraTerminal`: ninguna secuencia de escape ni carácter de control
  * de un archivo del proyecto llega a la terminal (H6).
  *
- * Este módulo solo se carga (import dinámico) al invocar `forge integraciones`, `forge doctor` o
- * `forge status` con integraciones activas: quien no las usa no lo importa jamás (HU-005).
+ * Este módulo solo se carga (import dinámico) al invocar `fragua integraciones`, `fragua doctor` o
+ * `fragua status` con integraciones activas: quien no las usa no lo importa jamás (HU-005).
  * Nada aquí llama a un modelo ni deja que un modelo llegue a una operación de red (RF-001, RF-002).
  *
  * El token se lee del entorno con `leerToken`/`leerUsuario`, solo del proveedor activo y solo cuando
@@ -424,7 +424,7 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
 }
 
 /**
- * Líneas de estado de las integraciones: para `forge integraciones estado` y `forge status`.
+ * Líneas de estado de las integraciones: para `fragua integraciones estado` y `fragua status`.
  * No lee el entorno de tokens ni usa la red.
  * @param {string} cwd
  * @param {Record<string, string|undefined>} [env]
@@ -463,7 +463,7 @@ export function lineasEstado(cwd, env = process.env, config) {
   return l.map((s) => paraTerminal(s));
 }
 
-/** Punto de entrada de `forge integraciones ...`. @param {string[]} args */
+/** Punto de entrada de `fragua integraciones ...`. @param {string[]} args */
 export async function cmdIntegraciones(args) {
   process.exitCode = await ejecutarIntegraciones(args);
 }

@@ -35,7 +35,7 @@ Las pruebas saltadas son sobre todo las que exigen Docker real (`FORGE_TEST_DOCK
 
 **Pendiente:** leer los logs del run rojo, clasificar cada fallo (carga, rutas/enlaces, Docker, otro) y corregir lo que sea código; lo inestable, a cuarentena con incidencia. Hipótesis tras la pasada con Docker real: el fallo de `Pruebas con Docker real` en la CI puede ser este mismo helper (fallaría igual en Linux); el de `Aislamiento con Docker real` no se explica con esto y hay que leer el log.
 
-**Fase 2, puerta de entrada (hecha el 2026-11-09 y fusionada en `main` el 2026-11-10):** perfil de instalación `esencial` por defecto y configuración de ejemplo igual al preset lean (ADR-24); `forge doctor` distingue Docker no instalado de no arrancado y termina con «Siguiente paso»; `deploy-vercel`, `sdd.optimizar` y `sdd.optimizar-memoria` son alias explícitos; `__tests__/` eliminada (no probaba código del proyecto); `docs/PRIMEROS-15-MINUTOS.md` nueva; planes antiguos en `docs/archivo/planes/` (los dos de esta fase salieron del árbol el 2026-12-04, y ese día se retiró el alias `sdd.optimizar-memoria`). Spec `2026-11-09-puerta-de-entrada-solo-dev`.
+**Fase 2, puerta de entrada (hecha el 2026-11-09 y fusionada en `main` el 2026-11-10):** perfil de instalación `esencial` por defecto y configuración de ejemplo igual al preset lean (ADR-24); `fragua doctor` distingue Docker no instalado de no arrancado y termina con «Siguiente paso»; `deploy-vercel`, `sdd.optimizar` y `sdd.optimizar-memoria` son alias explícitos; `__tests__/` eliminada (no probaba código del proyecto); `docs/PRIMEROS-15-MINUTOS.md` nueva; planes antiguos en `docs/archivo/planes/` (los dos de esta fase salieron del árbol el 2026-12-04, y ese día se retiró el alias `sdd.optimizar-memoria`). Spec `2026-11-09-puerta-de-entrada-solo-dev`.
 
 ## Lo que funciona y está probado
 
@@ -117,4 +117,4 @@ Se actualiza cuando terminen; si lees esto y no hay una fecha posterior, no est�
 - [PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md): incidencias abiertas y cerradas, con su evidencia.
 - [INVENTARIO-AGENTES-Y-SKILLS.md](INVENTARIO-AGENTES-Y-SKILLS.md): agentes, skills y comandos, generado por script.
 - [ADECUACION-DEL-CATALOGO.md](ADECUACION-DEL-CATALOGO.md): plan para el catálogo de agentes y skills.
-- [archivo/](archivo/INDICE.md): documentos superados que alguna especificación o decisión cita. Son historia, no guía; el resto está en la historia del repositorio.
+- [archivo/](https://github.com/carlos060798/FORGE/blob/main/docs/archivo/INDICE.md): documentos superados que alguna especificación o decisión cita. Son historia, no guía; el resto está en la historia del repositorio.

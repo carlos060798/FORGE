@@ -9,15 +9,16 @@
  * forzar avances manuales, y exportar el estado como Spec Kit.
  *
  * Comandos:
- *   forge status          → estado actual + transiciones disponibles
- *   forge step <paso>     → avanzar al paso indicado (con guards)
- *   forge step <paso> --force --motivo "por qué" → forzar sin guards (recuperación); el motivo es
+ *   fragua status          → estado actual + transiciones disponibles
+ *   fragua step <paso>     → avanzar al paso indicado (con guards)
+ *   fragua step <paso> --force --motivo "por qué" → forzar sin guards (recuperación); el motivo es
  *                           obligatorio y queda un evento firmado `pipeline_step_forzado` en el EventLog
- *   forge state           → volcar estado.json formateado
- *   forge validate        → validar que el paso actual cumple precondiciones
- *   forge reset           → resetear pipeline a 'idea'
+ *   fragua state           → volcar estado.json formateado
+ *   fragua validate        → validar que el paso actual cumple precondiciones
+ *   fragua reset           → resetear pipeline a 'idea'
  */
 
+import { hayColor } from '../core/color.js';
 import {
   existsSync, readFileSync,
 } from 'node:fs';
@@ -66,13 +67,15 @@ async function cargarCore(cwd) {
 
 // ── Helpers visuales ─────────────────────────────────────────────────────────
 
+/** @param {string} codigo */
+const color = (codigo) => (/** @type {string} */ s) => (hayColor() ? `\x1b[${codigo}m${s}\x1b[0m` : String(s));
 const COLORES = {
-  verde:    (s) => `\x1b[32m${s}\x1b[0m`,
-  amarillo: (s) => `\x1b[33m${s}\x1b[0m`,
-  rojo:     (s) => `\x1b[31m${s}\x1b[0m`,
-  cyan:     (s) => `\x1b[36m${s}\x1b[0m`,
-  negrita:  (s) => `\x1b[1m${s}\x1b[0m`,
-  gris:     (s) => `\x1b[90m${s}\x1b[0m`,
+  verde:    color('32'),
+  amarillo: color('33'),
+  rojo:     color('31'),
+  cyan:     color('36'),
+  negrita:  color('1'),
+  gris:     color('90'),
 };
 
 const STEP_ICONS = {

@@ -7,11 +7,11 @@ Antes de empezar, dos avisos de honestidad:
 - El proyecto está en **pre-beta** y hoy lo mantiene **una sola persona** ([GOVERNANCE.md](GOVERNANCE.md)). No hay plazo garantizado de revisión: una PR puede tardar. Una PR pequeña, con spec y pruebas, es la que más rápido se puede revisar.
 - Participar implica respetar el [código de conducta](CODE_OF_CONDUCT.md).
 
-Documentos hermanos: [AGENTS.md](AGENTS.md) (reglas y convenciones, léelo entero), [REVIEW.md](REVIEW.md) (con qué criterios se revisa tu cambio), [SUPPORT.md](SUPPORT.md) (dónde preguntar), [SECURITY.md](SECURITY.md) (vulnerabilidades: nunca por incidencia pública).
+Documentos hermanos: [AGENTS.md](https://github.com/carlos060798/FORGE/blob/main/AGENTS.md) (reglas y convenciones, léelo entero), [REVIEW.md](https://github.com/carlos060798/FORGE/blob/main/REVIEW.md) (con qué criterios se revisa tu cambio), [SUPPORT.md](SUPPORT.md) (dónde preguntar), [SECURITY.md](SECURITY.md) (vulnerabilidades: nunca por incidencia pública).
 
 ---
 
-## Primera contribución: un cambio de documentación en 15 minutos
+## Primera contribución: un cambio de documentación
 
 Para corregir una errata, un enlace roto o una frase desfasada en `docs/`, `README.md` o similares no hace falta spec ni ADR.
 
@@ -45,9 +45,9 @@ npm test
 
 ## El flujo de un cambio
 
-Es el de [AGENTS.md](AGENTS.md), sección «Cómo se cambia algo». Resumen:
+Es el de [AGENTS.md](https://github.com/carlos060798/FORGE/blob/main/AGENTS.md), sección «Cómo se cambia algo». Resumen:
 
-1. **Todo cambio empieza por una especificación** en `.sdd/especificaciones/<AAAA-MM-DD-slug>/spec.md`, a partir de [plantillas/especificacion.md](plantillas/especificacion.md). La spec dice qué se pide y por qué; no nombra lenguajes, bibliotecas ni herramientas. Mira las existentes en `.sdd/especificaciones/` como ejemplo y añade tu fila a [.sdd/INDICE.md](.sdd/INDICE.md).
+1. **Todo cambio empieza por una especificación** en `.sdd/especificaciones/<AAAA-MM-DD-slug>/spec.md`, a partir de [plantillas/especificacion.md](plantillas/especificacion.md). La spec dice qué se pide y por qué; no nombra lenguajes, bibliotecas ni herramientas. Mira las existentes en `.sdd/especificaciones/` como ejemplo y añade tu fila a [.sdd/INDICE.md](https://github.com/carlos060798/FORGE/blob/main/.sdd/INDICE.md).
 2. **La aprobación es del dueño del proyecto.** Ningún agente ni comando marca una aprobación por su cuenta, y tampoco tú: propón la spec en la PR o en una incidencia y espera. Mientras no esté aprobada, su estado es `borrador`.
 3. **Las pruebas se escriben antes que el código.** Son obligatorias para enrutado, presupuesto, política de aislamiento y confinamiento de rutas. Una prueba nueva debe fallar sin tu cambio. No debilites pruebas existentes para que pasen.
 4. **ADR para toda decisión técnica no trivial**, en `.sdd/arquitectura/ADR-NN-slug.md` (plantilla: [plantillas/decision-arquitectura.md](plantillas/decision-arquitectura.md)). `NN` es el siguiente número libre de esa carpeta: míralo el día que escribas (el último es el de número más alto de esa carpeta). La fecha va en la cabecera. Una dependencia nueva siempre exige un ADR.
@@ -66,9 +66,15 @@ Cambios muy pequeños (errata, corrección evidente de un mensaje) no necesitan 
 | `npm test` | Suite completa (`scripts/pruebas.mjs todo`). Es la que corre la CI. Úsala antes de entregar |
 | `npm run typecheck` | `tsc` sobre `core/**/*.js` con JSDoc. Debe terminar con 0 errores |
 | `node --test tests/<módulo>.test.js` | Un archivo suelto |
-| `FORGE_TEST_DOCKER=1 npm test` | Solo si tienes Docker en marcha: ejecuta también las pruebas de aislamiento real |
+| `FORGE_TEST_DOCKER=1 npm test` | Solo si tienes Docker en marcha: ejecuta también las pruebas de aislamiento real, en dos fases (ver abajo) |
 
 Las pruebas no llaman a modelos de pago: usan el proveedor de pruebas (`FORGE_LLM_PROVIDER=stub`) y dobles. No añadas una prueba que necesite una clave, y no simules el sistema de archivos (usa directorios temporales).
+
+### Cómo reparte la ejecución `scripts/pruebas.mjs`
+
+- Ejecuta a la vez el menor de núcleos−1 y memoria libre / 1,5 GiB (la cifra es una estimación, no una medida). `FRAGUA_PRUEBAS_CONCURRENCIA` fija otro valor; el usado se escribe al empezar.
+- Con `FORGE_TEST_DOCKER=1`, primero el resto y después, de uno en uno, los archivos que leen ese interruptor. Si Docker no contesta, se aborta con salida 4. Cuenta los contenedores propios nuevos entre fases y al final, sin borrar ninguno; si al final queda alguno, la pasada falla (otro uso de Fragua a la vez en el mismo equipo lo haría fallar también). El resumen suma las dos fases.
+- Cada archivo tiene un tope de 3600 s: al superarlo se termina su proceso y los que lanzó, y cuenta como fallo. `FRAGUA_PRUEBAS_TOPE_ARCHIVO_S` lo cambia y 0 lo quita. No alcanza a un proceso nieto cuyo padre ya terminó. Necesita Node 20.6 o posterior; fijar la concurrencia, 20.10 (probado solo con Node 24).
 
 ### La cuarentena de pruebas (ADR-23)
 
@@ -76,7 +82,7 @@ Una prueba que falla solo bajo carga o por el entorno, y pasa aislada, se puede 
 
 ### Qué CI debe pasar
 
-Jobs de [.github/workflows/ci.yml](.github/workflows/ci.yml):
+Jobs de [.github/workflows/ci.yml](https://github.com/carlos060798/FORGE/blob/main/.github/workflows/ci.yml):
 
 | Job | Qué comprueba | ¿Bloquea? |
 |---|---|---|
@@ -94,7 +100,7 @@ Estado honesto: la CI de `main` ha estado en rojo en Linux ([docs/ESTADO-ACTUAL.
 
 ## Convenciones
 
-Fuente: [AGENTS.md](AGENTS.md) y [.sdd/memoria/constitucion.md](.sdd/memoria/constitucion.md), que manda si hay diferencias.
+Fuente: [AGENTS.md](https://github.com/carlos060798/FORGE/blob/main/AGENTS.md) y [.sdd/memoria/constitucion.md](https://github.com/carlos060798/FORGE/blob/main/.sdd/memoria/constitucion.md), que manda si hay diferencias.
 
 - **Idioma:** español en artefactos, mensajes al usuario, comentarios y nombres del dominio.
 - **Nombres:** archivos `kebab-case.js`; variables `camelCase`; constantes `MAYUSCULAS_CON_GUION_BAJO`; clases y tipos `PascalCase`.
@@ -103,7 +109,7 @@ Fuente: [AGENTS.md](AGENTS.md) y [.sdd/memoria/constitucion.md](.sdd/memoria/con
 - **Dependencias:** hoy `acorn` (obligatoria) y `@anthropic-ai/sdk` (opcional desde la spec `2026-12-04-sdk-anthropic-opcional`: se carga solo al usar el proveedor `anthropic`; si falta, el error lo dice) (más `typescript` y `@types/node` solo para desarrollo). Ninguna dependencia nueva sin un ADR; las pesadas son opcionales y se cargan de forma perezosa. No se sube el mínimo de Node (≥ 20) sin versión MAYOR. Los hooks de `guardian/` usan solo módulos `node:`.
 - **Restricciones no negociables** (no ejecutar código de un modelo en el anfitrión con el ciclo activo, no escribir secretos en registros, no degradar en silencio, no fijar un proveedor de modelos en un módulo, etc.): lista completa en AGENTS.md, sección «Restricciones».
 - **Comentarios:** solo los porqués no obvios.
-- Versionado y publicación: [VERSIONING.md](VERSIONING.md) y [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md). Subir versión o publicar es decisión del dueño.
+- Versionado y publicación: [VERSIONING.md](VERSIONING.md) y [RELEASE-CHECKLIST.md](https://github.com/carlos060798/FORGE/blob/main/RELEASE-CHECKLIST.md). Subir versión o publicar es decisión del dueño.
 
 ---
 
@@ -146,7 +152,7 @@ La guía completa es [docs/guia-anadir-proveedor.md](docs/guia-anadir-proveedor.
 
 ## Cómo reportar un bug
 
-Mira primero [docs/PROBLEMAS-CONOCIDOS.md](docs/PROBLEMAS-CONOCIDOS.md). Después abre una incidencia con la plantilla [Reporte de bug](.github/ISSUE_TEMPLATE/bug_report.md) o, si el fallo es del ciclo verificado, del CLI, del servidor MCP o de la API, con [Reporte de fallo](.github/ISSUE_TEMPLATE/fallo.md) (pide la versión de Docker, el comando y el fragmento de `.sdd/events.jsonl`, y avisa de qué revisar para no publicar secretos). Incluye siempre la versión de Fragua, la de Node y el sistema operativo, el comando que falló y la salida de `node cli/index.js doctor`.
+Mira primero [docs/PROBLEMAS-CONOCIDOS.md](docs/PROBLEMAS-CONOCIDOS.md). Después abre una incidencia con la plantilla [Reporte de bug](https://github.com/carlos060798/FORGE/blob/main/.github/ISSUE_TEMPLATE/bug_report.md) o, si el fallo es del ciclo verificado, del CLI, del servidor MCP o de la API, con [Reporte de fallo](https://github.com/carlos060798/FORGE/blob/main/.github/ISSUE_TEMPLATE/fallo.md) (pide la versión de Docker, el comando y el fragmento de `.sdd/events.jsonl`, y avisa de qué revisar para no publicar secretos). Incluye siempre la versión de Fragua, la de Node y el sistema operativo, el comando que falló y la salida de `node cli/index.js doctor`.
 
 **Una vulnerabilidad no se reporta por incidencia pública**: usa el aviso privado descrito en [SECURITY.md](SECURITY.md).
 
@@ -154,7 +160,7 @@ Mira primero [docs/PROBLEMAS-CONOCIDOS.md](docs/PROBLEMAS-CONOCIDOS.md). Despué
 
 1. Abre la PR contra `main` y rellena la plantilla.
 2. La CI se ejecuta automáticamente. Los jobs bloqueantes están en la tabla de arriba.
-3. La persona que mantiene el proyecto revisa con [REVIEW.md](REVIEW.md): corrección, seguridad y cumplimiento de la spec. **No hay plazo garantizado**; si pasan semanas sin respuesta, puedes dejar un comentario en la PR.
+3. La persona que mantiene el proyecto revisa con [REVIEW.md](https://github.com/carlos060798/FORGE/blob/main/REVIEW.md): corrección, seguridad y cumplimiento de la spec. **No hay plazo garantizado**; si pasan semanas sin respuesta, puedes dejar un comentario en la PR.
 4. La aprobación final es siempre de una persona. Se pueden pedir cambios.
 
 ---

@@ -59,7 +59,7 @@ describe("empaquetado", () => {
   test("las rutas relativas a utils/ ya no se mandan ejecutar desde los comandos", () => {
     for (const md of [join(ROOT, "commands", "sdd.adr.md"), join(ROOT, "skills", "adr-indexer", "SKILL.md")]) {
       assert.ok(!/node utils\//.test(readFileSync(md, "utf8")), md);
-      assert.match(readFileSync(md, "utf8"), /forge adr /);
+      assert.match(readFileSync(md, "utf8"), /fragua adr /);
     }
   });
 
@@ -97,9 +97,9 @@ describe("empaquetado", () => {
 
   test("el paquete se instala con el nombre y el comando documentados", () => {
     assert.equal(pkg.name, PAQUETE);
-    assert.ok(pkg.bin.forge);
-    assert.ok(statSync(join(ROOT, pkg.bin.forge)).isFile());
-    assert.match(readFileSync(join(ROOT, pkg.bin.forge), "utf8"), /^#!\/usr\/bin\/env node/);
+    assert.ok(pkg.bin.fragua);
+    assert.ok(statSync(join(ROOT, pkg.bin.fragua)).isFile());
+    assert.match(readFileSync(join(ROOT, pkg.bin.fragua), "utf8"), /^#!\/usr\/bin\/env node/);
     assert.match(readFileSync(join(ROOT, "README.md"), "utf8"), /npm install -g fragua/);
   });
 });

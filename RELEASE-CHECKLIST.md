@@ -6,7 +6,7 @@
 - [ ] `npm run typecheck` — sin errores. **Hoy pasa**: 0 errores el 2026-10-12 en `82815b4` (eran 36 el 2026-10-10). Lo ejecuta el job `tipos` de CI, que no ha corrido (`npm run build` es un `echo` y no comprueba nada)
 - [ ] `npm test` — todos pasando, 0 fallos (con `FORGE_TEST_DOCKER=1` si hay Docker)
 - [ ] CI en verde sin Node 18: el job `test` (matriz de Node 20 y 22, `npm test` completo sin Docker), el job `tipos`, **y los jobs `aislamiento` y `pruebas-docker`, con Docker real en Linux** (ninguno ha corrido nunca)
-- [x] `forge probar-modelo` ejecutado con un modelo real y el informe revisado (2026-10-09: `.sdd/especificaciones/2026-10-09-validacion-modelo-real/evidencia-2026-10-09.md`)
+- [x] `fragua probar-modelo` ejecutado con un modelo real y el informe revisado (2026-10-09: `.sdd/especificaciones/2026-10-09-validacion-modelo-real/evidencia-2026-10-09.md`)
 - [ ] Gasto calculado comparado con el facturado por el proveedor (la lista de `core/precios.js` se contrastó el 2026-10-09 con la tarifa publicada, no con una factura)
 - [ ] Versión en package.json, plugin.json, marketplace.json y README coinciden en la versión del paso que se ejecuta (`5.0.0-beta.1` para la beta; `5.0.0` solo para la estable), también `docs-site/assets/data.js` y `docs-site/index.html`
 - [ ] CHANGELOG.md actualizado
@@ -17,8 +17,8 @@
 - [ ] `npm publish --access public`
 
 ## Post-publish
-- [ ] `npx -p fragua@latest forge init` en proyecto de prueba (el paquete es `fragua`; `npx forge@latest` descargaría otro paquete de npm llamado `forge`. Hasta el 2026-10-14 `npm view fragua name` dio 404: el nombre está libre; repítelo el día de publicar, S0.3 de `.sdd/especificaciones/2026-10-13-renombrar-a-fragua/`. El paquete anterior, `forja-mvp`, conserva las 4.x)
-- [ ] `forge doctor` sin errores críticos
+- [ ] `npx -p fragua@latest fragua init` en proyecto de prueba (el paquete es `fragua`; `npx forge@latest` descargaría otro paquete de npm llamado `forge`. Hasta el 2026-10-14 `npm view fragua name` dio 404: el nombre está libre; repítelo el día de publicar, S0.3 de `.sdd/especificaciones/2026-10-13-renombrar-a-fragua/`. El paquete anterior, `forja-mvp`, conserva las 4.x)
+- [ ] `fragua doctor` sin errores críticos
 - [ ] Tag git: `git tag v5.0.0 && git push --tags`
 
 ---
@@ -95,9 +95,9 @@ Las tres filas del 2026-10-24 (`f195354`, `1d728f5`, `be747d6`) se lanzaron una 
 7. **Probar la instalación** en una carpeta vacía:
 
    ```bash
-   npx -p fragua@beta forge --version    # 5.0.0-beta.1
-   npx -p fragua@beta forge init
-   npx -p fragua@beta forge doctor
+   npx -p fragua@beta fragua --version    # 5.0.0-beta.1
+   npx -p fragua@beta fragua init
+   npx -p fragua@beta fragua doctor
    npm install fragua && npx fragua --version    # sin `latest` publicado, esto no instala la beta
    ```
 
@@ -149,6 +149,16 @@ jobs:
 `prepublishOnly` ejecuta las skills y los agentes generados y la suite completa (`npm test`); con ellos el flujo tarda unos 30 minutos y no cabe quitarlos: son la comprobación de que lo que se publica es lo que se probó. Después: `npm view fragua dist-tags` (que `latest` no se haya movido, como en el paso 6) y `npm audit signatures` en una carpeta vacía tras instalar el paquete.
 
 **Firma de la etiqueta.** El paso 8 crea la etiqueta con `-a` (anotada, sin firma). Para que quien clone pueda comprobar que la puso el dueño, se firma: `git tag -s v5.0.0-beta.1 -m "Fragua 5.0.0-beta.1"` y se comprueba con `git tag -v v5.0.0-beta.1`. Necesita una clave de firma del dueño (GPG o SSH) registrada en GitHub, que hoy no consta que exista. Con la procedencia de npm y la etiqueta firmada el proyecto se acercaría a lo que la insignia OpenSSF Best Practices espera de los lanzamientos (no se contrastó criterio por criterio en esta redacción); ninguna de las dos cosas está hecha.
+
+### Preparar la copia pública
+
+Los informes internos no van al repositorio público: están listados en `docs/no-publicables.txt`. La copia se genera así, a continuación de la entrega anterior:
+
+```bash
+node scripts/copia-publica.mjs --padre <commit de la entrega anterior>
+```
+
+Imprime un commit nuevo sin lo listado y marcado como copia (`docs/COPIA-PUBLICA.txt`). No mueve ramas ni envía nada: enviarlo es una decisión del dueño. Sale con 1 si un documento publicable enlaza algo de la lista. Solo entra lo confirmado.
 
 ### Preparar y comprobar un paquete sin publicarlo
 

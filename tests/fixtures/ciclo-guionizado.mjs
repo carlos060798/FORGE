@@ -311,7 +311,9 @@ export function comprobarFinal(e, { real = false, pagadas = LLAMADAS_DEL_CICLO }
   assert.equal(new Set(respondidas.map((l) => l.huella)).size, respondidas.length, "ninguna petición se respondió dos veces");
 
   assert.deepEqual(copiasDeTrabajo(e), [], "no quedan copias de trabajo");
-  assert.deepEqual(copiasDeMutacion(e), [], "no quedan carpetas forge-mutacion-*");
+  // La marca de lo que quede dice quién lo dejó (la medición cortada o la reanudada): sin ella un fallo suelto no se puede explicar
+  const marcas = copiasDeMutacion(e).map((n) => { try { return `${n}: ${readFileSync(join(e.temporal, n, ".forge-mutacion"), "utf8").trim()}`; } catch { return `${n}: sin marca`; } });
+  assert.deepEqual(copiasDeMutacion(e), [], `no quedan carpetas forge-mutacion-* ${marcas.join("; ")}`);
   assert.deepEqual(candados(e), [], "no queda ningún candado puesto");
   if (real) assert.deepEqual(contenedores(e), [], "no quedan contenedores de FORGE de este proyecto");
 }

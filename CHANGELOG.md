@@ -7,6 +7,38 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ## [Unreleased]
 
+### Docker es opcional (2026-12-03; spec en borrador y sin aprobar)
+
+- La cabecera de la especificación admite `pruebas_en: equipo | docker`. Las especificaciones nuevas proponen `equipo`, la orden de especificar lo pregunta y `fragua aprobar spec` lo muestra antes de confirmar (spec `2026-12-06-docker-opcional-elegido-en-la-spec`, ADR-65 en propuesta; constitución 1.3.0).
+- Con `equipo` y la especificación aprobada, el mismo ciclo corre las pruebas en tu equipo, **sin aislamiento**, sin variables con credenciales. Nunca se presenta como aislado.
+- Las especificaciones sin el campo siguen exigiendo Docker. `sandbox.requerido: true` y los modos de riesgo que exigen contenedor mandan sobre la elección.
+
+### Copia pública, paquete y documentos de entrada (2026-12-03; spec en borrador y sin aprobar)
+
+- La copia que se publica pasa sus propias pruebas: `scripts/copia-publica.mjs` y `docs/no-publicables.txt`; los informes internos no se publican (spec `2026-12-06-publicar-sin-enlaces-rotos`).
+- El paquete ya no lleva enlaces a archivos que no van dentro (eran 72); incluye los documentos de comunidad y deja de llevar `docs/analisis/` y `AGENTS.md`.
+- Documentos de entrada sin insignia de integración continua ni cifras de tiempo y coste sin medir; la beta es cerrada, por invitación, para personas técnicas, sin modelos medidos y con los destinos congelados.
+- Declaradas dos vulnerabilidades moderadas de una dependencia del cliente opcional del proveedor (`docs/PROBLEMAS-CONOCIDOS.md`, PL-6).
+
+### Contrato de salida y suite (2026-12-03; specs en borrador y sin aprobar)
+
+- **Cambio incompatible:** si falta el paquete opcional del proveedor, `run` y `resume` salen con **15**; el 12 vuelve a ser solo «ningún proveedor configurado» (spec `2026-12-06-codigo-propio-sin-el-paquete-del-proveedor`). Sustituye a lo que dicen sobre el 12 las entradas anteriores de esta sección.
+- **Cambio incompatible:** `verificar --informe-entrega` solo sale con 0 si lo registrado permite entregar; 4 si es un fallo del entorno; 1 en el resto. El informe se genera y se guarda igual (spec `2026-12-06-informe-de-entrega-no-sale-bien-sin-aprobacion`).
+- **Cambio incompatible:** `resume --decision` cuando no hay nada que decidir sale con 1 y lo dice (spec `2026-12-06-decision-sin-nada-que-decidir`).
+- La suite completa con Docker real se ejecuta en dos fases (los archivos que usan Docker, de uno en uno), calcula la concurrencia también por memoria libre, comprueba que Docker contesta, cuenta contenedores propios que queden y pone un tope por archivo para que un proceso colgado no la detenga sin límite.
+
+### Primer uso del producto (2026-12-03; specs en borrador y sin aprobar)
+
+- `comprobar-sitio` ya no cuenta como parte del sitio lo que instala Fragua; el informe declara lo excluido, sigue buscando secretos ahí y revisa entera una carpeta que la página use (spec `2026-12-06-sitio-sin-archivos-de-la-herramienta`).
+- `doctor`: un solo aviso de proveedor, sin el falso «CLAUDE.md local: no encontrado»; los requisitos del modo siguiente salen con el modo declarado o con `--siguiente-modo` (spec `2026-12-06-diagnostico-sin-contradicciones`).
+- `init` propone una sola puerta; `init --guided` dice dónde paró; sin color fuera de una terminal ni con `NO_COLOR` (spec `2026-12-06-primeros-pasos-sin-tropiezos`).
+- La demostración sin modelo se enlaza desde las portadas y las guías de entrada.
+
+### Decisiones del dueño aplicadas (2026-12-03; spec en borrador y sin aprobar)
+
+- **Cambio incompatible:** el paquete instala una sola orden de terminal, `fragua`. Se retiran `forge` y `sdd-es`; quien las use en guiones debe cambiarlas (spec `2026-12-06-solo-la-orden-fragua`, ADR-64 propuesta). La instrucción `/forge` dentro de la herramienta de código no cambia.
+- El titular de la licencia MIT queda igual en todos los archivos: Carlos Danilo Angarita.
+
 ### Segunda auditoría: seguridad y aislamiento (2026-12-05; specs en borrador y sin aprobar)
 
 - Guardián (G66): se detienen los lectores cuyo argumento lo pone una sustitución; `find -exec` y `xargs` hacia secretos o hacia `.git` y `.claude`; la raíz empaquetada hacia la red; `/proc/*/environ`; el volcado del entorno desde código y la expansión indirecta; y `git add` de un secreto. Los límites que quedan están declarados.

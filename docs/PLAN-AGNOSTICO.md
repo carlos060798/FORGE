@@ -3,7 +3,7 @@
 > Tipo: Plan · Fecha: 2026-11-10 · Árbol: `5.0.0-beta.1` (commit `05e74da`) · Estado: **propuesta sin aprobar por el dueño; F0 a F4 y F6 implementadas (ver §8), F5 pendiente (prueba manual)**.
 > Convención del repositorio: nada de esto se implementa sin su especificación en `.sdd/especificaciones/` aprobada por el dueño (AGENTS.md, «Cómo se cambia algo»). Este documento es el diagnóstico y el orden de trabajo; cada fase se convierte en una spec.
 
-> **Aviso (2026-12-02):** el diagnóstico de la sección 1 es una foto del 2026-11-10 y **ya no describe el producto**: comandos, agentes y hooks salen de una fuente neutral con una variante por herramienta; `plugin.json` ya no tiene `userConfig`; `forge dispatch` prepara el contexto para la herramienta instalada (adaptador `anfitrion`); el plugin trae sus hooks. Qué hay hoy: [ANFITRIONES.md](ANFITRIONES.md) y [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
+> **Aviso (2026-12-02):** el diagnóstico de la sección 1 es una foto del 2026-11-10 y **ya no describe el producto**: comandos, agentes y hooks salen de una fuente neutral con una variante por herramienta; `plugin.json` ya no tiene `userConfig`; `fragua dispatch` prepara el contexto para la herramienta instalada (adaptador `anfitrion`); el plugin trae sus hooks. Qué hay hoy: [ANFITRIONES.md](ANFITRIONES.md) y [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
 
 ## 1. Diagnóstico (2026-11-10): qué estaba amarrado a Claude Code y qué no
 
@@ -11,12 +11,12 @@ Medido sobre el árbol actual con `grep` y lectura de los módulos. «Agnóstico
 
 | Capa | Archivos | Estado | Evidencia |
 |---|---|---|---|
-| **Motor** (`core/`, `cli/`) | ciclo, sandbox, proveedores, MCP, API HTTP, instalador | **Agnóstico** | Proveedores Anthropic/OpenAI/Ollama/stub con conformidad común (`core/llm-providers/`); niveles neutrales `alto/medio/economico` (ADR-19); la constitución prohíbe fijar proveedor; `forge init --integracion` instala en 9 carpetas de herramientas confirmadas (`core/instalacion/herramientas-destino.js`). |
+| **Motor** (`core/`, `cli/`) | ciclo, sandbox, proveedores, MCP, API HTTP, instalador | **Agnóstico** | Proveedores Anthropic/OpenAI/Ollama/stub con conformidad común (`core/llm-providers/`); niveles neutrales `alto/medio/economico` (ADR-19); la constitución prohíbe fijar proveedor; `fragua init --integracion` instala en 9 carpetas de herramientas confirmadas (`core/instalacion/herramientas-destino.js`). |
 | **Skills propias** (31, `skills/`) | `SKILL.md` | **Casi agnóstico** | Formato abierto Agent Skills (agentskills.io). Residuos: 7 de 41 archivos mencionan «Claude Code» en el cuerpo; `allowed-tools` es experimental en el estándar; 3 skills traen cabeceras fuera del estándar (`id`, `nombre`, `descripcion`, `version`, `inputs`, `outputs`, `requisitos`); `orquestacion-ptc` describe un patrón que solo existe con subagentes de Claude Code. |
 | **Comandos** (39, `commands/`) | slash commands | **Nativos de Claude Code**; se exportan como skills con avisos | Cabecera propia (`allowed-tools` con comas, `handoffs`, `aliases`). Cuerpos con unas 900 referencias a la sintaxis `/sdd.x`, 4 usos de `Task(`, 3 de `TodoWrite`, `/effort`, `$CLAUDE_PLUGIN_ROOT`, `$1`. El generador (`core/instalacion/skills-de-comandos.js`) los convierte a `SKILL.md` **copiando el cuerpo sin cambios** y solo avisa de lo que no funcionará fuera. |
 | **Agentes** (14, `agents/`) | subagentes | **Solo Claude Code** | Cabecera de subagente (`model: opus`, `color`, `tools: [...]`) más campos propios (`goal`, `backstory`). **No se instalan en ninguna otra herramienta**: `copiarNucleo` los omite cuando la integración no es nativa (`cli/comandos/instalar.js:50`). La spec de instalación agnóstica lo dejó fuera de alcance explícitamente («Convertir los 14 agentes a un formato neutral: es otra especificación»). Los comandos los invocan con la herramienta `Task`. 4 agentes citan el hook `agent-memory.js` en su cuerpo. |
 | **Hooks** (`guardian/`) | guardián, memoria, convenciones, contexto | **Solo Claude Code** | Protocolo `PreToolUse`/`PostToolUse` por stdin, registro en `.claude/settings.json`, identidad del agente por `CLAUDE_AGENT_NAME`. Fuera de Claude Code **no hay guardián, ni memoria de agentes, ni validación de convenciones**. Las reglas sí tienen fuente única agnóstica en `core/evidencia/` (`guardian-reglas.js`, `protegidos.js`). |
-| **Adaptadores** (`core/adapters/`) | `claude-code`, `speckit` | **Incompletos** | `speckit` solo escribe archivos de traspaso (`speckit-handoff/`); no había adaptador real de ninguna otra herramienta, y `forge dispatch` resolvía siempre a Claude Code o al traspaso (superado el 2026-12-02: adaptador `anfitrion`). |
+| **Adaptadores** (`core/adapters/`) | `claude-code`, `speckit` | **Incompletos** | `speckit` solo escribe archivos de traspaso (`speckit-handoff/`); no había adaptador real de ninguna otra herramienta, y `fragua dispatch` resolvía siempre a Claude Code o al traspaso (superado el 2026-12-02: adaptador `anfitrion`). |
 | **Vocabulario de modelos** | agentes, presets, `plugin.json` | **Dos vocabularios** | `core/` habla de `alto/medio/economico`; agentes y presets dicen `opus/sonnet/haiku`; `plugin.json → userConfig` listaba identificadores concretos de Claude (superado: `userConfig` se retiró entero el 2026-12-02). |
 | **Diagnóstico** (`cli/comandos/doctor.js`) | | **Sesgado a Anthropic** | Hace ping con `claude-haiku-4-5-20251001` fijo, trata `ANTHROPIC_API_KEY` como «la» clave, habla de «Modo Claude Code detectado» y audita `CLAUDE.md`; no usa `crearProvider()` ni `core/probar-modelo.js`. |
 | **Metadatos y documentación** | `package.json`, `plugin.json`, `README.md`, `docs/`, `docs-site/` | **Se presenta como producto de Claude Code** | `package.json`: «Tu equipo técnico completo en Claude Code»; README: «SDD para Claude Code»; requisito «Claude Code» en la tabla; `docs/RELACION-CON-CLAUDE-CODE.md`: «FORGE no es un reemplazo de Claude Code. Es una capa de opinión… sobre las primitivas nativas de Claude Code». 82 menciones en `docs-site/assets/data.js`. |
@@ -35,7 +35,7 @@ Tres niveles posibles. El plan asume el **nivel B**, con el C donde la herramien
 | **B** | A + comandos y agentes **utilizables** (sin sintaxis ajena, con el agente como rol cargable) + guardián y memoria **invocables** desde la CLI/MCP | Medio | Propuesto |
 | C | B + guardián y memoria **impuestos** por el sistema de hooks de cada herramienta que tenga uno | Alto, por herramienta | Solo donde haya hooks confirmados en doc oficial |
 
-Reglas que no se negocian (constitución): sin dependencias nuevas; ninguna herramienta entra sin fuente oficial con fecha; lo no verificado se marca; `forge init` sin opciones sigue produciendo el mismo árbol; no se degrada en silencio (si una herramienta no puede imponer el guardián, el documento y `doctor` lo dicen).
+Reglas que no se negocian (constitución): sin dependencias nuevas; ninguna herramienta entra sin fuente oficial con fecha; lo no verificado se marca; `fragua init` sin opciones sigue produciendo el mismo árbol; no se degrada en silencio (si una herramienta no puede imponer el guardián, el documento y `doctor` lo dicen).
 
 ## 3. Fases
 
@@ -68,9 +68,9 @@ Decisión técnica (ADR): dónde vive la fuente. Propuesta: `commands/` y `agent
 
 ### F2 — Instalador: lo generado llega a cada herramienta
 
-- `forge init --integracion <x>` instala comandos-como-skills, **agentes-como-roles** y, si S0.1 lo confirmó, agentes nativos en su carpeta. El mensaje final deja de decir «No instalado: comandos, agentes…» cuando ya no sea cierto.
+- `fragua init --integracion <x>` instala comandos-como-skills, **agentes-como-roles** y, si S0.1 lo confirmó, agentes nativos en su carpeta. El mensaje final deja de decir «No instalado: comandos, agentes…» cuando ya no sea cierto.
 - `AGENTS.md` generado gana una sección «Flujo Fragua en esta herramienta»: por dónde empezar, cómo se invoca cada paso (con la sintaxis de esa herramienta) y qué **no** está activo (guardián, memoria) hasta F3.
-- `forge update` respeta integración y perfil (ya lo hace) y añade lo nuevo sin borrar.
+- `fragua update` respeta integración y perfil (ya lo hace) y añade lo nuevo sin borrar.
 - `doctor` por integración: comprueba que la carpeta de skills exista, que haya N skills y M roles, y enumera lo que esa herramienta no recibe.
 - Pruebas: equivalencia de `init` sin opciones (ya existe, se mantiene), árbol esperado por integración, proyecto hostil (ya existe) sobre las carpetas nuevas.
 
@@ -123,7 +123,7 @@ Si solo cabe una cosa: **F1 + F2 para Codex y Cursor** (las dos de más uso prev
 | Riesgo | Mitigación |
 |---|---|
 | Sustituir unas 900 referencias `/sdd.x` a mano introduce errores | Sustitución por tokens hecha por script una sola vez, con la prueba de lint como red; la prueba de equivalencia garantiza que Claude Code no cambia |
-| Sin subagentes, la delegación pierde aislamiento de contexto y el paralelismo | Se dice en el texto generado y en la matriz; el ciclo verificado (`forge run`) no depende de ello |
+| Sin subagentes, la delegación pierde aislamiento de contexto y el paralelismo | Se dice en el texto generado y en la matriz; el ciclo verificado (`fragua run`) no depende de ello |
 | Un guardián «consultivo» da falsa sensación de seguridad | Matriz impuesto/consultivo por herramienta en `GARANTIAS-Y-LIMITES.md`; `doctor` lo imprime; nunca se usa la palabra «protegido» para el modo consultivo |
 | Doble fuente de verdad durante la transición | La prueba de divergencia existente se amplía a agentes desde el primer commit de F1 |
 | Afirmar compatibilidad con herramientas no probadas | Ninguna herramienta pasa a `package.json`, README o matriz como «probada» sin su fila en `verificacion.md` (F5) |
@@ -132,7 +132,7 @@ Si solo cabe una cosa: **F1 + F2 para Codex y Cursor** (las dos de más uso prev
 ## 6. Qué no se hace
 
 - No se abandona el plugin de Claude Code ni `.claude-plugin/`.
-- No se escribe un adaptador que **ejecute** otra herramienta desde Fragua (`forge dispatch` real hacia Codex/Cursor): fuera de alcance, como en la spec de 2026-10-13.
+- No se escribe un adaptador que **ejecute** otra herramienta desde Fragua (`fragua dispatch` real hacia Codex/Cursor): fuera de alcance, como en la spec de 2026-10-13.
 - No se añaden dependencias (parsers YAML, SDKs de otras herramientas).
 - No se afirma soporte de una herramienta sin spike con fuente oficial y sin prueba manual registrada.
 
@@ -148,7 +148,7 @@ Si solo cabe una cosa: **F1 + F2 para Codex y Cursor** (las dos de más uso prev
 |---|---|---|
 | F0 | Hecha | Informe en `.sdd/especificaciones/2026-11-10-metodologia-agnostica/spikes/agentes-hooks-argumentos.md`. Los resúmenes salen de WebFetch, no de lectura literal; Windsurf y parte de opencode y Kiro quedan «sin confirmar». |
 | F1 | Hecha en versión práctica | La adaptación se hace al instalar (`core/instalacion/adaptar-anfitrion.js`), no con tokens en la fuente. Claude Code recibe los archivos de siempre. |
-| F2 | Hecha | `forge init --integracion <x>` instala skills, comandos adaptados, 14 roles `rol-*` y agentes nativos (Copilot, Cursor, Codex, opencode, Kiro; Gemini 14 de 14). Sin probar en real. |
+| F2 | Hecha | `fragua init --integracion <x>` instala skills, comandos adaptados, 14 roles `rol-*` y agentes nativos (Copilot, Cursor, Codex, opencode, Kiro; Gemini 14 de 14). Sin probar en real. |
 | F3 | Hecha, sin probar en real | Hecho: `fragua guardian evaluar [--anfitrion]`, `fragua memoria registrar`, contrato de evento, identidad `FRAGUA_AGENTE` en los hooks y adaptadores de hook para Cursor, Copilot, Gemini y Codex (`--con-hooks`, 2026-11-11), con esquemas leídos de la documentación oficial. Memoria posterior a la herramienta en las mismas cuatro, y MCP consultivo como perfil `guardian`. Windsurf y opencode tienen adaptador desde el 2026-11-11 (Windsurf falla abierto; opencode, con cobertura parcial). Una herramienta que el traductor no reconoce se clasifica por su entrada: con orden (texto o lista) se evalúa como terminal; con ruta y contenido, como escritura; con ruta, como lectura (ADR-26, propuesta). **Pendiente:** probar los hooks en una instalación real (F5) y el adaptador de Kiro, cuya documentación no da los nombres de herramienta (spike `hooks-windsurf-opencode-kiro.md`). |
 | F4 | Hecha | `doctor`, metadatos y cabeceras de skills. **Niveles de modelo: no hace falta cambiar nada.** `core/llm-providers/niveles.js` trata `opus/sonnet/haiku` como alias exactos de `alto/medio/economico`, y los roles ya llevan el nivel neutral. Cambiar `model:` en `agents/` rompería a Claude Code sin beneficio. |
 | F5 | Pendiente | Prueba manual por herramienta; la hace una persona. |

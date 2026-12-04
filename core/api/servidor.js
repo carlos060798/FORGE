@@ -12,7 +12,7 @@
  *   - solo lanza el ciclo verificado (`--motor ciclo`): nunca el modo clásico, que ejecutaría en el equipo
  *     el código que escribió un modelo.
  *
- * Cada ejecución es un proceso `forge run|resume`, igual que desde la terminal.
+ * Cada ejecución es un proceso `fragua run|resume`, igual que desde la terminal.
  */
 
 import { createServer } from 'node:http';

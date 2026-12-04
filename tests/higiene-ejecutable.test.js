@@ -56,7 +56,7 @@ describe("R001: estilo", () => {
     assert.doesNotMatch(t, /^end_of_line/m);
   });
 
-  test("CA-001-04: sin dependencias nuevas y con el ADR en propuesta", () => {
+  test("CA-001-04: sin dependencias nuevas y con el ADR aceptado solo si dice quién lo aceptó", () => {
     const p = JSON.parse(leer("package.json"));
     // Subconjunto y no igualdad: pasar una dependencia a opcional (o quitarla) no es añadir ninguna
     const conocidas = ["@anthropic-ai/sdk", "acorn", "@types/node", "typescript"];
@@ -64,7 +64,10 @@ describe("R001: estilo", () => {
     assert.deepEqual(declaradas.filter((d) => !conocidas.includes(d)), []);
     const adr = readdirSync(join(RAIZ, ".sdd", "arquitectura")).find((f) => f.startsWith("ADR-60-"));
     assert.ok(adr, "falta el ADR-60");
-    assert.match(leer(`.sdd/arquitectura/${adr}`), /^> Estado: propuesta\b/m);
+    const decision = leer(`.sdd/arquitectura/${adr}`);
+    // El dueño lo aceptó el 2026-12-03: un ADR aceptado tiene que decir quién lo hizo
+    assert.match(decision, /^> Estado: aceptada\b/m);
+    assert.match(decision, /^> Aceptada por el dueño\b.*2026-12-03/m);
     assert.equal(p.scripts.estilo, "node scripts/estilo.mjs");
   });
 });

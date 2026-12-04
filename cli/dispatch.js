@@ -2,8 +2,8 @@
  * cli/dispatch.js — Despacho de tareas a través del sistema de adaptadores
  *
  * Comandos:
- *   forge dispatch --agente=<nombre> --tarea="<descripción>" [--tier=low|medium|high] [--adapter=claude-code|anfitrion|speckit]
- *   forge adapters  → lista los adaptadores disponibles
+ *   fragua dispatch --agente=<nombre> --tarea="<descripción>" [--tier=low|medium|high] [--adapter=claude-code|anfitrion|speckit]
+ *   fragua adapters  → lista los adaptadores disponibles
  */
 
 import { dirname, join, resolve } from 'node:path';

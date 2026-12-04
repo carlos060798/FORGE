@@ -1,0 +1,8 @@
+# Lo que no va en la copia pública ni en el paquete. Una ruta por línea desde la raíz; las carpetas acaban en «/».
+# Lo usan scripts/copia-publica.mjs y las comprobaciones. Decisión del dueño del 2026-12-03: los informes internos no se publican.
+docs/informes/plan-maestro-2026-12-02/
+docs/analisis/COMPARATIVA-2026-12-02.md
+docs/analisis/COMPETIDORES-2026-11-28.md
+docs/analisis/DEPENDENCIA-CLAUDE-CODE-2026-12-01.md
+docs/analisis/DOFA-2026-11-28.md
+docs/analisis/INFORME-GENERAL-2026-11-28.md

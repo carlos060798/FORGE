@@ -1,12 +1,12 @@
 /**
- * doctor.js — Diagnóstico de las integraciones para `forge doctor` (F4.2, CA-004-02)
+ * doctor.js — Diagnóstico de las integraciones para `fragua doctor` (F4.2, CA-004-02)
  *
  * Por cada proveedor ACTIVO (modo distinto de `apagado`) informa de:
  *   - la variable de entorno del token: definida o no, NUNCA su valor (ni siquiera parcial);
  *   - el host (HTTPS siempre; solo ese host recibe peticiones), el modo y la lista de destinos;
  *   - el alcance del token:
  *       GitLab con token personal  → ámbitos reales (`comprobarAlcance`), SOLO con `red: true`
- *                                    (`forge doctor --integraciones-red`). Si exceden lo que el modo
+ *                                    (`fragua doctor --integraciones-red`). Si exceden lo que el modo
  *                                    necesita, avisa y BLOQUEA la escritura de ese proveedor hasta
  *                                    que se corrija (`alcance.json` del estado del USUARIO, firmado y fuera del árbol; que
  *                                    `aprobar` respeta);

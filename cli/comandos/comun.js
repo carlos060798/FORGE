@@ -1,4 +1,5 @@
 // @ts-check
+import { hayColor } from "../../core/color.js";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,7 +12,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 /** Raíz del plugin (un nivel arriba de cli/). */
 export const PLUGIN_DIR = join(__dirname, "..", "..");
 
-const tty = process.stdout.isTTY;
+const tty = hayColor();
 export const c = {
   verde: (s) => (tty ? `\x1b[0;32m${s}\x1b[0m` : s),
   amarillo: (s) => (tty ? `\x1b[1;33m${s}\x1b[0m` : s),
@@ -48,7 +49,7 @@ export function error(msg, codigo = 1) {
 
 // ─── Escritura segura (revisión independiente de la fase 9, H-01) ───────────────────
 //
-// `forge init` corre dentro de un repositorio que puede ser ajeno. Todo lo que escribe pasa por
+// `fragua init` corre dentro de un repositorio que puede ser ajeno. Todo lo que escribe pasa por
 // core/escritura-segura.js: no sigue enlaces simbólicos ni uniones (tampoco colgantes), no sale de
 // la raíz de escritura y no sobrescribe a través de un enlace. Si el destino es un enlace, se
 // informa y no se escribe.

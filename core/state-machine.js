@@ -177,7 +177,7 @@ export class PipelineStateMachine {
   }
 
   /**
-   * Solo reinicia (`idea`): es el único uso (forge reset). Situar el pipeline en `plan` o más allá desde aquí saltaría la
+   * Solo reinicia (`idea`): es el único uso (fragua reset). Situar el pipeline en `plan` o más allá desde aquí saltaría la
    * aprobación firmada de la spec (spec aprobacion-verificable-en-todos-los-caminos, CA-001-03): para avanzar existe `advance`.
    * @param {PipelineStep} step
    */

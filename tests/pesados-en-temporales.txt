@@ -26,3 +26,6 @@ tests/instalacion-skills-comandos.test.js
 tests/init-plantillas.test.js
 tests/restos-retirados.test.js
 tests/demostracion.test.js
+tests/doctor-sin-contradicciones.test.js
+tests/primeros-pasos-sin-tropiezos.test.js
+tests/pruebas-en-tu-equipo.test.js

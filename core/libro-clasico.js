@@ -4,7 +4,7 @@
  * El motor clásico (`--motor clasico`) no tiene un estado de ciclo donde guardar el gasto; este
  * módulo da al orquestador el MISMO libro común del ciclo (`LibroDeSesion`) con el tope de la misma
  * fuente (FRAGUA_BUDGET_USD del usuario; el proyecto solo puede bajarlo; 2,00 USD por defecto) y lo
- * guarda en `.sdd/gasto-clasico.json` tras cada llamada, para que `forge resume` parta de lo gastado.
+ * guarda en `.sdd/gasto-clasico.json` tras cada llamada, para que `fragua resume` parta de lo gastado.
  *
  * El archivo vive dentro del proyecto, que puede ser ajeno: va sellado con la clave del usuario
  * (core/ciclo/sello.js) y el tope NUNCA se lee de él (solo lo gastado y lo ampliado). Un archivo sin
@@ -55,7 +55,7 @@ function guardar(cwd, datos, aviso) {
  * Abre el libro del motor clásico.
  * @param {string} cwd
  * @param {{ nueva: boolean, presupuestoExtra?: number, config?: ReturnType<typeof leerConfigCiclo>, aviso?: (m: string) => void }} opciones
- *   `nueva`: true en `forge run` (gasto a cero); false en `forge resume` (parte de lo guardado).
+ *   `nueva`: true en `fragua run` (gasto a cero); false en `fragua resume` (parte de lo guardado).
  *   `presupuestoExtra`: `--presupuesto-extra` al reanudar; se suma al tope con la misma función de ampliar del ciclo.
  * @returns {LibroDeSesion}
  */

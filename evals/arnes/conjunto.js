@@ -18,6 +18,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { motivoDeOmision } from "../../scripts/copia-publica.mjs";
+
 export const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const CARPETA_TAREAS = join(RAIZ, "evals", "tareas");
 
@@ -113,6 +115,8 @@ export function validarConjunto(tareas, raiz = RAIZ) {
     if (!t.titulo.trim() || !t.enunciado.trim()) mal("falta el título o el enunciado");
     if (!t.origen.resumen.trim()) mal("falta el resumen del fallo de origen");
     for (const [que, ruta] of [["origen", t.origen.archivo], ["instrucciones", t.instrucciones]]) {
+      // En una copia pública, el informe de origen de una tarea puede ser de los que no se publican; las instrucciones, no
+      if (que === "origen" && ruta && !ruta.includes("..") && motivoDeOmision(raiz, ruta) !== null) continue;
       if (!ruta || ruta.includes("..") || !existsSync(join(raiz, ruta))) mal(`el archivo de ${que} «${ruta}» no existe en el repositorio`);
     }
     if (!/^(agents|commands|skills)\//.test(t.instrucciones)) mal("las instrucciones deben ser un agente, un comando o una skill");

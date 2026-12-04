@@ -859,9 +859,8 @@ function pasosFinales(perfil = PERFIL_POR_DEFECTO, herramienta = PERFILES.claude
     `   2. Abre ${herramienta.nombre} y escribe:`,
     `      ${o("forge")} "describe tu idea aquí"`,
     "",
-    "   El camino de cinco comandos:",
-    `      ${o("sdd.especificar")} → ${o("sdd.planificar")} → ${o("sdd.tareas")}`,
-    `      → ${o("sdd.implementar")} → ${o("sdd.estado")}`,
+    "      Es la única puerta que necesitas: te lleva paso a paso",
+    "      y te dice cuándo te toca decidir.",
     "",
     `   ¿Necesitas ayuda? Escribe:  ${o("forge")} ayuda`,
   ]);

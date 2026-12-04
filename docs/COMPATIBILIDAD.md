@@ -19,14 +19,14 @@ Esta versión admite **Windows 10 y 11** (ADR-43, propuesta). Que los hooks func
 
 ## Eventos que usa
 
-Los registra el `settings.json` que escribe `forge init` o, con el plugin, su `hooks/hooks.json` (ver «Qué registra cada `settings.json`» en [hooks.md](hooks.md)):
+Los registra el `settings.json` que escribe `fragua init` o, con el plugin, su `hooks/hooks.json` (ver «Qué registra cada `settings.json`» en [hooks.md](hooks.md)):
 
 | Evento | Hooks | Filtro |
 |---|---|---|
 | `PreToolUse` | `pre-tool-guard.js` | Ninguno (todas las herramientas) |
 | `PostToolUse` | `agent-memory.js`, `post-write-conventions.js` | `Write\|Edit` |
 | `PostToolUse` | `ast-indexer.js` (solo el `settings.json` de este repositorio) | `Write\|Edit` |
-| `PostToolUse` | `context-manager.js` (la plantilla de `forge init` y el plugin; no el de este repositorio) | Ninguno |
+| `PostToolUse` | `context-manager.js` (la plantilla de `fragua init` y el plugin; no el de este repositorio) | Ninguno |
 
 No usa otros eventos de Claude Code (`SessionStart`, `Stop`, etc.): no aparecen en ningún `settings.json` del repositorio.
 

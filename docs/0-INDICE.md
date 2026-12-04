@@ -2,7 +2,7 @@
 
 **Punto de entrada único.** Versión sin publicar: el estado al día, con cifras, qué está probado y qué no, está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
 
-**¿Es la primera vez que lo ves?** Empieza por la [Guía de Fragua desde cero](guia-desde-cero/00-indice.md): qué es, cómo está hecho, cómo se usa y qué puedes esperar, con ejemplos y diagramas. El análisis de fortalezas y debilidades está en el [DOFA](analisis/DOFA-2026-11-28.md).
+**¿Es la primera vez que lo ves?** Empieza por la [Guía de Fragua desde cero](guia-desde-cero/00-indice.md): qué es, cómo está hecho, cómo se usa y qué puedes esperar, con ejemplos y diagramas. El análisis de fortalezas y debilidades (DOFA) es un análisis interno, no publicado; la guía resume sus conclusiones.
 
 La documentación sigue el marco [Diátaxis](https://diataxis.fr/): cada documento es de **un** tipo, y lo dice en su cabecera.
 
@@ -13,7 +13,7 @@ La documentación sigue el marco [Diátaxis](https://diataxis.fr/): cada documen
 | **Referencia** | Datos exactos, sin explicar | «¿Cuál era la opción / clave / código?» |
 | **Explicación** | Entender el porqué | «¿Por qué funciona así?» |
 
-Si buscas algo que no está aquí, mira en [archivo/](archivo/INDICE.md): los documentos superados que alguna especificación o decisión todavía cita, y cómo recuperar el resto desde la historia del repositorio.
+Si buscas algo que no está aquí, mira en [archivo/](https://github.com/carlos060798/FORGE/blob/main/docs/archivo/INDICE.md): los documentos superados que alguna especificación o decisión todavía cita, y cómo recuperar el resto desde la historia del repositorio.
 
 ---
 
@@ -80,7 +80,7 @@ Dos puertas: [Quiero crear algo](QUIERO-CREAR-ALGO.md) (no programas) y [Quiero 
 - [memoria-semantica.md](memoria-semantica.md): índice de memoria por agente.
 - [ANFITRIONES.md](ANFITRIONES.md): qué recibe Claude Code y qué recibe cada otra herramienta de código.
 - [RELACION-CON-CLAUDE-CODE.md](RELACION-CON-CLAUDE-CODE.md): qué usa Fragua de Claude Code y qué no.
-- Decisiones de arquitectura: [../.sdd/arquitectura/](../.sdd/arquitectura/) (un ADR por decisión). Especificaciones: [../.sdd/INDICE.md](../.sdd/INDICE.md).
+- Decisiones de arquitectura: [../.sdd/arquitectura/](https://github.com/carlos060798/FORGE/tree/main/.sdd/arquitectura) (un ADR por decisión). Especificaciones: [../.sdd/INDICE.md](https://github.com/carlos060798/FORGE/blob/main/.sdd/INDICE.md).
 
 ## Estado, garantías y límites
 
@@ -93,17 +93,17 @@ Dos puertas: [Quiero crear algo](QUIERO-CREAR-ALGO.md) (no programas) y [Quiero 
 - [LISTA-PREVIA-BETA.md](LISTA-PREVIA-BETA.md): dónde está cada requisito previo a publicar la beta y quién lo cierra.
 - 🗺️ [roadmap.md](roadmap.md): hacia dónde va.
 - [USO-EN-OTRAS-HERRAMIENTAS.md](USO-EN-OTRAS-HERRAMIENTAS.md): cómo instalar y usar Fragua desde Codex, Cursor, Copilot, Gemini y otras, con lo que recibe y lo que no.
-- [informes/DECISIONES-PENDIENTES-2026-11.md](informes/DECISIONES-PENDIENTES-2026-11.md): lo que solo puede decidir o hacer el dueño (specs, ADR, publicación, licencia, CI), con la recomendación de cada spec.
+- [informes/DECISIONES-PENDIENTES-2026-11.md](https://github.com/carlos060798/FORGE/blob/main/docs/informes/DECISIONES-PENDIENTES-2026-11.md): lo que solo puede decidir o hacer el dueño (specs, ADR, publicación, licencia, CI), con la recomendación de cada spec.
 - [PLAN-AGNOSTICO.md](PLAN-AGNOSTICO.md): diagnóstico de qué sigue amarrado a Claude Code (comandos, agentes, hooks) y plan por fases para que otras herramientas reciban lo mismo. Plan sin aprobar; F1 a F3 implementadas, F5 (prueba manual por herramienta) pendiente.
 
 ## Comunidad y gobierno
 
-[../CONTRIBUTING.md](../CONTRIBUTING.md) · [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) · [../SUPPORT.md](../SUPPORT.md) · [../GOVERNANCE.md](../GOVERNANCE.md) · [../RELEASE-CHECKLIST.md](../RELEASE-CHECKLIST.md)
+[../CONTRIBUTING.md](../CONTRIBUTING.md) · [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) · [../SUPPORT.md](../SUPPORT.md) · [../GOVERNANCE.md](../GOVERNANCE.md) · [../RELEASE-CHECKLIST.md](https://github.com/carlos060798/FORGE/blob/main/RELEASE-CHECKLIST.md)
 
 ## Contexto de mercado
 
 - [MERCADO-CLASIFICACION.md](MERCADO-CLASIFICACION.md): en qué categoría se sitúa.
-- [analisis/COMPARATIVA-2026-12-02.md](analisis/COMPARATIVA-2026-12-02.md): comparación por capacidades; los datos de terceros no se han vuelto a verificar.
+- `analisis/COMPARATIVA-2026-12-02.md` (análisis interno, no publicado): comparación por capacidades; los datos de terceros no se han vuelto a verificar.
 - [PUBLICO-OBJETIVO.md](PUBLICO-OBJETIVO.md): a quién va dirigido y con qué pruebas.
 - [ADECUACION-DEL-CATALOGO.md](ADECUACION-DEL-CATALOGO.md): plan para el catálogo de agentes y skills.
 - [investigacion/](investigacion/): investigaciones de la industria que respaldan el catálogo (estándares de ingeniería, fábricas multiagente, skills y estándares).
@@ -119,6 +119,6 @@ Dos puertas: [Quiero crear algo](QUIERO-CREAR-ALGO.md) (no programas) y [Quiero 
 
 ---
 
-**Última actualización:** 2026-12-04 · **Versión:** 5.0.0-beta.1 (sin publicar) · **Historial:** [../CHANGELOG.md](../CHANGELOG.md)
+**Última actualización:** 2026-12-03 · **Versión:** 5.0.0-beta.1 (sin publicar) · **Historial:** [../CHANGELOG.md](../CHANGELOG.md)
 
 > FORGE pasa a llamarse **Fragua** (paquete `fragua`). Los documentos conservan el nombre con el que se escribieron; la equivalencia está en el README.

@@ -25,7 +25,7 @@ if command -v node &>/dev/null; then
   fi
 fi
 
-# ── Ruta al .js (en proyectos instalados con npx forge init, el hook está
+# ── Ruta al .js (en proyectos instalados con fragua init, el hook está
 #    copiado en .claude/hooks/ — intentamos ambas rutas) ─────────────────────
 JS_HOOK=""
 if [ -f "$HOOK_DIR/pre-tool-guard.js" ]; then

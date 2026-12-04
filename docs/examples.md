@@ -133,6 +133,6 @@ Escribe `spec.md`, `plan.md`, `tasks.md`, `README.md` y, si hay ADR, `decisions.
 ## Qué se quitó respecto a la versión de junio
 
 - Salidas inventadas (`ir.json` con `confidence: 0.89`, «11/11 criterios», «43 tests», cobertura 84 %, tiempos de «3 minutos»): dependen del modelo y no las produce el código de forma fija.
-- `npx forge-sdd ...` (el paquete se llama `fragua`, sin publicar) y el panel de `forge ui` en `localhost:3001` (puerto no verificado).
+- `npx forge-sdd ...` (el paquete se llama `fragua`, sin publicar) y el panel de `fragua ui` en `localhost:3001` (puerto no verificado).
 - `/sdd.configurar set calidad.cobertura_tests_minima`: esa clave no está comprobada en la configuración.
 - Un agente `accessibility-tester` con edición manual de `sdd.config.yaml`: el flujo de `/sdd.crear-agente` existe (`commands/sdd.crear-agente.md`) pero la sección `agentes:` del ejemplo no está verificada.

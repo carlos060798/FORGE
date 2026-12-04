@@ -1,6 +1,7 @@
 # ADR-61: Enmienda de la constitución: nombre, carpetas y dependencias al día (propuesta 1.2.0)
 
-> Estado: propuesta (pendiente de decisión del dueño; la constitución NO se ha editado ni ratificado)  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Estado: aceptada  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Aceptada por el dueño en conversación el 2026-12-03 («recomendaciones», sobre el plan de cierre); anotada por Claude. El punto 9 se aplica adaptado a ADR-64: solo `fragua`.
 > Fecha: 2026-12-04
 > Spec relacionada: ninguna (brecha G-06 del plan maestro del 2026-12-02)
 > Relacionada con: `.sdd/memoria/constitucion.md` (versión 1.1.0); ADR-33 (retirada de una dependencia); ADR-35 (enmienda del Principio XII, aparte y sin decidir); ADR-44 y ADR-48 (fuente neutral y enrutador); ADR-46, ADR-34 y ADR-60 (estilo)

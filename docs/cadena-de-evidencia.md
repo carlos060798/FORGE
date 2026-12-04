@@ -14,7 +14,7 @@
 | `commit` | `HEAD`, leído sin ejecutar nada del repositorio (solo `git rev-parse` con la receta neutralizada de `core/verificar/cambios.js`) |
 | `pruebas` | hash de las rutas y contenidos de los archivos de pruebas |
 | `imagen` | `{ etiqueta, id, repoDigests }`: el `Id` local de la imagen; `repoDigests` queda vacío en una imagen construida aquí (no se inventa un digest) |
-| `modelos` | pares `{ rol, agente, proveedor, modelo, modeloServido, llamadas }`; `[]` con motivo en `forge verificar`, que no llama a ningún modelo. Es el modelo **pedido**, no una prueba de cuál respondió |
+| `modelos` | pares `{ rol, agente, proveedor, modelo, modeloServido, llamadas }`; `[]` con motivo en `fragua verificar`, que no llama a ningún modelo. Es el modelo **pedido**, no una prueba de cuál respondió |
 | `aprobador` | `{ email, nombre, usuarioSO, cuando }` de quien firmó la aprobación **cuando `spec.aprobacion` es `verificada`**; `null` con motivo en `omitidos` en los demás casos |
 | `omitidos` | el motivo de cada campo `null` o vacío |
 | `anterior`, `sha256`, `firma`, `firmado` | la cadena (abajo) |
@@ -63,6 +63,13 @@ Estado de lo que antes figuraba como «siguiente fase»: las puertas declarables
 
 - El resultado sale de `veredicto` y de los códigos de salida con reglas fijas (`core/evidencia/entrega.js`). Un registro que se contradice no da nada por comprobado.
 - El nivel de garantía es el registrado, rebajado si los demás hechos del registro no lo respaldan; nunca se eleva.
+- El código de salida dice si lo registrado permite entregar (spec `2026-12-06-informe-de-entrega-no-sale-bien-sin-aprobacion`, borrador). No exige cadena firmada ni rojo antes de verde: eso lo dice el informe. «Aprobación comprobable» es la registrada con firma local, no verificable por terceros.
 - No copia la salida de las pruebas, los motivos, los avisos ni las órdenes de las puertas. La orden de pruebas, los nombres de puertas y el nombre de quien aprobó se redactan y se omiten si llevan una ruta de un equipo o un correo. La redacción cubre formatos de secreto conocidos, **no todos**: léelo antes de enviarlo.
 - `--guardar` lo deja en `.sdd/entregas/entrega-<id>.md`. El archivo guardado no está firmado ni entra en la cadena.
 - No está: versión en inglés, formato para imprimir, informe de sitios sin código ni resumen de verificaciones anteriores. No se ha probado con lectores no técnicos.
+
+| Orden | Código y cuándo |
+|---|---|
+| `fragua verificar --informe-entrega` | 0: informe generado, la verificación pasó, el registro trae una aprobación comprobable de la especificación y no se hizo con el proveedor de pruebas |
+| `fragua verificar --informe-entrega` | 1: no permite entregar (fallo, ninguna prueba ejecutada, registro contradictorio, sin aprobación comprobable o proveedor de pruebas), o no se generó (cadena rota o sin verificaciones) o no se pudo guardar |
+| `fragua verificar --informe-entrega` | 4: aquella verificación no se pudo completar porque falló el entorno donde se comprueba |

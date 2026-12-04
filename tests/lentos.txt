@@ -41,3 +41,4 @@ tests/skills-guiones-seguros.test.js
 tests/evals/arnes-evals.test.js
 tests/init-plantillas.test.js
 tests/restos-retirados.test.js
+tests/pruebas-por-fases.test.js

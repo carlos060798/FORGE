@@ -6,7 +6,7 @@
  * Dos clases de calificador:
  *   estatico   un programa del repositorio LEE los archivos del intento; nunca importa ni ejecuta nada de ellos
  *   ejecucion  un archivo de pruebas ejecuta el código del intento. Con la salida de un modelo, SOLO dentro del
- *              entorno aislado (`forge verificar`). La ejecución directa en este equipo existe únicamente para la
+ *              entorno aislado (`fragua verificar`). La ejecución directa en este equipo existe únicamente para la
  *              autocomprobación, con las soluciones que vienen en el propio repositorio (`enAnfitrion`).
  *
  * Límite: el calificador no es una barrera contra un modelo adversario (su código y el de las pruebas comparten
@@ -108,7 +108,7 @@ function ejecutarNode(args, cwd, base) {
  * }} Aislamiento
  */
 
-/** El entorno aislado de siempre: `forge verificar` y su comprobación previa. @returns {Aislamiento} */
+/** El entorno aislado de siempre: `fragua verificar` y su comprobación previa. @returns {Aislamiento} */
 export function aislamientoReal() {
   return {
     async disponible(proyecto) {

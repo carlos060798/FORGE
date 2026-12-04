@@ -250,6 +250,8 @@ async function cmdDoctorLlm({ problemas }) {
     const { crearProvider } = await import("../../core/llm-providers/index.js");
     proveedor = crearProvider({ cwd: process.cwd() });
   } catch (e) {
+    // La falta de proveedor ya se dijo arriba, una vez y contada: no se repite con el mensaje del motor
+    if (e?.code === "proveedor_no_configurado" && !providerActivo) return;
     aviso(`No se pudo crear el proveedor de modelos: ${e?.message ?? e}`, "revisa llm: en .sdd/sdd.config.yaml y FRAGUA_LLM_PROVIDER en tu entorno.");
     problemas(1);
     return;
@@ -416,7 +418,7 @@ export async function cmdDoctor(args = []) {
   let proveedorDelProyecto;
   try { proveedorDelProyecto = leerConfigLlm(process.cwd()).provider; } catch { /* ilegible: lo señala otro bloque */ }
   const proveedorActivo = String(leerVariable("LLM_PROVIDER") ?? proveedorDelProyecto ?? proveedorPorCredenciales(process.env) ?? "").toLowerCase();
-  // Sin proveedor no hay clave que comprobar: el aviso de «ningún proveedor configurado» lo da el diagnóstico del LLM
+  // Sin proveedor no hay clave que comprobar ni nada que dar por bueno: el aviso de «ningún proveedor configurado» lo da el diagnóstico del LLM
   const variablesClave = proveedorActivo === "" ? [] : VARIABLES_DE_CLAVE[proveedorActivo === "claude" ? "anthropic" : proveedorActivo === "gpt" ? "openai" : proveedorActivo === "google" ? "gemini" : proveedorActivo] ?? [];
   if (variablesClave.length) {
     const apiKey = variablesClave.map((v) => process.env[v]).find(Boolean);
@@ -428,7 +430,7 @@ export async function cmdDoctor(args = []) {
       const preview = apiKey.slice(0, 4) + "..." + apiKey.slice(-4);
       info(`${variablesClave[0]} presente (${preview}) ✓`);
     }
-  } else {
+  } else if (proveedorActivo !== "") {
     info(`Proveedor ${proveedorActivo}: no usa clave en el entorno ✓`);
   }
 
@@ -478,20 +480,21 @@ export async function cmdDoctor(args = []) {
   }
 
   // ── Auditoría CLAUDE.md (límite oficial: 4,000 chars por archivo) ───────────
-  titulo("Auditoría de instrucciones (límites oficiales de la herramienta)...");
+  // `.claude/CLAUDE.md` es un segundo archivo opcional que `init` no crea: solo se menciona si existe (el CLAUDE.md del proyecto se
+  // comprueba más abajo). Decir que «no se encontró» recién instalado parecía hablar de ese.
   const claudeMdLocal = join(process.cwd(), ".claude", "CLAUDE.md");
   if (!conPlantilla) {
+    titulo("Auditoría de instrucciones (límites oficiales de la herramienta)...");
     info(`Auditoría de CLAUDE.md omitida: ${otraHerramienta} (sus instrucciones van en AGENTS.md)`);
   } else if (existsSync(claudeMdLocal)) {
+    titulo("Auditoría de instrucciones (límites oficiales de la herramienta)...");
     const size = readFileSync(claudeMdLocal, "utf8").length;
     if (size > 3500) {
-      aviso(`CLAUDE.md: ${size} chars — cerca del límite silencioso de 4,000 chars`, "recorta .claude/CLAUDE.md o reparte el contenido en archivos importados.");
+      aviso(`.claude/CLAUDE.md: ${size} chars — cerca del límite silencioso de 4,000 chars`, "recorta .claude/CLAUDE.md o reparte el contenido en archivos importados.");
       problemas++;
     } else {
-      info(`CLAUDE.md: ${size} chars (límite: 4,000) ✓`);
+      info(`.claude/CLAUDE.md: ${size} chars (límite: 4,000) ✓`);
     }
-  } else {
-    info("CLAUDE.md local: no encontrado (opcional)");
   }
 
   // ── Validación básica de sdd.config.yaml ─────────────────────────────────
@@ -529,7 +532,7 @@ export async function cmdDoctor(args = []) {
     }
   }
 
-  if (existsSync(localSdd)) problemas += comprobarModoDeRiesgo(process.cwd()) + comprobarAgentesActivos(process.cwd(), perfilesDelProyecto());
+  if (existsSync(localSdd)) problemas += comprobarModoDeRiesgo(process.cwd(), { verSiguiente: args.includes('--siguiente-modo') }) + comprobarAgentesActivos(process.cwd(), perfilesDelProyecto());
 
   // Lo retirado que siga instalado se nombra; informa, no suma problemas ni se borra
   avisarRestos();
@@ -756,13 +759,25 @@ export async function cmdDoctor(args = []) {
   // ── Aislamiento del ciclo verificado ─────────────────────────────────────────
   titulo("Verificando el aislamiento del ciclo verificado...");
   try {
-    // Docker es obligatorio para el ciclo: se comprueba siempre, con o sin sandbox.runtime
+    // Docker hace falta para las especificaciones que piden aislamiento: se comprueba siempre
     const { diagnosticarDocker } = await import("../../core/sandbox/diagnostico.js");
     const diag = await diagnosticarDocker();
     dockerOk = diag.ok;
-    for (const l of diag.lineas) {
+    // Si la spec aprobada eligió el equipo, que falte Docker no es un problema de este proyecto (ADR-65)
+    let noHaceFalta = false;
+    if (!diag.ok) {
+      try {
+        const { nivelDePruebas } = await import("../../core/ciclo/entorno-pruebas.js");
+        noHaceFalta = nivelDePruebas(process.cwd(), JSON.parse(readFileSync(join(process.cwd(), ".sdd", "estado.json"), "utf8"))).nivel === "local";
+      } catch { /* sin estado o sin elección aplicable: Docker sigue haciendo falta */ }
+    }
+    if (noHaceFalta) {
+      info("Docker no responde y no hace falta: tu especificación aprobada dice pruebas_en: equipo (sin aislamiento)");
+      dockerOk = true;
+    }
+    for (const l of noHaceFalta ? [] : diag.lineas) {
       if (l.nivel === "info") info(l.texto);
-      else aviso(l.texto, "sigue lo que dice el aviso y repite fragua doctor. Sin Docker, fragua run --motor clasico ejecuta en tu equipo, sin aislamiento.");
+      else aviso(l.texto, "sigue lo que dice el aviso y repite fragua doctor. Docker es opcional: con «pruebas_en: equipo» en tu especificación aprobada, las pruebas corren en tu equipo, sin aislamiento.");
       if (l.problema) problemas++;
     }
     const { leerConfigCiclo } = await import("../../core/ciclo/config.js");

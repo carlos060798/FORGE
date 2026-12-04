@@ -9,7 +9,7 @@ Fragua es un marco de desarrollo por especificaciones para Claude Code, Codex, G
 
 ## Requisitos
 
-Node ≥ 20, una herramienta de código (los ejemplos usan Claude Code; para otras, [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md)), Git, Docker en marcha (para `/sdd.implementar` y `fragua run`) y la clave del proveedor de modelos en el entorno: `ANTHROPIC_API_KEY` (el único probado con un modelo real), o la de otro proveedor (`OPENAI_API_KEY`, `GEMINI_API_KEY`; Ollama, local, no la necesita; ver «Proveedor de modelo»). Fragua no elige un proveedor por ti.
+Node ≥ 20, una herramienta de código (los ejemplos usan Claude Code; para otras, [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md)), Git, Docker solo si eliges aislar las pruebas (`pruebas_en: docker` en la especificación) o usas `fragua verificar` y la clave del proveedor de modelos en el entorno: `ANTHROPIC_API_KEY` (el único probado con un modelo real), o la de otro proveedor (`OPENAI_API_KEY`, `GEMINI_API_KEY`; Ollama, local, no la necesita; ver «Proveedor de modelo»). Fragua no elige un proveedor por ti.
 
 ## Instalar (desde el repositorio)
 
@@ -24,9 +24,11 @@ fragua init        # perfil esencial (6 comandos) y preset lean
 fragua doctor      # diagnóstico; acaba con «Siguiente paso»
 ```
 
-Las órdenes `fragua`, `forge` y `sdd-es` son equivalentes. Opciones de `init` (`--perfil completo`, `--preset`, `--template`, `--integracion`): [docs/getting-started.md](docs/getting-started.md).
+La orden de terminal es `fragua`. Opciones de `init` (`--perfil completo`, `--preset`, `--template`, `--integracion`): [docs/getting-started.md](docs/getting-started.md).
 
 ## Primer uso
+
+¿Quieres ver antes el recorrido, sin clave ni gasto? En la carpeta que clonaste: `npm run demostracion` (sin modelo real; el ciclo necesita Docker). [Qué enseña](docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md#2-el-camino-completo-en-una-orden-sin-clave-y-sin-gasto).
 
 Sigue [docs/PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md): `/sdd.especificar`, `fragua aprobar spec` (en una terminal real), `/sdd.planificar`, `/sdd.tareas`, `/sdd.implementar`, `/sdd.estado`.
 
@@ -35,7 +37,7 @@ Sigue [docs/PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md): `/sdd.especifi
 ```bash
 fragua status                   # etapa del pipeline
 fragua aprobar spec             # aprobación humana de la spec
-fragua run                      # ciclo verificado (necesita Docker; puede gastar dinero)
+fragua run                      # ciclo de tareas; pruebas en tu equipo o en Docker según la spec (puede gastar dinero)
 fragua resume                   # retomar o decidir una pausa
 fragua verificar                # veredicto de pruebas sin modelo
 fragua logs --last 20           # consumo de tokens

@@ -80,7 +80,7 @@ const PAGES = {
       <p>Los comandos y los agentes son nativos de Claude Code. Otras herramientas (Cursor, Copilot, Gemini CLI, Codex y similares) reciben skills, comandos adaptados, roles y, en varias, agentes nativos y un guardián opcional por hooks; nada de eso está probado en una herramienta real (ver docs/ANFITRIONES.md). La CLI <code>fragua</code> (equivalente a <code>forge</code>) instala, diagnostica y verifica. Ver <a href="#instalacion">Instalación</a>.</p>
 
       <div class="callout tip">
-        <p><strong>Siguiente paso:</strong> <a href="#instalacion">Instalación y primer uso</a>, o la guía de una página <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">Primeros 15 minutos</a>.</p>
+        <p><strong>Siguiente paso:</strong> <a href="#instalacion">Instalación y primer uso</a>, o la guía de una página <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">Primeros pasos</a>.</p>
       </div>
     `
     },
@@ -119,7 +119,7 @@ const PAGES = {
       <p>Commands and agents are native to Claude Code. Other tools (Cursor, Copilot, Gemini CLI, Codex and similar) receive skills, adapted commands, roles and, for several, native agents and an optional hooks-based guard; none of it has been tested in a real tool (see docs/ANFITRIONES.md). The <code>fragua</code> CLI (equivalent to <code>forge</code>) installs, diagnoses and verifies. See <a href="#instalacion">Installation</a>.</p>
 
       <div class="callout tip">
-        <p><strong>Next:</strong> <a href="#instalacion">Installation and first use</a>, or the one-page guide <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">First 15 minutes</a> (Spanish).</p>
+        <p><strong>Next:</strong> <a href="#instalacion">Installation and first use</a>, or the one-page guide <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">First steps</a> (Spanish).</p>
       </div>
     `
     }
@@ -229,14 +229,14 @@ const PAGES = {
       <table>
         <thead><tr><th>Fase</th><th>Paso pipeline</th><th>Artefacto</th><th>CLI runner</th></tr></thead>
         <tbody>
-          <tr><td>Interpretación</td><td><code>ir</code></td><td><code>.sdd/ir.json</code></td><td><code>forge step ir</code></td></tr>
-          <tr><td>Descubrimiento</td><td><code>discovery</code></td><td>Contexto enriquecido</td><td><code>forge step discovery</code></td></tr>
-          <tr><td>Diseño</td><td><code>design</code></td><td><code>product-design.json</code></td><td><code>forge step design</code></td></tr>
-          <tr><td>Especificación</td><td><code>spec</code></td><td><code>spec.md</code> con HUs, CAs, RF, NFR</td><td><code>forge step spec</code></td></tr>
-          <tr><td>Planificación</td><td><code>plan</code></td><td>Plan técnico + ADRs en SQLite</td><td><code>forge step plan</code></td></tr>
-          <tr><td>Tareas</td><td><code>tasks</code></td><td><code>estado-tareas.json</code></td><td><code>forge step tasks</code></td></tr>
-          <tr><td>Implementación</td><td><code>code</code></td><td>Código + tests TDD</td><td><code>forge step code</code></td></tr>
-          <tr><td>Completado</td><td><code>done</code></td><td>Proyecto entregado</td><td><code>forge step done</code></td></tr>
+          <tr><td>Interpretación</td><td><code>ir</code></td><td><code>.sdd/ir.json</code></td><td><code>fragua step ir</code></td></tr>
+          <tr><td>Descubrimiento</td><td><code>discovery</code></td><td>Contexto enriquecido</td><td><code>fragua step discovery</code></td></tr>
+          <tr><td>Diseño</td><td><code>design</code></td><td><code>product-design.json</code></td><td><code>fragua step design</code></td></tr>
+          <tr><td>Especificación</td><td><code>spec</code></td><td><code>spec.md</code> con HUs, CAs, RF, NFR</td><td><code>fragua step spec</code></td></tr>
+          <tr><td>Planificación</td><td><code>plan</code></td><td>Plan técnico + ADRs en SQLite</td><td><code>fragua step plan</code></td></tr>
+          <tr><td>Tareas</td><td><code>tasks</code></td><td><code>estado-tareas.json</code></td><td><code>fragua step tasks</code></td></tr>
+          <tr><td>Implementación</td><td><code>code</code></td><td>Código + tests TDD</td><td><code>fragua step code</code></td></tr>
+          <tr><td>Completado</td><td><code>done</code></td><td>Proyecto entregado</td><td><code>fragua step done</code></td></tr>
         </tbody>
       </table>
 
@@ -263,13 +263,13 @@ const PAGES = {
 
       <h2>Capacidades del runner portable (sin LLM)</h2>
       <p>Desde v4.1.0, el pipeline puede gestionarse desde cualquier terminal, sin Claude Code instalado:</p>
-      <pre><code class="bash">forge status              # Visual del pipeline con colores
-forge step discovery      # Avanza con guards de la state machine
-forge step ir --force     # Fuerza sin guards (recuperación)
-forge validate            # Verifica precondiciones del paso actual
-forge export --format=speckit   # Exporta artefactos portables
-forge dispatch --agente=arquitecto --tarea="Diseñar API REST"
-forge decisions search "autenticación"   # Búsqueda semántica TF-IDF</code></pre>
+      <pre><code class="bash">fragua status              # Visual del pipeline con colores
+fragua step discovery      # Avanza con guards de la state machine
+fragua step ir --force     # Fuerza sin guards (recuperación)
+fragua validate            # Verifica precondiciones del paso actual
+fragua export --format=speckit   # Exporta artefactos portables
+fragua dispatch --agente=arquitecto --tarea="Diseñar API REST"
+fragua decisions search "autenticación"   # Búsqueda semántica TF-IDF</code></pre>
 
       <h2>Otras capacidades clave</h2>
       <ul>
@@ -279,7 +279,7 @@ forge decisions search "autenticación"   # Búsqueda semántica TF-IDF</code></
         <li><strong>Store de decisiones SQLite</strong> — ADRs con búsqueda semántica TF-IDF, versionado y consolidación por antigüedad</li>
         <li><strong>Context manager</strong> — Presupuesto USD enforced por sesión, resumen progresivo, alerta de tier</li>
         <li><strong>Adaptadores de host</strong> — Claude Code adapter + Spec Kit portable adapter (consumible por Cursor, Copilot, Gemini)</li>
-        <li><strong>Artefactos portables</strong> — <code>forge export --format=speckit|openspec</code> genera artefactos sin FORGE instalado</li>
+        <li><strong>Artefactos portables</strong> — <code>fragua export --format=speckit|openspec</code> genera artefactos sin FORGE instalado</li>
         <li><strong>Observabilidad completa</strong> — <code>consumo.jsonl</code> + <code>budget-state.json</code> registran cada acción y gasto</li>
         <li><strong>Templates de inicio rápido</strong> — <code>api-rest</code>, <code>cli-tool</code>, <code>saas-mvp</code></li>
         <li><strong>Circuit breaker</strong> — 3 niveles: sandbox / local / confirmado</li>
@@ -297,13 +297,13 @@ forge decisions search "autenticación"   # Búsqueda semántica TF-IDF</code></
       <p class="lead">What FORGE can do today, at what maturity, and which components are involved.</p>
 
       <h2>Portable runner (no LLM required)</h2>
-      <pre><code class="bash">forge status              # Visual pipeline with colors
-forge step discovery      # Advance with state machine guards
-forge step ir --force     # Force without guards (recovery)
-forge validate            # Check current step preconditions
-forge export --format=speckit   # Export portable artifacts
-forge dispatch --agente=main --tarea="Design REST API"
-forge decisions search "authentication"  # TF-IDF semantic search</code></pre>
+      <pre><code class="bash">fragua status              # Visual pipeline with colors
+fragua step discovery      # Advance with state machine guards
+fragua step ir --force     # Force without guards (recovery)
+fragua validate            # Check current step preconditions
+fragua export --format=speckit   # Export portable artifacts
+fragua dispatch --agente=main --tarea="Design REST API"
+fragua decisions search "authentication"  # TF-IDF semantic search</code></pre>
 
       <h2>14 specialized agents</h2>
       <p>7 agents are strictly read-only (enforced at hook level — not configurable). 7 agents can write files.</p>
@@ -315,7 +315,7 @@ forge decisions search "authentication"  # TF-IDF semantic search</code></pre>
         <li><strong>Persistent agent memory</strong> — SQLite (Node ≥22.5) or Markdown (Node ≥20), auto-selected</li>
         <li><strong>Decision store SQLite</strong> — ADRs with TF-IDF semantic search, versioning and consolidation</li>
         <li><strong>Host adapters</strong> — Claude Code + Spec Kit portable (consumable by Cursor, Copilot, Gemini)</li>
-        <li><strong>Portable artifacts</strong> — <code>forge export --format=speckit|openspec</code> works without FORGE installed</li>
+        <li><strong>Portable artifacts</strong> — <code>fragua export --format=speckit|openspec</code> works without FORGE installed</li>
         <li><strong>Complete observability</strong> — <code>consumo.jsonl</code> + <code>budget-state.json</code></li>
       </ul>
     `
@@ -509,11 +509,11 @@ forge decisions search "authentication"  # TF-IDF semantic search</code></pre>
       <h2>Capa 1 — Núcleo portable en detalle</h2>
       <pre><code class="text">cli/
   index.js        ← instalador + router principal
-  runner.js       ← forge status/step/validate/reset (state machine real)
-  dispatch.js     ← forge dispatch (sistema de adaptadores)
-  decisions.js    ← forge decisions list/search/add/migrate
-  export.js       ← forge export --format=speckit|openspec
-  import.js       ← forge import --from=speckit|openspec
+  runner.js       ← fragua status/step/validate/reset (state machine real)
+  dispatch.js     ← fragua dispatch (sistema de adaptadores)
+  decisions.js    ← fragua decisions list/search/add/migrate
+  export.js       ← fragua export --format=speckit|openspec
+  import.js       ← fragua import --from=speckit|openspec
 
 core/
   state-machine.js  ← PipelineStateMachine con PIPELINE_TRANSITIONS
@@ -567,9 +567,9 @@ utils/
       <table>
         <thead><tr><th>Módulo</th><th>Tipo</th><th>Responsabilidad</th><th>Estado</th></tr></thead>
         <tbody>
-          <tr><td><code>cli/runner.js</code></td><td>CLI portable</td><td>forge status/step/validate/reset sin LLM</td><td>✅ Core</td></tr>
-          <tr><td><code>cli/dispatch.js</code></td><td>CLI portable</td><td>forge dispatch — sistema de adaptadores</td><td>✅ Core</td></tr>
-          <tr><td><code>cli/decisions.js</code></td><td>CLI portable</td><td>forge decisions — store SQLite + búsqueda</td><td>✅ Core</td></tr>
+          <tr><td><code>cli/runner.js</code></td><td>CLI portable</td><td>fragua status/step/validate/reset sin LLM</td><td>✅ Core</td></tr>
+          <tr><td><code>cli/dispatch.js</code></td><td>CLI portable</td><td>fragua dispatch — sistema de adaptadores</td><td>✅ Core</td></tr>
+          <tr><td><code>cli/decisions.js</code></td><td>CLI portable</td><td>fragua decisions — store SQLite + búsqueda</td><td>✅ Core</td></tr>
           <tr><td><code>core/state-machine.js</code></td><td>Core JS puro</td><td>PipelineStateMachine, guards por transición</td><td>✅ Core</td></tr>
           <tr><td><code>core/adapters/</code></td><td>Core JS</td><td>ForgeAdapter, AdapterRegistry, ClaudeCode, SpecKit</td><td>✅ Core</td></tr>
           <tr><td><code>core/decisions/</code></td><td>Core JS</td><td>DecisionStore SQLite, TF-IDF, superseder</td><td>✅ Core</td></tr>
@@ -587,7 +587,7 @@ utils/
           <tr><td><code>core/project-memory.js</code></td><td>Core JS</td><td>Memoria de proyecto compartida entre agentes</td><td>✅ Core</td></tr>
           <tr><td><code>core/agent-registry.js</code></td><td>Core JS</td><td>Registro de agentes disponibles, sus modelos y permisos</td><td>✅ Core</td></tr>
           <tr><td><code>model-registry.js</code></td><td>Librería hook</td><td>Resolución de provider/modelo (observabilidad, no routing)</td><td>🧪 Experimental</td></tr>
-          <tr><td><code>cli/index.js</code></td><td>CLI</td><td>forge init/update/doctor/logs/ui/config</td><td>✅ Core</td></tr>
+          <tr><td><code>cli/index.js</code></td><td>CLI</td><td>fragua init/update/doctor/logs/ui/config</td><td>✅ Core</td></tr>
           <tr><td><code>ui/server.js</code></td><td>Dashboard</td><td>HTTP loopback, SSE /events, 6 endpoints read-only</td><td>🔵 Beta</td></tr>
         </tbody>
       </table>
@@ -637,7 +637,7 @@ utils/
       <table>
         <thead><tr><th>Module</th><th>Type</th><th>Responsibility</th><th>Status</th></tr></thead>
         <tbody>
-          <tr><td><code>cli/runner.js</code></td><td>Portable CLI</td><td>forge status/step/validate/reset without LLM</td><td>✅ Core</td></tr>
+          <tr><td><code>cli/runner.js</code></td><td>Portable CLI</td><td>fragua status/step/validate/reset without LLM</td><td>✅ Core</td></tr>
           <tr><td><code>core/adapters/</code></td><td>Core JS</td><td>ForgeAdapter, AdapterRegistry, Claude Code, SpecKit</td><td>✅ Core</td></tr>
           <tr><td><code>core/decisions/</code></td><td>Core JS</td><td>DecisionStore SQLite, TF-IDF, versioning</td><td>✅ Core</td></tr>
           <tr><td><code>claude-hooks/pre-tool-guard.js</code></td><td>PreToolUse</td><td>Blocks, read-only agents, secrets, ADR violations</td><td>✅ Core</td></tr>
@@ -680,7 +680,7 @@ Transiciones válidas (extracto):
           <tr><td><code>currentStep()</code></td><td>Retorna el paso actual del pipeline</td></tr>
           <tr><td><code>availableTransitions()</code></td><td>Retorna los pasos válidos desde el actual</td></tr>
           <tr><td><code>validateCurrentStep()</code></td><td>Retorna array de precondiciones incumplidas (ej: ir_generado=false)</td></tr>
-          <tr><td><code>forceStep(paso)</code></td><td>Fuerza un paso directamente (usado por forge reset)</td></tr>
+          <tr><td><code>forceStep(paso)</code></td><td>Fuerza un paso directamente (usado por fragua reset)</td></tr>
         </tbody>
       </table>
 
@@ -690,9 +690,9 @@ Transiciones válidas (extracto):
 { agente, tarea, contexto?, tier?, cwd? }  →  { ok, resultado, artefactos, estado, error? }
 
 // Uso desde CLI
-forge dispatch --agente=arquitecto --tarea="Diseñar sistema de auth" --adapter=speckit
-forge dispatch --agente=main --tarea="Revisar pipeline" --adapter=claude-code
-forge adapters  // lista adaptadores disponibles</code></pre>
+fragua dispatch --agente=arquitecto --tarea="Diseñar sistema de auth" --adapter=speckit
+fragua dispatch --agente=main --tarea="Revisar pipeline" --adapter=claude-code
+fragua adapters  // lista adaptadores disponibles</code></pre>
       <table>
         <thead><tr><th>Adaptador</th><th>Disponible</th><th>Qué hace</th></tr></thead>
         <tbody>
@@ -703,11 +703,11 @@ forge adapters  // lista adaptadores disponibles</code></pre>
 
       <h2>Store de decisiones — <code>core/decisions/decision-store.js</code></h2>
       <p>Reemplaza el append a ADRs.jsonl con SQLite estructurado. Los ADRs detectados por <code>agent-memory.js</code> se escriben a ambos (dual-write).</p>
-      <pre><code class="bash">forge decisions list                    # Lista decisiones activas
-forge decisions search "autenticación"  # TF-IDF semántico con score
-forge decisions add "Usar JWT stateless"# Registro manual
-forge decisions consolidate 90          # Elimina obsoletas &gt;90 días
-forge decisions migrate                 # Importa ADRs.jsonl existente</code></pre>
+      <pre><code class="bash">fragua decisions list                    # Lista decisiones activas
+fragua decisions search "autenticación"  # TF-IDF semántico con score
+fragua decisions add "Usar JWT stateless"# Registro manual
+fragua decisions consolidate 90          # Elimina obsoletas &gt;90 días
+fragua decisions migrate                 # Importa ADRs.jsonl existente</code></pre>
       <pre><code class="js">// TF-IDF: tokeniza → filtra stopwords → similitud coseno
 // Resultado ordenado por score + recencia
 store.buscar("seguridad JWT", { top: 5, soloActivas: true })
@@ -748,31 +748,31 @@ export FORGE_BUDGET_BLOCK_USD=1.00   # Bloqueo a $1.00</code></pre>
       <pre><code class="js">// ADR: {"decision":"usar JWT stateless","context":"Sin BD de sesiones","status":"accepted"}</code></pre>
 
       <h2>CLI — <code>cli/index.js</code> completo</h2>
-      <pre><code class="bash">forge init                    # Instala FORGE en el proyecto
-forge init --global           # Instala para todos los proyectos
-forge init --template &lt;name&gt;  # api-rest | cli-tool | saas-mvp
-forge init --preset &lt;name&gt;    # lean | startup | enterprise
-forge update                  # Actualiza núcleo sin tocar .sdd/
-forge doctor                  # Diagnóstico: hooks, API key, sintaxis
-forge status                  # Visual del pipeline (state machine)
-forge step &lt;paso&gt;             # Avanza en el pipeline con guards
-forge step &lt;paso&gt; --force     # Fuerza sin guards (recuperación)
-forge validate                # Verifica precondiciones del paso actual
-forge reset --force           # Resetea a 'idea' (conserva .sdd/)
-forge state                   # Vuelca estado.json formateado
-forge export --format=speckit|openspec [--out=dir]
-forge import --from=speckit|openspec [--merge]
-forge dispatch --agente=X --tarea="Y" [--adapter=speckit|claude-code]
-forge adapters                # Lista adaptadores disponibles
-forge decisions list          # Lista decisiones activas
-forge decisions search "&lt;consulta&gt;"  # Búsqueda semántica
-forge decisions add "&lt;texto&gt;"       # Registra decisión manual
-forge decisions migrate       # Importa ADRs.jsonl a SQLite
-forge decisions consolidate [días]  # Elimina obsoletas antiguas
-forge logs [--last N]         # Últimas entradas consumo.jsonl
-forge ui [--port N]           # Dashboard en localhost:3001
-forge config show|get|set     # Configuración
-forge --version               # Versión instalada</code></pre>
+      <pre><code class="bash">fragua init                    # Instala FORGE en el proyecto
+fragua init --global           # Instala para todos los proyectos
+fragua init --template &lt;name&gt;  # api-rest | cli-tool | saas-mvp
+fragua init --preset &lt;name&gt;    # lean | startup | enterprise
+fragua update                  # Actualiza núcleo sin tocar .sdd/
+fragua doctor                  # Diagnóstico: hooks, API key, sintaxis
+fragua status                  # Visual del pipeline (state machine)
+fragua step &lt;paso&gt;             # Avanza en el pipeline con guards
+fragua step &lt;paso&gt; --force     # Fuerza sin guards (recuperación)
+fragua validate                # Verifica precondiciones del paso actual
+fragua reset --force           # Resetea a 'idea' (conserva .sdd/)
+fragua state                   # Vuelca estado.json formateado
+fragua export --format=speckit|openspec [--out=dir]
+fragua import --from=speckit|openspec [--merge]
+fragua dispatch --agente=X --tarea="Y" [--adapter=speckit|claude-code]
+fragua adapters                # Lista adaptadores disponibles
+fragua decisions list          # Lista decisiones activas
+fragua decisions search "&lt;consulta&gt;"  # Búsqueda semántica
+fragua decisions add "&lt;texto&gt;"       # Registra decisión manual
+fragua decisions migrate       # Importa ADRs.jsonl a SQLite
+fragua decisions consolidate [días]  # Elimina obsoletas antiguas
+fragua logs [--last N]         # Últimas entradas consumo.jsonl
+fragua ui [--port N]           # Dashboard en localhost:3001
+fragua config show|get|set     # Configuración
+fragua --version               # Versión instalada</code></pre>
     `
     },
     en: {
@@ -802,25 +802,25 @@ forge --version               # Versión instalada</code></pre>
 { agente, tarea, contexto?, tier?, cwd? }  →  { ok, resultado, artefactos, estado, error? }
 
 // CLI usage
-forge dispatch --agente=main --tarea="Design auth system" --adapter=speckit
-forge adapters  // list available adapters</code></pre>
+fragua dispatch --agente=main --tarea="Design auth system" --adapter=speckit
+fragua adapters  // list available adapters</code></pre>
 
       <h2>Decision store — <code>core/decisions/decision-store.js</code></h2>
-      <pre><code class="bash">forge decisions search "authentication"  # TF-IDF with score
-forge decisions add "Use JWT stateless"  # Manual registration
-forge decisions migrate                  # Import existing ADRs.jsonl</code></pre>
+      <pre><code class="bash">fragua decisions search "authentication"  # TF-IDF with score
+fragua decisions add "Use JWT stateless"  # Manual registration
+fragua decisions migrate                  # Import existing ADRs.jsonl</code></pre>
 
       <h2>Full CLI reference</h2>
-      <pre><code class="bash">forge init                    # Install FORGE
-forge status                  # Visual pipeline (state machine)
-forge step &lt;step&gt;             # Advance with guards
-forge step &lt;step&gt; --force     # Force without guards
-forge validate                # Check current step preconditions
-forge export --format=speckit|openspec
-forge dispatch --agente=X --tarea="Y" [--adapter=speckit|claude-code]
-forge decisions list|search|add|migrate
-forge logs [--last N]
-forge doctor</code></pre>
+      <pre><code class="bash">fragua init                    # Install FORGE
+fragua status                  # Visual pipeline (state machine)
+fragua step &lt;step&gt;             # Advance with guards
+fragua step &lt;step&gt; --force     # Force without guards
+fragua validate                # Check current step preconditions
+fragua export --format=speckit|openspec
+fragua dispatch --agente=X --tarea="Y" [--adapter=speckit|claude-code]
+fragua decisions list|search|add|migrate
+fragua logs [--last N]
+fragua doctor</code></pre>
     `
     }
   },
@@ -892,7 +892,7 @@ forge doctor</code></pre>
 }</code></pre>
 
       <h2>Formato Spec Kit (export portable)</h2>
-      <p>Generado por <code>forge export --format=speckit</code> o <code>forge dispatch --adapter=speckit</code>. Consumible sin FORGE ni Claude Code instalados.</p>
+      <p>Generado por <code>fragua export --format=speckit</code> o <code>fragua dispatch --adapter=speckit</code>. Consumible sin FORGE ni Claude Code instalados.</p>
       <pre><code class="text">speckit-export/
   spec.md        ← Visión general, características, restricciones
   plan.md        ← Plan de implementación
@@ -900,7 +900,7 @@ forge doctor</code></pre>
   decisions.md   ← Decisiones registradas (ADRs)
   README.md      ← Instrucciones de consumo
 
-speckit-handoff/           ← Generado por forge dispatch
+speckit-handoff/           ← Generado por fragua dispatch
   TASK.md                  ← Instrucción de tarea para el agente externo
   spec.md                  ← Especificación del producto
   pipeline-state.json      ← Paso actual, tier, artefactos disponibles
@@ -1016,7 +1016,7 @@ fragua init --template cli-tool    # CLI con subcomandos
 fragua init --template saas-mvp    # SaaS mínimo</code></pre>
 
       <div class="callout tip">
-        <p>Guía de una página con qué hacer en cada pausa: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">Primeros 15 minutos</a>. Todos los subcomandos: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/referencia-cli.md">referencia de la CLI</a>.</p>
+        <p>Guía de una página con qué hacer en cada pausa: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">Primeros pasos</a>. Todos los subcomandos: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/referencia-cli.md">referencia de la CLI</a>.</p>
       </div>
     `
     },
@@ -1066,7 +1066,7 @@ fragua init --template cli-tool    # CLI with subcommands
 fragua init --template saas-mvp    # minimal SaaS</code></pre>
 
       <div class="callout tip">
-        <p>One-page guide with what to do at each pause: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">First 15 minutes</a> (Spanish). All subcommands: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/referencia-cli.md">CLI reference</a> (Spanish).</p>
+        <p>One-page guide with what to do at each pause: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">First steps</a> (Spanish). All subcommands: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/referencia-cli.md">CLI reference</a> (Spanish).</p>
       </div>
     `
     }
@@ -1273,7 +1273,7 @@ fragua init --template saas-mvp    # minimal SaaS</code></pre>
         </tbody>
       </table>
       <pre><code class="bash"># Cambiar proveedor en una sesión
-FORGE_LLM_PROVIDER=openai forge run
+FORGE_LLM_PROVIDER=openai fragua run
 
 # O en sdd.config.yaml:
 # llm:
@@ -1307,7 +1307,7 @@ FORGE_LLM_PROVIDER=openai forge run
           <tr><td>Voy a lanzar un SaaS con usuarios reales</td><td><code>startup</code> + <code>saas-mvp</code> + modo <code>normal</code> + Anthropic</td></tr>
           <tr><td>Trabajo con datos confidenciales que no pueden salir de mi máquina</td><td><code>lean</code> + <code>ollama</code> + modo <code>prototipo</code></td></tr>
           <tr><td>Quiero usar FORGE en CI para verificar el pipeline</td><td><code>stub</code> como proveedor + <code>lean</code> — sin costo de API</td></tr>
-          <tr><td>Tengo un proyecto existente y quiero incorporar FORGE</td><td><code>forge init</code> (sin template) + <code>forge import --from=speckit --merge</code></td></tr>
+          <tr><td>Tengo un proyecto existente y quiero incorporar FORGE</td><td><code>fragua init</code> (sin template) + <code>fragua import --from=speckit --merge</code></td></tr>
         </tbody>
       </table>
     `
@@ -1361,7 +1361,7 @@ FORGE_LLM_PROVIDER=openai forge run
           <tr><td>I'm launching a SaaS with real users</td><td><code>startup</code> + <code>saas-mvp</code> + <code>normal</code> mode + Anthropic</td></tr>
           <tr><td>Confidential data that can't leave my machine</td><td><code>lean</code> + <code>ollama</code> + <code>prototipo</code> mode</td></tr>
           <tr><td>I want to use FORGE in CI without API cost</td><td><code>stub</code> provider + <code>lean</code></td></tr>
-          <tr><td>I have an existing project and want to add FORGE</td><td><code>forge init</code> (no template) + <code>forge import --from=speckit --merge</code></td></tr>
+          <tr><td>I have an existing project and want to add FORGE</td><td><code>fragua init</code> (no template) + <code>fragua import --from=speckit --merge</code></td></tr>
         </tbody>
       </table>
     `
@@ -1411,35 +1411,35 @@ FORGE_LLM_PROVIDER=openai forge run
 
       <h2>Flujo con runner portable (sin Claude Code)</h2>
       <pre><code class="bash"># 1. Ver estado actual
-forge status
+fragua status
 #   💡 idea ◄  →  🔍 discovery  →  📋 ir  →  ...
 
 # 2. Avanzar manualmente (genera handoff para agente externo)
-forge step discovery
-forge dispatch --agente=investigador --tarea="Analiza el contexto" --adapter=speckit
+fragua step discovery
+fragua dispatch --agente=investigador --tarea="Analiza el contexto" --adapter=speckit
 # → crea speckit-handoff/TASK.md para Cursor/Copilot/Gemini
 
 # 3. Una vez el agente externo generó el IR, importarlo
-forge import --from=speckit --merge
+fragua import --from=speckit --merge
 
 # 4. Buscar decisiones previas relacionadas
-forge decisions search "auth JWT"
+fragua decisions search "auth JWT"
 
 # 5. Continuar el pipeline
-forge step ir
-forge validate   # verifica precondiciones antes de seguir</code></pre>
+fragua step ir
+fragua validate   # verifica precondiciones antes de seguir</code></pre>
 
       <h2>Flujo de búsqueda semántica de decisiones</h2>
-      <pre><code class="bash">forge decisions search "autenticación seguridad"
+      <pre><code class="bash">fragua decisions search "autenticación seguridad"
 # → 1. [52%] Usar JWT stateless — Sin BD de sesiones (arquitecto)
 #   2. [31%] Implementar rate limiting en endpoints públicos (seguridad)
 #   3. [18%] Usar bcrypt para hashing de contraseñas (seguridad)
 
 # Registrar nueva decisión
-forge decisions add "Usar refresh tokens con rotación automática"
+fragua decisions add "Usar refresh tokens con rotación automática"
 
 # Marcar como superseded si se cambia de opinión (via API)
-# forge decisions list → obtener ID → store.superseder(id, nuevaDecision)</code></pre>
+# fragua decisions list → obtener ID → store.superseder(id, nuevaDecision)</code></pre>
 
       <h2>Gates de aprobación (modo Claude Code)</h2>
       <ul>
@@ -1452,8 +1452,8 @@ forge decisions add "Usar refresh tokens con rotación automática"
       <table>
         <thead><tr><th>Error</th><th>Acción</th></tr></thead>
         <tbody>
-          <tr><td>Transición inválida de pipeline</td><td><code>forge step &lt;paso&gt; --force</code> para forzar; <code>forge status</code> para ver transiciones válidas</td></tr>
-          <tr><td>Estado corrupto (estado.json)</td><td><code>forge doctor</code> detecta; <code>forge reset --force</code> para empezar desde idea</td></tr>
+          <tr><td>Transición inválida de pipeline</td><td><code>fragua step &lt;paso&gt; --force</code> para forzar; <code>fragua status</code> para ver transiciones válidas</td></tr>
+          <tr><td>Estado corrupto (estado.json)</td><td><code>fragua doctor</code> detecta; <code>fragua reset --force</code> para empezar desde idea</td></tr>
           <tr><td>Hook bloqueó acción (exit 2)</td><td>El stderr explica el motivo — corregir la causa o aprobar manualmente si es legítimo</td></tr>
           <tr><td>Presupuesto agotado</td><td><code>export FORGE_BUDGET_BLOCK_USD=2.0</code> para ampliar, o nueva sesión para resetear</td></tr>
           <tr><td>consumo.jsonl supera 10MB</td><td>Rotación automática a .1/.2/.3 — sin intervención</td></tr>
@@ -1461,12 +1461,12 @@ forge decisions add "Usar refresh tokens con rotación automática"
       </table>
 
       <h2>Comandos de diagnóstico</h2>
-      <pre><code class="bash">forge doctor         # API key, hooks en disco y sintaxis válida
-forge status         # Visual del pipeline + paso actual + artefactos
-forge validate       # Precondiciones del paso actual
-forge state          # Vuelca estado.json completo
-forge logs           # Últimas entradas de consumo.jsonl
-forge logs --last 20 # Últimas 20 entradas</code></pre>
+      <pre><code class="bash">fragua doctor         # API key, hooks en disco y sintaxis válida
+fragua status         # Visual del pipeline + paso actual + artefactos
+fragua validate       # Precondiciones del paso actual
+fragua state          # Vuelca estado.json completo
+fragua logs           # Últimas entradas de consumo.jsonl
+fragua logs --last 20 # Últimas 20 entradas</code></pre>
     `
     },
     en: {
@@ -1480,21 +1480,21 @@ forge logs --last 20 # Últimas 20 entradas</code></pre>
       <p class="lead">How FORGE works in practice: plugin pipeline, portable runner usage, and error recovery.</p>
 
       <h2>Portable runner flow (no Claude Code)</h2>
-      <pre><code class="bash">forge status          # View current pipeline state
-forge step discovery  # Advance step
-forge dispatch --agente=main --tarea="Analyze context" --adapter=speckit
+      <pre><code class="bash">fragua status          # View current pipeline state
+fragua step discovery  # Advance step
+fragua dispatch --agente=main --tarea="Analyze context" --adapter=speckit
 # → creates speckit-handoff/TASK.md for Cursor/Copilot/Gemini
 
-forge import --from=speckit --merge  # Import back when done
-forge decisions search "auth JWT"    # Semantic search in decisions
-forge validate                       # Check preconditions before advancing</code></pre>
+fragua import --from=speckit --merge  # Import back when done
+fragua decisions search "auth JWT"    # Semantic search in decisions
+fragua validate                       # Check preconditions before advancing</code></pre>
 
       <h2>Error recovery</h2>
       <table>
         <thead><tr><th>Error</th><th>Action</th></tr></thead>
         <tbody>
-          <tr><td>Invalid pipeline transition</td><td><code>forge step &lt;step&gt; --force</code> to force; <code>forge status</code> to see valid transitions</td></tr>
-          <tr><td>Corrupt state</td><td><code>forge doctor</code> detects; <code>forge reset --force</code> to restart from idea</td></tr>
+          <tr><td>Invalid pipeline transition</td><td><code>fragua step &lt;step&gt; --force</code> to force; <code>fragua status</code> to see valid transitions</td></tr>
+          <tr><td>Corrupt state</td><td><code>fragua doctor</code> detects; <code>fragua reset --force</code> to restart from idea</td></tr>
           <tr><td>Hook blocked action (exit 2)</td><td>stderr explains the reason — fix cause or manually approve if legitimate</td></tr>
           <tr><td>Budget exceeded</td><td><code>export FORGE_BUDGET_BLOCK_USD=2.0</code> or start a new session</td></tr>
         </tbody>
@@ -1519,8 +1519,8 @@ forge validate                       # Check preconditions before advancing</cod
       <pre><code class="bash"># 1. Instalar y preparar
 git clone https://github.com/carlos060798/FORGE && cd FORGE && npm install
 cd ~/mi-proyecto
-forge init --template api-rest --preset lean
-forge doctor         # ✅ API key OK · ✅ hooks OK · ✅ LLM ping OK</code></pre>
+fragua init --template api-rest --preset lean
+fragua doctor         # ✅ API key OK · ✅ hooks OK · ✅ LLM ping OK</code></pre>
       <pre><code class="text"># 2. Iniciar en Claude Code
 /forge "quiero una API para que mi equipo registre horas de trabajo con autenticación JWT"
 
@@ -1543,20 +1543,20 @@ forge doctor         # ✅ API key OK · ✅ hooks OK · ✅ LLM ping OK</code><
   }
 }</code></pre>
       <pre><code class="text"># 3. Gate de aprobación de spec
-forge aprobar spec
+fragua aprobar spec
 
 # 4. Pipeline continúa automáticamente: plan → tasks → code
 # El tester genera tests TDD antes que el backend los implementa
 
 # 5. Ver progreso
-forge status
+fragua status
 # ✅ idea → ✅ discovery → ✅ ir → ✅ design → ✅ spec → ✅ plan → ▶ tasks → … code → done
 
-forge ui   # dashboard en localhost:3001 con SSE tiempo real</code></pre>
+fragua ui   # dashboard en localhost:3001 con SSE tiempo real</code></pre>
 
       <h2>Ejemplo 2 — CLI tool (preset lean + modo rapido)</h2>
       <p><strong>Contexto:</strong> Herramienta para convertir CSV a JSON con validación de esquema. Quieres ir rápido.</p>
-      <pre><code class="bash">forge init --template cli-tool --preset lean
+      <pre><code class="bash">fragua init --template cli-tool --preset lean
 
 # En sdd.config.yaml, activar modo rápido:
 # sesion:
@@ -1575,14 +1575,14 @@ forge ui   # dashboard en localhost:3001 con SSE tiempo real</code></pre>
       <h2>Ejemplo 3 — Runner portable sin Claude Code</h2>
       <p><strong>Contexto:</strong> Tu empresa no tiene Claude Code. Tienes Cursor. Quieres que FORGE gestione el pipeline y pase tareas a Cursor.</p>
       <pre><code class="bash"># 1. Inicializar y avanzar sin LLM
-forge init
-forge status
+fragua init
+fragua status
 # ⬜ idea (actual)
 
-forge step discovery   # avanza con guards de la state machine
+fragua step discovery   # avanza con guards de la state machine
 
 # 2. Despachar tarea al adaptador Spec Kit (portable)
-forge dispatch   --agente=investigador   --tarea="Analiza el proyecto existente y extrae el contexto técnico"   --adapter=speckit
+fragua dispatch   --agente=investigador   --tarea="Analiza el proyecto existente y extrae el contexto técnico"   --adapter=speckit
 
 # FORGE genera speckit-handoff/ con:
 ls speckit-handoff/
@@ -1594,18 +1594,18 @@ ls speckit-handoff/
 # Cursor genera el IR y lo escribe en speckit-handoff/output/
 
 # 4. Importar el resultado de vuelta a FORGE
-forge import --from=speckit --dir=speckit-handoff/output --merge
+fragua import --from=speckit --dir=speckit-handoff/output --merge
 
 # 5. Continuar el pipeline
-forge step ir
-forge validate   # verifica precondiciones
-forge decisions search "arquitectura"   # busca decisiones previas relevantes</code></pre>
+fragua step ir
+fragua validate   # verifica precondiciones
+fragua decisions search "arquitectura"   # busca decisiones previas relevantes</code></pre>
 
       <h2>Ejemplo 4 — Proyecto existente (import + merge)</h2>
       <p><strong>Contexto:</strong> Tienes un proyecto Node.js en producción. Quieres usar FORGE para spec y planificar una nueva feature sin romper lo que hay.</p>
       <pre><code class="bash"># 1. Inicializar en el proyecto existente (no borra nada)
 cd ~/mi-proyecto-existente
-forge init
+fragua init
 
 # 2. El investigador analiza el contexto existente
 /sdd.descubrir
@@ -1618,15 +1618,15 @@ forge init
 #    y genera la spec adaptada al stack real
 
 # 5. Ver decisiones previas antes de planificar
-forge decisions list
+fragua decisions list
 # → [JWT stateless] [PostgreSQL sin ORM] [REST over GraphQL]
 
 # 6. Aprobar spec y continuar
-forge aprobar spec
+fragua aprobar spec
 # forge plan → plan toma en cuenta las decisiones existentes</code></pre>
 
       <div class="callout tip">
-        <p><strong>Consejo:</strong> En proyectos existentes, <code>forge import --from=speckit --merge</code> es no-destructivo: solo rellena los huecos del estado que faltan, nunca sobreescribe artefactos ya existentes.</p>
+        <p><strong>Consejo:</strong> En proyectos existentes, <code>fragua import --from=speckit --merge</code> es no-destructivo: solo rellena los huecos del estado que faltan, nunca sobreescribe artefactos ya existentes.</p>
       </div>
     `
     },
@@ -1641,44 +1641,44 @@ forge aprobar spec
       <p class="lead">Concrete cases with real commands and expected artifacts. Each example shows a different path through FORGE.</p>
 
       <h2>Example 1 — REST API with JWT (plugin mode)</h2>
-      <pre><code class="bash">forge init --template api-rest --preset lean
-forge doctor
+      <pre><code class="bash">fragua init --template api-rest --preset lean
+fragua doctor
 
 /forge "I want an API for my team to log work hours with JWT authentication"
 
 # After IR review:
-forge aprobar spec
+fragua aprobar spec
 
 # Pipeline continues: plan → tasks → code → done
-forge status  # visual progress
-forge ui      # SSE dashboard at localhost:3001</code></pre>
+fragua status  # visual progress
+fragua ui      # SSE dashboard at localhost:3001</code></pre>
 
       <h2>Example 2 — CLI tool (fast mode)</h2>
-      <pre><code class="bash">forge init --template cli-tool --preset lean
+      <pre><code class="bash">fragua init --template cli-tool --preset lean
 # sdd.config.yaml: sesion.modo: rapido  (skips 'critico' agent, ~30% fewer tokens)
 
 /forge "a CLI that reads CSV, validates against JSON schema and exports with error markers"</code></pre>
 
       <h2>Example 3 — Portable runner (no Claude Code)</h2>
-      <pre><code class="bash">forge init
-forge step discovery
-forge dispatch --agente=investigador --tarea="Analyze existing context" --adapter=speckit
+      <pre><code class="bash">fragua init
+fragua step discovery
+fragua dispatch --agente=investigador --tarea="Analyze existing context" --adapter=speckit
 # → generates speckit-handoff/TASK.md for Cursor/Copilot/Gemini
 
 # After the external agent runs:
-forge import --from=speckit --dir=speckit-handoff/output --merge
-forge step ir
-forge validate</code></pre>
+fragua import --from=speckit --dir=speckit-handoff/output --merge
+fragua step ir
+fragua validate</code></pre>
 
       <h2>Example 4 — Existing project</h2>
       <pre><code class="bash">cd ~/my-existing-project
-forge init   # non-destructive, adds .sdd/ alongside existing code
+fragua init   # non-destructive, adds .sdd/ alongside existing code
 
 /forge "add real-time WebSocket notifications to the existing project"
 # stack-detector.js reads package.json and folder structure automatically
 
-forge decisions list   # review existing decisions before planning
-forge aprobar spec     # proceed to plan</code></pre>
+fragua decisions list   # review existing decisions before planning
+fragua aprobar spec     # proceed to plan</code></pre>
     `
     }
   },
@@ -1719,57 +1719,57 @@ forge aprobar spec     # proceed to plan</code></pre>
 
       <h2>CLI de terminal — Referencia completa</h2>
       <pre><code class="bash"># Instalación y mantenimiento
-forge init                            # Instala FORGE en el proyecto
-forge init --global                   # Instala para todos los proyectos
-forge init --template api-rest|cli-tool|saas-mvp
-forge init --preset lean|startup|enterprise
-forge update                          # Actualiza núcleo sin tocar .sdd/
-forge doctor                          # Diagnóstico: hooks, API key, LLM (ping con haiku), SQLite
-forge --version                       # Versión instalada
+fragua init                            # Instala FORGE en el proyecto
+fragua init --global                   # Instala para todos los proyectos
+fragua init --template api-rest|cli-tool|saas-mvp
+fragua init --preset lean|startup|enterprise
+fragua update                          # Actualiza núcleo sin tocar .sdd/
+fragua doctor                          # Diagnóstico: hooks, API key, LLM (ping con haiku), SQLite
+fragua --version                       # Versión instalada
 
 # Pipeline
-forge status                          # Visual del pipeline con ANSI
-forge run                             # Ejecuta tareas pendientes del pipeline
-forge resume                          # Reanuda ejecución interrumpida
-forge aprobar spec                    # Aprueba la spec (desbloquea spec→plan)
-forge step &lt;paso&gt;                     # Avanza en el pipeline con guards
-forge step &lt;paso&gt; --force             # Fuerza sin guards (recuperación)
-forge validate                        # Verifica precondiciones del paso actual
-forge state                           # Vuelca estado.json formateado
-forge reset --force                   # Resetea a 'idea' (conserva .sdd/)
+fragua status                          # Visual del pipeline con ANSI
+fragua run                             # Ejecuta tareas pendientes del pipeline
+fragua resume                          # Reanuda ejecución interrumpida
+fragua aprobar spec                    # Aprueba la spec (desbloquea spec→plan)
+fragua step &lt;paso&gt;                     # Avanza en el pipeline con guards
+fragua step &lt;paso&gt; --force             # Fuerza sin guards (recuperación)
+fragua validate                        # Verifica precondiciones del paso actual
+fragua state                           # Vuelca estado.json formateado
+fragua reset --force                   # Resetea a 'idea' (conserva .sdd/)
 
 # Artefactos portables
-forge export --format=speckit         # Exporta a Spec Kit (GitHub)
-forge export --format=openspec        # Exporta a OpenSpec (JSON único)
-forge export --format=speckit --out=./mi-export
-forge import --from=speckit --dir=./mi-export
-forge import --from=openspec --file=./openspec.json
-forge import --from=speckit --merge   # No-destructivo: solo llena huecos
+fragua export --format=speckit         # Exporta a Spec Kit (GitHub)
+fragua export --format=openspec        # Exporta a OpenSpec (JSON único)
+fragua export --format=speckit --out=./mi-export
+fragua import --from=speckit --dir=./mi-export
+fragua import --from=openspec --file=./openspec.json
+fragua import --from=speckit --merge   # No-destructivo: solo llena huecos
 
 # Adaptadores
-forge dispatch --agente=&lt;nombre&gt; --tarea="&lt;descripción&gt;"
-forge dispatch --agente=main --tarea="X" --adapter=speckit
-forge dispatch --agente=main --tarea="X" --adapter=claude-code
-forge dispatch --agente=main --tarea="X" --tier=low|medium|high
-forge adapters                        # Lista adaptadores disponibles
+fragua dispatch --agente=&lt;nombre&gt; --tarea="&lt;descripción&gt;"
+fragua dispatch --agente=main --tarea="X" --adapter=speckit
+fragua dispatch --agente=main --tarea="X" --adapter=claude-code
+fragua dispatch --agente=main --tarea="X" --tier=low|medium|high
+fragua adapters                        # Lista adaptadores disponibles
 
 # Decisiones arquitectónicas
-forge decisions list                  # Lista decisiones activas
-forge decisions search "&lt;consulta&gt;"  # Búsqueda semántica TF-IDF con score
-forge decisions add "&lt;texto&gt;"        # Registra decisión manual
-forge decisions consolidate [días]    # Elimina obsoletas antiguas (default: 90)
-forge decisions migrate               # Importa ADRs.jsonl existente a SQLite
+fragua decisions list                  # Lista decisiones activas
+fragua decisions search "&lt;consulta&gt;"  # Búsqueda semántica TF-IDF con score
+fragua decisions add "&lt;texto&gt;"        # Registra decisión manual
+fragua decisions consolidate [días]    # Elimina obsoletas antiguas (default: 90)
+fragua decisions migrate               # Importa ADRs.jsonl existente a SQLite
 
 # Observabilidad
-forge logs                            # Últimas entradas de consumo.jsonl
-forge logs --last 20                  # Últimas N entradas
-forge ui [--port N]                   # Dashboard en localhost:3001
+fragua logs                            # Últimas entradas de consumo.jsonl
+fragua logs --last 20                  # Últimas N entradas
+fragua ui [--port N]                   # Dashboard en localhost:3001
 
 # Configuración
-forge config show                     # Muestra sdd.config.yaml completo
-forge config get &lt;key&gt;               # Lee valor específico
-forge config set &lt;key&gt; &lt;val&gt;         # Modifica valor
-forge config validate                 # Valida estructura del config</code></pre>
+fragua config show                     # Muestra sdd.config.yaml completo
+fragua config get &lt;key&gt;               # Lee valor específico
+fragua config set &lt;key&gt; &lt;val&gt;         # Modifica valor
+fragua config validate                 # Valida estructura del config</code></pre>
     `
     },
     en: {
@@ -1784,33 +1784,33 @@ forge config validate                 # Valida estructura del config</code></pre
 
       <h2>Full CLI reference</h2>
       <pre><code class="bash"># Install
-forge init --template api-rest|cli-tool|saas-mvp
-forge init --preset lean|startup|enterprise
-forge doctor
+fragua init --template api-rest|cli-tool|saas-mvp
+fragua init --preset lean|startup|enterprise
+fragua doctor
 
 # Pipeline
-forge status
-forge run                     # execute pending tasks
-forge resume                  # resume interrupted execution
-forge aprobar spec            # approve spec (unlocks spec→plan)
-forge step &lt;step&gt; [--force]
-forge validate
-forge reset --force
+fragua status
+fragua run                     # execute pending tasks
+fragua resume                  # resume interrupted execution
+fragua aprobar spec            # approve spec (unlocks spec→plan)
+fragua step &lt;step&gt; [--force]
+fragua validate
+fragua reset --force
 
 # Portable artifacts
-forge export --format=speckit|openspec
-forge import --from=speckit|openspec [--merge]
+fragua export --format=speckit|openspec
+fragua import --from=speckit|openspec [--merge]
 
 # Adapters
-forge dispatch --agente=&lt;name&gt; --tarea="&lt;task&gt;" [--adapter=speckit|claude-code]
-forge adapters
+fragua dispatch --agente=&lt;name&gt; --tarea="&lt;task&gt;" [--adapter=speckit|claude-code]
+fragua adapters
 
 # Decisions
-forge decisions list|search "&lt;query&gt;"|add "&lt;text&gt;"|migrate|consolidate
+fragua decisions list|search "&lt;query&gt;"|add "&lt;text&gt;"|migrate|consolidate
 
 # Observability
-forge logs [--last N]
-forge ui [--port N]</code></pre>
+fragua logs [--last N]
+fragua ui [--port N]</code></pre>
     `
     }
   },
@@ -1989,7 +1989,7 @@ tools: ["Read", "Glob", "Grep"]
       </table>
 
       <div class="callout warning">
-        <p><strong>Nota:</strong> Las integraciones MCP requieren Claude Code como host. En modo runner portable, usa <code>forge dispatch --adapter=speckit</code> para generar artefactos que otro sistema puede consumir.</p>
+        <p><strong>Nota:</strong> Las integraciones MCP requieren Claude Code como host. En modo runner portable, usa <code>fragua dispatch --adapter=speckit</code> para generar artefactos que otro sistema puede consumir.</p>
       </div>
 
       <h2>Cómo activar Vercel</h2>
@@ -2001,7 +2001,7 @@ tools: ["Read", "Glob", "Grep"]
       </ol>
 
       <h2>Verificar MCPs detectados</h2>
-      <pre><code class="bash">forge doctor
+      <pre><code class="bash">fragua doctor
 # Muestra:
 #   API key Anthropic: ✅ configurada
 #   Hooks en disco:    ✅ pre-tool-guard.js, agent-memory.js, context-manager.js
@@ -2022,7 +2022,7 @@ tools: ["Read", "Glob", "Grep"]
       <p class="lead">External MCPs that extend FORGE capabilities. MCP integrations only apply to plugin mode (Claude Code).</p>
 
       <div class="callout warning">
-        <p><strong>Note:</strong> MCP integrations require Claude Code as host. In portable runner mode, use <code>forge dispatch --adapter=speckit</code> to generate artifacts for other systems.</p>
+        <p><strong>Note:</strong> MCP integrations require Claude Code as host. In portable runner mode, use <code>fragua dispatch --adapter=speckit</code> to generate artifacts for other systems.</p>
       </div>
 
       <table>
@@ -2054,7 +2054,7 @@ tools: ["Read", "Glob", "Grep"]
         <li>✅ <strong>SSE en dashboard</strong> — estado, consumo y eventlog en tiempo real; fallback polling</li>
         <li>✅ <strong>Motor LLM agnóstico</strong> — Anthropic, OpenAI, Ollama, Stub via <code>core/llm-providers/</code></li>
         <li>✅ <strong>Hooks multi-lenguaje</strong> — <code>.js</code> + <code>.sh</code>; funciona sin Node en el proyecto destino</li>
-        <li>✅ <strong>Aprobación humana obligatoria</strong> — guard <code>spec → plan</code> requiere <code>forge aprobar spec</code></li>
+        <li>✅ <strong>Aprobación humana obligatoria</strong> — guard <code>spec → plan</code> requiere <code>fragua aprobar spec</code></li>
         <li>✅ <strong>Memoria compartida entre agentes</strong> — <code>.sdd/memoria/compartida/decisiones-clave.md</code></li>
       </ul>
 
@@ -2114,7 +2114,7 @@ npm test           # 0 fallos antes de PR</code></pre>
         <li>✅ <strong>SSE dashboard</strong> — real-time state, consumption and eventlog; polling fallback</li>
         <li>✅ <strong>LLM-agnostic engine</strong> — Anthropic, OpenAI, Ollama, Stub via <code>core/llm-providers/</code></li>
         <li>✅ <strong>Multi-language hooks</strong> — <code>.js</code> + <code>.sh</code>; works without Node in target project</li>
-        <li>✅ <strong>Mandatory human approval</strong> — <code>spec → plan</code> guard requires <code>forge aprobar spec</code></li>
+        <li>✅ <strong>Mandatory human approval</strong> — <code>spec → plan</code> guard requires <code>fragua aprobar spec</code></li>
         <li>✅ <strong>Shared agent memory</strong> — <code>.sdd/memoria/compartida/decisiones-clave.md</code></li>
       </ul>
 

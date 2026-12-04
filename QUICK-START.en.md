@@ -1,6 +1,6 @@
 > **Machine-assisted translation, not reviewed by a person; the Spanish text prevails.**
 
-> **English translation of [QUICK-START.md](QUICK-START.md) (Spanish).** The Spanish version is the source: if the two differ, the Spanish one governs and the difference is a defect (ADR-35, still a proposal). Translated 2026-12-02; compared with the Spanish original on 2026-12-04 by a model, not by a person. The documents linked below are in Spanish.
+> **English translation of [QUICK-START.md](QUICK-START.md) (Spanish).** The Spanish version is the source: if the two differ, the Spanish one governs and the difference is a defect (ADR-35, still a proposal). Translated 2026-12-02; compared with the Spanish original on 2026-12-03 by a model, not by a person. The documents linked below are in Spanish.
 
 # Fragua (formerly FORGE): quick start
 
@@ -11,7 +11,7 @@ Fragua is a specification-driven development framework for Claude Code, Codex, G
 
 ## Requirements
 
-Node ≥ 20, a coding tool (the examples use Claude Code; for others, [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md)), Git, Docker running (for `/sdd.implementar` and `fragua run`) and the model provider's key in the environment: `ANTHROPIC_API_KEY` (the only one tested with a real model), or another provider's (`OPENAI_API_KEY`, `GEMINI_API_KEY`; Ollama, local, does not need one; see "Model provider"). Fragua does not pick a provider for you.
+Node ≥ 20, a coding tool (the examples use Claude Code; for others, [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md)), Git, Docker only if you choose to isolate the tests (`pruebas_en: docker` in the specification) or use `fragua verificar` and the model provider's key in the environment: `ANTHROPIC_API_KEY` (the only one tested with a real model), or another provider's (`OPENAI_API_KEY`, `GEMINI_API_KEY`; Ollama, local, does not need one; see "Model provider"). Fragua does not pick a provider for you.
 
 ## Install (from the repository)
 
@@ -26,9 +26,11 @@ fragua init        # essential profile (6 commands) and lean preset
 fragua doctor      # diagnosis; ends with "Next step"
 ```
 
-The commands `fragua`, `forge` and `sdd-es` are equivalent. Options of `init` (`--perfil completo`, `--preset`, `--template`, `--integracion`): [docs/getting-started.md](docs/getting-started.md).
+The terminal command is `fragua`. Options of `init` (`--perfil completo`, `--preset`, `--template`, `--integracion`): [docs/getting-started.md](docs/getting-started.md).
 
 ## First use
+
+Want to see the whole path first, with no key and no spend? In the folder you cloned: `npm run demostracion` (no real model; the cycle needs Docker). [What it shows](docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md#2-el-camino-completo-en-una-orden-sin-clave-y-sin-gasto).
 
 Follow [docs/PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md): `/sdd.especificar`, `fragua aprobar spec` (in a real terminal), `/sdd.planificar`, `/sdd.tareas`, `/sdd.implementar`, `/sdd.estado`.
 
@@ -37,7 +39,7 @@ Follow [docs/PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md): `/sdd.especif
 ```bash
 fragua status                   # pipeline stage
 fragua aprobar spec             # human approval of the spec
-fragua run                      # verified cycle (needs Docker; may spend money)
+fragua run                      # task cycle; tests on your computer or in Docker as the spec says (may spend money)
 fragua resume                   # resume or decide a pause
 fragua verificar                # test verdict without a model
 fragua logs --last 20           # token usage

@@ -77,7 +77,7 @@ perfil: guiado
 
 agentes:
   # Preset "lean" por defecto (ADR-24): exactamente los seis agentes activos de presets/lean.yaml, todos en nivel medio.
-  # Para más: `forge init --preset startup|enterprise`, o pon activo: true a los que necesites.
+  # Para más: `fragua init --preset startup|enterprise`, o pon activo: true a los que necesites.
   # Agentes opcionales (inactivos): revisor, critico, seguridad, documentador, investigador, operaciones, product-designer, architecture-designer
 
   # ── Timeout por agente (opcional) ──────────────────────────────────────────
@@ -409,7 +409,7 @@ compresion:
     - irreversible
 
 # ─── Motor Agéntico (ciclo verificado) ───────────────────────────────────────
-# Desde 5.0.0 el ciclo es el modo por defecto: forge run corrige cada tarea de código hasta que
+# Desde 5.0.0 el ciclo es el modo por defecto: fragua run corrige cada tarea de código hasta que
 # sus pruebas pasan, ejecutándola en un contenedor Docker sin red (exige Docker). "clasico" ejecuta en tu equipo.
 # Ver .sdd/especificaciones/2026-10-03-ciclo-verificado/ y ADR-01 a ADR-11.
 motor:
@@ -447,7 +447,7 @@ presupuesto:
   degradar_a: escalon           # escalon (alto → medio → economico) | local
 
 # Modelos y precios (ADR-19). Opcional: sin estas secciones se usa la lista incluida
-# (core/precios.js), cuya fecha de revisión muestran `forge status` y `forge doctor`.
+# (core/precios.js), cuya fecha de revisión muestran `fragua status` y `fragua doctor`.
 # Lo que indiques aquí manda sobre la lista incluida.
 #
 # modelos:                        # identificador de modelo de cada nivel, con tu proveedor

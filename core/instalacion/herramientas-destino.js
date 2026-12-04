@@ -2,7 +2,7 @@
 /**
  * herramientas-destino.js — Tabla de herramientas de destino del instalador (spec 2026-10-13-instalacion-agnostica).
  *
- * Una integración es una herramienta de código a la que `forge init --integracion <clave>` le
+ * Una integración es una herramienta de código a la que `fragua init --integracion <clave>` le
  * instala FORGE. Añadir una herramienta es añadir una fila: nada de código por herramienta.
  *
  * Solo entran herramientas con carpeta de skills CONFIRMADA en su documentación oficial

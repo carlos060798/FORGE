@@ -5,10 +5,10 @@
  * con cualquier host (Claude Code, Cursor, Copilot, Gemini CLI, terminal).
  *
  * Uso:
- *   forge export                          → formato speckit por defecto
- *   forge export --format=speckit         → spec.md + plan.md + tasks.md (GitHub Spec Kit)
- *   forge export --format=openspec        → openspec.json (OpenSpec)
- *   forge export --format=speckit --out=./export-dir
+ *   fragua export                          → formato speckit por defecto
+ *   fragua export --format=speckit         → spec.md + plan.md + tasks.md (GitHub Spec Kit)
+ *   fragua export --format=openspec        → openspec.json (OpenSpec)
+ *   fragua export --format=speckit --out=./export-dir
  */
 
 import {
@@ -282,7 +282,7 @@ ${adrs.length > 0 ? '| `decisions.md` | Architecture Decision Records |\n' : ''}
 
 1. Abre \`spec.md\` en tu editor/agente favorito (Cursor, Copilot, Gemini CLI, etc.)
 2. El agente puede leer la spec y continuar el trabajo sin necesitar FORGE instalado
-3. Para volver a FORGE: \`forge import --from=${format} --dir=.\`
+3. Para volver a FORGE: \`fragua import --from=${format} --dir=.\`
 `);
 
     console.log(`✅ Exportado en formato Spec Kit → ${outDir}/`);

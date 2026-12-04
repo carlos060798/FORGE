@@ -1,7 +1,7 @@
 /**
  * integraciones-activas.js — ¿hay alguna integración activa? Sin importar nada de integraciones.
  *
- * Es la puerta de `forge doctor` y `forge status`: una lectura de texto de .sdd/sdd.config.yaml,
+ * Es la puerta de `fragua doctor` y `fragua status`: una lectura de texto de .sdd/sdd.config.yaml,
  * sin entorno ni red. Solo si devuelve true se importa (dinámicamente) el paquete de integraciones.
  *
  * Tolera lo que producen Notepad y PowerShell 5.1 (H7): BOM UTF-8, UTF-16 con BOM (LE y BE) y finales

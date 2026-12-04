@@ -1,6 +1,7 @@
 # ADR-56: La orden `fragua` sin instalación global
 
-> Estado: propuesta  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Estado: aceptada  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Aceptada por el dueño en conversación el 2026-12-03 («recomendaciones», sobre el plan de cierre); anotada por Claude.
 > Fecha: 2026-12-04
 > Spec relacionada: 2026-12-04-la-orden-fragua-disponible. Complementa ADR-49 (orden localizadora y hooks del plugin)
 > Autor: Claude (pendiente de aceptación por el dueño)

@@ -23,12 +23,12 @@ Una tarea puede **nacer de una incidencia o ticket** y su resultado puede **volv
 | Prueba de contrato común a los tres adaptadores | Hecha | `tests/integraciones-contrato-comun.test.js` |
 | Cola de pendientes (en el estado del usuario, firmada), vista previa y aprobación con huella | Hecha (`core/integraciones/aprobacion.js`, `tests/integraciones-aprobacion.test.js`); sin probar contra una plataforma real | `core/integraciones/aprobacion.js` |
 | Armar la publicación desde el estado del ciclo | Implementada en código; sin probar contra una plataforma real | `core/integraciones/publicacion.js` |
-| Comando `forge integraciones` (`leer`, `publicar`, `pendientes`, `vista`, `aprobar`, `rechazar`, `estado`, `doctor`, `apagar`, `encender`) | Existe | `cli/integraciones.js`, registrado en `cli/index.js` |
-| Comprobaciones de integraciones (`forge integraciones doctor`) | Existen (`core/integraciones/doctor.js`); no se ha verificado su integración en `forge doctor` general | `core/integraciones/doctor.js` |
+| Comando `fragua integraciones` (`leer`, `publicar`, `pendientes`, `vista`, `aprobar`, `rechazar`, `estado`, `doctor`, `apagar`, `encender`) | Existe | `cli/integraciones.js`, registrado en `cli/index.js` |
+| Comprobaciones de integraciones (`fragua integraciones doctor`) | Existen (`core/integraciones/doctor.js`); no se ha verificado su integración en `fragua doctor` general | `core/integraciones/doctor.js` |
 | Prueba de no filtración del token en todo el recorrido, revisión independiente | **Pendientes** (F5) | — |
 | Cliente MCP de solo lectura detrás del mismo puerto | **No empezado**; solo con decisión del dueño (F6) | — |
 
-Corrección 2026-11: este documento decía que el comando `forge integraciones` no existía; sí existe (`cli/integraciones.js`). Lo que sigue sin hacerse es ejecutarlo contra cuentas reales de GitHub, GitLab o Jira: todo se probó con servidores simulados. Revisión 2026-11-10: se quitaron los «en construcción» y «todavía no existe» sobre cola, vista previa, aprobación y `apagar`, que ya están en el código. Lo que sigue pendiente (F5: pruebas de no filtración, de extremo a extremo con el ciclo y revisión independiente) se mantiene marcado.
+Corrección 2026-11: este documento decía que el comando `fragua integraciones` no existía; sí existe (`cli/integraciones.js`). Lo que sigue sin hacerse es ejecutarlo contra cuentas reales de GitHub, GitLab o Jira: todo se probó con servidores simulados. Revisión 2026-11-10: se quitaron los «en construcción» y «todavía no existe» sobre cola, vista previa, aprobación y `apagar`, que ya están en el código. Lo que sigue pendiente (F5: pruebas de no filtración, de extremo a extremo con el ciclo y revisión independiente) se mantiene marcado.
 
 ## Qué hace
 
@@ -49,7 +49,7 @@ Corrección 2026-11: este documento decía que el comando `forge integraciones` 
 - **No añade dependencias** al paquete.
 - **No detecta inyección de instrucciones.** El texto de la plataforma se trata como dato por estructura (delimitado, acotado, sin autoridad sobre reglas, topes ni herramientas); no hay un filtro que adivine intenciones.
 - **No demuestra** que el token tenga el mínimo alcance en GitHub ni en Jira: ninguna de las dos APIs documentadas lo informa.
-- **Con las integraciones activas no cambia** `forge run`, `forge resume`, el modo clásico, el servidor MCP ni la API HTTP: los módulos se cargan solo desde su propio comando.
+- **Con las integraciones activas no cambia** `fragua run`, `fragua resume`, el modo clásico, el servidor MCP ni la API HTTP: los módulos se cargan solo desde su propio comando.
 
 ## Configuración
 
@@ -99,7 +99,7 @@ El host de GitHub es siempre `api.github.com`. Un GitLab autoalojado o un sitio 
 | `comentar` | Sí | Sí | No |
 | `proponer` | Sí | Sí | Sí (rama `forge/…` y solicitud en borrador) |
 
-**El modo de escritura lo concede el usuario, no el proyecto** (revisión 2, H8): `comentar` y `proponer` en `sdd.config.yaml` son una petición; solo valen si en TU entorno defines `FORGE_INTEGRACIONES_ESCRITURA=github,gitlab` (proveedores, separados por comas, comparación exacta). Sin ella el modo efectivo es `solo_lectura` como máximo y `forge doctor` lo dice. Con `FORGE_INTEGRACIONES_DESTINOS=org/repo,otro/repo` solo valen esos destinos aunque el proyecto liste más.
+**El modo de escritura lo concede el usuario, no el proyecto** (revisión 2, H8): `comentar` y `proponer` en `sdd.config.yaml` son una petición; solo valen si en TU entorno defines `FORGE_INTEGRACIONES_ESCRITURA=github,gitlab` (proveedores, separados por comas, comparación exacta). Sin ella el modo efectivo es `solo_lectura` como máximo y `fragua doctor` lo dice. Con `FORGE_INTEGRACIONES_DESTINOS=org/repo,otro/repo` solo valen esos destinos aunque el proyecto liste más.
 
 El modo por defecto al activar un proveedor es `solo_lectura`. En Jira, `proponer` equivale a `comentar`. **Toda escritura exige aprobación humana**: la opción `aprobacion: no_requerida` de la spec original **no existe** en la primera entrega (suposición 5 del plan).
 
@@ -123,14 +123,14 @@ Los nombres ASI01 a ASI10 son los del Top 10 de OWASP para aplicaciones agéntic
 |---|---|---|
 | **ASI01** secuestro del objetivo | El texto de la plataforma es dato delimitado; ninguna regla, tope ni herramienta depende de él. La defensa es estructural, no un detector | Capa de datos hecha y probada con una batería hostil; la prueba de extremo a extremo con el ciclo (F5.3) **pendiente** |
 | **ASI02** mal uso de herramientas | Operaciones cerradas; ningún modelo tiene herramientas de red; tope de operaciones | Capa hecha; la prueba de que no existe ruta del modelo a la red (F5.2) **pendiente** |
-| **ASI03** abuso de identidad y privilegios | Token por proveedor en variable de entorno, lista de destinos obligatoria, modo por proveedor | Hecha; comprobación de alcance en `forge integraciones doctor [--red]`; prueba de no filtración (F5.1) **pendiente** |
+| **ASI03** abuso de identidad y privilegios | Token por proveedor en variable de entorno, lista de destinos obligatoria, modo por proveedor | Hecha; comprobación de alcance en `fragua integraciones doctor [--red]`; prueba de no filtración (F5.1) **pendiente** |
 | **ASI04** cadena de suministro | Sin dependencias nuevas, sin descarga de esquemas remotos, versión de API fijada | Hecha |
 | **ASI05** ejecución inesperada | La integración corre en el anfitrión y nunca ejecuta lo traído; el código generado sigue en el entorno aislado | Hecha (por diseño); revisión independiente **pendiente** |
 | **ASI06** contaminación de contexto | El texto traído no entra en memoria persistente ni en el índice semántico sin marca de origen | **Pendiente** de prueba con la memoria semántica activa |
 | **ASI07** comunicación entre agentes | No aplica: no hay mensajes entre agentes; las llamadas son de FORGE a la plataforma con TLS verificado y sin redirecciones a otro host | Hecha; prueba de redirección hecha en `tests/integraciones-http.test.js` |
 | **ASI08** fallos en cascada | Tope por sesión y por proveedor, reintento acotado, una plataforma caída no detiene el ciclo | Topes y reintentos hechos; la publicación fallida queda pendiente y reintentable (`aprobacion.js`) |
 | **ASI09** confianza humano-agente | Vista previa exacta y aprobación explícita; el comentario declara su origen; borrador, nunca fusión | Vista previa, huella y aprobación hechas; borrador en los adaptadores GitHub y GitLab |
-| **ASI10** agentes fuera de control | Apagado inmediato, auditoría y modo `apagado` por defecto | Interruptor, auditoría y modo por defecto hechos; `forge integraciones apagar` existe |
+| **ASI10** agentes fuera de control | Apagado inmediato, auditoría y modo `apagado` por defecto | Interruptor, auditoría y modo por defecto hechos; `fragua integraciones apagar` existe |
 
 La revisión independiente (`revisor` y `seguridad`) con esta lista como guion es la tarea F5.4 y **no se ha hecho**.
 
@@ -175,21 +175,21 @@ Autenticación: `Authorization: Basic base64(correo:token)` contra `https://<sit
 ## Flujo: leer → ciclo → publicar → aprobar
 
 ```
-forge integraciones leer github org/repo#123          (el comando existe)
+fragua integraciones leer github org/repo#123          (el comando existe)
   → valida modo y destino ANTES de cualquier red
   → proveedor.leerElemento (HTTPS, host permitido, tope de tamaño)
   → confianza: dato delimitado, redactado y acotado
   → escribe .sdd/integraciones/entrada/<id>.json y un archivo de tareas
   → muestra la descripción que el ciclo usaría; no ejecuta nada
 
-forge run --motor ciclo --tasks .sdd/integraciones/entrada/<id>.tareas.json
+fragua run --motor ciclo --tasks .sdd/integraciones/entrada/<id>.tareas.json
   → el ciclo verificado de siempre, sin cambios
 
-forge integraciones publicar <id> --tipo comentario|propuesta   (el comando existe)
+fragua integraciones publicar <id> --tipo comentario|propuesta   (el comando existe)
   → arma la publicación desde el ESTADO del ciclo (huellas, resultado, evidencia), redactada y acotada
   → la deja en pendientes con vista previa; NO escribe en la plataforma
 
-forge integraciones aprobar <id>                      (el comando existe)
+fragua integraciones aprobar <id>                      (el comando existe)
   → comprueba modo, destino, tope y que la vista previa no haya cambiado (huella)
   → proveedor.comentar / proponerCambio, idempotente por identificador
   → evento integracion:publicado
@@ -241,8 +241,8 @@ Un archivo del árbol del proyecto no es de confianza: lo controla quien escribi
 
 - **Cola de aprobaciones, bloqueo por alcance y contadores**: en el directorio de estado del usuario, `~/.forge/integraciones/<hash de la ruta real del proyecto>/` (en Windows `%LOCALAPPDATA%\forge\integraciones\<hash>\`; `FORGE_HOME` lo mueve, sirve para pruebas). Modo 0700 y 0600 donde el sistema los respeta; en Windows, la ACL de tu perfil.
 - **Autenticación**: cada pendiente lleva un HMAC-SHA256 con una clave aleatoria local (32 bytes, archivo `clave` de ese directorio, nunca en el proyecto). Un pendiente sin firma válida no se aprueba.
-- **Migración**: lo que hubiera en `.sdd/integraciones/pendientes/` (cola antigua) se lista como «no autenticado» y no se aprueba nunca; vuelve a prepararlo con `forge integraciones publicar`.
-- **Aprobar**: `forge integraciones aprobar <id> --huella <huella>`. Sin `--huella` solo muestra la vista previa (texto exacto, destino, cuenta, archivos con su huella) y el comando completo, y sale con 2. La huella cubre proveedor, operación, destino, referencia y contenido.
+- **Migración**: lo que hubiera en `.sdd/integraciones/pendientes/` (cola antigua) se lista como «no autenticado» y no se aprueba nunca; vuelve a prepararlo con `fragua integraciones publicar`.
+- **Aprobar**: `fragua integraciones aprobar <id> --huella <huella>`. Sin `--huella` solo muestra la vista previa (texto exacto, destino, cuenta, archivos con su huella) y el comando completo, y sale con 2. La huella cubre proveedor, operación, destino, referencia y contenido.
 - **Escritura y destinos**: `FORGE_INTEGRACIONES_ESCRITURA` y `FORGE_INTEGRACIONES_DESTINOS` (ver «Modos»). El proyecto puede restringir, no ampliar.
 - **Topes**: por sesión y, además, por día (5 veces el de sesión, con techo de 200): fabricar otro `sesion.json` no reinicia el diario.
 - **Texto saliente**: los nombres de archivo y todo texto no confiable que entra en una solicitud o comentario se neutralizan (`@`, `#`, `!`, `[`, URL y barra inicial pasan a su forma de ancho completo): no cierran incidencias ni mencionan a nadie. Todo lo que el CLI imprime pasa por un saneado de secuencias de escape.

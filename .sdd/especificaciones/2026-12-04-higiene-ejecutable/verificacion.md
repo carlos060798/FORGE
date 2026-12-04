@@ -24,3 +24,7 @@
 ## Lo que no se hizo
 
 Linter completo y formateador de código (ADR-46, sin aceptar); trabajos nuevos en la integración continua (una prueba fija la lista de trabajos y el dueño no ha decidido); publicación, etiqueta firmada y procedencia.
+
+## Cambio del 2026-12-03
+
+El dueño aceptó el ADR-60 en conversación («recomendaciones», sobre el plan de cierre). La prueba de CA-001-04 exigía el estado «propuesta»; ahora exige «aceptada» junto con la línea que dice quién lo aceptó y cuándo. Lo demás del criterio no cambia.

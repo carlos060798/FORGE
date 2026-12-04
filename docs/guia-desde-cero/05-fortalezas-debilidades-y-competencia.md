@@ -1,7 +1,7 @@
 # 05. Fortalezas, debilidades y competencia
 
 > Tipo: Guía
-> Fecha: 2026-11-28. Base: `docs/analisis/DOFA-2026-11-28.md` (código de la rama `desarrollo` en `5e83456`) y `docs/analisis/COMPETIDORES-2026-11-28.md`.
+> Fecha: 2026-11-28. Base: `docs/analisis/DOFA-2026-11-28.md` (código de la rama `desarrollo` en `5e83456`) y `docs/analisis/COMPETIDORES-2026-11-28.md` (los dos son análisis internos, no publicados).
 
 **Escrito para:** una persona que no conoce Fragua (también llamado FORGE) ni a sus competidores y necesita decidir con honestidad si le conviene usarlo. No hace falta saber de desarrollo guiado por especificaciones: cada término se explica la primera vez que aparece.
 
@@ -90,7 +90,7 @@ Esta sección tiene la misma extensión y el mismo detalle que la anterior a pro
 | D3 | El primer paso documentado probablemente se detiene | Corregida en `tmp/unificar` (constitución provisional); sin probar en Claude Code real |
 | D4 | El marco no se aplica a sí mismo | Abierta |
 | D5 | El guardián no bloquea cualquier lectura de secretos | Parcial: `Read` de claves y rutas, `eval`, N1 y (desde el 2026-11-30) `cat .en*` corregidos; `curl -d @.env` y `cat ~/.ssh/id_rsa` por Bash siguen pasando (repetido el 2026-12-01) |
-| D6 | Documentación desactualizada o contradictoria | Abierta (la ayuda de `fragua --help` ya no recomienda `npx forge mcp`; falta la documentación) |
+| D6 | Documentación desactualizada o contradictoria | Abierta (la ayuda de `fragua --help` ya no recomienda `fragua mcp`; falta la documentación) |
 | D7 | `fragua ui` no arranca en Windows | Corregida en `tmp/unificar`; sin publicar |
 | D8 | Madurez: un mantenedor, paquete sin publicar | Abierta |
 | D9 | Superficie grande | Abierta |
@@ -162,7 +162,7 @@ El README dice «No (todavía)» a quien espera algo «no-code» y que se necesi
 
 ### D13. La integración publicada hoy está en rojo
 
-En `origin/desarrollo` (`5e83456`) fallaban 40 pruebas en Linux y en Windows, casi todas de `forge run` y `forge resume`: el comando se detenía antes con «No se puede leer la spec para comprobar su aprobación» `[V]`. **La causa eran los fixtures de las pruebas**, que no preparaban una spec con aprobación firmada frente a la puerta nueva (mensaje del commit `8604ee2`); no era un defecto del producto ni tenía relación con el alias `especificacion_activa`. El commit anterior (`9689619`) estaba en verde. La reparación está solo en local (`e656da5` en el `desarrollo` de la otra sesión); si hoy la CI está en verde sobre un commit publicado **no está verificado**.
+En `origin/desarrollo` (`5e83456`) fallaban 40 pruebas en Linux y en Windows, casi todas de `fragua run` y `fragua resume`: el comando se detenía antes con «No se puede leer la spec para comprobar su aprobación» `[V]`. **La causa eran los fixtures de las pruebas**, que no preparaban una spec con aprobación firmada frente a la puerta nueva (mensaje del commit `8604ee2`); no era un defecto del producto ni tenía relación con el alias `especificacion_activa`. El commit anterior (`9689619`) estaba en verde. La reparación está solo en local (`e656da5` en el `desarrollo` de la otra sesión); si hoy la CI está en verde sobre un commit publicado **no está verificado**.
 
 ### D14. Contenido mayoritariamente generado por IA y autoverificado
 
@@ -217,7 +217,7 @@ Un agente de programación es un asistente de IA que lee y modifica código. Var
 | Ligereza | Superficie grande (D9) | Sin comprobar | Se posiciona como ligero | Sin comprobar | Sin comprobar | Sin comprobar | Depende |
 | Interoperar con las otras | Exporta a Spec Kit y OpenSpec, sin probar con herramientas reales | Sin comprobar | Sin comprobar | Sin comprobar | Sin comprobar | Sin comprobar | No aplica |
 
-Fuentes: resúmenes de buscador y las páginas listadas en `COMPETIDORES-2026-11-28.md` (entre ellas el artículo de Martin Fowler sobre tres herramientas SDD), consultadas el 2026-11-28. Ninguna página oficial se abrió.
+Fuentes: resúmenes de buscador y las páginas listadas en `COMPETIDORES-2026-11-28.md` (análisis interno, no publicado) (entre ellas el artículo de Martin Fowler sobre tres herramientas SDD), consultadas el 2026-11-28. Ninguna página oficial se abrió.
 
 ### 3.4 Mapa de posicionamiento (retirado)
 
@@ -429,7 +429,7 @@ Son juicios de mercado de un crítico con resúmenes de buscador como fuente: l�
 - **A4.** La crítica del exceso de ceremonia del SDD; OpenSpec se posiciona contra ella.
 - **A5.** Planes y precios de los proveedores cambian a menudo; parte de las herramientas de terminal se estanca.
 - **A6.** Un solo mantenedor.
-- **A7.** Riesgo de cadena de suministro por nombres sin publicar: tres documentos recomendaban `npx forge mcp` (desde el 2026-11-29 `fragua --help` ya no lo recomienda) y la documentación usa `npx fragua …` en unos diez sitios, mientras el paquete no está publicado `[V]`. Es más grave en el servidor MCP, que accede a archivos.
+- **A7.** Riesgo de cadena de suministro por nombres sin publicar: tres documentos recomendaban `fragua mcp` (desde el 2026-11-29 `fragua --help` ya no lo recomienda) y la documentación usa `npx fragua …` en unos diez sitios, mientras el paquete no está publicado `[V]`. Es más grave en el servidor MCP, que accede a archivos.
 - **A8.** Metadatos de licencia incoherentes: `LICENSE` nombra a un titular y `GOVERNANCE.md` a otro `[C]`.
 
 ### Diagrama de la matriz

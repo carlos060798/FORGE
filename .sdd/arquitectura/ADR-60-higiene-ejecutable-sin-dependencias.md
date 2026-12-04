@@ -1,6 +1,7 @@
 # ADR-60: Higiene ejecutable sin dependencias nuevas: suelo de estilo propio, cobertura con umbral y paquete con sumas
 
-> Estado: propuesta (pendiente de aceptación formal del dueño)  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Estado: aceptada  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Aceptada por el dueño en conversación el 2026-12-03 («recomendaciones», sobre el plan de cierre); anotada por Claude.
 > Fecha: 2026-12-04
 > Spec relacionada: 2026-12-04-higiene-ejecutable
 > Relacionada con: ADR-46 y ADR-34 (linter y formateador, en propuesta); ADR-14 (preferencia por lo propio y pequeño); constitución, Principio IV; `AGENTS.md` («no hay linter ni formateador configurados: no inventes uno sin un ADR»: este es ese ADR, sin aceptar)

@@ -13,6 +13,8 @@ Después, una orden llamada `fragua comprobar-sitio` **lee** la carpeta y te dic
 1. **Lo que comprobó el código:** que la página tiene lo básico, que los enlaces llevan a archivos que existen, que las imágenes no pesan demasiado y que no hay contraseñas o claves escritas dentro. También te avisa si un formulario manda lo que escribe la gente a otra empresa.
 2. **Lo que tienes que mirar tú:** si se ve bien en un móvil, si los textos están bien, si tienes derecho a usar las imágenes. Eso el código no lo puede mirar.
 
+Los archivos que la instalación de Fragua deja en la carpeta (por ejemplo `.claude/`, `.sdd/` o `AGENTS.md`) no cuentan como parte de tu página, y el informe los lista bajo **«No se contó como parte de tu sitio»**. En los de la instalación se buscan igualmente contraseñas y claves; dentro de `.sdd/`, del historial y de las dependencias no se mira. Si tu página usa algo de una carpeta de la herramienta, esa carpeta se revisa entera y el informe te avisa. Si subes la carpeta entera a internet, todo eso también se sube: sube solo tu página y sus archivos.
+
 ## Lo que NO garantiza
 
 Esta guía no garantiza nada de lo siguiente, y el informe tampoco:

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * emular-instalacion.mjs — Emula `forge init --integracion <x> --con-hooks` en cada integración y comprueba
+ * emular-instalacion.mjs — Emula `fragua init --integracion <x> --con-hooks` en cada integración y comprueba
  * el resultado como lo haría la herramienta de destino. NO sustituye la prueba manual en la herramienta real
  * (docs/PLAN-AGNOSTICO.md, F5): comprueba lo que se puede comprobar sin ella.
  *

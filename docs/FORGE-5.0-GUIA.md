@@ -18,7 +18,7 @@
 
 ## 1. Qué es y para quién
 
-FORGE es una herramienta de línea de comandos (`forge`, paquete `forja-mvp`) que organiza el desarrollo asistido por modelos de lenguaje alrededor de una especificación escrita y aprobada por una persona. Se usa dentro de Claude Code (comandos `/forge`, `/sdd.*`), desde otras herramientas de código con lo que genera para cada una (ninguna probada de extremo a extremo con un modelo: [ANFITRIONES.md](ANFITRIONES.md), [USO-EN-OTRAS-HERRAMIENTAS.md](USO-EN-OTRAS-HERRAMIENTAS.md)) y desde la terminal con `forge run`.
+FORGE es una herramienta de línea de comandos (`forge`, paquete `forja-mvp`) que organiza el desarrollo asistido por modelos de lenguaje alrededor de una especificación escrita y aprobada por una persona. Se usa dentro de Claude Code (comandos `/forge`, `/sdd.*`), desde otras herramientas de código con lo que genera para cada una (ninguna probada de extremo a extremo con un modelo: [ANFITRIONES.md](ANFITRIONES.md), [USO-EN-OTRAS-HERRAMIENTAS.md](USO-EN-OTRAS-HERRAMIENTAS.md)) y desde la terminal con `fragua run`.
 
 Es para quien quiere que un modelo escriba código **y que algo distinto de otro modelo diga si funciona**: un contenedor que ejecuta las pruebas y devuelve un código de salida.
 
@@ -40,7 +40,7 @@ El ciclo verificado (detalle en [ciclo-verificado.md](ciclo-verificado.md)):
 5. **Veredicto determinista**: lo decide el código de salida de las pruebas, no un modelo. Con señales de «éxito sospechoso» (sin pruebas pasadas, menos pruebas de las escritas, `process.exit` al cargar) la tarea pide revisión aunque salga 0.
 6. **Aprobación humana**: cuando el ciclo no basta, la tarea se pausa y una persona decide (`continuar`, `aceptar`, `abortar`).
 
-Además: **tope de gasto** (2,00 USD por sesión por defecto, con cambio a un modelo más barato al llegar a 1,50), **reanudación** desde puntos de guardado y **auditoría** del consumo (`forge logs`).
+Además: **tope de gasto** (2,00 USD por sesión por defecto, con cambio a un modelo más barato al llegar a 1,50), **reanudación** desde puntos de guardado y **auditoría** del consumo (`fragua logs`).
 
 ## 3. Novedades 5.0 frente a 4.x
 
@@ -48,7 +48,7 @@ Fuentes: [CHANGELOG.md](../CHANGELOG.md) y [MIGRACION-5.0.md](MIGRACION-5.0.md).
 
 | Área | 4.x | 5.0.0 |
 |---|---|---|
-| Motor de `forge run`/`resume` | Clásico: ejecuta pruebas en tu equipo | Ciclo verificado por defecto (`motor.modo: ciclo`); el clásico sigue con `--motor clasico` |
+| Motor de `fragua run`/`resume` | Clásico: ejecuta pruebas en tu equipo | Ciclo verificado por defecto (`motor.modo: ciclo`); el clásico sigue con `--motor clasico` |
 | Aislamiento | Ninguno | Docker sin red; sin Docker, salida 4 |
 | Node | ≥18 | ≥20 |
 | Dependencias | Dos | Tres (`@anthropic-ai/sdk` pasa a `dependencies`) |
@@ -58,8 +58,8 @@ Fuentes: [CHANGELOG.md](../CHANGELOG.md) y [MIGRACION-5.0.md](MIGRACION-5.0.md).
 | Éxito sospechoso | No | Detección y pausa |
 | Medición por mutación | No | `motor.mutacion: no\|informar\|exigir` (ADR-20) |
 | Implementador por turnos | No | Opcional, `motor.implementador: turnos` (ADR-21) |
-| Servidor MCP / API HTTP | No | `forge mcp`, `forge api` |
-| Integraciones GitHub/GitLab/Jira | No | `forge integraciones`, apagadas por defecto |
+| Servidor MCP / API HTTP | No | `fragua mcp`, `fragua api` |
+| Integraciones GitHub/GitLab/Jira | No | `fragua integraciones`, apagadas por defecto |
 | Memoria semántica | No | Opcional, `motor.recuperador: semantico` |
 | Precios y modelos | Fijos | Configurables (`modelos:`, `precios:`, ADR-19) |
 
@@ -70,7 +70,7 @@ Fuentes: [CHANGELOG.md](../CHANGELOG.md) y [MIGRACION-5.0.md](MIGRACION-5.0.md).
 
 ```bash
 npm install -g ./dist/forja-mvp-5.0.0.tgz
-forge --version
+fragua --version
 ```
 
 - O clonando la rama `feature/motor-agentico` y ejecutando `npm install` y `npm install -g .`.
@@ -79,8 +79,8 @@ forge --version
 ## 5. Ejemplo mínimo punta a punta
 
 ```bash
-forge doctor                  # Node, proveedor, clave. No comprueba que Docker corra: usa `docker info`
-forge init                    # instala FORGE en el proyecto actual
+fragua doctor                  # Node, proveedor, clave. No comprueba que Docker corra: usa `docker info`
+fragua init                    # instala FORGE en el proyecto actual
 ```
 
 Crea `tareas.json` (formato tomado de `scripts/pruebas-independientes.mjs`):
@@ -100,22 +100,22 @@ Una segunda tarea puede depender de la primera con `"dependencias": ["T1"]`. En 
 Ejecuta:
 
 ```bash
-forge run --motor ciclo --tasks tareas.json --cwd .
+fragua run --motor ciclo --tasks tareas.json --cwd .
 ```
 
-Si una tarea queda esperando tu decisión, `forge resume` muestra el motivo sin gastar nada. Para decidir:
+Si una tarea queda esperando tu decisión, `fragua resume` muestra el motivo sin gastar nada. Para decidir:
 
 ```bash
-forge resume --decision continuar --iteraciones-extra 3
-forge resume --decision aceptar
-forge resume --decision abortar
+fragua resume --decision continuar --iteraciones-extra 3
+fragua resume --decision aceptar
+fragua resume --decision abortar
 ```
 
 También existen `--presupuesto-extra USD`.
 
 Códigos de salida: **0** completado, **1** fallo, **3** revisión humana pendiente, **4** Docker no disponible.
 
-Límite: `forge run` con el ciclo solo actúa en la etapa `code`; en otra pide `--force` ([MIGRACION-5.0.md](MIGRACION-5.0.md), 2.3).
+Límite: `fragua run` con el ciclo solo actúa en la etapa `code`; en otra pide `--force` ([MIGRACION-5.0.md](MIGRACION-5.0.md), 2.3).
 
 ## 6. Configuración mínima
 
@@ -175,37 +175,37 @@ Fuente: `core/llm-providers/index.js` y los proveedores.
 | `cache` | Caché de prompts de Anthropic; `false` la apaga |
 | `timeout_s` | Segundos por intento, entre 1 y 3600; sin la clave se usan 120 s |
 
-Además, `modelos:` (`alto`, `medio`, `economico`, o sus alias `opus`, `sonnet`, `haiku`, con identificadores) y `precios:` (claves planas `<modelo>_entrada` y `<modelo>_salida`, USD por millón de tokens). `forge config show|get|set|validate` lee y valida el archivo.
+Además, `modelos:` (`alto`, `medio`, `economico`, o sus alias `opus`, `sonnet`, `haiku`, con identificadores) y `precios:` (claves planas `<modelo>_entrada` y `<modelo>_salida`, USD por millón de tokens). `fragua config show|get|set|validate` lee y valida el archivo.
 
 ## 7. Comandos del CLI
 
-Tomados de `uso()` en `cli/index.js`. Todos también como `sdd-es`.
+Tomados de `uso()` en `cli/index.js`.
 
 | Comando | Para qué |
 |---|---|
-| `forge init [--global] [--preset lean\|startup\|enterprise] [--ui] [--template api-rest\|cli-tool\|saas-mvp]` | Instala FORGE |
-| `forge update [--global]` | Re-copia el núcleo sin tocar `.sdd/` |
-| `forge doctor` | Diagnóstico de instalación y proveedores |
-| `forge ui [--port N] [--no-open]` | Dashboard en el navegador |
-| `forge config show\|get\|set\|validate` | Configuración |
-| `forge logs [--last N]` | Consumo de tokens |
-| `forge export` / `forge import` | Formatos portables (Spec Kit, OpenSpec) |
-| `forge status`, `step`, `state`, `validate`, `reset --force` | Pipeline |
-| `forge adr <raíz> "<glob>" [--update-ledger]` | Busca ADR en el código |
-| `forge probar-modelo [--tope USD] [--conservar]` | Prueba mínima con un modelo real (gasta hasta el tope, 0,50 USD por defecto) |
-| `forge api [--port N] [--cwd <ruta>]` | API HTTP local (127.0.0.1) con token ([api-http.md](api-http.md)) |
-| `forge mcp [--cwd <ruta>]` | Servidor MCP por stdin/stdout ([servidor-mcp.md](servidor-mcp.md)) |
-| `forge run [--tasks <json>] [--motor clasico\|ciclo] [--force]` | Ejecuta tareas |
-| `forge resume [--decision continuar\|aceptar\|abortar] [--iteraciones-extra N] [--presupuesto-extra USD]` | Reanuda |
-| `forge aprobar spec` | Aprueba la spec activa (existe en el código; no aparece en `uso()`) |
-| `forge integraciones <sub>` | Ver sección 8 |
-| `forge --version` | Versión |
+| `fragua init [--global] [--preset lean\|startup\|enterprise] [--ui] [--template api-rest\|cli-tool\|saas-mvp]` | Instala FORGE |
+| `fragua update [--global]` | Re-copia el núcleo sin tocar `.sdd/` |
+| `fragua doctor` | Diagnóstico de instalación y proveedores |
+| `fragua ui [--port N] [--no-open]` | Dashboard en el navegador |
+| `fragua config show\|get\|set\|validate` | Configuración |
+| `fragua logs [--last N]` | Consumo de tokens |
+| `fragua export` / `fragua import` | Formatos portables (Spec Kit, OpenSpec) |
+| `fragua status`, `step`, `state`, `validate`, `reset --force` | Pipeline |
+| `fragua adr <raíz> "<glob>" [--update-ledger]` | Busca ADR en el código |
+| `fragua probar-modelo [--tope USD] [--conservar]` | Prueba mínima con un modelo real (gasta hasta el tope, 0,50 USD por defecto) |
+| `fragua api [--port N] [--cwd <ruta>]` | API HTTP local (127.0.0.1) con token ([api-http.md](api-http.md)) |
+| `fragua mcp [--cwd <ruta>]` | Servidor MCP por stdin/stdout ([servidor-mcp.md](servidor-mcp.md)) |
+| `fragua run [--tasks <json>] [--motor clasico\|ciclo] [--force]` | Ejecuta tareas |
+| `fragua resume [--decision continuar\|aceptar\|abortar] [--iteraciones-extra N] [--presupuesto-extra USD]` | Reanuda |
+| `fragua aprobar spec` | Aprueba la spec activa (existe en el código; no aparece en `uso()`) |
+| `fragua integraciones <sub>` | Ver sección 8 |
+| `fragua --version` | Versión |
 
 El código también despacha `dispatch`, `adapters` y `decisions`; no están en `uso()` y esta guía no los describe.
 
 ### Instalar en otra herramienta: `--integracion`, `--perfil`, `--carpeta-skills`
 
-`forge init` y `forge update` aceptan estas opciones (referencia completa en [referencia-cli.md](referencia-cli.md); tabla de herramientas y fuentes en `core/enrutador/perfiles.js`):
+`fragua init` y `fragua update` aceptan estas opciones (referencia completa en [referencia-cli.md](referencia-cli.md); tabla de herramientas y fuentes en `core/enrutador/perfiles.js`):
 
 | Opción | Qué hace |
 |---|---|
@@ -214,12 +214,12 @@ El código también despacha `dispatch`, `adapters` y `decisions`; no están en 
 | `--perfil <esencial\|completo>` | `esencial` (por defecto desde el 2026-11-09, ADR-24): los seis comandos del camino principal; `completo`: todos. Ver `core/instalacion/perfiles.js` |
 | `--carpeta-skills <ruta>` | Solo con `--integracion generica`: carpeta de skills dentro del proyecto o de tu carpeta personal |
 
-La elección se guarda en la sección `instalacion:` de `.sdd/sdd.config.yaml` y `forge doctor` la informa. Un repositorio no puede apuntar la escritura fuera del proyecto: una carpeta externa solo vale por `--carpeta-skills`. Límite: los perfiles no borran comandos ya instalados ([PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md)). Especificación: `.sdd/especificaciones/2026-10-13-instalacion-agnostica/`.
+La elección se guarda en la sección `instalacion:` de `.sdd/sdd.config.yaml` y `fragua doctor` la informa. Un repositorio no puede apuntar la escritura fuera del proyecto: una carpeta externa solo vale por `--carpeta-skills`. Límite: los perfiles no borran comandos ya instalados ([PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md)). Especificación: `.sdd/especificaciones/2026-10-13-instalacion-agnostica/`.
 
 ### Fragua frente a FORGE
 
 - **Fragua** es el nombre del producto desde 2026-10-13; **FORGE** es el nombre anterior. El paquete de npm pasa a `fragua` (el paquete antiguo, `forja-mvp`, conserva las 4.x) y la orden principal es `fragua`.
-- Siguen funcionando `forge` y `sdd-es` (con un aviso en terminal), las variables `FORGE_*` (junto a `FRAGUA_*`; dos valores distintos son un error y nunca amplían permisos) y los nombres de comandos `sdd.*`, carpetas y skills.
+- Las órdenes `forge` y `sdd-es` se retiran en la 5.0.0: la orden es `fragua`. Siguen funcionando las variables `FORGE_*` (junto a `FRAGUA_*`; dos valores distintos son un error y nunca amplían permisos) y los nombres de comandos `sdd.*`, carpetas y skills.
 - Tabla completa de equivalencias en el [README](../README.md#instalación) (párrafo «Nombres»).
 
 ## 8. Integraciones GitHub, GitLab y Jira
@@ -231,7 +231,7 @@ Detalle en [integraciones-externas.md](integraciones-externas.md).
 - **El token no va en el archivo**: `<proveedor>_token_env` guarda solo el *nombre* de la variable de entorno (`FORGE_...`).
 - **Escritura la concede el usuario**: `comentar` y `proponer` solo valen si defines `FORGE_INTEGRACIONES_ESCRITURA=<proveedor>` en tu entorno.
 - **Aprobación con huella**: `publicar` deja la publicación pendiente; `vista <id>` muestra texto, destino y cuenta con una huella; `aprobar <id> --huella <hex>` publica solo lo que viste.
-- **Kill-switch**: `FORGE_INTEGRACIONES=apagado` (o `forge integraciones apagar`) detiene todo, incluso lo ya aprobado.
+- **Kill-switch**: `FORGE_INTEGRACIONES=apagado` (o `fragua integraciones apagar`) detiene todo, incluso lo ya aprobado.
 - Subcomandos: `leer`, `publicar`, `pendientes`, `vista`, `aprobar`, `rechazar`, `estado`, `doctor [--red]`, `apagar`, `encender`. Salida: 0 bien, 1 rechazo o fallo, 2 uso incorrecto.
 - **Nunca se han probado contra plataformas reales.**
 

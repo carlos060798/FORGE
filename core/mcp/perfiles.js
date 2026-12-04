@@ -1,5 +1,5 @@
 /**
- * perfiles.js — Qué herramientas expone `forge mcp` (spec 2026-10-14-ciclo-por-mcp, HU-002)
+ * perfiles.js — Qué herramientas expone `fragua mcp` (spec 2026-10-14-ciclo-por-mcp, HU-002)
  *
  * Un perfil es una LISTA CERRADA de nombres escrita en el código. Lo que no está en la lista no existe
  * para el cliente: no se lista y, si lo llama, recibe «herramienta desconocida».
@@ -12,7 +12,7 @@
 
 import { leerVariableRestrictiva } from '../entorno.js';
 
-/** Perfil por defecto: el contrato de siempre de `forge mcp` (un agente de dentro del proyecto). */
+/** Perfil por defecto: el contrato de siempre de `fragua mcp` (un agente de dentro del proyecto). */
 export const PERFIL_POR_DEFECTO = 'completo';
 
 /** @type {Readonly<Record<string, readonly string[]>>} */

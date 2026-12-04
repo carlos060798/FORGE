@@ -4,6 +4,7 @@ import { join, isAbsolute, relative } from "node:path";
 import { c, info, aviso, error, paso, escribirSeguro } from "./comun.js";
 import { perfilesDelProyecto } from "./instalar.js";
 import { nombresDe, ordenesDe } from "../../core/instalacion/invocacion.js";
+import { describirEleccion, pruebasEnDeTexto } from "../../core/ciclo/entorno-pruebas.js";
 
 /** El comando como lo pide cada herramienta instalada en este proyecto. */
 const orden = (/** @type {string} */ comando) => ordenesDe(perfilesDelProyecto(), comando);
@@ -86,6 +87,8 @@ export async function cmdAprobar(subArgs) {
   try { sha = idm.hashDeArchivo(process.cwd(), rutaSpec); } catch (e) { error(`No se lee la spec: ${e.message}`); }
   if (sha === null) error(`No se encuentra el archivo de la spec a aprobar (${relative(process.cwd(), rutaSpec)}): no se aprueba algo que no se puede leer ni fijar con un hash.`);
 
+  // La persona lee dónde correrán las pruebas antes de confirmar: aprobar la spec es aprobar esa elección (ADR-65)
+  try { info(describirEleccion(pruebasEnDeTexto(readFileSync(rutaSpec, "utf8")))); } catch (e) { error(`No se aprobó nada: ${e.message}`); }
   await aprobar({
     tipo: "spec", id: String(specActiva ?? estado.spec_draft_path), artefacto: relative(process.cwd(), rutaSpec).split("\\").join("/"), sha256: sha,
   });

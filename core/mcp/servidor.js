@@ -1,5 +1,5 @@
 /**
- * servidor.js — Arranque del servidor MCP de FORGE (`forge mcp`)
+ * servidor.js — Arranque del servidor MCP de FORGE (`fragua mcp`)
  *
  * Hay que configurarlo en el cliente MCP, por ejemplo en `.mcp.json`:
  *

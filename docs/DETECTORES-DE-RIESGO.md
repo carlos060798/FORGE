@@ -8,7 +8,7 @@ Qué lee: `package.json`, `requirements.txt`, `pyproject.toml`, las plantillas d
 
 ## Tasa medida sobre el corpus
 
-Corpus: [`tests/corpus/disparadores.json`](../tests/corpus/disparadores.json) en el repositorio (no viaja en el paquete instalado), 30 casos escritos a mano, no sacados de proyectos reales. La cifra sirve para ver los límites conocidos, no para estimar el acierto en un proyecto cualquiera. No hay umbral de aprobación.
+Corpus: [`tests/corpus/disparadores.json`](https://github.com/carlos060798/FORGE/blob/main/tests/corpus/disparadores.json) en el repositorio (no viaja en el paquete instalado), 30 casos escritos a mano, no sacados de proyectos reales. La cifra sirve para ver los límites conocidos, no para estimar el acierto en un proyecto cualquiera. No hay umbral de aprobación.
 
 | Señal | Casos que la tienen | Detectados | Se escapan | Falsas alarmas |
 |---|---|---|---|---|

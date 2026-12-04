@@ -22,3 +22,7 @@
 - **Instalación limpia con `npm ci` y la matriz de la CI** con el lockfile editado a mano: no se ejecutaron (el worktree comparte `node_modules` con otro y no se debe reinstalar). El lockfile se validó como JSON y por coincidencia con `package.json`; la CI debe confirmarlo.
 - **El cambio de estado del ADR-33** y de esta spec: es del dueño.
 - **La revisión humana de la traducción**: el aviso lo declara, no lo sustituye.
+
+## Nota del 2026-12-03
+
+CA-001-07 (la constitución sigue diciendo «dos dependencias») queda superado: el dueño aceptó la enmienda 1.2.0 (ADR-61), que quita la cifra. La prueba comprueba ahora el texto enmendado.

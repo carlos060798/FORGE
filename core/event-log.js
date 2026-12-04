@@ -102,7 +102,7 @@ export class EventLog {
           states.set(event.taskId, { estado: 'omitida' });
           break;
         case 'task_paused':
-          // El ciclo verificado espera una decisión humana (forge resume --decision)
+          // El ciclo verificado espera una decisión humana (fragua resume --decision)
           states.set(event.taskId, { estado: 'en_revision', motivo: String(event.payload['motivo'] ?? '') });
           break;
       }

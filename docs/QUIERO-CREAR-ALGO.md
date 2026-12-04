@@ -1,11 +1,11 @@
 # Quiero crear algo
 
 > Tipo: Tutorial
-> Última revisión: 2026-12-04
+> Última revisión: 2026-12-03
 
 Esta puerta es para ti si **no programas** y quieres una **página web sencilla**: para tus clases, tu negocio o una presentación. Hoy eso es lo que puedes crear con Fragua sin conocimientos técnicos. Para una aplicación con cuentas, datos guardados o pagos necesitas a alguien que programe.
 
-**Antes de empezar, la verdad:** Fragua está en pruebas. Este recorrido **no se ha probado con personas** ni de principio a fin con un asistente real. La comprobación del final sí está probada, en Windows. La parte difícil es instalar: pide ayuda a alguien la primera vez.
+**Antes de empezar, la verdad:** Fragua está en pruebas, y este camino **se prueba aparte**: la beta cerrada es para personas técnicas. Este recorrido **no se ha probado con personas** ni de principio a fin con un asistente real. La comprobación del final sí está probada, en Windows. La parte difícil es instalar: pide ayuda a alguien la primera vez.
 
 ## Tu ruta
 

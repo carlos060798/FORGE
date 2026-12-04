@@ -1,7 +1,7 @@
 /**
  * crear-sandbox.js — Comprobaciones previas y construcción del SandboxRunner (compartido)
  *
- * Lo usan `forge run` (core/engine-cli.js) y `forge verificar` (core/verificar). Es la extracción
+ * Lo usan `fragua run` (core/engine-cli.js) y `fragua verificar` (core/verificar). Es la extracción
  * sin cambios de comportamiento de lo que hacía `prepararCiclo`: quien llama decide cómo mostrar
  * cada causa y con qué código de salida termina.
  */

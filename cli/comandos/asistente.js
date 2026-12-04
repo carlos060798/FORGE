@@ -80,6 +80,7 @@ export async function asistenteGuiado(o = {}) {
   const salida = o.salida ?? process.stdout;
   const lector = lectorDeLineas(entrada, salida);
   const escribir = (/** @type {string} */ t) => salida.write(`${t}\n`);
+  let contestadas = 0;
 
   /**
    * @param {string} texto @param {readonly { valor: string, texto: string }[]} opciones @param {number} [porDefecto]
@@ -91,11 +92,14 @@ export async function asistenteGuiado(o = {}) {
     for (let intento = 1; intento <= 3; intento++) {
       salida.write(`  Escribe un número [Enter = ${porDefecto + 1}]: `);
       const linea = await lector.leer();
-      if (linea === null) throw new ErrorAsistente("sin_entrada", "La entrada se cerró antes de contestar todas las preguntas (no hay terminal o la tubería se acabó).");
+      if (linea === null) {
+        salida.write("\n");
+        throw new ErrorAsistente("sin_entrada", `La entrada se cerró antes de contestar todas las preguntas (no hay terminal o la tubería se acabó): paró después de ${contestadas} respuesta(s), antes de contestar «${texto}».\n  Cada pregunta necesita su propia línea (pulsar solo Enter también vale) y el asistente no contesta por ti.`);
+      }
       if (!lector.interactivo) salida.write("\n");
       const t = linea.trim();
-      if (t === "") return opciones[porDefecto].valor;
-      if (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= opciones.length) return opciones[Number(t) - 1].valor;
+      const elegida = t === "" ? porDefecto : /^\d+$/.test(t) ? Number(t) - 1 : -1;
+      if (elegida >= 0 && elegida < opciones.length) { contestadas++; return opciones[elegida].valor; }
       escribir(`  «${t.slice(0, 20)}» no es una opción: escribe un número del 1 al ${opciones.length}, o pulsa Enter.`);
     }
     throw new ErrorAsistente("respuesta_no_valida", `Tres respuestas no válidas a «${texto}».`);
@@ -107,6 +111,8 @@ export async function asistenteGuiado(o = {}) {
     escribir("  ║   Fragua — Configuración guiada      ║");
     escribir("  ╚══════════════════════════════════════╝");
     escribir("  Contesta con el número de tu elección. Enter toma la opción marcada. Nada se escribe hasta la última respuesta.");
+    // Las de riesgo, la de programar, la confirmación del nivel y las tres de trabajo
+    escribir(`  Son ${PREGUNTAS.length + 5} preguntas (una más si pides otro nivel de exigencia).`);
 
     /** @type {Record<string, string>} */ const respuestas = {};
     for (const p of PREGUNTAS) respuestas[p.id] = await cerrada(p);

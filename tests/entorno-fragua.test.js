@@ -192,22 +192,7 @@ describe('F3.5 proyecto hostil: .env, .claude/settings.json y sdd.config.yaml', 
 describe('F2 nombres', () => {
   test('formas nueva y antigua en un solo sitio', () => {
     assert.equal(N.ORDEN, 'fragua');
-    assert.deepEqual([...N.ORDENES_ANTIGUAS], ['forge', 'sdd-es']);
     assert.equal(N.PREFIJO_VARIABLE, 'FRAGUA_');
     assert.equal(N.PREFIJO_VARIABLE_ANTIGUO, 'FORGE_');
-  });
-  test('ordenInvocada reconoce la orden del argv', () => {
-    assert.equal(N.ordenInvocada('/usr/bin/forge'), 'forge');
-    assert.equal(N.ordenInvocada('C:\\x\\fragua.cmd'), 'fragua');
-    assert.equal(N.ordenInvocada('/n/sdd-es'), 'sdd-es');
-    assert.equal(N.ordenInvocada('/p/cli/index.js'), 'fragua');
-  });
-  test('el aviso solo con forge, TTY, sin --json y fuera de pruebas', () => {
-    const tty = { isTTY: true };
-    assert.equal(N.debeAvisarOrdenAntigua('forge', ['init'], tty, {}), true);
-    assert.equal(N.debeAvisarOrdenAntigua('forge', ['status', '--json'], tty, {}), false);
-    assert.equal(N.debeAvisarOrdenAntigua('forge', ['init'], { isTTY: false }, {}), false);
-    assert.equal(N.debeAvisarOrdenAntigua('fragua', ['init'], tty, {}), false);
-    assert.equal(N.debeAvisarOrdenAntigua('forge', ['init'], tty, { NODE_TEST_CONTEXT: 'child-v8' }), false);
   });
 });

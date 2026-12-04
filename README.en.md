@@ -1,14 +1,13 @@
 > **Machine-assisted translation, not reviewed by a person; the Spanish text prevails.**
 
-> **English translation of [README.md](README.md) (Spanish).** The Spanish version is the source: if the two differ, the Spanish one governs and the difference is a defect (ADR-35, still a proposal). Translated 2026-12-02; compared with the Spanish original on 2026-12-04 by a model, not by a person. The documents linked below are in Spanish unless they say otherwise.
+> **English translation of [README.md](README.md) (Spanish).** The Spanish version is the source: if the two differ, the Spanish one governs and the difference is a defect (ADR-35, still a proposal). Translated 2026-12-02; compared with the Spanish original on 2026-12-03 by a model, not by a person. The documents linked below are in Spanish unless they say otherwise.
 
 <div align="center">
 
 # Fragua (formerly FORGE)
 
-**Specification-Driven Development (SDD), independent of the coding tool, with an isolated verification cycle. One neutral methodology that adapts to Claude Code, Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf, opencode, Kiro, Zed and Goose**
+**Specification-Driven Development (SDD), independent of the coding tool, with an isolated verification cycle. One neutral methodology that installs for Claude Code, Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf, opencode, Kiro, Zed and Goose. None of them has been tested end to end with a model in this version**
 
-[![CI](https://github.com/carlos060798/FORGE/actions/workflows/ci.yml/badge.svg)](https://github.com/carlos060798/FORGE/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-5.0.0--beta.1-blue)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen)](package.json)
@@ -19,37 +18,39 @@
 
 | If… | Go through |
 |---|---|
-| you do not program and want a simple web page | [I want to create something](docs/QUIERO-CREAR-ALGO.md) |
-| you program and want to try it on your repository or with your team | [I want to bring it into my team](docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md) |
+| you do not program and want a simple web page (light path: tested separately from the beta, and installing it needs help) | [I want to create something](docs/QUIERO-CREAR-ALGO.md) |
+| you program and want to try it on your repository or with your team (closed beta, by invitation) | [I want to bring it into my team](docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md) |
 
 ## What it is
 
 Fragua takes an idea written in natural language to tested code, through a specification that **a person approves** before the agents write anything. It orchestrates 14 agents, 38 commands and 30 skills from a single neutral source; a host router generates what each tool understands (skills, commands, agents, guardian, MCP server and instruction file). What has been tested in each one and what has not is in [docs/ANFITRIONES.md](docs/ANFITRIONES.md). All state is kept in `.sdd/` so work can be resumed across sessions.
 
-What sets it apart is one design decision: **the verdict on the code comes from the exit code of the tests, run in a container with no network, and not from a model's opinion.**
+What sets it apart is a design decision: **the verdict on the code is given by the exit code of the tests, not by the opinion of a model.** If you choose to isolate them, they run in a container with no network.
 
 ---
 
 ## Status (read this first)
 
-Fragua is **pre-beta**. The reference source, with figures, dates and commits, is **[docs/ESTADO-ACTUAL.md](docs/ESTADO-ACTUAL.md)**; this table is a summary.
+Fragua is **pre-beta**. The 5.0.0 beta is **closed, by invitation and for technical people** (owner's decision of 2026-12-03). The reference source, with figures, dates and commits, is **[docs/ESTADO-ACTUAL.md](docs/ESTADO-ACTUAL.md)**; this table is a summary.
 
 | What | Status |
 |---|---|
+| Who the beta is for | **Closed, by invitation, for people who program.** The light path, for people who do not, **is tested separately** and is not part of the beta; it has not been tried with people |
+| Target tools | The list is **frozen** for this beta: no new tools are added |
 | Package on npm | **Not published.** `5.0.0-beta.1` will be installed with the `beta` tag. Today you install it by cloning the repository |
-| Platform of this version | **Windows 10 and 11 with Node ≥ 20 is the only supported platform.** Linux: **experimental** (we try not to break it, no promise). macOS: **untested**. Language: Spanish only. Decision proposed, not yet taken: [ADR-43](.sdd/arquitectura/ADR-43-alcance-de-esta-version-windows-y-espanol.md) |
+| Platform of this version | **Windows 10 and 11 with Node ≥ 20 is the only supported platform.** Linux: **experimental** (we try not to break it, no promise). macOS: **untested**. Language: Spanish only. Decision proposed, not yet taken: [ADR-43](https://github.com/carlos060798/FORGE/blob/main/.sdd/arquitectura/ADR-43-alcance-de-esta-version-windows-y-espanol.md) |
 | Test suite on Windows | The result of the last full run, with its date, is in [docs/ESTADO-ACTUAL.md](docs/ESTADO-ACTUAL.md). The bar for publishing the beta (three runs in a row with no failures) is not recorded as met: [docs/LISTA-PREVIA-BETA.md](docs/LISTA-PREVIA-BETA.md) |
-| Continuous integration on Linux | Linux is experimental: **not green yet** and there is no promise it will be. The badge above shows the current state |
+| Continuous integration on Linux | Linux is experimental: **not green yet** and there is no promise it will be. The last documented check is in [docs/ESTADO-ACTUAL.md](docs/ESTADO-ACTUAL.md); no status badge is shown while it is not green |
 | Isolation with real Docker | Tested on **Windows** (Docker Desktop). **Untested** on Linux and macOS |
-| Real model | Tested with Anthropic, small tasks in JavaScript, Python and Go. **Untested** with OpenAI, Ollama or Gemini |
+| Real models | **None is measured:** there is no success rate, time or spending checked against an invoice. There were isolated runs with Anthropic on small tasks in JavaScript, Python and Go, and two are recorded with Gemini through the OpenAI-compatible route, transcribed by hand and not repeated; they are not a measurement. **Untested** with OpenAI or Ollama |
 | GitHub, GitLab and Jira integrations | Tested only against simulated servers |
 | Maintenance | One person. No guaranteed deadlines, except acknowledging a security report within 14 calendar days ([GOVERNANCE.md](GOVERNANCE.md), [SUPPORT.md](SUPPORT.md), [SECURITY.md](SECURITY.md)) |
 
 ## Who it is for, and who it is not
 
-- **Yes:** people who write or supervise code and want a process with a specification, tests and traceability.
-- **Not (yet):** people who expect "no-code". You need Docker, an API key and to read the cycle's verdicts.
-- **No technical background, for a simple web page:** there is a shorter path, with no Docker and no key, that checks the site without running it: [docs/CAMINO-LIGERO.md](docs/CAMINO-LIGERO.md). It is partial and does not replace a person's review. What to type in each tool: [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md#si-no-programas-el-camino-para-cualquier-herramienta).
+- **Yes (closed beta, by invitation):** technical people who write or review code and want a process with a specification, tests and traceability.
+- **Not (yet):** people who want to create an application without programming ("no-code"). The cycle needs an API key, someone to approve a specification and to read its verdicts. Docker is optional.
+- **Outside the beta, for a simple web page without knowing how to program:** there is a shorter path, with no Docker and no key. Your coding assistant writes the page and Fragua checks it without running it: [docs/CAMINO-LIGERO.md](docs/CAMINO-LIGERO.md). It is tested separately, has not been tried with people, someone has to help you install it, and it does not replace a person's review. What to type in each tool: [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md#si-no-programas-el-camino-para-cualquier-herramienta).
 
 ## How it works
 
@@ -65,7 +66,7 @@ Every stage leaves an artifact in `.sdd/` and can be resumed (`/sdd.implementar 
 
 1. One agent writes tests that must fail before the code exists.
 2. Another implements and cannot touch the tests.
-3. The tests run in Docker with no network.
+3. The tests run where you choose while writing the specification: on your computer (the normal option, **with no isolation**: the generated code runs with your permissions) or in Docker with no network (`pruebas_en: docker`). The choice counts once you approve the specification, and only what ran in Docker is presented as isolated.
 4. The exit code of the tests decides, not a model.
 5. Spending cap per session (2 USD by default) and a pause for you to decide when it cannot finish on its own.
 
@@ -87,8 +88,8 @@ Limits and current issues outside Claude Code: [docs/limitations.md](docs/limita
 
 | Requirement | Why |
 |---|---|
-| Node ≥ 20 | The hooks and the CLI. Claude Code's guardian is a Node process: **without Node it does not run**, and there is no Bash fallback. With the registration anchored to `$CLAUDE_PROJECT_DIR` that `fragua init` writes, a missing `node` or a moved file **blocks** (exit 2). A project installed earlier keeps the relative registration, which let things through, until `fragua update` or until you change it by hand (`fragua doctor` flags it); the anchored registration depends on the host defining `CLAUDE_PROJECT_DIR` and is not tested in each one. "Fails closed" holds only for an unreadable event, modules that fail to load, old copies of `shared/guardian-reglas.js` and an event without `tool_name`; the remaining limits are in [docs/hooks.md](docs/hooks.md) and [SECURITY.md](SECURITY.md). See [REVERIFICACION-SEGURIDAD](docs/informes/REVERIFICACION-SEGURIDAD.md). See [docs/runtime.md](docs/runtime.md) |
-| Docker running | `fragua run` executes the generated code in a container with no network. Without Docker: `--motor clasico` (4.x mode, no isolation) |
+| Node ≥ 20 | The hooks and the CLI. Claude Code's guardian is a Node process: **without Node it does not run**, and there is no Bash fallback. With the registration anchored to `$CLAUDE_PROJECT_DIR` that `fragua init` writes, a missing `node` or a moved file **blocks** (exit 2). A project installed earlier keeps the relative registration, which let things through, until `fragua update` or until you change it by hand (`fragua doctor` flags it); the anchored registration depends on the host defining `CLAUDE_PROJECT_DIR` and is not tested in each one. "Fails closed" holds only for an unreadable event, modules that fail to load, old copies of `shared/guardian-reglas.js` and an event without `tool_name`; the remaining limits are in [docs/hooks.md](docs/hooks.md) and [SECURITY.md](SECURITY.md). See [REVERIFICACION-SEGURIDAD](https://github.com/carlos060798/FORGE/blob/main/docs/informes/REVERIFICACION-SEGURIDAD.md). See [docs/runtime.md](docs/runtime.md) |
+| Docker (optional) | Only if the specification says `pruebas_en: docker` (or does not declare the field), and for `fragua verificar`. With `pruebas_en: equipo`, which new specifications propose, the tests run on your computer, with no isolation |
 | `ANTHROPIC_API_KEY` (or another) in your environment | Keys are never read from the project file |
 | A project in JS/TS, Python or Go | Languages covered by the verified cycle |
 | A coding tool | `fragua init --integracion <clave[,clave]>`. Claude Code (the compatibility value when nothing is indicated) receives commands, subagents and hooks. The others receive their variant; the guardian with `--con-hooks` and the MCP server with `--con-mcp`. Matrix and verification per tool: [docs/ANFITRIONES.md](docs/ANFITRIONES.md) |
@@ -110,7 +111,7 @@ When it is published: `npm install -g fragua`. Do not use `npx forge`: it would 
 
 `fragua init` with no options installs the **essential** profile (only the main path in the `/` menu, with the skills it uses and a short configuration file) and the **lean** preset (the six essential agents, on the middle level, `medio`). Everything else is optional: `--perfil completo`, `--preset startup|enterprise`.
 
-**Names:** the product is *Fragua*; the commands `fragua`, `forge` and `sdd-es` are equivalent; state lives in `.sdd/`. `FRAGUA_*` variables (the old `FORGE_*` ones are still read). Details in [MIGRACION-5.0.md](docs/MIGRACION-5.0.md).
+**Names:** the product is *Fragua*; the terminal command is `fragua`; state lives in `.sdd/`. `FRAGUA_*` variables (the old `FORGE_*` ones are still read). Details in [MIGRACION-5.0.md](docs/MIGRACION-5.0.md).
 
 ## First task
 
@@ -125,6 +126,8 @@ Inside Claude Code, in your project, in this order (in another tool the invocati
 ```
 
 One-page guide, with what to do at each pause: **[docs/PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md)**.
+
+Want to see the whole path first, with no key and no cost? In the folder you cloned: `npm run demostracion` (no real model; the cycle needs Docker; output in Spanish). [What it shows](docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md#2-el-camino-completo-en-una-orden-sin-clave-y-sin-gasto) (in Spanish).
 
 ## What is included
 
@@ -147,7 +150,7 @@ Organized by what you need to do. Full index: [docs/0-INDICE.md](docs/0-INDICE.m
 | Get started | Tutorial | [PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md), [getting-started.md](docs/getting-started.md), [EJEMPLO-API-REST.md](docs/EJEMPLO-API-REST.md) |
 | Solve a specific task | Guide | [configuration.md](docs/configuration.md), [extending-forge.md](docs/extending-forge.md), [guia-anadir-proveedor.md](docs/guia-anadir-proveedor.md), [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md), [MIGRACION-5.0.md](docs/MIGRACION-5.0.md) |
 | Look up an exact fact | Reference | [referencia-cli.md](docs/referencia-cli.md), [api-reference.md](docs/api-reference.md), [api-http.md](docs/api-http.md), [servidor-mcp.md](docs/servidor-mcp.md), [GLOSARIO.md](docs/GLOSARIO.md) |
-| Understand why it is this way | Explanation | [core-concepts.md](docs/core-concepts.md), [architecture.md](docs/architecture.md), [mapa-de-modulos.md](docs/mapa-de-modulos.md), [ciclo-verificado.md](docs/ciclo-verificado.md), decisions in [.sdd/arquitectura/](.sdd/arquitectura/) |
+| Understand why it is this way | Explanation | [core-concepts.md](docs/core-concepts.md), [architecture.md](docs/architecture.md), [mapa-de-modulos.md](docs/mapa-de-modulos.md), [ciclo-verificado.md](docs/ciclo-verificado.md), decisions in [.sdd/arquitectura/](https://github.com/carlos060798/FORGE/tree/main/.sdd/arquitectura) |
 
 ## Guarantees and limits
 

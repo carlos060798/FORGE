@@ -6,6 +6,7 @@ estado: borrador  # borrador | en_revision | aprobada | en_implementacion | comp
 creada: [FECHA]
 actualizada: [FECHA]
 autor: humano  # humano | importado
+pruebas_en: equipo  # dónde corren las pruebas: equipo (normal, sin aislamiento) | docker (aislado, opcional)
 constitucion_version: [X.Y.Z]
 etiquetas: []
 ---

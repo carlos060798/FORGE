@@ -125,7 +125,7 @@ export class Orchestrator {
     return !this._consumoNoInformado && (this.options.libro?.puedeLlamar() ?? true);
   }
 
-  /** La tarea no se inicia: queda en revisión por presupuesto (código 3 en la CLI) y `forge resume` puede ampliar el tope. */
+  /** La tarea no se inicia: queda en revisión por presupuesto (código 3 en la CLI) y `fragua resume` puede ampliar el tope. */
   _detenidaPorPresupuesto(task, start) {
     const p = this.options.libro.presupuesto;
     const detalle = this._consumoNoInformado
@@ -282,7 +282,7 @@ export class Orchestrator {
       return { ...base, status: 'en_revision', error: r.estado.revision?.detalle ?? r.estado.revision?.motivo };
     }
     // Abortada por decisión humana: no es un fallo del agente, no cuenta para el circuit breaker
-    // Se registra como omitida, no como fallida: si no, cada `forge resume` volvería a lanzarla
+    // Se registra como omitida, no como fallida: si no, cada `fragua resume` volvería a lanzarla
     const error = 'Abortada por decisión humana; los archivos se restauraron';
     this.log.append('task_skipped', { taskId: task.id, motivo: 'abortada', error }, { taskId: task.id });
     return { ...base, status: 'abortada', error };

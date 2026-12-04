@@ -7,7 +7,7 @@ Términos poco claros (SDD, agente, comando, skill, hook, pipeline): [Glosario](
 
 ## Qué es
 
-Fragua (antes FORGE; el comando `fragua` equivale a `forge`) es un conjunto de archivos y una línea de comandos para trabajar por especificaciones desde Claude Code o desde otras herramientas de código (Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf, opencode, Kiro, Zed, Goose), con una fuente neutral que se adapta a cada una. Ninguna se ha probado de extremo a extremo con un modelo en esta versión: [ANFITRIONES.md](ANFITRIONES.md). El flujo es: describir una idea, escribir una especificación, aprobarla tú, planificar, dividir en tareas e implementar. Cada paso deja un archivo en `.sdd/` del proyecto.
+Fragua (antes FORGE; la orden de terminal es `fragua`) es un conjunto de archivos y una línea de comandos para trabajar por especificaciones desde Claude Code o desde otras herramientas de código (Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf, opencode, Kiro, Zed, Goose), con una fuente neutral que se adapta a cada una. Ninguna se ha probado de extremo a extremo con un modelo en esta versión: [ANFITRIONES.md](ANFITRIONES.md). El flujo es: describir una idea, escribir una especificación, aprobarla tú, planificar, dividir en tareas e implementar. Cada paso deja un archivo en `.sdd/` del proyecto.
 
 La metodología son 38 comandos `/sdd.*` (seis en la instalación por defecto), 14 agentes y 30 skills, que se instalan como archivos en tu proyecto, y hooks en Node (en Claude Code, solos; en otras herramientas, con `--con-hooks`). Los hooks bloquean ciertas escrituras y registran cambios. No es un servicio: no hay servidor de Fragua. Lo que sale de tu equipo son las llamadas al proveedor del modelo.
 

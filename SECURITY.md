@@ -52,6 +52,8 @@ El proyecto está en **pre-beta** y lo mantiene **una persona**. Se publica un s
 
 ## Qué es y qué no es una barrera
 
+**El aislamiento de las pruebas es opcional.** Si la especificación dice `pruebas_en: equipo` y la apruebas, el código que escribe el modelo se ejecuta en tu equipo con tus permisos: puede leer y cambiar tus archivos y usar la red. Fragua quita del entorno las variables que parecen credenciales y trabaja sobre una copia, y eso **no es una barrera**. Para una barrera, elige `pruebas_en: docker` (o fija `sandbox.requerido: true`).
+
 | Capa | Qué hace | Qué NO garantiza |
 |---|---|---|
 | **Guardián** (`guardian/pre-tool-guard.js`) | Red de seguridad: bloquea comandos destructivos, escrituras sobre secretos, configuración protegida y su propio registro | **No es un límite**. Falla cerrado solo ante un evento ilegible, módulos que no cargan o un evento sin `tool_name`. Analiza texto: alias, funciones de shell, `eval`, `x=rm; $x`, `base64 -d \| sh`, rutas construidas dentro de un intérprete y scripts ejecutados después no se resuelven; usar una clave como argumento de una orden de red (`curl -d "$CLAVE" …`) no se distingue de su uso legítimo y pasa (mostrarla, volcar el entorno hacia la red, enviar `.env` como cuerpo, leerlo con `dd` o desde el historial de git y leer `~/.ssh` o `~/.aws/credentials` por la terminal se bloquean desde el 2026-12-02: G56 a G59; un lector con sustitución, `find -exec`/`xargs` hacia un secreto o una carpeta crítica, la raíz empaquetada hacia la red, `/proc/*/environ`, `console.log(process.env)` y `git add .env`, desde la segunda auditoría: G66); empaquetar el proyecto a un archivo y enviarlo después, `grep -r`/`rg` sobre todo el proyecto, `env` o `Get-ChildItem Env:` solos y `git add .` con un secreto no ignorado pasan; una variable con un nombre que ninguna lista reconoce se muestra sin aviso; reemplazar `.sdd/estado.json` entero desde la terminal se bloquea, pero añadir al final, `sed -i`, un intérprete o la herramienta de escritura se juzgan por contenido (pasan si no nombran los campos de aprobación); `Glob` sin nombres sensibles, `WebSearch`, `Agent` y `mcp__*` no se evalúan; `CLAUDE.md` y `.mcp.json` son escribibles. Detalle en [docs/hooks.md](docs/hooks.md#límites-que-siguen-abiertos) |
@@ -67,7 +69,7 @@ El proyecto está en **pre-beta** y lo mantiene **una persona**. Se publica un s
 - **Agentes de solo lectura:** su lista blanca solo actúa con una identidad: `CLAUDE_AGENT_NAME` (la define únicamente Claude Code), `FRAGUA_AGENTE` (la fija quien lanza la herramienta) o `--agente` en el hook autónomo. Si las identidades discrepan, rige la más restrictiva (D4, propuesta pendiente del dueño).
 - **Sin Docker** el código corre en tu equipo (`--motor clasico`, sin aislamiento).
 - **`Grep` sobre una carpeta** sin un `glob` que nombre el `.env` puede leer secretos: el guardián solo bloquea un `path` o un `glob` que apunte a ellos.
-- **Misma identidad de sistema operativo:** el agente y el humano comparten usuario. Sin llavero del sistema (DPAPI/Keychain) ni aprobación fuera de banda, la firma HMAC acredita integridad, no autoría humana. La aprobación humana exige terminal interactiva (`forge aprobar`).
+- **Misma identidad de sistema operativo:** el agente y el humano comparten usuario. Sin llavero del sistema (DPAPI/Keychain) ni aprobación fuera de banda, la firma HMAC acredita integridad, no autoría humana. La aprobación humana exige terminal interactiva (`fragua aprobar`).
 - **`FRAGUA_EDITAR_GUARDIAN=1`** (o `FORGE_EDITAR_GUARDIAN=1`; si discrepan, no permite) desactiva la protección del guardián sobre sus propios archivos; solo debe fijarla el dueño al abrir su herramienta.
 - **Identidad del agente:** viene de `CLAUDE_AGENT_NAME`; sin ella no actúan los guardias de agentes de solo lectura.
 - **Inyección de prompt:** no se ha probado de extremo a extremo con un modelo real.
@@ -83,7 +85,7 @@ Comprobado el 2026-11-10:
 - **Imágenes del sandbox:** las bases van fijadas por digest (misma prueba).
 - **Instalación en la CI:** `npm ci --ignore-scripts`.
 
-Los hallazgos y su estado están en [docs/informes/SEGURIDAD-CIBER.md](docs/informes/SEGURIDAD-CIBER.md). Ese informe no viaja en el paquete de npm.
+Los hallazgos y su estado están en [docs/informes/SEGURIDAD-CIBER.md](https://github.com/carlos060798/FORGE/blob/main/docs/informes/SEGURIDAD-CIBER.md). Ese informe no viaja en el paquete de npm.
 
 ## Versiones soportadas
 

@@ -193,7 +193,7 @@ export function preciosCachePorDefecto(entradaPorToken) {
   return { escritura: entradaPorToken * MULTIPLICADOR_ESCRITURA_5M, lectura: entradaPorToken };
 }
 
-/** Línea que muestran `forge status` y `forge doctor`. */
+/** Línea que muestran `fragua status` y `fragua doctor`. */
 export function lineaRevision() {
   return `Tabla de precios revisada el ${REVISADA} (${FUENTE}). Corrige o añade precios en precios: de sdd.config.yaml`;
 }

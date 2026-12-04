@@ -2,7 +2,7 @@
 // @ts-check
 /**
  * FORGE — CLI de instalación multiplataforma (Windows / macOS / Linux).
- * (también disponible como sdd-es para compatibilidad)
+ *
  *
  * Uso:
  *   fragua init             instala en el proyecto actual (.claude/ + .sdd/)
@@ -15,7 +15,7 @@
 
 import { fileURLToPath } from "node:url";
 import { leerVariable } from "../core/entorno.js";
-import { ordenInvocada, PRODUCTO } from "../core/nombres.js";
+import { PRODUCTO } from "../core/nombres.js";
 import { error, pluginVersion, PLUGIN_DIR } from "./comandos/comun.js";
 import { OPCIONES_INSTALACION, cmdInit, cmdUpdate } from "./comandos/instalar.js";
 import { cmdDoctor } from "./comandos/doctor.js";
@@ -26,20 +26,9 @@ import { cmdAprobar } from "./comandos/aprobar.js";
 
 // ─── Colores (degradan a texto plano si no hay TTY) ─────────────────────────────
 
-// Orden con la que se invocó el programa (fragua, forge o sdd-es): la ayuda y los mensajes la usan.
-const ORDEN = ordenInvocada(process.argv[1]);
-const ORDEN_EN_TEXTO = /\b(npx )?forge (?=(?:init|update|doctor|ui|status|step|config|logs|export|import|reset|adr|aprobar|verificar|comprobar-sitio|mapear-ir|run|resume|api|mcp|probar-modelo|state|validate|--version|--help)\b)/g;
-if (ORDEN !== 'forge') {
-  for (const metodo of ['log', 'error']) {
-    const original = console[metodo].bind(console);
-    console[metodo] = (...partes) => original(...partes.map((p) => (typeof p === 'string' ? p.replace(ORDEN_EN_TEXTO, (_m, npx) => `${npx ?? ''}${ORDEN} `) : p)));
-  }
-}
-
-
 const TEXTO_USO = `
 ${PRODUCTO} — CLI (v${pluginVersion()})
-El proyecto pasa a llamarse Fragua: el comando «fragua» ya equivale a «forge», que sigue funcionando.
+La orden de terminal es «fragua».
 
 Uso:
   fragua init [--global] [--preset lean|startup|enterprise] [--ui]
@@ -57,6 +46,7 @@ Uso:
                                          update lo recuerda). --sin-hooks lo desactiva y update lo respeta.
   fragua doctor [--estricto]      Diagnostica la instalación y providers disponibles
                                      --estricto: sale con 1 si hay algún problema (por defecto sale con 0)
+                                     --siguiente-modo: lista qué falta para el modo de riesgo siguiente
   fragua ui [--port N] [--no-open]  Abre el dashboard en el navegador
   fragua config show [sección]    Muestra sdd.config.yaml o una sección
   fragua config get <clave>       Obtiene el valor de una clave
@@ -115,7 +105,7 @@ Uso:
                                      3 revisión pendiente · 4 Docker no disponible
   fragua --version                Muestra la versión
 
-  (La orden antigua "forge" sigue funcionando para quien ya la usa. Instala el paquete y usa «fragua»: "npx forge" y "npx sdd-es" son paquetes ajenos.)
+  (Instala el paquete y usa «fragua»: ejecutar sin instalarlo otras órdenes parecidas descarga paquetes ajenos.)
 
 Tras instalar, abre tu herramienta de código y pide el flujo:
   Claude Code:       /forge "describe tu idea aquí"
@@ -342,7 +332,7 @@ async function main() {
       break;
     }
     case "adr": {
-      // forge adr <raíz> <glob> [--update-ledger]: busca ADRs en el código. Los comandos y skills del plugin
+      // fragua adr <raíz> <glob> [--update-ledger]: busca ADRs en el código. Los comandos y skills del plugin
       // llaman a esto en lugar de a una ruta relativa que no existe en el proyecto del usuario.
       const { spawnSync } = await import("node:child_process");
       const script = fileURLToPath(new URL("../utils/adr-parser.js", import.meta.url));

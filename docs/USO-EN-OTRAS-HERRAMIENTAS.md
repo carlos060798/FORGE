@@ -218,7 +218,7 @@ El guardián es una red de seguridad, no un límite. La defensa que sí vale en 
 | El hook no bloquea nada | Mira el apartado 6: puede que tu herramienta falle abierto, que `node` no esté en su `PATH`, que el hook esté sin aprobar o que el proyecto no sea de confianza |
 | Un archivo de la carpeta no se instaló | `fragua init` no pisa archivos ajenos; el aviso dice cuál. Muévelo y repite |
 
-Para reportar un fallo en una herramienta concreta, usa la plantilla de [fallo.md](../.github/ISSUE_TEMPLATE/fallo.md) e indica la herramienta y su versión.
+Para reportar un fallo en una herramienta concreta, usa la plantilla de [fallo.md](https://github.com/carlos060798/FORGE/blob/main/.github/ISSUE_TEMPLATE/fallo.md) e indica la herramienta y su versión.
 
 ## Lo que falta
 

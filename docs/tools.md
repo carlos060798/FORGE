@@ -9,7 +9,7 @@ Fragua incluye 30 skills: las carpetas de `skills/`, cada una con un `SKILL.md`.
 
 Una skill es un archivo Markdown con instrucciones (a veces con bloques de shell o de Node que el modelo ejecuta con sus herramientas). **No es código que Fragua ejecute**: la carga y la sigue el modelo del anfitrión. Por eso su cumplimiento depende del modelo y no está garantizado por pruebas, salvo donde se indica. Los comandos (`commands/`) son las etapas del pipeline; una skill es un procedimiento que un comando, un agente o un hook nombra. Algunas skills no las nombra nadie (columna «Usada por»): solo actúan si el usuario o el modelo las invoca.
 
-El motor del ciclo verificado (`forge run`, `resume`, `verificar`) no carga skills; ver [ciclo-verificado.md](ciclo-verificado.md).
+El motor del ciclo verificado (`fragua run`, `resume`, `verificar`) no carga skills; ver [ciclo-verificado.md](ciclo-verificado.md).
 
 ## Dependencia del anfitrión
 
@@ -58,7 +58,7 @@ Cada skill se copia a `.claude/skills/` en Claude Code y, con `fragua init --int
 ## Advertencias que se desprenden de la tabla
 
 - **`mutation-detector` no es la medición de pruebas por mutación.** Esta skill lee un registro de cambios de archivos (`mutaciones.jsonl`). La medición que altera el código y ejecuta las pruebas es `core/ciclo/mutacion.js` y no usa skills. Ver [GLOSARIO.md](GLOSARIO.md).
-- **`verificador-implementacion` no es `forge verificar`.** La skill es una instrucción para el modelo; `forge verificar` es código determinista que decide por el código de salida de las pruebas ([ciclo-verificado.md](ciclo-verificado.md)).
+- **`verificador-implementacion` no es `fragua verificar`.** La skill es una instrucción para el modelo; `fragua verificar` es código determinista que decide por el código de salida de las pruebas ([ciclo-verificado.md](ciclo-verificado.md)).
 - Las skills de despliegue y de GitHub actúan sobre servicios externos con las credenciales del usuario; no se han probado contra esos servicios en este repositorio (**no verificado**).
 - Ninguna skill fuente declara `model:` (campo fuera del estándar Agent Skills; se retiró el 2026-12-01). 14 de las 30 declaran un nivel neutral en `metadata.fragua-nivel` (`alto`, `medio`, `economico`), que ninguna herramienta interpreta por sí sola: es información para quien configure modelos.
 - «Usada por» sale de buscar el nombre de la skill en `commands/`, `agents/`, `guardian/`, `core/` y `cli/`. Una skill sin usuario puede cargarse igualmente por su descripción cuando el modelo la considera pertinente.

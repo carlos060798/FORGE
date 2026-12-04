@@ -89,7 +89,7 @@ export function estadoAntiguoSinUsar(env = process.env) {
 }
 
 /**
- * Ruta del estado de ESTE proyecto, SIN crear nada (para lecturas como `forge status`: abrir un
+ * Ruta del estado de ESTE proyecto, SIN crear nada (para lecturas como `fragua status`: abrir un
  * repositorio ajeno no debe dejar rastro en el equipo del usuario). Rechaza una raíz que caiga dentro
  * del proyecto: un repositorio no debe poder mover el estado de aprobaciones a su propio árbol.
  * @param {string} cwd

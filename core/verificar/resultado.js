@@ -1,5 +1,5 @@
 /**
- * resultado.js — Forma estable del resultado de `forge verificar` (spec 2026-10-13-verificar-sin-modelo)
+ * resultado.js — Forma estable del resultado de `fragua verificar` (spec 2026-10-13-verificar-sin-modelo)
  *
  * El veredicto lo da el código de salida de las pruebas y reglas fijas, nunca un modelo (Principio VI).
  * Toda cadena que sale hacia fuera (comando, salida de las pruebas, avisos) se redacta antes.
@@ -17,7 +17,7 @@ export const SALIDA_MAX_BYTES = 8192;
 
 /** @typedef {'pasa'|'falla'|'sin_pruebas'|'infraestructura'|'no_verificable'} Veredicto */
 
-/** Mismos códigos que `forge run` (core/engine-cli.js SALIDA). */
+/** Mismos códigos que `fragua run` (core/engine-cli.js SALIDA). */
 export const CODIGOS = { OK: 0, FALLO: 1, SIN_AISLAMIENTO: 4, SIN_LENGUAJE: 5 };
 
 /** @type {Record<Veredicto, number>} */

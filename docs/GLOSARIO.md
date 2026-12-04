@@ -15,7 +15,7 @@ La **herramienta de código** en la que se usa Fragua (Claude Code, Codex, Curso
 
 ### Integración
 
-La clave de `forge init --integracion <clave>` que fija el anfitrión de destino y, con él, la carpeta de skills y la forma de invocarlas. Se define en `core/instalacion/herramientas-destino.js`. Sin la opción, la integración es `claude`.
+La clave de `fragua init --integracion <clave>` que fija el anfitrión de destino y, con él, la carpeta de skills y la forma de invocarlas. Se define en `core/instalacion/herramientas-destino.js`. Sin la opción, la integración es `claude`.
 
 ### Agente
 
@@ -62,7 +62,7 @@ Una **skill** es un archivo `SKILL.md` en `skills/<nombre>/` (instalado en `.cla
 
 ### Hook
 
-Un script de `guardian/` que **Claude Code** (no el modelo) ejecuta en un evento. Los que registra el plugin: `pre-tool-guard.js` (`PreToolUse`; exit 2 bloquea la acción), `agent-memory.js` y `post-write-conventions.js` (`PostToolUse`, sobre `Write|Edit`), y `context-manager.js` (`PostToolUse`); `ast-indexer.js` solo está en el `settings.json` de este repositorio. En `PostToolUse` el archivo ya está escrito: el exit 2 devuelve un mensaje al agente, no revierte. Los hooks de Claude Code no existen en otros anfitriones: con `--con-hooks`, `fragua guardian evaluar --anfitrion <x>` los sustituye de forma opcional y sin probar en real (ver [ANFITRIONES.md](ANFITRIONES.md)). El motor (`forge run`, `resume`, `verificar`) no depende de ellos. Tabla completa en [hooks.md](hooks.md).
+Un script de `guardian/` que **Claude Code** (no el modelo) ejecuta en un evento. Los que registra el plugin: `pre-tool-guard.js` (`PreToolUse`; exit 2 bloquea la acción), `agent-memory.js` y `post-write-conventions.js` (`PostToolUse`, sobre `Write|Edit`), y `context-manager.js` (`PostToolUse`); `ast-indexer.js` solo está en el `settings.json` de este repositorio. En `PostToolUse` el archivo ya está escrito: el exit 2 devuelve un mensaje al agente, no revierte. Los hooks de Claude Code no existen en otros anfitriones: con `--con-hooks`, `fragua guardian evaluar --anfitrion <x>` los sustituye de forma opcional y sin probar en real (ver [ANFITRIONES.md](ANFITRIONES.md)). El motor (`fragua run`, `resume`, `verificar`) no depende de ellos. Tabla completa en [hooks.md](hooks.md).
 
 ### Perfil de instalación
 
@@ -70,7 +70,7 @@ Qué comandos recibe una instalación: `esencial` (6: `forge`, `sdd.especificar`
 
 ### Preset
 
-Un archivo de `presets/` (`lean`, `startup`, `enterprise`) que `forge init --preset <nombre>` aplica a `.sdd/sdd.config.yaml`: valores de configuración para un tipo de proyecto. Conserva los bloques propios del proyecto. Un nombre desconocido avisa y no aplica nada. Ver [referencia-cli.md](referencia-cli.md) y [configuration.md](configuration.md).
+Un archivo de `presets/` (`lean`, `startup`, `enterprise`) que `fragua init --preset <nombre>` aplica a `.sdd/sdd.config.yaml`: valores de configuración para un tipo de proyecto. Conserva los bloques propios del proyecto. Un nombre desconocido avisa y no aplica nada. Ver [referencia-cli.md](referencia-cli.md) y [configuration.md](configuration.md).
 
 ---
 
@@ -116,7 +116,7 @@ Registro de una decisión de arquitectura: contexto, opciones, decisión, consec
 
 ### Ciclo verificado
 
-El motor de `forge run` (`core/ciclo/`): un planificador divide la tarea, un agente de pruebas escribe las pruebas, el implementador escribe el código, las pruebas se ejecutan en un contenedor sin red, se miden con mutación y una persona aprueba. **El veredicto lo decide el código de salida de las pruebas, no el modelo.** Ver [ciclo-verificado.md](ciclo-verificado.md) y [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
+El motor de `fragua run` (`core/ciclo/`): un planificador divide la tarea, un agente de pruebas escribe las pruebas, el implementador escribe el código, las pruebas se ejecutan en un contenedor sin red, se miden con mutación y una persona aprueba. **El veredicto lo decide el código de salida de las pruebas, no el modelo.** Ver [ciclo-verificado.md](ciclo-verificado.md) y [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
 
 ### Aislamiento
 
@@ -132,7 +132,7 @@ Una comprobación adicional que el proyecto declara en la sección `puertas:` de
 
 ### Cadena de evidencia
 
-Cada informe que guarda `forge verificar --registrar` en `.sdd/verificaciones/<id>.json` lleva un bloque `evidencia` que lo enlaza con el anterior y, si hay clave local, lo firma, de modo que alterar, borrar o reordenar informes se detecta. Ver [cadena-de-evidencia.md](cadena-de-evidencia.md).
+Cada informe que guarda `fragua verificar --registrar` en `.sdd/verificaciones/<id>.json` lleva un bloque `evidencia` que lo enlaza con el anterior y, si hay clave local, lo firma, de modo que alterar, borrar o reordenar informes se detecta. Ver [cadena-de-evidencia.md](cadena-de-evidencia.md).
 
 ### Aprobación con identidad
 
@@ -140,7 +140,7 @@ Una aprobación humana exige un terminal interactivo y un código de un solo uso
 
 ### Punto de guardado
 
-El estado del ciclo tras cada paso: un JSON por transición en `.sdd/motor/<sesión>/checkpoints/`, escrito con archivo temporal y renombrado, con su huella y su sello (`core/ciclo/checkpoint-archivos.js`). `forge resume` continúa desde el último válido; uno dañado se descarta y se usa el anterior.
+El estado del ciclo tras cada paso: un JSON por transición en `.sdd/motor/<sesión>/checkpoints/`, escrito con archivo temporal y renombrado, con su huella y su sello (`core/ciclo/checkpoint-archivos.js`). `fragua resume` continúa desde el último válido; uno dañado se descarta y se usa el anterior.
 
 ### Sello
 

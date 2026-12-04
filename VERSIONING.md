@@ -2,7 +2,7 @@
 
 Este documento describe la estrategia de versionamiento semántico (SemVer) para FORGE y cómo mantener versiones consistentes entre el plugin y npm.
 
-> **Nombre del paquete:** el paquete de npm se llama **`fragua`** (campo `name` de `package.json`). `fragua`, `forge` y `sdd-es` son los nombres de **comando** que instala (`bin`); el paquete anterior, `forja-mvp`, conserva las 4.x. Los números de versión de los ejemplos de abajo (2.5.0, 2.6.0…) son ilustrativos; la versión vigente está en `package.json` y `CHANGELOG.md`. Para una beta, los pasos concretos están en `RELEASE-CHECKLIST.md`, sección «Beta».
+> **Nombre del paquete:** el paquete de npm se llama **`fragua`** (campo `name` de `package.json`). `fragua` es la única orden que instala (`bin`); el paquete anterior, `forja-mvp`, conserva las 4.x. Los números de versión de los ejemplos de abajo (2.5.0, 2.6.0…) son ilustrativos; la versión vigente está en `package.json` y `CHANGELOG.md`. Para una beta, los pasos concretos están en `RELEASE-CHECKLIST.md`, sección «Beta».
 
 ## Semantic Versioning (SemVer)
 
@@ -294,7 +294,7 @@ Los usuarios pueden instalar cualquier versión histórica:
 
 ```bash
 npm install fragua@2.5.0
-npx -p fragua@2.5.0 forge --version   # ejecutar una versión específica
+npx -p fragua@2.5.0 fragua --version   # ejecutar una versión específica
 ```
 
 ---

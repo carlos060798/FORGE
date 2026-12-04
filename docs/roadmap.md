@@ -2,7 +2,7 @@
 
 Estado a 2026-11-26. Remoto: solo `main` y `desarrollo`; `desarrollo` lo contiene todo y se integra en `main` con avance rápido. Suite del 2026-11-26: 4522 pruebas, 4488 pasan, 0 fallos, 34 saltadas. Versión del árbol: `5.0.0-beta.1`, **sin publicar** en npm. Proyecto en pre-beta con un solo mantenedor ([GOVERNANCE.md](../GOVERNANCE.md)).
 
-Esta hoja de ruta es una lista de intenciones ordenadas, **no una promesa de fechas**: no hay plazos garantizados. Las cifras y los límites detallados están en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md); si algo aquí contradice esa página, manda ella. Las fuentes de cada estado son las especificaciones de `.sdd/especificaciones/` ([.sdd/INDICE.md](../.sdd/INDICE.md)) y [RELEASE-CHECKLIST.md](../RELEASE-CHECKLIST.md).
+Esta hoja de ruta es una lista de intenciones ordenadas, **no una promesa de fechas**: no hay plazos garantizados. Las cifras y los límites detallados están en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md); si algo aquí contradice esa página, manda ella. Las fuentes de cada estado son las especificaciones de `.sdd/especificaciones/` ([.sdd/INDICE.md](https://github.com/carlos060798/FORGE/blob/main/.sdd/INDICE.md)) y [RELEASE-CHECKLIST.md](https://github.com/carlos060798/FORGE/blob/main/RELEASE-CHECKLIST.md).
 
 Estados usados:
 
@@ -29,6 +29,15 @@ Una especificación en `borrador` o sin aprobar no cuenta como aprobada aunque e
 
 ---
 
+## Alcance de la beta (decidido por el dueño el 2026-12-03)
+
+- **Beta cerrada, por invitación, para personas técnicas** (decisión D1 del plan de cierre). No es un anuncio abierto.
+- **El camino ligero** (página web sencilla, para quien no programa) **se prueba aparte** y no forma parte de la beta. No se ha probado con personas.
+- **No hay modelos reales medidos:** ni tasa de éxito, ni tiempo, ni gasto contrastado con una factura. La beta no promete compatibilidad probada con ningún modelo ni con ninguna herramienta de código.
+- **Los destinos nuevos están congelados** (decisión D16): no se añaden herramientas de destino mientras dure esta decisión.
+
+---
+
 ## Plan «marco mínimo viable para el desarrollador individual»
 
 Cuatro fases, en orden.
@@ -41,17 +50,17 @@ Spec `2026-11-09-ci-verde-y-cuarentena` (borrador, sin aprobar).
 - Hecho en Windows 11, en local, el 2026-11-10: tres pasadas seguidas de la suite con 0 fallos, y una pasada de los 17 archivos con Docker real (597 pruebas, 0 fallos tras corregir un helper de pruebas).
 - Pendiente: que la CI de GitHub salga **verde** en Linux. La última comprobación documentada (2026-11-09) tenía en rojo `Tests (Node 22)`, `Aislamiento con Docker real` y `Pruebas con Docker real`; leer los logs y clasificar los fallos exige autenticación del dueño (tarea T8). Tres pasadas con Docker real (hoy una) y el aislamiento en Linux siguen sin medirse.
 
-### Fase 2 — Puerta de entrada de 15 minutos: **en curso**
+### Fase 2 — Puerta de entrada corta: **en curso**
 
 Spec `2026-11-09-puerta-de-entrada-solo-dev` y ADR-24 (propuesta).
 
 - Hecho: perfil de instalación `esencial` y preset `lean` por defecto, `doctor` con «Siguiente paso», [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md).
-- Pendiente: aprobación formal del dueño; comprobar con personas reales que de verdad cabe en 15 minutos.
+- Pendiente: aprobación formal del dueño; medir con personas reales cuánto se tarda (el objetivo es 15 minutos; nunca se ha medido).
 
-### Fase 3 — Beta publicada con dist-tag `beta`: **necesita decisión del dueño**
+### Fase 3 — Beta publicada con dist-tag `beta`: **público decidido (cerrada, por invitación); publicar sigue pendiente**
 
 - El paquete está en `5.0.0-beta.1` y no se ha publicado nada (`fragua` no existe en npm; consultado el 2026-10-14, repetir el día de publicar). Se publicaría con `npm publish --tag beta` para que `latest` no se mueva.
-- Los criterios de salida B1 a B5 están en [RELEASE-CHECKLIST.md](../RELEASE-CHECKLIST.md): la CI verde (Fase 1) es B1; B2 está cumplido sin Docker en Windows y falta con Docker y en Linux; B3 (conjunto de tareas reales con su tasa de éxito, con umbral fijado por el dueño) y B4 (gasto calculado frente al facturado) no existen; B5 (cuarta revisión independiente) está pendiente.
+- Los criterios de salida B1 a B5 están en [RELEASE-CHECKLIST.md](https://github.com/carlos060798/FORGE/blob/main/RELEASE-CHECKLIST.md): la CI verde (Fase 1) es B1; B2 está cumplido sin Docker en Windows y falta con Docker y en Linux; B3 (conjunto de tareas reales con su tasa de éxito, con umbral fijado por el dueño) y B4 (gasto calculado frente al facturado) no existen; B5 (cuarta revisión independiente) está pendiente.
 - Decisiones del dueño: cuándo publicar, comprobar marca y dominio de «Fragua», rotar claves expuestas en conversaciones, aprobar las specs.
 
 ### Fase 4 — Uso real: **planificado**
@@ -61,7 +70,9 @@ Spec `2026-11-09-puerta-de-entrada-solo-dev` y ADR-24 (propuesta).
 
 ---
 
-## Agnosticismo del anfitrión: **en curso**
+## Agnosticismo del anfitrión: **en curso, sin destinos nuevos**
+
+Desde el 2026-12-03 la lista de herramientas de destino está congelada (D16): lo que sigue abierto es probar las que ya hay.
 
 Plan en [PLAN-AGNOSTICO.md](PLAN-AGNOSTICO.md); spec `2026-11-10-metodologia-agnostica` (en implementación; figura «aprobada por delegación» por un agente y espera la ratificación del dueño) y `2026-11-11-guardian-fuera-de-claude-code` (borrador). Estado real en [ANFITRIONES.md](ANFITRIONES.md).
 

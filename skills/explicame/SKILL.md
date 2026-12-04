@@ -107,7 +107,7 @@ Solo cuando apruebes el spec, Fragua pasará a crear el plan de trabajo.
 
 👤 **¿Qué puedes decidir tú ahora?**
 Nada — Fragua está trabajando. Puedes ver el progreso en el dashboard 
-(`forge ui`) o esperar a que te presente el spec para revisarlo.
+(`fragua ui`) o esperar a que te presente el spec para revisarlo.
 ```
 
 ## Instrucciones para el agente que ejecuta este skill

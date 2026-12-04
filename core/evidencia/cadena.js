@@ -1,7 +1,7 @@
 /**
  * evidencia/cadena.js — informes de evidencia encadenados por hash y firmados con la clave local
  *
- * Spec 2026-10-14-puertas-de-calidad-y-evidencia, fase A. Cada `forge verificar --registrar` guarda en
+ * Spec 2026-10-14-puertas-de-calidad-y-evidencia, fase A. Cada `fragua verificar --registrar` guarda en
  * `.sdd/verificaciones/<id>.json` el resultado más un bloque `evidencia`:
  *
  *   evidencia = { version, fragua, spec, commit, pruebas, imagen, modelos, garantia, honestidad, aprobador, omitidos,
@@ -508,7 +508,7 @@ export function construirInforme(cwd, id, resultado, opciones = {}) {
   const nota = (/** @type {string} */ campo, /** @type {{ valor: any, motivo: string|null }} */ r) => { if (r.motivo) omitidos[campo] = r.motivo; return r.valor; };
 
   const modelos = sanearModelos(opciones.modelos);
-  if (modelos.length === 0) omitidos.modelos = 'sin modelo: forge verificar no llama a ningún modelo';
+  if (modelos.length === 0) omitidos.modelos = 'sin modelo: fragua verificar no llama a ningún modelo';
   // Con el proveedor de pruebas no hubo modelo real: la marca es obligatoria y va dentro del sello (spec stub-explicito)
   const sinModeloReal = modelos.some((m) => ['stub', 'test'].includes(String(m.proveedor ?? '').toLowerCase()));
   if (sinModeloReal) omitidos.garantia = 'no apta como evidencia: se hizo con el proveedor de pruebas (stub), sin modelo real';

@@ -1,7 +1,7 @@
 # Preguntas frecuentes
 
 > Tipo: Explicación
-> Última revisión: 2026-12-04
+> Última revisión: 2026-12-03
 > Respuestas cortas con enlace al documento que manda. Los términos, en [GLOSARIO.md](GLOSARIO.md); los fallos concretos, en [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ## ¿Reduce las alucinaciones?

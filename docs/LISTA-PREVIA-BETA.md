@@ -1,7 +1,7 @@
 # Lista previa a publicar la beta 5.0.0-beta.1
 
 > Tipo: Estado · Fecha: 2026-12-02 · Árbol: rama `tmp/plugin` (desde `tmp/integracion`) · Nada de esto se publicó
-> Resume lo que queda por cumplir. El procedimiento y los seis criterios B1 a B6 están en [RELEASE-CHECKLIST.md](../RELEASE-CHECKLIST.md); este documento solo dice dónde está cada uno hoy y quién lo hace.
+> Resume lo que queda por cumplir. El procedimiento y los seis criterios B1 a B6 están en [RELEASE-CHECKLIST.md](https://github.com/carlos060798/FORGE/blob/main/RELEASE-CHECKLIST.md); este documento solo dice dónde está cada uno hoy y quién lo hace.
 
 | Requisito | Estado hoy | Quién | Cómo se cierra |
 |---|---|---|---|
@@ -15,7 +15,7 @@
 | B5 Revisión independiente sin hallazgos altos | **Sin hacer** sobre las correcciones posteriores a la cuarta | dueño | Un revisor que no escribió esas correcciones |
 | B6 Cero errores de tipos | **Hecho en local** (`npm run typecheck`, 0 errores el 2026-12-02); la CI sin ejecutar | agente | Que el job `tipos` salga verde |
 | **Prueba manual F5 en otra herramienta** | **Guion listo, sin ejecutar** | dueño | [PRUEBA-MANUAL-F5.md](PRUEBA-MANUAL-F5.md), unos 15 minutos |
-| Titular de la licencia | `LICENSE` dice «Danilo Angarita» (MIT, 2026) | dueño | Confirmar que ese es el titular |
+| Titular de la licencia | `LICENSE`, `GOVERNANCE.md`, el plugin y el paquete nombran a «Carlos Danilo Angarita» (MIT, 2026) | dueño | Hecho: confirmado por el dueño el 2026-12-03 |
 | Nombre en npm | `npm view fragua` responde 404 el 2026-12-02: el nombre está libre | dueño | Publicarlo cuando lo decidas; nada garantiza que siga libre |
 | Aprobación de las especificaciones | Ninguna aprobada | dueño | Ratificar por lotes las implementadas |
 

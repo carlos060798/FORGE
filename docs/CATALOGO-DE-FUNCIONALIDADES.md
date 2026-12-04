@@ -1,7 +1,7 @@
 # Catálogo de funcionalidades
 
 > Tipo: Referencia
-> Última revisión: 2026-12-04, sobre el commit `c43bb6d` y los cambios de documentación de ese día
+> Última revisión: 2026-12-03, sobre el commit `c43bb6d` y los cambios de documentación posteriores
 > Qué hace Fragua, con qué archivo y en qué estado. Las órdenes están en [referencia-cli.md](referencia-cli.md); qué se garantiza y con qué prueba, en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md); cifras de pruebas y plataformas, en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
 
 **Estados:** **Hecho** = código con pruebas automáticas (no implica probado con un modelo real ni en todas las plataformas). **Parcial** = código con límites declarados. **Instrucción** = texto que el modelo lee; ningún código lo impone. **Solo especificación** = no hay código.
@@ -95,4 +95,4 @@ Las cinco filas anteriores las cuenta una prueba contra el disco. Las siguientes
 
 ## F. Solo especificación
 
-Equipos y ciclo en integración continua; aislamiento sin Docker; componentes de revisión con IA, seguridad y guardián de git; contrato de componente; conexión segura con GitHub; descriptor de lenguaje; informe de entrega en inglés; gobierno de la delegación; revisión publicada; sitio de documentación generado. Sus carpetas están en `.sdd/especificaciones/` y su estado en [el índice](../.sdd/INDICE.md).
+Equipos y ciclo en integración continua; aislamiento sin Docker; componentes de revisión con IA, seguridad y guardián de git; contrato de componente; conexión segura con GitHub; descriptor de lenguaje; informe de entrega en inglés; gobierno de la delegación; revisión publicada; sitio de documentación generado. Sus carpetas están en `.sdd/especificaciones/` y su estado en [el índice](https://github.com/carlos060798/FORGE/blob/main/.sdd/INDICE.md).

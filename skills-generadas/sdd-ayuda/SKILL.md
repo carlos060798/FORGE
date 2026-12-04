@@ -84,10 +84,10 @@ Muestra esta guía formateada:
    /sdd.optimizar                    Optimizar artefactos SDD para reducir uso de contexto
 
 🖥️  CLI (terminal, fuera de tu herramienta de código)
-   forge status                      Estado del proyecto con presupuesto USD y nivel circuit breaker
-   forge logs [--last N]             Historial de consumo de agentes desde consumo.jsonl
-   forge doctor                      Verificar instalación: API key, hooks en disco, sintaxis YAML
-   forge ui                          Iniciar dashboard en localhost:3001
+   fragua status                      Estado del proyecto con presupuesto USD y nivel circuit breaker
+   fragua logs [--last N]             Historial de consumo de agentes desde consumo.jsonl
+   fragua doctor                      Verificar instalación: API key, hooks en disco, sintaxis YAML
+   fragua ui                          Iniciar dashboard en localhost:3001
 
 ═══════════════════════════════════════════════════════════════════════
   🔄 FLUJOS RECOMENDADOS

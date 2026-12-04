@@ -72,7 +72,7 @@ Otras guías, para no duplicar:
 
 ## La spec no avanza a plan
 
-- **Síntoma:** «La spec debe aprobarse antes de planificar — ejecuta: forge aprobar spec» (`core/state-machine.js`), o «La spec no tiene una aprobación registrada y vigente en .sdd/aprobaciones.jsonl…» (`core/aprobaciones-identidad.js`).
+- **Síntoma:** «La spec debe aprobarse antes de planificar — ejecuta: fragua aprobar spec» (`core/state-machine.js`), o «La spec no tiene una aprobación registrada y vigente en .sdd/aprobaciones.jsonl…» (`core/aprobaciones-identidad.js`).
 - **Causa:** falta la aprobación humana, o la spec cambió después de aprobarse (la aprobación guarda el hash del archivo).
 - **Qué hacer:** ejecuta `fragua aprobar spec` en una **terminal interactiva real** y teclea el código de un solo uso que muestra. No tiene opciones para saltarlo (con una opción desconocida responde «“forge aprobar” no tiene opciones», `cli/comandos/aprobar.js`). Desde un script o desde el chat de Claude Code no funciona, por diseño. `fragua step <paso> --force --motivo ".."` existe en la CLI pero sortea la comprobación: úsalo solo si sabes por qué.
 
@@ -88,7 +88,7 @@ Otras guías, para no duplicar:
 
 ### Nombre del paquete y del comando
 
-El binario se llama `fragua`, con `forge` y `sdd-es` como alias (`package.json`, `bin`). El paquete **no está publicado** en npm (ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)): `npx fragua` no funciona hoy. Instálalo desde el clon con `npm install -g .` o ejecuta `node <ruta-al-clon>/cli/index.js <orden>`; las guías escriben `fragua`. Detalle de nombres: [referencia-cli.md](referencia-cli.md#órdenes-y-nombres). Un subcomando mal escrito da «Comando desconocido: '<x>'. Usa '<orden> --help'.» y sale con 1.
+El binario se llama `fragua` (`package.json`, `bin`). El paquete **no está publicado** en npm (ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)): `npx fragua` no funciona hoy. Instálalo desde el clon con `npm install -g .` o ejecuta `node <ruta-al-clon>/cli/index.js <orden>`; las guías escriben `fragua`. Detalle de nombres: [referencia-cli.md](referencia-cli.md#órdenes-y-nombres). Un subcomando mal escrito da «Comando desconocido: '<x>'. Usa '<orden> --help'.» y sale con 1.
 
 ### Los comandos `/sdd.*` no hacen nada en la terminal
 
@@ -143,4 +143,4 @@ Reúne la salida de `fragua doctor` y `fragua status`, el mensaje exacto y el co
 
 ## Qué se quitó respecto a la versión de junio
 
-Mensajes que no existen en el código: `IR validation failed: missing required field 'product.name'`, `Error: spec.md not found for spec ID`, `ConstitutionViolation`, `Task bloqueada: decisión arquitectónica…`, `Verificación fallida: CA-[N] no cubierto`, `Hook bloqueó la operación…`, `Hook bloqueó Write…`. También las entradas sobre `npx forge-sdd` (nombre de paquete incorrecto), `forge ui` solo con `--ui` y «Cannot find module 'sdd-es'», y la ruta `.sdd/observabilidad/hooks.log`, no comprobadas.
+Mensajes que no existen en el código: `IR validation failed: missing required field 'product.name'`, `Error: spec.md not found for spec ID`, `ConstitutionViolation`, `Task bloqueada: decisión arquitectónica…`, `Verificación fallida: CA-[N] no cubierto`, `Hook bloqueó la operación…`, `Hook bloqueó Write…`. También las entradas sobre `npx forge-sdd` (nombre de paquete incorrecto), `fragua ui` solo con `--ui` y «Cannot find module 'sdd-es'», y la ruta `.sdd/observabilidad/hooks.log`, no comprobadas.

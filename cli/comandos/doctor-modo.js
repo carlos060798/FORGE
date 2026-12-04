@@ -53,8 +53,12 @@ function registroDelAsistente(cwd) {
   } catch { return null; }
 }
 
-/** @param {string} cwd @returns {number} problemas */
-export function comprobarModoDeRiesgo(cwd) {
+/**
+ * @param {string} cwd
+ * @param {{ verSiguiente?: boolean }} [opciones]  pedir la lista del modo siguiente aunque el proyecto no declare modo
+ * @returns {number} problemas
+ */
+export function comprobarModoDeRiesgo(cwd, { verSiguiente = false } = {}) {
   titulo("Modo de riesgo y persona...");
   let modo;
   try { modo = leerModoDelProyecto(cwd); } catch (e) {
@@ -82,7 +86,10 @@ export function comprobarModoDeRiesgo(cwd) {
   }
   const g = graduacion({ riesgo: modo.riesgo, puertas: puertas.ok ? puertas.puertas.map((p) => p.nombre) : [] });
   for (const linea of g.checklist) console.log(`  - ${linea}`);
-  if (g.siguiente !== null) {
+  // Quien no declaró un modo no pidió los requisitos del siguiente: una línea dice cómo verlos (spec 2026-12-06-diagnostico-sin-contradicciones)
+  if (g.siguiente !== null && !modo.declarado && !verSiguiente) {
+    console.log(`  Para ver qué falta para «${NOMBRES_RIESGO[g.siguiente].es}»: fragua doctor --siguiente-modo`);
+  } else if (g.siguiente !== null) {
     console.log(`  Para pasar a «${NOMBRES_RIESGO[g.siguiente].es}» (${g.siguiente}):`);
     for (const p of g.puertas) console.log(`    [${p.estado}] ${p.nombre}`);
   }

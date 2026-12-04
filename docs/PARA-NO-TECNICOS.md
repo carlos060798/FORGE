@@ -1,7 +1,7 @@
 # Fragua explicado sin jerga
 
 > Tipo: Explicación
-> Última revisión: 2026-12-04
+> Última revisión: 2026-12-03
 > Para personas que dirigen, compran, enseñan o deciden sobre software y no programan.
 
 ## El problema en una frase
@@ -31,7 +31,7 @@ Además:
 
 ## Cómo saber qué se comprobó de una entrega
 
-Después de una verificación guardada, quien maneja el ordenador puede generar un **informe de entrega** en español corriente (`fragua verificar --informe-entrega`). Dice el resultado, qué se comprobó, **qué no se comprobó** y cuánto vale. Sale de los datos guardados, no de la opinión de una inteligencia artificial. No dice que lo entregado haga lo que pediste, y todavía no se ha probado con lectores que no programan.
+Después de una verificación guardada, quien maneja el ordenador puede generar un **informe de entrega** en español corriente (`fragua verificar --informe-entrega`). Dice el resultado, qué se comprobó, **qué no se comprobó** y cuánto vale. Sale de los datos guardados, no de la opinión de una inteligencia artificial. No dice que lo entregado haga lo que pediste, y todavía no se ha probado con lectores que no programan. Si falta la aprobación de lo pedido, o la comprobación no pasó, el informe sale igual, pero la orden termina avisando de que el trabajo no se puede dar por entregado.
 
 ## Dónde está hoy
 

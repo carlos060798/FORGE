@@ -77,7 +77,7 @@ function textoDuracion(ms) {
 }
 
 /**
- * Líneas para `forge status`. Vacío si no hay tareas.
+ * Líneas para `fragua status`. Vacío si no hay tareas.
  * @param {Metricas} m
  * @returns {string[]}
  */

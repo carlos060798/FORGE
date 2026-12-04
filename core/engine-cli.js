@@ -13,6 +13,7 @@
  *   node core/engine-cli.js validate [--cwd <path>] [--spec <path>]
  */
 
+import { hayColor } from "./color.js";
 import * as path from 'path';
 import * as fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -43,6 +44,9 @@ import { barrerCopiasDeSesiones, barrerMutacionesDeProcesosMuertos } from './cic
 import { DockerCli } from './sandbox/docker-cli.js';
 import { firmarEvento, identidadDelAprobador, motivoSinAprobacionParaEjecutar } from './aprobaciones-identidad.js';
 import { comprobarEntorno, construirSandbox } from './sandbox/crear-sandbox.js';
+import { RunnerLocal } from './sandbox/runner-local.js';
+import { lenguajeCubierto } from './sandbox/preparar-imagen.js';
+import { nivelDePruebas } from './ciclo/entorno-pruebas.js';
 import { exigirModo } from './modos/puerta.js';
 import { MARCA_SIN_MODELO_REAL } from './modos/garantia.js';
 import { CODIGOS_SALIDA_MODO } from './modos/tabla.js';
@@ -54,6 +58,9 @@ export const SALIDA = {
   MODO_BAJADA_SIN_APROBAR: CODIGOS_SALIDA_MODO.BAJADA_SIN_APROBAR, MODO_PISO_MODELO: CODIGOS_SALIDA_MODO.PISO_MODELO,
   // Sin proveedor configurado ni credenciales (spec 2026-12-01-independencia-del-anfitrion, D4; el 11 es SALIDA_SIN_HERRAMIENTAS)
   PROVEEDOR_NO_CONFIGURADO: 12,
+  // El proveedor está elegido y tiene clave, pero falta el paquete opcional de su cliente (spec 2026-12-06-codigo-propio-sin-el-
+  // paquete-del-proveedor). No es 13 ni 14: Node usa esos números para sus propios fallos.
+  PAQUETE_DEL_PROVEEDOR_AUSENTE: 15,
 };
 /**
  * Con `motor.implementador: turnos` y un proveedor sin herramientas. Fuera de `SALIDA` a propósito: `commands/sdd.implementar.md`
@@ -62,10 +69,12 @@ export const SALIDA = {
  */
 export const SALIDA_SIN_HERRAMIENTAS = 11;
 const DECISIONES = ['continuar', 'aceptar', 'abortar'];
+/** Una decisión que no se puede aplicar nunca termina como éxito (spec 2026-12-06-decision-sin-nada-que-decidir, D15). */
+const SIN_NADA_QUE_DECIDIR = 'No hay ninguna tarea esperando una decisión; --decision no se aplica.';
 
 // ── Colores de terminal ───────────────────────────────────────────────────────
 
-const tty = process.stdout.isTTY;
+const tty = hayColor();
 const c = {
   verde:    (s) => tty ? `\x1b[0;32m${s}\x1b[0m` : s,
   amarillo: (s) => tty ? `\x1b[1;33m${s}\x1b[0m` : s,
@@ -212,7 +221,7 @@ function exigirProveedor(cwd, flags) {
 export async function codigoSiFaltaElClienteDelProveedor(proveedor) {
   if (typeof proveedor?.clienteConClave !== 'function') return null;
   try { await proveedor.clienteConClave(); } catch (e) {
-    if (e instanceof ErrorSdkAusente) return { codigo: SALIDA.PROVEEDOR_NO_CONFIGURADO, mensaje: e.message };
+    if (e instanceof ErrorSdkAusente) return { codigo: SALIDA.PAQUETE_DEL_PROVEEDOR_AUSENTE, mensaje: e.message };
     if (e instanceof ErrorClaveAusente) return null; // la clave la juzga exigirProveedor, con su propio código
     throw e;
   }
@@ -290,7 +299,7 @@ function registrarEjecucionForzada(cwd, deps, etapa, motivo) {
 
 /**
  * Prepara el ciclo verificado si el modo es "ciclo"; devuelve null en modo clásico.
- * @param {boolean} nueva       true en `forge run` (sesión y presupuesto nuevos); false en `forge resume`
+ * @param {boolean} nueva       true en `fragua run` (sesión y presupuesto nuevos); false en `fragua resume`
  * @param {string[]} [taskIds]  tareas que se van a lanzar: en `resume`, las que tengan puntos de guardado
  *                              del ciclo se reanudan con el ciclo aunque no se pida
  * @param {{ cli?: DockerCli }} [opciones]  ver `main`
@@ -328,7 +337,17 @@ async function prepararCiclo(cwd, flags, deps, apiKey, nueva, taskIds = [], opci
     registrarEjecucionForzada(cwd, deps, etapa, `ciclo verificado ejecutado fuera de la etapa "code" (--force); etapa actual: "${etapa}"`);
   }
 
-  const entorno = await comprobarEntorno({ cwd, lenguaje: deps.stack.lenguaje, testCmd: deps.stack.test_cmd, runtime: config.sandbox.runtime, cli: opciones.cli });
+  // Dónde corren las pruebas lo eligió la persona en su spec aprobada (ADR-65); sin elección, aisladas
+  /** @type {{ nivel: 'aislado'|'local', aviso?: string }} */
+  let nivel = { nivel: 'aislado' };
+  try { nivel = nivelDePruebas(cwd, deps.store.read()); } catch (e) { err(e instanceof Error ? e.message : String(e)); }
+  const enEquipo = nivel.nivel === 'local';
+  if (nivel.aviso) warn(nivel.aviso);
+  if (enEquipo && !lenguajeCubierto(deps.stack.lenguaje)) err(`El ciclo no cubre todavía proyectos en "${deps.stack.lenguaje}".`);
+
+  const entorno = enEquipo
+    ? /** @type {const} */ ({ ok: true, cli: undefined, version: '' })
+    : await comprobarEntorno({ cwd, lenguaje: deps.stack.lenguaje, testCmd: deps.stack.test_cmd, runtime: config.sandbox.runtime, cli: opciones.cli });
   if (entorno.ok === false) {
     if (entorno.causa === 'proyecto') err(`${entorno.error} ${SALIDA_CLASICA}`);
     console.error(`${c.rojo('✗')} ${entorno.error}`);
@@ -337,6 +356,7 @@ async function prepararCiclo(cwd, flags, deps, apiKey, nueva, taskIds = [], opci
     } else if (entorno.causa === 'docker') {
       console.error('  El ciclo verificado no ejecuta código generado fuera del entorno aislado.');
       console.error('  Arranca Docker y vuelve a intentarlo.');
+      console.error('  O elige probar en tu equipo, sin aislamiento: pon «pruebas_en: equipo» en la cabecera de la especificación y apruébala (fragua aprobar spec).');
       console.error('  ' + SALIDA_CLASICA);
     } else {
       // Un mecanismo de aislamiento pedido que Docker no tiene: mismo desenlace que «sin aislamiento»
@@ -362,10 +382,12 @@ async function prepararCiclo(cwd, flags, deps, apiKey, nueva, taskIds = [], opci
 
   const sesion   = nueva || !previa ? nuevaSesion(cwd) : previa;
   const dirMotor = path.join(dirMotorBase(cwd), sesion.runId);
-  const sandbox  = construirSandbox({ runId: sesion.runId, dirMotor, cli, lenguaje: deps.stack.lenguaje, testCmd: deps.stack.test_cmd, sandbox: config.sandbox });
+  const sandbox  = enEquipo
+    ? new RunnerLocal({ runId: sesion.runId, dirMotor, lenguaje: deps.stack.lenguaje, testCmd: deps.stack.test_cmd, timeoutMs: config.sandbox.timeout_s * 1000, salidaMaxBytes: config.sandbox.salida_max_bytes })
+    : construirSandbox({ runId: sesion.runId, dirMotor, cli: /** @type {any} */ (cli), lenguaje: deps.stack.lenguaje, testCmd: deps.stack.test_cmd, sandbox: config.sandbox });
   const barridos = await sandbox.barrerHuerfanos();
   if (barridos > 0) warn(`Se eliminaron ${barridos} contenedor(es) de una ejecución anterior.`);
-  // También las de sesiones anteriores: un `forge run` tras un corte abre otra sesión, y la copia del
+  // También las de sesiones anteriores: un `fragua run` tras un corte abre otra sesión, y la copia del
   // proyecto que dejó la cortada no la barría nadie. Con el candado tomado, ninguna está en uso.
   const copiasSinBorrar = [...new Set([...sandbox.barrerCopias(), ...barrerCopiasDeSesiones(cwd)])];
   // Y la copia de una medición por mutación cuyo proceso murió (si no, quedaba hasta seis horas en la carpeta temporal)
@@ -380,11 +402,17 @@ async function prepararCiclo(cwd, flags, deps, apiKey, nueva, taskIds = [], opci
     vetadas: leerRutasProtegidas(cwd),
     specPath: spec ? path.join(cwd, '.sdd', 'especificaciones', String(spec), 'spec.md') : undefined,
   });
-  info(`Motor: ciclo verificado · sesión ${sesion.runId} · tope $${(ciclo.libro.tope() ?? config.presupuesto.tope_usd).toFixed(2)} · Docker ${version} · aislamiento: ${config.sandbox.runtime || 'el de Docker por defecto'}`);
+  const tope = `tope $${(ciclo.libro.tope() ?? config.presupuesto.tope_usd).toFixed(2)}`;
+  if (enEquipo) {
+    deps.log.append('custom', { message: 'Pruebas en el equipo, sin aislamiento', aviso: 'aislamiento_local', nivel: 'local', spec: spec ? String(spec) : null }, {});
+    info(`Motor: ciclo en tu equipo, sin aislamiento · sesión ${sesion.runId} · ${tope}`);
+  } else {
+    info(`Motor: ciclo verificado · sesión ${sesion.runId} · ${tope} · Docker ${version} · aislamiento: ${config.sandbox.runtime || 'el de Docker por defecto'}`);
+  }
   return { ciclo, config, dirMotor };
 }
 
-/** Las tareas de la sesión se guardan con ella: `forge resume` las necesita aunque vinieran de --tasks. */
+/** Las tareas de la sesión se guardan con ella: `fragua resume` las necesita aunque vinieran de --tasks. */
 function tareasDeSesion(cwd) {
   const sesion = sesionActual(cwd);
   if (!sesion) return [];
@@ -466,6 +494,7 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
 
   if (!log.exists()) {
     warn('No hay event log — nada que retomar. Usa "fragua run" para iniciar.');
+    if (flags['decision']) err(SIN_NADA_QUE_DECIDIR);
     return;
   }
 
@@ -481,7 +510,11 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
     console.log(`  ${icon} ${id} — ${state.estado}${state.error ? `: ${state.error.slice(0, 80)}` : ''}`);
   }
 
-  if (pendientes.length === 0) { ok('Todas las tareas registradas están completadas.'); return; }
+  if (pendientes.length === 0) {
+    ok('Todas las tareas registradas están completadas.');
+    if (flags['decision']) err(SIN_NADA_QUE_DECIDIR);
+    return;
+  }
 
   // Tareas del ciclo verificado que esperan una decisión humana
   const enRevision = pendientes.filter(([, v]) => v.estado === 'en_revision');
@@ -489,7 +522,7 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
   /** Pausadas a las que no se ha dado decisión: se informa de ellas, sin gastar nada */
   let sinDecision = enRevision.map(([taskId, v]) => ({ taskId, motivo: v.motivo }));
   if (enRevision.length === 0 && flags['decision']) {
-    err('No hay ninguna tarea esperando una decisión; --decision no se aplica.');
+    err(SIN_NADA_QUE_DECIDIR);
   }
   if (enRevision.length > 0 && flags['decision']) {
     if (!DECISIONES.includes(flags['decision'])) {

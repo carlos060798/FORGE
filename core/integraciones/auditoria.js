@@ -14,7 +14,7 @@
  *
  * Los contadores (por sesión y por día) se guardan en el estado del USUARIO, fuera del árbol del proyecto
  * (`<estado>/sesiones/<sesion>.jsonl` y `<estado>/dias/<AAAA-MM-DD>.jsonl`; ver `estado-usuario.js`):
- * valen entre los comandos de `forge integraciones`, que son procesos distintos, y un repositorio no
+ * valen entre los comandos de `fragua integraciones`, que son procesos distintos, y un repositorio no
  * puede reiniciarlos fabricando un `sesion.json` (H9). El interruptor por archivo sigue en el árbol:
  * solo puede APAGAR.
  */

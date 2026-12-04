@@ -53,7 +53,13 @@ Reglas:
 | `fragua verificar` | 0 | `pasa` |
 | | 1 | `falla`, `sin_pruebas` o uso incorrecto |
 | | 4 | `infraestructura`: no hay aislamiento; no se ejecutó nada en tu equipo |
-| `fragua run` | 0 / 1 / 3 / 4 / 5 / 6 / 7 / 8 / 9 / 10 | ok / fallo / revisión pendiente / sin aislamiento / sin runner para el lenguaje (solo `--motor clasico`) / falta la clave del proveedor / configuración del modo no válida / riesgo no declarado / bajada de modo sin aprobar / piso de modelo del modo (`core/engine-cli.js`, `SALIDA`) |
+| | 5 | `no_verificable`: no hay un lenguaje que se pueda verificar en aislamiento; no se ejecutó nada (incompatible con versiones anteriores, que salían con 1) |
+| `fragua run` y `fragua resume` | 0 / 1 / 3 / 4 / 5 / 6 / 7 / 8 / 9 / 10 / 11 | ok / fallo / revisión pendiente / sin aislamiento / sin runner para el lenguaje (solo `--motor clasico`) / falta la clave del proveedor / configuración del modo no válida / riesgo no declarado / bajada de modo sin aprobar / piso de modelo del modo / el proveedor no admite herramientas (`core/engine-cli.js`, `SALIDA` y `SALIDA_SIN_HERRAMIENTAS`) |
+| | 12 | ningún proveedor de modelos configurado |
+| | 15 | el proveedor elegido necesita un paquete opcional que no está instalado (hasta el 2026-12-03 salía con 12: incompatible) |
+| `fragua verificar --informe-entrega` | 0: informe generado, la verificación pasó, el registro trae una aprobación comprobable y no se usó el proveedor de pruebas |
+| `fragua verificar --informe-entrega` | 1: no permite entregar, o no se generó o no se pudo guardar (hasta el 2026-12-03 salía con 0 siempre que se generara: incompatible) |
+| `fragua verificar --informe-entrega` | 4: aquella verificación no se completó por un fallo del entorno |
 
 `codigoSalida` del resultado coincide con el código del proceso.
 

@@ -23,7 +23,7 @@ export const listaDeClaves = (texto) => [...new Set(String(texto ?? '').split(',
 
 /**
  * Herramientas guardadas en la configuración. `integraciones` solo vale si empieza por `integracion`: quien cambie la primera a
- * mano (`forge config set instalacion.integracion x`) pide esa y nada más.
+ * mano (`fragua config set instalacion.integracion x`) pide esa y nada más.
  * @param {{ integracion?: string, integraciones?: string }} guardada
  * @returns {string[]}
  */

@@ -166,7 +166,7 @@ export function escribirBorradores(cwd, senales, ts) {
 }
 
 /**
- * Aviso para `forge status`: solo lectura, no escribe borradores. Vacío si no hay señales o el registro no se puede leer.
+ * Aviso para `fragua status`: solo lectura, no escribe borradores. Vacío si no hay señales o el registro no se puede leer.
  * @param {string} cwd
  * @returns {string[]}
  */

@@ -94,14 +94,14 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 
 - **Qué pasa.** (a) Si el proceso muere entre que el implementador escribe sus archivos y que se guarda el punto del nodo, y el archivo estaba en el contexto, la llamada se paga otra vez. (b) Si una persona edita la implementación entre un corte y la reanudación, el implementador recibe la respuesta guardada para el estado anterior.
 - **A quién afecta.** A quien corte un ciclo a mitad de una tarea.
-- **Cómo evitarlo hoy.** No edites los archivos de una tarea con la reanudación pendiente; si lo haces, `forge resume --decision abortar` y relánzala.
+- **Cómo evitarlo hoy.** No edites los archivos de una tarea con la reanudación pendiente; si lo haces, `fragua resume --decision abortar` y relánzala.
 - **Evidencia.** GUÍA, sección «Reanudación» (caso a). REV-2, R3 y «Clave del diario», «Residuo por diseño» (caso b, que la guía no recoge).
 
 ### C-8 · `aceptar` antes de implementar cierra la tarea sin código (abierto)
 
 - **Qué pasa.** En una pausa que ocurre antes de que el implementador trabaje (`pruebas_no_fallan`, pruebas no encontradas), `aceptar` marca la tarea como completada con cero archivos de implementación. Aparte, si el agente de pruebas reescribe sus pruebas con otro nombre de archivo, el anterior queda huérfano.
 - **A quién afecta.** A quien responda `aceptar` sin leer el motivo.
-- **Cómo evitarlo hoy.** Lee el motivo con `forge resume` (no gasta nada). En esas pausas, `continuar` o `abortar`.
+- **Cómo evitarlo hoy.** Lee el motivo con `fragua resume` (no gasta nada). En esas pausas, `continuar` o `abortar`.
 - **Evidencia.** REV-1, R11 y R5. EVID, tabla de la revisión (R5 y R11 «Abierto»).
 
 ### C-9 · El mapa del proyecto que reciben los agentes es parcial (abierto)
@@ -116,22 +116,22 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 
 - **Corregido.** Una clave conocida de `motor`, `sandbox`, `presupuesto`, `modelos` o `precios` con sangría distinta de dos espacios (o con tabulación) lanza un error que nombra la clave y la línea; `llm:` ya avisaba. Antes: en las secciones `motor:`, `sandbox:`, `presupuesto:`, `modelos:` y `precios:` solo se leían las claves con **exactamente dos espacios**. Con cuatro, con uno o con tabulación, la clave se ignora y se aplica el valor por defecto, sin mensaje. `mutacion: no`, `modo: clasico` o `tope_usd: 0.5` con cuatro espacios no hacen nada. La sección `llm:` sí avisa.
 - **A quién afecta.** A quien edite el archivo a mano con otra sangría. Es más grave en los controles de gasto: `nivel_maximo` o `tope_usd` mal sangrados dejan el valor más caro.
-- **Cómo evitarlo hoy.** Dos espacios. Comprueba el efecto con `forge status` tras una ejecución pequeña.
+- **Cómo evitarlo hoy.** Dos espacios. Comprueba el efecto con `fragua status` tras una ejecución pequeña.
 - **Evidencia.** `core/ciclo/config.js` (`leerSeccion`). REV-1, R10, observación 1. Reproducido llamando a `leerConfigCiclo` con cada sangría.
 
-### C-11 · `forge doctor` no comprueba que Docker esté en marcha (corregido el 2026-10-12)
+### C-11 · `fragua doctor` no comprueba que Docker esté en marcha (corregido el 2026-10-12)
 
-- **Corregido.** `forge doctor` comprueba Docker siempre (versión, tiempo de respuesta con tope de 5 s por consulta, imágenes base presentes o por descargar) mediante `core/sandbox/diagnostico.js`. Antes: Docker es obligatorio para el modo por defecto, pero `forge doctor` solo lo consultaba si hay un `sandbox.runtime` configurado. Puede salir sin problemas y `forge run` terminar después con el código 4.
+- **Corregido.** `fragua doctor` comprueba Docker siempre (versión, tiempo de respuesta con tope de 5 s por consulta, imágenes base presentes o por descargar) mediante `core/sandbox/diagnostico.js`. Antes: Docker es obligatorio para el modo por defecto, pero `fragua doctor` solo lo consultaba si hay un `sandbox.runtime` configurado. Puede salir sin problemas y `fragua run` terminar después con el código 4.
 - **A quién afecta.** A quien instale FORGE y se fíe del diagnóstico.
-- **Cómo evitarlo hoy.** `docker info` antes de `forge run`.
+- **Cómo evitarlo hoy.** `docker info` antes de `fragua run`.
 - **Evidencia.** `cli/index.js:1174-1183`. PD-V, «Pruebas inestables», cuenta que antes lo consultaba siempre y se quitó porque una prueba del diagnóstico agotó su tiempo.
 
 ### C-12 · Sin clave, el proveedor de Anthropic no da error (corregido; comprobado el 2026-12-02)
 
 - **Corregido.** Antes de cualquier efecto, `fragua run` y `fragua resume` exigen un proveedor utilizable: sin la clave del elegido salen con 6 y sin ningún proveedor, con 12 (`core/engine-cli.js`; comprobado con la CLI el 2026-12-02). Lo que sigue describe el comportamiento anterior.
 - **Qué pasa.** Sin `ANTHROPIC_API_KEY`, `complete` devuelve el texto `[stub-anthropic] sin SDK o API key…` en lugar de fallar, sin datos de consumo. En el ciclo, una respuesta sin datos de consumo de un proveedor de pago se trata como error y la tarea va a revisión. No se comprobó para este documento qué hace el modo clásico con ese texto.
-- **A quién afecta.** A quien lance `forge run` sin clave.
-- **Cómo evitarlo hoy.** `forge doctor` valida la clave y la conexión.
+- **A quién afecta.** A quien lance `fragua run` sin clave.
+- **Cómo evitarlo hoy.** `fragua doctor` valida la clave y la conexión.
 - **Evidencia.** `core/llm-providers/anthropic-provider.js:192`; lo fija `tests/cache-prompts.test.js:154`. GUÍA, «Presupuesto».
 
 ### C-13 · Qué proyectos no cubre (abierto)
@@ -150,7 +150,7 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 
 ### C-15 · Lo que no se ha probado del ciclo (sin comprobar)
 
-- **Qué pasa.** No hay evidencia con proyectos grandes (todo fueron proyectos de pocos archivos), ni de una tarea resuelta con el nivel alto en más de una iteración. `forge config set` y `forge aprobar` escriben en `.sdd/` sin comprobar enlaces simbólicos.
+- **Qué pasa.** No hay evidencia con proyectos grandes (todo fueron proyectos de pocos archivos), ni de una tarea resuelta con el nivel alto en más de una iteración. `fragua config set` y `fragua aprobar` escriben en `.sdd/` sin comprobar enlaces simbólicos.
 - **A quién afecta.** A quien lo use en un proyecto real.
 - **Cómo evitarlo hoy.** Empieza con una tarea pequeña y un tope de gasto bajo.
 - **Evidencia.** EVID, «Lo que sigue sin demostrarse». PLAN, «Abierto». PD-V, «Fuera de lo pedido que se tocó».
@@ -177,14 +177,14 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 
 - **Qué pasa.** `motor.mutacion: informar` mide y anota la puntuación, pero nunca cambia el resultado. Unas pruebas que fallan sin implementación y luego pasan sin comprobar resultados dan éxito, con una puntuación baja en el registro.
 - **A quién afecta.** A todos los que no cambien el valor por defecto.
-- **Cómo evitarlo hoy.** Mira la puntuación en `forge status`. Si quieres que bloquee, `motor.mutacion: exigir` (lee antes P-6 y P-8).
+- **Cómo evitarlo hoy.** Mira la puntuación en `fragua status`. Si quieres que bloquee, `motor.mutacion: exigir` (lee antes P-6 y P-8).
 - **Evidencia.** PC-V, «Criterios de éxito medibles», segunda fila.
 
 ### P-2 · El rojo obligatorio solo mira el código de salida, y no se puede apagar (abierto)
 
 - **Qué pasa.** Unas pruebas que fallan por un motivo equivocado (un error de sintaxis en la propia prueba, un nombre de archivo mal escrito) cuentan como «fallan». No hay una clave de configuración que lo desactive: solo la exención por tarea.
 - **A quién afecta.** Tareas sobre código existente, que se pausarán con `pruebas_no_fallan` si no declaran la exención.
-- **Cómo evitarlo hoy.** `"parte_de_codigo_existente": true` en la tarea. Lo declara quien escribe la tarea, también si es un agente: `forge status` lista las exentas, revísalas.
+- **Cómo evitarlo hoy.** `"parte_de_codigo_existente": true` en la tarea. Lo declara quien escribe la tarea, también si es un agente: `fragua status` lista las exentas, revísalas.
 - **Evidencia.** GUÍA («El rojo obligatorio solo mira el código de salida»). PC-R, H-07 (mitigado). `core/ciclo/config.js` no tiene clave para el rojo (comprobado el 2026-10-10).
 
 ### P-3 · La puntuación de mutación es una muestra con ruido (abierto)
@@ -234,7 +234,7 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 | Qué pasa | A quién afecta | Cómo evitarlo hoy | Evidencia |
 |---|---|---|---|
 | El agente de pruebas tampoco puede escribir en `__mocks__/`: la tarea se pausa | Pruebas que necesitan un módulo simulado ahí | Créalo tú antes | GUÍA |
-| La copia temporal de la medición vive en la carpeta temporal del sistema. Sus permisos `0700` no se han comprobado en un Linux real, y una copia que deja un proceso matado no se barre hasta pasadas 6 horas. No lleva secretos vetados; sí el código del proyecto | Equipos Linux compartidos | Borra `forge-mutacion-*` de la carpeta temporal tras un corte | PC-V, H-06; PLAN, «Verificación» |
+| La copia temporal de la medición vive en la carpeta temporal del sistema. Sus permisos `0700` no se han comprobado en un Linux real, y la copia que deja un proceso matado se barre en la siguiente ejecución, cuando se comprueba que ese proceso ya no existe. Si el corte cae en el instante entre crear la carpeta y escribir su marca, queda una carpeta sin copia del proyecto que la herramienta no borra, porque no puede demostrar que es suya (visto en Windows bajo carga, 2026-12-03). La copia no lleva secretos vetados; sí el código del proyecto | Equipos Linux compartidos | Borra `forge-mutacion-*` de la carpeta temporal tras un corte | PC-V, H-06; PLAN, «Verificación» |
 | La skill `mutation-detector` **no** hace pruebas de mutación: registra qué archivos cambian los agentes. No se ha renombrado | Quien busque la medición por su nombre | La medición está en `core/ciclo/mutacion.js` | PLAN, «Corrección al análisis previo»; PC-V |
 
 ### P-10 · La puntuación se infla con funciones trampa que el código llama (mitigado, con límite del adversario deliberado; N-02)
@@ -252,7 +252,7 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 ### T-1 · Con `turnos` y un proveedor sin herramientas, ya no se degrada en silencio (resuelto el 2026-11-29)
 
 - **Qué pasaba.** Con OpenAI (y compatibles) u Ollama, el ciclo trabajaba en modo de bloque y solo dejaba un evento `ciclo:implementador_sin_herramientas` en `.sdd/events.jsonl`; quien activaba `turnos` creía que lo estaba usando.
-- **Qué pasa ahora.** Con `motor.implementador: turnos` y un proveedor que no admite herramientas, el implementador **falla cerrado** (`ErrorSinHerramientas`) y `forge run` sale con el **código 11** (`SALIDA_SIN_HERRAMIENTAS`); con `degradar_a: local`, si el modelo al que se degrada no admite herramientas, los turnos se detienen con el motivo `sin_herramientas`. El código 11 sigue fuera de la tabla `SALIDA` hasta que el dueño decida el CA-006-02 de ADR-21 (`/sdd.implementar` lo trata hoy como fallo).
+- **Qué pasa ahora.** Con `motor.implementador: turnos` y un proveedor que no admite herramientas, el implementador **falla cerrado** (`ErrorSinHerramientas`) y `fragua run` sale con el **código 11** (`SALIDA_SIN_HERRAMIENTAS`); con `degradar_a: local`, si el modelo al que se degrada no admite herramientas, los turnos se detienen con el motivo `sin_herramientas`. El código 11 sigue fuera de la tabla `SALIDA` hasta que el dueño decida el CA-006-02 de ADR-21 (`/sdd.implementar` lo trata hoy como fallo).
 - **Evidencia.** `core/llm-providers/errores.js`, `core/engine-cli.js` (`exigirProveedorUsable`), `tests/turnos-multiproveedor.test.js` y la spec `2026-11-29-turnos-multiproveedor` (antes: IH-V, CA-006-02 y RF-004).
 - **Lo que no está verificado.** El comportamiento contra un servicio real de OpenAI u Ollama: las pruebas usan dobles.
 
@@ -423,7 +423,7 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 | Una copia de trabajo que Windows no puede borrar queda en `.sdd/motor/<sesión>/staging/` | Windows | Bórrala a mano cuando FORGE avise | GUÍA, «Aislamiento» |
 | La redacción de secretos de la salida de las pruebas cubre formatos comunes, no todos | A todos | No imprimas secretos en las pruebas | GUÍA; PD-V, H-02 |
 | Un candado de más de 6 horas se da por abandonado aunque su proceso siga vivo | Ciclos de más de 6 horas | No lances otro mientras dure | GUÍA, «Reanudación» |
-| `forge init` no escribe a través de enlaces, pero los enlaces simbólicos **de archivo** no se pudieron crear en Windows para probarlo: se probaron en Linux dentro de Docker | Windows | — | PD-V, H-01 |
+| `fragua init` no escribe a través de enlaces, pero los enlaces simbólicos **de archivo** no se pudieron crear en Windows para probarlo: se probaron en Linux dentro de Docker | Windows | — | PD-V, H-01 |
 
 ---
 
@@ -448,7 +448,7 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 
 ### PL-1 · Solo se ha probado en Windows 11 (sin comprobar en lo demás)
 
-- **Qué pasa.** Todo el desarrollo, las ejecuciones reales y las mediciones son de un equipo con Windows 11, Docker Desktop y Node 24.20. Lo único ejecutado en Linux fue dentro de contenedores lanzados desde ese equipo: la suite sin Docker en una imagen Alpine (en 4.3.0, antes de los cambios de 5.0.0) y las pruebas de enlaces de `forge init`. En macOS no se ha ejecutado nada. La matriz de integración continua (Node 20 y 22, en Linux) y los jobs `tipos`, `aislamiento` y `pruebas-docker` no han corrido sobre esta rama.
+- **Qué pasa.** Todo el desarrollo, las ejecuciones reales y las mediciones son de un equipo con Windows 11, Docker Desktop y Node 24.20. Lo único ejecutado en Linux fue dentro de contenedores lanzados desde ese equipo: la suite sin Docker en una imagen Alpine (en 4.3.0, antes de los cambios de 5.0.0) y las pruebas de enlaces de `fragua init`. En macOS no se ha ejecutado nada. La matriz de integración continua (Node 20 y 22, en Linux) y los jobs `tipos`, `aislamiento` y `pruebas-docker` no han corrido sobre esta rama.
 - **A quién afecta.** Linux, macOS, y Node 20 y 22.
 - **Cómo evitarlo hoy.** Ejecuta `npm test` en tu equipo antes de usarlo.
 - **Evidencia.** PLAN, estado de C2. Cabeceras de EVID, PC-V, IH-V y PD-V. GUÍA («Linux solo probado sin Docker dentro de Docker»). PD-V, H-01.
@@ -483,6 +483,15 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 
 ---
 
+### PL-6 · Instalar el paquete desde cero avisa de dos vulnerabilidades moderadas (abierto, comprobado el 2026-12-03)
+
+- **Qué pasa.** El cliente opcional `@anthropic-ai/sdk` 0.132.1 trae `standardwebhooks`, que desde su versión 1.4.0 (publicada el 2026-12-02) trae `@stablelib/ed25519` 1.0.3, con el aviso [GHSA-x3ff-w252-2g7j](https://github.com/advisories/GHSA-x3ff-w252-2g7j) (firmas maleables). `npm audit` cuenta dos entradas moderadas, que son esa misma cadena.
+- **A quién afecta.** A quien instala el paquete y deja que npm resuelva las versiones. En el repositorio, `package-lock.json` fija `standardwebhooks` 1.1.1 y `npm audit --package-lock-only` da 0.
+- **Alcance.** Ningún archivo de `core/`, `cli/`, `guardian/` ni `scripts/` nombra las funciones de avisos entrantes (webhooks) del cliente, y `standardwebhooks` 1.4.1 solo carga esa biblioteca al firmar o verificar con clave asimétrica. Se leyó el código; no se hizo un análisis de ejecución.
+- **Por qué sigue.** `overrides` solo vale en el proyecto que instala, así que el paquete no puede imponerlo. Las versiones del cliente hasta la 1.16.0 siguen admitiendo la afectada; la 1.17.0 la excluye (instalada sola, 0 vulnerabilidades), pero es un salto de versión mayor y añade un paquete (`@opentelemetry/api`): exige una decisión de arquitectura y probarlo con el proveedor, y no se ha hecho.
+- **Cómo evitarlo hoy.** Con Fragua instalada dentro de un proyecto: `npm audit fix` (deja `standardwebhooks` 1.3.0 y 0 vulnerabilidades), o añadir en su `package.json` `"overrides": { "standardwebhooks": "1.3.0" }` (también 0). Si no usas el proveedor `anthropic`: instalar con `--omit=optional` (0). En una instalación global no se probó ninguna de las tres.
+- **Evidencia.** `npm pack` de este árbol instalado en una carpeta temporal con npm 11.19.0. Depende de lo que hubiera en el registro ese día; conviene repetirlo antes de publicar.
+
 ## 8. Documentos que se contradicen
 
 Encontrados al reunir este documento. **El 2026-10-12 se corrigieron en su sitio todos los puramente documentales** (la lista, en la sección 10); aquí quedan los que no lo son. Se listan para que nadie se apoye en la frase desfasada.
@@ -505,7 +514,7 @@ Guía completa: [integraciones-externas.md](integraciones-externas.md). Spec `20
 
 ### I-2 · La publicación con aprobación y la línea de comandos de integraciones (cerrado, sin cuenta real)
 
-- **Qué pasa.** Están hechos el núcleo, los tres adaptadores, la cola de pendientes con vista previa y aprobación autenticada, el comando `forge integraciones` y las comprobaciones de `forge doctor`; pasaron cinco revisiones independientes. **Sigue sin probarse contra GitHub, GitLab ni Jira reales**: solo con servidores falsos locales.
+- **Qué pasa.** Están hechos el núcleo, los tres adaptadores, la cola de pendientes con vista previa y aprobación autenticada, el comando `fragua integraciones` y las comprobaciones de `fragua doctor`; pasaron cinco revisiones independientes. **Sigue sin probarse contra GitHub, GitLab ni Jira reales**: solo con servidores falsos locales.
 - **A quién afecta.** A quien active las integraciones esperando comportamiento ya validado contra la plataforma.
 - **Cómo evitarlo hoy.** Déjalas apagadas (es el valor por defecto) o pruébalas primero con una cuenta y un repositorio de prueba.
 - **Evidencia.** `.sdd/especificaciones/2026-10-11-integraciones-externas/revision-independiente-3.md`.
@@ -581,7 +590,7 @@ Estas entradas estaban en la versión del 2026-10-10 de este documento, o eran h
 - La lista de archivos del mapa descartaba los nombres con acentos u otros alfabetos (REV-2, N8): corregido (`nombreListable`).
 - Las contradicciones puramente documentales de la sección 8 de la versión del 2026-10-10: `docs/ciclo-verificado.md` (pasos 3 y 4 repetidos, tres entradas duplicadas de «Límites conocidos», el límite de pytest, la frase «todavía no se ha ejecutado con un modelo de pago» y la medición del ahorro de caché), `docs/servidor-mcp.md` (decía que no cubría Go), `CHANGELOG.md` 4.3.0 (dos afirmaciones opuestas sobre la revisión de la API), `docs/roadmap.md`, `docs/archivo/ESTADO-IMPLEMENTACION.md`, `docs/0-INDICE.md` (enlaces a archivos que no existen o con otra capitalización: rotos en Linux), `VERSIONING.md` (nombre antiguo del paquete, `sdd-es`) y `docs-site/assets/data.js` (decía que 6 agentes son de solo lectura y 8 escriben; son 7 y 7).
 - La comprobación de tipos: de 36 errores a 0 (PL-4).
-- `forge config set` y `forge aprobar` escriben por el módulo de escritura segura.
+- `fragua config set` y `fragua aprobar` escriben por el módulo de escritura segura.
 - Pruebas frágiles estabilizadas (`docker info`, rendimiento, doctor).
 
 
@@ -594,9 +603,9 @@ Estas entradas estaban en la versión del 2026-10-10 de este documento, o eran h
 ## Integraciones externas: revisión de seguridad 2 (2026-10-13)
 
 - **Corregido**: H1 a H12 (ver `verificacion.md` de la especificación de integraciones). La cola de aprobaciones, el bloqueo por alcance y los contadores ya no viven en `.sdd/` del proyecto sino en el estado del usuario (`~/.forge/integraciones/<hash>/`; en Windows `%LOCALAPPDATA%\forge\integraciones\<hash>\`), con HMAC-SHA256. `aprobar` exige `--huella` y muestra siempre lo que publica. Para escribir en una plataforma hay que definir `FORGE_INTEGRACIONES_ESCRITURA` en tu entorno (el modo del proyecto solo es una petición); `FORGE_INTEGRACIONES_DESTINOS` acota los destinos.
-- **Migración**: un pendiente antiguo de `.sdd/integraciones/pendientes/` no se aprueba nunca; se lista «no autenticado». Recréalo con `forge integraciones publicar`.
+- **Migración**: un pendiente antiguo de `.sdd/integraciones/pendientes/` no se aprueba nunca; se lista «no autenticado». Recréalo con `fragua integraciones publicar`.
 - **Mitigado, no cerrado**: el tope de operaciones por sesión se puede reiniciar fabricando `sesion.json` hasta el tope diario (5 veces el de sesión, máximo 200). El estado del ciclo (`.sdd/motor/`) que `publicar` lee sigue en el árbol: lo contienen la vista previa y la huella obligatorias.
-- **Sigue abierto**: no hay tercera revisión independiente; solo servidores falsos; en Windows la protección de la clave es la ACL del perfil (no se aplica 0600); `forge doctor` pasa el entorno completo (incluido `FORGE_GITHUB_TOKEN`) a `where claude` y a las consultas de Docker, como cualquier proceso hijo.
+- **Sigue abierto**: no hay tercera revisión independiente; solo servidores falsos; en Windows la protección de la clave es la ACL del perfil (no se aplica 0600); `fragua doctor` pasa el entorno completo (incluido `FORGE_GITHUB_TOKEN`) a `where claude` y a las consultas de Docker, como cualquier proceso hijo.
 
 ## Corregido el 2026-10-13: el proyecto podía dirigir la clave del modelo a otro servidor
 

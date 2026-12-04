@@ -1,6 +1,7 @@
 # ADR-62: Arnés de evals con calificadores por código de salida
 
-> Estado: propuesta  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Estado: aceptada  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Aceptada por el dueño en conversación el 2026-12-03 («recomendaciones», sobre el plan de cierre); anotada por Claude.
 > Fecha: 2026-12-02
 > Spec relacionada: 2026-12-04-evals-propias (brecha P-05)
 > Autor: Claude (pendiente de aceptación por el dueño)

@@ -1,7 +1,7 @@
 /**
  * herramientas-verificar.js — La herramienta MCP `verificar` (spec 2026-10-14-ciclo-por-mcp, fase 1)
  *
- * Es `forge verificar` visto desde otra herramienta: llama a core/verificar/index.js, el mismo código,
+ * Es `fragua verificar` visto desde otra herramienta: llama a core/verificar/index.js, el mismo código,
  * y devuelve su resultado (formato 1). Sin modelo, sin gasto, sin red, sin claves: este módulo no
  * importa proveedores de modelo, integraciones ni contrato (lo vigila tests/mcp-verificar.test.js).
  *

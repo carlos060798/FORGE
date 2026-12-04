@@ -37,10 +37,10 @@ Recalculados el 2026-12-02 con el script (`--json`) y leyendo las cabeceras. Los
 
 | Parte | Roles que carga | Observación |
 |---|---|---|
-| Ciclo verificado (`forge run --motor ciclo`) | `arquitecto` (planifica), `tester` (pruebas), el agente de la tarea (implementa) | Cargados con `registry.get` (`core/ciclo/index.js`); el nivel de modelo sale de la cabecera `nivel` y de `motor.nivel_maximo` |
+| Ciclo verificado (`fragua run --motor ciclo`) | `arquitecto` (planifica), `tester` (pruebas), el agente de la tarea (implementa) | Cargados con `registry.get` (`core/ciclo/index.js`); el nivel de modelo sale de la cabecera `nivel` y de `motor.nivel_maximo` |
 | Modo clásico (`--motor clasico`) | Los 14 de `agents/*.md` vía `core/agent-registry.js` | La cabecera `nivel` (o la antigua `model`) se lee como nivel; sin ella, `sonnet` (nivel medio) |
 | Flujo SDD en Claude Code | Comandos `sdd.*` y los agentes que invocan | Es la parte que más contexto consume |
-| `forge verificar` | Ninguno | No llama a modelos |
+| `fragua verificar` | Ninguno | No llama a modelos |
 
 **Consecuencia:** tres agentes (`arquitecto`, `tester` y el implementador de cada tarea) forman parte del ciclo verificado, así que un cambio en sus textos o en su lista de herramientas cambia el comportamiento garantizado y exige pruebas. Los otros once solo intervienen en el flujo SDD y el modo clásico. `revisor` y `seguridad` **no** participan en el ciclo: la revisión de calidad del ciclo es la mutación y la aprobación humana.
 

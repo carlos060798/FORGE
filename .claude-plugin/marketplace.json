@@ -15,7 +15,7 @@
       "description": "Desarrollo guiado por especificaciones en español, de la idea al código verificado: ciclo aislado en Docker sin red, aprobación humana antes de planificar y 38 comandos, 14 agentes y 30 skills. Motor con proveedores Anthropic, OpenAI y Ollama. En otras herramientas de código recibe skills y roles; el guardián por hooks es opcional y está sin probar.",
       "version": "5.0.0-beta.1",
       "author": {
-        "name": "Danilo Angarita",
+        "name": "Carlos Danilo Angarita",
         "email": "daniloangaritagarcia@gmail.com"
       },
       "homepage": "https://github.com/carlos060798/FORGE",

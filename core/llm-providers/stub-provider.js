@@ -12,7 +12,7 @@
  *     provider: stub
  *
  * O activar vía variable de entorno:
- *   FORGE_LLM_PROVIDER=stub npx forge step ir
+ *   FORGE_LLM_PROVIDER=stub fragua step ir
  */
 
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';

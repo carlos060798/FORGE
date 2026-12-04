@@ -81,7 +81,7 @@ describe("carpeta temporal por ejecución (HU-001)", () => {
 
   test("CA-001-02: por la orden de siempre (el guion entero), con una prueba que falla, sale con 1 y no deja nada", async () => {
     // Una copia del guion y de lo que importa, en un repositorio de mentira con su propia zona temporal
-    const copia = ["scripts/pruebas.mjs", "core/entorno.js", "guardian/shared/entorno.js"].map((r) => [r, readFileSync(join(RAIZ, r), "utf8")]);
+    const copia = ["scripts/pruebas.mjs", "scripts/tope-por-archivo.mjs", "core/entorno.js", "guardian/shared/entorno.js"].map((r) => [r, readFileSync(join(RAIZ, r), "utf8")]);
     const raiz = repositorio({ ...Object.fromEntries(copia), "package.json": '{"type":"module"}', "tests/a.test.js": FALLA });
     const temporal = carpeta();
     const anotar = join(raiz, "anotado.txt");

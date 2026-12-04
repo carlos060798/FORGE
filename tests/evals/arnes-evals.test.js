@@ -16,6 +16,7 @@ import { cargarTareas, validarConjunto } from "../../evals/arnes/conjunto.js";
 import { ejecutarEvals } from "../../evals/arnes/ejecutar.js";
 import { crearLineaBase, compararConBase, guardarLineaBase, nombreDeBase } from "../../evals/arnes/linea-base.js";
 import { servidorFalso } from "../fixtures/proveedores/servidor-falso.js";
+import { motivoDeOmision } from "../../scripts/copia-publica.mjs";
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CLI = join(RAIZ, "evals", "ejecutar.mjs");
@@ -61,11 +62,14 @@ function ficticio(responder) {
 }
 
 describe("evals — el conjunto de tareas (HU-001)", () => {
-  test("CA-001-01: entre 20 y 50 tareas, cada una con origen, instrucciones, archivos y calificador", () => {
+  test("CA-001-01: entre 20 y 50 tareas, cada una con origen, instrucciones, archivos y calificador", (ctx) => {
     assert.ok(TAREAS.length >= 20 && TAREAS.length <= 50, `hay ${TAREAS.length}`);
     assert.deepEqual(validarConjunto(TAREAS, RAIZ), []);
     for (const t of TAREAS) {
-      assert.ok(existsSync(join(RAIZ, t.origen.archivo)), `${t.id}: el origen ${t.origen.archivo} no existe`);
+      // Spec 2026-12-06-publicar-sin-enlaces-rotos, CA-001-05: en una copia pública el informe de origen puede no estar
+      const omitido = motivoDeOmision(RAIZ, t.origen.archivo);
+      if (omitido) ctx.diagnostic(`${t.id}: origen sin comprobar: ${omitido}`);
+      else assert.ok(existsSync(join(RAIZ, t.origen.archivo)), `${t.id}: el origen ${t.origen.archivo} no existe`);
       assert.ok(existsSync(join(RAIZ, t.instrucciones)), `${t.id}: las instrucciones ${t.instrucciones} no existen`);
     }
     for (const prefijo of ["agents/", "commands/", "skills/"]) {

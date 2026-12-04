@@ -18,7 +18,7 @@ Qué usa Fragua de Claude Code, qué no, y qué funciona sin él. Detalle por he
 | Subagentes | 14 agentes (cabecera neutral en `agents/`; la de Claude Code se genera) | `anfitriones/claude/agents/`, instalados en `.claude/agents` |
 | Hooks `PreToolUse` y `PostToolUse` | Guardián, memoria de agentes, convenciones | `guardian/`; contrato en [COMPATIBILIDAD.md](COMPATIBILIDAD.md) |
 | Skills | 30 skills propias (formato `SKILL.md`) | `skills/`, instaladas en `.claude/skills` |
-| `CLAUDE.md` y `settings.json` | Se instalan en el proyecto | `forge init` ([ANFITRIONES.md](ANFITRIONES.md)) |
+| `CLAUDE.md` y `settings.json` | Se instalan en el proyecto | `fragua init` ([ANFITRIONES.md](ANFITRIONES.md)) |
 | Servidor MCP del plugin | Solo el de Fragua (`fragua mcp --perfil verificacion`): desde el 2026-12-01 el paquete no declara servidores ajenos; `playwright` y `github` son un ejemplo opcional en `configuracion-ejemplo/mcp-opcionales.json` | `.mcp.json` de la raíz, que el plugin carga siempre y es la **única** declaración (`plugin.json` no lleva `mcpServers`: el validador oficial listaba el servidor dos veces). La ruta es `${CLAUDE_PLUGIN_ROOT:-.}/cli/index.js` y el proyecto `${CLAUDE_PROJECT_DIR:-.}`: instalado como plugin se ancla a su raíz; en este repositorio valen `.`. **Sin probar** con una instalación real del plugin (la forma de expansión con valor por defecto en `.mcp.json` de un plugin la acepta el validador, pero no se ha visto arrancar el servidor desde un marketplace) |
 
 ## Qué no usa

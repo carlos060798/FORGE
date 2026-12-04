@@ -29,7 +29,7 @@ npm install -g .
 fragua --version   # 5.0.0-beta.1
 ```
 
-`fragua`, `forge` y `sdd-es` son el mismo ejecutable (`bin` de `package.json`). Sin instalar globalmente: `node /ruta/a/FORGE/cli/index.js <orden>`.
+La orden que instala el paquete es `fragua` (`bin` de `package.json`). Sin instalar globalmente: `node /ruta/a/FORGE/cli/index.js <orden>`.
 
 ## 2. Instalar en tu proyecto
 

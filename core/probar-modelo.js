@@ -2,7 +2,7 @@
  * probar-modelo.js — Prueba mínima del ciclo verificado con un modelo real
  *
  * Crea un proyecto desechable con una tarea trivial (una función `suma` y sus pruebas),
- * lanza `forge run --motor ciclo` con un tope de gasto bajo y resume qué pasó: si el
+ * lanza `fragua run --motor ciclo` con un tope de gasto bajo y resume qué pasó: si el
  * modelo devolvió el formato pedido, cuántas iteraciones hicieron falta y cuánto costó.
  *
  * Es la prueba que falta en la verificación: todo lo demás se probó con respuestas

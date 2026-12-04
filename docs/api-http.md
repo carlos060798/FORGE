@@ -1,4 +1,4 @@
-# API HTTP local — `forge api`
+# API HTTP local — `fragua api`
 
 > Tipo: Referencia
 > Última revisión: 2026-11-10 contra el commit 55a9dd9

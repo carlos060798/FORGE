@@ -167,7 +167,7 @@ function registrarADR(cwd, agente, archivo, adrs) {
 Batch scan del codebase:
 
 ```bash
-forge adr . "src/**/*.ts" --update-ledger
+fragua adr . "src/**/*.ts" --update-ledger
 ```
 
 Encuentra todos los ADRs en archivos existentes y los añade al ledger.

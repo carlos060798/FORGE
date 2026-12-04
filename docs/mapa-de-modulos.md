@@ -3,14 +3,14 @@
 > Tipo: Explicación y referencia
 > Última revisión: 2026-11-10 contra el commit c36b336
 
-Qué hay en cada directorio del repositorio, qué hace cada módulo clave y dónde se extiende. Las descripciones salen de la cabecera de cada archivo. Para el porqué de las decisiones, ver los ADR en [.sdd/arquitectura/](../.sdd/arquitectura/); para el panorama de capas, [architecture.md](architecture.md).
+Qué hay en cada directorio del repositorio, qué hace cada módulo clave y dónde se extiende. Las descripciones salen de la cabecera de cada archivo. Para el porqué de las decisiones, ver los ADR en [.sdd/arquitectura/](https://github.com/carlos060798/FORGE/tree/main/.sdd/arquitectura); para el panorama de capas, [architecture.md](architecture.md).
 
 ## Directorios de primer nivel
 
 | Directorio | Qué contiene |
 |---|---|
 | `core/` | El motor, en JavaScript ESM sin compilar. Sin dependencia del anfitrión (Claude Code) salvo por tres archivos compartidos con los hooks |
-| `cli/` | La CLI `fragua` / `forge` / `sdd-es`. `cli/index.js` despacha; cada comando vive en `cli/comandos/` o en un archivo propio |
+| `cli/` | La CLI `fragua`. `cli/index.js` despacha; cada comando vive en `cli/comandos/` o en un archivo propio |
 | `guardian/` | Los hooks de Claude Code (guardián de herramientas, memoria de agentes, convenciones, contexto). Autónomos: se copian al proyecto del usuario |
 | `commands/` | Los 38 comandos `/sdd.*` y `/forge`, en Markdown. Son la fuente de las skills generadas |
 | `agents/` | Los 14 agentes, un Markdown con cabecera cada uno |

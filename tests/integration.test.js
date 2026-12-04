@@ -164,17 +164,8 @@ describe("package.json — manifiesto del paquete", () => {
     assert.equal(pkg.version, "5.0.0-beta.1");
   });
 
-  test("bin incluye 'fragua' (nombre nuevo) y apunta al mismo CLI que 'forge'", () => {
-    assert.ok(pkg.bin?.fragua, "bin.fragua no definido");
-    assert.equal(pkg.bin.fragua, pkg.bin.forge);
-  });
-
-  test("bin incluye 'forge'", () => {
-    assert.ok(pkg.bin?.forge, "bin.forge no definido");
-  });
-
-  test("bin incluye 'sdd-es' (compatibilidad)", () => {
-    assert.ok(pkg.bin?.["sdd-es"], "bin.sdd-es no definido");
+  test("bin declara solo 'fragua' (spec 2026-12-06-solo-la-orden-fragua)", () => {
+    assert.deepEqual(Object.keys(pkg.bin ?? {}), ["fragua"]);
   });
 
   test("files[] incluye ui/", () => {

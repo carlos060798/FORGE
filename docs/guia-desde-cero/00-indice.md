@@ -1,7 +1,7 @@
 # Guía de Fragua desde cero
 
 > Tipo: Guía
-> Fecha: 2026-11-28. Base: la rama `desarrollo` en `5e83456` y el análisis de `docs/analisis/`.
+> Fecha: 2026-11-28. Base: la rama `desarrollo` en `5e83456` y el análisis de `docs/analisis/` (análisis interno, no publicado).
 
 **Escrito para:** una persona que no conoce el proyecto y quiere entender qué es, cómo está hecho, cómo se usa y qué puede esperar de él, sin que nadie le venda nada. Tampoco hace falta saber programar a fondo para seguir los primeros capítulos.
 
@@ -40,7 +40,7 @@ Las salidas de ejemplo son **reales** (se ejecutó el comando en una carpeta tem
 flowchart LR
     A["Cuatro revisores<br/>independientes"] --> B["Borrador<br/>del DOFA"]
     B --> C["Un refutador<br/>intenta tumbarlo"]
-    C --> D["DOFA corregido<br/>en docs/analisis"]
+    C --> D["DOFA corregido<br/>análisis interno"]
     D --> E["Seis redactores,<br/>uno por capítulo"]
     E --> F["Orquestador:<br/>comprueba y unifica"]
     F --> G["Esta guía"]
@@ -89,8 +89,8 @@ La guía se escribió sobre `5e83456`. En ese commit la integración continua de
 
 ## Documentos de apoyo
 
-- [Informe general de estado](../analisis/INFORME-GENERAL-2026-11-28.md): el estado, el análisis crítico punto a punto y los hallazgos de los ocho barridos.
-- [DOFA de Fragua](../analisis/DOFA-2026-11-28.md): el análisis completo con su nivel de evidencia.
+- Informe general de estado (análisis interno, no publicado): el estado, el análisis crítico punto a punto y los hallazgos de los ocho barridos.
+- DOFA de Fragua (análisis interno, no publicado): el análisis completo con su nivel de evidencia.
 - Las cifras y salidas de esta guía son de su fecha. El 2026-12-04 se retiraron una skill (`compresion-tokens`) y una orden (`/sdd.optimizar-memoria`): hoy son 30 skills y 38 comandos.
-- [Alternativas a Fragua](../analisis/COMPETIDORES-2026-11-28.md): el informe de mercado y sus reservas.
+- Alternativas a Fragua (análisis interno, no publicado): el informe de mercado y sus reservas.
 - [Garantías y límites](../GARANTIAS-Y-LIMITES.md) y [Estado actual](../ESTADO-ACTUAL.md): la documentación del propio proyecto.

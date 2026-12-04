@@ -12,6 +12,7 @@ import { crearProvider, OllamaProvider } from '../llm-providers/index.js';
 import { crearRecuperador } from '../recuperacion/recuperador.js';
 import { GuardadorArchivos } from './checkpoint-archivos.js';
 import { leerConfigCiclo } from './config.js';
+import { nivelDePruebas } from './entorno-pruebas.js';
 import { Diario, claveDe, LibroDeGasto } from './diario.js';
 import { selloValido, sesionSellada } from './sello.js';
 import { estadoInicial } from './estado.js';
@@ -32,7 +33,7 @@ export function dirMotorBase(cwd) {
 }
 
 /**
- * Sesión en curso: la crea `forge run` y la reutiliza `forge resume`.
+ * Sesión en curso: la crea `fragua run` y la reutiliza `fragua resume`.
  * @param {string} cwd
  * @returns {{ runId: string, modo: string, creada: string } | null}
  */
@@ -158,7 +159,7 @@ export function crearLlamador(registry, apiKey, cwd, opciones = {}) {
 }
 
 /**
- * Estado del ciclo verificado para `forge status`. Vacío si no hay sesión.
+ * Estado del ciclo verificado para `fragua status`. Vacío si no hay sesión.
  * @param {string} cwd
  * @returns {string[]}
  */
@@ -201,7 +202,7 @@ export function lineasEstadoCiclo(cwd) {
 }
 
 /**
- * Puntuación de la medición por mutación de una tarea, para `forge status`. Vacío si no se midió.
+ * Puntuación de la medición por mutación de una tarea, para `fragua status`. Vacío si no se midió.
  * @param {import('./estado.js').Mutacion|null|undefined} m
  */
 export function textoMutacion(m) {
@@ -217,13 +218,21 @@ export function textoMutacion(m) {
 }
 
 /**
- * Línea de `forge status`: qué mecanismo de aislamiento usará el ciclo (`sandbox.runtime`).
- * No consulta a Docker (eso lo hace `forge doctor`): solo dice lo configurado.
+ * Línea de `fragua status`: qué mecanismo de aislamiento usará el ciclo (`sandbox.runtime`).
+ * No consulta a Docker (eso lo hace `fragua doctor`): solo dice lo configurado.
  * @param {string} cwd
  * @returns {string}
  */
 export function lineaAislamiento(cwd) {
   try {
+    let estado = {};
+    try { estado = JSON.parse(fs.readFileSync(path.join(cwd, '.sdd', 'estado.json'), 'utf8')); } catch { /* sin estado: no hay elección */ }
+    try {
+      if (nivelDePruebas(cwd, estado).nivel === 'local') return 'Aislamiento: ninguno; las pruebas corren en tu equipo (pruebas_en: equipo en la especificación activa)';
+    } catch (e) {
+      // Antes de aprobar es lo normal: la elección todavía no se aplica y se dice por qué
+      return `Aislamiento: la elección de la especificación no se aplica todavía (${e instanceof Error ? e.message : e})`;
+    }
     const runtime = leerConfigCiclo(cwd).sandbox.runtime;
     return runtime
       ? `Aislamiento: Docker con el mecanismo "${runtime}" (sandbox.runtime)`
@@ -560,7 +569,7 @@ export class CicloVerificado {
   }
 
   /**
-   * Resumen de cada tarea de la sesión, para `forge status`.
+   * Resumen de cada tarea de la sesión, para `fragua status`.
    * @returns {{ taskId: string, nodo: string, siguiente: string|null, iteracion: number, maxIteraciones: number, resultado: string, revision: any, presupuesto: any, implementador?: string, turnos?: number, mutacion: import('./estado.js').Mutacion|null, exentaDelRojo: boolean }[]}
    */
   resumen() {

@@ -16,6 +16,7 @@ import { createHash } from 'node:crypto';
 import { redactarFormatos } from '../ciclo/redactar.js';
 import { buscarSecretoEnTexto } from '../evidencia/guardian-reglas.js';
 import { analizarHtml } from './html.js';
+import { EXT_PROGRAMA, DESTINOS_DE_LA_HERRAMIENTA, referenciasA } from './excluidos.js';
 
 /** Topes por defecto (propuestas sin datos, spec §6.4). */
 export const LIMITES_POR_DEFECTO = Object.freeze({
@@ -66,8 +67,9 @@ export class ErrorSitio extends Error {
 
 /**
  * @typedef {{ codigo: string, archivo: string | null, linea: number | null, mensaje: string }} Hallazgo
+ * @typedef {{ ruta: string, motivo: 'herramienta'|'no_es_del_sitio', archivos: number, programas: number, completo: boolean }} Excluido
  * @typedef {{ sitio: string, paginas: number, archivos: number, bytes: number, incompleto: boolean,
- *   errores: Hallazgo[], avisos: Hallazgo[], huella: string }} Comprobado
+ *   errores: Hallazgo[], avisos: Hallazgo[], excluido: Excluido[], huella: string }} Comprobado
  * @typedef {typeof LIMITES_POR_DEFECTO} Limites
  */
 
@@ -108,7 +110,28 @@ export function comprobarSitio(raiz, opciones = {}) {
   // 1. Recorrido (ordenado, para que el resultado y la huella no dependan del sistema de archivos)
   /** @type {string[]} */ const archivos = [];
   /** @type {Set<string>} */ const carpetas = new Set(['']);
-  const recorrer = (/** @type {string} */ dir) => {
+  // Lo que se deja fuera se apunta siempre: el informe lo declara (spec 2026-12-06-sitio-sin-archivos-de-la-herramienta)
+  /** @type {Map<string, { archivos: string[], carpetas: string[] }>} destinos de la instalación en la raíz del sitio */
+  const apartados = new Map();
+  /** @type {Excluido[]} */ const ajenas = [];
+  let contadasAjenas = 0;
+  let apartadosLeidos = 0;
+  const contarAjena = (/** @type {string} */ rel) => {
+    /** @type {Excluido} */ const x = { ruta: `${rel}/`, motivo: 'no_es_del_sitio', archivos: 0, programas: 0, completo: true };
+    const ver = (/** @type {string} */ dir) => {
+      let entradas;
+      try { entradas = fs.readdirSync(path.join(base, dir), { withFileTypes: true }); } catch { x.completo = false; return; }
+      for (const ent of entradas) {
+        if (contadasAjenas >= limites.maxArchivos) { x.completo = false; return; }
+        if (ent.isDirectory()) { ver(`${dir}/${ent.name}`); continue; }
+        contadasAjenas++; x.archivos++;
+        if (EXT_PROGRAMA.has(path.posix.extname(ent.name).toLowerCase())) x.programas++;
+      }
+    };
+    ver(rel);
+    ajenas.push(x);
+  };
+  const recorrer = (/** @type {string} */ dir, /** @type {{ archivos: string[], carpetas: string[] } | null} */ aparte = null) => {
     let entradas;
     try { entradas = fs.readdirSync(path.join(base, dir), { withFileTypes: true }); } catch (e) {
       incompleto = true; error('lectura_fallida', dir === '' ? '.' : dir, null, `No se pudo leer la carpeta: ${e instanceof Error ? e.message : String(e)}`); return;
@@ -116,7 +139,15 @@ export function comprobarSitio(raiz, opciones = {}) {
     entradas.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const ent of entradas) {
       const rel = dir === '' ? ent.name : `${dir}/${ent.name}`;
-      if (ent.isDirectory()) { if (CARPETAS_AJENAS.has(ent.name)) continue; carpetas.add(rel); recorrer(rel); continue; }
+      if (ent.isDirectory()) {
+        if (CARPETAS_AJENAS.has(ent.name)) { contarAjena(rel); continue; }
+        if (aparte === null && DESTINOS_DE_LA_HERRAMIENTA.carpetas.has(rel)) {
+          const grupo = { archivos: [], carpetas: [rel] };
+          apartados.set(`${rel}/`, grupo); recorrer(rel, grupo); continue;
+        }
+        if (aparte) aparte.carpetas.push(rel); else carpetas.add(rel);
+        recorrer(rel, aparte); continue;
+      }
       if (ent.isSymbolicLink()) {
         // Un enlace del sistema de archivos no se sigue (CA-005-01): se informa y no cuenta como archivo del sitio
         let destino = null;
@@ -126,11 +157,14 @@ export function comprobarSitio(raiz, opciones = {}) {
         continue;
       }
       if (!ent.isFile()) continue;
-      if (archivos.length >= limites.maxArchivos) {
+      let grupo = aparte;
+      if (grupo === null && DESTINOS_DE_LA_HERRAMIENTA.archivos.has(rel)) { grupo = { archivos: [], carpetas: [] }; apartados.set(rel, grupo); }
+      // Lo apartado tiene su propio cupo: no le quita sitio a la página, y si no cabe tampoco hay éxito
+      if (grupo === null ? archivos.length >= limites.maxArchivos : apartadosLeidos >= limites.maxArchivos) {
         if (!incompleto || !errores.some((e) => e.codigo === 'limite_superado')) { incompleto = true; error('limite_superado', null, null, `El sitio tiene más de ${limites.maxArchivos} archivos: la comprobación es incompleta y no cuenta como éxito.`); }
         continue;
       }
-      archivos.push(rel);
+      if (grupo === null) archivos.push(rel); else { grupo.archivos.push(rel); apartadosLeidos++; }
     }
   };
   recorrer('');
@@ -141,6 +175,17 @@ export function comprobarSitio(raiz, opciones = {}) {
   let bytes = 0;
   let paginas = 0;
   let scriptsPropios = 0;
+  // Si la página usa algo apartado, deja de estarlo: se añade a la cola y se revisa entero como parte del sitio
+  const incluirLoUsado = (/** @type {string} */ rel, /** @type {string} */ ext, /** @type {string} */ texto) => {
+    for (const ruta of referenciasA([...apartados.keys()], rel, ext, texto)) {
+      const grupo = /** @type {{ archivos: string[], carpetas: string[] }} */ (apartados.get(ruta));
+      apartados.delete(ruta);
+      for (const c of grupo.carpetas) carpetas.add(c);
+      for (const a of grupo.archivos) { archivos.push(a); conjunto.add(a); }
+      aviso('usa_carpeta_de_herramienta', rel, null, `Usa «${ruta}», donde se guardan archivos de la herramienta: se revisó entero como parte del sitio.`);
+    }
+  };
+  // `archivos` puede crecer mientras se recorre
   for (const rel of archivos) {
     const nombre = path.posix.basename(rel);
     const ext = path.posix.extname(rel).toLowerCase();
@@ -162,14 +207,37 @@ export function comprobarSitio(raiz, opciones = {}) {
     if (buf.length > limites.maxBytesTexto) { incompleto = true; error('archivo_no_comprobado', rel, null, `El archivo pesa ${kb(buf.length)}, más que el tope de lectura de ${kb(limites.maxBytesTexto)}: no se comprobó.`); continue; }
     const texto = buf.toString('utf8');
     buscarSecretos(rel, texto, error);
+    incluirLoUsado(rel, ext, texto);
     if (ext === '.js' || ext === '.mjs') scriptsPropios++;
     if (EXT_PAGINA.has(ext)) { paginas++; scriptsPropios += revisarPagina(rel, texto, { error, aviso, conjunto, carpetas }); }
   }
 
+  // 3. Lo apartado no cuenta como sitio, pero si se publica la carpeta entera también sale: secretos y credenciales se buscan igual
+  let bytesApartados = 0;
+  /** @type {Excluido[]} */ const excluido = [];
+  for (const [ruta, grupo] of apartados) {
+    let programas = 0;
+    for (const rel of grupo.archivos) {
+      const ext = path.posix.extname(rel).toLowerCase();
+      if (EXT_PROGRAMA.has(ext)) programas++;
+      if (esArchivoSensible(path.posix.basename(rel))) error('archivo_sensible', rel, null, 'Es un archivo de credenciales o de entorno: no debe estar dentro de un sitio que se publica.');
+      if (!EXT_TEXTO.has(ext)) continue;
+      try {
+        const tam = fs.statSync(path.join(base, rel)).size;
+        if (tam > limites.maxBytesTexto) { incompleto = true; error('archivo_no_comprobado', rel, null, `El archivo pesa ${kb(tam)}, más que el tope de lectura de ${kb(limites.maxBytesTexto)}: no se comprobó.`); continue; }
+        if (bytesApartados + tam > limites.maxBytesTotal) { incompleto = true; error('limite_superado', rel, null, `Se superó el tope de bytes leídos (${limites.maxBytesTotal}): la comprobación es incompleta y no cuenta como éxito.`); break; }
+        bytesApartados += tam;
+        buscarSecretos(rel, fs.readFileSync(path.join(base, rel), 'utf8'), error);
+      } catch (e) { incompleto = true; error('lectura_fallida', rel, null, `No se pudo leer el archivo: ${e instanceof Error ? e.message : String(e)}`); }
+    }
+    excluido.push({ ruta, motivo: 'herramienta', archivos: grupo.archivos.length, programas, completo: true });
+  }
+  excluido.push(...ajenas);
+
   if (!conjunto.has('index.html')) error('sin_pagina_de_inicio', null, null, 'Falta la página de inicio (index.html) en la carpeta del sitio.');
   if (scriptsPropios > 0) aviso('scripts_propios', null, null, `El sitio tiene ${scriptsPropios} script(s) propio(s): tu navegador los ejecutará al abrir el sitio y esa ejecución no está aislada por Fragua.`);
 
-  return { sitio: posix(path.relative(raizReal, base)) || '.', paginas, archivos: archivos.length, bytes, incompleto, errores, avisos, huella: hash.digest('hex') };
+  return { sitio: posix(path.relative(raizReal, base)) || '.', paginas, archivos: archivos.length, bytes, incompleto, errores, avisos, excluido, huella: hash.digest('hex') };
 }
 
 /** @param {number} n */
@@ -239,7 +307,11 @@ function revisarPagina(rel, texto, c) {
     const sinBarraFinal = destino.replace(/\/+$/, '');
     const comoCarpeta = sinExtra.endsWith('/') || c.carpetas.has(sinBarraFinal);
     const existe = comoCarpeta ? c.conjunto.has(sinBarraFinal === '' || sinBarraFinal === '.' ? 'index.html' : `${sinBarraFinal}/index.html`) : c.conjunto.has(destino);
-    if (!existe) c.error('enlace_roto', rel, e.linea, `El enlace «${recortar(v)}» apunta a un archivo que no existe en el sitio (se distinguen mayúsculas y minúsculas, como en la mayoría de los servidores).`);
+    if (existe) continue;
+    const ajena = destino.split('/').find((x) => CARPETAS_AJENAS.has(x));
+    c.error('enlace_roto', rel, e.linea, ajena
+      ? `El enlace «${recortar(v)}» apunta dentro de «${ajena}», que no forma parte de la revisión: copia lo que necesitas a otra carpeta del sitio.`
+      : `El enlace «${recortar(v)}» apunta a un archivo que no existe en el sitio (se distinguen mayúsculas y minúsculas, como en la mayoría de los servidores).`);
   }
   return propios;
 }

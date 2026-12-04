@@ -1,6 +1,7 @@
 # ADR-55: El perfil esencial instala solo lo que sus comandos usan
 
-> Estado: propuesta  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Estado: aceptada  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Aceptada por el dueño en conversación el 2026-12-03 («recomendaciones», sobre el plan de cierre); anotada por Claude.
 > Fecha: 2026-12-04
 > Spec relacionada: 2026-12-04-perfil-esencial-solo-lo-que-usa. Amplía ADR-24 (que solo reducía los comandos)
 > Autor: Claude (pendiente de aceptación por el dueño)

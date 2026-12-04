@@ -1,11 +1,12 @@
 /**
- * cli/verificar.js — `forge verificar [--cwd <dir>] [--comando "<pruebas>"] [--json] [--registrar]
+ * cli/verificar.js — `fragua verificar [--cwd <dir>] [--comando "<pruebas>"] [--json] [--registrar]
  *                      [--mutacion (--archivos <a,b> | --desde <ref>) [--mutacion-minima <0..1>]]`
  *
- * Códigos de salida (los de `forge run`): 0 pasa · 1 falla, cero pruebas o mutación bajo el mínimo / no
+ * Códigos de salida (los de `fragua run`): 0 pasa · 1 falla, cero pruebas o mutación bajo el mínimo / no
  * concluyente (solo con --mutacion-minima) · 4 sin Docker o infraestructura · 5 no verificable (sin lenguaje cubierto; no se ejecutó nada).
  * No existe ninguna opción para ejecutar sin aislamiento. No llama a ningún modelo.
- * Con --informe-entrega no se verifica nada: 0 informe generado (no es el veredicto) · 1 no se generó o no se pudo guardar.
+ * Con --informe-entrega no se verifica nada: 0 solo si lo registrado permite entregar (pasó, con aprobación comprobable y sin el
+ * proveedor de pruebas) · 4 falló el entorno de aquella verificación · 1 el resto, o el informe no se generó o no se pudo guardar.
  */
 
 import * as fs from 'fs';
@@ -153,7 +154,9 @@ export async function cmdVerificar(argv, deps = {}) {
     const archivo = g && g.ok === true ? g.archivo : null;
     if (o.json) salida(JSON.stringify({ ...r, archivo }));
     else salida(archivo ? `${r.texto}\n\nGuardado en ${archivo}` : r.texto);
-    return 0;
+    // El informe ya salió; el código dice si lo registrado permite entregar (D8)
+    if (r.codigoSalida !== 0) errores(`✗ Con este registro el trabajo no se puede dar por entregado (salida ${r.codigoSalida}): ${r.impedimentos.map((x) => x.texto).join('; ')}.`);
+    return r.codigoSalida;
   }
 
   if (o.criterios) {

@@ -1,7 +1,7 @@
 # Casos de uso y proyectos a los que aplica
 
 > Tipo: Explicación
-> Última revisión: 2026-12-04
+> Última revisión: 2026-12-03
 > Para quien decide si adoptarlo. A qué personas va dirigido y con qué evidencia: [PUBLICO-OBJETIVO.md](PUBLICO-OBJETIVO.md). Lo que no remite a una ejecución registrada es encaje por diseño, no experiencia.
 
 ## A qué proyectos aplica hoy

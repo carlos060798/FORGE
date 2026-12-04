@@ -1,14 +1,14 @@
 # Quiero integrarlo en mi equipo
 
 > Tipo: Tutorial
-> Última revisión: 2026-12-04
+> Última revisión: 2026-12-03
 
-Esta puerta es para quien programa. Fragua está en **pre-beta**: sin publicar en npm, con Windows como única plataforma admitida, y **ninguna herramienta de código está probada de extremo a extremo con un modelo** en esta versión. Hoy **no hay funciones de equipo**: se usa en un repositorio, persona por persona (apartado 4).
+Esta puerta es para quien programa. La beta es **cerrada, por invitación**. Fragua está en **pre-beta**: sin publicar en npm, con Windows como única plataforma admitida, y **ninguna herramienta de código está probada de extremo a extremo con un modelo** en esta versión. Hoy **no hay funciones de equipo**: se usa en un repositorio, persona por persona (apartado 4).
 
 ## Tu ruta
 
 1. [Esta página](QUIERO-INTEGRARLO-EN-MI-EQUIPO.md): ver el camino completo y probarlo en un repositorio.
-2. [Primeros 15 minutos](PRIMEROS-15-MINUTOS.md): la primera tarea con un modelo real y qué hacer en cada pausa.
+2. [Primeros pasos](PRIMEROS-15-MINUTOS.md): la primera tarea con un modelo real y qué hacer en cada pausa.
 3. [Uso en otras herramientas](USO-EN-OTRAS-HERRAMIENTAS.md): qué recibe cada herramienta y cómo se invoca.
 
 ## 1. Requisitos

@@ -33,7 +33,7 @@ export function detectStack(cwd = process.cwd()) {
     const pkg = read('package.json');
     let pkgJson = {};
     try { pkgJson = JSON.parse(pkg); } catch { /* ignorar */ }
-    // `null`, una lista o un texto son JSON válido pero no un manifiesto: sin esto, `null` rompía `forge run` con un TypeError
+    // `null`, una lista o un texto son JSON válido pero no un manifiesto: sin esto, `null` rompía `fragua run` con un TypeError
     if (!pkgJson || typeof pkgJson !== 'object' || Array.isArray(pkgJson)) pkgJson = {};
 
     const isTS = exists('tsconfig.json') || exists('tsconfig.base.json');
@@ -167,7 +167,7 @@ export function detectStack(cwd = process.cwd()) {
   }
 
   // Sitio estático (spec 2026-11-29-camino-ligero-sitio-estatico, CA-001-01..03): una página de inicio y NINGÚN manifiesto
-  // de los de arriba. Solo se lee, no se ejecuta; `forge run` no tiene ejecutor para él y remite a `fragua comprobar-sitio`.
+  // de los de arriba. Solo se lee, no se ejecuta; `fragua run` no tiene ejecutor para él y remite a `fragua comprobar-sitio`.
   // Los comandos de pruebas e instalación fallan cerrado: ninguno puede dar un éxito falso si alguien los ejecuta.
   if (exists('index.html')) {
     señales.push('index.html presente', 'ningún manifiesto de proyecto');

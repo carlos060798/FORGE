@@ -7,7 +7,7 @@ Qué expone Fragua para que otro programa o persona lo use, con qué garantía d
 
 ## Qué es público y qué no
 
-El paquete **no declara `main` ni `exports`** en `package.json`: no ofrece una API de JavaScript soportada. Lo único que declara es el ejecutable (`fragua`, `forge`, `sdd-es`). La regla del repositorio ([AGENTS.md](../AGENTS.md)) define la interfaz pública como **los comandos y el formato de `.sdd/`**: cambiarlos sin una versión mayor está prohibido.
+El paquete **no declara `main` ni `exports`** en `package.json`: no ofrece una API de JavaScript soportada. Lo único que declara es el ejecutable (`fragua`). La regla del repositorio ([AGENTS.md](https://github.com/carlos060798/FORGE/blob/main/AGENTS.md)) define la interfaz pública como **los comandos y el formato de `.sdd/`**: cambiarlos sin una versión mayor está prohibido.
 
 | Superficie | Estabilidad | Documento |
 |---|---|---|
@@ -95,7 +95,7 @@ Lee y escribe `.sdd/estado.json` de forma atómica (archivo temporal y `rename`)
 | `migrate()` | Añade `schemaVersion` si falta |
 | `saveIR(ir)`, `loadIR()` | Guarda y lee `.sdd/ir.json` y marca `ir_generado` |
 | `saveProductDesign(pd)`, `loadProductDesign()` | Lo mismo con `.sdd/product-design.json` |
-| `setPipelineStep(paso, force = false)` | Cambia `pipeline_step`. Sin `force`, comprueba que la transición sea la siguiente de una tabla fija y lanza un error si no. **Nunca** sitúa el pipeline en `plan`, `tasks`, `code` o `done` (ni con `force`): eso exige la aprobación firmada de la spec y solo lo hace `PipelineStateMachine.advance` (`forge step`) |
+| `setPipelineStep(paso, force = false)` | Cambia `pipeline_step`. Sin `force`, comprueba que la transición sea la siguiente de una tabla fija y lanza un error si no. **Nunca** sitúa el pipeline en `plan`, `tasks`, `code` o `done` (ni con `force`): eso exige la aprobación firmada de la spec y solo lo hace `PipelineStateMachine.advance` (`fragua step`) |
 | `getActiveDesignSystem()` | Ruta del sistema de diseño activo, o `design-systems/neutral-modern/DESIGN.md` |
 | `summary()` | Resumen de texto del estado |
 

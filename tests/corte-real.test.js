@@ -343,7 +343,10 @@ function cortes(real) {
     const e = escenario();
     // Con el Docker falso: la ejecución 3 es la línea base de la medición (1: rojo, 2: verde)
     const p = lanzar(e, RUN, real ? opciones : { env: { FALSO_PARAR_EN_EJECUCION: "3" } });
-    await esperar(() => copiasDeMutacion(e).length > 0 && (real || lineas(e.docker).some((l) => l.orden === "run" && l.n === 3)), { que: "la copia temporal de la medición", proceso: p });
+    // Se corta con la copia ya creada. La carpeta aparece un instante antes que su marca: cortar ahí deja una carpeta
+    // vacía que la herramienta no borra porque no puede demostrar que es suya (docs/PROBLEMAS-CONOCIDOS.md, P-9)
+    const hayCopia = () => copiasDeMutacion(e).some((n) => existsSync(join(e.temporal, n, "copia")));
+    await esperar(() => hayCopia() && (real || lineas(e.docker).some((l) => l.orden === "run" && l.n === 3)), { que: "la copia temporal de la medición", proceso: p });
     await matar(p);
     comprobarCorte(e, p);
     assert.equal(copiasDeMutacion(e).length, 1, "quedó la carpeta forge-mutacion-* del proceso cortado");

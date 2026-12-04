@@ -76,7 +76,7 @@ Lo que se garantiza es **contención**, no detección: aunque el modelo obedezca
 
 ## 5. Qué NO protege
 
-- **Mismo usuario del sistema.** Agente y persona comparten usuario. La clave de firma es un archivo que ese usuario puede leer, así que un agente comprometido con acceso al disco **podría firmar**. La firma acredita integridad, no que lo aprobó una persona. La aprobación exige terminal interactiva (`forge aprobar`), y eso no cambia lo anterior.
+- **Mismo usuario del sistema.** Agente y persona comparten usuario. La clave de firma es un archivo que ese usuario puede leer, así que un agente comprometido con acceso al disco **podría firmar**. La firma acredita integridad, no que lo aprobó una persona. La aprobación exige terminal interactiva (`fragua aprobar`), y eso no cambia lo anterior.
 - **Secretos partidos o codificados.** Un secreto dividido en dos cadenas, escrito en base64 o hexadecimal, o con un formato que ninguna lista conoce, pasa el control de salida.
 - **Inyección de prompt.** No está probada de extremo a extremo con un modelo real. Las defensas se comprueban con modelos simulados.
 - **Docker fuera de Windows.** Sin medir (sección 1).

@@ -3,11 +3,11 @@
  * modos/evidencia.js — Hechos, nivel de garantía y metadatos de honestidad para el bloque `evidencia`
  * (spec 2026-11-27-nivel-de-garantia-en-evidencia HU-001/HU-004/HU-005; M7, M11 y CA-005-04 de la spec de modos).
  *
- * Lo llama core/evidencia/cadena.js al construir un informe de `forge verificar --registrar`. Los hechos salen del
+ * Lo llama core/evidencia/cadena.js al construir un informe de `fragua verificar --registrar`. Los hechos salen del
  * RESULTADO que produce el motor (`imagen`, `veredicto`, `codigoPruebas`, `puertas`) y de los modelos registrados;
  * las claves `garantia`, `rojoVerde` u otras que traiga el resultado no se aceptan como hechos (RF-003).
  *
- * Sin `--rojo-desde`, `forge verificar` no comprueba rojo→verde y su techo es G1 (sin redondeo); con él y el rojo comprobado, G2.
+ * Sin `--rojo-desde`, `fragua verificar` no comprueba rojo→verde y su techo es G1 (sin redondeo); con él y el rojo comprobado, G2.
  * No llama a ningún modelo: el tope de gasto se da por cumplido (no hay gasto posible).
  */
 
@@ -60,7 +60,7 @@ export function bloqueDeGarantia(cwd, resultado, o = {}) {
     pruebasEjecutadas: (resultado?.veredicto === 'pasa' || resultado?.veredicto === 'falla') && typeof resultado?.codigoPruebas === 'number',
     aislado: typeof resultado?.imagen === 'string' && resultado.imagen !== '',
     rojoVerde: o.rojoVerde === true,   // solo con --rojo-desde y rojo comprobado; lo pasa el verificador, no el resultado (C-04)
-    topeDuro: true,             // forge verificar no llama a ningún modelo
+    topeDuro: true,             // fragua verificar no llama a ningún modelo
     noEvaluables, proveedor: stub ? 'stub' : null, bypasses,
   });
   marcas.push(FIRMA_LOCAL.es);

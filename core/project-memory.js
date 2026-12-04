@@ -189,7 +189,7 @@ export class ProjectMemory {
    */
   setPipelineStep(step, force = false) {
     // Ni con force: llegar a plan o más allá sin la aprobación firmada de la spec es lo que cierra la spec
-    // aprobacion-verificable-en-todos-los-caminos (CA-001-03). La puerta es PipelineStateMachine.advance (forge step).
+    // aprobacion-verificable-en-todos-los-caminos (CA-001-03). La puerta es PipelineStateMachine.advance (fragua step).
     if (step && ETAPAS_CON_SPEC_APROBADA.includes(step)) {
       throw new Error(`setPipelineStep no sitúa el pipeline en "${step}": exige la aprobación firmada de la spec. Usa fragua step ${step} (PipelineStateMachine.advance).`);
     }

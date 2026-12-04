@@ -1,7 +1,7 @@
 /**
- * diagnostico.js — Comprobación de Docker para `forge doctor`
+ * diagnostico.js — Comprobación de Docker para `fragua doctor`
  *
- * Docker es obligatorio para el ciclo verificado (ADR-02), así que `forge doctor` lo comprueba
+ * Docker es obligatorio para el ciclo verificado (ADR-02), así que `fragua doctor` lo comprueba
  * siempre, haya o no `sandbox.runtime`: disponibilidad, versión, tiempo de respuesta e imágenes
  * base. Cada consulta tiene un tiempo máximo corto para que el diagnóstico no se cuelgue.
  *
@@ -77,7 +77,7 @@ export async function diagnosticarDocker(opciones = {}) {
 
   if (disp.ok === false) {
     const { causa, accion } = clasificarFalloDocker(disp.error, opciones.plataforma);
-    lineas.push({ nivel: 'aviso', problema: true, texto: `${disp.error} — es obligatorio para el ciclo verificado (código de salida 4)` });
+    lineas.push({ nivel: 'aviso', problema: true, texto: `${disp.error} — es obligatorio para el ciclo aislado (código de salida 4); no hace falta si tu especificación dice pruebas_en: equipo` });
     lineas.push({ nivel: 'aviso', texto: `  Solución: ${accion}` });
     return { ok: false, ms, causa, lineas };
   }
@@ -102,12 +102,12 @@ const CAMINO = Object.freeze([
   ['sdd.especificar', 'la idea se convierte en una spec que apruebas tú (fragua aprobar spec)'],
   ['sdd.planificar', 'plan técnico'],
   ['sdd.tareas', 'tareas pequeñas y verificables'],
-  ['sdd.implementar', 'el ciclo verificado escribe pruebas y código y las ejecuta en un contenedor sin red'],
+  ['sdd.implementar', 'el ciclo escribe pruebas y código y las ejecuta donde elegiste en la spec (tu equipo o Docker)'],
   ['sdd.estado', 'dónde va el proyecto y qué espera de ti'],
 ]);
 
 /**
- * Texto de la sección «Siguiente paso» de `forge doctor` (CA-002-01): el camino de cinco comandos y qué
+ * Texto de la sección «Siguiente paso» de `fragua doctor` (CA-002-01): el camino de cinco comandos y qué
  * hacer si falta Docker. Nombra las herramientas instaladas y escribe cada comando como ellas lo invocan
  * (spec 2026-12-02-salidas-y-textos-instalados-honestos, CA-002-01). Puro, para probarlo sin ejecutar el diagnóstico.
  * @param {{ dockerOk: boolean, rutaGuia?: string | null, herramientas?: import('../enrutador/perfiles.js').Perfil[] }} estado
@@ -128,7 +128,7 @@ export function textoSiguientePaso({ dockerOk, rutaGuia = null, herramientas = [
     for (const p of herramientas) lineas.push(`  ${p.nombre}: ${CAMINO.map(([c]) => ordenDe(p, c)).join(' → ')}`);
   }
   if (!dockerOk) {
-    lineas.push(`Sin Docker, ${orden('sdd.implementar')} no arranca (código 4). Para seguir SIN aislamiento, con aviso en cada paso: fragua run --motor clasico`);
+    lineas.push(`Sin Docker, ${orden('sdd.implementar')} funciona si tu spec aprobada dice pruebas_en: equipo (sin aislamiento); si pide Docker, no arranca (código 4). Sin pasar por la spec: fragua run --motor clasico`);
   }
   // La ruta que se cita tiene que existir en el proyecto: si no se copió, se dice dónde está de verdad
   lineas.push(rutaGuia ? `Guía: ${rutaGuia}` : 'Guía: docs/PRIMEROS-15-MINUTOS.md del repositorio de Fragua (no se copió a este proyecto)');

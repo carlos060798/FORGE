@@ -119,6 +119,16 @@ esac
 
 Crea: `.sdd/especificaciones/{ID}/`
 
+## PASO 3b — Preguntar dónde se probará
+
+Pregunta, con estas palabras o equivalentes, y espera la respuesta:
+
+> ¿Dónde quieres que corran las pruebas?
+> - **En tu equipo** (lo normal): no hace falta instalar nada más. El código que escriba el modelo se ejecuta con tus permisos, sin aislamiento.
+> - **Aisladas con Docker** (opcional): se ejecutan en un contenedor sin red. Hace falta Docker en marcha.
+
+Escribe la respuesta en la cabecera: `pruebas_en: equipo` o `pruebas_en: docker`. Si la persona no elige, `pruebas_en: equipo`. La elección vale cuando la persona aprueba la especificación; tú no la apruebas ni la cambias después sin decírselo.
+
 ## PASO 4 — Generar spec.md
 
 Lee plantilla `plantillas/especificacion.md`. Si no existe en el plugin instalado, usa esta:
@@ -132,6 +142,7 @@ estado: borrador
 creada: {FECHA}
 actualizada: {FECHA}
 autor: humano
+pruebas_en: {equipo|docker}
 constitucion_version: {VERSION}
 etiquetas: []
 ---

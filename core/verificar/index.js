@@ -1,9 +1,9 @@
 /**
- * verificar/index.js — `forge verificar`: veredicto aislado sobre el código y las pruebas que ya existen
+ * verificar/index.js — `fragua verificar`: veredicto aislado sobre el código y las pruebas que ya existen
  *
  * Sin modelo y sin gasto: este módulo NO importa proveedores de modelo, integraciones ni lee claves
  * (lo vigila tests/verificar.test.js). Compone piezas del ciclo sin copiarlas: detectores de lenguaje,
- * `comprobarEntorno`/`construirSandbox` (compartidos con `forge run`), `SandboxRunner`, las reglas
+ * `comprobarEntorno`/`construirSandbox` (compartidos con `fragua run`), `SandboxRunner`, las reglas
  * del enrutador y la redacción.
  *
  * Carpeta de sesión: SIEMPRE fuera del proyecto, en el temporal del sistema, derivada del hash del

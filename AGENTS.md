@@ -1,10 +1,10 @@
-# AGENTS.md — FORGE
+# AGENTS.md — Fragua
 
 Instrucciones para agentes de código que trabajan en este repositorio. Léelas antes de cambiar nada.
 
 ## Qué es este proyecto
 
-FORGE convierte una idea en software especificado, construido y verificado, siguiendo una metodología de desarrollo guiado por especificaciones en español.
+Fragua convierte una idea en software especificado, construido y verificado, siguiendo una metodología de desarrollo guiado por especificaciones en español.
 Es un paquete de npm (`fragua`; antes `forja-mvp`): un motor en JavaScript (módulos ESM, Node ≥20, sin paso de compilación) más una metodología neutral (comandos, skills, agentes y plantillas en Markdown) que un enrutador adapta a cada herramienta de código; para Claude Code se distribuye además como plugin.
 
 Este archivo es el de instrucciones del repositorio para cualquier agente. `CLAUDE.md` solo lo importa (`@AGENTS.md`), porque Claude Code no lo lee si existe su propio archivo.
@@ -30,7 +30,7 @@ npm test
 | Carpeta | Qué contiene |
 |---------|--------------|
 | `core/` | Motor ejecutable, sin dependencia del anfitrión. `core/ciclo/` (ciclo verificado), `core/sandbox/` (aislamiento con Docker), `core/mcp/` (servidor de herramientas), `core/llm-providers/` (proveedores de modelos) |
-| `cli/` | Punto de entrada de terminal (`forge`) |
+| `cli/` | Punto de entrada de terminal (`fragua`) |
 | `core/enrutador/` | Perfiles por herramienta (única fuente de sus diferencias) y generadores de variantes |
 | `guardian/` | Guardián y memoria de agentes: los hooks de cada herramienta (plantilla propia o copia autónoma). `claude-hooks/` queda como compatibilidad (reexports) durante una versión menor |
 | `commands/`, `agents/`, `skills/`, `plantillas/` | La metodología, en Markdown |
@@ -42,13 +42,13 @@ npm test
 
 Resumen de [`.sdd/memoria/constitucion.md`](.sdd/memoria/constitucion.md), que es la fuente y manda si hay diferencias.
 
-- NO ejecutar código generado por un modelo en el equipo anfitrión cuando el ciclo verificado esté activo: va en un entorno aislado, sin red y con límites.
+- NO ejecutar código generado por un modelo en el equipo anfitrión cuando el ciclo verificado esté activo, salvo que la persona lo haya elegido en una especificación aprobada (`pruebas_en: equipo`); si no, va en un entorno aislado, sin red y con límites.
 - NO agregar dependencias nuevas sin un ADR. Las pesadas o con requisitos de runtime mayores son opcionales y se cargan de forma perezosa.
 - NO subir la versión mínima del runtime (Node ≥20) sin versión MAYOR.
 - NO escribir secretos en registros, estados guardados ni copias de trabajo.
 - NO escribir, desde una salida de modelo, fuera del directorio del proyecto ni en `.git/`, `.sdd/` o `.env*`.
 - NO degradar en silencio: si el aislamiento o el proveedor no están disponibles, se informa y se detiene.
-- NO romper `forge run` ni `forge resume`, ni la interfaz pública (comandos, formato de `.sdd/`), sin versión MAYOR.
+- NO romper `fragua run` ni `fragua resume`, ni la interfaz pública (comandos, formato de `.sdd/`), sin versión MAYOR.
 - NO fijar un proveedor de modelos en ningún módulo: es configurable, incluido uno local.
 - Las decisiones que dirigen el flujo (éxito, reintento, parada) se basan en códigos de resultado y en el estado, nunca en buscar texto en una salida ni en el juicio de un modelo.
 - Toda sesión que consuma un modelo tiene un tope de gasto.

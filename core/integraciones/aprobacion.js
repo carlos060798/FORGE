@@ -370,7 +370,7 @@ export function vistaPrevia(cwd, id, o = {}) {
 
 /**
  * Guarda el resultado de comprobar el alcance de un proveedor, en el estado del USUARIO y firmado. Un
- * alcance que excede bloquea la escritura de ese proveedor hasta que `forge doctor` vuelva a
+ * alcance que excede bloquea la escritura de ese proveedor hasta que `fragua doctor` vuelva a
  * comprobarlo y ya no exceda; vaciar o editar el archivo bloquea, no desbloquea.
  * @param {string} cwd @param {string} proveedor
  * @param {{ exceso: boolean, ambitos?: string[], suficiente?: boolean, motivo?: string }} r
