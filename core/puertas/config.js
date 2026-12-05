@@ -30,6 +30,8 @@ import { existsSync, readFileSync, lstatSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { dividirComando } from '../sandbox/sandbox-runner.js';
 import { leerVariableRestrictiva } from '../entorno.js';
+import { leerModoDeYaml, ErrorModo } from '../modos/lector.js';
+import { resolverModo } from '../modos/resolver.js';
 
 /** Claves con un comando, en el ORDEN FIJO en que se ejecutan. */
 export const CLAVES_PUERTAS = Object.freeze(['tipos', 'linter', 'seguridad', 'cobertura']);
@@ -161,6 +163,17 @@ export function leerPuertasDeYaml(yaml, o = {}) {
     const rechazo = motivoDeRechazo(v.valor);
     if (rechazo) errores.push(en(i, `el comando de «${clave}» no se admite: ${rechazo}`));
     comandos.set(clave, v.valor);
+  }
+
+  // Modos (spec 2026-11-27-modos-de-riesgo-y-persona): el modo puede hacer OBLIGATORIA una puerta (solo suben)
+  try {
+    const modo = leerModoDeYaml(String(yaml ?? ''));
+    const { exigencias, riesgoEfectivo } = resolverModo({ riesgo: modo.riesgo, datos: modo.datos });
+    for (const p of exigencias.puertas_obligatorias) {
+      if (!comandos.has(p)) errores.push(`${ARCHIVO_CONFIG}: el modo «${riesgoEfectivo}» exige la puerta «${p}» y no está declarada. Añade «  ${p}: <comando>» bajo «puertas:» (sin ella no se da nada por bueno), o baja de modo con «fragua aprobar modo».`);
+    }
+  } catch (e) {
+    if (e instanceof ErrorModo) errores.push(e.message); else throw e;
   }
 
   if (errores.length > 0) return { ok: false, errores };

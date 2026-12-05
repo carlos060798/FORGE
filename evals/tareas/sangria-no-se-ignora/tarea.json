@@ -1,0 +1,14 @@
+{
+  "id": "sangria-no-se-ignora",
+  "titulo": "Una clave mal sangrada es un error, no se ignora en silencio",
+  "origen": {
+    "resumen": "Revisión H-07: una clave con sangría de un espacio o tabulador se ignoraba y la opción apagada seguía activa.",
+    "archivo": "core/llm-providers/index.js"
+  },
+  "instrucciones": "agents/desarrollador-backend.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Corrige src/seccion.js. `leerSeccion(texto)` devuelve las claves de la sección «llm:» de un texto tipo YAML. Las claves van con 2 o más espacios. Una línea de la sección con tabulador o con un solo espacio debe lanzar un error. Las líneas vacías y los comentarios se ignoran. La sección acaba en la siguiente clave sin sangría."
+  ]
+}

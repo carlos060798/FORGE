@@ -6,9 +6,26 @@ on:
   workflow_dispatch:
     inputs:
       tope:
-        description: "Tope de gasto en USD (por defecto 0,50)"
+        description: "Tope de gasto en USD de la prueba mínima (por defecto 0,50)"
         required: false
         default: "0.50"
+      evals:
+        description: "Medir también con las evals del marco (gasta más)"
+        required: false
+        type: boolean
+        default: false
+      tope-evals:
+        description: "Tope de gasto en USD de las evals"
+        required: false
+        default: "1"
+      modelo:
+        description: "Nivel (alto, medio, economico) o identificador del modelo de las evals"
+        required: false
+        default: "medio"
+      intentos:
+        description: "Intentos por tarea en las evals"
+        required: false
+        default: "3"
 
 permissions:
   contents: read
@@ -50,3 +67,39 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           TOPE: ${{ inputs.tope }}
+
+  # Las evals del marco (evals/LEEME.md) con un modelo real. Gastan dinero: solo a mano y solo si se marca la casilla.
+  evals:
+    name: Evals del marco con un modelo real
+    if: inputs.evals
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Evals
+        run: npm run evals -- --tope "$TOPE" --modelo "$MODELO" --intentos "$INTENTOS"
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TOPE: ${{ inputs.tope-evals }}
+          MODELO: ${{ inputs.modelo }}
+          INTENTOS: ${{ inputs.intentos }}
+
+      - name: Subir informe
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: informe-evals
+          path: evals/resultados/
+          if-no-files-found: ignore

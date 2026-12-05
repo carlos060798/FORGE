@@ -16,7 +16,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { crearProvider, destinoDeModeloPermitido, sanearConfigDelProyecto, VARIABLE_HOSTS_LLM } from '../core/llm-providers/index.js';
+import { crearProvider, destinoDeModeloPermitido, sanearConfigDelProyecto, VARIABLE_HOSTS_LLM, ErrorProveedorNoConfigurado } from '../core/llm-providers/index.js';
 
 const CENTINELA = 'sk-centinela-no-debe-salir-9f3a1c';
 
@@ -155,8 +155,8 @@ describe('crearProvider con un proyecto hostil', () => {
   test('Ollama: una dirección ajena en provider o en base_url se descarta', async () => {
     const cwd = proyecto('llm:\n  provider: http://ajeno.example:11434\n');
     await conEntorno({ FORGE_LLM_PROVIDER: undefined, ANTHROPIC_API_KEY: undefined, OPENAI_API_KEY: undefined, OLLAMA_BASE_URL: undefined }, async (avisos) => {
-      const p = crearProvider({ cwd });
-      assert.notEqual(p.nombre, 'ollama', 'no se creó un proveedor hacia la dirección ajena');
+      // Descartada la dirección ajena no queda ninguna señal de proveedor: desde la spec independencia-del-anfitrion (D4) eso detiene, no cae en Anthropic
+      assert.throws(() => crearProvider({ cwd }), ErrorProveedorNoConfigurado, 'no se creó un proveedor hacia la dirección ajena ni hacia otro no elegido');
       assert.ok(avisos.some((a) => a.includes('llm.provider')));
     });
   });

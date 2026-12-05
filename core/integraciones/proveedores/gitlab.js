@@ -370,7 +370,7 @@ export function crearProveedorGitLab(opciones) {
     if (typeof texto !== 'string' || texto.trim() === '' || texto.length > MAX_TEXTO_COMENTARIO || /\u0000/.test(texto)) {
       throw new ErrorGitLab('texto', `El comentario debe ser texto no vacío de hasta ${MAX_TEXTO_COMENTARIO} caracteres`);
     }
-    if (/<!--\s*forge:/i.test(texto)) throw new ErrorGitLab('texto', 'El comentario no puede traer marcadores propios de FORGE');
+    if (/<!--\s*forge:/i.test(texto)) throw new ErrorGitLab('texto', 'El comentario no puede traer marcadores propios de Fragua');
     if (texto.includes(token)) throw new ErrorGitLab('texto', 'El comentario contiene el valor del token; no se publica');
     return auditada('comentar', destino, async () => {
       // Búsqueda previa (R7): solo vale la nota que escribió la cuenta del propio token. Si el marcador
@@ -449,7 +449,7 @@ export function crearProveedorGitLab(opciones) {
     const destino = nombreCanonico(d.destino);
     if (!ramaBaseValida(d.base)) throw new ErrorGitLab('base', 'El nombre de la rama base no es válido');
     if (typeof d.rama !== 'string' || !d.rama.startsWith(PREFIJO_RAMA)) {
-      throw new ErrorGitLab('rama', `La rama debe empezar por «${PREFIJO_RAMA}»; FORGE no escribe en otras`);
+      throw new ErrorGitLab('rama', `La rama debe empezar por «${PREFIJO_RAMA}»; Fragua no escribe en otras`);
     }
     if (!RE_RAMA_DESTINO.test(d.rama)) throw new ErrorGitLab('rama', 'El nombre de la rama no es válido (forge/ + letras, dígitos, «-» y «_»)');
     const archivos = validarArchivos(d.archivos);

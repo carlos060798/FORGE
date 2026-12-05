@@ -24,7 +24,7 @@ assignees: ''
 
 ## Herramientas necesarias
 
-<!-- ¿Qué tools de Claude Code necesita? ej: Read, Bash, Write -->
+<!-- ¿Qué herramientas necesita el agente (leer, escribir, editar, ejecutar comandos)? Los nombres de abajo son los de Claude Code; en otra herramienta escribe el equivalente -->
 - [ ] Read
 - [ ] Write
 - [ ] Edit

@@ -10,16 +10,16 @@
 | Campo | Contenido |
 |---|---|
 | `fragua` | versión de Fragua que escribió el informe |
-| `spec` | `{ id, sha256, aprobada, fecha }` de la spec activa que declara `.sdd/estado.json`; `null` con motivo si no hay |
+| `spec` | `{ id, sha256, aprobacion, fecha }` de la spec activa que declara `.sdd/estado.json`; `null` con motivo si no hay. `aprobacion` es `verificada` (hay un registro firmado y vigente en `.sdd/aprobaciones.jsonl` con el hash actual de la spec; entonces consta `aprobacion_nota`: «firma local, no verificable por terceros»), `declarada` (solo el booleano de `estado.json`, que cualquiera con acceso al archivo puede escribir) o `sin_dato` |
 | `commit` | `HEAD`, leído sin ejecutar nada del repositorio (solo `git rev-parse` con la receta neutralizada de `core/verificar/cambios.js`) |
 | `pruebas` | hash de las rutas y contenidos de los archivos de pruebas |
 | `imagen` | `{ etiqueta, id, repoDigests }`: el `Id` local de la imagen; `repoDigests` queda vacío en una imagen construida aquí (no se inventa un digest) |
-| `modelos` | pares `{ rol, agente, proveedor, modelo, modeloServido, llamadas }`; `[]` con motivo en `forge verificar`, que no llama a ningún modelo. Es el modelo **pedido**, no una prueba de cuál respondió |
-| `aprobador` | siempre `null`: el proyecto no registra quién aprueba |
+| `modelos` | pares `{ rol, agente, proveedor, modelo, modeloServido, llamadas }`; `[]` con motivo en `fragua verificar`, que no llama a ningún modelo. Es el modelo **pedido**, no una prueba de cuál respondió |
+| `aprobador` | `{ email, nombre, usuarioSO, cuando }` de quien firmó la aprobación **cuando `spec.aprobacion` es `verificada`**; `null` con motivo en `omitidos` en los demás casos |
 | `omitidos` | el motivo de cada campo `null` o vacío |
 | `anterior`, `sha256`, `firma`, `firmado` | la cadena (abajo) |
 
-El resultado conserva `formato: 1`. El esquema (`docs/contrato/resultado-verificar.schema.json`, versión 1.2) declara `evidencia` como campo opcional; solo aparece en el archivo registrado, no en `--json`. Si el proyecto declara puertas (`docs/puertas-de-calidad.md`), `evidencia.puertas` resume una entrada por puerta (nombre, comando, categoría y código de salida) y el detalle va en `puertas` del informe; todo ello entra en el `sha256`, así que retocar una puerta rompe la cadena.
+El resultado conserva `formato: 1`. El esquema (`docs/contrato/resultado-verificar.schema.json`, versión 1.3) declara `evidencia` como campo opcional; solo aparece en el archivo registrado, no en `--json`. Si el proyecto declara puertas (`docs/puertas-de-calidad.md`), `evidencia.puertas` resume una entrada por puerta (nombre, comando, categoría y código de salida) y el detalle va en `puertas` del informe; todo ello entra en el `sha256`, así que retocar una puerta rompe la cadena.
 
 ## Cómo se encadena y se firma
 
@@ -56,3 +56,20 @@ Estado de lo que antes figuraba como «siguiente fase»: las puertas declarables
 - No hay firma asimétrica ni verificación por terceros.
 - `aprobador` es siempre `null` (`cadena.js:502`).
 - El resultado de `--comprobar-evidencia` distingue los niveles `firmada`, `encadenada_sin_firma`, `firmas_no_verificables`, `rota` y `vacia`; el esquema público del informe es [`contrato/resultado-verificar.schema.json`](contrato/resultado-verificar.schema.json).
+
+## Informe de entrega
+
+`fragua verificar --informe-entrega [--guardar] [--cwd <dir>] [--json]` (spec `2026-12-05-informe-de-entrega-llano`, borrador) convierte el **último** informe de la cadena en un texto para quien no programa. Antes comprueba la cadena: si está rota o vacía, no genera nada.
+
+- El resultado sale de `veredicto` y de los códigos de salida con reglas fijas (`core/evidencia/entrega.js`). Un registro que se contradice no da nada por comprobado.
+- El nivel de garantía es el registrado, rebajado si los demás hechos del registro no lo respaldan; nunca se eleva.
+- El código de salida dice si lo registrado permite entregar (spec `2026-12-06-informe-de-entrega-no-sale-bien-sin-aprobacion`, borrador). No exige cadena firmada ni rojo antes de verde: eso lo dice el informe. «Aprobación comprobable» es la registrada con firma local, no verificable por terceros.
+- No copia la salida de las pruebas, los motivos, los avisos ni las órdenes de las puertas. La orden de pruebas, los nombres de puertas y el nombre de quien aprobó se redactan y se omiten si llevan una ruta de un equipo o un correo. La redacción cubre formatos de secreto conocidos, **no todos**: léelo antes de enviarlo.
+- `--guardar` lo deja en `.sdd/entregas/entrega-<id>.md`. El archivo guardado no está firmado ni entra en la cadena.
+- No está: versión en inglés, formato para imprimir, informe de sitios sin código ni resumen de verificaciones anteriores. No se ha probado con lectores no técnicos.
+
+| Orden | Código y cuándo |
+|---|---|
+| `fragua verificar --informe-entrega` | 0: informe generado, la verificación pasó, el registro trae una aprobación comprobable de la especificación y no se hizo con el proveedor de pruebas |
+| `fragua verificar --informe-entrega` | 1: no permite entregar (fallo, ninguna prueba ejecutada, registro contradictorio, sin aprobación comprobable o proveedor de pruebas), o no se generó (cadena rota o sin verificaciones) o no se pudo guardar |
+| `fragua verificar --informe-entrega` | 4: aquella verificación no se pudo completar porque falló el entorno donde se comprueba |

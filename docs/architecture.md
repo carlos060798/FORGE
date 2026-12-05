@@ -13,10 +13,10 @@ FORGE tiene dos superficies que comparten los artefactos de `.sdd/` pero no el m
 
 | Superficie | Qué la ejecuta | Qué aporta | Qué la protege |
 |---|---|---|---|
-| **Dentro de Claude Code** | El propio Claude Code lee los comandos de `commands/*.md`, los agentes de `agents/*.md` y las skills de `skills/` | La metodología guiada: descubrir, interpretar, especificar, planificar, implementar | Los hooks de `claude-hooks/` (guardián, memoria, convenciones) |
-| **Motor propio (`forge run` / `forge resume`)** | Código de `core/` con un proveedor de modelos configurado (Anthropic, OpenAI u Ollama) | El **ciclo verificado**: implementar hasta que las pruebas pasen, en un contenedor aislado, con tope de gasto | El aislamiento con Docker, el estado sellado, los perfiles de agente |
+| **Dentro de Claude Code** | El propio Claude Code lee los comandos de `commands/*.md`, los agentes de `agents/*.md` y las skills de `skills/` | La metodología guiada: descubrir, interpretar, especificar, planificar, implementar | Los hooks de `guardian/` (guardián, memoria, convenciones) |
+| **Motor propio (`fragua run` / `fragua resume`)** | Código de `core/` con un proveedor de modelos configurado (Anthropic, OpenAI u Ollama) | El **ciclo verificado**: implementar hasta que las pruebas pasen, en un contenedor aislado, con tope de gasto | El aislamiento con Docker, el estado sellado, los perfiles de agente |
 
-Los comandos son texto para el modelo; no son código ejecutable. Lo que sí es código, y se prueba como tal, es `core/` y `cli/`. Las restricciones que valen para ambos (por ejemplo, «el código generado por un modelo no se ejecuta en el equipo anfitrión con el ciclo verificado activo») están en [AGENTS.md](../AGENTS.md) y, como fuente, en [.sdd/memoria/constitucion.md](../.sdd/memoria/constitucion.md).
+Los comandos son texto para el modelo; no son código ejecutable. Lo que sí es código, y se prueba como tal, es `core/` y `cli/`. Las restricciones que valen para ambos (por ejemplo, «el código generado por un modelo no se ejecuta en el equipo anfitrión con el ciclo verificado activo») están en [AGENTS.md](https://github.com/carlos060798/FORGE/blob/main/AGENTS.md) y, como fuente, en [.sdd/memoria/constitucion.md](https://github.com/carlos060798/FORGE/blob/main/.sdd/memoria/constitucion.md).
 
 ---
 
@@ -28,7 +28,7 @@ flowchart TB
         CMD["commands/*.md"]
         AG["agents/*.md"]
         SK["skills/*/SKILL.md"]
-        HK["claude-hooks/*.js"]
+        HK["guardian/*.js"]
     end
 
     subgraph CLI["cli/ (forge | fragua)"]
@@ -72,9 +72,9 @@ flowchart TB
     CIC --> SDD
 ```
 
-El diagrama sale de las importaciones reales entre directorios, calculadas el 2026-11-10 con un recorrido de los `import` relativos de `core/`, `cli/`, `claude-hooks/` y `ui/`. Las flechas son las principales, no todas.
+El diagrama sale de las importaciones reales entre directorios, calculadas el 2026-11-10 con un recorrido de los `import` relativos de `core/`, `cli/`, `guardian/` y `ui/`. Las flechas son las principales, no todas.
 
-**No hay una arquitectura de capas estricta.** Versiones anteriores de este documento presentaban un «modelo de seis capas» (L0 a L5) como si fuera una regla. Nada en el código ni en las pruebas lo impone, y las importaciones reales lo contradicen (por ejemplo `core/ciclo/` importa de `core/llm-providers/`, y `core/llm-providers/` importa a su vez de `core/ciclo/config.js`). Lo que sí está acotado es un puñado de dependencias prohibidas, listadas en [mapa-de-modulos.md](mapa-de-modulos.md#dependencias-entre-directorios).
+**No hay una arquitectura de capas estricta.** Versiones anteriores de este documento presentaban un «modelo de seis capas» (L0 a L5) como si fuera una regla. Nada en el código ni en las pruebas lo impone, y las importaciones reales lo contradicen (por ejemplo `core/ciclo/` importa de `core/llm-providers/`, y `core/llm-providers/` importa a su vez de `core/ciclo/config.js`). Lo que sí está acotado es un puñado de dependencias prohibidas, listadas en [mapa-de-modulos.md](mapa-de-modulos.md#dependencias-entre-capas).
 
 ---
 
@@ -89,7 +89,7 @@ Código: [core/llm-providers/](../core/llm-providers/). El motor no fija un prov
 
 | Nombre | Alias aceptados | Modelo por nivel (`alto` / `medio` / `economico`) |
 |---|---|---|
-| `anthropic` | `claude` | `claude-opus-4-8` / `claude-sonnet-4-6` / `claude-haiku-4-5-20251001` |
+| `anthropic` | `claude` | `claude-opus-5-5` / `claude-sonnet-5-5` / `claude-haiku-5-5` |
 | `openai` | `gpt`, `codex`, `azure`, `github-models`, `cursor` | `gpt-4o` / `gpt-4o-mini` / `gpt-4o-mini` |
 | `ollama` | `local`, `deepseek`, `llama` | `deepseek-r1:14b` / `qwen2.5-coder:7b` / `llama3.2:3b` |
 | `stub` | `test` | Respuestas fijas para pruebas; ninguna llamada real |
@@ -109,7 +109,7 @@ Cuatro tipos de estado, con dueños distintos:
 | Estado | Dónde | Quién lo escribe |
 |---|---|---|
 | Etapa del pipeline | `.sdd/estado.json` | `core/state-store.js` y `core/state-machine.js` (9 estados, 8 transiciones con guardas); véase [core-concepts.md](core-concepts.md#etapas-comandos-y-estados) |
-| Eventos | `.sdd/events.jsonl` | `core/event-log.js`, de solo adición. Lo leen el panel y `forge mantenimiento` |
+| Eventos | `.sdd/events.jsonl` | `core/event-log.js`, de solo adición. Lo leen el panel y `fragua mantenimiento` |
 | Estado del ciclo | `.sdd/motor/sesion.json` y, por sesión, `.sdd/motor/<sesión>/` (`checkpoints/<hilo>/NNNNNN.json`, `diario/`, `gasto.jsonl`, `tope.json`, `respaldo/`, `mutacion/`) | `core/ciclo/`. Cada punto de guardado se escribe de forma atómica y lleva su huella; la sesión y los puntos llevan además un sello HMAC con una clave que vive **fuera del proyecto** ([sello.js](../core/ciclo/sello.js)) |
 | Memoria de agentes y observabilidad | `.sdd/memoria/`, `.sdd/observabilidad/` | Los hooks de Claude Code; véase [runtime.md](runtime.md) |
 
@@ -128,7 +128,7 @@ Dos piezas:
 
 **El motor de tareas**, [core/orchestrator.js](../core/orchestrator.js), recibe una lista de tareas con dependencias y las ejecuta por niveles topológicos. Sin ciclo verificado, ejecuta en paralelo cuando hay `parallelThreshold` (3) o más tareas pendientes en un nivel; con ciclo verificado las tareas de código se ejecutan en secuencia. Si el nivel de ejecución global es `sandbox` (véase «Circuit breaker»), omite la tarea con un error.
 
-**El ciclo verificado**, [core/ciclo/](../core/ciclo/), que el orquestador invoca para cada tarea de código. Sus nodos y transiciones, leídos de `grafo.js`, están en [mapa-de-modulos.md](mapa-de-modulos.md#el-ciclo-verificado-nodos-y-transiciones). Tres propiedades de diseño:
+**El ciclo verificado**, [core/ciclo/](../core/ciclo/), que el orquestador invoca para cada tarea de código. Sus nodos y transiciones, leídos de `grafo.js`, están en [mapa-de-modulos.md](mapa-de-modulos.md#core-el-ciclo-verificado). Tres propiedades de diseño:
 
 - **El grafo se decide con funciones puras.** `transicion` (en `grafo.js`) y `decidirRuta` / `decidirTrasMutacion` (en `router.js`) dependen del código de salida y del estado, nunca del texto de una salida ni de un modelo.
 - **Un solo motor, sin dependencias.** `motores/propio.js` recorre el grafo nodo a nodo y guarda un punto tras cada uno. LangGraph.js se retiró en 5.0.0 (ADR-18); una configuración antigua con `motor.grafo: langgraph` funciona con un aviso.
@@ -143,15 +143,15 @@ Dos piezas:
 Los 14 agentes están en [agents/](../agents/). Son Markdown: una cabecera (`name`, `description`, `model` entre `opus`, `sonnet`, `haiku`, y `tools`) y un cuerpo que es el prompt de sistema. `AgentRegistry` los carga y los interpreta ([agent-registry.js](../core/agent-registry.js)). Hay dos hechos que se prestan a confusión:
 
 - **`tools:` es una solicitud, no una concesión.** El ciclo verificado no la impone. Lo que cada rol puede hacer lo fija un *perfil por rol* (`planner`, `qa`, `coder`) en [core/ciclo/perfiles.js](../core/ciclo/perfiles.js); el perfil es del rol del nodo, no del agente, porque el implementador lo elige el repositorio con `tarea.agente`. El proyecto solo puede apretar el perfil.
-- **Siete agentes son de solo lectura en el guardián de Claude Code:** `arquitecto`, `asesor-datos`, `critico`, `seguridad`, `investigador`, `revisor` y `disenador-api` (`READ_ONLY_AGENTS` en [pre-tool-guard.js](../claude-hooks/pre-tool-guard.js)). Esa restricción solo existe cuando se trabaja dentro de Claude Code con `CLAUDE_AGENT_NAME` definida; si la variable falta, el hook lo avisa y las guardas por agente quedan desactivadas.
+- **Siete agentes son de solo lectura en el guardián de Claude Code:** `arquitecto`, `asesor-datos`, `critico`, `seguridad`, `investigador`, `revisor` y `disenador-api` (`READ_ONLY_AGENTS` en [pre-tool-guard.js](../guardian/pre-tool-guard.js)). Esa restricción solo existe cuando se trabaja dentro de Claude Code con `CLAUDE_AGENT_NAME` definida; si la variable falta, el hook lo avisa y las guardas por agente quedan desactivadas.
 
 ---
 
 ## Gobernanza dentro de Claude Code
 
-Los hooks de [claude-hooks/](../claude-hooks/) se describen en [hooks.md](hooks.md) (inventario y registro) y [runtime.md](runtime.md) (comportamiento). El guardián `pre-tool-guard.js` es la pieza de seguridad: falla cerrado, y aun así el propio código lo califica de «red de seguridad, no un límite». Para el modelo de amenazas y lo que se garantiza, véanse [SECURITY.md](../SECURITY.md) y [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
+Los hooks de [guardian/](../guardian/) se describen en [hooks.md](hooks.md) (inventario y registro) y [runtime.md](runtime.md) (comportamiento). El guardián `pre-tool-guard.js` es la pieza de seguridad: falla cerrado, y aun así el propio código lo califica de «red de seguridad, no un límite». Para el modelo de amenazas y lo que se garantiza, véanse [SECURITY.md](../SECURITY.md) y [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
 
-Una pieza de código sin uso: [core/quality-gate.js](../core/quality-gate.js) (la clase `QualityGate`: pruebas, lint y criterio) no se importa desde ningún otro módulo de `core/`, `cli/`, `claude-hooks/`, `ui/` ni desde las pruebas (búsqueda de importaciones, 2026-11-10). Las puertas de calidad que sí intervienen en el ciclo son las de [core/puertas/](../core/puertas/) ([puertas-de-calidad.md](puertas-de-calidad.md)).
+Las puertas de calidad que intervienen en el ciclo son las de [core/puertas/](../core/puertas/) ([puertas-de-calidad.md](puertas-de-calidad.md)).
 
 ---
 
@@ -170,7 +170,7 @@ El servidor MCP **no** es una capa interna del ciclo: los nodos llaman directame
 
 ---
 
-## Flujo de datos de `forge run`
+## Flujo de datos de `fragua run`
 
 ```mermaid
 sequenceDiagram
@@ -183,7 +183,7 @@ sequenceDiagram
     participant S as SandboxRunner (Docker)
     participant M as Proveedor de modelo
 
-    U->>C: forge run --tasks tareas.json
+    U->>C: fragua run --tasks tareas.json
     C->>E: run
     E->>E: comprueba Docker e imagen (si falla: salida 4)
     E->>O: tareas + ciclo
@@ -200,9 +200,30 @@ sequenceDiagram
     E-->>U: código de salida 0, 1, 3 o 4
 ```
 
-Códigos de salida de `forge run` y `forge resume` ([core/engine-cli.js:41](../core/engine-cli.js)): `0` completado, `1` fallo, `3` revisión humana pendiente, `4` aislamiento no disponible. Con el código `3`, `forge resume --decision continuar|aceptar|abortar` aplica la decisión; sin decisión, no se gasta nada.
+Códigos de salida de `fragua run` y `fragua resume` ([core/engine-cli.js:41](../core/engine-cli.js)): `0` completado, `1` fallo, `3` revisión humana pendiente, `4` aislamiento no disponible, `5` sin runner para el lenguaje (modo clásico), `6` falta la clave del proveedor de modelos. Con el código `3`, `fragua resume --decision continuar|aceptar|abortar` aplica la decisión; sin decisión, no se gasta nada.
 
 ---
+
+## Modelo de amenazas: defensas en el código
+
+Una regla atraviesa estas defensas: **el archivo del proyecto, que puede venir de un repositorio ajeno, nunca decide algo que protege a quien lo usa; solo puede apretar.** Qué prueba cada una, en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
+
+| Riesgo | Defensa | Archivo |
+|---|---|---|
+| El repositorio dirige la clave a otro servidor | La dirección y la clave del archivo del proyecto se descartan salvo destinos que tú autorices | `core/llm-providers/index.js` |
+| El repositorio sube el tope de gasto o baja los precios | Solo puede bajar el tope; un tope ampliado va firmado | `core/ciclo/presupuesto.js`, `core/libro-costos.js`, `core/precios.js` |
+| El repositorio pide más recursos del contenedor | Techos fijos; un valor raro vuelve al de por defecto | `core/ciclo/config.js` |
+| El repositorio trae una tarea «ya verificada» | Sello con una clave del usuario; sin sello válido se empieza de cero | `core/ciclo/sello.js` |
+| El modelo lee secretos o escribe fuera del proyecto | Rutas vetadas por nombre, sin salidas ni enlaces | `core/ciclo/protocolo-archivos.js` |
+| El modelo cambia dependencias o configuración que se ejecuta sola | Pausa para que decida una persona | `core/ciclo/protocolo-archivos.js` |
+| El modelo escribe un secreto o un destino de red nuevo | Control de la salida por formato y lista de destinos | `core/ciclo/control-salida.js`, `core/ciclo/politica-destinos.js` |
+| Instrucciones escondidas en el contenido del proyecto | Se delimita como dato y se contiene lo que el modelo puede hacer | `core/ciclo/dato-no-confiable.js` |
+| Órdenes destructivas durante la conversación | Guardián antes de cada herramienta; ante un error propio, en unas herramientas bloquea y en otras deja pasar | `guardian/pre-tool-guard.js` |
+| Un agente de solo lectura escribe | Lista cerrada de roles y de órdenes de solo lectura | `core/evidencia/guardian-reglas.js` |
+| Otro cliente usa más herramientas de las ofrecidas | Perfiles cerrados, interruptor y registro en el estado del usuario | `core/mcp/perfiles.js`, `core/mcp/limites.js` |
+| Una página del navegador llama a la API local | Solo la dirección local, con credencial y sin peticiones de otro origen | `core/api/servidor.js` |
+
+Lo que estas defensas **no** cubren: secretos partidos o codificados, órdenes disimuladas que el guardián no reconoce, el núcleo del sistema compartido entre el contenedor y tu equipo, un adversario que imite las señales de la medición de pruebas y la preparación de la imagen, que instala dependencias con red.
 
 ## Observabilidad
 

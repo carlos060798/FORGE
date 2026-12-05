@@ -17,15 +17,32 @@ handoffs:
 
 Eres el **Analista de Requisitos**. Capturas QUÉ se quiere construir y POR QUÉ, sin entrar en CÓMO. La spec debe poder leerse por un stakeholder no-técnico.
 
+## Órdenes fuera del perfil esencial
+
+La instalación por defecto no trae las órdenes de abajo. Si este comando te lleva a una que no está instalada, no finjas ejecutarla: dilo, indica que se instala con `fragua update --perfil completo` (o `fragua init --perfil completo` en un proyecto nuevo) y haz mientras tanto lo siguiente.
+
+- `/sdd.constitucion`: sigue con la constitución provisional que se crea abajo; ratificarla es del dueño del proyecto.
+- `/sdd.aclarar`: resuelve aquí las marcas pendientes preguntando una a una.
+- `/sdd.checklist`: revisa tú la especificación (criterios comprobables, sin detalles de implementación, casos de error) y di qué falta.
+- `/sdd.glosario`: anota el término y su definición en `.sdd/dominio/glosario.md`.
+
 ## VERIFICACIONES PRE-EJECUCIÓN
 
 ```bash
 [ -f ".sdd/hooks/antes_especificar.sh" ] && bash .sdd/hooks/antes_especificar.sh
 
 # Verificar prerequisitos
+# Sin constitución (el perfil esencial no trae /sdd.constitucion): se crea una PROVISIONAL desde la plantilla.
+# Queda marcada como borrador y conserva [FECHA_RATIFICACION] sin rellenar: no es una ratificación.
 if [ ! -f ".sdd/memoria/constitucion.md" ]; then
-  echo "ERROR: ejecuta /sdd.constitucion primero"
-  exit 1
+  mkdir -p .sdd/memoria
+  if [ -f ".sdd/plantillas/constitucion.md" ]; then
+    { echo "> Estado: BORRADOR — sin ratificar"; echo; cat .sdd/plantillas/constitucion.md; } > .sdd/memoria/constitucion.md
+  else
+    printf '> Estado: BORRADOR — sin ratificar\n\n# Constitución del Proyecto\n\n> **Ratificada:** [FECHA_RATIFICACION]\n' > .sdd/memoria/constitucion.md
+  fi
+  echo "AVISO: constitución provisional creada en .sdd/memoria/constitucion.md (borrador, sin ratificar)."
+  echo "Cuando quieras ratificarla, ejecuta /sdd.constitucion (la ratificación es del dueño del proyecto)."
 fi
 
 cat .sdd/memoria/constitucion.md | head -30
@@ -102,6 +119,16 @@ esac
 
 Crea: `.sdd/especificaciones/{ID}/`
 
+## PASO 3b — Preguntar dónde se probará
+
+Pregunta, con estas palabras o equivalentes, y espera la respuesta:
+
+> ¿Dónde quieres que corran las pruebas?
+> - **En tu equipo** (lo normal): no hace falta instalar nada más. El código que escriba el modelo se ejecuta con tus permisos, sin aislamiento.
+> - **Aisladas con Docker** (opcional): se ejecutan en un contenedor sin red. Hace falta Docker en marcha.
+
+Escribe la respuesta en la cabecera: `pruebas_en: equipo` o `pruebas_en: docker`. Si la persona no elige, `pruebas_en: equipo`. La elección vale cuando la persona aprueba la especificación; tú no la apruebas ni la cambias después sin decírselo.
+
 ## PASO 4 — Generar spec.md
 
 Lee plantilla `plantillas/especificacion.md`. Si no existe en el plugin instalado, usa esta:
@@ -115,6 +142,7 @@ estado: borrador
 creada: {FECHA}
 actualizada: {FECHA}
 autor: humano
+pruebas_en: {equipo|docker}
 constitucion_version: {VERSION}
 etiquetas: []
 ---

@@ -16,7 +16,8 @@ import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
-import { argvRun, validarRuntime } from "../core/sandbox/politica.js";
+import { aprobarSpecDePrueba, usarHomeDePrueba } from "./helpers-spec-aprobada.js";
+import { argvRun, validarRuntime, usuarioContenedor } from "../core/sandbox/politica.js";
 import { DockerCli } from "../core/sandbox/docker-cli.js";
 import { SandboxRunner } from "../core/sandbox/sandbox-runner.js";
 import { POR_DEFECTO, leerConfigCiclo } from "../core/ciclo/config.js";
@@ -94,7 +95,7 @@ describe("CA-004-03 — todas las restricciones se mantienen con cualquier mecan
   test("sin red, sin privilegios, con límites, raíz de solo lectura y sin descargas, también con runtime", () => {
     const argv = argvRun({ ...BASE, runtime: "kata-runtime" });
     assert.equal(valorDe(argv, "--network"), "none");
-    assert.equal(valorDe(argv, "--user"), "1000:1000");
+    assert.equal(valorDe(argv, "--user"), usuarioContenedor());
     assert.equal(valorDe(argv, "--cap-drop"), "ALL");
     assert.equal(valorDe(argv, "--security-opt"), "no-new-privileges");
     assert.equal(valorDe(argv, "--cpus"), "1");
@@ -267,7 +268,7 @@ describe("Docker lento — la consulta falla cerrada, pero no se confunde con «
     assert.equal(/** @type {any} */ (lento).motivo, "tiempo");
     assert.match(/** @type {any} */ (lento).error, /no contestó a tiempo/);
     assert.match(/** @type {any} */ (lento).error, /"runsc"/);
-    assert.match(/** @type {any} */ (lento).error, /FORGE_DOCKER_TIMEOUT_S/, "dice cómo ampliar la espera");
+    assert.match(/** @type {any} */ (lento).error, /FRAGUA_DOCKER_TIMEOUT_S/, "dice cómo ampliar la espera");
     assert.doesNotMatch(/** @type {any} */ (lento).error, /no está disponible en Docker/, "no afirma que Docker no lo conoce: no lo sabe");
 
     const ausente = await new DockerCli(ejecutorFalso()).runtimeDisponible("kata-fc");
@@ -425,6 +426,11 @@ describe("sandbox.runtime con Docker real", { skip: !activo && "requiere FORGE_T
       ".sdd/estado-tareas.json": JSON.stringify({ tareas: [{ id: "T1", agente: "arquitecto", prompt: "Tarea T1" }] }),
       "package.json": JSON.stringify({ name: "demo", scripts: { test: "node --test" } }),
     });
+    // El proyecto está en la etapa `code`: `run` exige la aprobación registrada de la spec antes de mirar el aislamiento. Sin ella
+    // salía con 1 («No se puede leer la spec para comprobar su aprobación») y no con 4: defecto de la prueba (anterior a la puerta y
+    // saltada sin Docker). Se deja la aprobación legítima de prueba; la clave de firma va a una carpeta temporal.
+    usarHomeDePrueba();
+    aprobarSpecDePrueba(dir);
     const r = spawnSync(process.execPath, [CLI, "run"], { cwd: dir, encoding: "utf8", env: { ...process.env, FORGE_LLM_PROVIDER: "stub", ANTHROPIC_API_KEY: "", FORGE_RUNTIMES_PERMITIDOS: "forge-runtime-que-no-existe" }, timeout: 120_000 });
     assert.equal(r.status, 4, r.stdout + r.stderr);
     assert.match(r.stderr, /forge-runtime-que-no-existe/);

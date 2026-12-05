@@ -59,13 +59,25 @@ describe("empaquetado", () => {
   test("las rutas relativas a utils/ ya no se mandan ejecutar desde los comandos", () => {
     for (const md of [join(ROOT, "commands", "sdd.adr.md"), join(ROOT, "skills", "adr-indexer", "SKILL.md")]) {
       assert.ok(!/node utils\//.test(readFileSync(md, "utf8")), md);
-      assert.match(readFileSync(md, "utf8"), /forge adr /);
+      assert.match(readFileSync(md, "utf8"), /fragua adr /);
     }
   });
 
-  test("scripts/test-bus.mjs no se publica y utils/ sí", () => {
-    assert.ok(!seEmpaqueta("scripts/test-bus.mjs"));
+  test("utils/ se publica", () => {
     assert.ok(seEmpaqueta("utils/adr-parser.js"));
+  });
+
+  test("lo que enlazan las guías rápidas viaja en el paquete, incluida la traducción", () => {
+    const rotos = [];
+    for (const guia of ["QUICK-START.md", "QUICK-START.en.md"]) {
+      assert.ok(seEmpaqueta(guia), `${guia} no viaja en el paquete`);
+      for (const m of readFileSync(join(ROOT, guia), "utf8").matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)) {
+        const destino = m[1];
+        if (/^[a-z][a-z0-9+.-]*:/i.test(destino)) continue;
+        if (!existsSync(join(ROOT, destino)) || !seEmpaqueta(destino)) rotos.push(`${guia} → ${destino}`);
+      }
+    }
+    assert.deepEqual(rotos, []);
   });
 
   test("`forge adr` escanea un proyecto y `forge help` y `forge run --help` muestran la ayuda", () => {
@@ -85,9 +97,9 @@ describe("empaquetado", () => {
 
   test("el paquete se instala con el nombre y el comando documentados", () => {
     assert.equal(pkg.name, PAQUETE);
-    assert.ok(pkg.bin.forge);
-    assert.ok(statSync(join(ROOT, pkg.bin.forge)).isFile());
-    assert.match(readFileSync(join(ROOT, pkg.bin.forge), "utf8"), /^#!\/usr\/bin\/env node/);
+    assert.ok(pkg.bin.fragua);
+    assert.ok(statSync(join(ROOT, pkg.bin.fragua)).isFile());
+    assert.match(readFileSync(join(ROOT, pkg.bin.fragua), "utf8"), /^#!\/usr\/bin\/env node/);
     assert.match(readFileSync(join(ROOT, "README.md"), "utf8"), /npm install -g fragua/);
   });
 });

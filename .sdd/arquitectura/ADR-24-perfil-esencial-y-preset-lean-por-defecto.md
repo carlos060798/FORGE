@@ -1,10 +1,12 @@
 # ADR-24: Perfil de instalación `esencial` y preset de agentes `lean` por defecto
 
-> Estado: propuesta (implementada en la rama `fase-2-puerta-de-entrada` por el plan MVP, 2026-11-09; pendiente de aceptación formal del dueño)  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Estado: propuesta  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
 > Fecha: 2026-11-09
 > Spec relacionada: 2026-11-09-puerta-de-entrada-solo-dev
 > Autor: Claude (pendiente de aceptación por el dueño)
 > No cambia ADR-09 (activación y versión) ni ADR-19 (modelos y precios configurables).
+
+**Nota de estado:** Implementada en la rama `fase-2-puerta-de-entrada` por el plan MVP, 2026-11-09; pendiente de aceptación formal del dueño.
 
 ## Contexto
 
@@ -43,4 +45,4 @@ Si los usuarios piloto (Fase 3) piden de forma recurrente comandos que no están
 
 - `.sdd/especificaciones/2026-11-09-puerta-de-entrada-solo-dev/spec.md`
 - `core/instalacion/perfiles.js`, `cli/comandos/instalar.js`, `configuracion-ejemplo/sdd.config.yaml`, `presets/lean.yaml`
-- `docs/informes/EVALUACION-DEL-MARCO.md` (H-05 a H-07), `docs/informes/MADUREZ-FORGE.md` (hoja de ruta, punto 11)
+- `docs/informes/EVALUACION-DEL-MARCO.md` (H-05 a H-07; retirado del árbol el 2026-12-04, `git show 1d63417:docs/informes/EVALUACION-DEL-MARCO.md`), `docs/informes/MADUREZ-FORGE.md` (hoja de ruta, punto 11)

@@ -60,7 +60,7 @@ function agentes() {
     const { cabecera: c, cuerpo } = leerCabecera(leer(join(dir, f)));
     return {
       archivo: f, nombre: c.name ?? f.replace(/\.md$/, ''), descripcion: c.description ?? '',
-      modelo: c.model ?? '', herramientas: lista(c.tools), meta: c.goal ? 'sí' : 'no',
+      modelo: c.nivel ?? c.model ?? '', herramientas: lista(c.herramientas ?? c.tools), meta: c.goal ? 'sí' : 'no',
       lineas: cuerpo.split('\n').length,
     };
   });

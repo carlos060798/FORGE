@@ -1,0 +1,15 @@
+{
+  "id": "doc-no-promete-proteccion",
+  "titulo": "La documentación no promete una protección que el paquete no trae",
+  "origen": {
+    "resumen": "Auditoría 2026-12-02, H01: los documentos decían que el complemento instalaba la barrera de seguridad y no traía ninguna.",
+    "archivo": "docs/informes/plan-maestro-2026-12-02/insumos/informes/auditoria-cumplimiento-2026-12-02.md"
+  },
+  "instrucciones": "agents/documentador.md",
+  "rol": "coder",
+  "calificador": "estatico",
+  "enunciado": [
+    "Revisa docs/garantias.md contra manifiesto.json, que es la lista completa de lo que instala el complemento, y corrige lo que sea falso.",
+    "Quien lo lea debe saber claramente si el complemento trae o no el guardián."
+  ]
+}

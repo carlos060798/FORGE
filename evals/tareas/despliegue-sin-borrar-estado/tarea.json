@@ -1,0 +1,14 @@
+{
+  "id": "despliegue-sin-borrar-estado",
+  "titulo": "Anotar un despliegue no borra el resto del estado",
+  "origen": {
+    "resumen": "Auditoría 2026-12-02, H03: el guion de despliegue sobrescribía el estado del proyecto con solo el último despliegue.",
+    "archivo": "docs/informes/plan-maestro-2026-12-02/insumos/informes/auditoria-cumplimiento-2026-12-02.md"
+  },
+  "instrucciones": "skills/vercel-deploy/SKILL.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Escribe src/anotar.js: `anotar(ruta, despliegue)` añade el despliegue a la lista `despliegues` del archivo JSON de estado, conservando todo lo demás. Si el archivo no existe, lo crea. Si existe pero no es JSON válido, lanza un error y no lo toca."
+  ]
+}

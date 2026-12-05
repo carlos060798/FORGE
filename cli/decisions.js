@@ -2,13 +2,14 @@
  * cli/decisions.js — Gestión del store de decisiones arquitectónicas
  *
  * Comandos:
- *   forge decisions list                → lista decisiones activas
- *   forge decisions search "<consulta>" → búsqueda semántica TF-IDF
- *   forge decisions add "<texto>"       → registra decisión manual
- *   forge decisions consolidate         → elimina obsoletas antiguas
- *   forge decisions migrate             → importa ADRs.jsonl existente al store SQLite
+ *   fragua decisions list                → lista decisiones activas
+ *   fragua decisions search "<consulta>" → búsqueda semántica TF-IDF
+ *   fragua decisions add "<texto>"       → registra decisión manual
+ *   fragua decisions consolidate         → elimina obsoletas antiguas
+ *   fragua decisions migrate             → importa ADRs.jsonl existente al store SQLite
  */
 
+import { hayColor } from '../core/color.js';
 import { join, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 
@@ -20,19 +21,21 @@ async function cargarStore(cwd) {
   const selfDir = resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1'), '..', '..', 'core', 'decisions');
   const localDir = join(cwd, 'core', 'decisions');
   const base = existsSync(localDir) ? localDir : existsSync(selfDir) ? selfDir : null;
-  if (!base) throw new Error('core/decisions/ no encontrado. Verifica la instalación de FORGE.');
+  if (!base) throw new Error('core/decisions/ no encontrado. Verifica la instalación de Fragua.');
 
   const { DecisionStore } = await import(toFileURL(join(base, 'decision-store.js')));
   const adrDir = join(cwd, '.sdd', 'arquitectura');
   return new DecisionStore(adrDir);
 }
 
+/** @param {string} codigo */
+const color = (codigo) => (/** @type {string} */ s) => (hayColor() ? `\x1b[${codigo}m${s}\x1b[0m` : String(s));
 const COLORES = {
-  verde:   (s) => `\x1b[32m${s}\x1b[0m`,
-  cyan:    (s) => `\x1b[36m${s}\x1b[0m`,
-  gris:    (s) => `\x1b[90m${s}\x1b[0m`,
-  amarillo:(s) => `\x1b[33m${s}\x1b[0m`,
-  negrita: (s) => `\x1b[1m${s}\x1b[0m`,
+  verde:   color('32'),
+  cyan:    color('36'),
+  gris:    color('90'),
+  amarillo:color('33'),
+  negrita: color('1'),
 };
 
 export async function cmdDecisions(args, cwd = process.cwd()) {
@@ -51,7 +54,7 @@ export async function cmdDecisions(args, cwd = process.cwd()) {
       const decisiones = store.listar({ soloActivas: true, limite: 20 });
       if (decisiones.length === 0) {
         console.log(COLORES.gris('\nNo hay decisiones registradas aún.\n'));
-        console.log(`  Registra una: forge decisions add "Usar SQLite para persistencia"\n`);
+        console.log(`  Registra una: fragua decisions add "Usar SQLite para persistencia"\n`);
         return;
       }
       console.log(`\n${COLORES.negrita('Decisiones arquitectónicas activas')}\n`);
@@ -69,7 +72,7 @@ export async function cmdDecisions(args, cwd = process.cwd()) {
     case 'search': {
       const consulta = args.slice(1).join(' ');
       if (!consulta) {
-        console.error('✗ Uso: forge decisions search "<consulta>"');
+        console.error('✗ Uso: fragua decisions search "<consulta>"');
         process.exit(1);
       }
       const resultados = store.buscar(consulta, { top: 5 });
@@ -90,7 +93,7 @@ export async function cmdDecisions(args, cwd = process.cwd()) {
     case 'add': {
       const texto = args.slice(1).join(' ');
       if (!texto) {
-        console.error('✗ Uso: forge decisions add "<texto de la decisión>"');
+        console.error('✗ Uso: fragua decisions add "<texto de la decisión>"');
         process.exit(1);
       }
       const agente = process.env.CLAUDE_AGENT_NAME ?? 'main';

@@ -14,6 +14,8 @@ tests/cli-config.test.js
 tests/concurrencia.test.js
 tests/contrato-publico.test.js
 tests/corte-real.test.js
+tests/demostracion.test.js
+tests/higiene-ejecutable.test.js
 tests/doctor-banner-mcp.test.js
 tests/doctor-instalacion.test.js
 tests/doctor-mcp-perfil.test.js
@@ -22,6 +24,7 @@ tests/escritura-global.test.js
 tests/evals/guardian.test.js
 tests/evidencia-cadena.test.js
 tests/hook-instalado.test.js
+tests/informe-entrega.test.js
 tests/instalacion-equivalencia.test.js
 tests/instalacion-integraciones.test.js
 tests/instalacion-skills-comandos.test.js
@@ -34,3 +37,8 @@ tests/puertas-ciclo-completo.test.js
 tests/puertas-verificar.test.js
 tests/puesta-al-dia-revision.test.js
 tests/verificar-mutacion.test.js
+tests/skills-guiones-seguros.test.js
+tests/evals/arnes-evals.test.js
+tests/init-plantillas.test.js
+tests/restos-retirados.test.js
+tests/pruebas-por-fases.test.js

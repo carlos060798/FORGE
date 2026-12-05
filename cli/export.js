@@ -5,10 +5,10 @@
  * con cualquier host (Claude Code, Cursor, Copilot, Gemini CLI, terminal).
  *
  * Uso:
- *   forge export                          → formato speckit por defecto
- *   forge export --format=speckit         → spec.md + plan.md + tasks.md (GitHub Spec Kit)
- *   forge export --format=openspec        → openspec.json (OpenSpec)
- *   forge export --format=speckit --out=./export-dir
+ *   fragua export                          → formato speckit por defecto
+ *   fragua export --format=speckit         → spec.md + plan.md + tasks.md (GitHub Spec Kit)
+ *   fragua export --format=openspec        → openspec.json (OpenSpec)
+ *   fragua export --format=speckit --out=./export-dir
  */
 
 import {
@@ -16,6 +16,7 @@ import {
 } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { validateArtefacto } from '../core/schemas/index.js';
+import { specActivaDeEstado } from '../core/aprobaciones-identidad.js';
 import { crearDirectorio, escribirArchivo } from '../core/escritura-segura.js';
 
 /** Versión del paquete: se lee de package.json para que lo exportado no declare una versión antigua (spec 2026-11-11-correcciones-de-precision). */
@@ -39,7 +40,7 @@ function leerIR(cwd) {
 }
 
 function leerSpec(cwd, estado) {
-  const specId = estado.spec_activa;
+  const specId = specActivaDeEstado(estado);
   if (!specId) return null;
   const path = join(cwd, '.sdd', 'especificaciones', specId, 'spec.md');
   if (!existsSync(path)) return null;
@@ -220,7 +221,7 @@ function exportarOpenSpec(ir, estado, tareas, adrs) {
     adrs,
     meta: {
       ir_id: ir?.id ?? null,
-      spec_activa: estado.spec_activa ?? null,
+      spec_activa: specActivaDeEstado(estado),
       plan_activo: estado.plan_activo ?? null,
     },
   };
@@ -281,7 +282,7 @@ ${adrs.length > 0 ? '| `decisions.md` | Architecture Decision Records |\n' : ''}
 
 1. Abre \`spec.md\` en tu editor/agente favorito (Cursor, Copilot, Gemini CLI, etc.)
 2. El agente puede leer la spec y continuar el trabajo sin necesitar FORGE instalado
-3. Para volver a FORGE: \`forge import --from=${format} --dir=.\`
+3. Para volver a FORGE: \`fragua import --from=${format} --dir=.\`
 `);
 
     console.log(`✅ Exportado en formato Spec Kit → ${outDir}/`);

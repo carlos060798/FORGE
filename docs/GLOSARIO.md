@@ -11,11 +11,11 @@ Definiciones de los términos que usa la documentación, comprobadas contra el c
 
 ### Anfitrión
 
-La **herramienta de código** en la que se usa Fragua (Claude Code, Codex, Cursor, Copilot, Gemini CLI…). Claude Code es el nativo: recibe comandos, subagentes y hooks. En las demás, Fragua instala solo skills (las propias y las generadas de los comandos) y `AGENTS.md`; no instala comandos, agentes ni hooks. Ver [RELACION-CON-CLAUDE-CODE.md](RELACION-CON-CLAUDE-CODE.md).
+La **herramienta de código** en la que se usa Fragua (Claude Code, Codex, Cursor, Copilot, Gemini CLI…). Claude Code recibe comandos, subagentes y hooks. Las demás reciben su variante: skills, roles, agentes nativos donde su formato está confirmado y `AGENTS.md`; el guardián, solo con `--con-hooks` y donde hay adaptador. Qué recibe cada una: [ANFITRIONES.md](ANFITRIONES.md).
 
 ### Integración
 
-La clave de `forge init --integracion <clave>` que fija el anfitrión de destino y, con él, la carpeta de skills y la forma de invocarlas. Se define en `core/instalacion/herramientas-destino.js`. Sin la opción, la integración es `claude`.
+La clave de `fragua init --integracion <clave>` que fija el anfitrión de destino y, con él, la carpeta de skills y la forma de invocarlas. Se define en `core/instalacion/herramientas-destino.js`. Sin la opción, la integración es `claude`.
 
 ### Agente
 
@@ -42,7 +42,7 @@ Un modelo de lenguaje concreto de un proveedor. Un agente es un rol; el modelo e
 
 ### Comando
 
-Una **etapa del pipeline invocable por el usuario**: archivo `.md` en `commands/` (instalado en `.claude/commands/`), que se invoca como `/sdd.nombre [argumentos]`. Hay **39 comandos**. En anfitriones que no son Claude Code se instalan como skills `sdd-*`.
+Una **etapa del pipeline invocable por el usuario**: archivo `.md` en `commands/` (instalado en `.claude/commands/`), que se invoca como `/sdd.nombre [argumentos]`. Hay **38 comandos**. En anfitriones que no son Claude Code se instalan como skills `sdd-*`.
 
 Los 8 comandos principales que avanzan el pipeline linealmente:
 1. `/sdd.descubrir`
@@ -58,11 +58,11 @@ Ver [workflows.md](workflows.md).
 
 ### Skill
 
-Una **skill** es un archivo `SKILL.md` en `skills/<nombre>/` (instalado en `.claude/skills/` o en la carpeta del anfitrión) con instrucciones que el modelo sigue. No es código que Fragua ejecute. Los comandos, los agentes o el propio modelo (por la descripción de la cabecera) la invocan. Hay **31 skills**. Ver [tools.md](tools.md).
+Una **skill** es un archivo `SKILL.md` en `skills/<nombre>/` (instalado en `.claude/skills/` o en la carpeta del anfitrión) con instrucciones que el modelo sigue. No es código que Fragua ejecute. Los comandos, los agentes o el propio modelo (por la descripción de la cabecera) la invocan. Hay **30 skills**. Ver [tools.md](tools.md).
 
 ### Hook
 
-Un script de `claude-hooks/` que **Claude Code** (no el modelo) ejecuta en un evento. Los que registra el plugin: `pre-tool-guard.js` (`PreToolUse`; exit 2 bloquea la acción), `agent-memory.js` y `post-write-conventions.js` (`PostToolUse`, sobre `Write|Edit`), y `context-manager.js` (`PostToolUse`); `ast-indexer.js` solo está en el `settings.json` de este repositorio. En `PostToolUse` el archivo ya está escrito: el exit 2 devuelve un mensaje al agente, no revierte. Los hooks no existen en otros anfitriones, y el motor (`forge run`, `resume`, `verificar`) no depende de ellos. Tabla completa en [hooks.md](hooks.md).
+Un script de `guardian/` que **Claude Code** (no el modelo) ejecuta en un evento. Los que registra el plugin: `pre-tool-guard.js` (`PreToolUse`; exit 2 bloquea la acción), `agent-memory.js` y `post-write-conventions.js` (`PostToolUse`, sobre `Write|Edit`), y `context-manager.js` (`PostToolUse`); `ast-indexer.js` solo está en el `settings.json` de este repositorio. En `PostToolUse` el archivo ya está escrito: el exit 2 devuelve un mensaje al agente, no revierte. Los hooks de Claude Code no existen en otros anfitriones: con `--con-hooks`, `fragua guardian evaluar --anfitrion <x>` los sustituye de forma opcional y sin probar en real (ver [ANFITRIONES.md](ANFITRIONES.md)). El motor (`fragua run`, `resume`, `verificar`) no depende de ellos. Tabla completa en [hooks.md](hooks.md).
 
 ### Perfil de instalación
 
@@ -70,7 +70,7 @@ Qué comandos recibe una instalación: `esencial` (6: `forge`, `sdd.especificar`
 
 ### Preset
 
-Un archivo de `presets/` (`lean`, `startup`, `enterprise`) que `forge init --preset <nombre>` aplica a `.sdd/sdd.config.yaml`: valores de configuración para un tipo de proyecto. Conserva los bloques propios del proyecto. Un nombre desconocido avisa y no aplica nada. Ver [referencia-cli.md](referencia-cli.md) y [configuration.md](configuration.md).
+Un archivo de `presets/` (`lean`, `startup`, `enterprise`) que `fragua init --preset <nombre>` aplica a `.sdd/sdd.config.yaml`: valores de configuración para un tipo de proyecto. Conserva los bloques propios del proyecto. Un nombre desconocido avisa y no aplica nada. Ver [referencia-cli.md](referencia-cli.md) y [configuration.md](configuration.md).
 
 ---
 
@@ -116,7 +116,7 @@ Registro de una decisión de arquitectura: contexto, opciones, decisión, consec
 
 ### Ciclo verificado
 
-El motor de `forge run` (`core/ciclo/`): un planificador divide la tarea, un agente de pruebas escribe las pruebas, el implementador escribe el código, las pruebas se ejecutan en un contenedor sin red, se miden con mutación y una persona aprueba. **El veredicto lo decide el código de salida de las pruebas, no el modelo.** Ver [ciclo-verificado.md](ciclo-verificado.md) y [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
+El motor de `fragua run` (`core/ciclo/`): un planificador divide la tarea, un agente de pruebas escribe las pruebas, el implementador escribe el código, las pruebas se ejecutan en un contenedor sin red, se miden con mutación y una persona aprueba. **El veredicto lo decide el código de salida de las pruebas, no el modelo.** Ver [ciclo-verificado.md](ciclo-verificado.md) y [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
 
 ### Aislamiento
 
@@ -128,11 +128,11 @@ La **medición de pruebas por mutación propia** (ADR-20, `core/ciclo/mutacion.j
 
 ### Puerta de calidad
 
-Una comprobación adicional que el proyecto declara en la sección `puertas:` de `.sdd/sdd.config.yaml` (tipos, linter, seguridad, cobertura). Corre en el mismo contenedor sin red que las pruebas y decide solo por el código de salida de su comando; lo que no pasa (incluidos tiempo agotado y herramienta ausente) no es éxito. Ver [puertas-de-calidad.md](puertas-de-calidad.md). No confundir con `core/quality-gate.js`, el gate más simple del modo clásico.
+Una comprobación adicional que el proyecto declara en la sección `puertas:` de `.sdd/sdd.config.yaml` (tipos, linter, seguridad, cobertura). Corre en el mismo contenedor sin red que las pruebas y decide solo por el código de salida de su comando; lo que no pasa (incluidos tiempo agotado y herramienta ausente) no es éxito. Ver [puertas-de-calidad.md](puertas-de-calidad.md).
 
 ### Cadena de evidencia
 
-Cada informe que guarda `forge verificar --registrar` en `.sdd/verificaciones/<id>.json` lleva un bloque `evidencia` que lo enlaza con el anterior y, si hay clave local, lo firma, de modo que alterar, borrar o reordenar informes se detecta. Ver [cadena-de-evidencia.md](cadena-de-evidencia.md).
+Cada informe que guarda `fragua verificar --registrar` en `.sdd/verificaciones/<id>.json` lleva un bloque `evidencia` que lo enlaza con el anterior y, si hay clave local, lo firma, de modo que alterar, borrar o reordenar informes se detecta. Ver [cadena-de-evidencia.md](cadena-de-evidencia.md).
 
 ### Aprobación con identidad
 
@@ -140,7 +140,7 @@ Una aprobación humana exige un terminal interactivo y un código de un solo uso
 
 ### Punto de guardado
 
-El estado del ciclo tras cada paso: un JSON por transición en `.sdd/motor/<sesión>/checkpoints/`, escrito con archivo temporal y renombrado, con su huella y su sello (`core/ciclo/checkpoint-archivos.js`). `forge resume` continúa desde el último válido; uno dañado se descarta y se usa el anterior. No confundir con `core/checkpoint.js`, que solo guarda la última tarea completada en `.estado-tareas.json`.
+El estado del ciclo tras cada paso: un JSON por transición en `.sdd/motor/<sesión>/checkpoints/`, escrito con archivo temporal y renombrado, con su huella y su sello (`core/ciclo/checkpoint-archivos.js`). `fragua resume` continúa desde el último válido; uno dañado se descarta y se usa el anterior.
 
 ### Sello
 
@@ -149,6 +149,18 @@ Un HMAC-SHA256 del estado del ciclo con una clave del **usuario**, fuera del pro
 ### Dato no confiable
 
 Todo texto que sale del árbol del proyecto y llega al modelo (archivos, nombres, salida de pruebas) lo controla quien lo escribió. Se entrega entre marcadores, con un identificador derivado del hash del contenido, como dato sin autoridad (`core/ciclo/dato-no-confiable.js`). Es una medida complementaria: la garantía de seguridad es la contención (rutas, herramientas, aislamiento), no que el modelo obedezca los marcadores.
+
+### Rojo obligatorio
+
+Antes de implementar, las pruebas recién escritas se ejecutan sin la implementación y tienen que fallar. Si siguen pasando, no se llama al implementador. Ver [ciclo-verificado.md](ciclo-verificado.md).
+
+### Diario y libro de gasto
+
+El **diario** guarda las respuestas de modelo ya pagadas para no repetirlas al reanudar (`core/ciclo/diario.js`). El **libro de gasto** (`gasto.jsonl`) anota los tokens de cada llamada y su precio; con él se aplica el tope.
+
+### Nivel de modelo y degradación
+
+Un nivel (`alto`, `medio`, `economico`) pide una capacidad sin nombrar un modelo (`core/llm-providers/niveles.js`). Al cruzar el umbral de gasto, cada rol baja de nivel o pasa a un modelo local, según la configuración.
 
 ### Cuarentena de pruebas
 

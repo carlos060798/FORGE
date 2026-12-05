@@ -162,45 +162,34 @@ describe("consistency — plugin.json ↔ commands/agents/skills reales", () => 
     readFileSync(join(ROOT, ".claude-plugin", "plugin.json"), "utf8")
   );
 
+  // Desde la spec 2026-12-01-independencia-del-anfitrion el manifiesto sigue la referencia oficial: `commands` y `skills`
+  // son rutas a sus carpetas (`./anfitriones/claude/commands/` generada, `./skills/`) y `agents` es la lista de archivos `.md`. Las reglas de forma
+  // están en tests/plugin-manifest.test.js; aquí se comprueba que no se desincronice del disco.
   const commandNames = mdFiles("commands").map((f) => stem(f));
 
-  // 7a. Todo comando en disco está declarado en plugin.json
-  for (const cmd of commandNames) {
-    test(`plugin.json declara el comando '${cmd}'`, () => {
-      assert.ok(
-        plugin.commands.includes(cmd),
-        `commands/${cmd}.md existe pero no está en plugin.json (commands)`
-      );
-    });
-  }
+  // 7a. La carpeta de comandos declarada es la real y tiene los comandos
+  test("plugin.json declara ./anfitriones/claude/commands/ (generada) y la carpeta tiene los comandos de la fuente", () => {
+    assert.deepEqual(plugin.commands, ["./anfitriones/claude/commands/"]);
+    assert.ok(commandNames.length > 0);
+    for (const cmd of commandNames) assert.ok(existsSync(join(ROOT, "anfitriones", "claude", "commands", `${cmd}.md`)), cmd);
+  });
 
-  // 7b. Todo comando declarado en plugin.json existe en disco
-  for (const cmd of plugin.commands) {
-    test(`comando declarado '${cmd}' existe en commands/`, () => {
-      assert.ok(
-        commandNames.includes(cmd),
-        `plugin.json declara '${cmd}' pero no existe commands/${cmd}.md`
-      );
-    });
-  }
-
-  // 7c. Todo agente en disco está declarado en plugin.json
+  // 7b. Todo agente de la fuente neutral tiene su artefacto de Claude Code declarado en plugin.json, y viceversa
   for (const agent of agentNames) {
-    test(`plugin.json declara el agente '${agent}'`, () => {
+    test(`plugin.json declara el agente generado './anfitriones/claude/agents/${agent}.md'`, () => {
       assert.ok(
-        plugin.agents.includes(agent),
-        `agents/${agent}.md existe pero no está en plugin.json (agents)`
+        plugin.agents.includes(`./anfitriones/claude/agents/${agent}.md`),
+        `agents/${agent}.md existe pero su artefacto de Claude Code no está en plugin.json (agents)`
       );
     });
   }
+  test("plugin.json no declara agentes que no existen", () => {
+    for (const r of plugin.agents) assert.ok(existsSync(join(ROOT, r)), `${r} declarado y ausente`);
+  });
 
-  // 7d. Toda skill (plana o carpeta) en disco está declarada en plugin.json
-  for (const skill of skillNames) {
-    test(`plugin.json declara la skill '${skill}'`, () => {
-      assert.ok(
-        plugin.skills.includes(skill),
-        `skills/${skill} existe pero no está en plugin.json (skills)`
-      );
-    });
-  }
+  // 7c. La carpeta de skills declarada es la real y contiene toda skill del disco
+  test("plugin.json declara ./skills/ y toda skill del disco está ahí", () => {
+    assert.deepEqual(plugin.skills, ["./skills/"]);
+    for (const skill of skillNames) assert.ok(existsSync(join(ROOT, "skills", skill)), skill);
+  });
 });

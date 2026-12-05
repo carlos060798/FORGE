@@ -1,5 +1,7 @@
 # Integraciones de FORGE con MCPs y servicios externos
 
+> Tipo: Referencia · Última revisión: sin registrar (este documento no lleva fecha ni commit de revisión)
+
 FORGE es extensible via **Model Context Protocol (MCP)**. Cada integración añade capacidades que FORGE puede invocar desde skills o comandos.
 
 ## Estado de integraciones
@@ -8,7 +10,7 @@ FORGE es extensible via **Model Context Protocol (MCP)**. Cada integración aña
 |---|---|---|
 | Vercel | ✅ Disponible | `skills/deploy-vercel/` |
 | GitHub | ✅ Disponible | `skills/github-connect/` |
-| Figma | ⚠️ Experimental: no hay skill; `mcp-figma/` está incompleto | — |
+| Figma | ⚠️ Sin integración propia: se usa el MCP de Figma de tu herramienta (ver más abajo). El servidor experimental del repositorio se retiró el 2026-12-04 | — |
 | Compartir progreso | ✅ Disponible | `skills/share-progress/` |
 | Slack | 🗺️ Roadmap | — |
 | Linear | 🗺️ Roadmap | — |
@@ -20,7 +22,7 @@ FORGE es extensible via **Model Context Protocol (MCP)**. Cada integración aña
 
 ### Requisito
 
-MCP de Vercel instalado en Claude Code. Verifica con `forge doctor`.
+MCP de Vercel instalado en Claude Code. Verifica con `fragua doctor`.
 
 ### Cómo activar
 
@@ -35,7 +37,7 @@ MCP de Vercel instalado en Claude Code. Verifica con `forge doctor`.
 /sdd.desplegar vercel → alias técnico del mismo flujo
 ```
 
-FORGE detecta automáticamente si el MCP está disponible via `forge doctor`. Si no está, sugiere instalarlo.
+FORGE detecta automáticamente si el MCP está disponible via `fragua doctor`. Si no está, sugiere instalarlo.
 
 ### Qué hace
 
@@ -112,7 +114,7 @@ Añadir a la tabla de routing en `commands/forge.md`:
 | "despliega en <servicio>" | skill `<nombre>` |
 ```
 
-### Paso 3 — Actualizar forge doctor
+### Paso 3 — Actualizar fragua doctor
 
 Añadir la detección del MCP en `cli/index.js` → función `cmdDoctor()`:
 

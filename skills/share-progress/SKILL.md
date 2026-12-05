@@ -1,12 +1,13 @@
 ---
 name: share-progress
-id: share-progress
-nombre: Compartir progreso del proyecto
-descripcion: Genera un resumen compartible del estado actual del pipeline Fragua en formato Markdown con estadísticas.
-aliases: ["/forge.compartir", "/forge share", "/forge progress"]
-version: 1.0.0
-description: Genera un resumen compartible en Markdown del estado del pipeline Fragua con estadísticas de fases, tareas y agentes. Úsala cuando el usuario quiera compartir o reportar el avance del proyecto.
-allowed-tools: Read, Bash
+description: "Genera un resumen compartible en Markdown del estado del pipeline de Fragua, con estadísticas de fases, tareas y agentes. Úsala cuando la persona quiera compartir o reportar el avance del proyecto."
+allowed-tools: Read Bash
+metadata:
+  forge-id: "share-progress"
+  forge-nombre: "Compartir progreso del proyecto"
+  forge-descripcion: "Genera un resumen compartible del estado actual del pipeline Fragua en formato Markdown con estadísticas."
+  forge-aliases: "[\"/forge.compartir\", \"/forge share\", \"/forge progress\"]"
+  forge-version: "1.0.0"
 ---
 
 # Skill: Compartir Progreso
@@ -20,6 +21,8 @@ Generar un resumen estructurado y visualmente atractivo del estado actual del pr
 - Cuando el usuario escribe `/forge.compartir`, `/forge share`, o `/forge progress`
 - Cuando el usuario pide "genera un resumen del estado"
 - Cuando el usuario quiere compartir progreso con su equipo
+
+> Alias de skill: lo reconoce tu asistente; no es una orden de la CLI de Fragua.
 
 ## Qué genera
 

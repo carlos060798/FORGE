@@ -14,7 +14,7 @@
  *
  * Los contadores (por sesión y por día) se guardan en el estado del USUARIO, fuera del árbol del proyecto
  * (`<estado>/sesiones/<sesion>.jsonl` y `<estado>/dias/<AAAA-MM-DD>.jsonl`; ver `estado-usuario.js`):
- * valen entre los comandos de `forge integraciones`, que son procesos distintos, y un repositorio no
+ * valen entre los comandos de `fragua integraciones`, que son procesos distintos, y un repositorio no
  * puede reiniciarlos fabricando un `sesion.json` (H9). El interruptor por archivo sigue en el árbol:
  * solo puede APAGAR.
  */
@@ -46,9 +46,9 @@ export class ErrorIntegracionesApagadas extends Error {
   constructor(origen, valorNoReconocido = false) {
     super(origen === 'variable'
       ? (valorNoReconocido
-        ? 'Las integraciones están apagadas por seguridad: el valor de FORGE_INTEGRACIONES no se reconoce (solo «normal» o «apagado»; ante la duda se apaga). No se hace ninguna operación; corrige el valor o quita la variable.'
-        : 'Las integraciones están apagadas (FORGE_INTEGRACIONES=apagado). No se hace ninguna operación; para volver a activarlas, quita la variable.')
-      : 'Las integraciones están apagadas (existe .sdd/integraciones/apagado). No se hace ninguna operación; para volver a activarlas, borra ese archivo o usa «forge integraciones encender».');
+        ? 'Las integraciones están apagadas por seguridad: el valor de FRAGUA_INTEGRACIONES no se reconoce (solo «normal» o «apagado»; ante la duda se apaga). No se hace ninguna operación; corrige el valor o quita la variable.'
+        : 'Las integraciones están apagadas (FRAGUA_INTEGRACIONES=apagado). No se hace ninguna operación; para volver a activarlas, quita la variable.')
+      : 'Las integraciones están apagadas (existe .sdd/integraciones/apagado). No se hace ninguna operación; para volver a activarlas, borra ese archivo o usa «fragua integraciones encender».');
     this.name = 'ErrorIntegracionesApagadas';
     this.codigo = 'apagado';
     this.origen = origen;
@@ -58,7 +58,7 @@ export class ErrorIntegracionesApagadas extends Error {
 export class ErrorTopeIntegraciones extends Error {
   /** @param {string} proveedor @param {number} tope @param {'sesion'|'dia'} [ambito] */
   constructor(proveedor, tope, ambito = 'sesion') {
-    super(`Se alcanzó el tope de ${tope} operaciones de ${proveedor} ${ambito === 'dia' ? 'hoy (tope diario)' : 'en esta sesión'}. Se detiene para que una persona revise lo hecho (forge integraciones estado); si es correcto, sube topes_operaciones_por_sesion en .sdd/sdd.config.yaml o empieza otra sesión.`);
+    super(`Se alcanzó el tope de ${tope} operaciones de ${proveedor} ${ambito === 'dia' ? 'hoy (tope diario)' : 'en esta sesión'}. Se detiene para que una persona revise lo hecho (fragua integraciones estado); si es correcto, sube topes_operaciones_por_sesion en .sdd/sdd.config.yaml o empieza otra sesión.`);
     this.name = 'ErrorTopeIntegraciones';
     this.codigo = 'tope_operaciones';
     this.requiereRevisionHumana = true;
@@ -91,7 +91,7 @@ export function estadoInterruptor(cwd, env = process.env) {
   if (v !== '' && v !== 'normal') {
     return {
       apagado: true, origen: 'variable', valorNoReconocido: true,
-      aviso: 'FORGE_INTEGRACIONES tiene un valor que no se reconoce (solo «normal» o «apagado»): por seguridad las integraciones quedan APAGADAS. Corrige el valor o quita la variable.',
+      aviso: 'FRAGUA_INTEGRACIONES tiene un valor que no se reconoce (solo «normal» o «apagado»): por seguridad las integraciones quedan APAGADAS. Corrige el valor o quita la variable.',
     };
   }
   try {

@@ -1,13 +1,15 @@
 ---
-description: Genera reporte de cumplimiento regulatorio (GDPR, SOC2, ISO 27001, HIPAA) contra el estado actual del proyecto.
+description: Instrucciones al modelo para redactar un diagnóstico orientativo frente a GDPR, SOC2, ISO 27001 o HIPAA y señalar posibles huecos. No certifica ni garantiza cumplimiento y no es asesoría legal: lo confirma una persona cualificada.
 allowed-tools: Read, Bash
 ---
 
-# /sdd.compliance — Reporte de Cumplimiento Regulatorio
+# /sdd.compliance — Diagnóstico orientativo de cumplimiento
+
+> **Esto son instrucciones al modelo, no una garantía.** El resultado es la opinión de un modelo sobre los archivos que leyó: puede omitir huecos o inventarlos. No certifica nada y no es asesoría legal.
 
 ## Descripción
 
-Genera un reporte en tiempo real que diagnostica el estado de compliance del proyecto contra regulaciones internacionales (GDPR, SOC2, ISO 27001, HIPAA). Identifica gaps, asigna un nivel de riesgo y recomienda acciones concretas.
+Redactas un diagnóstico orientativo del proyecto frente a GDPR, SOC2, ISO 27001 o HIPAA a partir de lo que puedas leer en sus archivos. Señalas posibles huecos, propones un nivel de riesgo y recomiendas acciones.
 
 ---
 
@@ -26,7 +28,7 @@ Sin opciones: genera reporte completo (todas las regulaciones activas).
 /sdd.compliance --framework=soc2              # Solo SOC2
 /sdd.compliance --framework=iso27001          # Solo ISO 27001
 /sdd.compliance --framework=hipaa             # Solo HIPAA
-/sdd.compliance --output=json                 # Salida en JSON (para CI/CD)
+/sdd.compliance --output=json                 # Salida en JSON (para leerla con otra herramienta)
 /sdd.compliance --strict                      # Reporta warnings como errores
 ```
 
@@ -77,9 +79,8 @@ El comando analiza qué restricciones están configuradas en el proyecto:
 
 ```
 ✅ Agentes especializados:
-   ✓ security_agent (detecta vulnerabilidades)
-   ✓ auditor_agent (genera logs)
-   ✓ documentador_agent (escribe especificaciones)
+   ✓ seguridad (revisa vulnerabilidades)
+   ✓ documentador (escribe documentación)
 ```
 
 ---
@@ -109,7 +110,7 @@ El comando evalúa cada regulación activa contra el estado actual del proyecto.
 │                   │        │ 45 items │          │             │
 ├────────────────────┼────────┼──────────┼──────────┼─────────────┤
 │ 4. Encriptación    │   ⚠️   │ En       │ MEDIO    │ Ejecutar    │
-│    de datos en     │        │ tránsito │          │ /sdd.spec   │
+│    de datos en     │        │ tránsito │          │ la spec     │
 │    tránsito        │        │ OK, en   │          │ y mencionar │
 │                   │        │ reposo?  │          │'data at rest│
 ├────────────────────┼────────┼──────────┼──────────┼─────────────┤
@@ -125,7 +126,7 @@ El comando evalúa cada regulación activa contra el estado actual del proyecto.
 
 | Estado | Significado | Acción |
 |--------|-------------|--------|
-| ✅ | Cumplimiento verificado | Ninguna — mantén el control |
+| ✅ | Hay indicios en los archivos leídos | Confírmalo con quien responda de la norma |
 | ⚠️ | Cumplimiento parcial / Gap menor | Ejecución de comando recomendado |
 | ❌ | No cumple — riesgo alto | Detener cambios, ejecutar acción inmediatamente |
 
@@ -250,14 +251,14 @@ Al terminar, el comando te da una recomendación estratégica:
 ```
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-✅ CUMPLIMIENTO CERTIFICADO
+✅ SIN HUECOS EN LO REVISADO (no es una certificación)
 
 Preset:     enterprise
 Frameworks: GDPR ✓, SOC2 ✓, ISO 27001 ✓, HIPAA ✓
 Agentes:    security ✓, auditor ✓, documentador ✓
 Gaps:       0
 
-Tu proyecto está ready para auditoría. Recomendación:
+Esto no significa que el proyecto cumpla la norma. Recomendación:
 
 1. Ejecuta /sdd.implementar antes de cada release para verificar
    que los cambios mantienen compliance
@@ -265,12 +266,7 @@ Tu proyecto está ready para auditoría. Recomendación:
 3. Si hay cambio de regulación (ej: expande a mercado EU), ejecuta
    /sdd.compliance --framework=gdpr
 
-Next: Integra en CI/CD
-
-  gh secret set SDD_COMPLIANCE_STRICT=true
-  # En tu workflow:
-  /sdd.compliance --output=json --strict > compliance.json
-  # Bloquea el merge si compliance falla
+Antes de presentarlo a nadie, que lo revise una persona cualificada.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ```
@@ -301,7 +297,7 @@ Opción 2 (COMPLETO - antes de escalar):
   - Ejecuta: /sdd.compliance
   - Resuelve todos los gaps
   - Tiempo: 4-6 horas
-  - Resultado: Listo para auditoría
+  - Resultado: Menos huecos que revisar con quien audite
 
 Te recomiendo Opción 2 si:
   - Ya tienes datos de usuarios (no importa volumen)
@@ -350,128 +346,20 @@ El agente te guiará automáticamente.
 
 ---
 
-## Integración en CI/CD
+## Integración continua
 
-Para bloquear merges que violen compliance:
-
-### GitHub Actions
-
-```yaml
-name: Compliance Check
-on: [pull_request]
-
-jobs:
-  compliance:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - name: Run compliance check
-        run: /sdd.compliance --output=json --strict > compliance.json
-      - name: Block if compliance fails
-        run: |
-          if grep -q '"status": "fail"' compliance.json; then
-            echo "❌ Compliance check failed"
-            cat compliance.json
-            exit 1
-          fi
-      - name: Upload compliance report
-        uses: actions/upload-artifact@v3
-        with:
-          name: compliance-report
-          path: compliance.json
-```
-
-### GitLab CI
-
-```yaml
-compliance_check:
-  stage: test
-  script:
-    - /sdd.compliance --output=json --strict > compliance.json
-    - |
-      if grep -q '"status": "fail"' compliance.json; then
-        echo "❌ Compliance check failed"
-        cat compliance.json
-        exit 1
-      fi
-  artifacts:
-    paths:
-      - compliance.json
-```
+Este comando es una conversación con un modelo: no se puede ejecutar como un paso de un servidor de integración y su resultado cambia de una vez a otra. No lo uses para bloquear cambios. Lo que sí se puede imponer son comprobaciones deterministas: las pruebas con `fragua verificar` y las puertas de calidad que declare el proyecto.
 
 ---
 
-## Ejemplos de salida real
+## Forma de la salida en JSON
 
-### Output por terminal (legible)
+Con `--output=json`, usa estos campos y rellénalos solo con lo que hayas comprobado en el proyecto:
 
-```bash
-$ /sdd.compliance --framework=gdpr
-
-┌─ GDPR: Protección de Datos (EU) ────────────────────────────────┐
-│                                                                   │
-│ ✅ CUMPLIMIENTO: 4/5 requisitos                                  │
-│                                                                   │
-│ ✅ Especificación clara                                          │
-│    Encontrado: .sdd/especificaciones/datos-personales.md          │
-│                                                                   │
-│ ✅ Protección de PII                                             │
-│    Agente de seguridad detecta datos personales en código        │
-│                                                                   │
-│ ✅ Auditoría de acceso                                           │
-│    Historial: .sdd/cambios/ (48 entradas)                        │
-│                                                                   │
-│ ⚠️  Data retention policy                                        │
-│    NO ENCONTRADO. Acción: /sdd.especificar                      │
-│                                                                   │
-│ ⚠️  Encryption en reposo                                         │
-│    En tránsito: ✓ (TLS 1.3)                                      │
-│    En reposo: ? (revisar config de BD)                           │
-│    Acción: sdd.config.yaml → [storage] encryption: aes-256      │
-│                                                                   │
-└───────────────────────────────────────────────────────────────────┘
-
-RESUMEN:
-  Gaps: 2 (ambos resolvibles en <30 min)
-  Riesgo: MEDIO
-  Recomendación: Ejecuta las 2 acciones y listo
-```
-
-### Output JSON (para máquinas)
-
-```json
-{
-  "timestamp": "2026-06-13T14:23:45Z",
-  "preset": "enterprise",
-  "compliance_enabled": true,
-  "frameworks": [
-    {
-      "name": "gdpr",
-      "status": "partial",
-      "score": 80,
-      "requirements": [
-        {
-          "id": "GDPR-001",
-          "name": "Especificación clara",
-          "status": "pass",
-          "evidence": "spec.md 2.5 KB"
-        },
-        {
-          "id": "GDPR-004",
-          "name": "Data retention policy",
-          "status": "fail",
-          "evidence": null,
-          "action": "/sdd.especificar",
-          "severity": "medium"
-        }
-      ]
-    }
-  ],
-  "total_gaps": 3,
-  "total_severity": "medium",
-  "next_action": "Execute: /sdd.especificar"
-}
-```
+- `timestamp`, `preset`, `compliance_enabled`
+- `frameworks[]`: `name`, `status` (`pass`, `partial` o `fail`), `score`, `requirements[]`
+- `requirements[]`: `id`, `name`, `status`, `evidence` (archivo que lo demuestra, o `null`), `action`, `severity`
+- `total_gaps`, `total_severity`, `next_action`
 
 ---
 
@@ -483,8 +371,9 @@ RESUMEN:
 # Verifica que estés en la raíz del proyecto
 ls sdd.config.yaml
 
-# Si no existe, inicializa SDD-ES
-/sdd.init --preset=enterprise
+# Si no existe, inicializa Fragua en el proyecto y aplica el preset enterprise
+fragua init
+/sdd.configurar preset:enterprise
 ```
 
 ### "Error: .sdd/ directory is empty"
@@ -503,8 +392,7 @@ ls sdd.config.yaml
 ```bash
 # Relee el hallazgo del informe: cita el requisito y el archivo que lo motivó
 # Ajusta tu especificación o sdd.config.yaml según corresponda
-# Si aún así es falso, reporta:
-/sdd.issue "compliance-gap-false-positive"
+# Si aún así es falso, anótalo (hallazgo, requisito y archivo) y abre una incidencia en el repositorio del proyecto
 ```
 
 ---
@@ -515,7 +403,7 @@ ls sdd.config.yaml
 |---------|----------|-----------|
 | `/sdd.compliance` | Diagnóstico completo | Semanal o antes de release |
 | `/sdd.compliance --framework=gdpr` | Solo GDPR | Cuando manejes datos EU |
-| `/sdd.compliance --output=json --strict` | CI/CD integration | En cada PR |
+| `/sdd.compliance --output=json --strict` | Salida estructurada, avisos como errores | Cuando la vaya a leer otra herramienta |
 | `/sdd.compliance --framework=hipaa` | Solo HIPAA | Si es healthcare |
 
 **Prioridad**: Resuelve gaps ALTO primero, luego MEDIO, BAJO al final.

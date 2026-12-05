@@ -1,0 +1,2 @@
+Esta es una copia pública de Fragua, generada con scripts/copia-publica.mjs.
+No lleva lo que lista docs/no-publicables.txt. Las comprobaciones que lo leen se omiten aquí y dicen por qué.

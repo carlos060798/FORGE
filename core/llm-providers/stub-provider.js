@@ -12,13 +12,17 @@
  *     provider: stub
  *
  * O activar vía variable de entorno:
- *   FORGE_LLM_PROVIDER=stub npx forge step ir
+ *   FORGE_LLM_PROVIDER=stub fragua step ir
  */
 
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { LlmProvider } from './provider-interface.js';
 import { leerVariable } from '../entorno.js';
+import { nivelDe } from './niveles.js';
+import { MARCA_SIN_MODELO_REAL } from '../modos/garantia.js';
+
+const HEREDADO_DE_NIVEL = /** @type {Record<string, string>} */ ({ economico: 'haiku', medio: 'sonnet', alto: 'opus' });
 
 /**
  * Las reglas que exige una API real: empieza el usuario, los roles alternan y cada herramienta pedida
@@ -70,8 +74,8 @@ export class StubProvider extends LlmProvider {
       const objeto = leido && typeof leido === 'object' && !Array.isArray(leido);
       guion = objeto ? leido.conversar ?? null : leido;
       if (objeto) { completar = leido.completar ?? null; registro = leido.registro ?? null; registrarPrompts = leido.registrarPrompts === true; }
-      if (guion !== null && !Array.isArray(guion)) throw new Error('FORGE_STUB_GUION debe contener una lista de respuestas.');
-      if (completar !== null && !Array.isArray(completar)) throw new Error('FORGE_STUB_GUION: "completar" debe ser una lista de reglas { si, salida }.');
+      if (guion !== null && !Array.isArray(guion)) throw new Error('FRAGUA_STUB_GUION debe contener una lista de respuestas.');
+      if (completar !== null && !Array.isArray(completar)) throw new Error('FRAGUA_STUB_GUION: "completar" debe ser una lista de reglas { si, salida }.');
     }
     this._guion = Array.isArray(guion) ? [...guion] : guion;
     /**
@@ -132,7 +136,8 @@ export class StubProvider extends LlmProvider {
     };
   }
 
-  resolveModelId(alias) { return `stub-${alias}`; }
+  /** `stub-opus`, `stub-sonnet` o `stub-haiku` tanto si el agente declara el alias heredado como el nivel neutral (`alto`, `medio`, `economico`): el identificador que ven los precios no cambia con la cabecera neutral de agents/*.md. */
+  resolveModelId(alias) { const n = nivelDe(alias); return `stub-${n ? HEREDADO_DE_NIVEL[n] : alias}`; }
 
   async complete({ systemPrompt = '', userPrompt = '' }) {
     if (this._completar) {
@@ -148,18 +153,19 @@ export class StubProvider extends LlmProvider {
           features: { core: ['Feature stub'] },
           requires_clarification: false,
           questions_for_user: [],
+          sin_modelo_real: true,
         }),
         inputTokens: 0, outputTokens: 0,
       };
     }
     if (/spec\.md|especificaci/i.test(userPrompt)) {
       return {
-        output: '# Spec stub\n\n## REQ-001\nRequisito stub generado por StubProvider.',
+        output: `# Spec stub — ${MARCA_SIN_MODELO_REAL}\n\n## REQ-001\nRequisito stub generado por StubProvider.`,
         inputTokens: 0, outputTokens: 0,
       };
     }
     return {
-      output: `[stub] Respuesta generada para: ${userPrompt.slice(0, 60)}...`,
+      output: `[stub] ${MARCA_SIN_MODELO_REAL}: respuesta de relleno para: ${userPrompt.slice(0, 60)}...`,
       inputTokens: 0,
       outputTokens: 0,
     };

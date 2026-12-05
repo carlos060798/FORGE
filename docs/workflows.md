@@ -88,9 +88,9 @@ Para código verificado en contenedor, el camino es la CLI (`fragua run`), descr
 |---|---|
 | `/sdd.verificar` | Comprueba que el código cumple los criterios de aceptación de la spec, con el agente `revisor` |
 | `/sdd.qa` | Prueba el producto en un navegador real generando casos E2E a partir de los criterios de aceptación; usa un MCP de navegador |
-| `/sdd.compliance` | Reporte de cumplimiento regulatorio (GDPR, SOC2, ISO 27001, HIPAA) contra el estado del proyecto |
-| `/sdd.desplegar` | Despliega con verificación previa y comprobación posterior; no publica si fallan las pruebas o la verificación contra la spec, y exige confirmación explícita |
-| `/sdd.canary` | Vigila un servicio recién desplegado consultando su endpoint de salud a intervalos |
+| `/sdd.compliance` | Instrucciones al modelo para un diagnóstico orientativo (GDPR, SOC2, ISO 27001, HIPAA); no certifica nada ni es asesoría legal |
+| `/sdd.desplegar` | Instrucciones al modelo para publicar: no seguir si fallan las pruebas o la verificación contra la spec, pedir confirmación explícita y comprobar después. Ningún código lo impone |
+| `/sdd.canary` | Instrucciones al modelo para consultar unas pocas veces la salud de un servicio recién publicado; no queda nada vigilando |
 
 ### Estado, sesión y mantenimiento
 
@@ -101,10 +101,10 @@ Para código verificado en contenedor, el camino es la CLI (`fragua run`), descr
 | `/sdd.configurar` | Ajusta `sdd.config.yaml`: agentes, modelos, comportamientos, presets |
 | `/sdd.mapear` | Indexa estructura, símbolos públicos y dependencias en `.sdd/mapa/` |
 | `/sdd.comprimir` | Comprime archivos para ahorrar tokens de entrada (memoria y configuración del plugin) |
-| `/sdd.optimizar`, `/sdd.optimizar-memoria`, `/compact` | Alias de `/sdd.comprimir` según sus cabeceras |
+| `/sdd.optimizar`, `/compact` | Alias de `/sdd.comprimir` según sus cabeceras |
 | `/sdd.glosario` | Gestiona el glosario del dominio |
 | `/sdd.snapshot` | Actualiza `SNAPSHOT.md` con las funcionalidades activas, tras completar una spec |
-| `/sdd.release` | Calcula una versión semántica desde las specs completadas, actualiza el número de versión y el `CHANGELOG.md` |
+| `/sdd.release` | Instrucciones al modelo para proponer la versión desde las specs completadas y actualizar el número de versión y el `CHANGELOG.md`; revísalo tú |
 | `/sdd.retro` | Retrospectiva ligera tras completar una feature o un despliegue |
 | `/sdd.defect-report` | Reporte de calidad con tasa de escape y mutaciones |
 | `/sdd.exportar` | Exporta el proyecto como bundle portable con las piezas usadas |
@@ -117,7 +117,7 @@ Para código verificado en contenedor, el camino es la CLI (`fragua run`), descr
 | `/sdd.crear-app` | Convierte una descripción en una app web o CLI mínima, lista para `/sdd.desplegar` |
 | `/sdd.crear-mcp` | Convierte una descripción en un servidor MCP empaquetado como `.mcpb`; cada criterio de aceptación se vuelve una herramienta |
 
-Total: 39 archivos en `commands/`. Los alias `/sdd.optimizar`, `/sdd.optimizar-memoria` y `/compact` redirigen a `/sdd.comprimir`.
+Total: 38 archivos en `commands/`. Los alias `/sdd.optimizar` y `/compact` redirigen a `/sdd.comprimir`.
 
 ## El ciclo verificado
 

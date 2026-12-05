@@ -4,6 +4,7 @@
  * (spec 2026-10-09-puesta-al-dia, HU-003). Cubre CA-003-01 a CA-003-04.
  */
 
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -116,7 +117,7 @@ describe("CA-003-01 — el repositorio de FORGE tiene su archivo de instruccione
     // Cada restricción aparece por sus palabras clave (el archivo resume, no copia)
     const CLAVES = [
       [/código generado/, /anfitrión/], [/dependencias nuevas/, /ADR/], [/versión mínima del runtime/, /MAYOR/],
-      [/secretos/, /registros/], [/\.git\//, /\.env/], [/degradar en silencio/], [/forge run/, /forge resume/], [/interfaz pública/, /MAYOR/],
+      [/secretos/, /registros/], [/\.git\//, /\.env/], [/degradar en silencio/], [/fragua run/, /fragua resume/], [/interfaz pública/, /MAYOR/],
     ];
     assert.equal(CLAVES.length, restricciones.length, "la constitución cambió de número de restricciones: revisa AGENTS.md");
     for (const [i, claves] of CLAVES.entries()) {
@@ -129,7 +130,7 @@ describe("CA-003-01 — el repositorio de FORGE tiene su archivo de instruccione
 
   test("dice la regla de que todo cambio empieza por una especificación y la estructura de carpetas", () => {
     assert.match(agents, /Todo cambio empieza por una especificación/);
-    for (const carpeta of ["core/", "cli/", "claude-hooks/", "tests/", ".sdd/"]) assert.ok(agents.includes("`" + carpeta + "`"), carpeta);
+    for (const carpeta of ["core/", "cli/", "guardian/", "tests/", ".sdd/"]) assert.ok(agents.includes("`" + carpeta + "`"), carpeta);
   });
 
   test("CA-003-04: no contiene secretos ni rutas del equipo", () => {

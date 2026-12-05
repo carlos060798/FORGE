@@ -3,26 +3,26 @@
 > Tipo: Guía
 > Última revisión: 2026-11-10 contra el commit 55a9dd9
 
-> Desde la versión 5.0.0 es el modo por defecto de `forge run`. En 4.3.0 (no publicada) era opt-in.
+> Desde la versión 5.0.0 es el modo por defecto de `fragua run`. En 4.3.0 (no publicada) era opt-in.
 > Especificación: `.sdd/especificaciones/2026-10-03-ciclo-verificado/`. Decisiones: `.sdd/arquitectura/ADR-01` a `ADR-18`. Rojo obligatorio y medición de las pruebas: spec `2026-10-09-pruebas-confiables` y `ADR-20`.
 > Ver también: [PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md) (todos los límites en un solo sitio, con las frases de esta guía que han quedado desfasadas), [MIGRACION-5.0.md](MIGRACION-5.0.md) (qué cambia al actualizar desde 4.2.0) y [COBERTURA.md](COBERTURA.md).
 
-Con el ciclo verificado, `forge run` no ejecuta cada tarea de código una sola vez: la corrige hasta que sus pruebas pasan, ejecutando el código generado en un contenedor Docker sin red, sin superar un tope de gasto y pidiéndote una decisión cuando no puede terminar solo.
+Con el ciclo verificado, `fragua run` no ejecuta cada tarea de código una sola vez: la corrige hasta que sus pruebas pasan, ejecutando el código generado en un contenedor Docker sin red, sin superar un tope de gasto y pidiéndote una decisión cuando no puede terminar solo.
 
 ## Requisitos
 
-- **Docker** instalado y en marcha. Sin Docker, el ciclo no arranca (código de salida 4): nunca ejecuta código generado en tu equipo.
+- **Docker** instalado y en marcha, si la especificación dice `pruebas_en: docker` o no declara el campo (sin Docker, código de salida 4). Con `pruebas_en: equipo` y la especificación aprobada, el mismo ciclo corre las pruebas **en tu equipo, sin aislamiento**; ese resultado no cuenta como aislado.
 - **Node ≥20** (desde 5.0.0). El grafo lo ejecuta un motor propio, sin dependencias (LangGraph.js se retiró en 5.0.0, ADR-18).
 - Un proveedor de modelos que informe del consumo de cada llamada (Anthropic u OpenAI con clave, u Ollama).
 - El proyecto debe estar en la etapa de tareas generadas o de construcción. Desde "tareas generadas" se avanza solo; en cualquier otra etapa hace falta `--force`.
-- Proyectos en **JavaScript/TypeScript, Python o Go**. Con otro lenguaje, `forge run --motor ciclo` se niega a empezar y lo explica, antes de gastar nada. En Python, las dependencias deben estar en `requirements.txt`: un proyecto que las declara solo en `pyproject.toml` se rechaza con ese mensaje. En Go hace falta `go.mod` en la raíz (y `go.sum` si hay dependencias); el comando de pruebas es `go test ./...`. **La primera ejecución de un proyecto Go prepara una imagen (alrededor de 90 segundos, con red)**: descarga los módulos y compila de antemano la biblioteca estándar; las siguientes la reutilizan.
+- Proyectos en **JavaScript/TypeScript, Python o Go**. Con otro lenguaje, `fragua run --motor ciclo` se niega a empezar y lo explica, antes de gastar nada. En Python, las dependencias deben estar en `requirements.txt`: un proyecto que las declara solo en `pyproject.toml` se rechaza con ese mensaje. En Go hace falta `go.mod` en la raíz (y `go.sum` si hay dependencias); el comando de pruebas es `go test ./...`. **La primera ejecución de un proyecto Go prepara una imagen (alrededor de 90 segundos, con red)**: descarga los módulos y compila de antemano la biblioteca estándar; las siguientes la reutilizan.
 
 ## Cómo activarlo
 
 Es el modo por defecto desde 5.0.0. Para usar el modo de 4.x, que ejecuta las pruebas en tu equipo sin aislamiento, por ejecución:
 
 ```bash
-forge run --motor clasico
+fragua run --motor clasico
 ```
 
 O de forma permanente en `.sdd/sdd.config.yaml`:
@@ -65,7 +65,7 @@ presupuesto:
 
 ### Modelos y precios (ADR-19)
 
-El gasto se calcula multiplicando tokens por un precio. FORGE trae una lista de modelos y precios (`core/precios.js`) con la **fecha de su última revisión** contra la página oficial del proveedor; `forge status` y `forge doctor` muestran esa fecha. Si un precio o un modelo cambia, no hace falta esperar una versión: indícalo en `.sdd/sdd.config.yaml` y **lo que indiques manda sobre la lista incluida**.
+El gasto se calcula multiplicando tokens por un precio. FORGE trae una lista de modelos y precios (`core/precios.js`) con la **fecha de su última revisión** contra la página oficial del proveedor; `fragua status` y `fragua doctor` muestran esa fecha. Si un precio o un modelo cambia, no hace falta esperar una versión: indícalo en `.sdd/sdd.config.yaml` y **lo que indiques manda sobre la lista incluida**.
 
 ```yaml
 modelos:                         # identificador de modelo de cada nivel
@@ -80,15 +80,15 @@ precios:                         # USD por millón de tokens
   "qwen2.5-coder:7b_salida": 0
 ```
 
-- **`modelos:`** solo admite las claves `opus`, `sonnet` y `haiku`. Un nivel sin indicar conserva el que trae el proveedor. Se aplica al proveedor que esté en uso (también al local de `degradar_a: local`), así que indica identificadores que ese proveedor conozca. El proveedor de pruebas (`stub`) no lo usa.
+- **`modelos:`** admite las claves de nivel `alto`, `medio` y `economico`, o sus alias `opus`, `sonnet` y `haiku`. Un nivel sin indicar conserva el que trae el proveedor. Se aplica al proveedor que esté en uso (también al local de `degradar_a: local`), así que indica identificadores que ese proveedor conozca. El proveedor de pruebas (`stub`) no lo usa.
 - **`precios:`** usa claves planas porque el lector de configuración es mínimo y no entiende anidamiento: `<identificador>_entrada` y `<identificador>_salida`, siempre las dos. El identificador es el que el proveedor recibe, tal cual.
-- **Un precio no numérico, negativo, vacío o sin su pareja, o un nivel desconocido en `modelos:`, impide empezar** (`forge run` y `forge resume`, en los dos modos), con un mensaje que nombra la clave.
+- **Un precio no numérico, negativo, vacío o sin su pareja, o un nivel desconocido en `modelos:`, impide empezar** (`fragua run` y `fragua resume`, en los dos modos), con un mensaje que nombra la clave.
 - **Un modelo sin precio** (ni en tu configuración ni en la lista incluida) **se cobra al precio más alto conocido** y deja en el registro un evento `ciclo:precio_desconocido` con su nombre. El tope se alcanzará antes de lo real: añade su precio.
 - Los proveedores locales (`ollama`) y el de pruebas siguen costando 0 aunque les pongas precio.
 - El gasto cuenta cuatro tipos de token, cada uno a su precio: entrada, salida y, con la caché de prompts, lo guardado y lo reutilizado (ver abajo). No contempla el tramo caro de Claude Haiku 5.5 (peticiones de más de 100 000 tokens de entrada, 5 veces más caras).
 - Un precio más bajo que el real hace que el ciclo gaste más de lo que cree: el tope es tan bueno como los precios.
 
-`motor.sin_progreso` debe ser un entero mayor o igual que 0; con otro valor el ciclo no arranca. Lo mismo con `motor.mutacion` (solo `no`, `informar` o `exigir`), `motor.mutacion_minima` (un número entre 0 y 1) y `motor.mutacion_max`, `motor.mutacion_max_archivos`, `motor.mutacion_min_concluyentes` y `motor.mutacion_timeout_s` (enteros mayores o iguales que 1): un valor mal escrito impide empezar, con un mensaje que nombra la clave. `FORGE_BUDGET_USD` sustituye a `presupuesto.tope_usd`. Solo puede haber **un ciclo a la vez por proyecto**: un segundo `forge run --motor ciclo` se rechaza mientras el primero siga en marcha.
+`motor.sin_progreso` debe ser un entero mayor o igual que 0; con otro valor el ciclo no arranca. Lo mismo con `motor.mutacion` (solo `no`, `informar` o `exigir`), `motor.mutacion_minima` (un número entre 0 y 1) y `motor.mutacion_max`, `motor.mutacion_max_archivos`, `motor.mutacion_min_concluyentes` y `motor.mutacion_timeout_s` (enteros mayores o iguales que 1): un valor mal escrito impide empezar, con un mensaje que nombra la clave. `FORGE_BUDGET_USD` sustituye a `presupuesto.tope_usd`. Solo puede haber **un ciclo a la vez por proyecto**: un segundo `fragua run --motor ciclo` se rechaza mientras el primero siga en marcha.
 
 ### Caché de prompts
 
@@ -100,7 +100,7 @@ llm:
   cache: true              # por defecto; con false no se envía la marca y la petición es la de antes
 ```
 
-- **Cómo se cobra.** El proveedor informa de tres cantidades de entrada que no se solapan: a precio normal, guardada (1,25 veces el precio de entrada) y reutilizada (0,1 veces o menos, según el modelo). El ciclo cobra cada una al precio de `core/precios.js` y las anota por separado en `.sdd/motor/<sesión>/gasto.jsonl` (`inputTokens`, `cacheCreationTokens`, `cacheReadTokens`). `forge status` muestra los totales cuando los hay. El tope de gasto se calcula con esos precios.
+- **Cómo se cobra.** El proveedor informa de tres cantidades de entrada que no se solapan: a precio normal, guardada (1,25 veces el precio de entrada) y reutilizada (0,1 veces o menos, según el modelo). El ciclo cobra cada una al precio de `core/precios.js` y las anota por separado en `.sdd/motor/<sesión>/gasto.jsonl` (`inputTokens`, `cacheCreationTokens`, `cacheReadTokens`). `fragua status` muestra los totales cuando los hay. El tope de gasto se calcula con esos precios.
 - **Un modelo sin precios de caché** (ni en la lista ni en tu configuración) cobra lo reutilizado al precio de entrada normal y lo guardado a 1,25 veces: nunca por debajo de lo que cobra el proveedor. Puedes fijarlos en `precios:` con `<identificador>_cache_escritura` y `<identificador>_cache_lectura` (opcionales, en USD por millón).
 - **Guardar cuesta más que no guardar.** Una tarea que se resuelve en una sola llamada paga ese 25 % de más por la parte fija y no reutiliza nada. Compensa a partir de la segunda llamada con las mismas instrucciones dentro de los 5 minutos.
 - **Tamaño mínimo.** El proveedor no guarda un prefijo demasiado corto, y no da error: los dos contadores llegan a cero y se cobra como siempre. El mínimo depende del modelo: 512 tokens en los modelos más recientes (Opus 5.5, Sonnet 5.5, Haiku 5.5…), 1024 en Opus 4.8 y Sonnet 4.6, 4096 en Haiku 4.5. Los niveles por defecto de FORGE apuntan hoy a Opus 4.8, Sonnet 4.6 y Haiku 4.5: con Haiku 4.5, unas instrucciones de menos de 4096 tokens no se guardan.
@@ -160,19 +160,19 @@ Tras un pase, el ciclo hace cambios pequeños y deliberados en los archivos que 
 - **Primero se ejecuta la copia sin alterar** (línea base). Si no pasa (una prueba inestable, un archivo que la copia no lleva, un contenedor matado por memoria), no se mide: sin una línea base en verde, «fallar» no significaría nada. Queda anotado como `linea_base` o `infraestructura`, sin puntuación.
 - **Solo cuentan los cambios concluyentes.** Un cambio que **no compila ni parsea** (`[build failed]` en Go, `SyntaxError` en Python, errores de TypeScript), uno que **impide cargar el módulo** (un error al importar, no una prueba que falla) y uno que **mata el contenedor** (código 137 o 139) no son «detectados» ni «no detectados»: son **no concluyentes**, quedan fuera del denominador y se sustituyen por otros de una reserva (hasta `mutacion_max` más). Un cambio solo cuenta como detectado si el ejecutor informa de que falló la **aserción** de una prueba concreta (`not ok 3 - nombre` con `code: 'ERR_ASSERTION'` en node:test, `assert`/`AssertionError` en pytest, `FAIL:` en unittest, `expect(...)` en jest y vitest, `--- FAIL:` con `t.Error` en Go) o si las pruebas agotan el tiempo. Una excepción que no es de aserción (un `Error` del código bajo prueba, un `TypeError`, un `panic`) es **no concluyente** (`excepcion_no_asercion`): una prueba sin aserciones no puede detectar nada, aunque el código reviente al ejecutarse. Por eso, un cambio que hace reventar el código antes de la aserción tampoco cuenta, y con `exigir` puede pausar la tarea por pocos cambios concluyentes en lugar de dar éxito. Si el ejecutor falla sin que se reconozca ninguna prueba fallida, el cambio es no concluyente: ante la duda, no se cuenta a favor.
 - **La muestra se reparte por archivo.** Cada archivo recibe una parte igual de los cambios (lo que uno no usa pasa a los demás): un archivo con muchísimos cambios posibles no diluye la puntuación de los otros.
-- **Solo se altera lo que las pruebas ejecutan, y como mucho en 5 archivos.** Con la cobertura de la línea base (`node --test`, `go test`, Python con `coverage` si la imagen ya lo tiene) se descartan los cambios en líneas y archivos que ninguna prueba ejecuta, y se miden como mucho `mutacion_max_archivos` archivos (5), los de más líneas cambiadas. Con jest, vitest u otro ejecutor sin cobertura, la medición se marca **SIN COBERTURA** (en el registro y en `forge status`) y con `exigir` no cuenta como evidencia: la tarea se pausa.
+- **Solo se altera lo que las pruebas ejecutan, y como mucho en 5 archivos.** Con la cobertura de la línea base (`node --test`, `go test`, Python con `coverage` si la imagen ya lo tiene) se descartan los cambios en líneas y archivos que ninguna prueba ejecuta, y se miden como mucho `mutacion_max_archivos` archivos (5), los de más líneas cambiadas. Con jest, vitest u otro ejecutor sin cobertura, la medición se marca **SIN COBERTURA** (en el registro y en `fragua status`) y con `exigir` no cuenta como evidencia: la tarea se pausa.
 - **`exigir` no es una garantía frente a un implementador adversario.** La cobertura mide ejecución, no comprobación: código que llama a funciones con comprobaciones internas que lanzan un error puede dar una puntuación alta con pruebas sin aserciones. Revisa el código si no te fías de quien lo escribe.
 - **La copia es privada y no queda basura.** Vive en una carpeta temporal con permisos `0700` (sin 777 ni 666), marcada como de FORGE; al empezar se barren las `forge-mutacion-*` que dejó un proceso cortado hace más de 6 horas, sin tocar nada que no sea de FORGE.
 - **Si no hay nada que cambiar** (el implementador no escribió código en un lenguaje cubierto, o su código no tiene comparaciones, constantes, condiciones ni valores devueltos), la medición **se omite** y queda anotado (evento `ciclo:mutacion_omitida`). No se inventa una puntuación.
 
-El resultado es una **puntuación** (cambios detectados entre cambios probados) y la lista de los no detectados, con archivo, línea y el texto antes y después. Queda en `.sdd/events.jsonl` (un evento `ciclo:mutante` por cambio probado y un `ciclo:mutacion` con el resumen) y `forge status` la muestra junto a cada tarea: `T1: iteración 1/5 · exito · mutación: 7/10 detectadas (70 %)`.
+El resultado es una **puntuación** (cambios detectados entre cambios probados) y la lista de los no detectados, con archivo, línea y el texto antes y después. Queda en `.sdd/events.jsonl` (un evento `ciclo:mutante` por cambio probado y un `ciclo:mutacion` con el resumen) y `fragua status` la muestra junto a cada tarea: `T1: iteración 1/5 · exito · mutación: 7/10 detectadas (70 %)`.
 
 Tres modos, en `motor.mutacion`:
 
 | Modo | Qué hace |
 |---|---|
 | `no` | No mide. El ciclo se comporta como antes de esta función (el rojo obligatorio sigue activo) |
-| `informar` (por defecto) | Mide y deja la puntuación en el registro y en `forge status`. **Nunca cambia el resultado**: la tarea termina en éxito con la puntuación que sea |
+| `informar` (por defecto) | Mide y deja la puntuación en el registro y en `fragua status`. **Nunca cambia el resultado**: la tarea termina en éxito con la puntuación que sea |
 | `exigir` | Si la puntuación queda por debajo de `mutacion_minima`, el agente de pruebas recibe la lista de cambios no detectados y **refuerza las pruebas una vez**. Las pruebas reforzadas se ejecutan contra la implementación: si fallan, el ciclo vuelve al implementador, como en cualquier fallo; si pasan, se mide otra vez. Si sigue por debajo, la tarea se pausa con el motivo `pruebas_debiles` y la lista, para que decidas. **Nunca da éxito con una medición que no vale**: con menos de `mutacion_min_concluyentes` cambios concluyentes (3), sin nada que alterar, cortada por el entorno o con la línea base en rojo, la tarea se pausa (`pruebas_debiles` si no se pudo medir lo bastante, `infraestructura` si fue el entorno o la línea base) y `aceptar` la da por buena |
 
 La decisión entre éxito, refuerzo y pausa depende solo de la puntuación, del mínimo, de cuántos cambios fueron concluyentes y de cuántos refuerzos se han hecho. El implementador sigue sin poder tocar las pruebas, tampoco las reforzadas: sus huellas se vuelven a tomar tras el refuerzo y, si cambian en disco, no se ejecutan.
@@ -204,11 +204,11 @@ sandbox:
 
 - Sin indicarlo, se usa el de Docker por defecto, como siempre.
 - **Solo se elige uno ya instalado**: FORGE no instala ni configura ninguno. Los que conoce tu Docker salen en `docker info`.
-- **Tienes que autorizarlo tú.** `.sdd/sdd.config.yaml` puede venir de un repositorio ajeno, y un mecanismo distinto de `runc` es código de confianza que recibe el contenedor. Por eso `runc` (y no indicar nada) siempre se acepta, y cualquier otro valor exige estar en la variable de entorno `FORGE_RUNTIMES_PERMITIDOS`, del lado de tu equipo (lista separada por comas, comparación exacta, sin comodines): `FORGE_RUNTIMES_PERMITIDOS=runsc,kata-runtime`. Si el proyecto pide uno que no autorizaste, el ciclo no empieza, el mensaje lo explica y sale con el código 4 (lo mismo hace `ejecutar_pruebas` del servidor MCP, y `forge doctor` lo cuenta como problema). No hay archivo de configuración de usuario en FORGE: solo la variable.
+- **Tienes que autorizarlo tú.** `.sdd/sdd.config.yaml` puede venir de un repositorio ajeno, y un mecanismo distinto de `runc` es código de confianza que recibe el contenedor. Por eso `runc` (y no indicar nada) siempre se acepta, y cualquier otro valor exige estar en la variable de entorno `FORGE_RUNTIMES_PERMITIDOS`, del lado de tu equipo (lista separada por comas, comparación exacta, sin comodines): `FORGE_RUNTIMES_PERMITIDOS=runsc,kata-runtime`. Si el proyecto pide uno que no autorizaste, el ciclo no empieza, el mensaje lo explica y sale con el código 4 (lo mismo hace `ejecutar_pruebas` del servidor MCP, y `fragua doctor` lo cuenta como problema). No hay archivo de configuración de usuario en FORGE: solo la variable.
 - **Si el indicado no está disponible, el ciclo no empieza**: lo explica, nombra el mecanismo y termina con el código 4. Nunca usa el de por defecto en su lugar.
 - **Todas las restricciones de arriba se mantienen** con cualquier mecanismo: solo se añade `--runtime <valor>` a la orden.
 - El valor solo admite letras, cifras, `_`, `.` y `-`, y no puede empezar por `-`. Con otro valor, el ciclo no arranca.
-- `forge status` muestra el mecanismo configurado y `forge doctor` comprueba además que Docker lo conoce.
+- `fragua status` muestra el mecanismo configurado y `fragua doctor` comprueba además que Docker lo conoce.
 - Se aplica a la ejecución de las pruebas (también a `ejecutar_pruebas` del servidor MCP), **no a la construcción de la imagen** con las dependencias, que usa el constructor de Docker.
 - **Probado solo con `runc`**, que es el de por defecto, y con un nombre inexistente. Ningún mecanismo más estricto (gVisor, Kata…) se ha probado: no hay ninguno instalado en el equipo de desarrollo.
 
@@ -276,13 +276,13 @@ O, para una ejecución, `FORGE_IMPLEMENTADOR=turnos`.
 
 **El modo es de la tarea.** Se fija la primera vez que el implementador trabaja en ella. Si cambias `motor.implementador` con una tarea en pausa, esa tarea sigue en el modo en que empezó; el cambio vale para las tareas nuevas.
 
-**Costo, medido en una sola tarea.** Las respuestas son más cortas, pero cada turno reenvía el prompt, las herramientas y toda la conversación anterior. Con la caché de prompts activa (por defecto, solo con el proveedor de Anthropic) lo ya enviado se cobra reducido: en la tarea medida el gasto fue de 0,09 USD con caché y de 0,21 USD sin ella. Sin caché, los tokens de entrada crecen con cada turno y el gasto total puede superar al del modo de bloque. `forge status` muestra los turnos y el gasto de cada tarea que trabaja en este modo.
+**Costo, medido en una sola tarea.** Las respuestas son más cortas, pero cada turno reenvía el prompt, las herramientas y toda la conversación anterior. Con la caché de prompts activa (por defecto, solo con el proveedor de Anthropic) lo ya enviado se cobra reducido: en la tarea medida el gasto fue de 0,09 USD con caché y de 0,21 USD sin ella. Sin caché, los tokens de entrada crecen con cada turno y el gasto total puede superar al del modo de bloque. `fragua status` muestra los turnos y el gasto de cada tarea que trabaja en este modo.
 
 **Otras diferencias.** El implementador no recibe el contexto del recuperador: recibe la lista de archivos del proyecto y lee lo que necesita. No puede borrar ni renombrar archivos.
 
 ## Presupuesto
 
-El tope es **por sesión** (un `forge run` y sus reanudaciones), no por tarea. El gasto se suma llamada a llamada en `.sdd/motor/<sesión>/gasto.jsonl`, así que cuenta también lo que gastó una tarea que se cortó, y una ampliación del tope vale para el resto de la sesión.
+El tope es **por sesión** (un `fragua run` y sus reanudaciones), no por tarea. El gasto se suma llamada a llamada en `.sdd/motor/<sesión>/gasto.jsonl`, así que cuenta también lo que gastó una tarea que se cortó, y una ampliación del tope vale para el resto de la sesión.
 
 - Al llegar al umbral, las llamadas siguientes usan un modelo un escalón más barato (`opus → sonnet → haiku`), o un modelo local de Ollama si `degradar_a: local`.
 - Al llegar al tope, no se inicia ninguna llamada más. El exceso máximo es el costo de una llamada.
@@ -291,7 +291,7 @@ El tope es **por sesión** (un `forge run` y sus reanudaciones), no por tarea. E
 
 ## Cuando te pregunta
 
-El ciclo se pausa y `forge run` termina con código 3 en nueve casos:
+El ciclo se pausa y `fragua run` termina con código 3 en doce casos:
 
 | Motivo | Qué pasó |
 |---|---|
@@ -304,36 +304,39 @@ El ciclo se pausa y `forge run` termina con código 3 en nueve casos:
 | `sin_progreso` | Las últimas 3 ejecuciones (`motor.sin_progreso`) fallaron con la misma salida aunque la implementación cambió: puede que las pruebas estén rotas por sí mismas. `continuar` hace que el agente de pruebas las reescriba; `aceptar` da la tarea por buena; `abortar` restaura los archivos |
 | `pruebas_no_fallan` | Las pruebas recién escritas pasan sin que exista la implementación, también tras pedir al agente de pruebas que las corrigiera. No se ha llamado al implementador. `continuar` hace que las reescriba; `aceptar` da la tarea por buena sin implementar; `abortar` las retira. Si la tarea parte de código que ya existe, declárala con `parte_de_codigo_existente` |
 | `pruebas_debiles` | Solo con `motor.mutacion: exigir`: las pruebas pasan, pero detectan menos cambios deliberados que el mínimo, también tras reforzarlas una vez. El detalle lista los no detectados. `continuar` pide otro refuerzo; `aceptar` da la tarea por buena; `abortar` restaura los archivos |
+| `perfil` | El perfil de un rol no se pudo resolver, es ahora más estrecho que cuando empezó la tarea, o una acción del implementador por turnos se salió de él. `continuar` sigue con el perfil estrecho; `abortar` restaura los archivos |
+| `puerta` | Una puerta de calidad declarada no pudo decidir (por ejemplo, su herramienta no está en la imagen). Arregla la puerta y `continuar` |
+| `regresion` | Lo que la tarea declara en `no_cambiar` no es válido o no estaba en verde antes de implementar. Arregla la línea base y `continuar` |
 
-`forge resume` sin más muestra el motivo y **no gasta nada**. Si además hay tareas fallidas, las relanza y te avisa de las pausadas. Para decidir:
+`fragua resume` sin más muestra el motivo y **no gasta nada**. Si además hay tareas fallidas, las relanza y te avisa de las pausadas. Para decidir:
 
 ```bash
-forge resume --decision continuar --iteraciones-extra 3
-forge resume --decision continuar --presupuesto-extra 1.50
-forge resume --decision aceptar     # dar la tarea por buena tal como está
-forge resume --decision abortar     # restaurar los archivos al estado previo a la tarea
-forge resume --decision abortar --tarea T3   # solo para T3; sin --tarea vale para todas las pausadas
+fragua resume --decision continuar --iteraciones-extra 3
+fragua resume --decision continuar --presupuesto-extra 1.50
+fragua resume --decision aceptar     # dar la tarea por buena tal como está
+fragua resume --decision abortar     # restaurar los archivos al estado previo a la tarea
+fragua resume --decision abortar --tarea T3   # solo para T3; sin --tarea vale para todas las pausadas
 ```
 
-Una decisión que no pueda cumplirse (por ejemplo, ampliar el presupuesto cuando ya se agotaron las iteraciones) se rechaza sin dejar rastro y sin gastar. Una tarea abortada queda como omitida: `forge resume` no la vuelve a lanzar.
+Una decisión que no pueda cumplirse (por ejemplo, ampliar el presupuesto cuando ya se agotaron las iteraciones) se rechaza sin dejar rastro y sin gastar. Una tarea abortada queda como omitida: `fragua resume` no la vuelve a lanzar.
 
 ## Reanudación
 
-El estado se guarda tras cada paso en `.sdd/motor/<sesión>/checkpoints/`. Si el proceso se corta, `forge resume` continúa en el paso pendiente. Además, cada respuesta de un modelo se anota en `.sdd/motor/<sesión>/diario/` en cuanto llega: si el corte cae dentro de un paso, después de pagar la respuesta, al reanudar se recupera del diario y **no se vuelve a pagar**, también si esa respuesta cruzó el umbral de degradación o agotó el tope. El diario solo cubre lo que está en vuelo y se vacía al guardar el punto del paso. **Excepción conocida:** si el proceso muere en los milisegundos entre escribir los archivos del implementador y guardar el punto del nodo, la petición cambia (su contexto incluye archivos que acaba de reescribir) y la llamada se paga de nuevo.
+El estado se guarda tras cada paso en `.sdd/motor/<sesión>/checkpoints/`. Si el proceso se corta, `fragua resume` continúa en el paso pendiente. Además, cada respuesta de un modelo se anota en `.sdd/motor/<sesión>/diario/` en cuanto llega: si el corte cae dentro de un paso, después de pagar la respuesta, al reanudar se recupera del diario y **no se vuelve a pagar**, también si esa respuesta cruzó el umbral de degradación o agotó el tope. El diario solo cubre lo que está en vuelo y se vacía al guardar el punto del paso. **Excepción conocida:** si el proceso muere en los milisegundos entre escribir los archivos del implementador y guardar el punto del nodo, la petición cambia (su contexto incluye archivos que acaba de reescribir) y la llamada se paga de nuevo.
 
 Con el implementador por turnos se anota cada turno por su posición: la respuesta del modelo, antes de ejecutar nada, y el resultado de cada acción, al terminarla. Al reanudar se reproduce la conversación desde el diario: los turnos ya respondidos no se pagan otra vez y sus acciones no se repiten (una sustitución ya aplicada no se reintenta). Antes de escribir, cada acción anota la huella del archivo: si el proceso muere entre que la acción escribe y que su resultado se anota, al reanudar se ve que el archivo ya cambió y la acción no se repite. Las escrituras de este modo son atómicas: un corte no deja un archivo a medias.
 
 Un punto de guardado dañado se detecta por su huella y se usa el anterior válido. Un punto de otra sesión o de otro proyecto no se obedece. Dos procesos no pueden trabajar a la vez en la misma tarea ni en el mismo proyecto (candados con enlace duro; la retirada de un candado huérfano exige una reclamación aparte). Probado con 2 y con 3 procesos. Un candado de más de 6 horas se considera abandonado aunque su proceso siga vivo, y en sistemas de archivos sin enlaces duros el candado falla en modo seguro (no arranca).
 
-Si una tarea tiene puntos de guardado del ciclo, `forge resume` la reanuda con el ciclo aunque no lo pidas: relanzarla en modo clásico ejecutaría en tu equipo, sin aislamiento, código que escribió un modelo. Por la misma razón, `forge run --motor clasico` se niega a ejecutar sobre una sesión del ciclo sin terminar; `--force` lo permite bajo tu responsabilidad.
+Si una tarea tiene puntos de guardado del ciclo, `fragua resume` la reanuda con el ciclo aunque no lo pidas: relanzarla en modo clásico ejecutaría en tu equipo, sin aislamiento, código que escribió un modelo. Por la misma razón, `fragua run --motor clasico` se niega a ejecutar sobre una sesión del ciclo sin terminar; `--force` lo permite bajo tu responsabilidad.
 
-`forge status` muestra la sesión, el gasto y la situación de cada tarea.
+`fragua status` muestra la sesión, el gasto y la situación de cada tarea.
 
 ## Probarlo con un modelo real
 
 ```bash
 export ANTHROPIC_API_KEY=...
-npx forge probar-modelo [--tope 0.50] [--conservar]
+fragua probar-modelo [--tope 0.50] [--conservar]
 ```
 
 Crea un proyecto desechable con una tarea trivial (una función `suma` y sus pruebas), lanza el ciclo con un tope de gasto bajo y resume: resultado, iteraciones, gasto y llamadas, y si el modelo devolvió el formato de archivos que el ciclo espera (`salida_invalida` indica que no). Gasta dinero real: como máximo el tope (0,50 USD por defecto). Sale con 0 si la tarea terminó con éxito, 1 si no, 2 si no se pudo ejecutar (sin clave, tope no válido). Es la prueba que falta en la verificación del ciclo.
@@ -348,6 +351,8 @@ Para probar el implementador por turnos, la misma orden con `FORGE_IMPLEMENTADOR
 | 1 | Fallo, o no se puede empezar (etapa, lenguaje, ciclo ya en marcha, decisión no válida) |
 | 3 | Hay tareas que esperan tu decisión |
 | 4 | Docker no está disponible, no tiene el mecanismo de aislamiento pedido en `sandbox.runtime`, o el proyecto pide uno que no autorizaste con `FORGE_RUNTIMES_PERMITIDOS` |
+| 5 | `--motor clasico` en un lenguaje sin runner (Java, Ruby, PHP, C#, Dart o sin manifiesto): no se ejecutó nada |
+| 6 | Falta la clave del proveedor de modelos elegido: no se llamó a ningún modelo. El proveedor de pruebas solo se acepta con `--proveedor stub` o `FRAGUA_LLM_PROVIDER=stub` en tu entorno |
 
 ## Límites conocidos
 
@@ -371,7 +376,7 @@ Para probar el implementador por turnos, la misma orden con `FORGE_IMPLEMENTADOR
   - *Tiempo.* El tope de tiempo se comprueba antes de empezar cada cambio: la medición puede pasarse del tope en lo que tarde una ejecución (120 s como mucho, por `sandbox.timeout_s`).
   - *Reanudación.* El resultado de cada cambio probado se guarda en `.sdd/motor/<sesión>/mutacion/`: si el proceso se corta a mitad de la medición, al reanudar no se repiten los ya probados. El cambio que estaba en curso sí se repite (no cuesta dinero). Si entre tanto cambian el código o las pruebas, la medición empieza de cero.
   - *Un fallo del entorno durante la medición* la detiene y la marca como parcial. Con `informar` la tarea termina en éxito igual; con `exigir`, te pregunta (`infraestructura`), llegara a probarse algún cambio o no.
-  - *Exentas del rojo obligatorio.* `forge status` lista las tareas que declaran `parte_de_codigo_existente: true` (cuántas de cuántas y cuáles) (el registro ya anotaba cada exención aplicada: evento `ciclo:rojo`, `exenta`). La declara quien define la tarea (el agente de la fase `tasks`): revisa que sea cierta.
+  - *Exentas del rojo obligatorio.* `fragua status` lista las tareas que declaran `parte_de_codigo_existente: true` (cuántas de cuántas y cuáles) (el registro ya anotaba cada exención aplicada: evento `ciclo:rojo`, `exenta`). La declara quien define la tarea (el agente de la fase `tasks`): revisa que sea cierta.
   - *Pendiente de comprobar:* Python y TypeScript con Docker real (solo se probaron con salidas sintéticas) y los permisos de la copia en un Linux con dos usuarios (solo se comprobó el código que los fija).
   - *No probado con un modelo real.* El rojo obligatorio, el refuerzo y los tres modos se han probado con respuestas guionizadas, y la medición con Docker real solo en un proyecto JavaScript mínimo. No se ha medido cuánto tarda en un proyecto real ni cómo de bien refuerza las pruebas un modelo a partir de la lista.
 - **El rojo obligatorio solo mira el código de salida.** Unas pruebas que fallan por un motivo equivocado (un error de sintaxis en la propia prueba, un nombre de archivo mal escrito) cuentan como «fallan». Que fallen no demuestra que sean buenas; eso lo estima la medición posterior.
@@ -391,8 +396,8 @@ Para probar el implementador por turnos, la misma orden con `FORGE_IMPLEMENTADOR
 - **Monorepos**: solo se leen los manifiestos de la raíz.
 - **Archivos grandes, binarios y manifiestos enormes.** Del contexto que se entrega a los agentes solo se lee el principio de cada archivo (hasta `motor.contexto_max_bytes`) y los que parecen binarios (algún byte cero, o muchos bytes que no son UTF-8) se omiten. Un `package.json` o `go.mod` de más de 1 MB no se resume en el prompt (se avisa en la sección «Proyecto»). La copia de trabajo sí lleva los archivos grandes: copiar un proyecto de cientos de MB tarda y ocupa disco.
 - **Nombres de archivo.** El mapa de archivos lista los nombres con letras de cualquier alfabeto, acentos y emoji; los que llevan caracteres de control, invisibles o de cambio de dirección no se listan (y en los encabezados del contexto se sustituyen por «?»). Un modelo que proponga esos nombres sigue pudiendo escribirlos si pasan las reglas de ruta.
-- **Un ciclo cortado de golpe deja sus copias hasta el siguiente `forge run` o `forge resume`**: ese comando barre los contenedores, las copias de trabajo de todas las sesiones y las carpetas `forge-mutacion-*` de procesos que ya no existen. Un pid reutilizado por otro programa hace que una copia de mutación parezca de un proceso vivo y espere al barrido de seis horas.
-- **`forge init` y `forge update` con enlaces.** Ninguna escritura ni lectura de `init` sigue un enlace simbólico o una unión de directorio, salvo una excepción decidida: con `--global`, `~/.claude/commands`, `agents`, `skills` y `hooks` pueden ser una unión que creaste tú (típico: un repositorio de dotfiles) y FORGE escribe en su destino, avisándolo. En un proyecto no se sigue ninguno. Si prefieres no seguirla, quita la unión o copia a mano `commands/`, `agents/`, `skills/` y `claude-hooks/` del plugin. Con algo sin escribir, `init` y `update` salen con código 1 y dicen qué faltó; no imprimen «instalado». Un corte entre escribir y reemplazar un archivo deja el original entero y el nuevo en un temporal `<archivo>.forge-tmp-<pid>-…` que hay que borrar a mano.
+- **Un ciclo cortado de golpe deja sus copias hasta el siguiente `fragua run` o `fragua resume`**: ese comando barre los contenedores, las copias de trabajo de todas las sesiones y las carpetas `forge-mutacion-*` de procesos que ya no existen. Un pid reutilizado por otro programa hace que una copia de mutación parezca de un proceso vivo y espere al barrido de seis horas.
+- **`fragua init` y `fragua update` con enlaces.** Ninguna escritura ni lectura de `init` sigue un enlace simbólico o una unión de directorio, salvo una excepción decidida: con `--global`, `~/.claude/commands`, `agents`, `skills` y `hooks` pueden ser una unión que creaste tú (típico: un repositorio de dotfiles) y FORGE escribe en su destino, avisándolo. En un proyecto no se sigue ninguno. Si prefieres no seguirla, quita la unión o copia a mano `commands/`, `agents/`, `skills/` y `guardian/` del plugin. Con algo sin escribir, `init` y `update` salen con código 1 y dicen qué faltó; no imprimen «instalado». Un corte entre escribir y reemplazar un archivo deja el original entero y el nuevo en un temporal `<archivo>.forge-tmp-<pid>-…` que hay que borrar a mano.
 - **`DockerCli` lento falla cerrado.** Una consulta que no contesta en `FORGE_DOCKER_TIMEOUT_S` (15 s por defecto) se repite una vez; si vuelve a fallar, el ciclo no empieza y el mensaje dice que Docker no contestó, no que no conoce el mecanismo de aislamiento.
 - Rutas de proyecto con espacios o en una unidad distinta de `C:` no se han probado con el montaje de Docker.
 
@@ -400,12 +405,12 @@ Para probar el implementador por turnos, la misma orden con `FORGE_IMPLEMENTADOR
 
 Activar el ciclo no cambia nada, pero las correcciones previas (spec `2026-10-03-saneamiento`) sí cambiaron el modo clásico respecto a 4.2.0:
 
-- `forge run` y `forge resume` leen también las tareas de la spec activa (`.sdd/especificaciones/<id>/.estado-tareas.json`); antes solo `.sdd/estado-tareas.json`.
+- `fragua run` y `fragua resume` leen también las tareas de la spec activa (`.sdd/especificaciones/<id>/.estado-tareas.json`); antes solo `.sdd/estado-tareas.json`.
 - Un flag sin valor ya no se come al siguiente (`--force --motor ciclo`).
-- `forge run` y `forge resume` en modo clásico se niegan a ejecutar mientras alguna sesión del proyecto tenga tareas del ciclo sin terminar (el código de un modelo estaría en tu proyecto y el modo clásico lo ejecutaría en tu equipo), salvo `--force`.
-- `forge resume --decision` sin ninguna tarea esperando una decisión, o `--tarea` sin identificador, se rechazan.
+- `fragua run` y `fragua resume` en modo clásico se niegan a ejecutar mientras alguna sesión del proyecto tenga tareas del ciclo sin terminar (el código de un modelo estaría en tu proyecto y el modo clásico lo ejecutaría en tu equipo), salvo `--force`.
+- `fragua resume --decision` sin ninguna tarea esperando una decisión (también sin registro de una ejecución anterior o con todo completado), o `--tarea` sin identificador, se rechazan con código 1.
 - Un error al ejecutar sale con mensaje y código 1, no con una traza.
 - Un `motor.modo`, `motor.grafo` o `motor.embeddings` no válido en `sdd.config.yaml` hace fallar también el modo clásico. Un `motor.recuperador` no válido solo falla al empezar un ciclo.
 - Los agentes leen el `sdd.config.yaml` del proyecto indicado con `--cwd`, no el del directorio actual; el circuit breaker escribe en ese proyecto.
 - La etapa del proyecto se entiende también si la escribieron los comandos `/sdd.*` (`fase_actual`).
-- `forge run --motor clasico` se niega a ejecutar sobre una sesión del ciclo sin terminar.
+- `fragua run --motor clasico` se niega a ejecutar sobre una sesión del ciclo sin terminar.

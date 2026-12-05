@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 import { EventLog } from "../../core/event-log.js";
+import { aprobarSpecDePrueba } from "../helpers-spec-aprobada.js";
 
 export const ROOT  = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const CLI   = join(ROOT, "cli", "index.js");
@@ -109,8 +110,13 @@ export function escenario(opciones = {}) {
     docker: join(base, "docker.jsonl"),
     /** Identificador del proyecto en las etiquetas de sus contenedores (ver SandboxRunner). */
     proyectoId: createHash("sha256").update(resolve(dir)).digest("hex").slice(0, 12),
+    /** Estado del usuario (clave de firma de aprobaciones) del escenario. */
+    home: join(base, "home"),
   };
   escribirGuion(e);
+  // La CLI exige la aprobación firmada de la spec (en `code`): la deja como `forge aprobar spec`, con la clave
+  // local en un FORGE_HOME propio del escenario, fuera del proyecto y del perfil real
+  aprobarSpecDePrueba(dir, { ...process.env, FORGE_HOME: e.home, FRAGUA_HOME: e.home });
   return e;
 }
 
@@ -143,17 +149,38 @@ export function lanzar(e, args, opciones = {}) {
     // La medición por mutación crea sus copias en la carpeta temporal: una propia, para poder mirarla
     TEMP: e.temporal, TMP: e.temporal, TMPDIR: e.temporal,
     FALSO_REGISTRO: e.docker,
+    FORGE_HOME: e.home, FRAGUA_HOME: e.home,
     // Con Docker de verdad y la suite en paralelo, las consultas a Docker tardan: aquí no se mide eso
     FORGE_DOCKER_TIMEOUT_S: process.env.FORGE_DOCKER_TIMEOUT_S ?? "180",
     ...opciones.env,
   };
   const proc = spawn(process.execPath, [opciones.real ? CLI : FALSO, ...args], { cwd: e.dir, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   let salida = "";
+  vivos.add(proc);
+  proc.on("close", () => vivos.delete(proc));
   proc.stdout.on("data", (d) => { salida += d; });
   proc.stderr.on("data", (d) => { salida += d; });
   let fin = null;
   const terminado = new Promise((res) => proc.on("close", (codigo, senal) => { fin = { codigo, senal, salida }; res(fin); }));
   return { proc, pid: /** @type {number} */ (proc.pid), terminado, salida: () => salida, fin: () => fin };
+}
+
+/** Procesos lanzados que aún no han terminado. */
+const vivos = new Set();
+
+/**
+ * Mata lo que una prueba dejó en marcha. Si una prueba falla entre el lanzamiento y el corte, su
+ * proceso sigue vivo y el corredor de pruebas lo espera sin límite: la suite entera se queda colgada.
+ * @returns {Promise<number>} cuántos había
+ */
+export async function matarPendientes() {
+  const pendientes = [...vivos];
+  await Promise.all(pendientes.map((proc) => {
+    const cerrado = new Promise((res) => proc.once("close", res));
+    proc.kill("SIGKILL");
+    return conTope(cerrado, "muerte de un proceso pendiente");
+  }));
+  return pendientes.length;
 }
 
 /** Lanza y espera a que termine. @returns {Promise<{ codigo: number|null, senal: string|null, salida: string }>} */
@@ -284,7 +311,9 @@ export function comprobarFinal(e, { real = false, pagadas = LLAMADAS_DEL_CICLO }
   assert.equal(new Set(respondidas.map((l) => l.huella)).size, respondidas.length, "ninguna petición se respondió dos veces");
 
   assert.deepEqual(copiasDeTrabajo(e), [], "no quedan copias de trabajo");
-  assert.deepEqual(copiasDeMutacion(e), [], "no quedan carpetas forge-mutacion-*");
+  // La marca de lo que quede dice quién lo dejó (la medición cortada o la reanudada): sin ella un fallo suelto no se puede explicar
+  const marcas = copiasDeMutacion(e).map((n) => { try { return `${n}: ${readFileSync(join(e.temporal, n, ".forge-mutacion"), "utf8").trim()}`; } catch { return `${n}: sin marca`; } });
+  assert.deepEqual(copiasDeMutacion(e), [], `no quedan carpetas forge-mutacion-* ${marcas.join("; ")}`);
   assert.deepEqual(candados(e), [], "no queda ningún candado puesto");
   if (real) assert.deepEqual(contenedores(e), [], "no quedan contenedores de FORGE de este proyecto");
 }

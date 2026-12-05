@@ -1,149 +1,56 @@
 /**
  * session-budget.js — Acumulador de costo de tokens por sesión
+ *
+ * Valora cada llamada con el proveedor y el modelo del evento, con la misma aritmética del libro
+ * común (core/libro-costos.js), y además de avisar tiene un tope con parada dura (Principio VIII):
+ * con el tope alcanzado `puedeLlamar()` devuelve false y quien inicia llamadas no debe iniciar otra.
  */
 
 import { bus } from './event-bus.js';
-import { precioMasCaro, preciosCache, preciosCachePorDefecto, tablaPorToken } from './precios.js';
+import { TABLA, preciosCache, preciosCachePorDefecto } from './precios.js';
 import { leerVariableRestrictiva } from './entorno.js';
+import { PRECIOS_POR_PROVEEDOR, PRECIO_DESCONOCIDO, esSinCosto, esRecuentoValido, precioCompletoDe, recuento } from './precio-llamada.js';
+import { TOPE_POR_DEFECTO_USD, esTopeValido } from './libro-costos.js';
 
-// Los precios viven en core/precios.js (ADR-19): aquí solo se leen
-const TABLA_POR_TOKEN = tablaPorToken();
-const PRECIOS = TABLA_POR_TOKEN.anthropic;
-
-function precioParaModelo(modelo) {
-  return PRECIOS[modelo] ?? PRECIOS['claude-sonnet-4-6'];
-}
-
-/**
- * Coste cero solo por declaración explícita (spec proveedores-agnosticos, CA-004-01), nunca por el
- * nombre del proveedor. Hay tres formas de declararlo:
- *   - `precios:` del proyecto con el modelo a cero (lo resuelve `precioDe`, como cualquier precio);
- *   - un proveedor Ollama cuyo `base_url` es de la propia máquina (loopback): lo registra su constructor;
- *   - el proveedor `stub`, que es de pruebas y no llama a ningún servicio.
- * Contra un Ollama remoto sin declarar se cuenta al precio más caro conocido, con aviso.
- */
-const PROVEEDORES_DE_PRUEBAS = new Set(['stub']);
-
-/** Destino de cada proveedor de modelos locales visto en esta sesión. Un destino remoto manda sobre uno local. */
-const DESTINOS = new Map();
+// Los precios y la regla del coste cero viven en core/precio-llamada.js; se reexportan para no romper a quien los importa de aquí
+export {
+  esDestinoLocal, registrarDestino, olvidarDestinos, esSinCosto, esRecuentoValido,
+  PRECIOS_POR_PROVEEDOR, PRECIO_DESCONOCIDO, tienePrecio, precioDe, precioCompletoDe,
+} from './precio-llamada.js';
 
 /**
- * ¿Es una URL de la propia máquina (localhost, 127.0.0.0/8, ::1)?
- * @param {string} url
- */
-export function esDestinoLocal(url) {
-  let host;
-  try { host = new URL(String(url)).hostname.toLowerCase(); } catch { return false; }
-  host = host.replace(/^\[|\]$/g, '');
-  return host === 'localhost' || host === '::1' || /^127(\.\d{1,3}){3}$/.test(host);
-}
-
-/**
- * Un proveedor registra a dónde llama. Solo un destino local deja el proveedor sin coste; basta uno
- * remoto en la sesión para que se cuente (falla cerrado: nunca se cuenta de menos).
- * @param {string} proveedor
- * @param {string} baseUrl
- */
-export function registrarDestino(proveedor, baseUrl) {
-  if (!esDestinoLocal(baseUrl)) DESTINOS.set(proveedor, 'remoto');
-  else if (DESTINOS.get(proveedor) !== 'remoto') DESTINOS.set(proveedor, 'local');
-}
-
-/** Solo para pruebas. */
-export function olvidarDestinos() { DESTINOS.clear(); }
-
-/**
- * ¿Cuenta este proveedor cero por sí mismo (sin mirar `precios:`)? Solo el stub y un Ollama local registrado.
- * @param {string} proveedor
- */
-export function esSinCosto(proveedor) {
-  return PROVEEDORES_DE_PRUEBAS.has(proveedor) || DESTINOS.get(proveedor) === 'local';
-}
-
-/**
- * ¿Es un recuento de tokens que se puede contabilizar? Un entero finito y no negativo. Todo lo
- * demás (NaN, Infinity, negativos, decimales, texto) es consumo no informado: si se sumara, el
- * gasto podría bajar o ser NaN y el tope (Principio VIII) no saltaría nunca (revisión H-03).
- * @param {unknown} n
- * @returns {n is number}
- */
-export function esRecuentoValido(n) {
-  return typeof n === 'number' && Number.isInteger(n) && n >= 0;
-}
-
-/** Recuento de tokens de caché o de un acumulador: lo inválido cuenta cero (nunca resta). */
-const recuento = (n) => (esRecuentoValido(n) ? n : 0);
-
-/** Precios de la lista incluida por proveedor y modelo, en USD por token (datos: core/precios.js). */
-export const PRECIOS_POR_PROVEEDOR = TABLA_POR_TOKEN;
-
-/** Precio que se aplica a un modelo desconocido: el más caro de la lista incluida. */
-export const PRECIO_DESCONOCIDO = precioMasCaro();
-
-/**
- * ¿Hay un precio para este modelo, en la configuración del proyecto o en la lista incluida?
- * Un proveedor sin costo declarado (stub, Ollama local) siempre lo tiene (cero).
- * @param {string} proveedor
+ * Precio de un modelo cuando el evento no dice de qué proveedor es. Ningún proveedor tiene preferencia (spec
+ * 2026-12-03-hooks-y-guardian-neutrales, CA-005-05): se miran todas las tablas; si el identificador está en una, ese precio; si está en
+ * varias con precios distintos, el más caro de ellos (entrada y salida por separado, para no marcar menos de lo real); y si no está en
+ * ninguna, el más caro conocido (spec 2026-11-12-proveedor-no-fijado), como en el resto del motor.
  * @param {string} modelo
- * @param {Record<string, { input: number, output: number }>} [configurados]  `precios:` del proyecto, en USD por token
- */
-export function tienePrecio(proveedor, modelo, configurados = {}) {
-  return esSinCosto(proveedor)
-    || Object.hasOwn(configurados, modelo)
-    || Object.hasOwn(PRECIOS_POR_PROVEEDOR[proveedor] ?? {}, modelo);
-}
-
-/**
- * Orden: precio configurado en el proyecto → proveedor sin costo declarado → lista incluida →
- * precio de modelo desconocido (el más caro conocido, contando lo configurado).
- * @param {string} proveedor
- * @param {string} modelo
- * @param {{ input: number, output: number }} [desconocido]
- * @param {Record<string, { input: number, output: number }>} [configurados]  `precios:` del proyecto, en USD por token
+ * @param {Record<string, Record<string, { input: number, output: number }>>} [tablas]  por proveedor (por defecto, la lista incluida)
  * @returns {{ input: number, output: number }}
  */
-export function precioDe(proveedor, modelo, desconocido, configurados = {}) {
-  if (Object.hasOwn(configurados, modelo)) return configurados[modelo];
-  if (esSinCosto(proveedor)) return { input: 0, output: 0 };
-  const incluidos = PRECIOS_POR_PROVEEDOR[proveedor] ?? {};
-  if (Object.hasOwn(incluidos, modelo)) return incluidos[modelo];
-  return desconocido ?? precioMasCaro(configurados);
+export function precioParaModelo(modelo, tablas = PRECIOS_POR_PROVEEDOR) {
+  const hallados = Object.values(tablas).filter((tabla) => Object.hasOwn(tabla, modelo)).map((tabla) => tabla[modelo]);
+  if (hallados.length === 0) return PRECIO_DESCONOCIDO;
+  if (hallados.length === 1) return hallados[0];
+  return { input: Math.max(...hallados.map((p) => p.input)), output: Math.max(...hallados.map((p) => p.output)) };
 }
 
 /**
- * Los cuatro precios de una llamada, en USD por token: entrada, salida, escritura de caché
- * y lectura de caché (spec 2026-10-09-puesta-al-dia, CA-001-02 y CA-001-03).
- *
- * Orden para los de caché: los que indique el proyecto (`<id>_cache_escritura` y
- * `<id>_cache_lectura` en `precios:`) → los de la lista incluida, si el precio de entrada
- * también sale de ella → el precio de entrada (lectura) y el de entrada × 1,25 (escritura).
- * Así un modelo sin precios de caché nunca se cobra por debajo de lo que cobra el proveedor.
- * @param {string} proveedor
+ * Precios de caché de un modelo cuando el evento no dice de qué proveedor es: de la tabla de cualquier proveedor que lo traiga, sin
+ * preferir a ninguno; con varios, el más caro. `null` si ninguno los trae.
  * @param {string} modelo
- * @param {{ input: number, output: number }} [desconocido]
- * @param {Record<string, { input: number, output: number, cacheWrite?: number, cacheRead?: number }>} [configurados]
- * @returns {{ input: number, output: number, cacheWrite: number, cacheRead: number }}
+ * @returns {{ escritura: number, lectura: number } | null}
  */
-export function precioCompletoDe(proveedor, modelo, desconocido, configurados = {}) {
-  const base = precioDe(proveedor, modelo, desconocido, configurados);
-  const defecto = preciosCachePorDefecto(base.input);
-  if (Object.hasOwn(configurados, modelo)) {
-    const cfg = configurados[modelo];
-    return { input: base.input, output: base.output, cacheWrite: cfg.cacheWrite ?? defecto.escritura, cacheRead: cfg.cacheRead ?? defecto.lectura };
-  }
-  if (esSinCosto(proveedor)) return { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
-  const incluidos = preciosCache(proveedor, modelo);
-  return {
-    input: base.input, output: base.output,
-    cacheWrite: incluidos?.escritura ?? defecto.escritura,
-    cacheRead:  incluidos?.lectura ?? defecto.lectura,
-  };
+function preciosCacheParaModelo(modelo) {
+  const hallados = Object.keys(TABLA).map((proveedor) => preciosCache(proveedor, modelo)).filter((c) => c !== null);
+  if (hallados.length === 0) return null;
+  return { escritura: Math.max(...hallados.map((c) => c.escritura)), lectura: Math.max(...hallados.map((c) => c.lectura)) };
 }
 
 export class SessionBudget {
   /**
-   * @param {number} [umbral_usd]
-   * @param {{ precios?: Record<string, { input: number, output: number, cacheWrite?: number, cacheRead?: number }> }} [opciones]
+   * @param {number} [umbral_usd]  gasto a partir del cual se emite `budget:warning`
+   * @param {{ precios?: Record<string, { input: number, output: number, cacheWrite?: number, cacheRead?: number }>, tope_usd?: number }} [opciones]
+   *   `tope_usd`: gasto en el que se detiene (parada dura). Sin él, el tope por defecto (2,00 USD) o el umbral si es mayor.
    */
   constructor(umbral_usd = 1.0, opciones = {}) {
     /** `precios:` del proyecto (USD por token); mandan sobre la lista incluida, como en el ciclo */
@@ -153,25 +60,47 @@ export class SessionBudget {
     this.costo_usd = 0;
     this.llamadas = 0;
     this.alertas_emitidas = 0;
+    /** Llamadas de un proveedor con costo cuyo consumo no se pudo contabilizar: sin saber cuánto costaron, no se sigue */
+    this.consumos_invalidos = 0;
     this.umbral_usd = umbral_usd;
+    // Sin tope declarado nunca es 0 ni «sin límite»: el de por defecto, o el umbral si el usuario lo puso más alto
+    this.tope_usd = esTopeValido(opciones.tope_usd) ? /** @type {number} */ (opciones.tope_usd) : Math.max(TOPE_POR_DEFECTO_USD, esTopeValido(umbral_usd) ? umbral_usd : 0);
     this._registrarListener();
+  }
+
+  /** Parada dura: false con el tope alcanzado o con un consumo que no se pudo contabilizar. */
+  puedeLlamar() {
+    return this.consumos_invalidos === 0 && this.costo_usd < this.tope_usd;
   }
 
   _registrarListener() {
     bus.on('agent:result', async (payload) => {
-      // Esto es una alerta, no el tope, pero un acumulador que baja o vale NaN no avisa nunca:
-      // lo que no es un recuento válido cuenta cero
+      // Un acumulador que baja o vale NaN no avisa ni detiene nunca: lo que no es un recuento válido cuenta cero...
       const entrada = recuento(payload.tokens_input);
       const salida = recuento(payload.tokens_output);
-      // Con precio configurado en el proyecto se usan sus cuatro precios; si no, los de la lista incluida
-      const configurado = Object.hasOwn(this.precios, payload.modelo) ? precioCompletoDe('anthropic', payload.modelo, undefined, this.precios) : null;
-      const precio = configurado ?? precioParaModelo(payload.modelo);
-      // Con caché de prompts parte de la entrada llega aparte (guardada o reutilizada): si no se
-      // contara, este acumulador registraría menos de lo que cobra el proveedor
-      const cache = configurado ? { escritura: configurado.cacheWrite, lectura: configurado.cacheRead } : (preciosCache('anthropic', payload.modelo) ?? preciosCachePorDefecto(precio.input));
-      const costo = entrada * precio.input + salida * precio.output
-        + recuento(payload.tokens_cache_escritura) * cache.escritura
-        + recuento(payload.tokens_cache_lectura) * cache.lectura;
+      // ...pero de un proveedor con costo es un consumo no informado: no se puede saber cuánto costó y se falla cerrado
+      const sinCosto = typeof payload.proveedor === 'string' && esSinCosto(payload.proveedor) && !Object.hasOwn(this.precios, payload.modelo);
+      if (!sinCosto && (!esRecuentoValido(payload.tokens_input) || !esRecuentoValido(payload.tokens_output))) this.consumos_invalidos++;
+      let costo;
+      if (sinCosto) {
+        costo = 0;
+      } else if (typeof payload.proveedor === 'string' && payload.proveedor !== '') {
+        // Con el proveedor y el modelo del evento, como el libro del ciclo (CA-003-01)
+        const p = precioCompletoDe(payload.proveedor, payload.modelo, undefined, this.precios);
+        costo = entrada * p.input + salida * p.output
+          + recuento(payload.tokens_cache_escritura) * p.cacheWrite
+          + recuento(payload.tokens_cache_lectura) * p.cacheRead;
+      } else {
+        // Evento sin proveedor (quien lo emite no lo informa): la tabla de siempre
+        const configurado = Object.hasOwn(this.precios, payload.modelo) ? precioCompletoDe('', payload.modelo, undefined, this.precios) : null;
+        const precio = configurado ?? precioParaModelo(payload.modelo);
+        // Con caché de prompts parte de la entrada llega aparte (guardada o reutilizada): si no se
+        // contara, este acumulador registraría menos de lo que cobra el proveedor
+        const cache = configurado ? { escritura: configurado.cacheWrite, lectura: configurado.cacheRead } : (preciosCacheParaModelo(payload.modelo) ?? preciosCachePorDefecto(precio.input));
+        costo = entrada * precio.input + salida * precio.output
+          + recuento(payload.tokens_cache_escritura) * cache.escritura
+          + recuento(payload.tokens_cache_lectura) * cache.lectura;
+      }
       this.tokens_input  += entrada;
       this.tokens_output += salida;
       this.costo_usd     += costo;
@@ -182,6 +111,7 @@ export class SessionBudget {
           tokens_acumulados: this.tokens_input + this.tokens_output,
           costo_usd: this.costo_usd,
           umbral_usd: this.umbral_usd,
+          tope_usd: this.tope_usd,
         });
       }
     });
@@ -197,12 +127,18 @@ export class SessionBudget {
     };
   }
 
+  /** Estado de la parada dura (aparte de snapshot(), cuya forma no cambia). */
+  estado() {
+    return { tope_usd: this.tope_usd, agotado: !this.puedeLlamar() };
+  }
+
   reset() {
     this.tokens_input = 0;
     this.tokens_output = 0;
     this.costo_usd = 0;
     this.llamadas = 0;
     this.alertas_emitidas = 0;
+    this.consumos_invalidos = 0;
   }
 
   resumen() {
@@ -211,6 +147,15 @@ export class SessionBudget {
   }
 }
 
+/** Tope de la sesión: el del usuario si lo fijó (FRAGUA_BUDGET_USD); si no, el de por defecto. Un valor inválido no lo deja en 0 ni ilimitado. */
+const topeDeEntorno = (() => {
+  const texto = leerVariableRestrictiva('BUDGET_USD', process.env);
+  if (texto === undefined || texto === '') return undefined;
+  const n = Number(texto);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+})();
+
 export const sessionBudget = new SessionBudget(
-  Number(leerVariableRestrictiva('BUDGET_USD', process.env, '0') ?? 1.0),
+  topeDeEntorno ?? 1.0,
+  topeDeEntorno === undefined ? {} : { tope_usd: topeDeEntorno },
 );

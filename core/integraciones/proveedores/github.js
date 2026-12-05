@@ -412,7 +412,7 @@ export function crearProveedorGitHub(opciones = /** @type {any} */ ({})) {
     const t = validarReferencia(referencia);
     const marcador = validarMarcador(opciones?.marcador);
     if (typeof texto !== 'string' || texto.trim() === '') throw fallo('texto_no_valido', 'el texto del comentario debe ser un texto no vacío');
-    if (/<!--\s*forge:/i.test(texto)) throw fallo('texto_no_valido', 'el comentario no puede traer marcadores propios de FORGE');
+    if (/<!--\s*forge:/i.test(texto)) throw fallo('texto_no_valido', 'el comentario no puede traer marcadores propios de Fragua');
     const completoMax = `${texto}\n\n${etiqueta(marcador)}`;
     if (completoMax.length > MAX_TEXTO) {
       throw fallo('texto_demasiado_largo', `el comentario supera ${MAX_TEXTO} caracteres (tope conservador propio; GitHub no documenta el límite)`);
@@ -547,7 +547,7 @@ export function crearProveedorGitHub(opciones = /** @type {any} */ ({})) {
       } catch (e) {
         const causa = typeof /** @type {any} */ (e)?.codigo === 'string' ? /** @type {any} */ (e).codigo : 'desconocida';
         throw fallo('parcial',
-          `La rama «${rama}» SE CREÓ en ${d.destino} (commit ${shaCommit}) pero no se abrió la solicitud de cambio (causa: ${causa}). FORGE no borra ramas: una persona debe decidir si la abre a mano o la elimina.`,
+          `La rama «${rama}» SE CREÓ en ${d.destino} (commit ${shaCommit}) pero no se abrió la solicitud de cambio (causa: ${causa}). Fragua no borra ramas: una persona debe decidir si la abre a mano o la elimina.`,
           { rama, causa });
       }
     });

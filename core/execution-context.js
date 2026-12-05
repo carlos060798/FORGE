@@ -67,7 +67,7 @@ export class CircuitBreaker {
 
         if (anterior !== this.nivelActual) {
           process.stderr.write(
-            `[forge/circuit-breaker] Agente "${agente}" falló ${fallos} veces. ` +
+            `[fragua/circuit-breaker] Agente "${agente}" falló ${fallos} veces. ` +
             `Nivel degradado: ${anterior} → ${this.nivelActual}\n`
           );
           await bus.emit('pipeline:step', { step: `circuit_breaker:${this.nivelActual}`, anterior });

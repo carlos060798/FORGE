@@ -3,18 +3,18 @@
 > Tipo: Explicación y referencia
 > Última revisión: 2026-11-10 contra el commit c36b336
 
-Qué hay en cada directorio del repositorio, qué hace cada módulo clave y dónde se extiende. Las descripciones salen de la cabecera de cada archivo. Para el porqué de las decisiones, ver los ADR en [.sdd/arquitectura/](../.sdd/arquitectura/); para el panorama de capas, [architecture.md](architecture.md).
+Qué hay en cada directorio del repositorio, qué hace cada módulo clave y dónde se extiende. Las descripciones salen de la cabecera de cada archivo. Para el porqué de las decisiones, ver los ADR en [.sdd/arquitectura/](https://github.com/carlos060798/FORGE/tree/main/.sdd/arquitectura); para el panorama de capas, [architecture.md](architecture.md).
 
 ## Directorios de primer nivel
 
 | Directorio | Qué contiene |
 |---|---|
 | `core/` | El motor, en JavaScript ESM sin compilar. Sin dependencia del anfitrión (Claude Code) salvo por tres archivos compartidos con los hooks |
-| `cli/` | La CLI `fragua` / `forge` / `sdd-es`. `cli/index.js` despacha; cada comando vive en `cli/comandos/` o en un archivo propio |
-| `claude-hooks/` | Los hooks de Claude Code (guardián de herramientas, memoria de agentes, convenciones, contexto). Autónomos: se copian al proyecto del usuario |
-| `commands/` | Los 39 comandos `/sdd.*` y `/forge`, en Markdown. Son la fuente de las skills generadas |
+| `cli/` | La CLI `fragua`. `cli/index.js` despacha; cada comando vive en `cli/comandos/` o en un archivo propio |
+| `guardian/` | Los hooks de Claude Code (guardián de herramientas, memoria de agentes, convenciones, contexto). Autónomos: se copian al proyecto del usuario |
+| `commands/` | Los 38 comandos `/sdd.*` y `/forge`, en Markdown. Son la fuente de las skills generadas |
 | `agents/` | Los 14 agentes, un Markdown con cabecera cada uno |
-| `skills/` | Las 31 skills propias. `skills-generadas/` guarda una skill por comando, generada con `npm run generar-skills` |
+| `skills/` | Las 30 skills propias. `skills-generadas/` guarda una skill por comando, generada con `npm run generar-skills` |
 | `plantillas/` | Plantillas de los artefactos SDD: especificación, plan, tareas, ADR, constitución |
 | `presets/`, `configuracion-ejemplo/` | Los presets `lean`, `startup` y `enterprise`, y el `sdd.config.yaml` que se instala |
 | `docs/`, `docs-site/` | La documentación y el sitio publicado |
@@ -26,9 +26,9 @@ Qué hay en cada directorio del repositorio, qué hace cada módulo clave y dón
 Comprobado con `grep` sobre el código el 2026-11-10:
 
 - `core/` no importa nada de `cli/`.
-- `claude-hooks/` no importa el motor, con una excepción: `claude-hooks/shared/guardian-reglas.js` y `protegidos.js` reexportan `core/evidencia/`. El instalador sustituye esos dos reexports por copias autónomas, porque `core/` no existe en el proyecto del usuario.
-- En sentido contrario, `core/entorno.js` reexporta `claude-hooks/shared/entorno.js`: el punto único de lectura de las variables `FRAGUA_*` y `FORGE_*` vive en los hooks.
-- Solo hay tres dependencias de npm: `@anthropic-ai/sdk`, `@sqlite.org/sqlite-wasm` y `acorn`. Añadir otra exige un ADR.
+- `guardian/` no importa el motor, con una excepción: `guardian/shared/guardian-reglas.js` y `protegidos.js` reexportan `core/evidencia/`. El instalador sustituye esos dos reexports por copias autónomas, porque `core/` no existe en el proyecto del usuario.
+- En sentido contrario, `core/entorno.js` reexporta `guardian/shared/entorno.js`: el punto único de lectura de las variables `FRAGUA_*` y `FORGE_*` vive en los hooks.
+- Solo hay dos dependencias de npm: `acorn` (obligatoria) y `@anthropic-ai/sdk` (opcional; se carga solo al usar el proveedor `anthropic`). Añadir otra exige un ADR.
 
 ## `core/`: el ciclo verificado
 
@@ -97,7 +97,7 @@ Con `motor.mutacion: no` el nodo de mutación no existe y un pase termina en éx
 | `core/contrato/`, `core/schemas/` | Validador de un subconjunto de JSON Schema y los esquemas de los formatos públicos |
 | `core/state-machine.js`, `state-store.js` | La máquina de estados del pipeline de etapas y su almacén |
 
-## `claude-hooks/`
+## `guardian/`
 
 | Hook | Cuándo actúa |
 |---|---|
@@ -105,7 +105,7 @@ Con `motor.mutacion: no` el nodo de mutación no existe y un pase termina en éx
 | `post-write-conventions.js` | Tras escribir: comprueba convenciones |
 | `agent-memory.js`, `context-manager.js` | Memoria persistente de agentes y gestión del contexto |
 | `ast-indexer.js`, `ast-query.js`, `query-memory.js` | Índice de código con `acorn` y consultas de memoria |
-| `model-registry.js` | Detección y resolución de proveedores de modelo |
+| `model-registry.js` | Nivel neutral de esfuerzo de un agente para el registro de consumo (observabilidad; no elige proveedor) |
 
 ## Dónde se guarda el estado
 

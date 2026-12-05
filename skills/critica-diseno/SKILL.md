@@ -1,8 +1,10 @@
 ---
 name: critica-diseno
-description: Auto-crítica del wireframe generado. Evalúa en 5 dimensiones con score 1-5. Si score < 4 y iteraciones < 3, refina el artefacto y repite. Adaptado de critique-theater de open-design.
-model: sonnet
-allowed-tools: Read, Write
+description: "Hace la autocrítica del wireframe generado: lo evalúa en 5 dimensiones con puntuación de 1 a 5 y, si la nota es menor de 4 y van menos de 3 iteraciones, lo refina y repite. Úsala tras generar un wireframe o cuando pidan revisar el diseño."
+compatibility: "Requiere la CLI fragua, con la que lee las reglas y los sistemas de diseño del paquete."
+allowed-tools: Read Write
+metadata:
+  fragua-nivel: "medio"
 ---
 
 # Skill: Crítica de Diseño
@@ -21,14 +23,14 @@ Inspirado en `critique-theater` de open-design (nexu-io).
 # El wireframe generado
 cat .sdd/diseño/wireframe-pantalla-principal.html
 
-# El DESIGN.md activo (para verificar fidelidad)
-cat "$(cat .sdd/estado.json | node -e "
+# El DESIGN.md activo (para verificar fidelidad): primero su ruta; luego lee ese archivo
+cat .sdd/estado.json | node -e "
   const d = JSON.parse(require('fs').readFileSync('/dev/stdin','utf8'));
-  console.log(d.design_system_path || '{PLUGIN_DIR}/design-systems/neutral-modern/DESIGN.md');
-")"
+  console.log(d.design_system_path || '$(fragua ruta-paquete)/design-systems/neutral-modern/DESIGN.md');
+"
 
 # Las reglas anti-slop
-cat "{PLUGIN_DIR}/craft/anti-ai-slop.md"
+cat "$(fragua ruta-paquete)/craft/anti-ai-slop.md"
 ```
 
 ---

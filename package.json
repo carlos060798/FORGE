@@ -1,12 +1,10 @@
 {
   "name": "fragua",
   "version": "5.0.0-beta.1",
-  "description": "Tu equipo técnico completo en Claude Code. Di tu idea — FORGE la especifica, construye, prueba y verifica. Sin escribir código. 14 agentes especializados, 39 comandos, 31 skills, pipeline SDD+TDD.",
+  "description": "Experimental. Desarrollo guiado por especificaciones en español, de la idea a código probado: una persona aprueba la especificación, las pruebas van primero y corren en tu equipo o en Docker. 14 agentes especializados, 38 comandos, 30 skills, pipeline SDD+TDD. Plugin de Claude Code; skills y roles para otras herramientas de código.",
   "type": "module",
   "bin": {
-    "fragua": "cli/index.js",
-    "forge": "cli/index.js",
-    "sdd-es": "cli/index.js"
+    "fragua": "cli/index.js"
   },
   "scripts": {
     "build": "echo 'No build step required — core/ is pure JS'",
@@ -18,10 +16,17 @@
     "test:verbose": "node scripts/pruebas.mjs todo --reporter=spec",
     "coverage": "node scripts/pruebas.mjs todo --experimental-test-coverage",
     "test:cobertura": "node --test --experimental-test-coverage tests/*.test.js",
-    "init": "echo 'Instala con: npx forge init  (o npx sdd-es init)'",
+    "init": "echo 'Instala con: fragua init  (tras clonar el repositorio: npm install -g .)'",
     "doctor": "node cli/index.js doctor",
     "generar-skills": "node scripts/generar-skills.mjs",
-    "prepublishOnly": "node scripts/generar-skills.mjs && npm test"
+    "emular": "node scripts/emular-instalacion.mjs",
+    "estilo": "node scripts/estilo.mjs",
+    "cobertura:umbral": "node scripts/cobertura.mjs",
+    "demostracion": "node scripts/demostracion.mjs",
+    "evals": "node evals/ejecutar.mjs",
+    "probar:linux": "node scripts/probar-en-linux.mjs",
+    "generar-anfitriones": "node scripts/generar-anfitriones.mjs",
+    "prepublishOnly": "node scripts/generar-skills.mjs && node scripts/generar-anfitriones.mjs && npm test"
   },
   "engines": {
     "node": ">=20.0.0"
@@ -33,30 +38,38 @@
     "utils/",
     "commands/",
     "agents/",
+    "anfitriones/",
     "skills/",
     "skills-generadas/",
     "craft/",
     "design-systems/",
     "plantillas/",
     "presets/",
+    "guardian/",
+    "hooks/",
     "claude-hooks/",
     "configuracion-ejemplo/",
     "docs/",
     "!docs/archivo/",
     "!docs/informes/",
+    "!docs/analisis/",
     "ui/",
     ".claude-plugin/",
     "scripts/",
-    "!scripts/test-bus.mjs",
     ".gitignore",
     ".mcp.json",
     "instalar.sh",
     "instalar.ps1",
     "README.md",
-    "AGENTS.md",
     "QUICK-START.md",
+    "QUICK-START.en.md",
     "CHANGELOG.md",
     "VERSIONING.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "GOVERNANCE.md",
+    "SUPPORT.md",
+    "CODE_OF_CONDUCT.md",
     "LICENSE"
   ],
   "keywords": [
@@ -69,19 +82,20 @@
     "agentes",
     "mcp",
     "plugin",
-    "no-code",
-    "citizen-developer"
+    "local-first"
   ],
   "license": "MIT",
+  "author": "Carlos Danilo Angarita",
   "homepage": "https://github.com/carlos060798/FORGE",
   "repository": {
     "type": "git",
     "url": "https://github.com/carlos060798/FORGE.git"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.132.1",
-    "@sqlite.org/sqlite-wasm": "^3.53.0-build1",
     "acorn": "^8.17.0"
+  },
+  "optionalDependencies": {
+    "@anthropic-ai/sdk": "^0.132.1"
   },
   "devDependencies": {
     "@types/node": "^26.0.1",

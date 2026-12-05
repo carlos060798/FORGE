@@ -25,7 +25,7 @@ Las restricciones de [AGENTS.md](AGENTS.md) (sección «Restricciones») no son 
 
 ## 3. Cumplimiento de la especificación
 
-- Cada criterio `CA-NNN-NN` de la spec tiene una prueba que lo cita: `npx fragua verificar --criterios` (el job `evidencia` de CI lo ejecuta y guarda el informe).
+- Cada criterio `CA-NNN-NN` de la spec tiene una prueba que lo cita: `fragua verificar --criterios` (el job `evidencia` de CI lo ejecuta y guarda el informe).
 - Citar un identificador no demuestra que la prueba lo compruebe: lee la prueba. Una prueba nueva debe fallar sin el cambio.
 - Las pruebas existentes no se han debilitado para que pasen, y la configuración de tipos, linter, seguridad y cobertura no se ha tocado (el guardián la protege).
 - `verificacion.md` de la spec dice, criterio a criterio, qué tiene prueba, qué quedó a medias y qué no se hizo. Ningún documento afirma una capacidad que el código no tiene.

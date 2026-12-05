@@ -1,6 +1,7 @@
 // @ts-check
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { PLUGIN_DIR, c, aviso, titulo } from "./comun.js";
 import { instalado } from "./instalar.js";
 
@@ -19,18 +20,18 @@ export async function cmdUi(args) {
   if (!serverJs) {
     console.log("");
     aviso("El dashboard no está instalado.");
-    console.log("  Instálalo con:  npx forge init --ui");
+    console.log("  Instálalo con:  fragua init --ui");
     console.log("");
     process.exit(1);
   }
 
   console.log("");
-  titulo(`Iniciando FORGE Dashboard en http://localhost:${port}`);
+  titulo(`Iniciando Fragua Dashboard en http://localhost:${port}`);
   console.log("  Presiona Ctrl+C para detener.");
   console.log("");
 
   // Importa y arranca el servidor
-  const { startServer } = await import(serverJs);
+  const { startServer } = await import(pathToFileURL(serverJs).href);
   startServer(port);
 
   if (!noOpen) {

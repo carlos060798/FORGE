@@ -1,7 +1,7 @@
 ---
 name: validacion-spec
-description: Valida silenciosamente que la spec activa cumple el mínimo de calidad antes de pasar a la siguiente fase. Se invoca internamente.
-allowed-tools: Read, Bash
+description: "Valida en silencio que la spec activa cumple el mínimo de calidad antes de pasar a la siguiente fase. Úsala antes de planificar o implementar; se invoca internamente."
+allowed-tools: Read Bash
 ---
 
 # Skill: Validación de Spec

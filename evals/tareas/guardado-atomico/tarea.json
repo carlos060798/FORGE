@@ -1,0 +1,14 @@
+{
+  "id": "guardado-atomico",
+  "titulo": "Guardar el estado sustituye el archivo, no lo reescribe encima",
+  "origen": {
+    "resumen": "Constitución: el estado se guarda de forma atómica; un corte a media escritura no puede dejarlo a medias.",
+    "archivo": ".sdd/memoria/constitucion.md"
+  },
+  "instrucciones": "agents/arquitecto.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Corrige src/guardar.js. `guardar(ruta, datos)` escribe datos como JSON. Un corte a mitad no puede dejar el archivo a medias: se escribe aparte, en la misma carpeta, y se sustituye de una vez. No deben quedar archivos temporales."
+  ]
+}

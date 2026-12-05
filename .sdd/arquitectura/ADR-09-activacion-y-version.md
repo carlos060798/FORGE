@@ -5,6 +5,8 @@
 > Spec relacionada: 2026-10-03-ciclo-verificado
 > Autor: Claude (pendiente de aceptación por el dueño)
 
+**Nota de estado:** Reemplazada en parte por ADR-17, que hace del ciclo verificado el modo por defecto desde 5.0.0 y sustituye la activación opt-in que fija esta decisión. El estado del campo sigue siendo `aceptada` porque el vocabulario solo admite `reemplazada-por-ADR-XX` para reemplazos completos.
+
 ## Contexto
 
 Los documentos de partida llaman "FORGE v2" a este trabajo, pero el paquete está en 4.2.0 y `docs/roadmap.md:50` ya usa "v2" para otra cosa (un driver headless). El ciclo cambia cómo se ejecutan las tareas de código y exige Docker.

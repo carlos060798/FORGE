@@ -1,4 +1,5 @@
 // @ts-check
+import { modelosInvalidos } from "../../core/instalacion/modelos-config.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { c, info, aviso, titulo, error, escribirSeguro } from "./comun.js";
@@ -12,7 +13,7 @@ import { c, info, aviso, titulo, error, escribirSeguro } from "./comun.js";
 function leerConfigYaml() {
   const configPath = join(process.cwd(), ".sdd", "sdd.config.yaml");
   if (!existsSync(configPath)) {
-    error("No se encontró .sdd/sdd.config.yaml — ejecuta 'npx sdd-es init' primero.");
+    error("No se encontró .sdd/sdd.config.yaml — ejecuta 'fragua init' primero.");
   }
   return readFileSync(configPath, "utf8");
 }
@@ -45,7 +46,7 @@ function extraerBloqueSeccion(lineas, seccion) {
  * @returns {string|null}
  */
 export function yamlGet(yaml, clave) {
-  const lineas = yaml.split("\n");
+  const lineas = yaml.split(/\r?\n/);
   const partes = clave.split(".");
   if (partes.length === 1) {
     const m = yaml.match(new RegExp(`^${partes[0]}:\\s*(.+)$`, "m"));
@@ -70,7 +71,7 @@ export function yamlGet(yaml, clave) {
  * @param {string} valor
  * @returns {string|null} yaml modificado, o null si clave no encontrada
  */
-function yamlSet(yaml, clave, valor) {
+export function yamlSet(yaml, clave, valor) {
   const partes = clave.split(".");
   if (partes.length === 1) {
     const re = new RegExp(`^(${partes[0]}:\\s*).*$`, "m");
@@ -78,7 +79,9 @@ function yamlSet(yaml, clave, valor) {
     return yaml.replace(re, `$1${valor}`);
   }
   const [seccion, sub] = partes;
-  const lineas = yaml.split("\n");
+  // Finales de línea de Windows (CRLF): se parte sin dejar un CR al final de cada línea y se vuelve a unir con el mismo final
+  const eol = yaml.includes(String.fromCharCode(13, 10)) ? String.fromCharCode(13, 10) : "\n";
+  const lineas = yaml.split(/\r?\n/);
   const inicioSeccion = lineas.findIndex((l) =>
     l.match(new RegExp(`^${seccion}:\\s*$`)) || l.match(new RegExp(`^${seccion}:\\s+`))
   );
@@ -91,7 +94,7 @@ function yamlSet(yaml, clave, valor) {
     const m = subRe.exec(l);
     if (m) {
       lineas[i] = `${m[1]}${valor}`;
-      return lineas.join("\n");
+      return lineas.join(eol);
     }
   }
   return null; // subclave no encontrada en la sección
@@ -102,7 +105,7 @@ function yamlSet(yaml, clave, valor) {
  * Una sección va desde "nombre:" hasta la siguiente línea no indentada.
  */
 function mostrarSeccion(yaml, seccion) {
-  const lineas = yaml.split("\n");
+  const lineas = yaml.split(/\r?\n/);
   const inicio = lineas.findIndex((l) => l.match(new RegExp(`^${seccion}:\\s*`)));
   if (inicio === -1) {
     console.log(`(sección "${seccion}" no encontrada en sdd.config.yaml)`);
@@ -137,11 +140,11 @@ export function cmdConfig(args) {
 
   if (sub === "get") {
     const clave = args[1];
-    if (!clave) { error("Uso: npx sdd-es config get <clave>  (ej: sesion.modo)"); }
+    if (!clave) { error("Uso: fragua config get <clave>  (ej: sesion.modo)"); }
     const yaml = leerConfigYaml();
     const valor = yamlGet(yaml, clave);
     if (valor === null) {
-      aviso(`Clave "${clave}" no encontrada en sdd.config.yaml`);
+      aviso(`Clave "${clave}" no encontrada en sdd.config.yaml`, "mira las claves que hay con fragua config show.");
     } else {
       console.log(`${clave}: ${c.verde(valor)}`);
     }
@@ -152,12 +155,12 @@ export function cmdConfig(args) {
     const clave = args[1];
     const valor = args[2];
     if (!clave || valor === undefined) {
-      error("Uso: npx sdd-es config set <clave> <valor>  (ej: sesion.modo rapido)");
+      error("Uso: fragua config set <clave> <valor>  (ej: sesion.modo rapido)");
     }
     const yaml = leerConfigYaml();
     const actual = yamlGet(yaml, clave);
     if (actual === null) {
-      aviso(`Clave "${clave}" no encontrada — verifica el nombre exacto con 'npx sdd-es config show'`);
+      aviso(`Clave "${clave}" no encontrada — verifica el nombre exacto con 'fragua config show'`, "mira las claves que hay con fragua config show.");
       process.exit(1);
     }
     if (actual === valor) {
@@ -186,34 +189,34 @@ export function cmdConfig(args) {
       if (yaml.includes(clave)) {
         info(`${clave} presente ✓`);
       } else {
-        aviso(`Falta clave obligatoria: ${clave}`); ok = false;
+        aviso(`Falta clave obligatoria: ${clave}`, "añade esa sección en .sdd/sdd.config.yaml (ejemplo en .sdd/docs/configuration.md)."); ok = false;
       }
     }
     const umbral = yaml.match(/umbral_bytes:\s*(\d+)/);
     if (umbral && parseInt(umbral[1], 10) <= 0) {
-      aviso("memoria.umbral_bytes debe ser > 0"); ok = false;
+      aviso("memoria.umbral_bytes debe ser > 0", "pon un número mayor que 0."); ok = false;
     }
-    const modeloInvalido = yaml.match(/modelo:\s*((?!opus|sonnet|haiku)\S+)/);
-    if (modeloInvalido) {
-      aviso(`modelo desconocido: "${modeloInvalido[1]}" (válidos: opus, sonnet, haiku)`); ok = false;
+    const invalidos = modelosInvalidos(yaml);
+    if (invalidos.length) {
+      aviso(`modelo desconocido: ${invalidos.map((v) => `"${v}"`).join(", ")} (válidos: alto | medio | economico, sus alias opus | sonnet | haiku, o un modelo de la tabla de precios de un proveedor)`, "corrige el valor en .sdd/sdd.config.yaml."); ok = false;
     }
     console.log("");
     if (ok) info("sdd.config.yaml válido ✓");
-    else aviso("Hay errores en sdd.config.yaml — revisa arriba");
+    else aviso("Hay errores en sdd.config.yaml — revisa arriba", "corrige cada punto de arriba y repite fragua config validate.");
     return;
   }
 
   // subcomando desconocido
   console.log(`
-Uso: npx sdd-es config <subcomando>
+Uso: fragua config <subcomando>
 
   show [sección]         Muestra la config completa o solo una sección
-                         Ej: npx sdd-es config show agentes
+                         Ej: fragua config show agentes
   get <clave>            Obtiene el valor de una clave
-                         Ej: npx sdd-es config get sesion.modo
+                         Ej: fragua config get sesion.modo
   set <clave> <valor>    Cambia el valor de una clave
-                         Ej: npx sdd-es config set sesion.modo rapido
-                         Ej: npx sdd-es config set memoria.umbral_bytes 40000
+                         Ej: fragua config set sesion.modo rapido
+                         Ej: fragua config set memoria.umbral_bytes 40000
   validate               Valida la estructura del archivo
 `);
 }

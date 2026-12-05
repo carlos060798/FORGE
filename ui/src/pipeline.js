@@ -1,4 +1,4 @@
-﻿// @ts-check
+// @ts-check
 import { onEstado } from "/src/sse.js";
 
 // Vista 1 — Pipeline: grafo SVG de nodos conectados. Actualización via SSE.
@@ -56,8 +56,9 @@ function buildSVG(currentStep, estado) {
   let html = "";
 
   // Nombre del proyecto y badge del paso actual
-  const projectName = estado?.spec_activa
-    ? estado.spec_activa.replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/-/g, " ")
+  const specActiva = estado?.spec_activa ?? estado?.especificacion_activa;
+  const projectName = specActiva
+    ? specActiva.replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/-/g, " ")
     : "Tu proyecto";
   const step = PIPELINE_STEPS[idx];
   const progress = Math.round(((idx + 1) / PIPELINE_STEPS.length) * 100);

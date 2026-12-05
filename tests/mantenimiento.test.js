@@ -137,7 +137,7 @@ describe("mantenimiento — lineasMantenimiento (forge status)", () => {
       writeFileSync(join(cwd, ".sdd", "events.jsonl"), [1, 2, 3].map(fallo).join("\n") + "\n");
       const l = lineasMantenimiento(cwd).join("\n");
       assert.match(l, /Mantenimiento: 1 señal/);
-      assert.match(l, /forge mantenimiento/);
+      assert.match(l, /fragua mantenimiento/);
       assert.equal(existsSync(join(cwd, ".sdd", "mantenimiento")), false);
     } finally { rmSync(cwd, { recursive: true, force: true }); }
   });

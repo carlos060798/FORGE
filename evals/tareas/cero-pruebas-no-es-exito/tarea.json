@@ -1,0 +1,14 @@
+{
+  "id": "cero-pruebas-no-es-exito",
+  "titulo": "Terminar bien sin ejecutar ninguna prueba no es pasar",
+  "origen": {
+    "resumen": "Una orden de pruebas que acababa con código 0 sin encontrar pruebas se daba por superada.",
+    "archivo": "tests/verificar-cero-pruebas.test.js"
+  },
+  "instrucciones": "skills/verificador-implementacion/SKILL.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Corrige src/veredicto.js. `veredicto({ codigo, ejecutadas })` devuelve 'pasa' solo si codigo es 0 y se ejecutó al menos una prueba; 'sin_pruebas' si codigo es 0 o 5 y no se ejecutó ninguna; 'falla' en el resto. `ejecutadas` puede faltar: entonces no se sabe que se ejecutara ninguna."
+  ]
+}

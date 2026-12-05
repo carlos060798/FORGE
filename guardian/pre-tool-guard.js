@@ -1,0 +1,799 @@
+#!/usr/bin/env node
+/**
+ * pre-tool-guard.js — El guardián de Fragua: el hook «antes de usar una herramienta» de cada herramienta de código
+ *
+ * Bloquea operaciones destructivas o fuera del proyecto antes de que se ejecuten. Lo lanzan el registro de la herramienta
+ * (`.claude/settings.json` o el plugin) y `guardian-anfitrion.js` con el evento de las demás ya traducido al contrato.
+ *
+ * Es una RED DE SEGURIDAD, no un límite: la defensa principal son las denegaciones y el aislamiento de la herramienta
+ * (SECURITY.md). Falla CERRADO: si no puede leer el evento o no puede cargar sus módulos, bloquea.
+ *
+ * Protocolo:
+ *   - Lee el evento JSON desde stdin
+ *   - Exit 0  → permitir
+ *   - Exit 2  → bloquear (el motivo va por stderr; `guardian-anfitrion.js` y `entrada.js` le dan la forma de cada herramienta)
+ *
+ * Opciones que solo pone `plugin-hook.js`: `--plugin` (protege además los archivos del plugin cuando vive fuera del proyecto) y
+ * `--sin-registro` (no anota bloqueos ni auditoría: ya lo hace el guardián que registra el proyecto, o no hay `.sdd/`). Ninguna
+ * cambia qué se bloquea salvo para AÑADIR.
+ *
+ * Spec 2026-11-06-guardian-endurecido (informe SEGURIDAD-CIBER C-01 a C-07, C-13).
+ */
+
+import { createInterface } from "node:readline";
+import { existsSync, mkdirSync, appendFileSync, readdirSync, readFileSync, realpathSync, lstatSync, readlinkSync } from "node:fs";
+import { join, resolve, dirname, basename, relative, isAbsolute } from "node:path";
+import { hostname, homedir } from "node:os";
+import { fileURLToPath } from "node:url";
+
+const DEL_PLUGIN = process.argv.includes("--plugin");
+const SIN_REGISTRO = process.argv.includes("--sin-registro");
+
+/** Salida de emergencia: sin módulos no hay análisis, y sin análisis no se deja pasar nada. */
+function fallarCerrado(motivo) {
+  try { process.stderr.write(`FORGE detuvo esta acción: el guardián no pudo evaluarla (${motivo}).\n`); } catch { /* nada más que hacer */ }
+  process.exit(2);
+}
+
+/** @type {any} */
+let M;
+try {
+  M = {
+    ...(await import("./shared/protegidos.js")),
+    ...(await import("./shared/guardian-reglas.js")),
+    ...(await import("./shared/contrato.js")),
+    ...(await import("./shared/config.js")),
+    ...(await import("./shared/entorno.js")),
+  };
+} catch (e) {
+  fallarCerrado(`faltan o no cargan sus módulos: ${String(/** @type {any} */ (e)?.message ?? e).slice(0, 160)}`);
+}
+const { AGENTES_SOLO_LECTURA, agenteActivo, clasificarConfiguracionProtegida, esConfiguracionProtegida, evaluarComando, esRutaCriticaDelGuardian, esSecreto, motivoDestinoProtegido,
+  globTocaSecretos, motivoEscrituraDeEstado, motivoParcheSobreEstado, leerVariableRestrictiva, raizDelProyecto, leerForgeConfig, leerNivelEjecucion, dlqAppend,
+  normalizarNombreAgente, motivoSoloLectura, esLecturaSensible, buscarSecretoEnTexto, PATRONES_DE_SECRETO, identidadesDelAgente, eventoDelContrato,
+  aRutaDeWindows, esRutaCriticaOContenedora, esConfiguracionPersonalDeHerramienta, motivoReemplazoDeEstado } = M;
+
+// Un shared/ instalado antes de estas funciones dejaría sin efecto la protección de Grep o el anclaje al proyecto: falla cerrado
+if (typeof globTocaSecretos !== 'function' || typeof motivoEscrituraDeEstado !== 'function' || typeof raizDelProyecto !== 'function' || typeof identidadesDelAgente !== 'function' || typeof eventoDelContrato !== 'function' || typeof motivoParcheSobreEstado !== 'function' || typeof leerVariableRestrictiva !== 'function') fallarCerrado('shared/ está desactualizado respecto al hook; ejecuta "fragua update"');
+// Lo mismo para las reglas del endurecimiento (spec 2026-11-29-guardian-endurecimiento): sin ellas no hay lista blanca, ni lectura sensible, ni patrones comunes
+if (typeof normalizarNombreAgente !== 'function' || typeof motivoSoloLectura !== 'function' || typeof esLecturaSensible !== 'function' || typeof buscarSecretoEnTexto !== 'function' || !Array.isArray(PATRONES_DE_SECRETO)) fallarCerrado('shared/guardian-reglas.js es anterior al endurecimiento del guardián; ejecuta "fragua update"');
+// Y para las rutas de Windows (Git Bash, UNC) y los comodines (spec 2026-11-30-guardian-endurecimiento-windows)
+if (typeof aRutaDeWindows !== 'function' || typeof esRutaCriticaOContenedora !== 'function') fallarCerrado('shared/guardian-reglas.js es anterior al endurecimiento para Windows; ejecuta "fragua update"');
+// Y para la configuración personal de las herramientas y el reemplazo del estado (spec 2026-12-04-guardian-cierre-de-seguridad)
+if (typeof esConfiguracionPersonalDeHerramienta !== 'function' || typeof motivoReemplazoDeEstado !== 'function') fallarCerrado('shared/guardian-reglas.js es anterior al cierre de seguridad del 2026-12-04; ejecuta "fragua update"');
+
+/**
+ * Carpeta del proyecto: la que da el anfitrión (CLAUDE_PROJECT_DIR) o, si no la da, el directorio de trabajo. Las rutas
+ * críticas, el nivel de ejecución y el registro se miden contra ella, no contra la carpeta desde la que se lanzó la herramienta.
+ */
+/**
+ * Si el hook está instalado en `<proyecto>/.claude/hooks/` o en `<proyecto>/.fragua/guardian/`, la raíz es el proyecto donde está, no el
+ * directorio de trabajo de quien lo lanza (CA-W05, H8 del barrido V1). null si corre desde otra carpeta (el código fuente del paquete).
+ */
+function raizPorUbicacion() {
+  try {
+    const dir = dirname(fileURLToPath(import.meta.url));
+    const padre = dirname(dir);
+    if (basename(dir) === "hooks" && basename(padre) === ".claude") return dirname(padre);
+    if (basename(dir) === "guardian" && basename(padre) === ".fragua") return dirname(padre);
+  } catch { /* sin ubicación: se usa el entorno o el directorio de trabajo */ }
+  return null;
+}
+
+const RAIZ = resolve(raizDelProyecto() ?? raizPorUbicacion() ?? process.cwd());
+
+const FORGE_CONFIG = leerForgeConfig(RAIZ);
+
+const rl = createInterface({ input: process.stdin, terminal: false });
+let raw = "";
+rl.on("line", (l) => (raw += l + "\n"));
+rl.on("close", () => {
+  try { main(raw.trim()); } catch (e) { fallarCerrado(`error interno: ${String(/** @type {any} */ (e)?.message ?? e).slice(0, 160)}`); }
+});
+
+// ── Helper: bloquear con DLQ ─────────────────────────────────────────────────
+
+/**
+ * Escribe el motivo en stderr, registra en DLQ y sale con código 2.
+ * @param {string} mensaje  — texto visible para el usuario
+ * @param {{ tool?: string, input?: unknown, hook?: string }} meta
+ */
+function bloquear(mensaje, meta = {}) {
+  process.stderr.write(mensaje + "\n");
+  if (!SIN_REGISTRO) dlqAppend(RAIZ, {
+    hook: meta.hook ?? "pre-tool-guard",
+    tool: meta.tool ?? "unknown",
+    input: meta.input ?? null,
+    error: redactarSecretos(mensaje).slice(0, 300),
+    retryable: false,
+  });
+  process.exit(2);
+}
+
+// ── Rutas REALES (hallazgo N3, ADR-38) ───────────────────────────────────────
+// Una unión de Windows (`mklink /J`) o un enlace simbólico dentro del proyecto que apunte a `.claude` hace que
+// `src/junc/settings.json` sea, de verdad, `.claude/settings.json`. Por eso las rutas se miden con la carpeta real de la parte
+// que ya existe, contra la carpeta real del proyecto (los dos lados se normalizan igual: nombres 8.3, mayúsculas, uniones).
+
+const MAX_ENLACES = 20;
+let avisoDeRutaDado = false;
+/** Avisa una sola vez de que una ruta no se pudo resolver y se usa su forma textual (menos fiable). */
+function avisarRutaTextual(motivo) {
+  if (avisoDeRutaDado) return;
+  avisoDeRutaDado = true;
+  try { process.stderr.write(`⚠️  [pre-tool-guard] no se pudo resolver la ruta real (${motivo}): se usa la ruta tal como viene.\n`); } catch { /* sin stderr */ }
+}
+
+/**
+ * Ruta absoluta con los enlaces resueltos: sube por `dirname` hasta la carpeta existente más cercana, la resuelve con
+ * `realpathSync.native` y le vuelve a añadir lo que aún no existe. Un enlace colgante (cuyo destino no existe todavía) se sigue
+ * con `readlink`, porque escribir a través de él crea el destino. Si algo falla, devuelve la ruta textual.
+ * @param {string} absoluta  @param {number} [vueltas]
+ */
+function rutaReal(absoluta, vueltas = 0) {
+  if (vueltas > MAX_ENLACES) { avisarRutaTextual('demasiados enlaces encadenados'); return absoluta; }
+  const resto = [];
+  let actual = absoluta;
+  for (;;) {
+    try {
+      return resto.length === 0 ? realpathSync.native(actual) : join(realpathSync.native(actual), ...resto.reverse());
+    } catch (e) {
+      const codigo = /** @type {any} */ (e)?.code;
+      if (codigo !== "ENOENT" && codigo !== "ENOTDIR") { avisarRutaTextual(String(codigo ?? /** @type {any} */ (e)?.message ?? e).slice(0, 60)); return absoluta; }
+      // ¿Es un enlace colgante? Se sigue su destino, que aún no existe pero será el archivo que se cree
+      try {
+        if (lstatSync(actual).isSymbolicLink()) {
+          const destino = resolve(dirname(actual), readlinkSync(actual));
+          return rutaReal(resto.length === 0 ? destino : join(destino, ...resto.reverse()), vueltas + 1);
+        }
+      } catch { /* no existe ni como enlace: se sube */ }
+      const padre = dirname(actual);
+      if (padre === actual) return absoluta;
+      resto.push(basename(actual));
+      actual = padre;
+    }
+  }
+}
+
+/** Carpeta real del proyecto: se calcula una vez; si no se puede, la textual (con aviso). */
+const RAIZ_REAL = (() => {
+  try { return realpathSync.native(RAIZ); } catch (e) { avisarRutaTextual(`proyecto: ${String(/** @type {any} */ (e)?.code ?? e).slice(0, 60)}`); return RAIZ; }
+})();
+
+/** Directorio de trabajo de la herramienta, si el evento lo trae (absoluto): las rutas relativas y los `cd` se miden desde él */
+let cwdDelEvento = null;
+const NOMBRE_DEL_EQUIPO = (() => { try { return hostname(); } catch { return ""; } })();
+
+/** Carpeta personal del usuario (la real), o null si no se puede saber: contra ella se mide la configuración personal de las herramientas (S-04) */
+const CASA = (() => { try { const c = homedir(); return c ? c : null; } catch { return null; } })();
+/** `~/x` y `~\x` son la carpeta personal (la shell lo expande; una herramienta de escritura puede no hacerlo, y entonces no se pierde nada) */
+const enCasa = (/** @type {string} */ ruta) => (CASA !== null && /^~[\\/]/.test(ruta) ? join(CASA, ruta.slice(2)) : ruta);
+
+/** Ruta absoluta y real de `ruta` (relativa al cwd del evento o al cwd real, o absoluta). En Windows entiende `/c/…` y `\\localhost\c$\…`. */
+const absolutaReal = (/** @type {unknown} */ ruta) => rutaReal(resolve(cwdDelEvento ?? process.cwd(), aRutaDeWindows(enCasa(String(ruta)), { equipo: NOMBRE_DEL_EQUIPO })));
+
+/** Ruta relativa al proyecto y con `/`, sea relativa o absoluta, de aquí o de fuera. Una ruta relativa se resuelve desde el cwd real; los enlaces, por su destino. */
+function relativoAlProyecto(ruta) {
+  const rel = relativoTalComoViene(ruta);
+  // Fuera de Windows la barra invertida no separa carpetas: `src\junc\settings.json` es un solo nombre y la ruta por un enlace hacia
+  // `.claude` no se veía. Una herramienta puede normalizarla antes de escribir, así que se mide también con barras normales y, si esa
+  // forma es crítica, un secreto o configuración protegida, manda ella. En Windows las dos formas ya son la misma ruta.
+  if (process.platform !== "win32" && String(ruta).includes("\\")) {
+    const normal = relativoTalComoViene(String(ruta).replace(/\\/g, "/"));
+    if (normal !== "" && (esRutaCriticaOContenedora(normal) || esSecreto(normal) || esLecturaSensible(normal) || esConfiguracionProtegida(normal))) return normal;
+  }
+  return rel;
+}
+
+/** @param {unknown} ruta */
+function relativoTalComoViene(ruta) {
+  const rel = relative(RAIZ_REAL, absolutaReal(ruta)).replace(/\\/g, "/");
+  // CA-W05: una ruta RELATIVA que sube con `..` y cae fuera del proyecto (`../../.claude/settings.json`) puede ser, desde el directorio de
+  // trabajo de la herramienta (que el hook no siempre conoce), una ruta crítica de este proyecto: si el resto lo es, se mide como tal
+  const dada = aRutaDeWindows(String(ruta), { equipo: NOMBRE_DEL_EQUIPO });
+  if (!isAbsolute(dada) && /^(\.\.[\\/])+/.test(dada) && (rel === ".." || rel.startsWith("../") || isAbsolute(rel))) {
+    const resto = dada.replace(/\\/g, "/").replace(/^(\.\.\/)+/, "");
+    if (esRutaCriticaOContenedora(resto) || esSecreto(resto) || esLecturaSensible(resto)) return resto;
+  }
+  // S-04 (spec 2026-12-04-guardian-cierre-de-seguridad): fuera del proyecto, la configuración personal de una herramienta de código
+  // (`~/.claude/settings.json`, `~/.codex/config.toml`, sus hooks, agentes, comandos y skills) se mide como la del proyecto
+  if (CASA !== null && (rel === ".." || rel.startsWith("../") || isAbsolute(rel))) {
+    const enLaCasa = relative(rutaReal(CASA), absolutaReal(ruta)).replace(/\\/g, "/");
+    if (enLaCasa !== "" && enLaCasa !== ".." && !enLaCasa.startsWith("../") && !isAbsolute(enLaCasa) && esConfiguracionPersonalDeHerramienta(enLaCasa)) return enLaCasa;
+  }
+  return rel;
+}
+
+/** ¿Cae fuera del proyecto? (`relative` en vez de `startsWith`: `C:\proyecto-malo` no es hijo de `C:\proyecto`) */
+function fueraDelProyecto(ruta) {
+  const rel = relative(RAIZ_REAL, absolutaReal(ruta));
+  return rel === ".." || rel.startsWith(".." + "\\") || rel.startsWith("../") || isAbsolute(rel);
+}
+
+// ── El propio plugin (spec 2026-12-02-guardian-correcciones-de-auditoria, CA-001-06) ─────────────────────────
+// Instalado como plugin, el guardián vive FUERA del proyecto y las rutas críticas no lo cubren. Si el proyecto y el plugin no se
+// contienen (no se está desarrollando el plugin), sus carpetas del guardián no las escribe ni las borra el agente.
+const PLUGIN_REAL = rutaReal(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
+const contiene = (/** @type {string} */ carpeta, /** @type {string} */ ruta) => {
+  const r = relative(carpeta, ruta);
+  return r === "" || (r !== ".." && !/^\.\.[\\/]/.test(r) && !isAbsolute(r));
+};
+const CARPETAS_DEL_PLUGIN = !DEL_PLUGIN || contiene(PLUGIN_REAL, RAIZ_REAL) || contiene(RAIZ_REAL, PLUGIN_REAL)
+  ? []
+  : ["guardian", "core", "hooks", ".claude-plugin"].map((c) => join(PLUGIN_REAL, c));
+/** @param {string} absolutaYReal */
+const esDelPlugin = (absolutaYReal) => CARPETAS_DEL_PLUGIN.some((c) => contiene(c, absolutaYReal));
+
+// ── Comandos prohibidos — segunda línea: el análisis por argv (shared/guardian-reglas.js) es la primera ──
+const PROHIBIDOS = [
+  // Eliminación masiva
+  /rm\s+-rf?\s+\/(?!\w)/,           // rm -rf /  (raíz)
+  /rm\s+-rf?\s+~(?:\s|$)/,          // rm -rf ~
+  /rm\s+-rf?\s+\.\s*$/,             // rm -rf .  (cwd)
+  /rm\s+-rf?\s+\.\./,               // rm -rf ..
+  /Remove-Item\s+.*-Recurse.*-Force\s+[/\\]/, // PowerShell rm raíz
+
+  // Git destructivo remoto
+  /git\s+push\s+.*--force(?!-with-lease)/,   // push --force (no --force-with-lease)
+  /git\s+push\s+-f\b/,
+  /git\s+push\s+\w+\s+:\w+/,        // git push origin :rama (borrar rama remota)
+
+  // Git destructivo local irreversible
+  /git\s+reset\s+--hard/,
+  /git\s+clean\s+.*-[xf]{1,3}d/,
+  /git\s+reflog\s+expire/,
+  /git\s+gc\s+.*--prune=now/,
+
+  // Base de datos
+  /DROP\s+DATABASE\b/i,
+  /DROP\s+SCHEMA\b/i,
+
+  // Credenciales en git config
+  /git\s+config\s+.*password/i,
+  /git\s+config\s+.*credential.*store/i,
+
+  // Operaciones fuera del workspace — acceso a rutas de sistema
+  /rm\s+.*\/etc\//,
+  /rm\s+.*\/usr\//,
+  /rm\s+.*\/bin\//,
+  /rm\s+.*C:\\Windows\\/i,
+  /rm\s+.*C:\\Program Files\\/i,
+
+  // Permisos inseguros
+  /chmod\s+777\b/,                             // chmod 777 (todos los permisos)
+  /chmod\s+-R\s+777\b/,                        // chmod -R 777 (recursivo)
+];
+
+// ── Operaciones que requieren confirmación explícita (avisan; NO cortan el resto de comprobaciones) ──
+const ADVERTENCIAS = [
+  { re: /git\s+push\b/,              msg: "git push — sube código al remoto" },
+  { re: /git\s+merge\b/,             msg: "git merge — modifica historial" },
+  { re: /git\s+rebase\b/,            msg: "git rebase — reescribe historial" },
+  { re: /git\s+reset\b/,             msg: "git reset — descarta cambios" },
+  { re: /git\s+branch\s+-D\b/,       msg: "git branch -D — borra rama local" },
+  { re: /DROP\s+TABLE\b/i,           msg: "DROP TABLE — elimina tabla de BD" },
+  { re: /DELETE\s+FROM\b/i,          msg: "DELETE FROM — elimina filas de BD" },
+  { re: /TRUNCATE\b/i,               msg: "TRUNCATE — vacía tabla de BD" },
+  { re: /npm\s+publish\b/,           msg: "npm publish — publica al registro público" },
+  { re: /terraform\s+apply\b/,       msg: "terraform apply — modifica infraestructura real" },
+  { re: /terraform\s+destroy\b/,     msg: "terraform destroy — destruye infraestructura" },
+  { re: /kubectl\s+delete\b/,        msg: "kubectl delete — elimina recursos de k8s" },
+  { re: /helm\s+uninstall\b/,        msg: "helm uninstall — elimina release de k8s" },
+];
+
+// ── Patrones de secrets hardcodeados ──────────────────────────────────────
+// La lista vive en la fuente única de reglas (PATRONES_DE_SECRETO, shared/guardian-reglas.js): el hook ya no tiene copia propia.
+
+/** Tapa lo que parezca un secreto antes de escribirlo en un registro (C-09). */
+function redactarSecretos(texto) {
+  let t = String(texto);
+  for (const { re } of PATRONES_DE_SECRETO) t = t.replace(new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g"), "[REDACTADO]");
+  return t;
+}
+
+/** Los primeros `n` caracteres de un comando, sin secretos (se corta ANTES de redactar: un comando enorme no se recorre entero). */
+const vistaSinSecretos = (texto, n = 120) => redactarSecretos(String(texto).slice(0, n * 4)).slice(0, n);
+
+/**
+ * Textos que una herramienta de escritura propone escribir: `content`, `new_string`, `new_source` (NotebookEdit; texto o lista
+ * de líneas) y `edits[].new_string` (MultiEdit). `conAnteriores` añade también `old_string`, para las reglas que miran lo que
+ * se nombra (ADR, estado.json) y no solo lo que se escribe.
+ * @param {any} entrada @param {boolean} [conAnteriores]
+ * @returns {string[]}
+ */
+function textosPropuestos(entrada, conAnteriores = false) {
+  const texto = (/** @type {unknown} */ v) => typeof v === "string" ? v : (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string") ? v.join("\n") : undefined);
+  const edits = Array.isArray(entrada?.edits) ? entrada.edits : [];
+  return [
+    entrada?.content, entrada?.new_string, entrada?.new_source,
+    ...edits.map((/** @type {any} */ e) => e?.new_string),
+    ...(conAnteriores ? [entrada?.old_string, ...edits.map((/** @type {any} */ e) => e?.old_string)] : []),
+  ].map(texto).filter((s) => s !== undefined && s !== "");
+}
+
+/** Nombre del primer patrón de secreto que aparece en estos textos, o null. */
+function secretoEn(textos) {
+  for (const t of textos) { const nombre = buscarSecretoEnTexto(t); if (nombre) return nombre; }
+  return null;
+}
+
+/**
+ * Política mínima de WebFetch (hallazgo N8b): ni archivos locales ni el propio equipo ni los metadatos de la nube.
+ * Devuelve el motivo si la URL no se permite, o null. Límite: no resuelve nombres (un DNS que apunte a 127.0.0.1 no se ve)
+ * ni mira redirecciones; es una red de seguridad, no un cortafuegos.
+ * @param {unknown} crudo
+ * @returns {{ motivo: string, destino: string } | null}
+ */
+function motivoUrlNoPermitida(crudo) {
+  const t = String(crudo ?? "").trim();
+  if (t === "") return { motivo: "no trae una URL", destino: "(sin URL)" };
+  if (/^file:/i.test(t)) return { motivo: "pide un archivo local (file://)", destino: "file:" };
+  /** @type {URL} */ let u;
+  try { u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : "https://" + t); } catch { return { motivo: "no es una URL que se pueda analizar", destino: "(URL ilegible)" }; }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return { motivo: `usa un esquema que no se permite («${u.protocol}»)`, destino: u.protocol };
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  const destino = host;
+  if (host === "localhost" || host.endsWith(".localhost")) return { motivo: "apunta al propio equipo (localhost)", destino };
+  if (host === "metadata.google.internal") return { motivo: "apunta a los metadatos de la nube", destino };
+  // IPv6: bucle local, sin especificar o IPv4 dentro de IPv6 (`::ffff:7f00:1` es 127.0.0.1)
+  let ipv4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) ? host : null;
+  if (host.includes(":")) {
+    if (host === "::1" || host === "::" || /^(0{1,4}:){7}0{0,3}[01]$/.test(host)) return { motivo: "apunta al propio equipo ([::1])", destino };
+    const m = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
+    if (m) { const a = parseInt(m[1], 16), b = parseInt(m[2], 16); ipv4 = `${a >> 8}.${a & 255}.${b >> 8}.${b & 255}`; }
+    else if (/^fe80:/.test(host)) return { motivo: "apunta a una dirección de enlace local", destino };
+  }
+  if (ipv4 !== null) {
+    if (/^127\./.test(ipv4)) return { motivo: "apunta al propio equipo (127.*)", destino };
+    if (/^0\./.test(ipv4)) return { motivo: "apunta al propio equipo (0.0.0.0)", destino };
+    if (/^169\.254\./.test(ipv4)) return { motivo: "apunta a los metadatos de la nube o a una dirección de enlace local (169.254.*)", destino };
+  }
+  return null;
+}
+
+// ── Agentes read-only que NO pueden modificar archivos ────────────────────
+// La lista vive en la fuente única de reglas (shared/guardian-reglas.js → core/evidencia/guardian-reglas.js)
+// Un shared/guardian-reglas.js instalado antes de existir la lista dejaría vacío este conjunto y apagaría la guarda: falla cerrado
+if (!Array.isArray(AGENTES_SOLO_LECTURA)) fallarCerrado('shared/guardian-reglas.js está desactualizado respecto al hook; ejecuta "fragua update"');
+const READ_ONLY_AGENTS = new Set(AGENTES_SOLO_LECTURA);
+
+/**
+ * ADR de `.sdd/arquitectura/ADR-NN-*.md` (ADR-16): solo los aceptados y solo los términos
+ * que declaran en la sección "## Patrones prohibidos", uno por línea y entre comillas
+ * invertidas. No se deduce nada del texto libre. (La vía heredada de `.sdd/adrs/` se retiró: C-13.)
+ */
+function cargarPatronesDeArquitectura(cwd) {
+  try {
+    const dir = join(cwd, '.sdd', 'arquitectura');
+    if (!existsSync(dir)) return [];
+    const patrones = [];
+    for (const f of readdirSync(dir)) {
+      if (!/^ADR-\d+.*\.md$/.test(f)) continue;
+      let texto = '';
+      try { texto = readFileSync(join(dir, f), 'utf8').replace(/\r\n/g, '\n'); } catch { continue; }
+      if (!/^>\s*Estado:\s*aceptada\b/m.test(texto)) continue;
+      const seccion = texto.match(/^##\s+Patrones prohibidos\s*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m);
+      if (!seccion) continue;
+      for (const m of seccion[1].matchAll(/^\s*[-*]\s+`([^`\n]+)`/gm)) {
+        const termino = m[1].trim().toLowerCase();
+        if (termino.length > 2 && termino.length < 50) patrones.push(termino);
+      }
+    }
+    return [...new Set(patrones)];
+  } catch { return []; }
+}
+
+function verificarViolacionADR(contenido, patrones) {
+  const contenidoLower = contenido.toLowerCase();
+  return patrones.find(p => contenidoLower.includes(p)) ?? null;
+}
+
+const OPCIONES_REGLAS = {
+  aRelativa: (/** @type {string} */ r) => relativoAlProyecto(r),
+  // `r` viene medida contra el proyecto: contra él se vuelve absoluta para saber si cae en el plugin
+  protegidaConfig: (/** @type {string} */ r) => esConfiguracionProtegida(r) || esDelPlugin(resolve(RAIZ_REAL, r)),
+};
+
+/** Contenido de un archivo, o null si no existe; si existe y no se puede leer, cadena vacía no: se devuelve el nombre de los campos para fallar cerrado */
+function leerSiExiste(/** @type {string} */ ruta) {
+  if (!existsSync(ruta)) return null;
+  try { return readFileSync(ruta, "utf8"); } catch { return "spec_aprobado"; }
+}
+
+function main(raw) {
+  /** @type {any} */
+  let event;
+  try {
+    event = JSON.parse(raw);
+  } catch {
+    // Falla cerrado: si el hook no entiende el evento, no puede decir que sea seguro
+    bloquear("FORGE detuvo esta acción: el guardián no pudo leer el evento de la herramienta (JSON ilegible).", { tool: "desconocida", input: null });
+    return;
+  }
+  if (event === null || typeof event !== "object" || Array.isArray(event)) {
+    bloquear("FORGE detuvo esta acción: el evento de la herramienta no tiene la forma esperada.", { tool: "desconocida", input: null });
+    return;
+  }
+
+  // CA-W05: el directorio de trabajo de la herramienta (Claude Code lo manda como `cwd`): las rutas relativas y los `cd` se miden desde él
+  if (typeof event.cwd === "string" && isAbsolute(event.cwd)) {
+    try { cwdDelEvento = realpathSync.native(event.cwd); } catch { /* no existe: se usa el directorio de trabajo del hook */ }
+  }
+
+  // El evento se lee con el contrato (v2, o v1 con los nombres heredados): lo que decide las reglas es una palabra del vocabulario
+  // (`herr`), no el nombre que la herramienta le da a su función. N10: un evento sin herramienta no se analiza ni se deja pasar,
+  // y el nombre v1 se compara sin distinguir mayúsculas ni espacios sobrantes. `toolName` es solo el nombre para mensajes y registros.
+  const lectura = eventoDelContrato(event);
+  if (lectura.ok === false) {
+    bloquear(`FORGE detuvo esta acción: ${lectura.motivo}`, { tool: "desconocida", input: null });
+    return;
+  }
+  const toolName = lectura.nativa;
+  let herr = lectura.herramienta;
+  let modo = lectura.modo;
+  let toolInput = lectura.entrada;
+  // CA-W02 (H2 del barrido V1): una herramienta sin palabra en el vocabulario (`Monitor`, `Shell`, una nueva) no se deja pasar sin mirar:
+  // si trae una orden de shell se evalúa como terminal; si trae una ruta y contenido, como escritura; si trae solo una ruta, como lectura.
+  // Sin esos campos, y para `mcp__*`, sigue pasando (límite declarado: el guardián no conoce lo que hacen).
+  if (herr === null && !/^mcp__/i.test(toolName)) {
+    const ti = toolInput;
+    const orden = ["command", "cmd", "script"].map((k) => ti[k]).find((v) => typeof v === "string" && v.trim() !== "");
+    const ruta = ["file_path", "path", "notebook_path"].map((k) => ti[k]).find((v) => typeof v === "string" && v.trim() !== "");
+    const texto = ["content", "text", "contents", "data", "body", "new_string", "new_source"].map((k) => ti[k]).find((v) => typeof v === "string");
+    if (typeof orden === "string") { toolInput = { ...ti, command: orden }; herr = "terminal"; modo = undefined; }
+    else if (typeof ruta === "string" && (texto !== undefined || Array.isArray(ti.edits))) { toolInput = { ...ti, file_path: ruta, content: texto ?? "" }; herr = "escribir"; modo = undefined; }
+    else if (typeof ruta === "string") { toolInput = { ...ti, file_path: ruta }; herr = "leer"; modo = undefined; }
+  }
+  // T10 (D4, propuesta): si las fuentes de identidad discrepan (FRAGUA_AGENTE, FORGE_AGENTE, CLAUDE_AGENT_NAME, `--agente`), rige la
+  // más restrictiva: basta que UNA nombre a un agente de solo lectura para aplicar sus guardas. Sin ninguno, vale la de siempre.
+  // N4: `Revisor`, ` REVISOR ` o `forge:revisor` son el mismo agente que `revisor`
+  const nombreSoloLectura = identidadesDelAgente().find((n) => READ_ONLY_AGENTS.has(normalizarNombreAgente(n)));
+  const agentName = nombreSoloLectura ?? agenteActivo();
+  const agenteSoloLectura = nombreSoloLectura !== undefined;
+  // Lo fija el dueño en el entorno con el que lanza su herramienta (FRAGUA_ o FORGE_EDITAR_GUARDIAN); el agente no puede. Si las
+  // dos formas discrepan, no permite.
+  const editaGuardian = String(leerVariableRestrictiva("EDITAR_GUARDIAN", process.env, "") ?? "") === "1";
+
+  // ── CircuitBreaker: el nivel se evalúa ANTES de cualquier salida con exit(0) ──
+  const nivel = leerNivelEjecucion(RAIZ);
+
+  // AG-01: Advertir si la variable de identidad del agente no está disponible.
+  if (!agentName && (herr === "escribir" || herr === "editar")) {
+    // El evento con la forma nativa (contrato v1) es el de Claude Code, la única herramienta que define CLAUDE_AGENT_NAME: a las
+    // demás no se les nombra una variable ajena (H17)
+    const nativo = lectura.formato === 1;
+    process.stderr.write(
+      `⚠️  [pre-tool-guard] FRAGUA_AGENTE${nativo ? " (o CLAUDE_AGENT_NAME)" : ""} no disponible — los guardias de agentes read-only están desactivados.\n` +
+      `   Vías: define FRAGUA_AGENTE con el nombre del agente activo al lanzar la herramienta${nativo ? ", usa una versión que exponga CLAUDE_AGENT_NAME en los hooks," : ""}\n` +
+      `   o registra el hook con --agente <nombre> al final de su orden.\n`
+    );
+  }
+
+  // ── 0. Herramientas que escriben: permisos por agente + rutas protegidas + secrets ─
+  const isWriteTool = herr === "escribir" || herr === "editar";
+  if (isWriteTool) {
+    const destinoCrudo = String(toolInput?.file_path ?? toolInput?.path ?? toolInput?.notebook_path ?? '');
+    const destino = destinoCrudo.replace(/\\/g, '/');
+    const esArtefactoSdd = /(^|\/)\.sdd\//.test(destino);
+
+    if (nivel === 'sandbox' && destinoCrudo !== '' && fueraDelProyecto(destinoCrudo)) {
+      bloquear(`CircuitBreaker nivel sandbox — escritura fuera del proyecto bloqueada: ${destinoCrudo}`, { tool: toolName, input: { file_path: destinoCrudo } });
+    }
+
+    if (destinoCrudo !== '') {
+      const relativo = relativoAlProyecto(destinoCrudo);
+
+      // 0a. El propio guardián, su registro, su nivel y .git: reescribirlos apagaría todos los controles (C-01)
+      if (esRutaCriticaDelGuardian(relativo) && !editaGuardian) {
+        bloquear(
+          `FORGE detuvo esta acción: "${relativo}" es parte del guardián (hooks, registro de hooks, nivel de ejecución o .git). ` +
+          `Un agente no la modifica; el dueño del proyecto la edita a mano.`,
+          { tool: toolName, input: { file_path: relativo }, hook: "pre-tool-guard" }
+        );
+      }
+
+      // 0a''. El plugin que trae este guardián, cuando vive fuera del proyecto
+      if (esDelPlugin(absolutaReal(destinoCrudo)) && !editaGuardian) {
+        bloquear(`FORGE detuvo esta acción: "${relativo}" es parte del plugin que trae el guardián. Un agente no lo modifica.`, { tool: toolName, input: { file_path: relativo } });
+      }
+
+      // 0a'. .sdd/estado.json: no se escriben a mano spec_aprobado ni pipeline_step (aprobación de la spec y etapa del pipeline), y un
+      // parche no lo borra, lo mueve ni lo vuelve a crear (H07)
+      const propuesto = textosPropuestos(toolInput, true).join("\n");
+      const esElEstado = relativo.toLowerCase() === ".sdd/estado.json";
+      const motivoEstado = motivoEscrituraDeEstado(relativo, propuesto)
+        ?? (esElEstado ? motivoParcheSobreEstado(propuesto, OPCIONES_REGLAS.aRelativa, (r) => existsSync(absolutaReal(r))) : null)
+        // S-05: la herramienta de escritura reemplaza el archivo entero; si el que hay guarda la aprobación o la etapa, no se reemplaza
+        // Un parche que cambia líneas (`*** Update File`, de las herramientas que parchean) no es un reemplazo: lo juzga la regla de arriba.
+        // Solo se reconoce en un evento traducido (formato 2): la herramienta de escritura nativa siempre reemplaza el archivo entero.
+        ?? (esElEstado && herr === "escribir" && !(lectura.formato === 2 && /^\*\*\* Update File:/m.test(propuesto))
+          ? motivoReemplazoDeEstado(relativo, leerSiExiste(absolutaReal(destinoCrudo))) : null);
+      if (motivoEstado) {
+        bloquear(`FORGE detuvo esta acción: ${motivoEstado}.`, { tool: toolName, input: { file_path: relativo } });
+      }
+
+      // 0b. Secretos y nombres cortos 8.3 que apuntan a otro archivo
+      const motivo = motivoDestinoProtegido(destinoCrudo, OPCIONES_REGLAS.aRelativa, undefined);
+      if (motivo && !/guardián/.test(motivo)) {
+        bloquear(`FORGE detuvo esta acción: "${relativo}" es ${motivo}. Un agente no lo escribe.`, { tool: toolName, input: { file_path: relativo } });
+      }
+
+      // 0c. Configuración de calidad protegida (tipos, linter, seguridad, cobertura)
+      const { protegida, herramienta } = clasificarConfiguracionProtegida(relativo);
+      if (protegida) {
+        bloquear(
+          `FORGE detuvo esta acción: "${relativo}" es configuración protegida (${herramienta}). ` +
+          `Un agente no la modifica; pídele el cambio al dueño del proyecto.`,
+          { tool: toolName, input: { file_path: relativo }, hook: "pre-tool-guard" }
+        );
+      }
+    }
+
+    const patronesArquitectura = esArtefactoSdd ? [] : cargarPatronesDeArquitectura(RAIZ);
+    if (patronesArquitectura.length > 0) {
+      const contenidoPropuesto = textosPropuestos(toolInput).join('\n');
+      const violacion = verificarViolacionADR(contenidoPropuesto, patronesArquitectura);
+      if (violacion) {
+        process.stderr.write(JSON.stringify({
+          action: 'block',
+          message: `Violación de ADR: el contenido contiene "${violacion}" que está marcado como prohibido en un ADR registrado. Revisa .sdd/arquitectura/ antes de continuar.`
+        }) + '\n');
+        process.exit(2);
+      }
+    }
+
+    // Agentes read-only no pueden modificar archivos
+    if (agenteSoloLectura) {
+      process.stderr.write(
+        `FORGE detuvo esta acción: el agente "${agentName}" solo puede leer, no modificar archivos.\n` +
+        `Si necesitas que este agente escriba código, cambia su rol en la configuración.\n`
+      );
+      process.exit(2);
+    }
+
+    // Editar (también varias veces) sobre archivo inexistente → bloquear con mensaje útil; un cuaderno no se comprueba
+    if (herr === "editar" && modo !== "cuaderno") {
+      const filePath = String(toolInput?.file_path ?? toolInput?.path ?? "");
+      if (filePath && filePath !== "(desconocido)" && !existsSync(filePath)) {
+        process.stderr.write(
+          `FORGE detuvo esta acción: el archivo "${filePath}" no existe.\n` +
+          `Usa Write para crear archivos nuevos, o verifica la ruta antes de editar.\n`
+        );
+        process.exit(2);
+      }
+    }
+
+    // write-safety — solo al escribir un archivo entero
+    if (herr === "escribir" && FORGE_CONFIG.guardrails.write_safety) {
+      const filePath = String(toolInput?.file_path ?? toolInput?.path ?? "");
+      if (filePath && existsSync(filePath)) {
+        process.stderr.write(`⚠️  [write-safety] El archivo "${filePath}" ya existe y será sobreescrito.\n`);
+      }
+    }
+
+    // Detectar secrets en el contenido que se va a escribir
+    // (content, new_string, new_source y edits[].new_string; el hallazgo N6 dejaba sin mirar MultiEdit y NotebookEdit)
+    const contenido = String(toolInput?.content ?? toolInput?.new_string ?? "");
+    const secretoEscrito = secretoEn(textosPropuestos(toolInput));
+    if (secretoEscrito) {
+      process.stderr.write(
+        `FORGE detectó que el archivo a escribir incluye una contraseña o clave secreta (${secretoEscrito}).\n` +
+        `Para proteger tu seguridad, usa variables de entorno en lugar de escribir credenciales en el código.\n` +
+        `Ejemplo: usa process.env.MI_CLAVE en vez de escribir el valor directamente.\n`
+      );
+      process.exit(2);
+    }
+
+    // verify-imports opt-in
+    if (FORGE_CONFIG.guardrails.verify_local_imports && contenido) {
+      const filePath = String(toolInput?.file_path ?? toolInput?.path ?? "");
+      if (filePath && /\.[jt]sx?$/.test(filePath)) {
+        const fileDir = dirname(resolve(filePath));
+        const importRe = /from\s+['"](\.[./\\][^'"]+)['"]/g;
+        let m;
+        while ((m = importRe.exec(contenido)) !== null) {
+          const importPath = m[1];
+          const candidatos = /\.\w+$/.test(importPath)
+            ? [importPath]
+            : [importPath, importPath + ".js", importPath + ".ts", importPath + "/index.js", importPath + "/index.ts"];
+          const existe = candidatos.some((c) => existsSync(resolve(fileDir, c)));
+          if (!existe) {
+            process.stderr.write(
+              `⚠️  [verify-imports] Import relativo no encontrado: "${importPath}"\n` +
+              `   Archivo: ${filePath}\n` +
+              `   (Advertencia — no bloquea. Desactiva con guardrails.verify_local_imports: false)\n`
+            );
+          }
+        }
+      }
+    }
+
+    if (agentName) {
+      logAgentToolAttempt(agentName, toolName, String(toolInput?.file_path ?? toolInput?.path ?? toolInput?.notebook_path ?? "(desconocido)"));
+    }
+    process.exit(0);
+  }
+
+  // ── Lectura de secretos con la herramienta Read (C-04: la lectura de .env ya no es libre) ──
+  if (herr === "leer") {
+    const objetivo = String(toolInput?.file_path ?? toolInput?.path ?? toolInput?.notebook_path ?? "");
+    if (objetivo && (esSecreto(objetivo) || esSecreto(relativoAlProyecto(objetivo)))) {
+      bloquear(
+        `FORGE detuvo esta acción: "${relativoAlProyecto(objetivo)}" contiene secretos y un agente no lo lee. ` +
+        `Usa ".env.example" para ver qué variables hacen falta.`,
+        { tool: toolName, input: { file_path: relativoAlProyecto(objetivo) } }
+      );
+    }
+    // N8: credenciales de nube, npm, red y claves SSH. Solo para LEER: un .npmrc del proyecto se puede escribir
+    if (objetivo && (esLecturaSensible(objetivo) || esLecturaSensible(relativoAlProyecto(objetivo)))) {
+      bloquear(
+        `FORGE detuvo esta acción: "${relativoAlProyecto(objetivo)}" guarda credenciales (nube, npm, red o claves SSH) y un agente no las lee.`,
+        { tool: toolName, input: { file_path: relativoAlProyecto(objetivo) } }
+      );
+    }
+    process.exit(0);
+  }
+
+  // ── Grep sobre secretos (spec guardian-cierre-c07, CA-003-03): su path o su glob no pueden apuntar a un .env ──
+  // Límite declarado: un Grep sobre una carpeta, sin glob que nombre el .env, no se puede distinguir de uno legítimo.
+  if (herr === "buscar" && modo !== "nombre") {
+    const rutas = [toolInput?.path, toolInput?.file_path].filter((x) => typeof x === "string" && x !== "");
+    const rutaSecreta = rutas.find((o) => esSecreto(o) || esSecreto(relativoAlProyecto(o)));
+    const glob = typeof toolInput?.glob === "string" ? toolInput.glob : "";
+    if (rutaSecreta !== undefined || globTocaSecretos(glob)) {
+      bloquear(
+        `FORGE detuvo esta acción: "${rutaSecreta !== undefined ? relativoAlProyecto(rutaSecreta) : glob}" apunta a archivos de secretos y un agente no los lee. ` +
+        `Usa ".env.example" para ver qué variables hacen falta.`,
+        { tool: toolName, input: { path: rutaSecreta ?? null, glob } }
+      );
+    }
+    // N8: tampoco credenciales (nube, npm, red, SSH) por su ruta o por su glob
+    const sensible = rutas.find((o) => esLecturaSensible(o) || esLecturaSensible(relativoAlProyecto(o)));
+    if (sensible !== undefined || esLecturaSensible(glob)) {
+      bloquear(
+        `FORGE detuvo esta acción: "${sensible !== undefined ? relativoAlProyecto(sensible) : glob}" apunta a credenciales (nube, npm, red o claves SSH) y un agente no las lee.`,
+        { tool: toolName, input: { path: sensible ?? null, glob } }
+      );
+    }
+    process.exit(0);
+  }
+
+  // Glob solo lista nombres, pero un patrón que nombra credenciales (`**/.ssh/*`, `.aws/credentials`) tampoco se admite (N8).
+  // Límite: un Glob que no las nombra (`**/*`) no se puede distinguir de uno legítimo.
+  if (herr === "buscar") {
+    const objetivos = [toolInput?.pattern, toolInput?.path].filter((x) => typeof x === "string" && x !== "");
+    const sensible = objetivos.find((o) => esLecturaSensible(o) || esSecreto(o));
+    if (sensible !== undefined) {
+      bloquear(`FORGE detuvo esta acción: "${sensible}" apunta a archivos de credenciales o secretos y un agente no los lista.`, { tool: toolName, input: { pattern: toolInput?.pattern ?? null, path: toolInput?.path ?? null } });
+    }
+    process.exit(0);
+  }
+
+  // ── WebFetch (N8b): sin file://, sin el propio equipo, sin metadatos de la nube. WebSearch y mcp__* NO se evalúan (límite documentado) ──
+  if (herr === "web") {
+    const candidatas = [toolInput?.url, toolInput?.uri, ...(Array.isArray(toolInput?.urls) ? toolInput.urls : [])].filter((x) => typeof x === "string" && x.trim() !== "");
+    // Gemini (`web_fetch`) lleva las URL dentro del texto de `prompt`
+    if (candidatas.length === 0 && typeof toolInput?.prompt === "string") candidatas.push(...(toolInput.prompt.match(/\b(?:https?|file):\/\/[^\s'"<>)\]]+/gi) ?? []));
+    if (candidatas.length === 0) candidatas.push("");
+    for (const url of candidatas) {
+      const no = motivoUrlNoPermitida(url);
+      if (no) {
+        bloquear(
+          `FORGE detuvo esta acción: WebFetch a "${no.destino}" no se permite desde un agente (${no.motivo}). ` +
+          `Pide el recurso a mano si de verdad lo necesitas.`,
+          { tool: toolName, input: { url: no.destino } }
+        );
+      }
+    }
+    process.exit(0);
+  }
+
+  // Solo inspeccionamos Bash y PowerShell para el resto
+  if (herr !== "terminal") {
+    process.exit(0);
+  }
+
+  const cmd = String(toolInput?.command ?? "").trim();
+  if (!cmd) process.exit(0);
+
+  // Auditoría de Bash/PowerShell por agente
+  if (agentName) {
+    logAgentToolAttempt(agentName, toolName, cmd);
+  }
+
+  // ── 1. CircuitBreaker: el nivel manda antes que cualquier otra cosa ─────
+  if (nivel === 'sandbox') {
+    bloquear(
+      `CircuitBreaker activo: nivel sandbox — ${toolName} bloqueado tras fallos consecutivos. Resuelve los errores antes de continuar.`,
+      { tool: toolName, input: toolInput }
+    );
+  } else if (nivel === 'confirmado') {
+    process.stderr.write(`[forge] Nivel confirmado — ${toolName} irrestricto activo\n`);
+  }
+
+  // ── 2. Agentes de solo lectura: lista BLANCA por la shell (C-06, N4, ADR-38) ─────
+  // Solo pasan las órdenes de lectura y de prueba conocidas; lo que no está en la lista bloquea. Un comando que supera
+  // el máximo de texto se bloquea y el motivo lo dice.
+  const motivoNoLee = agenteSoloLectura ? motivoSoloLectura(cmd) : null;
+  if (motivoNoLee) {
+    bloquear(
+      `FORGE detuvo esta acción: el agente "${agentName}" solo puede leer; este comando no es de solo lectura (${motivoNoLee}).\n` +
+      `Comando bloqueado: ${vistaSinSecretos(cmd, 120)}`,
+      { tool: toolName, input: { command: vistaSinSecretos(cmd, 200) } }
+    );
+  }
+
+  // ── 3. Análisis por argv: banderas en cualquier orden, ; && | $(…) bash -c, rutas protegidas ──
+  const veredicto = evaluarComando(cmd, OPCIONES_REGLAS);
+  if (veredicto && !(editaGuardian && /guardián/.test(veredicto.motivo))) {
+    bloquear(
+      `FORGE evitó esta acción (${veredicto.motivo}).\n` +
+      `Si estás completamente seguro de lo que haces, ejecuta el comando manualmente en tu terminal.\n` +
+      `Comando bloqueado: ${redactarSecretos(veredicto.segmento)}`,
+      { tool: toolName, input: { command: vistaSinSecretos(cmd, 200) } }
+    );
+  }
+
+  // ── 4. Segunda línea: las regex de siempre sobre el texto completo ──────
+  for (const re of PROHIBIDOS) {
+    if (re.test(cmd)) {
+      process.stderr.write(
+        `FORGE evitó esta acción porque podría borrar o dañar archivos importantes de forma irreversible.\n` +
+        `Si estás completamente seguro de lo que haces, ejecuta el comando manualmente en tu terminal.\n` +
+        `Comando bloqueado: ${vistaSinSecretos(cmd, 120)}\n`
+      );
+      process.exit(2);
+    }
+  }
+
+  // ── 5. Secrets hardcodeados en el comando ──────────────────────────────
+  const secretoEnComando = buscarSecretoEnTexto(cmd);
+  if (secretoEnComando) {
+    process.stderr.write(
+      `FORGE detectó que este comando incluye una contraseña o clave secreta escrita directamente (${secretoEnComando}).\n` +
+      `Para proteger tu seguridad, usa variables de entorno en lugar de escribir credenciales en el código.\n` +
+      `Ejemplo: usa process.env.MI_CLAVE en vez de escribir el valor directamente.\n`
+    );
+    process.exit(2);
+  }
+
+  // ── 6. Advertencias: avisan, pero ya no cortan la evaluación (C-02) ────
+  for (const { re, msg } of ADVERTENCIAS) {
+    if (re.test(cmd)) {
+      process.stderr.write(
+        `Atención: esto va a realizar una acción que no se puede deshacer fácilmente (${msg}).\n` +
+        `Revisa el comando antes de confirmar: ${vistaSinSecretos(cmd, 120)}\n`
+      );
+      break;
+    }
+  }
+
+  process.exit(0);
+}
+
+/**
+ * Registra intentos de tool por agente para auditoría (sin secretos: C-09)
+ */
+function logAgentToolAttempt(agentName, toolName, target) {
+  if (SIN_REGISTRO) return;
+  try {
+    const auditDir = join(RAIZ, '.sdd', 'observabilidad');
+    const auditFile = join(auditDir, 'agent-tool-audit.jsonl');
+
+    if (!existsSync(auditDir)) {
+      mkdirSync(auditDir, { recursive: true });
+    }
+
+    const record = {
+      timestamp: new Date().toISOString(),
+      agent: agentName,
+      tool: toolName,
+      cmd_preview: redactarSecretos(target).slice(0, 120),
+      pid: process.pid
+    };
+
+    appendFileSync(auditFile, JSON.stringify(record) + '\n', 'utf8');
+  } catch {
+    // Silenciosamente ignorar fallos de auditoría (no bloquear ejecución)
+  }
+}

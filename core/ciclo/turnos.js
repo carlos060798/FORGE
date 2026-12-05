@@ -50,6 +50,15 @@ export const claveTurno = (iteracion, n) => `turno:${iteracion}:${n}`;
 
 const AVISO_CORTADA = 'Tu respuesta anterior se cortó por longitud antes de terminar. Continúa: usa las herramientas con acciones más pequeñas (edita por fragmentos en lugar de reescribir archivos enteros).';
 
+/**
+ * El mensaje de fallar cerrado cuando se pidió `turnos` y el proveedor no sabe conversar con herramientas.
+ * @param {string} proveedor @param {string} [causa]
+ */
+export function mensajeSinHerramientas(proveedor, causa = '') {
+  return `El proveedor de modelos "${proveedor}" no admite conversaciones con herramientas${causa} y motor.implementador es "turnos": la tarea se detiene; `
+    + 'no se pasa al modo de bloque ni a otro proveedor. Elige un proveedor que las admita, o pon motor.implementador: bloque en .sdd/sdd.config.yaml (o quita FRAGUA_IMPLEMENTADOR) y continúa.';
+}
+
 function efectivoDe(estado, deps, presupuesto) {
   return modeloEfectivo(limitarNivel(deps.aliasDe(estado.tarea.agente), deps.config.motor?.nivel_maximo), presupuesto, deps.config.presupuesto?.degradar_a);
 }
@@ -65,11 +74,12 @@ function efectivoDe(estado, deps, presupuesto) {
  *      exista ningún punto del nodo): entradas `turno:` → turnos; otras → bloque;
  *   3. un hilo anterior a esta versión que ya tiene implementación o ejecuciones → bloque;
  *   4. `motor.implementador` de la configuración.
- * Si toca `turnos` y el proveedor no admite herramientas, se avisa y se usa `bloque` (CA-006-02).
+ * Si toca `turnos` y el proveedor no admite herramientas, falla cerrado: `modo: 'detenido'` con el motivo (CA-T05;
+ * antes caía a `bloque`).
  *
  * @param {EstadoCiclo & { implementador?: string }} estado
  * @param {any} deps
- * @returns {{ modo: 'bloque'|'turnos', marca: 'bloque'|'turnos' }}
+ * @returns {{ modo: 'bloque'|'turnos', marca: 'bloque'|'turnos' } | { modo: 'detenido', marca: 'turnos', error: string }}
  */
 export function modoImplementador(estado, deps) {
   let pedido = MODOS_IMPLEMENTADOR.includes(String(estado.implementador)) ? estado.implementador : undefined;
@@ -86,11 +96,12 @@ export function modoImplementador(estado, deps) {
   const admite = typeof deps.conversar === 'function'
     && deps.admiteHerramientas?.({ agente: estado.tarea.agente, proveedorLocal: efectivo.proveedorLocal }) === true;
   if (!admite) {
-    deps.log.append('ciclo:implementador_sin_herramientas', {
-      aviso: 'motor.implementador es "turnos", pero el proveedor de modelos configurado no admite conversaciones con herramientas: esta tarea se implementa en modo de bloque.',
-      ...(efectivo.proveedorLocal ? { proveedor: 'local' } : {}),
-    }, { taskId: estado.taskId });
-    return { modo: 'bloque', marca: /** @type {any} */ (estado.implementador ?? 'bloque') };
+    // Spec 2026-11-29-turnos-multiproveedor (CA-T05): se pidió turnos y no se puede; no se degrada a bloque en silencio
+    let proveedor = efectivo.proveedorLocal ? 'local' : 'configurado';
+    try { proveedor = String(deps.destino?.({ agente: estado.tarea.agente, modeloAlias: efectivo.alias, proveedorLocal: efectivo.proveedorLocal })?.proveedor ?? proveedor); } catch { /* el nombre es solo para el mensaje */ }
+    const error = mensajeSinHerramientas(proveedor);
+    deps.log.append('ciclo:implementador_sin_herramientas', { aviso: error, ...(efectivo.proveedorLocal ? { proveedor: 'local' } : {}) }, { taskId: estado.taskId });
+    return { modo: /** @type {const} */ ('detenido'), marca: /** @type {const} */ ('turnos'), error };
   }
   return { modo: 'turnos', marca: 'turnos' };
 }
@@ -220,13 +231,12 @@ export async function coderPorTurnos(estado, deps, ayudas, perfil = perfilPorDef
       clave, agente, modeloAlias: efectivo.alias, proveedorLocal: efectivo.proveedorLocal,
       extraContext: CONTRATO_CODER_TURNOS, mensajes, herramientas: herramientas.esquemas,
     });
-    // El servidor rechazó las herramientas en el primer turno (un compatible que no las admite): el proveedor
-    // ya no las declara, y esta tarea sigue en modo de bloque en lugar de pedir una revisión
+    // El servidor rechazó las herramientas en el primer turno (un compatible que no las admite): el proveedor ya no las
+    // declara. Se pidió turnos: se detiene con un mensaje claro, no se cambia de modo ni de proveedor (CA-T05)
     if (!r.ok && !yaPagada && respondidos === 0 && escritos.size === 0 && deps.admiteHerramientas?.({ agente, proveedorLocal: efectivo.proveedorLocal }) !== true) {
-      deps.log.append('ciclo:implementador_sin_herramientas', {
-        iteracion: it, aviso: `El servidor de modelos rechazó las herramientas (${cola(String(r.error ?? 'sin detalle'), 300)}): esta tarea se implementa en modo de bloque.`,
-      }, meta);
-      return /** @type {any} */ ({ caerABloque: true });
+      const aviso = mensajeSinHerramientas(String(r.proveedor ?? (efectivo.proveedorLocal ? 'local' : 'configurado')), ` (el servidor las rechazó: ${cola(String(r.error ?? 'sin detalle'), 300)})`);
+      deps.log.append('ciclo:implementador_sin_herramientas', { iteracion: it, aviso }, meta);
+      return /** @type {any} */ ({ presupuesto: trasAbortada(presupuesto, r, { precios: deps.config.precios }), implementador: 'turnos', ...ayudas.pedirRevision('infraestructura', 'coder', aviso) });
     }
     if (!r.ok) { presupuesto = trasAbortada(presupuesto, r, { precios: deps.config.precios }); errorInfra = `El proveedor de modelos falló en el turno ${n}: ${cola(String(r.error ?? 'sin detalle'), 600)}.${r.abortada ? ' El proveedor pudo procesarla y cobrarla: se anotó una estimación del costo de entrada, y la salida no se conoce. Compara el gasto con tu factura si esto se repite.' : ''}`; break; }
 

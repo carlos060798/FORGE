@@ -21,8 +21,13 @@
  * Ver verificacion.md para lo que no se pudo ejecutar.
  */
 
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { aprobarSpecDePrueba, usarHomeDePrueba } from "./helpers-spec-aprobada.js";
+
+// La CLI exige la aprobación firmada de la spec desde `plan`: clave local en un FORGE_HOME temporal, nunca el perfil real
+usarHomeDePrueba();
 import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync,
@@ -43,7 +48,7 @@ import { CicloVerificado } from "../core/ciclo/index.js";
 import { POR_DEFECTO } from "../core/ciclo/config.js";
 import { LibroDeGasto } from "../core/ciclo/diario.js";
 import { bus } from "../core/event-bus.js";
-import { crearProvider } from "../core/llm-providers/index.js";
+import { crearProvider, ErrorProveedorNoConfigurado } from "../core/llm-providers/index.js";
 import { runtimePermitido, VARIABLE_RUNTIMES } from "../core/sandbox/politica.js";
 import { ErrorEnlace, crearArchivo, escribirArchivo, verificarRuta } from "../core/escritura-segura.js";
 import { ERR, MAX_SUSCRIPCIONES, META, ServidorMcp } from "../core/mcp/protocolo.js";
@@ -155,7 +160,7 @@ describe("H-01 — `forge init` con uniones de directorio (se ejecutan en Window
         // Con algo sin escribir `init` sale con 1 y no dice «instalado» (N-04); una unión que `init` ni toca (.sdd/docs que existe) sigue en 0
         const esperado = modo === "colgante" || dirEnlazado !== ".sdd/docs" ? 1 : 0;
         assert.equal(r.status, esperado, r.salida);
-        if (esperado === 1) { assert.match(r.salida, /NO terminó bien/); assert.doesNotMatch(r.salida, /FORGE instalado/); }
+        if (esperado === 1) { assert.match(r.salida, /NO terminó bien/); assert.doesNotMatch(r.salida, /Fragua instalado/); }
         assert.ok(esEnlace(ruta), "el enlace sigue siendo un enlace: no se reemplazó");
         if (modo === "hacia-fuera") assert.deepEqual(foto(fuera), antes, "lo de fuera quedó igual: " + r.salida);
         // `.sdd/docs` ya «existe» (la unión): init no lo toca y no tiene nada que decir
@@ -632,9 +637,9 @@ describe("H-05 — lista de permitidos del lado del usuario", () => {
   test("cualquier otro exige estar en FORGE_RUNTIMES_PERMITIDOS, con comparación exacta", () => {
     const sin = runtimePermitido("nvidia", {});
     assert.equal(sin.ok, false);
-    assert.match(/** @type {any} */ (sin).error, /FORGE_RUNTIMES_PERMITIDOS=nvidia/);
+    assert.match(/** @type {any} */ (sin).error, /FRAGUA_RUNTIMES_PERMITIDOS=nvidia/);
     assert.match(/** @type {any} */ (sin).error, /repositorio ajeno/);
-    assert.equal(VARIABLE_RUNTIMES, "FORGE_RUNTIMES_PERMITIDOS");
+    assert.equal(VARIABLE_RUNTIMES, "FRAGUA_RUNTIMES_PERMITIDOS");
     assert.deepEqual(runtimePermitido("nvidia", { FORGE_RUNTIMES_PERMITIDOS: "runsc, nvidia ,kata" }), { ok: true });
     for (const lista of ["", "NVIDIA", "nvidia2", "nvid", "*", "runsc", "nvidia;runsc"]) {
       assert.equal(runtimePermitido("nvidia", { FORGE_RUNTIMES_PERMITIDOS: lista }).ok, false, JSON.stringify(lista));
@@ -649,11 +654,12 @@ describe("H-05 — lista de permitidos del lado del usuario", () => {
       ".sdd/estado-tareas.json": JSON.stringify({ tareas: [{ id: "T1", agente: "arquitecto", prompt: "Tarea T1" }] }),
       "package.json": JSON.stringify({ name: "demo", scripts: { test: "node --test" } }),
     })) { mkdirSync(join(dir, r, ".."), { recursive: true }); writeFileSync(join(dir, r), c); }
+    aprobarSpecDePrueba(dir);
     const env = { ...process.env, FORGE_LLM_PROVIDER: "stub", ANTHROPIC_API_KEY: "" };
     delete env.FORGE_RUNTIMES_PERMITIDOS;
     const r = spawnSync(process.execPath, [CLI, "run"], { cwd: dir, encoding: "utf8", env, timeout: 120_000 });
     assert.equal(r.status, 4, r.stdout + r.stderr);
-    assert.match(r.stderr, /FORGE_RUNTIMES_PERMITIDOS=nvidia/);
+    assert.match(r.stderr, /FRAGUA_RUNTIMES_PERMITIDOS=nvidia/);
     assert.ok(!existsSync(join(dir, ".sdd", "motor")), "no se creó sesión");
   });
 
@@ -665,7 +671,7 @@ describe("H-05 — lista de permitidos del lado del usuario", () => {
     delete env.FORGE_RUNTIMES_PERMITIDOS;
     const r = spawnSync(process.execPath, [CLI, "doctor"], { cwd: dir, encoding: "utf8", env, timeout: 120_000 });
     assert.match(r.stdout, /no lo has autorizado/);
-    assert.match(r.stdout, /FORGE_RUNTIMES_PERMITIDOS=nvidia/);
+    assert.match(r.stdout, /FRAGUA_RUNTIMES_PERMITIDOS=nvidia/);
   });
 });
 
@@ -697,7 +703,8 @@ describe("H-07 — `llm:` con una sangría que no se lee se rechaza", () => {
   }
 
   test("un archivo sin sección llm, o con comentarios y líneas en blanco, sigue funcionando", () => {
-    assert.doesNotThrow(() => crearProvider({ cwd: conLlm("modelos:\n  sonnet: x\n") }));
+    // Sin sección llm el archivo se lee bien; lo único que falta es el proveedor (ya no se supone Anthropic), y ese error no es el de sintaxis
+    assert.throws(() => crearProvider({ cwd: conLlm("modelos:\n  sonnet: x\n") }), ErrorProveedorNoConfigurado);
     assert.doesNotThrow(() => crearProvider({ cwd: conLlm("llm:\n\n  # comentario\n  provider: anthropic\n\nsandbox:\n  cpus: 1\n") }));
   });
 });
@@ -819,6 +826,6 @@ describe("H-05 — el servidor MCP real tampoco ejecuta con un runtime no autori
     const m = /** @type {any} */ (await respuesta);
     proc.stdin.end();
     assert.equal(m.result.isError, true);
-    assert.match(m.result.content[0].text, /FORGE_RUNTIMES_PERMITIDOS=nvidia/);
+    assert.match(m.result.content[0].text, /FRAGUA_RUNTIMES_PERMITIDOS=nvidia/);
   });
 });

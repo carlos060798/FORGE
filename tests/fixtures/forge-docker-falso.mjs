@@ -38,6 +38,9 @@ const ejecutar = (args) => new Promise((resolver) => {
     return resolver({ ...base, stdout: args[0] === "version" ? "0.0.0-falso\n" : "" });
   }
 
+  // La sonda de lectura de la copia (E-03) no es una ejecución de pruebas: aquí la copia siempre se lee
+  const nombre = String(args[args.indexOf("--name") + 1]);
+  if (nombre.endsWith("-sonda")) { anotar({ orden: "sonda", nombre }); return resolver({ ...base }); }
   const n = ++ejecuciones;
   const montaje = String(args[args.indexOf("--mount") + 1]);
   const copia = /source=(.*),target=/.exec(montaje)?.[1] ?? "";

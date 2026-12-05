@@ -18,7 +18,7 @@
  */
 
 /** Variable de entorno del usuario con los hosts adicionales autorizados. */
-export const VARIABLE_HOSTS = 'FORGE_INTEGRACIONES_HOSTS';
+export const VARIABLE_HOSTS = 'FRAGUA_INTEGRACIONES_HOSTS';
 import { leerVariableRestrictiva } from '../entorno.js';
 // La lectura va por core/entorno.js: acepta también FRAGUA_INTEGRACIONES_HOSTS (en conflicto: sin hosts extra).
 

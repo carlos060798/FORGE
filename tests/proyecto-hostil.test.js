@@ -20,6 +20,7 @@
  * Con FORGE_TEST_DOCKER=1 se ejecuta además el proyecto hostil en un contenedor de verdad.
  */
 
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

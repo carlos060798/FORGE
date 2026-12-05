@@ -119,6 +119,10 @@ export function dockerfile(lenguaje, base, presentes, conHashes = false) {
     lineas.push('RUN go mod download');
     // Sin esto, cada ejecucion compilaria la biblioteca estandar (70-95 s con 1 CPU). La cache se copia a /tmp al arrancar
     lineas.push('RUN go build testing fmt os io bufio bytes strings errors sort strconv time sync context math unicode/utf8 encoding/json path/filepath');
+    // `go build` no deja en la caché lo que solo usan las pruebas (el arranque de `testing`, lo que mira `go vet`): un `go test`
+    // trivial seguía tardando 33 s en cada contenedor nuevo y 2 s el segundo (medido el 2026-12-04). Se ejecuta una prueba de verdad
+    // en un módulo desechable, fuera del proyecto, que no queda en la imagen.
+    lineas.push('RUN mkdir -p /tmp/calienta && cd /tmp/calienta && go mod init calienta && printf \'package calienta\\n\' > c.go && printf \'package calienta\\n\\nimport "testing"\\n\\nfunc TestC(t *testing.T) {}\\n\' > c_test.go && go test ./... && cd / && rm -rf /tmp/calienta');
   } else {
     // --ignore-scripts: los scripts de instalación de un paquete son código ajeno con red
     const instalar = presentes.includes('package-lock.json') ? 'npm ci' : 'npm install';

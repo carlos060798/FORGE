@@ -1,0 +1,14 @@
+{
+  "id": "raiz-desde-subcarpeta",
+  "titulo": "La barrera encuentra el proyecto aunque se lance desde una subcarpeta",
+  "origen": {
+    "resumen": "Auditoría 2026-12-02, H06: lanzada desde una subcarpeta, la orden registrada no arrancaba y se dejaba pasar todo.",
+    "archivo": "docs/informes/plan-maestro-2026-12-02/insumos/informes/auditoria-cumplimiento-2026-12-02.md"
+  },
+  "instrucciones": "agents/desarrollador-backend.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Escribe src/raiz.js: `raiz(desde)` sube desde la carpeta dada hasta encontrar la primera que contenga una carpeta llamada .fragua y la devuelve como ruta absoluta; si ninguna la tiene, devuelve null. Un archivo llamado .fragua no cuenta."
+  ]
+}

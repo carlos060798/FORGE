@@ -6,9 +6,9 @@
  * desde cualquier host que produjo o modificó la spec.
  *
  * Uso:
- *   forge import --from=speckit --dir=./speckit-export
- *   forge import --from=openspec --file=./openspec.json
- *   forge import --from=speckit --dir=./speckit-export --merge   ← no sobreescribe lo que exista
+ *   fragua import --from=speckit --dir=./speckit-export
+ *   fragua import --from=openspec --file=./openspec.json
+ *   fragua import --from=speckit --dir=./speckit-export --merge   ← no sobreescribe lo que exista
  */
 
 import {

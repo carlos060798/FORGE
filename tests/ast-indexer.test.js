@@ -15,7 +15,7 @@
 import { test, describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { limpiarTypeScript } from "../claude-hooks/ast-indexer.js";
+import { limpiarTypeScript } from "../guardian/ast-indexer.js";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -23,8 +23,8 @@ import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const INDEXER = join(__dirname, "..", "claude-hooks", "ast-indexer.js");
-const QUERY = join(__dirname, "..", "claude-hooks", "ast-query.js");
+const INDEXER = join(__dirname, "..", "guardian", "ast-indexer.js");
+const QUERY = join(__dirname, "..", "guardian", "ast-query.js");
 
 function runIndexer(args = [], cwd) {
   return spawnSync(process.execPath, [INDEXER, ...args], { cwd, encoding: "utf8" });
@@ -171,7 +171,7 @@ describe("ast-query — consulta del índice", () => {
     try {
       const r = runQuery(["--buscar", "foo"], sinIndice);
       assert.strictEqual(r.status, 0, "debe salir con código 0 aunque no haya índice");
-      assert.ok(r.stderr.includes("ast-indexer"), "debe sugerir ejecutar ast-indexer");
+      assert.ok(r.stderr.includes("fragua indice indexar"), "debe sugerir ejecutar la orden neutral de indexado");
     } finally {
       rmSync(sinIndice, { recursive: true, force: true });
     }

@@ -29,7 +29,7 @@ node -e "
   console.log(JSON.stringify({
     tiene_ir: !!estado.ir_generado && fs.existsSync('.sdd/ir.json'),
     tiene_design: !!estado.product_design_aprobado && fs.existsSync('.sdd/product-design.json'),
-    tiene_spec: !!estado.spec_activa,
+    tiene_spec: !!(estado.spec_activa ?? estado.especificacion_activa),
     pipeline_step: estado.pipeline_step || 'inicio'
   }));
 "
@@ -65,16 +65,14 @@ if [ ! -f ".sdd/ir.json" ] || [ ! -f ".sdd/product-design.json" ]; then
   exit 1
 fi
 
-# Ejecutar el mapper (artefacto JS distribuido junto al plugin).
-# Claude Code expone $CLAUDE_PLUGIN_ROOT con la raíz del plugin instalado.
-MAPPER="${CLAUDE_PLUGIN_ROOT:-.}/core/ir-to-spec-mapper.js"
-if [ ! -f "$MAPPER" ]; then
-  # Fallback: buscar el mapper en ubicaciones conocidas
-  for p in "$HOME/.claude/plugins/sdd-es/core/ir-to-spec-mapper.js" "core/ir-to-spec-mapper.js"; do
-    [ -f "$p" ] && MAPPER="$p" && break
-  done
+# Mapear IR + ProductDesign → spec-draft. Una instalación de proyecto NO contiene `core/`: si el mapper está
+# junto al paquete, se usa; en cualquier otro caso se usa la orden del CLI, que funciona en cualquier herramienta de código.
+MAPPER="{{raiz-paquete}}/core/ir-to-spec-mapper.js"
+if [ -f "$MAPPER" ]; then
+  node "$MAPPER"
+else
+  fragua mapear-ir
 fi
-node "$MAPPER"
 
 # El mapper genera .sdd/spec-draft.json con:
 # - user_stories[] ← de features.core del IR
@@ -163,16 +161,10 @@ Fragua PIPELINE — [product.name]
 ═══════════════════════════════════════
 ```
 
-Actualizar `.sdd/estado.json` después de cada paso:
+Avanzar la etapa después de cada paso **con el motor**, no escribiendo `.sdd/estado.json` a mano (el guardián bloquea escribir `pipeline_step` y `spec_aprobado`, y pasar de `spec` a `plan` exige el registro firmado de `fragua aprobar spec`):
 
 ```bash
-node -e "
-  const fs = require('fs');
-  const e = JSON.parse(fs.readFileSync('.sdd/estado.json', 'utf8') || '{}');
-  e.pipeline_step = 'spec'; // o 'plan', 'tasks', 'code', 'done'
-  e.ultima_actualizacion = new Date().toISOString();
-  fs.writeFileSync('.sdd/estado.json', JSON.stringify(e, null, 2));
-"
+fragua step <spec|plan|tasks|code|done>
 ```
 
 ---
@@ -219,3 +211,7 @@ Opciones:
 ```
 
 El estado guardado en `estado.json` permite retomar donde se quedó.
+
+## En Claude Code
+
+Según la documentación de Claude Code, en un plugin esa herramienta expone la raíz del plugin instalado en una variable de entorno, que es la que usa el `MAPPER` del PASO 1. Si no estuviera definida y el mapper no se encontrara en `core/`, búscalo en la carpeta del plugin instalado: `$HOME/.claude/plugins/sdd-es/core/ir-to-spec-mapper.js`. Sin probar al escribir esto.

@@ -13,7 +13,7 @@ Muestra esta guía formateada:
 ```
 ╔══════════════════════════════════════════════════════════════════════╗
 ║              SDD-ES — Desarrollo Guiado por Especificaciones          ║
-║                    Plugin para Claude Code | v2.0.0                   ║
+║                    Metodología SDD     | v5.0.0                   ║
 ║                                                                       ║
 ║   Inspirado en github/spec-kit y LiorCohen/sdd. En español.           ║
 ║   Agnóstico al stack. Completamente personalizable.                   ║
@@ -45,7 +45,6 @@ Muestra esta guía formateada:
    /sdd.tareas                       Desglosar en tareas atómicas
    /sdd.analizar                     Auditoría de consistencia (RECOMENDADO)
    /sdd.implementar                  Ejecutar todas las tareas
-   /sdd.implementar T003             Ejecutar tarea específica
    /sdd.implementar continuar        Retomar desde última tarea incompleta
    /sdd.qa                           QA en navegador real desde los criterios de aceptación
    /sdd.verificar                    Verificación final contra spec
@@ -73,23 +72,22 @@ Muestra esta guía formateada:
    /sdd.crear-agente                 Wizard interactivo para crear un agente SDD-ES personalizado
 
 🏛️  CALIDAD Y COMPLIANCE
-   /sdd.compliance                   Reporte de cumplimiento regulatorio (GDPR, SOC2, ISO 27001, HIPAA)
+   /sdd.compliance                   Diagnóstico orientativo (GDPR, SOC2, ISO 27001, HIPAA); no certifica
    /sdd.adr                          Registrar decisión de arquitectura (Architecture Decision Record)
    /sdd.defect-report                Reporte de defectos y tasa de bugs del proyecto
 
 ⚙️  UTILIDADES
-   /sdd.modo [normal|rapido|prototipo]  Cambiar modo de sesión (normal=completo, rapido=sin crítico, prototipo=sin revisores)
+   /sdd.modo [normal|rapido|prototipo]  Cambiar modo de sesión (normal=completo, rapido=sin crítico, prototipo=sin crítico, seguridad ni ADR)
    /sdd.mapear                       Indexar estructura, símbolos y dependencias del proyecto
    /sdd.comprimir                    Comprimir archivos de memoria para ahorrar tokens
    /compact                          Alias de /sdd.comprimir aplicar (comprimir el contexto de la sesión)
    /sdd.optimizar                    Optimizar artefactos SDD para reducir uso de contexto
-   /sdd.optimizar-memoria            Compactar la memoria del agente activo
 
-🖥️  CLI (terminal, fuera de Claude Code)
-   forge status                      Estado del proyecto con presupuesto USD y nivel circuit breaker
-   forge logs [--last N]             Historial de consumo de agentes desde consumo.jsonl
-   forge doctor                      Verificar instalación: API key, hooks en disco, sintaxis YAML
-   forge ui                          Iniciar dashboard en localhost:3001
+🖥️  CLI (terminal, fuera de tu herramienta de código)
+   fragua status                      Estado del proyecto con presupuesto USD y nivel circuit breaker
+   fragua logs [--last N]             Historial de consumo de agentes desde consumo.jsonl
+   fragua doctor                      Verificar instalación: API key, hooks en disco, sintaxis YAML
+   fragua ui                          Iniciar dashboard en localhost:3001
 
 ═══════════════════════════════════════════════════════════════════════
   🔄 FLUJOS RECOMENDADOS
@@ -241,7 +239,6 @@ Casos de uso típicos:
    docs/agents.md             Cuándo usar cada agente
    docs/configuration.md      Configuración de agentes y modelos
    docs/examples.md           Ejemplos completos de uso
-   docs/FABRICA.md            Recorrido idea→deploy para no-programadores
 
 ═══════════════════════════════════════════════════════════════════════
 

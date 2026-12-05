@@ -49,7 +49,8 @@ function verificar(dir, args, env = {}) {
     env: { ...heredado, TEMP: temporal, TMP: temporal, TMPDIR: temporal, FALSO_REGISTRO: registro, FORGE_HOME: join(dirname(dir), "home"), ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "", ...env },
   });
   const lineas = existsSync(registro) ? readFileSync(registro, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
-  const runs = lineas.filter((l) => l.orden === "run");
+  // La sonda de lectura de la copia tras unas pruebas que fallan (spec 2026-12-05-copia-ilegible-es-infraestructura) no es una puerta
+  const runs = lineas.filter((l) => l.orden === "run" && !/-sonda$/.test(l.nombre ?? ""));
   /** @type {any} */ let j = null;
   try { j = JSON.parse(r.stdout); } catch { /* salida de texto */ }
   return { codigo: r.status, salida: r.stdout, errores: r.stderr, runs, j };

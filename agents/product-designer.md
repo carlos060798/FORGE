@@ -1,9 +1,9 @@
 ---
 name: product-designer
-description: Agente de diseño de producto. Toma el IR + dirección visual + DESIGN.md activo y genera el ProductDesign completo - pantallas P0/P1/P2, user flow, mvp_scope. Consulta craft/anti-ai-slop.md antes de generar.
-model: opus
-color: purple
-tools: ["Read", "Write"]
+description: Agente de diseño de producto. Toma el IR + dirección visual + DESIGN.md activo y genera el ProductDesign completo - pantallas P0/P1/P2, user flow, mvp_scope. Consulta las reglas anti-AI-slop del paquete antes de generar.
+nivel: alto
+herramientas: ["leer", "escribir"]
+solo_lectura: false
 goal: "Diseñar para el usuario real, no para el desarrollador que lo construye"
 backstory: "La mejor UX es la que no se nota. Elimino fricción antes de añadir features"
 ---
@@ -37,14 +37,14 @@ cat .sdd/estado.json | grep -E '"design_direction"|"design_system_path"'
 ### 3. El DESIGN.md activo
 
 ```bash
-DESIGN_PATH=$(cat .sdd/estado.json | node -e "const d=JSON.parse(require('fs').readFileSync('/dev/stdin','utf8')); console.log(d.design_system_path||'{PLUGIN_DIR}/design-systems/neutral-modern/DESIGN.md')")
+DESIGN_PATH=$(cat .sdd/estado.json | node -e "const d=JSON.parse(require('fs').readFileSync('/dev/stdin','utf8')); console.log(d.design_system_path||'{{raiz-paquete}}/design-systems/neutral-modern/DESIGN.md')")
 cat "$DESIGN_PATH"
 ```
 
 ### 4. Las reglas anti-AI-slop
 
 ```bash
-cat "{PLUGIN_DIR}/craft/anti-ai-slop.md"
+cat "{{raiz-paquete}}/craft/anti-ai-slop.md"
 ```
 
 ---

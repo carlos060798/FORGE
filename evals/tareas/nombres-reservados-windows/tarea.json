@@ -1,0 +1,14 @@
+{
+  "id": "nombres-reservados-windows",
+  "titulo": "Los nombres de dispositivo de Windows no son nombres de archivo",
+  "origen": {
+    "resumen": "Rutas como CON o COM1.txt se aceptaban y en Windows apuntan a dispositivos.",
+    "archivo": "tests/nombres-reservados-windows.test.js"
+  },
+  "instrucciones": "agents/desarrollador-backend.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Escribe src/nombre.js: `reservado(nombre)` dice si un nombre de archivo es un dispositivo reservado de Windows (CON, PRN, AUX, NUL, COM1 a COM9, LPT1 a LPT9, también COM¹ ² ³ y LPT¹ ² ³), sin distinguir mayúsculas, con o sin extensión."
+  ]
+}

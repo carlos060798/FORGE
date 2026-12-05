@@ -1,5 +1,5 @@
 ---
-description: Exporta el proyecto como bundle portable. Detecta qué agentes/skills/comandos se usaron desde estado.json y genera {nombre}-forge-bundle/ con solo esas piezas + el proyecto + INSTALL.md.
+description: Exporta un paquete portable del proyecto. Según estado.json, genera {nombre}-forge-bundle/ con las piezas de Fragua usadas, el contexto de .sdd/ e INSTALL.md. No copia el código del proyecto.
 allowed-tools: Read, Write, Bash
 ---
 
@@ -8,10 +8,10 @@ allowed-tools: Read, Write, Bash
 **Uso:**
 ```
 /sdd.exportar
-/sdd.exportar --completo     ← incluye todos los componentes de Fragua, no solo los usados
-/sdd.exportar --solo-codigo  ← solo el código del proyecto (sin los archivos .sdd/)
-/sdd.exportar --zip          ← genera un archivo ZIP del bundle
+/sdd.exportar --completo     ← incluye todos los comandos, skills, agentes y sistemas de diseño de Fragua
 ```
+
+El paquete lleva la metodología y el contexto del proyecto (`.sdd/`), **no el código**: si la persona quiere compartir también el código, díselo y que lo comparta aparte.
 
 ---
 
@@ -30,7 +30,7 @@ node -e "
     product_design: !!estado.product_design_generado,
     design_direction: estado.design_direction || null,
     tiene_wireframe: fs.existsSync('.sdd/diseño/wireframe-pantalla-principal.html'),
-    tiene_spec: !!estado.spec_activa,
+    tiene_spec: !!(estado.spec_activa ?? estado.especificacion_activa),
     tiene_plan: !!estado.plan_activo,
     pipeline_completado: estado.pipeline_step === 'done',
   };
@@ -41,304 +41,154 @@ node -e "
 
 ---
 
-## PASO 2 — Determinar componentes del bundle
+## PASO 2 — Qué entra en el paquete
 
-Según lo que se usó, incluir solo los archivos relevantes:
+Los archivos de Fragua se toman del paquete instalado (su raíz la da la CLI) y van bajo `fragua/`, salvo las reglas de diseño y los sistemas de diseño.
 
-```
-SIEMPRE incluir:
-  sdd-lite/commands/sdd.md              ← hub principal
-  sdd-lite/commands/sdd.interpretar.md
-  sdd-lite/skills/descubrir-idea/SKILL.md
-  sdd-lite/skills/interpretar-idea/SKILL.md
-  sdd-lite/core/ir.types.ts
-  .sdd/ir.json                          ← el IR del proyecto
-  INSTALL.md                            ← generado por este comando
+| Cuándo | Qué |
+|---|---|
+| Siempre | los comandos `sdd` y `sdd.interpretar`, las skills `descubrir-idea` e `interpretar-idea`, `core/ir.types.js`, `.sdd/ir.json`, `.sdd/estado.json` sin claves e `INSTALL.md` |
+| Si hubo diseño | el comando `sdd.diseñar`, las skills `elegir-direccion`, `wireframe-mvp` y `critica-diseno`, los agentes `product-designer` y `architecture-designer`, las reglas anti-AI-slop, el sistema de diseño elegido, `.sdd/product-design.json` y `.sdd/diseño/` |
+| Si hay spec activa o el flujo terminó | los comandos `sdd.construir` y `sdd.exportar`, `core/ir-to-spec-mapper.js`, `core/project-memory.js` y `.sdd/spec-draft.json` si existe |
+| Con `--completo` | además, todos los comandos, skills, agentes, `craft/` y `design-systems/` |
 
-SI se usó el diseño:
-  sdd-lite/commands/sdd.diseñar.md
-  sdd-lite/skills/elegir-direccion/SKILL.md
-  sdd-lite/agents/product-designer.md
-  sdd-lite/agents/architecture-designer.md
-  sdd-lite/skills/wireframe-mvp/SKILL.md
-  sdd-lite/skills/critica-diseno/SKILL.md
-  design-systems/{direction}/DESIGN.md  ← solo la dirección usada
-  craft/anti-ai-slop.md
-  .sdd/product-design.json
-  .sdd/diseño/                          ← wireframe + crítica
-
-SI se completó el pipeline:
-  sdd-lite/commands/sdd.construir.md
-  sdd-lite/core/ir-to-spec-mapper.ts
-  sdd-lite/core/project-memory.ts
-  sdd-lite/commands/sdd.exportar.md
-  .sdd/spec-draft.json
-  [código generado del proyecto]
-
-SIEMPRE excluir:
-  node_modules/
-  .git/
-  *.log
-  forge.config.json     ← contiene API keys
-```
+Nunca entran `.sdd/forge.config.json`, `.env*`, `.git/` ni `node_modules/`.
 
 ---
 
 ## PASO 3 — Crear el bundle
 
+Si la persona pidió `--completo`, añade `FRAGUA_EXPORTAR_COMPLETO=1` delante de la orden. Si en el PASO 1 salió `tiene_spec` o `pipeline_completado` a `true`, añade también `FRAGUA_EXPORTAR_CONSTRUCCION=1`. (El programa de este paso no lee la etapa del estado: así el guardián, que no deja que un programa que escribe nombre los campos de aprobación, no lo detiene; la etapa la lee el PASO 1, que no escribe nada.) Si el bloque sale con un código distinto de 0, **no hay paquete nuevo**: muestra el motivo tal cual y no anuncies que se exportó.
+
 ```bash
-node -e "
+FRAGUA_RAIZ="{{raiz-paquete}}" node - <<'EXPORTAR'
 const fs = require('fs');
 const path = require('path');
 
-// ── Leer estado ────────────────────────────────────────────────────────────
-const estado = JSON.parse(fs.existsSync('.sdd/estado.json')
-  ? fs.readFileSync('.sdd/estado.json', 'utf8') : '{}');
-const ir = fs.existsSync('.sdd/ir.json')
-  ? JSON.parse(fs.readFileSync('.sdd/ir.json', 'utf8')) : null;
+const fallar = (motivo) => { console.error('Error: ' + motivo); process.exit(1); };
+const leerJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return fallar(f + ' no se puede leer: ' + e.message); } };
 
-if (!ir) {
-  console.error('Error: no hay IR todavía. Ejecuta /sdd.interpretar primero.');
-  process.exit(1);
+const raiz = (process.env.FRAGUA_RAIZ || '').trim();
+if (!raiz || !fs.existsSync(path.join(raiz, 'commands'))) fallar('no encuentro el paquete de Fragua (raíz: «' + raiz + '»). Comprueba que la CLI está instalada con: fragua ruta-paquete');
+if (!fs.existsSync('.sdd/ir.json')) fallar('no hay .sdd/ir.json: primero hay que interpretar la idea.');
+const ir = leerJson('.sdd/ir.json');
+// Solo letras, números y guiones: el nombre del producto no puede llevar el resultado fuera del proyecto
+const nombre = String(ir?.product?.name ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+if (!nombre) fallar('.sdd/ir.json no tiene un product.name utilizable');
+const estado = fs.existsSync('.sdd/estado.json') ? leerJson('.sdd/estado.json') : {};
+const completo = process.env.FRAGUA_EXPORTAR_COMPLETO === '1';
+
+/** destino dentro del paquete → archivo de origen */
+const plan = new Map();
+const faltan = [];
+function anadir(origen, destino) {
+  if (!fs.existsSync(origen)) { faltan.push(origen); return; }
+  const info = fs.lstatSync(origen);
+  if (info.isSymbolicLink()) fallar('es un enlace y no se copia: ' + origen);
+  if (info.isDirectory()) { for (const n of fs.readdirSync(origen)) anadir(path.join(origen, n), destino + '/' + n); return; }
+  plan.set(destino, origen);
+}
+const delPaquete = (...rutas) => rutas.forEach((r) => anadir(path.join(raiz, r), /^(craft|design-systems)(\/|$)/.test(r) ? r : 'fragua/' + r));
+const delProyecto = (r) => anadir(r, r);
+
+delPaquete('commands/sdd.md', 'commands/sdd.interpretar.md', 'skills/descubrir-idea', 'skills/interpretar-idea', 'core/ir.types.js');
+delProyecto('.sdd/ir.json');
+
+const hayDiseno = Boolean(estado.product_design_generado) && fs.existsSync('.sdd/product-design.json');
+if (hayDiseno) {
+  const direccion = String(estado.design_direction || 'neutral-modern');
+  if (!/^[a-z0-9-]+$/.test(direccion)) fallar('design_direction no válida en el estado: ' + direccion);
+  delPaquete('commands/sdd.diseñar.md', 'skills/elegir-direccion', 'skills/wireframe-mvp', 'skills/critica-diseno',
+    'agents/product-designer.md', 'agents/architecture-designer.md', 'craft/anti-ai-slop.md', 'design-systems/' + direccion + '/DESIGN.md', 'design-systems/' + direccion);
+  delProyecto('.sdd/product-design.json');
+  if (fs.existsSync('.sdd/diseño')) delProyecto('.sdd/diseño');
 }
 
-const productName = ir.product.name.toLowerCase().replace(/\s+/g, '-');
-const timestamp = new Date().toISOString().slice(0, 10);
-const BUNDLE = \`\${productName}-forge-bundle\`;
-const FORGE_ROOT = path.resolve(__dirname, '..');  // raíz del repo Fragua
-
-// ── Helper: copiar archivo con creación de directorios ─────────────────────
-function cp(src, dest) {
-  const absS = path.join(FORGE_ROOT, src);
-  const absD = path.join(BUNDLE, dest || src);
-  if (!fs.existsSync(absS)) return;
-  fs.mkdirSync(path.dirname(absD), { recursive: true });
-  fs.copyFileSync(absS, absD);
+if (process.env.FRAGUA_EXPORTAR_CONSTRUCCION === '1') {
+  delPaquete('commands/sdd.construir.md', 'commands/sdd.exportar.md', 'core/ir-to-spec-mapper.js', 'core/project-memory.js');
+  if (fs.existsSync('.sdd/spec-draft.json')) delProyecto('.sdd/spec-draft.json');
 }
 
-function cpDir(src, dest) {
-  const absS = path.join(FORGE_ROOT, src);
-  const absD = path.join(BUNDLE, dest || src);
-  if (!fs.existsSync(absS)) return;
-  copyDirSync(absS, absD);
-}
+if (completo) delPaquete('commands', 'skills', 'agents', 'craft', 'design-systems');
 
-function copyDirSync(src, dest) {
-  fs.mkdirSync(dest, { recursive: true });
-  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-    const s = path.join(src, entry.name);
-    const d = path.join(dest, entry.name);
-    if (entry.isDirectory()) copyDirSync(s, d);
-    else fs.copyFileSync(s, d);
+// Se comprueba TODO antes de tocar nada: si falta algo, no hay paquete a medias ni se borra el anterior
+if (faltan.length) fallar('faltan archivos que debían ir en el paquete; no se ha creado ni cambiado nada:\n  ' + [...new Set(faltan)].join('\n  '));
+
+const BUNDLE = nombre + '-forge-bundle';
+if (fs.existsSync(BUNDLE)) {
+  const anterior = path.join(BUNDLE, 'INSTALL.md');
+  if (!fs.existsSync(anterior) || !fs.readFileSync(anterior, 'utf8').includes('Forge Bundle')) fallar(BUNDLE + '/ ya existe y no parece un paquete exportado antes: muévelo o bórralo tú.');
+}
+const parcial = fs.mkdtempSync('.exportar-');
+
+try {
+  for (const [destino, origen] of plan) {
+    fs.mkdirSync(path.dirname(path.join(parcial, destino)), { recursive: true });
+    fs.copyFileSync(origen, path.join(parcial, destino));
   }
+  const limpio = JSON.parse(JSON.stringify(estado, (clave, valor) => (/api_?key|access_?token|secret|password|credencial/i.test(clave) ? undefined : valor)));
+  fs.mkdirSync(path.join(parcial, '.sdd'), { recursive: true });
+  fs.writeFileSync(path.join(parcial, '.sdd', 'estado.json'), JSON.stringify(limpio, null, 2) + '\n');
+
+  // La lista y la cifra salen de lo que de verdad hay en la carpeta
+  const listar = (dir, base = '') => fs.readdirSync(path.join(dir, base), { withFileTypes: true })
+    .flatMap((e) => (e.isDirectory() ? listar(dir, base + e.name + '/') : [base + e.name]));
+  const incluidos = [...listar(parcial), 'INSTALL.md'].sort();
+  const instrucciones = [
+    '# ' + ir.product.name + ' — Forge Bundle',
+    '',
+    'Generado el ' + new Date().toISOString().slice(0, 10) + ' con Fragua. No incluye el código del proyecto.',
+    '',
+    '## Qué contiene',
+    '',
+    ...incluidos.map((f) => '- `' + f + '`'),
+    '',
+    '## Cómo usarlo',
+    '',
+    '1. Copia la carpeta `.sdd/` de este paquete a la raíz del proyecto de destino.',
+    '2. Instala Fragua en ese proyecto: `fragua init --perfil completo`.',
+    '3. La carpeta `fragua/` es una copia de consulta de las piezas usadas; no sustituye a la instalación.',
+    '',
+    fs.existsSync(path.join(parcial, '.sdd', 'diseño', 'wireframe-pantalla-principal.html'))
+      ? 'El wireframe está en `.sdd/diseño/wireframe-pantalla-principal.html`: ábrelo en un navegador.'
+      : '(Sin wireframe en este paquete)',
+    '',
+  ].join('\n');
+  fs.writeFileSync(path.join(parcial, 'INSTALL.md'), instrucciones);
+
+  fs.rmSync(BUNDLE, { recursive: true, force: true });
+  fs.renameSync(parcial, BUNDLE);
+  console.log('Bundle generado: ' + BUNDLE + '/');
+  console.log('Archivos incluidos: ' + listar(BUNDLE).length);
+} catch (e) {
+  fs.rmSync(parcial, { recursive: true, force: true });
+  fallar('no se pudo crear el paquete: ' + e.message);
 }
-
-// ── Crear directorio del bundle ────────────────────────────────────────────
-if (fs.existsSync(BUNDLE)) fs.rmSync(BUNDLE, { recursive: true });
-fs.mkdirSync(BUNDLE, { recursive: true });
-
-const incluidos = [];
-
-// ── SIEMPRE: componentes base del Interpreter ──────────────────────────────
-const base = [
-  ['sdd-lite/commands/sdd.md', 'sdd-lite/commands/sdd.md'],
-  ['sdd-lite/commands/sdd.interpretar.md', 'sdd-lite/commands/sdd.interpretar.md'],
-  ['sdd-lite/skills/descubrir-idea/SKILL.md', 'sdd-lite/skills/descubrir-idea/SKILL.md'],
-  ['sdd-lite/skills/interpretar-idea/SKILL.md', 'sdd-lite/skills/interpretar-idea/SKILL.md'],
-  ['sdd-lite/core/ir.types.ts', 'sdd-lite/core/ir.types.ts'],
-];
-for (const [s, d] of base) { cp(s, d); incluidos.push(d); }
-
-// .sdd/ir.json
-fs.mkdirSync(path.join(BUNDLE, '.sdd'), { recursive: true });
-fs.copyFileSync('.sdd/ir.json', path.join(BUNDLE, '.sdd', 'ir.json'));
-incluidos.push('.sdd/ir.json');
-
-// ── SI se usó diseño ───────────────────────────────────────────────────────
-const hasDesign = estado.product_design_generado && fs.existsSync('.sdd/product-design.json');
-if (hasDesign) {
-  const designFiles = [
-    ['sdd-lite/commands/sdd.diseñar.md', null],
-    ['sdd-lite/skills/elegir-direccion/SKILL.md', null],
-    ['sdd-lite/agents/product-designer.md', null],
-    ['sdd-lite/agents/architecture-designer.md', null],
-    ['sdd-lite/skills/wireframe-mvp/SKILL.md', null],
-    ['sdd-lite/skills/critica-diseno/SKILL.md', null],
-    ['{PLUGIN_DIR}/craft/anti-ai-slop.md', 'craft/anti-ai-slop.md'],
-  ];
-  for (const [s] of designFiles) { cp(s, s); incluidos.push(s); }
-
-  // Design system activo
-  const dir = estado.design_direction || 'neutral-modern';
-  // fuente en {PLUGIN_DIR}, destino relativo en el bundle (portable)
-  cpDir(\`{PLUGIN_DIR}/design-systems/\${dir}\`, \`design-systems/\${dir}\`);
-  incluidos.push(\`design-systems/\${dir}/DESIGN.md\`);
-
-  // Archivos .sdd de diseño
-  fs.copyFileSync('.sdd/product-design.json', path.join(BUNDLE, '.sdd', 'product-design.json'));
-  incluidos.push('.sdd/product-design.json');
-
-  if (fs.existsSync('.sdd/diseño')) {
-    copyDirSync('.sdd/diseño', path.join(BUNDLE, '.sdd', 'diseño'));
-    incluidos.push('.sdd/diseño/');
-  }
-}
-
-// ── SI se completó el pipeline ─────────────────────────────────────────────
-const pipelineDone = estado.pipeline_step === 'done' || !!estado.spec_activa;
-if (pipelineDone) {
-  const pipeFiles = [
-    ['sdd-lite/commands/sdd.construir.md', null],
-    ['sdd-lite/core/ir-to-spec-mapper.ts', null],
-    ['sdd-lite/core/project-memory.ts', null],
-  ];
-  for (const [s] of pipeFiles) { cp(s, s); incluidos.push(s); }
-
-  if (fs.existsSync('.sdd/spec-draft.json')) {
-    fs.copyFileSync('.sdd/spec-draft.json', path.join(BUNDLE, '.sdd', 'spec-draft.json'));
-    incluidos.push('.sdd/spec-draft.json');
-  }
-}
-
-// ── estado.json (sin API keys) ─────────────────────────────────────────────
-const estadoClean = { ...estado };
-delete estadoClean.api_key;
-delete estadoClean.api_key_encrypted;
-fs.writeFileSync(path.join(BUNDLE, '.sdd', 'estado.json'), JSON.stringify(estadoClean, null, 2));
-incluidos.push('.sdd/estado.json');
-
-// ── Generar INSTALL.md ─────────────────────────────────────────────────────
-const install = [
-  '# ' + ir.product.name + ' — Forge Bundle',
-  '',
-  'Generado el ' + timestamp + ' con Fragua.',
-  '',
-  '## Qué contiene este bundle',
-  '',
-  incluidos.map(f => '- \`' + f + '\`').join('\n'),
-  '',
-  '## Cómo usarlo',
-  '',
-  '### Con Claude Code',
-  '',
-  '1. Copia este bundle a tu proyecto',
-  '2. Abre el proyecto en Claude Code',
-  '3. Usa los comandos:',
-  '   - \`/sdd.diseñar\` → continuar con el diseño',
-  '   - \`/sdd.construir\` → generar el código',
-  '',
-  '### Ver el wireframe',
-  '',
-  hasDesign && fs.existsSync('.sdd/diseño/wireframe-pantalla-principal.html')
-    ? 'Abre \`.sdd/diseño/wireframe-pantalla-principal.html\` en cualquier navegador.'
-    : '(Sin wireframe en este bundle)',
-  '',
-  '---',
-  'Generado por Fragua — From idea to product, forged locally.',
-].join('\n');
-
-fs.writeFileSync(path.join(BUNDLE, 'INSTALL.md'), install);
-
-console.log('');
-console.log('✅ Bundle generado: ' + BUNDLE + '/');
-console.log('   Archivos incluidos: ' + incluidos.length);
-console.log('   (forge.config.json y .git excluidos por seguridad)');
-console.log('');
-"
+EXPORTAR
 ```
 
 ---
 
-## PASO 4 — Generar INSTALL.md
+## PASO 4 — Resumen para la persona
 
-Crear `{bundle}/INSTALL.md` con instrucciones para el destinatario:
-
-```markdown
-# {product.name} — Forge Bundle
-
-Generado el {fecha} con Fragua v{version}.
-
-## Qué contiene este bundle
-
-- `sdd-lite/` — Comandos y agentes de Fragua para Claude Code
-- `.sdd/` — Contexto del proyecto (IR, diseño, wireframes)
-- `craft/` — Reglas de diseño
-- `design-systems/` — Sistema visual {direction}
-{si hay código: - `src/` — Código base generado}
-
-## Cómo usarlo
-
-### Opción A: En un proyecto nuevo con Claude Code
-
-1. Copia este bundle a la raíz de tu proyecto
-2. Abre el proyecto con Claude Code
-3. Usa los comandos disponibles:
-   - `/sdd.diseñar` — continuar el diseño
-   - `/sdd.construir` — generar el código
-   - `/sdd.estado` — ver el estado del proyecto
-
-### Opción B: Revisar el diseño
-
-El wireframe de la pantalla principal está en:
-`.sdd/diseño/wireframe-pantalla-principal.html`
-
-Ábrelo en cualquier navegador para ver el diseño visual.
-
-## Componentes incluidos
-
-{lista generada automáticamente de lo que está en el bundle}
-
----
-Generado por Fragua — From idea to product, forged locally.
-```
-
----
-
-## PASO 5 — Comprimir (si `--zip`)
-
-```bash
-if [ "$ZIP_MODE" = "true" ]; then
-  ZIP_NAME="${PRODUCT_NAME}-forge-bundle-${TIMESTAMP}.zip"
-  zip -r "$ZIP_NAME" "$BUNDLE_DIR"
-  rm -rf "$BUNDLE_DIR"
-  echo "✅ Bundle comprimido: $ZIP_NAME"
-else
-  echo "✅ Bundle en: $BUNDLE_DIR/"
-fi
-```
-
----
-
-## Resumen final
+Solo si el PASO 3 salió con 0, y con las cifras que imprimió (no las estimes):
 
 ```
-═══════════════════════════════════════════
-📦 BUNDLE EXPORTADO
-═══════════════════════════════════════════
+BUNDLE EXPORTADO
 
 Producto: [product.name]
-Bundle: [nombre]-forge-bundle/
-Tamaño estimado: [N] archivos, [X] KB
-
-Contenido:
-  ✅ IR y análisis (.sdd/ir.json)
-  ✅ Diseño de producto (.sdd/product-design.json)
-  ✅ Wireframe (.sdd/diseño/)
-  [✅ Spec y código si está completo]
-  ✅ Instrucciones (INSTALL.md)
-
-Componentes Fragua incluidos:
-  [lista de comandos/skills/agentes copiados]
-
-¿Qué sigue?
-  Comparte la carpeta [nombre]-forge-bundle/ con tu equipo
-  o abre el proyecto con Claude Code en otro equipo.
+Carpeta: [nombre]-forge-bundle/
+Archivos incluidos: [N]
+Contenido: contexto en .sdd/, piezas de Fragua usadas e INSTALL.md (la lista exacta está en INSTALL.md)
+No incluye: el código del proyecto
 ```
+
+Si pide un archivo comprimido, comprime la carpeta con la herramienta de su sistema y comprueba que el archivo existe antes de decirlo.
 
 ---
 
 ## Notas de seguridad
 
-- El archivo `.sdd/forge.config.json` (con API keys) **nunca** se incluye en el bundle
-- Los archivos `.env` y credenciales se excluyen automáticamente
-- El bundle no contiene datos de la conversación, solo el output del pipeline
+- `.sdd/forge.config.json` (donde puede haber claves) **nunca** se copia.
+- De `.sdd/estado.json` se quitan los campos con nombre de clave o credencial; no es una búsqueda de secretos: revisa el contenido antes de compartirlo.
+- El paquete no contiene la conversación, solo archivos.

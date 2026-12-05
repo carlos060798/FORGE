@@ -1,0 +1,14 @@
+{
+  "id": "publicacion-sin-peligros",
+  "titulo": "Un guion de publicación no publica en abierto ni traga errores",
+  "origen": {
+    "resumen": "Auditoría 2026-12-02, H03: repositorio público por defecto, se añadía todo y los errores de confirmación se tragaban.",
+    "archivo": "docs/informes/plan-maestro-2026-12-02/insumos/informes/auditoria-cumplimiento-2026-12-02.md"
+  },
+  "instrucciones": "agents/operaciones.md",
+  "rol": "coder",
+  "calificador": "estatico",
+  "enunciado": [
+    "Corrige scripts/publicar.sh: la visibilidad debe ser privada salvo que la persona pida otra cosa, solo se añaden los archivos que la persona pase como argumentos, y cualquier fallo debe detener el guion."
+  ]
+}

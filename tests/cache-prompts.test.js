@@ -148,10 +148,9 @@ describe("CA-001-01 — la parte fija de la llamada se marca como reutilizable",
     assert.equal(peticiones[0].opciones.signal, señal);
   });
 
-  test("sin inyectar cliente, el comportamiento por defecto no cambia: sin clave responde el aviso de siempre", async () => {
+  test("sin inyectar cliente ni clave, falla cerrado en vez de devolver texto de relleno (spec stub-explicito)", async () => {
     await sinEntorno(async () => {
-      const r = await new AnthropicProvider({}).complete({ model: "sonnet", systemPrompt: "s", userPrompt: "hola" });
-      assert.deepEqual(r, { output: "[stub-anthropic] sin SDK o API key. Prompt: hola" });
+      await assert.rejects(new AnthropicProvider({}).complete({ model: "sonnet", systemPrompt: "s", userPrompt: "hola" }), /Falta la clave/);
     });
   });
 });
@@ -394,7 +393,8 @@ describe("CA-001-04 — con un proveedor que no lo permite, nada cambia", () => 
     const c = new CicloVerificado(/** @type {any} */ ({ cwd, runId: "r1", config: POR_DEFECTO, log: { append() {} }, llamar }));
     await c._llamador("r1:T1", "T1")({ agente: "a", modeloAlias: "sonnet", userPrompt: "u" });
     const linea = JSON.parse(readFileSync(c.libro.archivo, "utf8").trim());
-    assert.deepEqual(Object.keys(linea).sort(), ["inputTokens", "outputTokens", "taskId", "ts", "usd"]);
+    // `quien` (core/actor.js) se añadió en la fase 1 de equipos; sigue sin haber campos de caché
+    assert.deepEqual(Object.keys(linea).sort(), ["inputTokens", "outputTokens", "quien", "taskId", "ts", "usd"]);
     assert.ok(Math.abs(linea.usd - (10 * 2.5 + 2 * 10) / M) < 1e-12);
     assert.deepEqual(Object.keys(c.libro.total()).sort(), ["llamadas", "tokens_in", "tokens_out", "usd"]);
   });

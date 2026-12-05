@@ -123,7 +123,7 @@ export function leerEstadoDeTarea(cwd, tareaId) {
     if (runId === actual && hallados.length > 0) break;      // la sesión actual manda
   }
   if (hallados.length === 0) {
-    throw new ErrorPublicacion('tarea_no_encontrada', `No hay un estado guardado de la tarea «${limpiar(tareaId, 60)}» en este proyecto (.sdd/motor). Ejecútala primero con «forge run --motor ciclo».`);
+    throw new ErrorPublicacion('tarea_no_encontrada', `No hay un estado guardado de la tarea «${limpiar(tareaId, 60)}» en este proyecto (.sdd/motor). Ejecútala primero con «fragua run --motor ciclo».`);
   }
   const elegido = hallados[0].runId === actual ? hallados[0] : hallados.sort((a, b) => b.ts.localeCompare(a.ts))[0];
 
@@ -382,7 +382,7 @@ export function prepararPublicacion(o) {
   }
   if (alteradas.length > 0) {
     throw new ErrorPublicacion('huella_distinta',
-      `El contenido en disco de ${alteradas.length} archivo(s) ya no coincide con lo que el ciclo verificó: ${alteradas.slice(0, 5).map((r) => limpiar(r, 120)).join(', ')}. No se publica nada: repite la tarea con «forge run --motor ciclo» o restaura los archivos.`);
+      `El contenido en disco de ${alteradas.length} archivo(s) ya no coincide con lo que el ciclo verificó: ${alteradas.slice(0, 5).map((r) => limpiar(r, 120)).join(', ')}. No se publica nada: repite la tarea con «fragua run --motor ciclo» o restaura los archivos.`);
   }
   if (archivos.length === 0) {
     const lista = excluidos.slice(0, 5).map((e) => `${e.ruta} (${e.motivo})`).join(', ');

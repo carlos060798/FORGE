@@ -1,5 +1,5 @@
 /**
- * verificar/mutacion.js — medición por mutación de `forge verificar --mutacion`
+ * verificar/mutacion.js — medición por mutación de `fragua verificar --mutacion`
  *
  * Usa `medirMutacion` del ciclo (ADR-20) sin copiarla: spike S0.1 confirma que no necesita estado,
  * diario ni presupuesto; solo el `runner` (un SandboxRunner real, del que lee `runner.o`), los

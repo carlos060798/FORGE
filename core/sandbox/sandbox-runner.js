@@ -102,6 +102,11 @@ function resultado(parcial) {
   };
 }
 
+/** Código de salida reservado de la sonda: un archivo de la raíz de la copia no se pudo leer (EX_IOERR) */
+export const CODIGO_SONDA_ILEGIBLE = 74;
+/** Lista la raíz de la copia y lee el primer byte de cada archivo; no escribe nada (con EIO falla ya el listado) */
+const SONDA_DE_LECTURA = 'ls -A /deps/work >/dev/null 2>&1 || exit 74; for f in /deps/work/* /deps/work/.[!.]*; do if [ -f "$f" ]; then head -c 1 "$f" >/dev/null 2>&1 || exit 74; fi; done; exit 0';
+
 export class SandboxRunner {
   /**
    * `dirMotor` es la carpeta de la sesión: `<cwd>/.sdd/motor/<runId>`.
@@ -135,6 +140,8 @@ export class SandboxRunner {
     this.runtime = validarRuntime(opciones.runtime);
     /** Solo se pregunta a Docker una vez por sesión, y solo se recuerda el sí */
     this.runtimeComprobado = false;
+    /** La sonda de lectura de la copia (E-03) ya salió bien en esta sesión */
+    this.copiaLegible = false;
   }
 
   /**
@@ -199,6 +206,23 @@ export class SandboxRunner {
         timeoutMs: this.o.timeoutMs ?? 120_000,
         salidaMaxBytes: this.o.salidaMaxBytes,
       });
+      // E-03 (spec 2026-12-05-copia-ilegible-es-infraestructura): si las pruebas fallan, se comprueba que el aislamiento puede LEER la
+      // copia. Con una ruta profunda, Docker Desktop da EIO al usuario sin privilegios y eso no es un fallo del código. Mismo aislamiento,
+      // montaje de solo lectura; decide solo el código de salida reservado de la sonda.
+      // Una sola sonda buena por sesión: la profundidad de la copia no cambia (la mutación hace fallar las pruebas muchas veces)
+      if (!this.copiaLegible && !r.infraError && !r.timedOut && r.exitCode !== 0 && r.exitCode !== null) {
+        const sonda = await this.cli.run(argvRun({
+          imagen, nombre: nombre + '-sonda', copia, comando: ['sh', '-c', SONDA_DE_LECTURA], limites: this.o.limites,
+          dirTrabajo: DIR_TRABAJO, proyectoId: this.proyectoId, runtime: this.runtime || undefined, soloLectura: true,
+        }), { nombre: nombre + '-sonda', timeoutMs: 60_000, salidaMaxBytes: 4096 });
+        if (sonda.exitCode === 0 && !sonda.infraError && !sonda.timedOut) this.copiaLegible = true;
+        if (!sonda.infraError && !sonda.timedOut && sonda.exitCode === CODIGO_SONDA_ILEGIBLE) {
+          return resultado({ exitCode: r.exitCode, stdout: r.stdout, infraError: true, durationMs: Date.now() - t0,
+            stderr: 'Fallo de infraestructura, no de las pruebas: el entorno aislado no puede leer la copia de trabajo (error de entrada/salida). '
+              + 'Suele deberse a una ruta del proyecto demasiado profunda para Docker Desktop: mueve el proyecto a una carpeta con menos niveles '
+              + '(por ejemplo C:\proyectos\<nombre>) y vuelve a intentarlo.\n--- salida de las pruebas ---\n' + r.stderr });
+        }
+      }
       return resultado({ ...r, durationMs: Date.now() - t0 });
     } finally {
       // Si no se puede borrar (p. ej. enlaces creados por las pruebas) se avisa en la salida, sin romper la sesión

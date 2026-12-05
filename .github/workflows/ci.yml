@@ -1,10 +1,13 @@
 name: CI
 
+# `pruebas/**`: las líneas que se preparan para publicar (spec 2026-12-04-ci-rama-de-pruebas). `workflow_dispatch`
+# permite lanzarla a mano sobre cualquier rama.
 on:
   push:
-    branches: [main, master, develop]
+    branches: [main, master, develop, desarrollo, "pruebas/**"]
   pull_request:
-    branches: [main, master, develop]
+    branches: [main, master, develop, desarrollo, "pruebas/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,6 +22,8 @@ jobs:
     timeout-minutes: 30
 
     strategy:
+      # Que una versión falle no impide saber qué hace la otra
+      fail-fast: false
       matrix:
         node-version: [20, 22]
 
@@ -39,6 +44,25 @@ jobs:
         run: npm test
         env:
           FORGE_TEST_DOCKER: "0"
+          FRAGUA_PRUEBAS_REGISTRO: prueba-linux.log
+
+      # Ver el comentario del job test-windows: la anotación deja a la vista las pruebas que fallan.
+      - name: Pruebas que fallan (anotación)
+        if: failure()
+        run: |
+          fallos=$(grep -E '^[[:space:]]*✖' prueba-linux.log | sed 's/^[[:space:]]*//' | sort -u | head -40 | awk '{printf "%s%%0A", $0}')
+          resumen=$(grep -E '^ℹ (tests|pass|fail|skipped)' prueba-linux.log | paste -sd' ' -)
+          detalle=$(sed -n '/failing tests:/,$p' prueba-linux.log | head -120 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | cut -c1-6000)
+          echo "::error title=Pruebas que fallan en Linux (Node ${{ matrix.node-version }})::${resumen}%0A${fallos}%0A--- detalle ---%0A${detalle}"
+
+      # El registro entero: la anotación corta el detalle y los registros de un trabajo exigen sesión
+      - name: Subir el registro de las pruebas
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: registro-linux-node-${{ matrix.node-version }}
+          path: prueba-linux.log
+          if-no-files-found: ignore
 
   # La misma suite en Windows (los usuarios del MVP están en Windows; las pruebas de rutas con `\` y mayúsculas
   # solo tienen sentido aquí). Sin Docker real. Los runners de Windows son más lentos: tiempo máximo mayor.
@@ -65,6 +89,27 @@ jobs:
         run: npm test
         env:
           FORGE_TEST_DOCKER: "0"
+          FRAGUA_PRUEBAS_REGISTRO: prueba-windows.log
+
+      # Los registros de un job exigen sesión de GitHub; las anotaciones son públicas. Si la suite falla, deja en una
+      # anotación los nombres de las pruebas que fallaron para poder diagnosticarlo sin entrar al registro.
+      - name: Pruebas que fallan (anotación)
+        if: failure()
+        shell: bash
+        run: |
+          fallos=$(grep -E '^[[:space:]]*✖' prueba-windows.log | sed 's/^[[:space:]]*//' | sort -u | head -40 | awk '{printf "%s%%0A", $0}')
+          resumen=$(grep -E '^ℹ (tests|pass|fail|skipped)' prueba-windows.log | paste -sd' ' -)
+          detalle=$(sed -n '/failing tests:/,$p' prueba-windows.log | head -120 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | cut -c1-6000)
+          echo "::error title=Pruebas que fallan en Windows::${resumen}%0A${fallos}%0A--- detalle ---%0A${detalle}"
+
+      # El registro entero: la anotación corta el detalle y los registros de un trabajo exigen sesión
+      - name: Subir el registro de las pruebas
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: registro-windows
+          path: prueba-windows.log
+          if-no-files-found: ignore
 
   # Pruebas apartadas en tests/cuarentena.txt (ADR-23): se siguen ejecutando para que el fallo se vea,
   # pero este job NO bloquea (continue-on-error) y no debe ser comprobación requerida. CA-001-06.
@@ -179,6 +224,14 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
+      - name: Imágenes base (el ejecutor usa --pull never)
+        # Algunas pruebas llaman al ejecutor directamente: sin la imagen en el motor fallan con «No such image».
+        # En un Docker limpio (el del runner) hay que descargarlas antes; en un equipo con caché no se nota.
+        run: |
+          for img in $(node -e "import('./core/sandbox/preparar-imagen.js').then(m => console.log([...new Set(Object.values(m.IMAGENES_BASE))].join(' ')))"); do
+            docker pull -q "$img"
+          done
+
       - name: Suite de aislamiento
         run: node --test tests/sandbox-real.test.js
         env:
@@ -210,6 +263,14 @@ jobs:
 
       - name: Versión de Docker
         run: docker version
+
+      - name: Imágenes base (el ejecutor usa --pull never)
+        # Algunas pruebas llaman al ejecutor directamente: sin la imagen en el motor fallan con «No such image».
+        # En un Docker limpio (el del runner) hay que descargarlas antes; en un equipo con caché no se nota.
+        run: |
+          for img in $(node -e "import('./core/sandbox/preparar-imagen.js').then(m => console.log([...new Set(Object.values(m.IMAGENES_BASE))].join(' ')))"); do
+            docker pull -q "$img"
+          done
 
       - name: Pruebas que usan Docker real
         run: |

@@ -4,6 +4,7 @@
  * (spike S0.2), la divergencia comando↔skill se detecta y `npm pack` lleva las skills generadas.
  */
 
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

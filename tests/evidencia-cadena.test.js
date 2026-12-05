@@ -75,7 +75,8 @@ describe('cadena íntegra', () => {
     writeFileSync(join(dir, 'tests', 'a.test.js'), 'x');
     const ev1 = leer(dir, reg(dir, env).id).evidencia;
     assert.equal(ev1.spec.id, 'mi-spec');
-    assert.equal(ev1.spec.aprobada, true);
+    assert.equal(ev1.spec.aprobacion, 'declarada', 'solo el booleano de estado.json: declarada, no verificada (spec aprobacion-verificable)');
+    assert.equal('aprobada' in ev1.spec, false);
     assert.equal(ev1.spec.sha256.length, 64);
     assert.equal(ev1.pruebas.archivos, 1);
     writeFileSync(join(dir, 'tests', 'a.test.js'), 'y');
@@ -372,5 +373,26 @@ describe('informes anteriores a la cadena y entrada hostil', () => {
     assert.equal(r.ok, true);
     assert.equal(r.nivel, 'vacia');
     assert.equal(r.informes, 0);
+  });
+});
+
+describe('informe duplicado por sha256 (spec 2026-11-29-pruebas-que-detectan)', () => {
+  test('el mismo informe copiado con otro nombre de archivo: error «duplicado», la cadena no es ok', () => {
+    const dir = proyecto(); const env = entorno();
+    const [a] = tres(dir, env);
+    guardar(dir, 'copia-de-a', leer(dir, a));
+    const r = comprobarEvidencia(dir, { env });
+    assert.equal(r.ok, false, JSON.stringify(r));
+    assert.ok(tipos(r).includes('duplicado'), JSON.stringify(r.errores));
+    const dup = r.errores.find((e) => e.tipo === 'duplicado');
+    assert.match(dup.detalle, /mismo sha256/);
+  });
+
+  test('control: sin la copia no hay ningún «duplicado»', () => {
+    const dir = proyecto(); const env = entorno();
+    tres(dir, env);
+    const r = comprobarEvidencia(dir, { env });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.ok(!tipos(r).includes('duplicado'));
   });
 });

@@ -18,6 +18,7 @@
  *     y debe quedar en verde sin una sola llamada a fetch ni lectura de tokens (F1.7).
  */
 
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe } from 'node:test';
 import './fixtures/integraciones/entorno-usuario.mjs';
 import assert from 'node:assert/strict';
@@ -57,7 +58,7 @@ describe('F1.6 carga perezosa: prueba estática', () => {
     /** @type {string[]} */
     const infractores = [];
     let revisados = 0;
-    for (const base of ['cli', 'core', 'utils', 'bin', 'scripts', 'mcp-figma', 'ui']) {
+    for (const base of ['cli', 'core', 'utils', 'bin', 'scripts', 'ui']) {
       let archivos = [];
       try { archivos = archivosJs(join(RAIZ, base)); } catch { continue; }
       for (const f of archivos) {

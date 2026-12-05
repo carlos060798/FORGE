@@ -1,11 +1,11 @@
 /**
  * evidencia/cadena.js — informes de evidencia encadenados por hash y firmados con la clave local
  *
- * Spec 2026-10-14-puertas-de-calidad-y-evidencia, fase A. Cada `forge verificar --registrar` guarda en
+ * Spec 2026-10-14-puertas-de-calidad-y-evidencia, fase A. Cada `fragua verificar --registrar` guarda en
  * `.sdd/verificaciones/<id>.json` el resultado más un bloque `evidencia`:
  *
- *   evidencia = { version, fragua, spec, commit, pruebas, imagen, modelos, aprobador, omitidos,
- *                 firmado, anterior, sha256, firma }
+ *   evidencia = { version, fragua, spec, commit, pruebas, imagen, modelos, garantia, honestidad, aprobador, omitidos,
+ *                 firmado, anterior, sha256, firma }   (garantia y honestidad desde la versión 2)
  *
  *   sha256 = SHA-256 de canonico(informe SIN evidencia.sha256 ni evidencia.firma)
  *   firma  = HMAC-SHA256 con la clave local del usuario de canonico(informe SIN evidencia.firma, CON sha256)
@@ -41,12 +41,16 @@ import { fileURLToPath } from 'node:url';
 import { canonico, claveLocal, directorioDeEstado, existeEstado, firmar, firmaValida, rutaDeEstado } from '../estado-usuario.js';
 import { PREFIJO_GIT, entornoGit } from '../verificar/cambios.js';
 import { adquirir, ErrorBloqueado } from '../ciclo/candado.js';
+import { bloqueDeGarantia } from '../modos/evidencia.js';
+import { GARANTIAS } from '../modos/garantia.js';
 
 /** Espera síncrona corta (el registro es síncrono como el resto de la cadena). @param {number} ms */
 function esperarMs(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
 import { leerArchivo } from '../escritura-segura.js';
+import { buscarAprobacion, specActivaDeEstado } from '../aprobaciones-identidad.js';
 
-export const VERSION_EVIDENCIA = 1;
+// 2: campos `garantia` (G0-G3, obligatorio) y `honestidad` (spec 2026-11-27-nivel-de-garantia-en-evidencia; core/modos/evidencia.js)
+export const VERSION_EVIDENCIA = 2;
 export const DIRECTORIO_INFORMES = path.posix.join('.sdd', 'verificaciones');
 const ARCHIVO_CABEZA = 'cadena-cabeza.json';
 const MAX_INFORMES = 5000;
@@ -81,29 +85,38 @@ function idSeguro(v) {
 
 /**
  * Spec activa del proyecto: lo que el propio proyecto declara en `.sdd/estado.json`, más el hash del
- * `spec.md` que hay AHORA (no prueba que sea el aprobado). El aprobador no existe: se declara.
- * @param {string} cwd @returns {{ valor: Record<string, any>|null, motivo: string|null }}
+ * `spec.md` que hay AHORA. La aprobación se distingue en tres estados (spec aprobacion-verificable-en-todos-los-caminos, HU-003):
+ * comprobada contra el registro firmado `.sdd/aprobaciones.jsonl` con el hash vigente (y entonces consta quién y cuándo),
+ * solo declarada por el booleano de estado.json (que cualquiera con acceso al archivo puede escribir), o sin dato.
+ * @param {string} cwd @param {Record<string, string|undefined>} env
+ * @returns {{ valor: Record<string, any>|null, motivo: string|null, aprobador: Record<string, any>|null }}
  */
-function leerSpec(cwd) {
+function leerSpec(cwd, env) {
   let estado;
   try {
     const t = leerArchivo(cwd, path.join(cwd, '.sdd', 'estado.json'), { maxBytes: 1024 * 1024 });
-    if (t === null) return { valor: null, motivo: 'el proyecto no tiene .sdd/estado.json' };
+    if (t === null) return { valor: null, motivo: 'el proyecto no tiene .sdd/estado.json', aprobador: null };
     estado = JSON.parse(t);
-  } catch (e) { return { valor: null, motivo: `no se pudo leer .sdd/estado.json: ${texto(e instanceof Error ? e.message : String(e), 120)}` }; }
-  const id = idSeguro(estado?.spec_activa);
-  if (id === null) return { valor: null, motivo: 'no hay spec activa válida en .sdd/estado.json' };
+  } catch (e) { return { valor: null, motivo: `no se pudo leer .sdd/estado.json: ${texto(e instanceof Error ? e.message : String(e), 120)}`, aprobador: null }; }
+  const id = idSeguro(specActivaDeEstado(estado));
+  if (id === null) return { valor: null, motivo: 'no hay spec activa válida en .sdd/estado.json', aprobador: null };
   let contenido;
   try { contenido = leerArchivo(cwd, path.join(cwd, '.sdd', 'especificaciones', id, 'spec.md')); } catch { contenido = null; }
-  if (contenido === null) return { valor: null, motivo: `la spec activa "${id}" no tiene spec.md legible` };
-  return {
-    valor: {
-      id, sha256: sha(contenido),
-      aprobada: typeof estado.spec_aprobado === 'boolean' ? estado.spec_aprobado : null,
-      fecha: texto(estado.ultima_actualizacion, 64),
-    },
-    motivo: null,
-  };
+  if (contenido === null) return { valor: null, motivo: `la spec activa "${id}" no tiene spec.md legible`, aprobador: null };
+  const hash = sha(contenido);
+  /** @type {any} */ let registro = null;
+  // Falla cerrado: cualquier problema con el registro o con la clave deja la aprobación en «declarada»
+  try { registro = buscarAprobacion(cwd, { tipo: 'spec', id, sha256: hash }, env); } catch { registro = null; }
+  const declarada = typeof estado.spec_aprobado === 'boolean' ? 'declarada' : 'sin_dato';
+  /** @type {Record<string, any>} */
+  const valor = { id, sha256: hash, aprobacion: registro ? 'verificada' : declarada, fecha: texto(estado.ultima_actualizacion, 64) };
+  let aprobador = null;
+  if (registro) {
+    const q = registro.quien ?? {};
+    aprobador = { email: texto(q.email, 200), nombre: texto(q.nombre, 200), usuarioSO: texto(q.usuarioSO, 200), cuando: texto(registro.cuando, 64) };
+    valor.aprobacion_nota = 'firma local, no verificable por terceros: HMAC con la clave del usuario de esta máquina, que puede leer el mismo usuario del sistema';
+  }
+  return { valor, motivo: null, aprobador };
 }
 
 /**
@@ -329,6 +342,8 @@ function recorrer(cwd, opciones = {}) {
     if (!HEX64.test(String(ev.sha256 ?? '')) || hashDeInforme(json) !== ev.sha256) { err('alterado', json, 'el contenido no coincide con su sha256 (informe alterado)'); continue; }
     if (porHash.has(ev.sha256)) { err('duplicado', json, 'dos informes con el mismo sha256'); continue; }
     porHash.set(ev.sha256, json);
+    // Desde la versión 2 el nivel de garantía es obligatorio y de lista cerrada; un informe v1 no lo tiene (no es error)
+    if (!(Number.isInteger(ev.version) && ev.version < 2) && !GARANTIAS.includes(ev.garantia)) err('garantia', json, `el campo garantia falta o no es válido (${texto(String(ev.garantia), 20)}); admitidos: ${GARANTIAS.join(', ')}`);
     if (ev.anterior !== null && !HEX64.test(String(ev.anterior))) err('anterior', json, 'el campo anterior no es un hash ni null');
     if (typeof ev.firma === 'string') {
       if (clave === null) { /* no verificable aquí */ }
@@ -418,13 +433,24 @@ function recorrer(cwd, opciones = {}) {
  * @returns {ResultadoComprobacion}
  */
 export function comprobarEvidencia(cwd, opciones = {}) {
+  const { ultimo: _u, ...r } = leerCadena(cwd, opciones);
+  return r;
+}
+
+/**
+ * La comprobación junto con el último informe de la cadena, leídos a la vez (lo usa el informe de entrega). Solo lectura.
+ * `ultimo` es null si la cadena está rota o vacía: nada se deriva de un informe que no pasó la comprobación.
+ * @param {string} cwd @param {{ env?: Record<string, string|undefined> }} [opciones]
+ * @returns {ResultadoComprobacion & { ultimo: Record<string, any>|null }}
+ */
+export function leerCadena(cwd, opciones = {}) {
   // F6.7: la cabeza y los informes se leen bajo el candado del registro, el mismo que usa el registro para
   // escribir un informe y luego la cabeza. Sin él, una lectura entre las dos escrituras vería una cadena
   // desfasada que no existe. Sin carpeta de informes no hay registro en curso ni nada que leer: no se crea nada.
   const liberar = fs.existsSync(path.join(path.resolve(cwd), DIRECTORIO_INFORMES)) ? tomarCerrojoDeRegistro(cwd) : null;
   try {
-    const { tip: _t, ...r } = recorrer(cwd, opciones);
-    return r;
+    const { tip, ...r } = recorrer(cwd, opciones);
+    return { ...r, ultimo: r.ok ? tip : null };
   } finally { liberar?.(); }
 }
 
@@ -472,7 +498,7 @@ function resumenDePuertas(p) {
  * No escribe el informe: devuelve el objeto completo para que `registro.js` lo cree en exclusiva; luego
  * `guardarCabeza`. Si no hay clave, no se firma y se dice.
  * @param {string} cwd @param {string} id @param {Record<string, any>} resultado  ya redactado
- * @param {{ env?: Record<string, string|undefined>, modelos?: unknown, dockerBin?: string }} [opciones]
+ * @param {{ env?: Record<string, string|undefined>, modelos?: unknown, dockerBin?: string, rojoVerde?: boolean }} [opciones]
  * @returns {{ informe: Record<string, any>, clave: Buffer|null, estadoDir: string|null }}
  */
 export function construirInforme(cwd, id, resultado, opciones = {}) {
@@ -482,24 +508,36 @@ export function construirInforme(cwd, id, resultado, opciones = {}) {
   const nota = (/** @type {string} */ campo, /** @type {{ valor: any, motivo: string|null }} */ r) => { if (r.motivo) omitidos[campo] = r.motivo; return r.valor; };
 
   const modelos = sanearModelos(opciones.modelos);
-  if (modelos.length === 0) omitidos.modelos = 'sin modelo: forge verificar no llama a ningún modelo';
-  omitidos.aprobador = 'el proyecto no registra quién aprueba la spec';
+  if (modelos.length === 0) omitidos.modelos = 'sin modelo: fragua verificar no llama a ningún modelo';
+  // Con el proveedor de pruebas no hubo modelo real: la marca es obligatoria y va dentro del sello (spec stub-explicito)
+  const sinModeloReal = modelos.some((m) => ['stub', 'test'].includes(String(m.proveedor ?? '').toLowerCase()));
+  if (sinModeloReal) omitidos.garantia = 'no apta como evidencia: se hizo con el proveedor de pruebas (stub), sin modelo real';
+  omitidos.aprobador = 'el proyecto no registra quién aprobó la spec en un registro firmado y vigente (.sdd/aprobaciones.jsonl)';
 
   const { clave, dir, motivo: motivoClave } = claveParaFirmar(raiz, env);
   const previa = recorrer(raiz, { env });
   const anterior = previa.tip ? evDe(previa.tip).sha256 : null;
   if (previa.tip && !previa.ok) omitidos.cadenaPrevia = 'la cadena anterior no pasa la comprobación: este informe se encadena al último informe legible';
+  // Nivel de garantía calculado por el código a partir de hechos del motor (nunca declarado): core/modos/evidencia.js
+  // rojoVerde: hecho que aporta el verificador al llamar (nunca el resultado ni el proyecto): C-04
+  const g = bloqueDeGarantia(raiz, resultado, { env, modelos, rojoVerde: /** @type {any} */ (opciones).rojoVerde === true });
+  Object.assign(omitidos, g.omitidos);
 
+  const leidaSpec = leerSpec(raiz, env);
+  if (leidaSpec.aprobador) delete omitidos.aprobador;
   const ev = {
     version: VERSION_EVIDENCIA,
     fragua: versionDeFragua(),
-    spec: nota('spec', leerSpec(raiz)),
+    spec: nota('spec', leidaSpec),
     commit: nota('commit', leerCommit(raiz)),
     pruebas: nota('pruebas', hashDePruebas(raiz)),
     imagen: nota('imagen', identidadDeImagen(typeof resultado.imagen === 'string' ? resultado.imagen : null, opciones.dockerBin ?? 'docker')),
     modelos,
+    ...(sinModeloReal ? { sin_modelo_real: true } : {}),
     ...resumenDePuertas(resultado.puertas),
-    aprobador: null,
+    garantia: g.garantia,
+    honestidad: g.honestidad,
+    aprobador: leidaSpec.aprobador,
     omitidos,
     firmado: clave !== null,
     anterior,
@@ -535,7 +573,7 @@ export function guardarCabeza(dir, clave, informe, n) {
  * Registro completo: construye, crea el archivo en exclusiva y guarda la cabeza.
  * @param {string} cwd @param {string} id @param {Record<string, any>} resultado
  * @param {(informe: Record<string, any>) => boolean} crear  crea el archivo (false si ya existía)
- * @param {{ env?: Record<string, string|undefined>, modelos?: unknown, dockerBin?: string }} [opciones]
+ * @param {{ env?: Record<string, string|undefined>, modelos?: unknown, dockerBin?: string, rojoVerde?: boolean }} [opciones]
  * @returns {{ informe: Record<string, any>, firmado: boolean, cabeza: { ok: boolean, motivo: string|null } }}
  */
 export function registrarEncadenado(cwd, id, resultado, crear, opciones = {}) {

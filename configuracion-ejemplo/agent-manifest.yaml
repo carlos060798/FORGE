@@ -272,11 +272,6 @@ skills:
     activacion:
       perfil == guiado
 
-  # --- Skills de modo de sesión ---
-  compresion-tokens:
-    activacion:
-      modo_sesion in: [rapido, prototipo]
-
 # Escenarios predefinidos con la selección esperada
 # (útil para tests de regresión del resource-selector)
 escenarios_referencia:

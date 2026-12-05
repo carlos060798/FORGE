@@ -1,0 +1,16 @@
+{
+  "_nota": "Servidores MCP AJENOS a Fragua que algunos comandos pueden aprovechar si TÚ los configuras en el .mcp.json de tu proyecto (o en el cliente MCP de tu herramienta). No forman parte del paquete: `playwright` se descarga de npm en el primer uso y `github` es un servidor remoto que exige un token con permisos sobre tus repositorios. Decisión D6 de la spec 2026-12-01-independencia-del-anfitrion.",
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@0.0.83"]
+    },
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
+    }
+  }
+}

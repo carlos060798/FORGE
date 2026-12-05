@@ -14,7 +14,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node claude-hooks/pre-tool-guard.js"
+            "command": "node \"$CLAUDE_PROJECT_DIR/guardian/pre-tool-guard.js\" || { [ $? -eq 2 ] || echo \"FORGE bloqueó la acción: el guardián no se pudo ejecutar (¿falta guardian/pre-tool-guard.js o node?). Ejecuta: fragua doctor\" >&2; exit 2; }"
           }
         ]
       }
@@ -25,11 +25,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node claude-hooks/agent-memory.js"
+            "command": "node guardian/agent-memory.js"
           },
           {
             "type": "command",
-            "command": "node claude-hooks/post-write-conventions.js"
+            "command": "node guardian/post-write-conventions.js"
           }
         ]
       },
@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node claude-hooks/ast-indexer.js"
+            "command": "node guardian/ast-indexer.js"
           }
         ]
       }

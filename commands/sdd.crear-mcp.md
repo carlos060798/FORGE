@@ -19,16 +19,16 @@ Eres el **Generador de MCP**. Tomas una descripción en lenguaje natural y produ
 Lee el argumento del comando. Si el usuario escribió algo como:
 - `"quiero una herramienta que consulte el clima"`
 - `"una tool para buscar en mi base de datos de recetas"`
-- `"que mis notas de Obsidian sean accesibles desde Claude"`
+- `"que mis notas de Obsidian sean accesibles desde mi asistente"`
 
 Haz **máximo 3 preguntas** (en perfil guiado: lenguaje simple, sin jerga):
 
 1. **¿Qué hace exactamente?** — entrada y salida esperada en términos del usuario.
 2. **¿De dónde saca los datos?** — API externa / archivo local / base de datos / generación propia.
-3. **¿Solo Claude lo usará, o también otros agentes?** — determina si necesita auth.
+3. **¿Solo tu asistente lo usará, o también otros agentes?** — determina si necesita auth.
 
 En perfil `guiado`, plantéalo así:
-> "Cuéntame más: cuando uses esta herramienta desde Claude, ¿qué le dirás y qué esperas que te devuelva?"
+> "Cuéntame más: cuando uses esta herramienta desde tu asistente, ¿qué le dirás y qué esperas que te devuelva?"
 
 ## PASO 2 — Crear spec acotada al dominio MCP
 
@@ -67,7 +67,7 @@ mcp-nombre/
 **Reglas del scaffold:**
 - Node puro, cero dependencias externas salvo `@modelcontextprotocol/sdk` (ya declarado en plantilla).
 - Cada CA → una `tool` con nombre en `snake_case`, descripción para el modelo, schema de entrada JSON Schema.
-- Transport: `stdio` (compatible con Claude Code sin configuración extra).
+- Transport: `stdio` (lo admiten las cuatro herramientas que Fragua documenta; cómo se registra el servidor en cada una está en los apartados `En <herramienta>` del final).
 - Sin secrets hardcodeados; las API keys van a `process.env.NOMBRE_VAR`.
 
 ## PASO 4 — Generar código de cada tool
@@ -114,11 +114,7 @@ echo "Tamaño: $(du -sh ${MCP_DIR}.mcpb | cut -f1)"
 
 Según el destino del MCP:
 
-**Para Claude Code (local):**
-```bash
-# Una línea para instalar desde el .mcpb
-claude mcp add ${NOMBRE_MCP} -- node "${MCP_DIR}/src/index.js"
-```
+**Para tu herramienta (local):** el servidor se registra con una orden o un archivo de configuración que depende de la herramienta. Usa el apartado `En <herramienta>` que corresponda (al final de este comando) y pon esa orden en el README.
 
 **Para publicar en npm (opcional, si el usuario quiere compartirlo):**
 ```bash
@@ -130,8 +126,8 @@ Genera el README con:
 1. Qué hace el MCP (una frase).
 2. Qué tools expone (tabla: nombre, qué hace, parámetros).
 3. Variables de entorno requeridas (`.env.example`).
-4. Instrucción de instalación para Claude Code.
-5. Ejemplo de uso: "Dile a Claude: *[frase de ejemplo]*".
+4. Instrucción de instalación para la herramienta de la persona (apartados `En <herramienta>`).
+5. Ejemplo de uso: "Dile a tu asistente: *[frase de ejemplo]*".
 
 En perfil `guiado`, el README usa lenguaje sin jerga — el target es alguien que nunca abrió una terminal.
 
@@ -163,14 +159,46 @@ cd "${MCP_DIR}" && timeout 5 node src/index.js <<< '{"jsonrpc":"2.0","id":1,"met
    📁 ${MCP_DIR}/          — código fuente editable
    📦 ${MCP_DIR}.mcpb      — bundle instalable
 
-   Instalar en Claude Code:
-   claude mcp add ${NOMBRE_MCP} -- node "$(pwd)/${MCP_DIR}/src/index.js"
+   Instalar (según tu herramienta, ver el apartado correspondiente de este comando):
+   [orden de instalación con la ruta "$(pwd)/${MCP_DIR}/src/index.js"]
 
-   Dile a Claude: "[frase de ejemplo de uso]"
+   Dile a tu asistente: "[frase de ejemplo de uso]"
 ```
 
 En perfil `guiado`:
-> "¡Listo! Creé tu herramienta. Para usarla desde Claude, copia esta línea en tu terminal: [comando]. Después de eso, puedes decirle a Claude: *[ejemplo natural]* y lo hará automáticamente."
+> "¡Listo! Creé tu herramienta. Para usarla desde tu asistente, copia esta línea en tu terminal: [comando]. Después de eso, puedes decirle a tu asistente: *[ejemplo natural]* y lo hará automáticamente."
 
 ---
 **HOOK:** `.sdd/hooks/despues_crear_mcp.sh`
+
+## En Claude Code
+
+Según la documentación de Claude Code, un servidor `stdio` se registra con `claude mcp add <nombre> -- <comando>`; el servidor queda «pendiente de aprobación» hasta que una persona lo aprueba en una sesión interactiva. Sin probar al escribir esto.
+
+```bash
+claude mcp add ${NOMBRE_MCP} -- node "$(pwd)/${MCP_DIR}/src/index.js"
+```
+
+## En Codex
+
+La orden `codex mcp add <nombre> -- <comando>` existe (comprobada en la ayuda de la CLI instalada el 2026-12-03; no se añadió ningún servidor para probarla). Los servidores se guardan en `config.toml`.
+
+```bash
+codex mcp add ${NOMBRE_MCP} -- node "$(pwd)/${MCP_DIR}/src/index.js"
+```
+
+## En Gemini CLI
+
+La orden `gemini mcp add <nombre> <comando> [args...]` existe (comprobada en la ayuda de la CLI instalada el 2026-12-03; no se añadió ningún servidor para probarla). El transporte por defecto es `stdio` y el alcance por defecto, el proyecto.
+
+```bash
+gemini mcp add ${NOMBRE_MCP} node "$(pwd)/${MCP_DIR}/src/index.js"
+```
+
+## En Antigravity
+
+Según la documentación de Antigravity (sin probar en la herramienta), los servidores se declaran en `.agents/mcp_config.json` del proyecto, con la raíz `mcpServers` y, para `stdio`, `command` y `args`. Ese archivo decide qué orden se arranca, así que el guardián de Fragua no deja que un agente lo escriba: muéstrale a la persona este fragmento para que lo añada ella.
+
+```json
+{ "mcpServers": { "NOMBRE_MCP": { "command": "node", "args": ["/ruta/a/mcp-NOMBRE/src/index.js"] } } }
+```

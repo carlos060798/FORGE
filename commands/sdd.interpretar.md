@@ -119,9 +119,11 @@ if [ -f ".sdd/estado.json" ]; then
     estado.artefactos_sesion.ir_confidence = ir.confidence ?? null;
     estado.artefactos_sesion.complejidad_estimada = ir.complexity ?? null;
     fs.writeFileSync('.sdd/estado.json', JSON.stringify(estado, null, 2));
-  " 2>/dev/null || echo "{ \"ir_generado\": true, \"ultima_actualizacion\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\" }" > .sdd/estado.json
+  " || echo "⚠️  No se pudo actualizar .sdd/estado.json (¿está dañado?). No se ha reescrito: repáralo antes de seguir." >&2
 fi
 ```
+
+El estado se **fusiona**, nunca se reescribe entero: el guardián bloquea una redirección que trunque `.sdd/estado.json`, porque se perderían la etapa, la aprobación y la configuración que guarda.
 
 Muestra confirmación y siguiente paso:
 

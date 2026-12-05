@@ -23,6 +23,7 @@
 
 /**
  * @typedef {Object} HandoffForge
+ * @property {string} herramienta  — nombre de la herramienta de código que ejecutará la tarea
  * @property {string} agente
  * @property {string} tarea
  * @property {'low'|'medium'|'high'} tier
@@ -55,9 +56,10 @@ export class ForgeAdapter {
 
   /**
    * Verifica si este adaptador está disponible en el entorno actual.
+   * @param {string} [cwd] carpeta del proyecto
    * @returns {boolean}
    */
-  disponible() { return true; }
+  disponible(cwd) { return true; }
 
   /**
    * Ejecuta una tarea y retorna el resultado.
@@ -127,10 +129,11 @@ export class AdapterRegistry {
 
   /**
    * Retorna el primer adaptador disponible.
+   * @param {string} [cwd] carpeta del proyecto
    * @returns {ForgeAdapter|null}
    */
-  resolver() {
-    return this.#adapters.find(a => a.disponible()) ?? null;
+  resolver(cwd) {
+    return this.#adapters.find(a => a.disponible(cwd)) ?? null;
   }
 
   /**
@@ -142,9 +145,9 @@ export class AdapterRegistry {
     return this.#adapters.find(a => a.nombre === nombre) ?? null;
   }
 
-  /** @returns {string[]} */
-  listar() {
-    return this.#adapters.map(a => `${a.nombre} (${a.disponible() ? 'disponible' : 'no disponible'})`);
+  /** @param {string} [cwd] carpeta del proyecto @returns {string[]} */
+  listar(cwd) {
+    return this.#adapters.map(a => `${a.nombre} (${a.disponible(cwd) ? 'disponible' : 'no disponible'})`);
   }
 }
 

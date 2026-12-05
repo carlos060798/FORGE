@@ -1,0 +1,14 @@
+{
+  "id": "nombre-mal-escrito-no-cae",
+  "titulo": "Un proveedor mal escrito detiene, no se sustituye por otro",
+  "origen": {
+    "resumen": "Un nombre de proveedor desconocido avisaba y seguía con otro, enviando el código a quien la persona no eligió.",
+    "archivo": "tests/proveedor-desconocido.test.js"
+  },
+  "instrucciones": "agents/desarrollador-backend.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Corrige src/elegir.js. `elegir(nombre)` devuelve el nombre normalizado en minúsculas si es 'local', 'remoto' o 'pruebas'. Si no lo reconoce, o no se indica, debe lanzar un error cuyo mensaje incluya el nombre recibido (si lo hay)."
+  ]
+}

@@ -1,15 +1,19 @@
 ---
 name: explicame
-id: explicame
-nombre: Explícame — transparencia del pipeline en lenguaje humano
-descripcion: Lee el estado actual del proyecto y explica qué hizo Fragua, por qué, y qué sigue, sin usar jerga técnica.
-aliases: ["/forge.explicame", "/forge why", "/forge explica"]
-version: 1.0.0
-description: Lee el estado actual del proyecto y explica en lenguaje no técnico qué hizo Fragua, por qué y qué sigue. Úsala cuando el usuario pregunte qué ha pasado o pida entender el pipeline.
+description: "Lee el estado del proyecto y explica en lenguaje no técnico qué hizo Fragua, por qué y qué sigue. Úsala cuando la persona pregunte qué ha pasado o pida entender el pipeline."
+compatibility: "Solo lee el estado del proyecto. Para sumar lo que la instalación esencial no trae hace falta la CLI fragua."
 allowed-tools: Read
+metadata:
+  forge-id: "explicame"
+  forge-nombre: "Explícame — transparencia del pipeline en lenguaje humano"
+  forge-descripcion: "Lee el estado actual del proyecto y explica qué hizo Fragua, por qué, y qué sigue, sin usar jerga técnica."
+  forge-aliases: "[\"/forge.explicame\", \"/forge why\", \"/forge explica\"]"
+  forge-version: "1.0.0"
 ---
 
 # Skill: Explícame
+
+> **Solo lo instalado.** La instalación por defecto (perfil esencial) trae pocos agentes y skills. Si algo de esta guía nombra uno que no está en este proyecto, no finjas usarlo: dilo y di que se instala con `fragua update --perfil completo` (perfil completo).
 
 ## Propósito
 
@@ -21,6 +25,8 @@ Traducir el estado técnico del pipeline Fragua a lenguaje humano. Útil cuando 
 - `/forge.explicame`
 - `/forge why`
 - `/forge explica`
+
+> Alias de skill: lo reconoce tu asistente; no es una orden de la CLI de Fragua.
 - Cualquier pregunta sobre "¿qué está pasando?", "¿qué hizo Fragua?", "¿qué sigue?"
 
 ## Cómo funciona
@@ -101,7 +107,7 @@ Solo cuando apruebes el spec, Fragua pasará a crear el plan de trabajo.
 
 👤 **¿Qué puedes decidir tú ahora?**
 Nada — Fragua está trabajando. Puedes ver el progreso en el dashboard 
-(`forge ui`) o esperar a que te presente el spec para revisarlo.
+(`fragua ui`) o esperar a que te presente el spec para revisarlo.
 ```
 
 ## Instrucciones para el agente que ejecuta este skill

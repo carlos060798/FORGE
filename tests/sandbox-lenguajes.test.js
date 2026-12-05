@@ -61,6 +61,18 @@ describe("Go: configuración", () => {
     assert.match(t, /RUN go mod download/);
     assert.ok(!/COPY \./.test(t.replace("COPY go.mod go.sum ./", "")), "no copia código del proyecto");
   });
+  // Medido el 2026-12-04 con Docker real: con la caché que dejaba `go build …`, un `go test` trivial tardaba 33 s en cada
+  // contenedor nuevo (y 2 s el segundo en el mismo). `go test` compila además las piezas de la biblioteca que solo usan las
+  // pruebas, que `go build` no deja en la caché. Con la medición por mutación (un contenedor por alteración) se agotaba su tiempo.
+  test("el Dockerfile calienta la caché con una prueba de verdad, en un módulo desechable que no es el proyecto", () => {
+    const t = dockerfile("go", "golang:1.23-alpine", ["go.mod", "go.sum"]);
+    const calentar = t.split("\n").find((l) => /^RUN .*go test/.test(l)) ?? "";
+    assert.match(calentar, /go mod init/, "en un módulo propio");
+    assert.match(calentar, /_test\.go/, "con un archivo de pruebas");
+    assert.match(calentar, /rm -rf/, "que no queda en la imagen");
+    assert.ok(t.indexOf("go mod download") < t.indexOf(calentar), "después de descargar los módulos");
+    assert.ok(!/COPY \./.test(t.replace("COPY go.mod go.sum ./", "")), "sigue sin copiar código del proyecto");
+  });
   test("go.mod y go.sum exigen revisión humana y *_test.go es una prueba", () => {
     for (const r of ["go.mod", "go.sum", "sub/go.work", "go.work.sum"]) assert.equal(clasificarRuta(r), "dependencias", r);
     assert.equal(clasificarRuta("cmd/main.go"), null);

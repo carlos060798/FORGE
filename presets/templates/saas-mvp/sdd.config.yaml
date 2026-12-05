@@ -1,19 +1,28 @@
+# Template: saas-mvp — SaaS MVP con auth, dashboard y CRUD
+# No es una configuración entera: «fragua init --template saas-mvp» aplica estas claves sobre la del perfil elegido (o sobre la tuya).
 proyecto:
   nombre: "Mi SaaS MVP"
   tipo: saas
-  perfil: guiado
-
-sesion:
-  modo: estandar
-  idioma: es
 
 agentes:
-  arquitecto: claude-opus-4-8
-  product-designer: claude-opus-4-8
-  desarrollador-backend: claude-sonnet-4-6
-  desarrollador-frontend: claude-sonnet-4-6
-  tester: claude-sonnet-4-6
-  documentador: claude-haiku-4-5-20251001
+  arquitecto:
+    activo: true
+    modelo: alto
+  product-designer:
+    activo: true
+    modelo: alto
+  desarrollador-backend:
+    activo: true
+    modelo: medio
+  desarrollador-frontend:
+    activo: true
+    modelo: medio
+  tester:
+    activo: true
+    modelo: medio
+  documentador:
+    activo: true
+    modelo: economico
 
 memoria:
   umbral_bytes: 50000
@@ -21,6 +30,3 @@ memoria:
 
 observabilidad:
   consumo_max_mb: 10
-
-# Template: saas-mvp — SaaS MVP con auth, dashboard y CRUD
-# Generado por: forge init --template saas-mvp

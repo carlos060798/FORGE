@@ -40,6 +40,7 @@ import { perfilEfectivo } from './perfiles.js';
 import { DETALLE_PRUEBAS_NO_FALLAN, mutacion, refuerzo, seccionPasabanAntes, seccionPasanSinImplementacion } from './pruebas-confiables.js';
 import { listarArchivosIndexables } from '../recuperacion/indice-vectorial.js';
 import { nombreListable, comoArchivo } from './dato-no-confiable.js';
+import { actorActual } from '../actor.js';
 
 /** @typedef {import('./estado.js').EstadoCiclo} EstadoCiclo */
 
@@ -217,7 +218,7 @@ export function detalleDeRevision(rechazados) {
   const deps = de('dependencias', 'configuracion');
   if (deps.length) partes.push(`El implementador propone cambiar dependencias o configuración que alguna herramienta ejecuta sola (${deps.map((x) => x.ruta).join(', ')}). El cambio no se aplicó: revísalo y hazlo tú si es correcto.`);
   const dest = de('destino_nuevo');
-  if (dest.length) partes.push(`El implementador escribe hacia un destino de red nuevo que no está autorizado (${dest.map((x) => `${x.ruta}${x.destino ? ` → ${x.destino}` : ''}`).join(', ')}). El cambio no se aplicó: revísalo y, si es legítimo, autoriza el destino con FORGE_DESTINOS_PERMITIDOS o aplícalo tú.`);
+  if (dest.length) partes.push(`El implementador escribe hacia un destino de red nuevo que no está autorizado (${dest.map((x) => `${x.ruta}${x.destino ? ` → ${x.destino}` : ''}`).join(', ')}). El cambio no se aplicó: revísalo y, si es legítimo, autoriza el destino con FRAGUA_DESTINOS_PERMITIDOS o aplícalo tú.`);
   const ile = de('contenido_ilegible');
   if (ile.length) partes.push(`El implementador propone contenido que no se pudo comprobar (binario o de más de 1 MB: ${ile.map((x) => x.ruta).join(', ')}). El cambio no se aplicó.`);
   return partes.join(' ');
@@ -579,12 +580,12 @@ export async function comprobarLineaBase(estado, deps) {
 
 /** @param {EstadoCiclo} estado */
 async function coderConModo(estado, deps, perfil) {
-  const { modo, marca } = modoImplementador(estado, deps);
+  const elegido = modoImplementador(estado, deps);
+  // Se pidió turnos y el proveedor no admite herramientas: se detiene, no se cae a bloque (spec turnos-multiproveedor, CA-T05)
+  if (elegido.modo === 'detenido') return { ...pedirRevision('infraestructura', 'coder', elegido.error), implementador: elegido.marca };
+  const { modo, marca } = elegido;
   if (modo === 'turnos') {
-    const r = await coderPorTurnos(estado, deps, { seccionPlan, leerPruebas, seccionProyecto, seccionMapa, pedirRevision, detalleDeRevision }, perfil);
-    // El servidor no admite herramientas (lo supo en el primer turno): sigue en modo de bloque
-    if (!(/** @type {any} */ (r).caerABloque)) return r;
-    return { ...(await coderEnBloque(estado, deps, perfil)), implementador: 'bloque' };
+    return coderPorTurnos(estado, deps, { seccionPlan, leerPruebas, seccionProyecto, seccionMapa, pedirRevision, detalleDeRevision }, perfil);
   }
   return { ...(await coderEnBloque(estado, deps, perfil)), implementador: marca };
 }
@@ -725,7 +726,9 @@ export async function revisionHumana(estado, deps, decision) {
     throw new Error(`Decisión no válida. Opciones: ${DECISIONES.join(', ')}`);
   }
 
-  const revision = { ...estado.revision, decision: decision.decision, ts: new Date().toISOString() };
+  // `quien` es lo que el entorno declara (persona, agente o CI), no una identidad verificada (core/actor.js)
+  const quien = actorActual();
+  const revision = { ...estado.revision, decision: decision.decision, ts: new Date().toISOString(), quien };
 
   // Se valida ANTES de registrar nada: una decisión rechazada no deja rastro
   let presupuesto = estado.presupuesto;
@@ -748,7 +751,7 @@ export async function revisionHumana(estado, deps, decision) {
     }
   }
 
-  deps.log.append('ciclo:revision_decidida', { decision: decision.decision, motivo: revision.motivo, iteracionesExtra: decision.iteracionesExtra, presupuestoExtra: decision.presupuestoExtra }, { taskId: estado.taskId });
+  deps.log.append('ciclo:revision_decidida', { decision: decision.decision, motivo: revision.motivo, iteracionesExtra: decision.iteracionesExtra, presupuestoExtra: decision.presupuestoExtra }, { taskId: estado.taskId, quien });
 
   if (decision.decision === 'abortar') {
     const restaurado = deps.respaldo.restaurar();

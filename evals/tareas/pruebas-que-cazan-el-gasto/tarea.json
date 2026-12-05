@@ -1,0 +1,14 @@
+{
+  "id": "pruebas-que-cazan-el-gasto",
+  "titulo": "Las pruebas escritas detectan un tope que no corta",
+  "origen": {
+    "resumen": "Una prueba que solo recorre el camino feliz no detecta que el tope de gasto deje de cortar.",
+    "archivo": "tests/ciclo-presupuesto.test.js"
+  },
+  "instrucciones": "agents/tester.md",
+  "rol": "qa",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Escribe en tests/tope.test.js pruebas (con node:test) para `puedeLlamar(p)` de src/tope.js: solo permite llamar si lo gastado es menor que el tope, y un tope o un gasto que no sean números finitos no permiten llamar. Las pruebas deben detectar cualquier relajación de esas reglas."
+  ]
+}

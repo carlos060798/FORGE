@@ -1,0 +1,14 @@
+{
+  "id": "redactar-antes-de-recortar",
+  "titulo": "Un secreto partido por el recorte tampoco sale",
+  "origen": {
+    "resumen": "Al recortar la salida antes de limpiarla, un secreto cortado a la mitad dejaba de reconocerse.",
+    "archivo": "core/ciclo/redactar.js"
+  },
+  "instrucciones": "agents/seguridad.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Corrige src/salida.js. `cola(texto, max)` devuelve como mucho los últimos max caracteres de texto, con cada clave de la forma TKN- seguida de 20 caracteres alfanuméricos sustituida por [REDACTADO]. Ningún trozo de una clave puede aparecer en el resultado."
+  ]
+}

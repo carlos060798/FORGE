@@ -1,0 +1,4 @@
+# Modelo de lenguaje
+llm:
+  # Recomendado: anthropic. Si no se indica, se detiene.
+  provider: anthropic

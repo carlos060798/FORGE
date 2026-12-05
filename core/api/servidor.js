@@ -12,7 +12,7 @@
  *   - solo lanza el ciclo verificado (`--motor ciclo`): nunca el modo clásico, que ejecutaría en el equipo
  *     el código que escribió un modelo.
  *
- * Cada ejecución es un proceso `forge run|resume`, igual que desde la terminal.
+ * Cada ejecución es un proceso `fragua run|resume`, igual que desde la terminal.
  */
 
 import { createServer } from 'node:http';
@@ -285,7 +285,7 @@ export function crearServidorApi(opciones) {
 
   const server = createServer((req, res) => {
     manejar(req, res).catch((e) => {
-      process.stderr.write(`[forge api] error interno: ${e instanceof Error ? e.stack : e}\n`);
+      process.stderr.write(`[fragua api] error interno: ${e instanceof Error ? e.stack : e}\n`);
       if (!res.headersSent) fallo(res, 500, 'Error interno'); else res.end();
     });
   });

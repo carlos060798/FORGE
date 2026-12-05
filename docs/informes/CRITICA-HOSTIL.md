@@ -1,5 +1,7 @@
 # Crítica hostil de FORGE / Fragua 5.0.0
 
+> **Nota (2026-11-28): informe con fecha, no se reescribe.** Parte de lo que dice está superado: el 2026-11-10 se midieron 597 pruebas con Docker real en Windows (hallazgo «ningún contenedor real medido»), y el paquete sigue sin publicar (usuarios externos: 0). El estado vigente está en [docs/ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md), que manda si hay diferencias.
+
 > Fecha: 2026-11-06. Revisión de solo lectura. Cada hallazgo lleva una etiqueta: **[D]** demostrado con archivo:línea o comando; **[O]** opinión del crítico.
 > Lo que no se hizo: no se ejecutó la suite completa (la propia documentación dice que tarda 1277 s), no se usó Docker y no se llamó a ningún modelo.
 

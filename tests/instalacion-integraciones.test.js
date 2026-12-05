@@ -4,6 +4,7 @@
  * mensaje) y F3 (perfiles). Con HOME falso: no toca el ~/.claude de quien corre las pruebas.
  */
 
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
@@ -13,6 +14,8 @@ import { fileURLToPath } from "node:url";
 
 import { CLAVES, INTEGRACIONES, resolverIntegracion, validarCarpetaSkills } from "../core/instalacion/herramientas-destino.js";
 import { PERFILES, PERFIL_POR_DEFECTO, incluyeComando, resolverPerfil } from "../core/instalacion/perfiles.js";
+import { SKILLS_SOLO_CLAUDE } from "../core/instalacion/adaptar-anfitrion.js";
+import { nombreDeSkill } from "../core/instalacion/skills-de-comandos.js";
 import { forge, ROOT } from "./instalacion-ayudas.js";
 
 const temporal = (p) => realpathSync(mkdtempSync(join(tmpdir(), p)));
@@ -20,14 +23,16 @@ const proyecto = () => { const d = temporal("forge-int-"); writeFileSync(join(d,
 const lista = (d) => (existsSync(d) ? readdirSync(d).sort() : []);
 
 describe("F1.1 — tabla de integraciones", () => {
-  test("solo herramientas con carpeta confirmada; Zed y Goose no entran", () => {
-    assert.deepEqual([...CLAVES].sort(), ["agents", "claude", "copilot", "cursor", "gemini", "generica", "kiro", "opencode", "windsurf"]);
-    assert.ok(!CLAVES.includes("zed") && !CLAVES.includes("goose"));
+  test("solo herramientas con carpeta confirmada en su documentación oficial (Zed y Goose desde 2026-11-11)", () => {
+    assert.deepEqual([...CLAVES].sort(), ["agents", "antigravity", "claude", "codex", "copilot", "cursor", "gemini", "generica", "goose", "kiro", "opencode", "windsurf", "zed"]);
+    // Zed y Goose comparten carpeta con `agents`
+    assert.equal(INTEGRACIONES.zed.carpetaSkills, ".agents/skills");
+    assert.equal(INTEGRACIONES.goose.carpetaSkills, ".agents/skills");
   });
   test("cada fila cita su URL y su fecha de consulta", () => {
     for (const i of Object.values(INTEGRACIONES)) {
       assert.match(i.fuente, /^https:\/\//, i.clave);
-      assert.match(i.consultado, /^2026-10-1[34]$/, i.clave);
+      assert.match(i.consultado, /^2026-1[0-2]-\d\d$/, i.clave);
       assert.ok(i.invocacion && i.nombre);
     }
     assert.equal(INTEGRACIONES.windsurf.carpetaSkills, ".devin/skills");
@@ -98,9 +103,12 @@ describe("F1.3 — forge init --integracion", () => {
       const r = forge(cwd, home, "init", "--integracion", clave);
       assert.equal(r.status, 0, r.salida);
       assert.ok(existsSync(join(cwd, ...carpeta.split("/"), "forge", "SKILL.md")), "skill forge");
-      // Perfil por defecto esencial (ADR-24): 31 skills propias + 6 generadas (CA-001-03)
-      const skillsPropias = readdirSync(join(ROOT, "skills"), { withFileTypes: true }).filter((e) => e.isDirectory() || e.name.endsWith(".md")).length;
-      assert.equal(readdirSync(join(cwd, ...carpeta.split("/"))).length, skillsPropias + /** @type {readonly string[]} */ (PERFILES.esencial.comandos).length);
+      // Perfil por defecto esencial (ADR-24): sus skills propias + 6 generadas + un rol por agente del perfil
+      // (spec 2026-12-04-perfil-esencial-solo-lo-que-usa; antes: las 31 skills y un rol por cada uno de los 14 agentes)
+      // Menos las skills solo de Claude Code (CA-004-05), que no se instalan aquí
+      const skillsPropias = /** @type {readonly string[]} */ (PERFILES.esencial.skills).filter((s) => !SKILLS_SOLO_CLAUDE.includes(s)).length;
+      const generadas = /** @type {readonly string[]} */ (PERFILES.esencial.comandos).filter((c) => !SKILLS_SOLO_CLAUDE.includes(nombreDeSkill(c))).length;
+      assert.equal(readdirSync(join(cwd, ...carpeta.split("/"))).length, skillsPropias + generadas + /** @type {readonly string[]} */ (PERFILES.esencial.agentes).length);
       assert.ok(!existsSync(join(cwd, ".claude")));
     });
   }
@@ -171,7 +179,7 @@ describe("F1.5 / F3 — integración y perfil en la configuración, respetados e
     const yamlRuta = join(cwd, ".sdd", "sdd.config.yaml");
     writeFileSync(yamlRuta, readFileSync(yamlRuta, "utf8").replace(/^instalacion:[^\n]*\n(?:[ \t]+[^\n]*\n?)*/m, ""), "utf8");
     const antes = lista(join(cwd, ".claude", "commands"));
-    assert.ok(antes.length >= 39);
+    assert.ok(antes.length >= 38);
     assert.doesNotMatch(readFileSync(join(cwd, ".sdd", "sdd.config.yaml"), "utf8"), /^instalacion:/m);
     // Un comando FUERA del perfil esencial, desactualizado: update debe restaurarlo, no dejarlo viejo con un mensaje de éxito
     const fuera = join(cwd, ".claude", "commands", "sdd.comprimir.md");
@@ -214,7 +222,7 @@ describe("F3 — perfiles", () => {
     assert.match(r.salida, /--perfil completo/, "el mensaje final dice cómo tener todos los comandos");
     const cwd3 = proyecto(), home3 = temporal("forge-h-");
     assert.equal(forge(cwd3, home3, "init", "--perfil", "completo").status, 0);
-    assert.ok(lista(join(cwd3, ".claude", "commands")).length >= 39);
+    assert.ok(lista(join(cwd3, ".claude", "commands")).length >= 38);
   });
   test("update --global también respeta una instalación completa existente (sin perfil fijado)", () => {
     const cwd = proyecto(), home = temporal("forge-h-");

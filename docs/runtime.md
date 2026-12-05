@@ -1,9 +1,9 @@
 # Runtime
 
 > Tipo: Referencia
-> Última revisión: 2026-11-10 contra el commit 7683f83
+> Última revisión: 2026-12-02 (registro de los hooks en cada herramienta y variable del guardián); el resto, 2026-11-10 contra el commit 7683f83
 
-Qué hace cada pieza que se ejecuta como proceso: los hooks de Claude Code, las herramientas de consulta, el panel de observación y los procesos del motor (`forge run`, `forge mcp`, `forge api`). Para el inventario y los `settings.json` véase [hooks.md](hooks.md); para el diseño, [architecture.md](architecture.md); para el estado real del proyecto, [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
+Qué hace cada pieza que se ejecuta como proceso: los hooks (descritos con los eventos de Claude Code), las herramientas de consulta, el panel de observación y los procesos del motor (`fragua run`, `fragua mcp`, `fragua api`). Para el inventario y los `settings.json` véase [hooks.md](hooks.md); para el diseño, [architecture.md](architecture.md); para el estado real del proyecto, [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
 
 ---
 
@@ -20,7 +20,7 @@ flowchart TD
     subgraph POST["PostToolUse"]
         AM["agent-memory.js"]
         PWC["post-write-conventions.js"]
-        CM["context-manager.js<br/>(settings del plugin)"]
+        CM["context-manager.js<br/>(fragua init y plugin)"]
         AI["ast-indexer.js<br/>(settings de este repositorio)"]
     end
 
@@ -47,7 +47,7 @@ flowchart TD
 
 Cada ejecución de un hook es un proceso de Node independiente: arranca, lee el evento JSON de la entrada estándar, hace su trabajo y termina. No hay servidor. El estado se comunica solo a través de archivos de `.sdd/`.
 
-Los hooks son una integración con Claude Code. El motor (`forge run`) no los usa; véase [Procesos del motor](#procesos-del-motor).
+Los hooks conectan Fragua con la herramienta de código: Claude Code los registra solos (la plantilla de `fragua init` o, si instalas el plugin, su `hooks/hooks.json`); en las demás herramientas con hook se registran con `--con-hooks` y ejecutan la copia de `.fragua/guardian/` ([hooks.md](hooks.md#los-hooks-en-otras-herramientas)). El motor (`fragua run`) no los usa; véase [Procesos del motor](#procesos-del-motor).
 
 ---
 
@@ -80,13 +80,13 @@ Detalles que se pasan por alto:
 - **Dos mensajes distintos en la misma situación:** la mayoría de bloqueos pasan por la función `bloquear`, que además escribe en `.sdd/observabilidad/dlq.jsonl`; los de violación de ADR, agente de solo lectura en escritura, `Edit` sobre archivo inexistente, contenido con aspecto de secreto y las expresiones regulares de segunda línea salen directamente con `2` sin esa cola.
 - **Auditoría:** si `CLAUDE_AGENT_NAME` está definida, cada escritura y cada comando se anotan en `.sdd/observabilidad/agent-tool-audit.jsonl`, con el comando recortado a 120 caracteres y los secretos tapados.
 - **`forge.config.json`:** dos opciones de `guardrails` —`write_safety` (por defecto activa; avisa al sobrescribir con `Write`) y `verify_local_imports` (por defecto desactivada; avisa de importaciones relativas que no existen)— solo avisan, no bloquean.
-- **`FORGE_EDITAR_GUARDIAN=1`** levanta únicamente la protección de las rutas críticas del guardián (véase [hooks.md](hooks.md#variable-forge_editar_guardian)).
+- **`FRAGUA_EDITAR_GUARDIAN=1`** (o `FORGE_EDITAR_GUARDIAN=1`) levanta únicamente la protección de las rutas críticas del guardián (véase [hooks.md](hooks.md#variable-fragua_editar_guardian-o-forge_editar_guardian)).
 
 ---
 
 ## agent-memory.js
 
-Hook `PostToolUse` sobre `Write|Edit` (el código también acepta `MultiEdit`). Se ejecuta para todos los agentes y, para los de un grupo concreto, guarda memoria. Comprobado en [agent-memory.js](../claude-hooks/agent-memory.js):
+Hook `PostToolUse` sobre `Write|Edit` (el código también acepta `MultiEdit`). Se ejecuta para todos los agentes y, para los de un grupo concreto, guarda memoria. Comprobado en [agent-memory.js](../guardian/agent-memory.js):
 
 | Qué | Para quién | Dónde |
 |---|---|---|
@@ -105,7 +105,7 @@ Notas:
 
 ### Backend de memoria
 
-Lo decide [claude-hooks/shared/config.js](../claude-hooks/shared/config.js):
+Lo decide [guardian/shared/config.js](../guardian/shared/config.js):
 
 | Condición | Backend |
 |---|---|
@@ -119,7 +119,7 @@ Si se pide SQLite y no está disponible, cae a Markdown y lo avisa. Con Markdown
 
 ## post-write-conventions.js
 
-Hook `PostToolUse` sobre `Write|Edit`. Solo mira archivos de código (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.py`, `.rs`, `.go`, `.java`, `.kt`, `.cs`, `.rb`, `.php`, `.swift`, `.cpp`, `.c`, `.h`) de más de 9 caracteres. Reúne convenciones de cuatro fuentes y valida el archivo contra ellas.
+Hook `PostToolUse` sobre `Write|Edit` (en otras herramientas, `entrada.js --convenciones` tras escribir o editar, con el mismo traductor de eventos; fuera de Claude Code el código `2` pasa a `0` y el aviso va por stderr y, en Codex y Gemini, como `additionalContext`). Solo mira archivos de código (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.py`, `.rs`, `.go`, `.java`, `.kt`, `.cs`, `.rb`, `.php`, `.swift`, `.cpp`, `.c`, `.h`) de más de 9 caracteres. Reúne convenciones de cuatro fuentes y valida el archivo contra ellas.
 
 | Fuente | Qué extrae |
 |---|---|
@@ -145,36 +145,38 @@ La cobertura mínima y el estilo de punto y coma se leen pero **no se validan**;
 
 ## context-manager.js
 
-Hook `PostToolUse` sin filtro de herramienta, registrado solo por la plantilla que instala el plugin. Actúa cuando el evento trae recuentos de tokens de uso (no verificado que Claude Code los incluya en este evento): los acumula en `.sdd/observabilidad/budget-state.json`, añade una línea al ledger (`consumo.jsonl`, con `costo_usd` calculado con una tabla propia de precios por token de tres modelos Claude), mantiene un resumen progresivo en `context-summary.md` y compara el gasto acumulado con dos umbrales (`BUDGET_WARN_USD`, 0,50; `BUDGET_BLOCK_USD`, 1,00). Al superar el segundo termina con código `2`. También avisa cuando el resultado de `Read`, `Bash`, `WebFetch` o `WebSearch` supera `TOOL_MAX_BYTES` (50 000). Las variables llevan prefijo `FRAGUA_` o `FORGE_` ([hooks.md](hooks.md#otras-variables-de-entorno-que-leen-los-hooks)).
+Hook `PostToolUse` sin filtro de herramienta, registrado por la plantilla de `fragua init` y por el plugin (no por el `settings.json` de este repositorio). Actúa cuando el evento trae recuentos de tokens de uso (no verificado que Claude Code los incluya en este evento): los acumula en `.sdd/observabilidad/budget-state.json`, añade una línea al ledger (`consumo.jsonl`, con `costo_usd` calculado con la tabla neutral `guardian/shared/precios-guardian.js`, generada de `core/precios.js` por `scripts/generar-precios-guardian.mjs` y comprobada por una prueba; un modelo que el evento no dice o sin precio se valora al más caro conocido), mantiene un resumen progresivo en `context-summary.md` y compara el gasto acumulado con dos umbrales (`BUDGET_WARN_USD`, 0,50; `BUDGET_BLOCK_USD`, 1,00). Al superar el segundo termina con código `2`. También avisa cuando el resultado de `Read`, `Bash`, `WebFetch` o `WebSearch` supera `TOOL_MAX_BYTES` (50 000). Las variables llevan prefijo `FRAGUA_` o `FORGE_` ([hooks.md](hooks.md#otras-variables-de-entorno-que-leen-los-hooks)).
 
-Esta tabla de precios es independiente de la lista del motor ([core/precios.js](../core/precios.js)). Son dos contabilidades distintas.
+Sus precios salen de la misma lista que usa el motor ([core/precios.js](../core/precios.js)), copiada a `guardian/shared/precios-guardian.js` porque el hook se instala en proyectos que no tienen `core/`. Siguen siendo dos contabilidades distintas (el hook estima por el uso que trae el evento; el motor lleva su propio libro de costos).
+
+**Otras herramientas.** Con `entrada.js --contexto` lo ejecutan las herramientas con evento posterior documentado (Codex, Gemini, Copilot, Windsurf): el evento se traduce al contrato v2 (`respuesta` es la salida de la herramienta; `modelo`, si la herramienta lo dice). Fuera de Claude Code **nunca sale con 2** (en Gemini y Codex un 2 posterior reemplaza el resultado de la herramienta): el aviso va por stderr y, en Codex y Gemini, también como `hookSpecificOutput.additionalContext` (según la documentación, sin probar en la herramienta). Antigravity y Cursor no lo reciben: el evento posterior de Antigravity no trae la salida de la herramienta, y el de Cursor (`afterFileEdit`) solo cubre ediciones de archivo.
 
 ---
 
 ## model-registry.js
 
-Módulo, no hook. Lo importa `agent-memory.js` para rellenar `provider` y `effort_level` del ledger. Dado un agente, devuelve `{ provider, model, tier }` ([model-registry.js](../claude-hooks/model-registry.js)):
+Módulo, no hook. Lo importa `agent-memory.js` para rellenar `provider` y `effort_level` del ledger, y **solo para eso**: es observabilidad, no decide ninguna llamada a un modelo ([model-registry.js](../guardian/model-registry.js); spec `2026-12-03-hooks-y-guardian-neutrales`, D8). Dado un agente, devuelve `{ provider, tier }`:
 
-| Nivel | Agentes | Anthropic | OpenAI | Google |
-|---|---|---|---|---|
-| `high` | `arquitecto`, `critico`, `revisor`, `seguridad`, `asesor-datos`, `product-designer` | `claude-opus-4-8` | `gpt-4o` | `gemini-2.0-flash` |
-| `medium` | el resto, salvo `documentador` | `claude-sonnet-4-6` | `gpt-4o-mini` | `gemini-2.0-flash` |
-| `low` | `documentador` | `claude-haiku-4-5-20251001` | `gpt-4o-mini` | `gemini-2.0-flash-lite` |
+| Nivel (`effort_level`) | Agentes |
+|---|---|
+| `alto` | `arquitecto`, `critico`, `revisor`, `seguridad`, `asesor-datos`, `product-designer` |
+| `medio` | el resto (también `main` y sin agente) |
+| `economico` | ninguno por ahora (el nivel existe: `NIVELES`) |
 
-Los seis agentes de nivel `high` se fijan siempre a Anthropic. Para el resto, con `OPENAI_API_KEY` definida el nivel `medium` y el `low` resuelven a OpenAI; con `GOOGLE_API_KEY` o `GEMINI_API_KEY`, el nivel `low` resuelve a Google si no hay OpenAI.
+El nivel de cada agente es el `nivel:` de su definición en `agents/*.md` (una prueba lo comprueba). `provider` se escribe `null`: el guardián no sabe qué proveedor llama al modelo, y ya no supone Anthropic ni prefiere a ninguno (antes tenía una tabla de ids por proveedor y una lista de agentes «siempre Anthropic» que solo etiquetaba el ledger).
 
-**Alcance:** esta resolución solo etiqueta el ledger de los hooks. No determina qué modelo llama el motor: `forge run` usa [core/llm-providers/](../core/llm-providers/) y `llm:` / `modelos:` de la configuración. Que la tabla del hook ofrezca un valor de Google no significa que el motor tenga proveedor de Google: no lo tiene. Una versión anterior de este documento presentaba la tabla como el mecanismo de selección de modelos y afirmaba que Google no figuraba; la tabla sí lo contiene.
+**Alcance:** no determina qué modelo llama el motor: `fragua run` usa [core/llm-providers/](../core/llm-providers/) y `llm:` / `modelos:` de la configuración. Con Anthropic, los niveles `alto`, `medio` y `economico` resuelven por defecto a `claude-opus-5-5`, `claude-sonnet-5-5` y `claude-haiku-5-5` (`fragua doctor` muestra el modelo de cada nivel por proveedor).
 
 ---
 
 ## query-memory.js, ast-indexer.js y ast-query.js
 
-Herramientas que se invocan con `node claude-hooks/<archivo>.js`.
+Herramientas de consulta del paquete. Desde cualquier herramienta de código y sin saber dónde está el paquete se invocan por la CLI: `fragua memoria consultar …` (`query-memory.js`), `fragua indice indexar …` (`ast-indexer.js`) y `fragua indice consultar …` (`ast-query.js`); reciben los mismos argumentos que el script y trabajan sobre el directorio actual (spec `2026-12-02-skills-conformes`). Dentro de este repositorio también se pueden ejecutar con `node guardian/<archivo>.js`.
 
 **`query-memory.js`** lee `.sdd/memoria/indice.jsonl` sin cargar los archivos de memoria. Opciones: `--agente`, `--ultimas N`, `--buscar`, `--archivo`, `--stats`. Funciona con el índice JSONL, que existe con cualquier backend.
 
 ```bash
-node claude-hooks/query-memory.js --agente arquitecto --buscar "auth"
+fragua memoria consultar --agente arquitecto --buscar "auth"
 ```
 
 **`ast-indexer.js`** construye `.sdd/arquitectura/ast-index.jsonl` (se sobrescribe entero en cada ejecución) con símbolos de archivos `.js`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.jsx`. Usa `acorn` y, para TypeScript, elimina las anotaciones de tipo antes de analizar; el TypeScript avanzado que no se analiza queda en la cuenta de «omitidos». Se puede invocar sobre un archivo, un directorio (`--dir`) o todo el proyecto. En este repositorio también se dispara como hook tras `Write|Edit`.
@@ -182,17 +184,17 @@ node claude-hooks/query-memory.js --agente arquitecto --buscar "auth"
 **`ast-query.js`** consulta ese índice: `--archivo <ruta> --tipo exports|imports`, `--buscar <nombre>` y `--stats`. La versión anterior de este documento mostraba opciones (`--pattern`, `--type function`, `--import`) que no existen.
 
 ```bash
-node claude-hooks/ast-query.js --archivo "src/auth.ts" --tipo exports
-node claude-hooks/ast-query.js --buscar "login"
+fragua indice consultar --archivo "src/auth.ts" --tipo exports
+fragua indice consultar --buscar "login"
 ```
 
-El comando `/sdd.mapear` y las skills de indexación los usan como apoyo; no están registrados como hooks automáticos en el `settings.json` del plugin.
+El comando `/sdd.mapear` y las skills de indexación los usan como apoyo; no están registrados como hooks automáticos ni en la plantilla de `fragua init` ni en el plugin.
 
 ---
 
 ## El panel (`ui/server.js`)
 
-Panel de observación de solo lectura sobre `.sdd/`. Se abre con `forge ui` (el puerto es 3001 por defecto; `--port N` lo cambia; `--no-open` evita abrir el navegador). Si el panel no está instalado, `forge ui` indica `forge init --ui`.
+Panel de observación de solo lectura sobre `.sdd/`. Se abre con `fragua ui` (el puerto es 3001 por defecto; `--port N` lo cambia; `--no-open` evita abrir el navegador). Si el panel no está instalado, `fragua ui` indica `fragua init --ui`.
 
 Seguridad, comprobada en [ui/server.js](../ui/server.js):
 
@@ -225,11 +227,13 @@ Tres procesos que **no son hooks** y no necesitan Claude Code. Se describen en s
 
 | Proceso | Qué hace | Documento |
 |---|---|---|
-| `forge run` / `forge resume` | Ejecuta el ciclo verificado. Códigos de salida: `0` completado, `1` fallo, `3` revisión humana pendiente, `4` aislamiento (Docker) no disponible. Sin decisión en una revisión pendiente, no se gasta nada | [ciclo-verificado.md](ciclo-verificado.md) |
-| `forge mcp` | Servidor MCP por entrada y salida estándar. Perfil `completo` o `verificacion` | [servidor-mcp.md](servidor-mcp.md), [mcp-verificar.md](mcp-verificar.md) |
-| `forge api` | API HTTP local en `127.0.0.1` con token; escribe en una línea JSON la URL y el token | [api-http.md](api-http.md) |
+| `fragua run` / `fragua resume` | Ejecuta el ciclo verificado. Códigos de salida principales: `0` completado, `1` fallo, `3` revisión humana pendiente, `4` aislamiento (Docker) no disponible, `6` falta la clave del proveedor, `12` ningún proveedor, `15` falta el paquete opcional del proveedor (la tabla completa, en [referencia-cli.md](referencia-cli.md)). Sin decisión en una revisión pendiente, no se gasta nada | [ciclo-verificado.md](ciclo-verificado.md) |
+| `fragua mcp` | Servidor MCP por entrada y salida estándar (perfiles `completo`, `verificacion` o `guardian`) o, solo `verificacion`, por HTTP | [servidor-mcp.md](servidor-mcp.md), [mcp-verificar.md](mcp-verificar.md) |
+| `fragua api` | API HTTP local en `127.0.0.1` con token; escribe en una línea JSON la URL y el token | [api-http.md](api-http.md) |
 
-El aislamiento exige Docker. Las imágenes base están fijadas por resumen criptográfico para `javascript`, `typescript` (`node:22-alpine`), `python` (`python:3.12-slim`) y `go` (`golang:1.23-alpine`) en [core/sandbox/preparar-imagen.js](../core/sandbox/preparar-imagen.js). Existe un ejecutor para Rust en `core/runners/` (modo clásico) pero no hay imagen de aislamiento para Rust en esa lista. Docker real está probado solo en Windows con Docker Desktop; en Linux no se ha medido ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
+**Plataforma:** el motor se prueba en Windows 10 y 11 con Node ≥ 20 y Docker Desktop en modo de contenedores Linux (ADR-43, propuesta). En Linux es experimental y en macOS está sin probar.
+
+El aislamiento exige Docker; probar en el equipo (`pruebas_en: equipo`) usa `core/sandbox/runner-local.js` y no aísla. Las imágenes base están fijadas por resumen criptográfico para `javascript`, `typescript` (`node:22-alpine`), `python` (`python:3.12-slim`) y `go` (`golang:1.23-alpine`) en [core/sandbox/preparar-imagen.js](../core/sandbox/preparar-imagen.js). Existe un ejecutor para Rust en `core/runners/` (modo clásico) pero no hay imagen de aislamiento para Rust en esa lista. Docker real está probado solo en Windows con Docker Desktop; en Linux no se ha medido ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
 
 ---
 
@@ -239,15 +243,15 @@ Las variables propias de FORGE se pueden escribir con prefijo `FRAGUA_` (nuevo) 
 
 | Variable | Quién la lee | Efecto |
 |---|---|---|
-| `CLAUDE_AGENT_NAME` | `pre-tool-guard`, `agent-memory` | Agente activo; sin ella, las guardas por agente se desactivan |
-| `FRAGUA_LLM_PROVIDER` / `FORGE_LLM_PROVIDER` | `core/llm-providers` | Fuerza proveedor: `anthropic`, `openai`, `ollama`, `stub` y sus alias |
+| `CLAUDE_AGENT_NAME` | `pre-tool-guard`, `agent-memory` | Agente activo (solo la define Claude Code; fuera, `FRAGUA_AGENTE`); sin identidad, las guardas por agente se desactivan |
+| `FRAGUA_LLM_PROVIDER` / `FORGE_LLM_PROVIDER` | `core/llm-providers` | Fuerza proveedor: `anthropic`, `openai`, `ollama`, `gemini`, `stub` y sus alias |
 | `ANTHROPIC_API_KEY` (`CLAUDE_API_KEY`), `OPENAI_API_KEY`, `OLLAMA_BASE_URL`, `OPENAI_BASE_URL` | `core/llm-providers` | Credenciales y destinos. Solo valen desde el entorno del usuario |
 | `FRAGUA_LLM_HOSTS` / `FORGE_LLM_HOSTS` | `core/llm-providers` | Servidores de modelo permitidos además de los oficiales |
-| `FRAGUA_UI_PORT` / `FORGE_UI_PORT` | `ui/server.js` | Puerto del panel si se arranca directamente; `forge ui --port` lo fija en la orden |
+| `FRAGUA_UI_PORT` / `FORGE_UI_PORT` | `ui/server.js` | Puerto del panel si se arranca directamente; `fragua ui --port` lo fija en la orden |
 | `FRAGUA_MCP_PERFIL` / `FORGE_MCP_PERFIL` | `core/mcp` | Perfil del servidor MCP |
 | `FRAGUA_DESTINOS_PERMITIDOS` / `FORGE_DESTINOS_PERMITIDOS` | `core/ciclo` | Destinos de red que el usuario permite al agente |
 | `FRAGUA_PERFIL_<ROL>_<CAMPO>` | `core/ciclo/perfiles.js` | Perfil de capacidades por rol (`planner`, `qa`, `coder`) |
-| `FORGE_EDITAR_GUARDIAN` | `pre-tool-guard` | Levanta la protección de las rutas críticas del guardián |
+| `FRAGUA_EDITAR_GUARDIAN` / `FORGE_EDITAR_GUARDIAN` | `pre-tool-guard` | Levanta la protección de las rutas críticas del guardián; si las dos discrepan, no |
 | `FORGE_TEST_DOCKER=1` | pruebas | Activa las pruebas que necesitan Docker real |
 | `SDD_AUTO=1` | `commands/sdd.implementar.md` | Lo lee el texto del comando (confirmaciones); no lo lee el código de `cli/` ni de `core/` |
 
@@ -280,4 +284,4 @@ sequenceDiagram
     CC->>U: resultado
 ```
 
-Es el flujo de la superficie Claude Code. `forge run` sigue otro camino —el grafo de [mapa-de-modulos.md](mapa-de-modulos.md#el-ciclo-verificado-nodos-y-transiciones)— y no pasa por estos hooks.
+Es el flujo de la superficie Claude Code. `fragua run` sigue otro camino —el grafo de [mapa-de-modulos.md](mapa-de-modulos.md#core-el-ciclo-verificado)— y no pasa por estos hooks.

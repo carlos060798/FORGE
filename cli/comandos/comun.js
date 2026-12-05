@@ -1,4 +1,5 @@
 // @ts-check
+import { hayColor } from "../../core/color.js";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,7 +12,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 /** Raíz del plugin (un nivel arriba de cli/). */
 export const PLUGIN_DIR = join(__dirname, "..", "..");
 
-const tty = process.stdout.isTTY;
+const tty = hayColor();
 export const c = {
   verde: (s) => (tty ? `\x1b[0;32m${s}\x1b[0m` : s),
   amarillo: (s) => (tty ? `\x1b[1;33m${s}\x1b[0m` : s),
@@ -19,17 +20,36 @@ export const c = {
   azul: (s) => (tty ? `\x1b[0;34m${s}\x1b[0m` : s),
 };
 
+/**
+ * Cómo definir una variable de entorno en la plataforma dada (ADR-43: Windows es la plataforma admitida).
+ * En Windows: `$env:` para la sesión de PowerShell y `setx` para las terminales nuevas; en el resto, `export`.
+ * @param {string} nombre
+ * @param {string} [plataforma]
+ */
+export function comandoParaDefinirVariable(nombre, plataforma = process.platform) {
+  if (plataforma === "win32") return `$env:${nombre}="..." (esta sesión de PowerShell) o setx ${nombre} "..." (terminales nuevas)`;
+  return `export ${nombre}=...`;
+}
+
 export const info = (msg) => console.log(`${c.verde("✓")} ${msg}`);
-export const aviso = (msg) => console.log(`${c.amarillo("⚠")}  ${msg}`);
+/**
+ * Aviso: qué pasó y, en su propia línea, qué hacer (spec 2026-12-04-un-solo-nombre-y-avisos-accionables).
+ * @param {string} msg @param {string} [hacer]
+ */
+export const aviso = (msg, hacer) => {
+  console.log(`${c.amarillo("⚠")}  ${msg}`);
+  if (typeof hacer === "string" && hacer) console.log(`   Qué hacer: ${hacer}`);
+};
 export const titulo = (msg) => console.log(`${c.azul("❯")} ${msg}`);
-export function error(msg) {
+/** @param {string} msg @param {number} [codigo] */
+export function error(msg, codigo = 1) {
   console.error(`${c.rojo("✗")} ${msg}`);
-  process.exit(1);
+  process.exit(codigo);
 }
 
 // ─── Escritura segura (revisión independiente de la fase 9, H-01) ───────────────────
 //
-// `forge init` corre dentro de un repositorio que puede ser ajeno. Todo lo que escribe pasa por
+// `fragua init` corre dentro de un repositorio que puede ser ajeno. Todo lo que escribe pasa por
 // core/escritura-segura.js: no sigue enlaces simbólicos ni uniones (tampoco colgantes), no sale de
 // la raíz de escritura y no sobrescribe a través de un enlace. Si el destino es un enlace, se
 // informa y no se escribe.
@@ -85,14 +105,14 @@ export function protegido(fn, ruta = "") {
   try { return fn(); } catch (e) {
     const codigo = /** @type {any} */ (e)?.code;
     if (e instanceof ErrorEnlace) {
-      aviso(`No se escribe: ${e.message}`);
+      aviso(`No se escribe: ${e.message}`, "sustituye el enlace por un archivo o carpeta normal y repite.");
       sinEscribir.push(e.ruta);
       return undefined;
     }
     // EISDIR, ENOTDIR, EBUSY, EPERM, EACCES, EEXIST...: un destino raro no tumba `init` con una traza
     if (typeof codigo === "string" && /^E[A-Z]+$/.test(codigo)) {
       const donde = ruta || /** @type {any} */ (e).path || "";
-      aviso(`No se escribe${donde ? ` ${donde}` : ""}: ${codigo} (${/** @type {Error} */ (e).message.split(", ")[0]})`);
+      aviso(`No se escribe${donde ? ` ${donde}` : ""}: ${codigo} (${/** @type {Error} */ (e).message.split(", ")[0]})`, "libera ese destino (permisos, archivo en uso o una carpeta donde va un archivo) y repite.");
       sinEscribir.push(String(donde || codigo));
       return undefined;
     }
@@ -103,7 +123,7 @@ export function protegido(fn, ruta = "") {
 /** Un paso de `init` o `update` que no puede tumbar el resto. */
 export function paso(nombre, fn) {
   try { return fn(); } catch (e) {
-    aviso(`${nombre}: ${e instanceof Error ? e.message : e}`);
+    aviso(`${nombre}: ${e instanceof Error ? e.message : e}`, "corrige lo que dice el aviso y repite la orden.");
     sinEscribir.push(nombre);
     return undefined;
   }
@@ -117,11 +137,11 @@ export function cerrarSiFalto(que) {
   if (sinEscribir.length === 0) return true;
   const unicas = [...new Set(sinEscribir)];
   console.log("");
-  aviso(`${que} NO terminó bien: ${unicas.length} ruta(s) sin escribir (avisos «No se escribe» de arriba):`);
+  aviso(`${que} NO terminó bien: ${unicas.length} ruta(s) sin escribir (avisos «No se escribe» de arriba):`, "resuelve cada ruta de la lista y vuelve a ejecutar la orden.");
   for (const r of unicas.slice(0, 15)) console.log(`    - ${r}`);
   if (unicas.length > 15) console.log(`    ... y ${unicas.length - 15} más`);
-  console.log("  Cada una es un enlace, una unión o un archivo que FORGE no escribe a través de; resuélvelo y vuelve a ejecutar el comando.");
-  console.log("  Para instalar a mano, copia el contenido de commands/, agents/, skills/ y claude-hooks/ del plugin a la carpeta que no se pudo escribir.");
+  console.log("  Cada una es un enlace, una unión o un archivo que Fragua no escribe a través de; resuélvelo y vuelve a ejecutar el comando.");
+  console.log("  Para instalar a mano, copia el contenido de commands/, agents/, skills/ y guardian/ del plugin a la carpeta que no se pudo escribir.");
   process.exitCode = 1;
   return false;
 }
@@ -138,9 +158,9 @@ export function escribirSeguro(ruta, contenido) { return protegido(() => { escri
 /** Lee un archivo del proyecto sin seguir enlaces ni abrir tuberías. null si no existe o no se puede leer (con aviso). */
 export function leerSeguro(ruta) {
   try { return leerArchivo(raizPara(ruta), ruta); } catch (e) {
-    if (e instanceof ErrorEnlace) { aviso(`No se lee: ${e.message}`); return null; }
+    if (e instanceof ErrorEnlace) { aviso(`No se lee: ${e.message}`, "sustituye el enlace por un archivo normal y repite."); return null; }
     const codigo = /** @type {any} */ (e)?.code;
-    if (typeof codigo === "string") { aviso(`No se lee ${ruta}: ${codigo}`); return null; }
+    if (typeof codigo === "string") { aviso(`No se lee ${ruta}: ${codigo}`, "revisa que exista, sea un archivo y tengas permiso, y repite."); return null; }
     throw e;
   }
 }
@@ -161,7 +181,7 @@ export function copyMd(srcDir, destDir, incluir = null) {
 /** Copia un directorio completo (recursivo). */
 export function copyDir(srcDir, destDir) {
   const { bloqueados } = copiarArbol(raizPara(destDir), srcDir, destDir);
-  for (const b of bloqueados) { aviso(`No se escribe: es un enlace o pasa por uno: ${b}`); sinEscribir.push(b); }
+  for (const b of bloqueados) { aviso(`No se escribe: es un enlace o pasa por uno: ${b}`, "quita el enlace y repite."); sinEscribir.push(b); }
 }
 
 /** Copia un archivo suelto del plugin. true si lo copió. */

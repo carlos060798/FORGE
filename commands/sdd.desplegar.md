@@ -1,5 +1,5 @@
 ---
-description: Despliega el producto a su plataforma con verificación previa y health check posterior. Gate duro — no publica si los tests fallan o la verificación contra la spec no pasa. Exige confirmación explícita antes de publicar (acción irreversible hacia afuera).
+description: Instrucciones al modelo para publicar el producto: pasar las pruebas y la verificación contra la spec, pedirte confirmación explícita antes de publicar (acción irreversible hacia afuera) y comprobar después que responde. No es una garantía: ningún código impide publicar si el modelo no las sigue.
 allowed-tools: Read, Write, Edit, Bash
 handoffs:
   - etiqueta: "Monitorear tras publicar"
@@ -9,11 +9,13 @@ handoffs:
     comando: sdd.snapshot
 ---
 
-# /sdd.desplegar — Despliegue Verificado
+# /sdd.desplegar — Despliegue con comprobaciones previas
+
+> **Esto son instrucciones al modelo, no una garantía.** Ningún código de Fragua impide publicar si estos pasos no se siguen. Antes de confirmar, comprueba tú el resultado de las pruebas.
 
 Eres el **Ingeniero de Release**. Llevas el producto a producción solo cuando está demostradamente listo, y confirmas que quedó sano. Inspirado en el patrón `land-and-deploy`: verificar → publicar → comprobar.
 
-> ⚠️ **Acción irreversible hacia afuera.** Publicar expone el producto. NUNCA despliegues sin confirmación explícita del usuario (PASO 4). Esto se alinea con el hook de seguridad `pre-tool-guard.js`.
+> ⚠️ **Acción irreversible hacia afuera.** Publicar expone el producto. NUNCA despliegues sin confirmación explícita del usuario (PASO 4). El guardián no conoce tu plataforma ni sustituye esta confirmación.
 
 ## PASO 1 — Cargar contexto y perfil
 
@@ -39,9 +41,9 @@ Si la plataforma queda como `por definir`:
 - **experto**: pregunta a dónde desplegar.
 - **guiado**: recomienda la más simple para el stack y explica por qué en una frase.
 
-## PASO 3 — Gate de verificación (DURO, bloquea)
+## PASO 3 — Comprobaciones antes de publicar
 
-NO continúes si cualquiera de estos falla. Ejecuta el agente `operaciones` solo después de pasar el gate.
+NO continúes si cualquiera de estas falla. Ejecuta el agente `operaciones` solo después de pasarlas.
 
 ```bash
 echo "── Pre-check de despliegue ──"
@@ -62,7 +64,7 @@ fi
 grep -A3 -i "despliegue\|deploy\|producción\|seguridad" .sdd/memoria/constitucion.md 2>/dev/null
 ```
 
-Reglas del gate:
+Reglas de las comprobaciones:
 1. **Tests deben pasar.** Si fallan → ABORTA y reporta qué falló.
 2. **`/sdd.verificar` debe estar en verde** para la spec activa (cada CA cumplido). Si no se ha corrido, córrelo o pide al usuario que lo haga.
 3. **La constitución manda.** Si declara requisitos de despliegue (variables requeridas, región, sin secretos en el bundle), verifícalos. Violación de un `DEBE`/`NUNCA` → ABORTA (ver skill `constitucion-constraint`).
@@ -78,7 +80,7 @@ Muestra el resumen y **espera confirmación**. No ejecutes el deploy hasta recib
    Producto:    [nombre]
    Plataforma:  [Vercel | Docker | ...]
    Entorno:     [producción | staging]
-   Gate:        ✅ tests verdes · ✅ spec verificada · ✅ constitución OK
+   Comprobado:  ✅ tests verdes · ✅ spec verificada · ✅ constitución OK
 
    Esto PUBLICARÁ el producto. Es una acción que afecta hacia afuera.
 
@@ -144,7 +146,7 @@ En perfil guiado:
 # El despliegue solo se considera exitoso si hubo confirmación + health check 2xx
 echo "Checklist de cierre:"
 echo " - ¿Confirmación explícita del usuario? (debe ser sí)"
-echo " - ¿Gate de tests/verificación pasó? (debe ser sí)"
+echo " - ¿Pasaron las pruebas y la verificación? (debe ser sí)"
 echo " - ¿Health check devolvió 2xx? (debe ser sí)"
 echo " - ¿URL registrada en estado.json?"
 ```

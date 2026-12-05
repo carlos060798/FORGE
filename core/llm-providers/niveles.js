@@ -83,7 +83,7 @@ export function modeloDeNivel(alias, modelos = {}, porDefecto = {}) {
 }
 
 /**
- * Líneas para `forge doctor`: a qué modelo resuelve cada nivel en cada proveedor (CA-005-04).
+ * Líneas para `fragua doctor`: a qué modelo resuelve cada nivel en cada proveedor (CA-005-04).
  * Sin red: solo pregunta a cada proveedor por `resolveModelId`.
  * @param {{ nombre: string, resolveModelId: (alias: string) => string }[]} proveedores
  */

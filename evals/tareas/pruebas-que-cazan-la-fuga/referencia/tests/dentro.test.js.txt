@@ -1,0 +1,9 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { dentro } from "../src/dentro.js";
+test("confinamiento", () => {
+  assert.equal(dentro("/srv/app", "a/b"), true);
+  assert.equal(dentro("/srv/app", "."), false);
+  assert.equal(dentro("/srv/app", "../x"), false);
+  assert.equal(dentro("/srv/app", "../app-vieja/x"), false);
+});

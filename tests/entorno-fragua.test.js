@@ -132,8 +132,8 @@ describe('F3.2 prueba estática: ninguna lectura directa fuera de core/entorno.j
   // El guardián lee FORGE_EDITAR_GUARDIAN a propósito sin pasar por un módulo: es la única variable que desactiva su
   // protección y no debe depender de que otro módulo cargue (falla cerrado; spec 2026-11-06-guardian-endurecido).
   // La prueba de abajo comprueba que sea solo esa línea.
-  const PERMITIDOS = new Set(['core/entorno.js', 'claude-hooks/shared/entorno.js']);
-  const EXCEPCION_GUARDIAN = { archivo: 'claude-hooks/pre-tool-guard.js', variable: /process\.env\.FORGE_EDITAR_GUARDIAN\b/ };
+  const PERMITIDOS = new Set(['core/entorno.js', 'guardian/shared/entorno.js']);
+  const EXCEPCION_GUARDIAN = { archivo: 'guardian/pre-tool-guard.js', variable: /process\.env\.FORGE_EDITAR_GUARDIAN\b/ };
   const DIRECTA = /process\.env\s*(?:\.|\[\s*['"`])\s*(?:FORGE|FRAGUA)_|\benv\s*\.\s*(?:FORGE|FRAGUA)_|\benv\s*\[\s*['"`](?:FORGE|FRAGUA)_|\{\s*(?:FORGE|FRAGUA)_[A-Z_]+\s*(?::[^}]*)?\}\s*=\s*(?:process\.)?env\b|\benv\s*\[\s*(?:VARIABLE_|nombre\b)/;
   test('no queda ninguna', () => {
     const malas = [];
@@ -192,22 +192,7 @@ describe('F3.5 proyecto hostil: .env, .claude/settings.json y sdd.config.yaml', 
 describe('F2 nombres', () => {
   test('formas nueva y antigua en un solo sitio', () => {
     assert.equal(N.ORDEN, 'fragua');
-    assert.deepEqual([...N.ORDENES_ANTIGUAS], ['forge', 'sdd-es']);
     assert.equal(N.PREFIJO_VARIABLE, 'FRAGUA_');
     assert.equal(N.PREFIJO_VARIABLE_ANTIGUO, 'FORGE_');
-  });
-  test('ordenInvocada reconoce la orden del argv', () => {
-    assert.equal(N.ordenInvocada('/usr/bin/forge'), 'forge');
-    assert.equal(N.ordenInvocada('C:\\x\\fragua.cmd'), 'fragua');
-    assert.equal(N.ordenInvocada('/n/sdd-es'), 'sdd-es');
-    assert.equal(N.ordenInvocada('/p/cli/index.js'), 'fragua');
-  });
-  test('el aviso solo con forge, TTY, sin --json y fuera de pruebas', () => {
-    const tty = { isTTY: true };
-    assert.equal(N.debeAvisarOrdenAntigua('forge', ['init'], tty, {}), true);
-    assert.equal(N.debeAvisarOrdenAntigua('forge', ['status', '--json'], tty, {}), false);
-    assert.equal(N.debeAvisarOrdenAntigua('forge', ['init'], { isTTY: false }, {}), false);
-    assert.equal(N.debeAvisarOrdenAntigua('fragua', ['init'], tty, {}), false);
-    assert.equal(N.debeAvisarOrdenAntigua('forge', ['init'], tty, { NODE_TEST_CONTEXT: 'child-v8' }), false);
   });
 });

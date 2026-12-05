@@ -107,13 +107,14 @@ describe("forge verificar: los cuatro veredictos y sus códigos", () => {
 });
 
 describe("forge verificar: entrada", () => {
-  test("lenguaje no admitido: código 1 y no ejecuta nada", () => {
+  // Contrato cambiado por la spec 2026-12-04-verificar-sin-lenguaje (C-09): antes «falla» con 1, que hacía creer que las pruebas fallaban
+  test("lenguaje no admitido: no_verificable con código 5 y no ejecuta nada", () => {
     const dir = join(base, `p${++n}`, "proyecto");
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "Cargo.toml"), "[package]\nname=\"x\"\n");
     const r = verificar(dir, ["--json"]);
-    assert.equal(r.codigo, 1, r.salida + r.errores);
-    assert.equal(JSON.parse(r.salida).veredicto, "falla");
+    assert.equal(r.codigo, 5, r.salida + r.errores);
+    assert.equal(JSON.parse(r.salida).veredicto, "no_verificable");
     assert.equal(r.runs.length, 0);
   });
 

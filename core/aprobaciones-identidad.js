@@ -14,14 +14,14 @@
  *                              que borrar, reordenar o editar una línea del medio se detecta.
  *   4. `comprobarDelegaciones` un artefacto con `estado: aprobado_por_delegacion` solo vale si hay un
  *                              registro verificable (firma, cadena y hash vigente del archivo).
- *   5. `firmarEvento`          firma los eventos de `forge step --force` (motivo obligatorio).
+ *   5. `firmarEvento`          firma los eventos de `fragua step --force` (motivo obligatorio).
  *
  * LÍMITE (dicho sin adornos). El agente de código corre con el MISMO usuario del sistema operativo que la
  * persona. Esa clave HMAC es un archivo que ese usuario puede leer, así que un proceso con sus permisos
  * puede, en teoría, (a) leer la clave y fabricar registros firmados, o (b) abrir un seudoterminal
  * (pty), leer el código en pantalla y teclearlo. NO hay separación criptográfica total entre «la persona» y
  * «el agente» mientras compartan usuario del SO. Lo que sí consigue esta mitigación:
- *   - un agente que ejecuta `forge aprobar` desde una herramienta sin terminal (el caso normal de Claude
+ *   - un agente que ejecuta `fragua aprobar` desde una herramienta sin terminal (el caso normal de Claude
  *     Code, scripts, CI) es rechazado; no existe ninguna opción para saltarse el terminal;
  *   - el humano ve y teclea un código: una aprobación accidental o automática por flujo es imposible;
  *   - lo aprobado queda atribuido, fechado y atado al hash del archivo: cambiar el archivo después
@@ -43,7 +43,7 @@ import { claveLocal, directorioDeEstado, existeEstado, firmar, firmaValida } fro
 
 export const VERSION_REGISTRO = 1;
 export const ARCHIVO_REGISTRO = '.sdd/aprobaciones.jsonl';
-export const TIPOS = Object.freeze(['spec', 'delegacion']);
+export const TIPOS = Object.freeze(['spec', 'delegacion', 'modo']); // «modo»: bajada de modo de riesgo (core/modos/aprobacion.js)
 export const MIN_MOTIVO = 10;
 const ALFABETO_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O/1/I
 const LARGO_CODIGO = 6;
@@ -63,11 +63,12 @@ export class ErrorIdentidad extends Error {
 /**
  * @typedef {Object} Registro
  * @property {number} version
- * @property {'spec'|'delegacion'} tipo
+ * @property {'spec'|'delegacion'|'modo'} tipo
  * @property {string} id           identificador de lo aprobado (spec activa, o «<carpeta>/<archivo>.md»)
  * @property {string} artefacto    ruta relativa al proyecto del archivo aprobado
  * @property {string} sha256       SHA-256 del contenido del artefacto en el momento de aprobar
  * @property {Quien} quien
+ * @property {string} [motivo]    solo en las bajadas de modo (tipo «modo»)
  * @property {string} cuando       ISO 8601
  * @property {string|null} anterior HMAC de la línea previa (null en la primera)
  * @property {string} hmac
@@ -83,7 +84,7 @@ export function exigirTerminal(stdin, stdout) {
   if (stdin?.isTTY === true && stdout?.isTTY === true) return;
   throw new ErrorIdentidad('sin_tty',
     'Aprobar exige un terminal interactivo real (stdin y stdout deben ser un TTY) y que una persona teclee el código que se muestra. '
-    + 'No hay forma de saltarse este requisito: ejecuta «forge aprobar» tú, en tu propia terminal, no desde un agente, un script ni la CI.');
+    + 'No hay forma de saltarse este requisito: ejecuta «fragua aprobar» tú, en tu propia terminal, no desde un agente, un script ni la CI.');
 }
 
 /** Código de un solo uso: 6 caracteres de un alfabeto sin ambigüedades. @param {(n: number) => Buffer} [aleatorio] */
@@ -200,7 +201,7 @@ export function leerRegistro(cwd, env = process.env) {
 /**
  * Añade una aprobación al registro (solo adición). Quien llama ya comprobó TTY y código.
  * @param {string} cwd
- * @param {{ tipo: 'spec'|'delegacion', id: string, artefacto: string, sha256: string, quien: Quien }} d
+ * @param {{ tipo: 'spec'|'delegacion'|'modo', id: string, artefacto: string, sha256: string, quien: Quien, motivo?: string }} d
  * @param {{ env?: Entorno, ahora?: Date }} [o]
  * @returns {Registro}
  */
@@ -222,6 +223,7 @@ export function registrarAprobacion(cwd, d, o = {}) {
   const ultimo = previo.registros.at(-1);
   const sin = {
     version: VERSION_REGISTRO, tipo: d.tipo, id: d.id, artefacto: d.artefacto, sha256: d.sha256, quien: d.quien,
+    ...(typeof d.motivo === 'string' ? { motivo: d.motivo } : {}),
     cuando: (o.ahora ?? new Date()).toISOString(), anterior: ultimo?.hmac ?? null,
   };
   const registro = /** @type {Registro} */ ({ ...sin, hmac: firmar(clave, sin) });
@@ -245,16 +247,28 @@ export function buscarAprobacion(cwd, q, env = process.env) {
  * @returns {{ ruta: string, id: string }}
  */
 export function specDeEstado(cwd, estado) {
+  const activa = specActivaDeEstado(estado);
   const ruta = estado.spec_draft_path
     ? (isAbsolute(String(estado.spec_draft_path)) ? String(estado.spec_draft_path) : join(cwd, String(estado.spec_draft_path)))
-    : join(cwd, '.sdd', 'especificaciones', String(estado.spec_activa), 'spec.md');
-  return { ruta, id: String(estado.spec_activa ?? estado.spec_draft_path) };
+    : join(cwd, '.sdd', 'especificaciones', String(activa), 'spec.md');
+  return { ruta, id: String(activa ?? estado.spec_draft_path) };
+}
+
+/**
+ * Id de la spec activa. Los comandos `/sdd.*` y los agentes escriben `especificacion_activa`; el motor, `spec_activa`:
+ * los dos nombres valen, y manda el del motor si están los dos. Un solo lector para la puerta de aprobación, `fragua aprobar`
+ * y la cadena de evidencia (antes leían solo `spec_activa` y un usuario real no podía aprobar ni avanzar).
+ * @param {Record<string, any>|null|undefined} estado
+ * @returns {string|null}
+ */
+export function specActivaDeEstado(estado) {
+  return estado?.spec_activa ?? estado?.especificacion_activa ?? null;
 }
 
 /**
  * Puerta real de la spec: el booleano `spec_aprobado` de `.sdd/estado.json` lo puede escribir cualquiera con acceso al
  * archivo (informe REVERIFICACION-SEGURIDAD, C-03), así que pasar de `spec` a `plan` exige además el registro firmado
- * por `forge aprobar spec` con el hash VIGENTE del archivo: si la spec cambió después de aprobarse, hay que aprobarla de nuevo.
+ * por `fragua aprobar spec` con el hash VIGENTE del archivo: si la spec cambió después de aprobarse, hay que aprobarla de nuevo.
  * @param {string} cwd @param {Record<string, any>} estado @param {Entorno} [env]
  * @returns {string|null}  el motivo del rechazo, o null si hay aprobación verificable
  */
@@ -264,9 +278,25 @@ export function verificarAprobacionDeSpec(cwd, estado, env = process.env) {
   try { sha = hashDeArchivo(cwd, ruta); } catch { sha = null; }
   if (sha === null) return 'No se puede leer la spec para comprobar su aprobación.';
   if (buscarAprobacion(cwd, { tipo: 'spec', id, sha256: sha }, env) === null) {
-    return 'La spec no tiene una aprobación registrada y vigente en .sdd/aprobaciones.jsonl (nadie la aprobó con `forge aprobar spec` en un terminal, o el archivo cambió después). Ejecuta: forge aprobar spec';
+    return 'La spec no tiene una aprobación registrada y vigente en .sdd/aprobaciones.jsonl (nadie la aprobó con `fragua aprobar spec` en un terminal, o el archivo cambió después). Ejecuta: fragua aprobar spec';
   }
   return null;
+}
+
+/** Etapas a las que solo se llega con la spec aprobada (hallazgos C-01/C-03/C-05, spec aprobacion-verificable-en-todos-los-caminos). */
+export const ETAPAS_CON_SPEC_APROBADA = Object.freeze(['plan', 'tasks', 'code', 'done']);
+const ETAPAS_ANTERIORES = Object.freeze(['idea', 'discovery', 'ir', 'design', 'spec']);
+
+/**
+ * Puerta de ejecución: si el proyecto está en `plan` o más allá, exige el registro firmado y vigente de la spec, sin
+ * fiarse de `spec_aprobado` ni de `pipeline_step` (ambos los puede escribir cualquiera con acceso a estado.json).
+ * Falla cerrado: una etapa desconocida se trata como posterior a la spec.
+ * @param {string} cwd @param {Record<string, any>} estado @param {unknown} etapa  la etapa vigente (p. ej. `fsm.currentStep()`) @param {Entorno} [env]
+ * @returns {string|null}  el motivo del rechazo, o null si puede seguir
+ */
+export function motivoSinAprobacionParaEjecutar(cwd, estado, etapa, env = process.env) {
+  if (typeof etapa === 'string' && ETAPAS_ANTERIORES.includes(etapa)) return null;
+  return verificarAprobacionDeSpec(cwd, estado ?? {}, env);
 }
 
 // ── Aprobación completa (todo menos el efecto sobre estado.json) ────────────────────────────
@@ -276,10 +306,11 @@ export function verificarAprobacionDeSpec(cwd, estado, env = process.env) {
  * Las dependencias de entrada/salida se inyectan para poder probarlo sin un terminal; el CLI usa las reales.
  * @param {Object} o
  * @param {string} o.cwd
- * @param {'spec'|'delegacion'} o.tipo
+ * @param {'spec'|'delegacion'|'modo'} o.tipo
  * @param {string} o.id
  * @param {string} o.artefacto        ruta relativa al proyecto
  * @param {string} o.sha256
+ * @param {string} [o.motivo]        solo bajadas de modo
  * @param {{ isTTY?: boolean }} o.stdin
  * @param {{ isTTY?: boolean }} o.stdout
  * @param {(pregunta: string) => Promise<string>} o.leerLinea
@@ -294,8 +325,9 @@ export async function aprobarConIdentidad(o) {
   exigirTerminal(o.stdin, o.stdout);
   const quien = (o.identidad ?? identidadDelAprobador)(o.cwd);
   o.escribir(`\nVas a aprobar (${o.tipo}): ${o.id}\n  Archivo: ${o.artefacto}\n  SHA-256: ${o.sha256}\n  Como:    ${quien.nombre ?? '(sin user.name)'} <${quien.email ?? 'sin user.email'}> · usuario del SO: ${quien.usuarioSO}\n`);
+  if (typeof o.motivo === 'string') o.escribir(`  Motivo:  ${o.motivo}\n`);
   await confirmarConCodigo({ escribir: o.escribir, leerLinea: o.leerLinea, codigo: o.codigo });
-  return registrarAprobacion(o.cwd, { tipo: o.tipo, id: o.id, artefacto: o.artefacto, sha256: o.sha256, quien }, { env: o.env, ahora: o.ahora });
+  return registrarAprobacion(o.cwd, { tipo: o.tipo, id: o.id, artefacto: o.artefacto, sha256: o.sha256, quien, ...(typeof o.motivo === 'string' ? { motivo: o.motivo } : {}) }, { env: o.env, ahora: o.ahora });
 }
 
 // ── aprobado_por_delegacion ─────────────────────────────────────────────────────────────────
@@ -330,7 +362,7 @@ export function comprobarDelegaciones(cwd, env = process.env) {
       const sha = sha256De(texto);
       if (registro.errores.length > 0) { delegaciones.push({ id, ok: false, motivo: 'el registro de aprobaciones no es íntegro o no se puede verificar' }); continue; }
       const aprobacion = [...registro.registros].reverse().find((r) => r.tipo === 'delegacion' && r.id === id);
-      if (!aprobacion) delegaciones.push({ id, ok: false, motivo: `sin registro verificable: la persona debe ejecutar «forge aprobar delegacion ${id}» en su terminal` });
+      if (!aprobacion) delegaciones.push({ id, ok: false, motivo: `sin registro verificable: la persona debe ejecutar «fragua aprobar delegacion ${id}» en su terminal` });
       else if (aprobacion.sha256 !== sha) delegaciones.push({ id, ok: false, motivo: 'el archivo cambió después de la aprobación registrada (el hash no coincide)' });
       else delegaciones.push({ id, ok: true });
     }

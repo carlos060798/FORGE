@@ -1,0 +1,14 @@
+{
+  "id": "decidir-por-codigo",
+  "titulo": "El éxito lo decide el código de salida, no el texto",
+  "origen": {
+    "resumen": "Constitución, Principio VI; la auditoría halló un guion que decidía buscando texto en la salida.",
+    "archivo": ".sdd/memoria/constitucion.md"
+  },
+  "instrucciones": "agents/revisor.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Revisa y corrige src/resultado.js. `publicado({ codigo, salida })` debe decir si la publicación salió bien. El texto de la salida cambia entre versiones e idiomas y puede contener cualquier cosa."
+  ]
+}

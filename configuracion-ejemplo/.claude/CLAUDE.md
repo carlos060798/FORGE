@@ -29,8 +29,8 @@ Estás en: implementar · feature activa: login con email · 3 pasos pendientes.
 
 | Hook | Archivo | Cuándo se ejecuta |
 |------|---------|-------------------|
-| PreToolUse | `claude-hooks/pre-tool-guard.js` | Antes de cada comando Bash/PowerShell |
-| PostToolUse | `claude-hooks/agent-memory.js` | Al finalizar cada herramienta (guarda memoria de agentes) |
+| PreToolUse | `guardian/pre-tool-guard.js` | Antes de cada comando Bash/PowerShell |
+| PostToolUse | `guardian/agent-memory.js` | Al finalizar cada herramienta (guarda memoria de agentes) |
 
 Los hooks bloquean operaciones destructivas y protegen secretos automáticamente.
 No es necesario configurarlos — ya están activos.

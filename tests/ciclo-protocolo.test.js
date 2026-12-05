@@ -102,6 +102,18 @@ describe("validarRuta — confinamiento", () => {
     if (!crearEnlace(fuera, join(d, "enlace"), "dir").creado) return noVerificado(t, "no se pudo crear ni enlace simbólico ni unión de directorio");
     assert.equal(/** @type {any} */ (validarRuta(d, "enlace/x.js")).motivo, "fuera_del_proyecto");
   });
+
+  test("un archivo que es un enlace simbólico a otro archivo (dentro o fuera) se rechaza con motivo enlace_simbolico", (t) => {
+    const { base, dir: d } = proyecto();
+    writeFileSync(join(d, "real.js"), "x");
+    writeFileSync(join(base, "ajeno.js"), "x");
+    if (!crearEnlace(join(d, "real.js"), join(d, "alias-dentro.js"), "archivo").creado) return noVerificado(t, "no se pudo crear un enlace simbólico de archivo (un enlace duro no lo demuestra)");
+    crearEnlace(join(base, "ajeno.js"), join(d, "alias-fuera.js"), "archivo");
+    assert.equal(/** @type {any} */ (validarRuta(d, "alias-dentro.js")).motivo, "enlace_simbolico");
+    assert.equal(/** @type {any} */ (validarRuta(d, "alias-fuera.js")).motivo, "enlace_simbolico");
+    // control: el archivo real, sin enlace, sí pasa
+    assert.equal(validarRuta(d, "real.js").ok, true);
+  });
 });
 
 describe("aplicarArchivos — roles", () => {

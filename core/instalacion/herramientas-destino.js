@@ -2,16 +2,18 @@
 /**
  * herramientas-destino.js — Tabla de herramientas de destino del instalador (spec 2026-10-13-instalacion-agnostica).
  *
- * Una integración es una herramienta de código a la que `forge init --integracion <clave>` le
+ * Una integración es una herramienta de código a la que `fragua init --integracion <clave>` le
  * instala FORGE. Añadir una herramienta es añadir una fila: nada de código por herramienta.
  *
  * Solo entran herramientas con carpeta de skills CONFIRMADA en su documentación oficial
- * (spikes/carpetas-de-skills.md, consultado el 2026-10-13). Zed y Goose quedan fuera: sin confirmar.
+ * (spikes/carpetas-de-skills.md, consultado el 2026-10-13). Zed y Goose se confirmaron después, el 2026-11-11
+ * (spikes/zed-goose.md); ambas leen `.agents/skills/`.
  *
  * Funciones puras: no leen ni escriben archivos. La escritura segura es del instalador.
  */
 
 import { isAbsolute, relative, resolve } from 'node:path';
+import { CLAVES_PERFIL, PERFILES } from '../enrutador/perfiles.js';
 
 /**
  * @typedef {Object} Integracion
@@ -25,59 +27,21 @@ import { isAbsolute, relative, resolve } from 'node:path';
  * @property {string} consultado Fecha de consulta de la fuente (AAAA-MM-DD).
  */
 
-const FECHA = '2026-10-13';
+/**
+ * Vista de la tabla de perfiles (core/enrutador/perfiles.js) con los campos que usa quien solo necesita saber dónde van las skills
+ * de una herramienta. No se escribe a mano: añadir una herramienta es añadir su perfil.
+ * `nativa`: la herramienta lee la fuente de la metodología sin adaptar (solo se conserva para quien aún la consulta).
+ * @type {Readonly<Record<string, Integracion>>}
+ */
+export const INTEGRACIONES = Object.freeze(Object.fromEntries(CLAVES_PERFIL.map((clave) => {
+  const p = PERFILES[clave];
+  return [clave, Object.freeze({
+    clave, nombre: p.nombre, carpetaSkills: p.skills.proyecto, nativa: p.sustituciones.textoNativo,
+    invocacion: p.invocacion, ejemplo: p.ejemplo, fuente: p.fuente, consultado: p.consultado,
+  })];
+})));
 
-/** @type {Readonly<Record<string, Integracion>>} */
-export const INTEGRACIONES = Object.freeze({
-  claude: {
-    clave: 'claude', nombre: 'Claude Code', carpetaSkills: '.claude/skills', nativa: true,
-    invocacion: '/<comando> en Claude Code', ejemplo: '/forge "describe tu idea"',
-    // Confirmada el 2026-10-14: .claude/skills/<nombre>/SKILL.md y .claude/agents/ (docs.claude.com redirige aquí)
-    fuente: 'https://code.claude.com/docs/en/skills', consultado: '2026-10-14',
-  },
-  generica: {
-    clave: 'generica', nombre: 'Genérica (carpeta a elegir)', carpetaSkills: null, nativa: false,
-    invocacion: 'según tu herramienta: skill por nombre', ejemplo: 'skill forge',
-    fuente: 'https://agentskills.io/specification', consultado: FECHA,
-  },
-  agents: {
-    clave: 'agents', nombre: 'Carpeta común .agents/skills', carpetaSkills: '.agents/skills', nativa: false,
-    invocacion: 'según la herramienta (Codex: $nombre; Gemini, Cursor, opencode, Copilot, Windsurf leen esta carpeta)', ejemplo: '$forge',
-    fuente: 'https://developers.openai.com/codex/skills', consultado: FECHA,
-  },
-  copilot: {
-    clave: 'copilot', nombre: 'GitHub Copilot', carpetaSkills: '.github/skills', nativa: false,
-    invocacion: 'automática por descripción; /<nombre> en el chat', ejemplo: '/forge',
-    fuente: 'https://code.visualstudio.com/docs/copilot/customization/agent-skills', consultado: FECHA,
-  },
-  cursor: {
-    clave: 'cursor', nombre: 'Cursor', carpetaSkills: '.cursor/skills', nativa: false,
-    invocacion: '/<nombre> en el chat del agente; automática', ejemplo: '/forge',
-    fuente: 'https://cursor.com/docs/context/skills', consultado: FECHA,
-  },
-  gemini: {
-    clave: 'gemini', nombre: 'Gemini CLI', carpetaSkills: '.gemini/skills', nativa: false,
-    invocacion: 'la herramienta activate_skill la activa por descripción; /skills la gestiona', ejemplo: 'pide "usa la skill forge"',
-    fuente: 'https://geminicli.com/docs/cli/skills/', consultado: FECHA,
-  },
-  windsurf: {
-    clave: 'windsurf', nombre: 'Windsurf', carpetaSkills: '.devin/skills', nativa: false,
-    invocacion: '@<nombre> en Cascade; automática', ejemplo: '@forge',
-    fuente: 'https://docs.windsurf.com/windsurf/cascade/skills', consultado: FECHA,
-  },
-  opencode: {
-    clave: 'opencode', nombre: 'opencode', carpetaSkills: '.opencode/skills', nativa: false,
-    invocacion: 'herramienta skill({name}); /<nombre> solo con opencode/slash', ejemplo: 'skill({ name: "forge" })',
-    fuente: 'https://opencode.ai/docs/skills/', consultado: FECHA,
-  },
-  kiro: {
-    clave: 'kiro', nombre: 'Kiro', carpetaSkills: '.kiro/skills', nativa: false,
-    invocacion: '/<nombre>; automática', ejemplo: '/forge',
-    fuente: 'https://kiro.dev/docs/skills/', consultado: FECHA,
-  },
-});
-
-/** Integración por defecto: el camino de siempre de `forge init`. */
+/** La que se instala por compatibilidad cuando nadie dice nada (ver plan-instalacion.js). */
 export const INTEGRACION_POR_DEFECTO = 'claude';
 
 /** Claves válidas, en el orden de la tabla. */

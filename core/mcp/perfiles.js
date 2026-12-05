@@ -1,5 +1,5 @@
 /**
- * perfiles.js — Qué herramientas expone `forge mcp` (spec 2026-10-14-ciclo-por-mcp, HU-002)
+ * perfiles.js — Qué herramientas expone `fragua mcp` (spec 2026-10-14-ciclo-por-mcp, HU-002)
  *
  * Un perfil es una LISTA CERRADA de nombres escrita en el código. Lo que no está en la lista no existe
  * para el cliente: no se lista y, si lo llama, recibe «herramienta desconocida».
@@ -12,7 +12,7 @@
 
 import { leerVariableRestrictiva } from '../entorno.js';
 
-/** Perfil por defecto: el contrato de siempre de `forge mcp` (un agente de dentro del proyecto). */
+/** Perfil por defecto: el contrato de siempre de `fragua mcp` (un agente de dentro del proyecto). */
 export const PERFIL_POR_DEFECTO = 'completo';
 
 /** @type {Readonly<Record<string, readonly string[]>>} */
@@ -20,6 +20,9 @@ export const PERFILES = Object.freeze({
   completo: Object.freeze(['ejecutar_pruebas', 'leer_archivo', 'escribir_archivo']),
   // Delegación por otra herramienta: solo verificar. Sin lectura, sin escritura, sin gasto.
   verificacion: Object.freeze(['verificar']),
+  // Guardián consultivo (plan agnóstico, F3): solo evalúa un evento; no toca archivos ni gasta. Perfil propio porque
+  // `completo` es un contrato fijo (lo comprueban sus pruebas y el diagnóstico) y `verificacion` debe seguir siendo solo `verificar`.
+  guardian: Object.freeze(['guardian_evaluar']),
 });
 
 /**

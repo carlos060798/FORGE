@@ -1,7 +1,7 @@
 ---
 name: verificador-implementacion
-description: Verifica que el código implementado cumple los criterios de aceptación de la spec. Lee código y tests, no asume.
-allowed-tools: Read, Bash
+description: "Verifica que el código implementado cumple los criterios de aceptación de la spec: lee código y pruebas, no lo da por hecho. Úsala tras implementar una tarea o antes de cerrar una feature."
+allowed-tools: Read Bash
 ---
 
 # Skill: Verificador de Implementación

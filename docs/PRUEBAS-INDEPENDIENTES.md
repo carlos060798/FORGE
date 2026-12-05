@@ -1,5 +1,7 @@
 # Pruebas de ejecución en proyectos independientes
 
+> Tipo: Guía · Última revisión: sin registrar (este documento no lleva fecha ni commit de revisión)
+
 Esta guía explica cómo comprobar FORGE sobre proyectos que **no** son su repositorio, instalado como lo haría un usuario. Sirve para ver, antes de publicar, si el ciclo verificado funciona fuera del entorno donde se desarrolló.
 
 ## Qué comprueba y qué no
@@ -7,7 +9,7 @@ Esta guía explica cómo comprobar FORGE sobre proyectos que **no** son su repos
 | Comprueba | No comprueba |
 |---|---|
 | Que el paquete empaquetado con `npm pack` contiene lo necesario y se instala | La integración continua en Linux (eso lo hace GitHub al abrir la solicitud de cambio) |
-| Que `forge run --motor ciclo` arranca en un proyecto ajeno, usa Docker y termina o se pausa con un motivo | Proyectos grandes: los seis de prueba son pequeños |
+| Que `fragua run --motor ciclo` arranca en un proyecto ajeno, usa Docker y termina o se pausa con un motivo | Proyectos grandes: los seis de prueba son pequeños |
 | Con modelo real: que un modelo resuelve la tarea, cuántas iteraciones y cuánto cuesta | Las integraciones con GitHub, GitLab y Jira (necesitan cuentas reales; ver `docs/integraciones-externas.md`) |
 | Lo que ocurre con código existente, dos tareas encadenadas, Python y Go | Que el gasto calculado coincida con la factura: eso lo miras tú en la consola del proveedor |
 
@@ -68,7 +70,7 @@ El script escribe `informe.md` e `informe.json` en la carpeta de salida y los mu
 | `pausa: infraestructura` | Docker, la red o el proveedor fallaron | Mira el detalle del informe |
 | `pausa: salida_invalida` | El modelo no devolvió el formato esperado | Repítelo; si se repite, es un hallazgo |
 
-Cada carpeta de proyecto conserva `.sdd/events.jsonl` (qué pasó, paso a paso) y `.sdd/motor/` (puntos de guardado y libro de gasto). Se puede reanudar una pausa con `forge resume --cwd <carpeta>`.
+Cada carpeta de proyecto conserva `.sdd/events.jsonl` (qué pasó, paso a paso) y `.sdd/motor/` (puntos de guardado y libro de gasto). Se puede reanudar una pausa con `fragua resume --cwd <carpeta>`.
 
 ## Si algo falla
 

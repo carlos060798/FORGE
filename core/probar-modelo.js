@@ -2,7 +2,7 @@
  * probar-modelo.js — Prueba mínima del ciclo verificado con un modelo real
  *
  * Crea un proyecto desechable con una tarea trivial (una función `suma` y sus pruebas),
- * lanza `forge run --motor ciclo` con un tope de gasto bajo y resume qué pasó: si el
+ * lanza `fragua run --motor ciclo` con un tope de gasto bajo y resume qué pasó: si el
  * modelo devolvió el formato pedido, cuántas iteraciones hicieron falta y cuánto costó.
  *
  * Es la prueba que falta en la verificación: todo lo demás se probó con respuestas
@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { CicloVerificado, sesionActual } from './ciclo/index.js';
 import { cola } from './ciclo/redactar.js';
 import { leerVariable, sinVariable } from './entorno.js';
+import { proveedorPorCredenciales } from './llm-providers/index.js';
 
 const CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'cli', 'index.js');
 
@@ -28,14 +29,14 @@ const TAREA = {
 
 /**
  * @param {{ tope?: number, conservar?: boolean, permitirStub?: boolean, timeoutMs?: number, env?: NodeJS.ProcessEnv }} [opciones]
- * @returns {Promise<{ ok: boolean, motivoNoEjecutada?: string, dir?: string, codigoSalida?: number|null, resultado?: string, iteraciones?: number, motivoRevision?: string|null, gasto?: { usd: number, llamadas: number }, tope?: number, salida?: string }>}
+ * @returns {Promise<{ ok: boolean, motivoNoEjecutada?: string, dir?: string, codigoSalida?: number|null, resultado?: string, iteraciones?: number, motivoRevision?: string|null, gasto?: { usd: number, llamadas: number }, tope?: number, salida?: string, aprobacionOmitida?: boolean }>}
  */
 export async function probarModelo(opciones = {}) {
   const env = { ...process.env, ...opciones.env };
   const tope = opciones.tope ?? 0.5;
-  const proveedor = leerVariable('LLM_PROVIDER', env) || (env.ANTHROPIC_API_KEY || env.CLAUDE_API_KEY ? 'anthropic' : 'stub');
+  const proveedor = leerVariable('LLM_PROVIDER', env) || proveedorPorCredenciales(env) || 'stub';
   if (proveedor === 'stub' && !opciones.permitirStub) {
-    return { ok: false, motivoNoEjecutada: 'No hay ningún proveedor de modelos real: define ANTHROPIC_API_KEY (o FORGE_LLM_PROVIDER). Con el proveedor de pruebas no se demuestra nada.' };
+    return { ok: false, motivoNoEjecutada: 'No hay ningún proveedor de modelos real: define la clave de tu proveedor (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY u OLLAMA_BASE_URL) o FRAGUA_LLM_PROVIDER. Con el proveedor de pruebas no se demuestra nada.' };
   }
   if (!Number.isFinite(tope) || tope <= 0 || tope > 20) {
     return { ok: false, motivoNoEjecutada: 'El tope debe ser un número de dólares entre 0 y 20.' };
@@ -48,7 +49,10 @@ export async function probarModelo(opciones = {}) {
   fs.writeFileSync(path.join(dir, 'tareas.json'), JSON.stringify([TAREA]));
 
   const { codigo, salida } = await new Promise((resolver) => {
-    const proc = spawn(process.execPath, [CLI, 'run', '--motor', 'ciclo', '--tasks', 'tareas.json', '--cwd', dir], {
+    // El proyecto es desechable y no tiene una spec del usuario que aprobar: la puerta de aprobación (que exige el registro firmado
+    // en la etapa `code`) lo rechazaba antes de llamar a nada. No se fabrica una aprobación: se usa la omisión explícita de `run`,
+    // que avisa y deja un evento registrado en ESTE proyecto desechable (spec 2026-12-04-prueba-de-modelo-y-puerta-de-aprobacion, D2).
+    const proc = spawn(process.execPath, [CLI, 'run', '--motor', 'ciclo', '--tasks', 'tareas.json', '--cwd', dir, '--force'], {
       cwd: dir, env: { ...sinVariable('BUDGET_USD', env), FORGE_BUDGET_USD: String(tope), FRAGUA_BUDGET_USD: String(tope) }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
     });
     let texto = '';
@@ -61,7 +65,7 @@ export async function probarModelo(opciones = {}) {
   });
 
   /** @type {Awaited<ReturnType<typeof probarModelo>>} */
-  const informe = { ok: false, dir, codigoSalida: codigo, tope, salida: cola(salida, 4000) };
+  const informe = { ok: false, dir, codigoSalida: codigo, tope, salida: cola(salida, 4000), aprobacionOmitida: true };
   try {
     const sesion = sesionActual(dir);
     if (sesion) {
@@ -93,6 +97,7 @@ export function textoDelInforme(i) {
     `Iteraciones: ${i.iteraciones ?? '—'}`,
     i.gasto ? `Gasto: $${i.gasto.usd.toFixed(4)} en ${i.gasto.llamadas} llamadas (tope $${i.tope?.toFixed(2)})` : 'Gasto: sin datos',
   ];
+  if (i.aprobacionOmitida) lineas.push('Nota: se ejecutó sin comprobar la aprobación de una spec, porque el proyecto de esta prueba es desechable; en un proyecto tuyo esa comprobación no se omite.');
   if (i.motivoRevision === 'salida_invalida') lineas.push('→ El modelo no devolvió el formato de archivos que el ciclo espera: es el dato más importante de esta prueba.');
   if (i.dir) lineas.push(`Proyecto conservado en: ${i.dir}`);
   if (!i.ok) lineas.push('', 'Salida:', i.salida ?? '');

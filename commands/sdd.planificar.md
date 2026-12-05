@@ -21,11 +21,21 @@ Eres el **Orquestador del Plan**. Coordinas a los agentes especializados configu
 
 **Si el usuario escribió `/sdd.planificar revisar`**: muestra el plan actual y pide cambios específicos.
 
-**Si el usuario escribió `/sdd.planificar cambios [descripción]`**: registra feedback específico, edita el plan, y regresa al PASO 9 (aprobación explícita).
+**Si el usuario escribió `/sdd.planificar cambios [descripción]`**: registra feedback específico, edita el plan, y regresa al PASO 8 (pedir aprobación).
 
-**Si el usuario escribió `/sdd.planificar rapido`** (o `sesion.modo = "rapido"` en sdd.config.yaml): omite la crítica del agente `critico` en el PASO 7. Útil en iteraciones rápidas donde el plan es corregible.
+**Si el usuario escribió `/sdd.planificar rapido`** (o `sesion.modo = "rapido"` en sdd.config.yaml): omite la crítica del agente `critico` en el PASO 3. Útil en iteraciones rápidas donde el plan es corregible.
 
 **Si el usuario escribió `/sdd.planificar prototipo`** (o `sesion.modo = "prototipo"`): omite `critico`, `seguridad` y generación de ADR. Solo genera el plan mínimo viable para prototipado exploratorio. Advierte al usuario antes de continuar que este plan **no es apto para producción**.
+
+## Órdenes fuera del perfil esencial
+
+La instalación por defecto no trae las órdenes de abajo. Si este comando te lleva a una que no está instalada, no finjas ejecutarla: dilo, indica que se instala con `fragua update --perfil completo` (o `fragua init --perfil completo` en un proyecto nuevo) y haz mientras tanto lo siguiente.
+
+- `/sdd.analizar`: compara tú especificación, plan y tareas y lista las contradicciones y los criterios sin cubrir.
+
+## Agentes fuera del perfil esencial
+
+La instalación por defecto trae los agentes activos en la configuración: `arquitecto`, `disenador-api`, `asesor-datos`, `desarrollador-backend`, `desarrollador-frontend` y `tester`. Los demás (`revisor`, `critico`, `seguridad`, `documentador`, `operaciones`, `investigador` y los de producto) están desactivados y no se instalan. Si este comando te lleva a uno que no está instalado, no finjas que participó: dilo, deja ese paso como no hecho e indica que se instala con `fragua update --perfil completo` (perfil completo), o poniendo `activo: true` en `.sdd/sdd.config.yaml` y ejecutando `fragua update`.
 
 ## VERIFICACIONES PRE-EJECUCIÓN
 
@@ -60,7 +70,7 @@ find . -type f \( -name "*.ts" -o -name "*.tsx" -o -name "*.js" -o -name "*.py" 
 
 ## PASO 1b — Selección autónoma de recursos activos
 
-Invoca la skill `resource-selector` para determinar qué agentes y skills son necesarios para esta spec. Esto evita cargar recursos irrelevantes en el contexto.
+Invoca la skill `resource-selector` para determinar qué agentes y skills son necesarios para esta spec. Esto evita cargar recursos irrelevantes en el contexto. Si la skill `resource-selector` no está disponible, usa los agentes activos en `.sdd/sdd.config.yaml` y sigue.
 
 ```bash
 # Verifica si ya existe un manifiesto de sesión vigente
@@ -85,36 +95,12 @@ fi
 
 > Si `AGENTES_ACTIVOS == "todos"`, continúa con todos los agentes disponibles (comportamiento conservador cuando no hay IR).
 
-## PASO 1c — Routing dinámico de modelo según complejidad del IR
+## PASO 1c — Nivel del arquitecto según la complejidad
 
-```bash
-# Lee forge.config.json para determinar si usar routing dinámico (default: true)
-USAR_ROUTING=$(node -e "
-  const fs = require('fs');
-  try {
-    const c = JSON.parse(fs.readFileSync('forge.config.json','utf8'));
-    console.log(c.routing?.usar_complexity_ir !== false ? 'true' : 'false');
-  } catch { console.log('true'); }
-" 2>/dev/null || echo "true")
+Salvo que `forge.config.json` diga `routing.usar_complexity_ir: false`, mira la complejidad en `.sdd/ir.json` (`architecture.estimated_complexity`, o `complexity`):
 
-if [ "$USAR_ROUTING" = "true" ] && [ -f ".sdd/ir.json" ]; then
-  COMPLEXITY=$(node -e "
-    const ir = JSON.parse(require('fs').readFileSync('.sdd/ir.json','utf8'));
-    console.log(ir.architecture?.estimated_complexity ?? ir.complexity ?? 'high');
-  " 2>/dev/null || echo "high")
-  if [ "$COMPLEXITY" = "low" ] || [ "$COMPLEXITY" = "medium" ]; then
-    ARQUITECTO_MODEL="sonnet"
-    echo "🔀 [forge-routing] Complejidad: ${COMPLEXITY} → agente arquitecto usará modelo sonnet"
-  else
-    ARQUITECTO_MODEL="opus"
-    echo "🔀 [forge-routing] Complejidad: ${COMPLEXITY} → agente arquitecto usará modelo opus"
-  fi
-else
-  ARQUITECTO_MODEL="opus"
-fi
-```
-
-Usa `$ARQUITECTO_MODEL` al invocar el agente `arquitecto` en el PASO 3. Si `ARQUITECTO_MODEL=sonnet`, avisa al usuario con: `> 💡 Usando Sonnet para arquitecto (complejidad: ${COMPLEXITY}) — cámbialo con forge.config.json si prefieres Opus.`
+- `low` o `medium` → en el PASO 3 invoca al agente `arquitecto` con el nivel **medio** y díselo a la persona: `> 💡 Complejidad [valor]: el arquitecto trabaja con el nivel medio. Se cambia en forge.config.json.`
+- cualquier otro valor, sin `.sdd/ir.json` o con el reparto desactivado → nivel **alto**.
 
 ## PASO 2 — Determinar qué agentes invocar
 
@@ -332,7 +318,7 @@ Antes de implementar, verifica:
 
 ## PASO 5 — Verificación de Constitución (Constitutional AI Constraint)
 
-Antes de presentar el plan al usuario, aplica el skill `constitucion-constraint`:
+Antes de presentar el plan al usuario, aplica el skill `constitucion-constraint`. Si la skill `constitucion-constraint` no está disponible, lee `.sdd/memoria/constitucion.md` y haz tú la comprobación con estos mismos pasos:
 
 1. Carga solo las restricciones relevantes para el tipo de cambio (arquitectura, stack, seguridad, API — según qué agentes participaron)
 2. Evalúa cada restricción aplicable contra el plan generado
@@ -360,69 +346,9 @@ EOF
 # Actualizar entrada de INDICE.md: "plan: ✅"
 ```
 
-## PASO 8 — Presentar el plan (resumen ejecutivo)
-
-No muestres el plan técnico completo. En su lugar, presenta un **resumen ejecutivo** adaptado al perfil:
-
-**Si perfil == "guiado":**
-
-```
-✅ PLAN LISTO PARA CONSTRUIR
-
-Lo que voy a hacer:
-→ [3-5 frases en lenguaje simple de lo que se construye]
-
-Tecnología que usaré:
-→ [stack elegido, explicado sin jerga. Ej: "JavaScript (lenguaje web), SQLite (base de datos simple y gratis), Node.js (servidor web)"]
-
-Tiempo aproximado:
-→ [estimación legible: "unos 30-45 minutos"]
-
-Archivos que cambiarán:
-→ [lista simple de carpetas/conceptos afectados, no rutas técnicas]
-
-Lo que queda por hacer después:
-→ [QA, deploy, etc.]
-```
-
-**Si perfil == "experto":**
-
-Muestra el plan técnico completo (todas las 17 secciones) con decisiones, riesgos y justificaciones.
-
-## PASO 9 — Solicitar aprobación EXPLÍCITA
-
-**Gate humano:** No avances a tareas sin aprobación clara.
-
-```
-¿Está bien este plan?
-
-Responde:
-  ✅ "sí" → Avanzamos con /sdd.tareas
-  🔄 "cambio [descripción]" → Edito el plan y pregunto de nuevo
-  ❌ "rechazar" → Abortamos y revisamos la especificación
-```
-
-Si usuario responde "cambio X":
-1. Edita solo la sección relevante del plan
-2. Vuelve al PASO 8 (resumen ejecutivo)
-3. Solicita aprobación explícita nuevamente
-
-**Guardar aprobación:**
-
-```bash
-# Si aprobación == "sí"
-cat >> .sdd/estado.json << 'EOF'
-"plan_aprobado": true,
-"plan_aprobacion_timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-"plan_aprobacion_usuario": "usuario",
-EOF
-
-# Mensaje de confirmación
-echo "✅ Plan aprobado. Siguiente: /sdd.tareas"
-echo "💾 Tu aprobación se guardó automáticamente."
-```
-
 ## PASO 8 — Pedir aprobación del plan
+
+**Gate humano:** No avances a tareas sin una aprobación clara de la persona.
 
 Detecta el perfil antes de mostrar el gate:
 
@@ -434,7 +360,7 @@ PERFIL="${PERFIL:-guiado}"
 
 ### Gate modo GUIADO (perfil guiado — el default)
 
-Si `PERFIL=guiado`, muestra este mensaje en lenguaje humano. Extrae la información del plan generado:
+Si `PERFIL=guiado`, no muestres el plan técnico: resúmelo en lenguaje humano, sin jerga, con lo que diga el plan generado:
 
 ```
 He diseñado el plan para tu [nombre del producto].
@@ -444,20 +370,19 @@ Aquí el resumen:
   ✦ [tipo de app — ej: "Una app web que corre en tu navegador"]
   ✦ [pantallas principales — ej: "3 pantallas: lista de gastos, categorías, resumen mensual"]
   ✦ [dónde guarda datos — ej: "Guarda los datos en tu computadora, sin necesitar internet"]
+  ✦ [con qué se hace, explicado — ej: "JavaScript (lenguaje web) y SQLite (base de datos simple y gratis)"]
+  ✦ [qué partes cambian — carpetas o conceptos, no rutas técnicas]
   ✦ [tiempo estimado — ej: "Tiempo estimado de construcción: ~15 minutos"]
+  ✦ [qué queda para después — pruebas, publicación]
 
 ¿Arranco la construcción? (sí / no / quiero cambiar algo)
 ```
 
-Si el usuario responde **"sí"** o equivalente → ejecuta el flujo de aprobación del PASO 9 automáticamente, sin pedir que escriba ningún comando.
-
-Si el usuario responde **"quiero cambiar algo"** o describe un cambio → aplica el cambio al plan y vuelve a mostrar el resumen.
-
-Si el usuario responde **"no"** → confirma que el proyecto queda en pausa y explica cómo retomarlo.
+Si responde **"sí"** o equivalente → ejecuta el PASO 9 sin pedirle que escriba ninguna orden.
 
 ### Gate modo EXPERTO (perfil experto)
 
-Si `PERFIL=experto` y `comportamiento.requerir_aprobacion_plan: true` en config:
+Si `PERFIL=experto` y `comportamiento.requerir_aprobacion_plan: true` en config, ofrece el plan completo y este resumen:
 
 ```
 📋 Plan técnico generado
@@ -478,6 +403,11 @@ POR FAVOR REVISA EL PLAN. Cuando estés listo:
    /sdd.planificar revisar         — discutir cambios al plan
    /sdd.analizar                   — auditoría de consistencia primero
 ```
+
+### Según la respuesta
+
+- **Quiere un cambio** → edita solo la parte afectada del plan y vuelve a este paso a pedir aprobación.
+- **"no" o "rechazar"** → no se construye: confirma que queda en pausa, explica cómo retomarlo o revisa la especificación.
 
 ## PASO 9 — Aprobación (si el usuario escribió "aprobar")
 

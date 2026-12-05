@@ -23,7 +23,7 @@ function runHookWithAgent(eventJson, agentName) {
 
     // fileURLToPath maneja correctamente rutas Windows (file:///D:/... → D:\...)
     const thisFile = fileURLToPath(import.meta.url);
-    const hookPath = path.resolve(path.dirname(thisFile), '..', 'claude-hooks', 'pre-tool-guard.js');
+    const hookPath = path.resolve(path.dirname(thisFile), '..', 'guardian', 'pre-tool-guard.js');
     const proc = spawn('node', [hookPath], { env });
 
     let stderr = '';
@@ -108,4 +108,41 @@ test('2.1.10 — Hook genera auditoría sin bloquear', async (t) => {
   const result = await runHookWithAgent(event, 'investigador');
 
   assert.strictEqual(result.code, 0, 'Auditoría no debería bloquear');
+});
+
+// ── Spec 2026-11-29-guardian-endurecimiento (N4, ADR-38): nombre normalizado y lista blanca por el hook ──
+
+test('2.1.11 — El nombre del agente se normaliza: mayúsculas, espacios y prefijo de complemento activan la guarda', async () => {
+  const event = mockHookEvent('Write', { file_path: '/tmp/test.js', content: 'test' });
+  for (const nombre of ['Revisor', ' REVISOR ', 'forge:revisor', 'Plugin:Seguridad ']) {
+    const result = await runHookWithAgent(event, nombre);
+    assert.strictEqual(result.code, 2, `"${nombre}" debía bloquear Write`);
+    assert.match(result.stderr, /solo puede leer/i);
+  }
+});
+
+test('2.1.12 — Un agente de solo lectura usa la lista blanca por la shell: lo que no está en ella se bloquea', async () => {
+  for (const cmd of ['npm install', 'node script.js', 'python tool.py', 'git push origin main', 'make build']) {
+    const result = await runHookWithAgent(mockHookEvent('Bash', { command: cmd }), ' Revisor ');
+    assert.strictEqual(result.code, 2, `"${cmd}" no está en la lista blanca: debía bloquear (${result.stderr.slice(0, 120)})`);
+    assert.match(result.stderr, /solo puede leer/i);
+  }
+});
+
+test('2.1.13 — La lista blanca deja pasar lo que usan los agentes reales (lectura y pruebas) con el nombre normalizado', async () => {
+  for (const cmd of ['ls -la', 'git status', 'git log --oneline -5', 'npm test', 'node --test tests/a.test.js', 'cat .sdd/memoria/x.md 2>/dev/null || echo "(sin memoria previa)"']) {
+    const result = await runHookWithAgent(mockHookEvent('Bash', { command: cmd }), 'forge:Revisor');
+    assert.strictEqual(result.code, 0, `"${cmd}" debía pasar (${result.stderr.slice(0, 160)})`);
+  }
+});
+
+test('2.1.14 — Un agente que no es de solo lectura no queda limitado por la lista blanca', async () => {
+  const result = await runHookWithAgent(mockHookEvent('Bash', { command: 'node --version && node -e "1"' }), 'desarrollador-backend');
+  assert.strictEqual(result.code, 0, result.stderr.slice(0, 160));
+});
+
+test('2.1.15 — Un comando que supera el máximo se bloquea para un agente de solo lectura y el mensaje lo explica', async () => {
+  const result = await runHookWithAgent(mockHookEvent('Bash', { command: 'echo ' + 'x'.repeat(120000) }), 'revisor');
+  assert.strictEqual(result.code, 2);
+  assert.match(result.stderr, /demasiado largo/);
 });

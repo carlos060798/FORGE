@@ -16,7 +16,8 @@ import { mdFiles, parseFrontmatter, readFile, stem } from "./helpers.js";
 const AGENTS_DIR = "agents";
 const agentFiles = mdFiles(AGENTS_DIR);
 
-const VALID_MODELS = new Set(["opus", "sonnet", "haiku"]);
+// Niveles neutrales (ADR-19): la fuente de agents/ no nombra modelos ni productos (spec independencia-del-anfitrion, R003)
+const VALID_MODELS = new Set(["alto", "medio", "economico"]);
 
 // Agentes que son READ-ONLY por diseño (no deben tener Write en tools)
 const READ_ONLY_AGENTS = new Set([
@@ -42,28 +43,31 @@ describe("agents — frontmatter", () => {
       );
     });
 
-    test(`${name} tiene 'model'`, () => {
+    test(`${name} tiene 'nivel' (fuente neutral; antes 'model')`, () => {
       const fm = parseFrontmatter(file);
-      assert.ok(fm.model, `${name}: falta 'model'`);
+      assert.ok(fm.nivel, `${name}: falta 'nivel'`);
+      assert.equal(fm.model, undefined, `${name}: la fuente ya no lleva 'model' (es del destino Claude Code)`);
     });
 
-    test(`${name} tiene 'tools'`, () => {
+    test(`${name} tiene 'herramientas' (fuente neutral; antes 'tools')`, () => {
       const fm = parseFrontmatter(file);
-      assert.ok(fm.tools, `${name}: falta declaración 'tools'`);
+      assert.ok(fm.herramientas, `${name}: falta declaración 'herramientas'`);
+      assert.equal(fm.tools, undefined, `${name}: la fuente ya no lleva 'tools'`);
+      assert.equal(fm.color, undefined, `${name}: la fuente ya no lleva 'color' (vive en la tabla del destino Claude Code)`);
     });
   }
 });
 
 // ─── 2. Modelo válido ─────────────────────────────────────────────────────────
 
-describe("agents — model válido", () => {
+describe("agents — nivel válido", () => {
   for (const file of agentFiles) {
     const name = stem(file);
-    test(`${name}: model es opus | sonnet | haiku`, () => {
+    test(`${name}: nivel es alto | medio | economico`, () => {
       const fm = parseFrontmatter(file);
       assert.ok(
-        VALID_MODELS.has(String(fm.model)),
-        `${name}: model='${fm.model}' no es válido (opus|sonnet|haiku)`
+        VALID_MODELS.has(String(fm.nivel)),
+        `${name}: nivel='${fm.nivel}' no es válido (alto|medio|economico)`
       );
     });
   }
@@ -71,18 +75,19 @@ describe("agents — model válido", () => {
 
 // ─── 3. Agentes READ-ONLY no declaran Write ───────────────────────────────────
 
-describe("agents — READ-ONLY no tienen Write en tools", () => {
+describe("agents — READ-ONLY no tienen escribir ni editar en herramientas, y lo declaran con solo_lectura", () => {
   for (const file of agentFiles) {
     const name = stem(file);
     if (!READ_ONLY_AGENTS.has(name)) continue;
 
-    test(`${name} (READ-ONLY) no declara Write en tools`, () => {
+    test(`${name} (READ-ONLY) no declara escribir ni editar`, () => {
       const fm = parseFrontmatter(file);
-      const tools = String(fm.tools || "");
+      const herramientas = String(fm.herramientas || "");
       assert.ok(
-        !tools.includes("Write"),
-        `${name}: es READ-ONLY pero declara 'Write' en tools: '${tools}'`
+        !herramientas.includes("escribir") && !herramientas.includes("editar"),
+        `${name}: es READ-ONLY pero declara escritura: '${herramientas}'`
       );
+      assert.equal(String(fm.solo_lectura), "true", `${name}: debe declarar solo_lectura: true`);
     });
   }
 });

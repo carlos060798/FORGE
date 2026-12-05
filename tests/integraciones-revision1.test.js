@@ -130,7 +130,7 @@ describe('R1 el repositorio hostil no elige variable ni host', () => {
       void e;
       try { leerToken(cfg.proveedores[prov], env); } catch (x) {
         const m = /** @type {any} */ (x).message;
-        assert.match(m, /FORGE_INTEGRACIONES_HOSTS/, 'dice qué definir');
+        assert.match(m, /FRAGUA_INTEGRACIONES_HOSTS/, 'dice qué definir');
         assert.match(m, /No se hizo ninguna petición ni se leyó ningún token/);
       }
       for (const v of variables) assert.ok(!lecturas.includes(v), `no se leyó ${v}`);
@@ -202,7 +202,7 @@ describe('R1 el repositorio hostil no elige variable ni host', () => {
     const sin = entornoVigilado({ FORGE_GITLAB_TOKEN: TOKEN_GL });
     const r1 = await diagnosticarIntegraciones({ cwd, env: sin.env });
     const t1 = r1.lineas.map((l) => l.texto).join('\n');
-    assert.match(t1, /FORGE_INTEGRACIONES_HOSTS/);
+    assert.match(t1, /FRAGUA_INTEGRACIONES_HOSTS/);
     assert.match(t1, /\(no definida\)/);
     assert.match(t1, /FORGE_GITLAB_TOKEN/);
     assert.ok(r1.problemas >= 1);
@@ -213,8 +213,8 @@ describe('R1 el repositorio hostil no elige variable ni host', () => {
     const con = { FORGE_GITLAB_TOKEN: TOKEN_GL, FORGE_INTEGRACIONES_HOSTS: 'gitlab.empresa.com' };
     const r2 = await diagnosticarIntegraciones({ cwd, env: con });
     const t2 = r2.lineas.map((l) => l.texto).join('\n');
-    assert.match(t2, /FORGE_INTEGRACIONES_HOSTS.*gitlab\.empresa\.com/);
-    assert.match(t2, /autorizado por FORGE_INTEGRACIONES_HOSTS/);
+    assert.match(t2, /FRAGUA_INTEGRACIONES_HOSTS.*gitlab\.empresa\.com/);
+    assert.match(t2, /autorizado por FRAGUA_INTEGRACIONES_HOSTS/);
   });
 });
 

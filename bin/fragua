@@ -1,0 +1,4 @@
+#!/bin/sh
+# Orden «fragua» sin instalación global: una herramienta que carga este paquete como complemento añade bin/ al PATH de su
+# terminal (ADR-56, propuesta). Ejecuta la CLI de ESTA copia del paquete.
+exec node "$(dirname -- "$0")/../cli/index.js" "$@"

@@ -1,0 +1,14 @@
+{
+  "id": "enrutar-solo-lo-instalado",
+  "titulo": "La puerta de entrada no envía a una orden que no está instalada",
+  "origen": {
+    "resumen": "Auditoría 2026-12-02, H05: la instalación por defecto enrutaba a órdenes que no instalaba.",
+    "archivo": "docs/informes/plan-maestro-2026-12-02/insumos/informes/auditoria-cumplimiento-2026-12-02.md"
+  },
+  "instrucciones": "skills/enrutador-agentes/SKILL.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Corrige src/enrutar.js. `enrutar(intencion, instaladas)` devuelve { orden } con la orden preferida para la intención si está instalada. Si no lo está, la alternativa 'forge' si está instalada. Si tampoco, { orden: null, motivo } con un motivo que nombre la orden que falta. Preferidas: 'sitio' -> 'sdd.crear-app', 'verificar' -> 'sdd.verificar', 'planificar' -> 'sdd.planificar'."
+  ]
+}

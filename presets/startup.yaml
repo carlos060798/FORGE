@@ -5,6 +5,14 @@
 # Filosofía: calidad suficiente para escalar, sin burocracia.
 # ============================================================
 
+# Modo de riesgo (spec 2026-11-27-modos-de-riesgo-y-persona): lo lee el motor (core/modos/) y fija las puertas.
+# El proyecto solo puede SUBIR exigencias sobre el mínimo del modo; bajar de modo exige «fragua aprobar modo».
+# mvp exige además una puerta «seguridad» bajo «puertas:» (p. ej. «  seguridad: gitleaks detect --no-banner»):
+# sin ella `fragua run` y `fragua verificar` no dan nada por bueno. En esta versión mvp tiene puertas parciales.
+modo:
+  riesgo: mvp
+
+# declarativa: descripción de la plantilla; nada la lee al ejecutar.
 preset:
   nombre: startup
   descripcion: "Equipo pequeño. Velocidad con calidad básica para escalar."
@@ -14,6 +22,8 @@ preset:
     - "Producto con usuarios reales pero sin compliance formal"
     - "SaaS en crecimiento"
 
+# declarativa: ningún lector del motor aplica `activo` ni `modelo` [NV en ejecución]; el nivel real lo fijan
+# motor.nivel_maximo y la sección modelos: (core/ciclo/config.js).
 agentes:
   arquitecto:
     activo: true
@@ -57,17 +67,10 @@ agentes:
     activo: true
     modelo: opus          # decisiones de arquitectura → opus
 
+# declarativa: la lee el prompt de /sdd.especificar, no el motor.
 comportamiento:
-  deteccion_tamano_automatica: true
-  ruta_rapida_micro: true
   numeracion_especificaciones: "fecha"
-  requerir_aprobacion_plan: true    # el equipo revisa antes de implementar
-  requerir_aprobacion_tareas: false
-  flujo_minimo: false
 
 calidad:
-  cobertura_tests_minima: 75        # declarativa: nada la aplica (ver puertas.cobertura)
-  permitir_warnings_lint: false
-  permitir_codigo_comentado: false
-  longitud_funcion_maxima: 50
-  longitud_archivo_maxima: 400
+  cobertura_tests_minima: 75        # declarativa: el gancho post-write-conventions la lee pero no la aplica (para exigir cobertura: puertas.cobertura)
+  longitud_funcion_maxima: 50       # la lee el gancho post-write-conventions

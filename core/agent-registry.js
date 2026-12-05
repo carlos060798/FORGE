@@ -4,14 +4,15 @@
  * El provider de LLM se resuelve en orden:
  *   1. FORGE_LLM_PROVIDER env var
  *   2. llm.provider en .sdd/sdd.config.yaml
- *   3. Detección automática por env vars (ANTHROPIC_API_KEY, OPENAI_API_KEY, etc.)
- *   4. Fallback: anthropic
+ *   3. Detección por las credenciales presentes en el entorno (orden declarado en llm-providers/index.js)
+ *   4. Sin ninguna señal se detiene (ErrorProveedorNoConfigurado): no hay proveedor de reserva
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
 import { crearProvider, leerTimeoutLlmMs } from './llm-providers/index.js';
 import { esNivel } from './llm-providers/niveles.js';
+import { aClaude } from './instalacion/vocabulario-herramientas.js';
 
 const DEFAULT_GLOBAL_TIMEOUT_MS = 120_000;
 
@@ -134,11 +135,13 @@ export class AgentRegistry {
         console.warn(`[Fragua] agents/${file}: ${aviso}`);
       }
       const name = String(meta['name'] ?? path.basename(file, '.md'));
+      // Fuente neutral (spec independencia-del-anfitrion): `nivel:` y `herramientas:`; la cabecera antigua (`model:`, `tools:`) se sigue leyendo
+      const herramientas = Array.isArray(meta['herramientas']) ? aClaude(meta['herramientas'].map((h) => String(h).toLowerCase())) : null;
       this.agents.set(name, {
         name,
         description: String(meta['description'] ?? ''),
-        model: normalizeModel(meta['model']),
-        tools: Array.isArray(meta['tools']) ? meta['tools'] : [],
+        model: normalizeModel(meta['nivel'] ?? meta['model']),
+        tools: herramientas ?? (Array.isArray(meta['tools']) ? meta['tools'] : []),
         goal: meta['goal'] ? String(meta['goal']) : undefined,
         backstory: meta['backstory'] ? String(meta['backstory']) : undefined,
         systemPrompt: body.trim(),
@@ -226,7 +229,7 @@ function isRetryable(err) {
 export class LlmAgentAdapter {
   /**
    * @param {object} definition
-   * @param {string} [apiKey]  - solo necesario para provider anthropic
+   * @param {string} [apiKey]  - clave que algún llamador pasa aparte; solo la usa el proveedor al que pertenece
    * @param {number} [globalTimeoutMs]
    * @param {string} [cwd]     - directorio del proyecto para leer sdd.config.yaml
    * @param {object} [provider] provider ya creado (por defecto, el configurado)

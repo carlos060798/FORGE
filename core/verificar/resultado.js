@@ -1,5 +1,5 @@
 /**
- * resultado.js — Forma estable del resultado de `forge verificar` (spec 2026-10-13-verificar-sin-modelo)
+ * resultado.js — Forma estable del resultado de `fragua verificar` (spec 2026-10-13-verificar-sin-modelo)
  *
  * El veredicto lo da el código de salida de las pruebas y reglas fijas, nunca un modelo (Principio VI).
  * Toda cadena que sale hacia fuera (comando, salida de las pruebas, avisos) se redacta antes.
@@ -7,6 +7,7 @@
 
 import { cola, redactar } from '../ciclo/redactar.js';
 import { AVISO_ADVERSARIO } from './mutacion.js';
+import { textoDeGarantia, MARCA_SIN_MODELO_REAL } from '../modos/garantia.js';
 
 /** Versión del formato del objeto; sube si cambia algún campo. */
 export const FORMATO = 1;
@@ -14,10 +15,10 @@ export const FORMATO = 1;
 /** Tope de la salida de las pruebas que se incluye en el resultado. */
 export const SALIDA_MAX_BYTES = 8192;
 
-/** @typedef {'pasa'|'falla'|'sin_pruebas'|'infraestructura'} Veredicto */
+/** @typedef {'pasa'|'falla'|'sin_pruebas'|'infraestructura'|'no_verificable'} Veredicto */
 
-/** Mismos códigos que `forge run` (core/engine-cli.js SALIDA). */
-export const CODIGOS = { OK: 0, FALLO: 1, SIN_AISLAMIENTO: 4 };
+/** Mismos códigos que `fragua run` (core/engine-cli.js SALIDA). */
+export const CODIGOS = { OK: 0, FALLO: 1, SIN_AISLAMIENTO: 4, SIN_LENGUAJE: 5 };
 
 /** @type {Record<Veredicto, number>} */
 const CODIGO_POR_VEREDICTO = {
@@ -25,6 +26,8 @@ const CODIGO_POR_VEREDICTO = {
   falla: CODIGOS.FALLO,
   sin_pruebas: CODIGOS.FALLO,        // cero pruebas ejecutadas no es éxito
   infraestructura: CODIGOS.SIN_AISLAMIENTO,
+  // Sin lenguaje cubierto: no se ejecutó nada; ni «falla» (1) ni «sin aislamiento» (4). Mismo significado que el 5 de `run`
+  no_verificable: CODIGOS.SIN_LENGUAJE,
 };
 
 /**
@@ -50,6 +53,7 @@ export function codigoDeSalida(veredicto) {
  *   avisos?: string[],
  *   mutacion?: Record<string, any>|null,
  *   puertas?: Record<string, any>|null,
+ *   rojoVerde?: Record<string, any>|null,
  * }} datos
  */
 export function crearResultado(datos) {
@@ -74,8 +78,16 @@ export function crearResultado(datos) {
     mutacion: datos.mutacion ?? null,
     // Bloque opcional (core/puertas): SOLO si el proyecto declara puertas. Sin sección, el resultado es el de siempre.
     ...(datos.puertas ? { puertas: sanearPuertas(datos.puertas) } : {}),
+    // Solo con --rojo-desde (C-04): informativo; el hecho que sube la garantía no se lee de aquí
+    ...(datos.rojoVerde ? { rojoVerde: {
+      referencia: redactar(String(datos.rojoVerde.referencia)), comprobado: datos.rojoVerde.comprobado === true, rojo: String(datos.rojoVerde.rojo),
+      codigoRojo: typeof datos.rojoVerde.codigoRojo === 'number' ? datos.rojoVerde.codigoRojo : null,
+      revertidos: (datos.rojoVerde.revertidos ?? []).map((/** @type {string} */ x) => redactar(String(x))),
+      quitados: (datos.rojoVerde.quitados ?? []).map((/** @type {string} */ x) => redactar(String(x))),
+      motivo: datos.rojoVerde.motivo == null ? null : redactar(String(datos.rojoVerde.motivo)),
+    } } : {}),
     // Con --registrar: { id, archivo } o { error }; null si no se pidió
-    registro: /** @type {null | { id?: string, archivo?: string, error?: string }} */ (null),
+    registro: /** @type {null | { id?: string, archivo?: string, garantia?: string, sinModeloReal?: boolean, error?: string }} */ (null),
   };
 }
 
@@ -109,8 +121,10 @@ export function textoDelResultado(r) {
     falla: 'FALLA: las pruebas no pasan.',
     sin_pruebas: 'SIN PRUEBAS: no se ejecutó ninguna prueba (no cuenta como éxito).',
     infraestructura: 'INFRAESTRUCTURA: no se pudo ejecutar el aislamiento; no se ejecutó nada en tu equipo.',
+    no_verificable: 'NO VERIFICABLE: no se reconoce un lenguaje que se pueda verificar en aislamiento; no se ejecutó nada (no es que tus pruebas fallen).',
   }[r.veredicto];
-  const l = [titulo];
+  // Hecho con el proveedor de pruebas: la marca va en la primera línea, antes que el veredicto (C-03)
+  const l = r.registro?.sinModeloReal === true ? [`*** ${MARCA_SIN_MODELO_REAL}: evidencia hecha con el proveedor de pruebas (stub); no apta como evidencia ***`, titulo] : [titulo];
   if (r.motivo) l.push(`Motivo: ${r.motivo}`);
   if (r.comando) l.push(`Comando: ${r.comando}`);
   if (r.lenguaje) l.push(`Lenguaje: ${r.lenguaje}${r.imagen ? ` · imagen: ${r.imagen}` : ''}`);
@@ -119,8 +133,11 @@ export function textoDelResultado(r) {
   if (r.cortePorMemoria) l.push('Las pruebas se cortaron por memoria.');
   for (const a of r.avisos) l.push(`Aviso: ${a}`);
   if (r.puertas) l.push(...textoDePuertas(r.puertas));
+  const rv = /** @type {any} */ (r).rojoVerde;
+  if (rv) l.push(`Rojo→verde: ${rv.comprobado ? 'comprobado' : 'NO comprobado'} contra ${rv.referencia} (rojo: ${rv.rojo}; revertidos: ${rv.revertidos.join(', ') || 'ninguno'}; quitados: ${rv.quitados.join(', ') || 'ninguno'})${rv.motivo ? ` · ${rv.motivo}` : ''}`);
   if (r.mutacion) l.push(...textoDeMutacion(r.mutacion));
   if (r.registro) l.push(r.registro.error ? `Registro: NO se pudo registrar: ${r.registro.error}` : `Registro: ${r.registro.archivo}`);
+  if (r.registro?.garantia) l.push(textoDeGarantia(r.registro.garantia, 'es'));
   if (r.salida) l.push('--- salida de las pruebas (acotada y redactada) ---', r.salida.trimEnd());
   return l.join('\n');
 }

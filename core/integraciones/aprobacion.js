@@ -97,7 +97,7 @@ const dirPendientesDelArbol = (/** @type {string} */ cwd) => join(cwd, '.sdd', '
 /** @param {string} id */
 function exigirId(id) {
   if (typeof id !== 'string' || !ID_PENDIENTE.test(id)) {
-    throw new ErrorAprobacion('id_no_valido', 'El identificador de la publicación no es válido (minúsculas, dígitos, «_» y «-»). Mira «forge integraciones pendientes».');
+    throw new ErrorAprobacion('id_no_valido', 'El identificador de la publicación no es válido (minúsculas, dígitos, «_» y «-»). Mira «fragua integraciones pendientes».');
   }
   return id;
 }
@@ -147,7 +147,7 @@ function validarForma(v, id) {
     && p.contenido && typeof p.contenido === 'object'
     && typeof p.creado === 'string' && FECHA_ISO.test(p.creado)
     && (p.error === undefined || (p.error && typeof p.error === 'object' && /^[a-z_]{1,30}$/.test(String(p.error.codigo))));
-  if (!ok) throw new ErrorAprobacion('pendiente_corrupto', `El pendiente «${id}» no tiene la forma esperada; no se usa. Prepáralo de nuevo con «forge integraciones publicar».`);
+  if (!ok) throw new ErrorAprobacion('pendiente_corrupto', `El pendiente «${id}» no tiene la forma esperada; no se usa. Prepáralo de nuevo con «fragua integraciones publicar».`);
   return p;
 }
 
@@ -159,7 +159,7 @@ function validarForma(v, id) {
  */
 export function validarPublicable(cwd, p) {
   const c = /** @type {any} */ (p.contenido);
-  const incoherente = (/** @type {string} */ m) => new ErrorAprobacion('pendiente_incoherente', `El pendiente «${p.id}» no es coherente (${m}); no se publica. Prepáralo de nuevo con «forge integraciones publicar».`);
+  const incoherente = (/** @type {string} */ m) => new ErrorAprobacion('pendiente_incoherente', `El pendiente «${p.id}» no es coherente (${m}); no se publica. Prepáralo de nuevo con «fragua integraciones publicar».`);
 
   let destino;
   try { destino = destinoDeReferencia(p.proveedor, p.referencia); } catch (e) {
@@ -228,9 +228,9 @@ export function leerPendiente(cwd, id, env = process.env) {
     try { enElArbol = statSync(rutaPendiente(dirPendientesDelArbol(cwd), id)).isFile(); } catch { /* no hay */ }
     if (enElArbol) {
       throw new ErrorAprobacion('pendiente_no_autenticado',
-        `«${id}» está en .sdd/integraciones/pendientes/ del proyecto: un archivo del árbol no autoriza nada y no se aprueba nunca. Recréalo con «forge integraciones publicar <tarea> --proveedor <p> --referencia <r>».`);
+        `«${id}» está en .sdd/integraciones/pendientes/ del proyecto: un archivo del árbol no autoriza nada y no se aprueba nunca. Recréalo con «fragua integraciones publicar <tarea> --proveedor <p> --referencia <r>».`);
     }
-    throw new ErrorAprobacion('pendiente_no_encontrado', `No hay ninguna publicación pendiente con el identificador «${id}». Mira «forge integraciones pendientes».`);
+    throw new ErrorAprobacion('pendiente_no_encontrado', `No hay ninguna publicación pendiente con el identificador «${id}». Mira «fragua integraciones pendientes».`);
   }
   let v;
   try { v = JSON.parse(texto); } catch { throw new ErrorAprobacion('pendiente_corrupto', `El pendiente «${id}» no es JSON válido; no se usa.`); }
@@ -238,7 +238,7 @@ export function leerPendiente(cwd, id, env = process.env) {
   const { hmac, ...sinFirma } = v;
   if (!firmaValida(clave, sinFirma, hmac)) {
     throw new ErrorAprobacion('pendiente_no_autenticado',
-      `El pendiente «${id}» no está autenticado (su firma no vale: lo modificaron o no lo creó FORGE en este equipo). No se aprueba. Recréalo con «forge integraciones publicar <tarea> --proveedor <p> --referencia <r>».`);
+      `El pendiente «${id}» no está autenticado (su firma no vale: lo modificaron o no lo creó Fragua en este equipo). No se aprueba. Recréalo con «fragua integraciones publicar <tarea> --proveedor <p> --referencia <r>».`);
   }
   return validarForma(v, id);
 }
@@ -360,7 +360,7 @@ export function vistaPrevia(cwd, id, o = {}) {
       : [],
     excluidos: propuesta && Array.isArray(c.excluidos) ? c.excluidos : [],
     huella,
-    comando: `forge integraciones aprobar ${p.id} --huella ${huella}`,
+    comando: `fragua integraciones aprobar ${p.id} --huella ${huella}`,
     integro,
     advertencias,
   };
@@ -370,7 +370,7 @@ export function vistaPrevia(cwd, id, o = {}) {
 
 /**
  * Guarda el resultado de comprobar el alcance de un proveedor, en el estado del USUARIO y firmado. Un
- * alcance que excede bloquea la escritura de ese proveedor hasta que `forge doctor` vuelva a
+ * alcance que excede bloquea la escritura de ese proveedor hasta que `fragua doctor` vuelva a
  * comprobarlo y ya no exceda; vaciar o editar el archivo bloquea, no desbloquea.
  * @param {string} cwd @param {string} proveedor
  * @param {{ exceso: boolean, ambitos?: string[], suficiente?: boolean, motivo?: string }} r
@@ -404,7 +404,7 @@ export function leerAlcance(cwd, env = process.env) {
   /** Fallo CERRADO: un archivo ilegible o con la firma rota bloquea la escritura de todos. */
   const bloqueado = () => Object.fromEntries(PROVEEDORES.map((n) => [n, {
     comprobado: 'desconocido', ambitos: [], exceso: true, suficiente: false, bloqueaEscritura: true,
-    motivo: 'el archivo de alcance no está autenticado: vuelve a ejecutar «forge doctor --integraciones-red»', noAutenticado: true,
+    motivo: 'el archivo de alcance no está autenticado: vuelve a ejecutar «fragua doctor --integraciones-red»', noAutenticado: true,
   }]));
   try {
     const v = JSON.parse(texto);
@@ -453,7 +453,7 @@ export async function aprobar(cwd, id, o) {
   leerPendiente(cwd, id, env); // id válido, existe y está AUTENTICADO (no crea nada)
   // Primero la huella: sin ella no se hace nada (H1). Es un uso incorrecto, no un rechazo.
   if (o.huella === undefined || o.huella === null || String(o.huella).trim() === '') {
-    throw new ErrorAprobacion('huella_requerida', `Aprobar exige la huella de lo que viste: «forge integraciones aprobar ${String(id).slice(0, 70)} --huella <huella>» (la huella sale de «forge integraciones vista»).`);
+    throw new ErrorAprobacion('huella_requerida', `Aprobar exige la huella de lo que viste: «fragua integraciones aprobar ${String(id).slice(0, 70)} --huella <huella>» (la huella sale de «fragua integraciones vista»).`);
   }
   const pedida = String(o.huella).trim().toLowerCase();
   if (!new RegExp(`^[0-9a-f]{${MIN_HUELLA},64}$`).test(pedida)) {
@@ -512,7 +512,7 @@ function tomarCandado(cwd, id, env) {
       try { unlinkSync(apartado); } catch { /* nada */ }
     } catch { /* otro proceso lo retiró primero */ }
   }
-  throw new ErrorAprobacion('en_curso', `Otro proceso está aprobando «${id}» ahora mismo: no se publica dos veces. Espera a que termine y mira «forge integraciones pendientes».`);
+  throw new ErrorAprobacion('en_curso', `Otro proceso está aprobando «${id}» ahora mismo: no se publica dos veces. Espera a que termine y mira «fragua integraciones pendientes».`);
 }
 
 /** @param {string} cwd @param {string} id @param {Parameters<typeof aprobar>[2]} o @param {string} pedida @param {Entorno} env */
@@ -524,7 +524,7 @@ async function aprobarConCandado(cwd, id, o, pedida, env) {
     return { ok: true, estado: 'publicado', id: p.id, yaPublicado: true, resultado: p.resultado };
   }
   if (p.estado === 'rechazado') {
-    throw new ErrorAprobacion('rechazado', `La publicación «${p.id}» está rechazada: no se publica. Prepárala de nuevo con «forge integraciones publicar».`);
+    throw new ErrorAprobacion('rechazado', `La publicación «${p.id}» está rechazada: no se publica. Prepárala de nuevo con «fragua integraciones publicar».`);
   }
 
   // 1. Lo que se publica es coherente, publicable (mismas reglas que al preparar) y es lo que se vio
@@ -535,7 +535,7 @@ async function aprobarConCandado(cwd, id, o, pedida, env) {
     throw new ErrorAprobacion('contenido_cambiado', `El contenido de «${p.id}» cambió después de prepararlo (la huella no coincide). Queda rechazado; prepáralo de nuevo y revisa la vista previa.`);
   }
   if (!huella.startsWith(pedida)) {
-    throw new ErrorAprobacion('huella_distinta', 'La huella indicada no es la de este contenido: no se publica. Mira la vista previa («forge integraciones vista <id>») y usa su huella.');
+    throw new ErrorAprobacion('huella_distinta', 'La huella indicada no es la de este contenido: no se publica. Mira la vista previa («fragua integraciones vista <id>») y usa su huella.');
   }
   const c = /** @type {any} */ (p.contenido);
 
@@ -547,14 +547,14 @@ async function aprobarConCandado(cwd, id, o, pedida, env) {
   const necesario = p.operacion === 'proponer_cambio' ? 'proponer' : 'comentar';
   if (MODOS.indexOf(/** @type {any} */ (cfg.modo)) < MODOS.indexOf(necesario)) {
     throw new ErrorAprobacion('modo_insuficiente',
-      `${p.proveedor}: el modo efectivo es «${cfg.modo}» y publicar ${necesario === 'proponer' ? 'una propuesta de cambio' : 'un comentario'} necesita «${necesario}». El proyecto pide el modo en ${p.proveedor}_modo (sdd.config.yaml) y TÚ lo concedes con FORGE_INTEGRACIONES_ESCRITURA=${p.proveedor} en tu entorno: el proyecto no puede concedérselo.`);
+      `${p.proveedor}: el modo efectivo es «${cfg.modo}» y publicar ${necesario === 'proponer' ? 'una propuesta de cambio' : 'un comentario'} necesita «${necesario}». El proyecto pide el modo en ${p.proveedor}_modo (sdd.config.yaml) y TÚ lo concedes con FRAGUA_INTEGRACIONES_ESCRITURA=${p.proveedor} en tu entorno: el proyecto no puede concedérselo.`);
   }
   if (!destinoPermitido(cfg, p.destino)) {
-    throw new ErrorAprobacion('destino_no_permitido', `El destino ${p.destino} no está permitido (${p.proveedor}_destinos del proyecto y, si la defines, FORGE_INTEGRACIONES_DESTINOS): no se publica.`);
+    throw new ErrorAprobacion('destino_no_permitido', `El destino ${p.destino} no está permitido (${p.proveedor}_destinos del proyecto y, si la defines, FRAGUA_INTEGRACIONES_DESTINOS): no se publica.`);
   }
   const alcance = leerAlcance(cwd, env)[p.proveedor];
   if (alcance?.bloqueaEscritura) {
-    throw new ErrorAprobacion('alcance_excedido', `El token de ${p.proveedor} tiene más alcance del necesario (comprobado ${alcance.comprobado}); la escritura queda bloqueada. Reduce sus permisos y vuelve a ejecutar «forge doctor --integraciones-red».`);
+    throw new ErrorAprobacion('alcance_excedido', `El token de ${p.proveedor} tiene más alcance del necesario (comprobado ${alcance.comprobado}); la escritura queda bloqueada. Reduce sus permisos y vuelve a ejecutar «fragua doctor --integraciones-red».`);
   }
 
   // 3. Credencial: solo si el interruptor y el tope dejan pasar (si no, `ejecutar` lo dirá y registrará)
@@ -610,7 +610,7 @@ async function aprobarConCandado(cwd, id, o, pedida, env) {
 export function rechazar(cwd, id, motivo, env = process.env) {
   const p = leerPendiente(cwd, id, env);
   if (p.estado === 'publicado') {
-    throw new ErrorAprobacion('ya_publicado', `«${p.id}» ya está publicado: no se puede rechazar (FORGE no borra nada en las plataformas).`);
+    throw new ErrorAprobacion('ya_publicado', `«${p.id}» ya está publicado: no se puede rechazar (Fragua no borra nada en las plataformas).`);
   }
   guardar(cwd, {
     ...p,

@@ -84,7 +84,7 @@ La skill muestra 3 opciones visuales y espera la elección del usuario.
 
 Después de elegida, guarda en `.sdd/estado.json`:
 ```json
-{ "design_direction": "[direction]", "design_system_path": "{PLUGIN_DIR}/design-systems/[direction]/DESIGN.md" }
+{ "design_direction": "[direction]", "design_system_path": "{{raiz-paquete}}/design-systems/[direction]/DESIGN.md" }
 ```
 
 Si ya hay dirección elegida, saltarla (a menos que sea `cambiar-direccion`).
@@ -98,7 +98,7 @@ Activa el agente `product-designer`.
 El agente:
 1. Lee `.sdd/ir.json`
 2. Lee `.sdd/estado.json` (dirección y DESIGN.md)
-3. Lee `{PLUGIN_DIR}/craft/anti-ai-slop.md`
+3. Lee `{{raiz-paquete}}/craft/anti-ai-slop.md`
 4. Genera el `ProductDesign` JSON
 5. Muestra resumen al usuario
 6. Guarda en `.sdd/product-design.json`
@@ -124,7 +124,7 @@ Invocar la skill `wireframe-mvp`.
 La skill:
 1. Lee `.sdd/product-design.json` (pantalla P0)
 2. Lee el DESIGN.md activo
-3. Lee `{PLUGIN_DIR}/craft/anti-ai-slop.md`
+3. Lee `{{raiz-paquete}}/craft/anti-ai-slop.md`
 4. Genera el HTML de la pantalla P0
 5. Guarda en `.sdd/diseño/wireframe-pantalla-principal.html` con la tool `Write`
 6. Abre el archivo en el navegador del sistema (`start`/`open`/`xdg-open`)

@@ -62,7 +62,7 @@ const TRANSITIONS = [
     guard: (e) => {
       // Los comandos SDD escriben `especificacion_activa`; el engine, `spec_activa`.
       if (!e.spec_activa && !e.especificacion_activa && !e.spec_draft_path) return 'No hay spec activa ni draft registrado';
-      if (!e.spec_aprobado) return 'La spec debe aprobarse antes de planificar — ejecuta: forge aprobar spec';
+      if (!e.spec_aprobado) return 'La spec debe aprobarse antes de planificar — ejecuta: fragua aprobar spec';
       return null;
     },
     action: (e) => ({ ...e, pipeline_step: 'plan', ultima_actualizacion: new Date().toISOString() }),
@@ -148,7 +148,7 @@ export class PipelineStateMachine {
       // el booleano de estado.json (revisión independiente 2026-11-10, hallazgo 2; spec aprobaciones-con-identidad, CA-006-01).
       if (from === 'spec' && to === 'plan') {
         if (typeof opciones.verificarSpec !== 'function') {
-          return { ok: false, from, to, error: 'Guard bloqueó la transición: spec → plan exige comprobar el registro firmado de la aprobación y quien llama no aportó el verificador (opciones.verificarSpec). Usa `forge step plan`.' };
+          return { ok: false, from, to, error: 'Guard bloqueó la transición: spec → plan exige comprobar el registro firmado de la aprobación y quien llama no aportó el verificador (opciones.verificarSpec). Usa `fragua step plan`.' };
         }
         const motivoSpec = opciones.verificarSpec(estado);
         if (motivoSpec) return { ok: false, from, to, error: `Guard bloqueó la transición: ${motivoSpec}` };
@@ -160,7 +160,7 @@ export class PipelineStateMachine {
     if (force) {
       const motivo = String(opciones.motivo ?? '').trim();
       if (motivo.length < 10) {
-        return { ok: false, from, to, error: 'Forzar una transición exige un motivo de al menos 10 caracteres (forge step <paso> --force --motivo "por qué")' };
+        return { ok: false, from, to, error: 'Forzar una transición exige un motivo de al menos 10 caracteres (fragua step <paso> --force --motivo "por qué")' };
       }
       if (typeof opciones.firmar !== 'function') {
         return { ok: false, from, to, error: 'Forzar una transición exige poder firmar el evento; no se fuerza nada.' };
@@ -176,8 +176,15 @@ export class PipelineStateMachine {
     return { ok: true, from, to };
   }
 
-  /** @param {PipelineStep} step */
+  /**
+   * Solo reinicia (`idea`): es el único uso (fragua reset). Situar el pipeline en `plan` o más allá desde aquí saltaría la
+   * aprobación firmada de la spec (spec aprobacion-verificable-en-todos-los-caminos, CA-001-03): para avanzar existe `advance`.
+   * @param {PipelineStep} step
+   */
   forceStep(step) {
+    if (step !== 'idea') {
+      throw new Error(`forceStep solo admite "idea" (reinicio); para avanzar a "${step}" usa advance() con la verificación de la spec (fragua step).`);
+    }
     const estado = this.store.read();
     this.store.write({ ...estado, pipeline_step: step, ultima_actualizacion: new Date().toISOString() });
     this.log.append('pipeline_step_changed', { step, forced: true }, { pipelineStep: step });

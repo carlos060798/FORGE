@@ -17,10 +17,13 @@ Este comando usa un servidor MCP de navegador (Playwright / Chrome DevTools) par
 
 ```bash
 command -v npx >/dev/null 2>&1 && echo "npx OK"
-# El MCP de Playwright se declara en .mcp.json (mcpServers.playwright).
+# El MCP de Playwright NO viene con Fragua: es opcional y lo configuras tú en el .mcp.json de tu proyecto
+# (o en el cliente MCP de tu herramienta). Ejemplo listo para copiar, en el paquete: {{raiz-paquete}}/configuracion-ejemplo/mcp-opcionales.json
 # Si no hay MCP de navegador, degrada a tests E2E con el runner del proyecto
 # (Playwright/Cypress) en vez de control interactivo.
 ```
+
+**Sitio estático** (una carpeta con `index.html` y sin manifiesto): no hay servidor que arrancar ni navegador que controlar, y nada se ejecuta. No uses este comando: usa `fragua comprobar-sitio` (comprobación básica sin aprobación verificable) y las pruebas manuales de `.sdd/sitio/pruebas-manuales.json`, que responde la persona (`--marcar`). Una casilla manual nunca se informa como «verificada».
 
 Si no hay MCP ni runner E2E, informa al usuario qué falta y ofrece generar solo los **casos de prueba** (sin ejecutarlos) para que los corra él.
 

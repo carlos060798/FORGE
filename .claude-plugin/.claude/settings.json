@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/pre-tool-guard.js"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre-tool-guard.js\" || { [ $? -eq 2 ] || echo \"FORGE bloqueó la acción: el guardián no se pudo ejecutar (¿falta .claude/hooks/pre-tool-guard.js o node?). Ejecuta: fragua doctor\" >&2; exit 2; }"
           }
         ]
       }
@@ -37,12 +37,6 @@
     ]
   },
   "permissions": {
-    "allow": [
-      "Bash(node --test tests/commands.test.js)",
-      "Bash(node --test --reporter=spec tests/commands.test.js tests/agents.test.js tests/presets.test.js tests/consistency.test.js)",
-      "Bash(node --test tests/commands.test.js tests/agents.test.js tests/presets.test.js tests/consistency.test.js)",
-      "WebFetch(domain:arxiv.org)",
-      "Bash(node --test tests/)"
-    ]
+    "allow": []
   }
 }

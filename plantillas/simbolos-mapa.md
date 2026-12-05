@@ -52,6 +52,6 @@ Ejemplo:
 
 Durante `/sdd.implementar`, antes de modificar archivo X:
 
-1. Claude consulta este mapa: ¿qué exporta X?
+1. El agente consulta este mapa: ¿qué exporta X?
 2. Si necesita más detalle, lee el archivo
 3. Típicamente el mapa le alcanza

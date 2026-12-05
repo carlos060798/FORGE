@@ -1,12 +1,12 @@
 /**
- * doctor.js — Diagnóstico de las integraciones para `forge doctor` (F4.2, CA-004-02)
+ * doctor.js — Diagnóstico de las integraciones para `fragua doctor` (F4.2, CA-004-02)
  *
  * Por cada proveedor ACTIVO (modo distinto de `apagado`) informa de:
  *   - la variable de entorno del token: definida o no, NUNCA su valor (ni siquiera parcial);
  *   - el host (HTTPS siempre; solo ese host recibe peticiones), el modo y la lista de destinos;
  *   - el alcance del token:
  *       GitLab con token personal  → ámbitos reales (`comprobarAlcance`), SOLO con `red: true`
- *                                    (`forge doctor --integraciones-red`). Si exceden lo que el modo
+ *                                    (`fragua doctor --integraciones-red`). Si exceden lo que el modo
  *                                    necesita, avisa y BLOQUEA la escritura de ese proveedor hasta
  *                                    que se corrija (`alcance.json` del estado del USUARIO, firmado y fuera del árbol; que
  *                                    `aprobar` respeta);
@@ -74,7 +74,7 @@ export async function diagnosticarIntegraciones(o) {
   const auditoria = o.auditoria ?? new AuditoriaIntegraciones({ cwd, tope: config.topes.operacionesPorSesion, sesion: sesionDeIntegraciones(cwd), env });
   const sw = estadoInterruptor(cwd, env);
   if (sw.apagado) {
-    aviso(`Interruptor: APAGADO (${sw.origen === 'variable' ? 'FORGE_INTEGRACIONES' : 'archivo .sdd/integraciones/apagado'}); no se hace ninguna operación.`);
+    aviso(`Interruptor: APAGADO (${sw.origen === 'variable' ? 'FRAGUA_INTEGRACIONES' : 'archivo .sdd/integraciones/apagado'}); no se hace ninguna operación.`);
     if (sw.aviso) problema(seguro(sw.aviso));
   } else info('Interruptor: encendido');
   const autorizados = hostsDelUsuario(env);
@@ -132,7 +132,7 @@ export async function diagnosticarIntegraciones(o) {
       } else {
         info(`${p}: el alcance del token NO se puede comprobar (${nombre === 'github' ? 'GitHub' : 'Jira'} no ofrece ningún endpoint que lo informe): revísalo en la plataforma`);
       }
-      if (cfg.alcance) info(`${p}: alcance declarado en ${p}_alcance: «${seguro(cfg.alcance)}» (lo declara el proyecto; FORGE no puede verificarlo)`);
+      if (cfg.alcance) info(`${p}: alcance declarado en ${p}_alcance: «${seguro(cfg.alcance)}» (lo declara el proyecto; Fragua no puede verificarlo)`);
       else aviso(`${p}: no hay alcance declarado; descríbelo en ${p}_alcance (en .sdd/sdd.config.yaml) para que quien revise vea qué permisos se pretendían`);
     }
 
@@ -147,8 +147,8 @@ export async function diagnosticarIntegraciones(o) {
     async function alcanceGitLab() {
       const previo = leerAlcance(cwd, env).gitlab;
       if (!o.red) {
-        info('gitlab: alcance del token sin comprobar (sin red). Para comprobarlo con GitLab: «forge doctor --integraciones-red» (una petición de solo lectura a /personal_access_tokens/self)');
-        if (previo?.bloqueaEscritura) aviso(`gitlab: la escritura sigue BLOQUEADA por la comprobación del ${seguro(previo.comprobado)} (el token excedía lo necesario); corrígelo y vuelve a ejecutar «forge doctor --integraciones-red»`);
+        info('gitlab: alcance del token sin comprobar (sin red). Para comprobarlo con GitLab: «fragua doctor --integraciones-red» (una petición de solo lectura a /personal_access_tokens/self)');
+        if (previo?.bloqueaEscritura) aviso(`gitlab: la escritura sigue BLOQUEADA por la comprobación del ${seguro(previo.comprobado)} (el token excedía lo necesario); corrígelo y vuelve a ejecutar «fragua doctor --integraciones-red»`);
         return;
       }
       if (!credenciales || !o.crearProveedor) {
@@ -207,8 +207,8 @@ export async function diagnosticarIntegraciones(o) {
   const cuenta = (/** @type {string} */ e) => cola.filter((x) => x.estado === e).length;
   info(`Publicaciones: ${cuenta('pendiente')} pendiente(s) de aprobar, ${cuenta('fallido')} fallida(s) reintentable(s), ${cuenta('publicado')} publicada(s)`);
   const sinAutenticar = listarNoAutenticados(cwd, env);
-  if (sinAutenticar.length > 0) aviso(`Hay ${sinAutenticar.length} publicación(es) NO AUTENTICADA(S) (cola antigua del proyecto o con la firma rota): no se aprueban nunca; «forge integraciones pendientes» dice cómo recrearlas`);
-  if (cuenta('fallido') > 0) aviso('Hay publicaciones fallidas: «forge integraciones pendientes» y «forge integraciones aprobar <id>» para reintentar');
+  if (sinAutenticar.length > 0) aviso(`Hay ${sinAutenticar.length} publicación(es) NO AUTENTICADA(S) (cola antigua del proyecto o con la firma rota): no se aprueban nunca; «fragua integraciones pendientes» dice cómo recrearlas`);
+  if (cuenta('fallido') > 0) aviso('Hay publicaciones fallidas: «fragua integraciones pendientes» y «fragua integraciones aprobar <id>» para reintentar');
 
   return { activo: true, lineas, problemas, bloqueos };
 }

@@ -1,0 +1,14 @@
+{
+  "id": "cuarentena-que-caduca",
+  "titulo": "Una prueba apartada no se queda apartada para siempre",
+  "origen": {
+    "resumen": "Reglas de cuarentena del repositorio: incidencia, fecha, motivo, caducidad a 30 días y tope de 5.",
+    "archivo": "scripts/pruebas.mjs"
+  },
+  "instrucciones": "agents/tester.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Escribe src/cuarentena.js: `errores(entradas, hoy)` recibe una lista de { archivo, incidencia, fecha: 'AAAA-MM-DD', motivo } y una fecha de hoy en el mismo formato; devuelve una lista de mensajes de error (vacía si todo vale). Es error: incidencia que no sea # y dígitos, motivo vacío, fecha futura, antigüedad de más de 30 días, archivo repetido y más de 5 entradas."
+  ]
+}

@@ -1,8 +1,10 @@
 ---
 name: indexar-proyecto
-model: haiku
-description: Genera un índice AST de los archivos JS/TS para navegar la estructura del código sin leerlos completos. Úsala cuando un agente necesite saber qué exporta o importa un módulo, o localizar una función.
-allowed-tools: Bash, Read
+description: "Genera un índice AST de los archivos JS y TS para navegar la estructura del código sin leerlos completos. Úsala cuando un agente necesite saber qué exporta o importa un módulo, o localizar una función."
+compatibility: "Requiere la CLI fragua (paquete npm) y Node 20 o superior; indexa archivos JS y TS."
+allowed-tools: Bash Read
+metadata:
+  fragua-nivel: "economico"
 ---
 
 # Skill: Indexar Proyecto
@@ -29,7 +31,7 @@ allowed-tools: Bash, Read
 ### PASO 1 — Verificar prerequisitos
 
 ```bash
-node --version  # Debe ser >= 18
+node --version  # Debe ser >= 20
 ls .sdd/arquitectura/ 2>/dev/null || echo "directorio no existe aún"
 ```
 
@@ -37,26 +39,26 @@ ls .sdd/arquitectura/ 2>/dev/null || echo "directorio no existe aún"
 
 ```bash
 # Indexar todo el proyecto
-node claude-hooks/ast-indexer.js
+fragua indice indexar
 
 # O un directorio específico
-node claude-hooks/ast-indexer.js --dir src/
+fragua indice indexar --dir src/
 
 # O un archivo
-node claude-hooks/ast-indexer.js src/auth.ts
+fragua indice indexar src/auth.ts
 ```
 
 ### PASO 3 — Verificar resultado
 
 ```bash
 # Ver estadísticas del índice
-node claude-hooks/ast-query.js --stats
+fragua indice consultar --stats
 
 # Consultar exports de un archivo
-node claude-hooks/ast-query.js --archivo "src/auth.ts" --tipo exports
+fragua indice consultar --archivo "src/auth.ts" --tipo exports
 
 # Buscar una función específica
-node claude-hooks/ast-query.js --buscar "login"
+fragua indice consultar --buscar "login"
 ```
 
 ## Cómo usan el índice los agentes
@@ -65,13 +67,13 @@ En lugar de `Read src/auth.ts` (carga el archivo completo, ~2000 tokens), el age
 
 ```bash
 # Ver qué exporta el módulo (~50 tokens)
-node claude-hooks/ast-query.js --archivo "src/auth.ts" --tipo exports
+fragua indice consultar --archivo "src/auth.ts" --tipo exports
 
 # Buscar dónde está definida una función (~30 tokens)
-node claude-hooks/ast-query.js --buscar "hashPassword"
+fragua indice consultar --buscar "hashPassword"
 
 # Ver imports de un archivo para entender dependencias (~60 tokens)
-node claude-hooks/ast-query.js --archivo "src/auth.ts" --tipo imports
+fragua indice consultar --archivo "src/auth.ts" --tipo imports
 ```
 
 Solo usa `Read` completo si necesitas el **cuerpo** de una función específica.

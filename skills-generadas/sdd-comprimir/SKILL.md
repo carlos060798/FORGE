@@ -9,7 +9,7 @@ metadata:
 
 # /sdd.comprimir — Comprimir para ahorrar tokens
 
-Aplica reglas de compresión tipo caveman al español para reducir tokens de lectura en archivos que Claude carga en contexto (CLAUDE.md, preferencias, notas de proyecto).
+Aplica reglas de compresión tipo caveman al español para reducir tokens de lectura en archivos que el agente carga siempre en contexto (el archivo de instrucciones de tu herramienta (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`), preferencias, notas de proyecto).
 
 ## Uso
 
@@ -25,7 +25,7 @@ Aplica reglas de compresión tipo caveman al español para reducir tokens de lec
 
 | Tipo de archivo | ¿Comprimible? | Recomendación |
 |-----------------|---------------|---------------|
-| `CLAUDE.md`, `notas.md`, tareas | ✅ Sí | **Obligatorio** — son memoria que se carga siempre |
+| Archivo de instrucciones de tu herramienta (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`), `notas.md`, tareas | ✅ Sí | **Obligatorio** — son memoria que se carga siempre |
 | `preferencias.md`, configuración personal | ✅ Sí | **Recomendado** — reduce contexto innecesario |
 | `README.md`, documentación para usuario | ❌ No | Mantén legible para humanos |
 | `spec.md`, `plan.md`, `tareas.md` | ❌ No | Documentación del proyecto, debe ser clara |
@@ -81,7 +81,7 @@ Tareas a completar. Orden por prioridad.
 | **Ultra** | Alta — fragmentos, abreviaciones maxim | Archivos internos, no visibles al usuario |
 
 ```bash
-/sdd.comprimir aplicar CLAUDE.md full    # comprimir con nivel Full
+/sdd.comprimir aplicar AGENTS.md full    # comprimir con nivel Full
 /sdd.comprimir aplicar notas.md lite     # solo quitar hedging/relleno
 ```
 
@@ -113,7 +113,7 @@ Para revertir:
 
 ## Integración automática
 
-Si tienes archivos comprimidos, Claude Code los detecta automáticamente y:
+Si tienes archivos comprimidos, el agente los detecta automáticamente y:
 
 1. Los lee normalmente (ya están en texto)
 2. Entiende que están en formato comprimido
@@ -153,10 +153,10 @@ objeto              → obj
 ## Caso de uso típico
 
 ```bash
-# Tu CLAUDE.md tiene 5k tokens de contexto permanente
+# El archivo de instrucciones de tu herramienta tiene 5k tokens de contexto permanente
 # Comprimirlo = 1.5k tokens (70% ahorro)
 
-/sdd.comprimir aplicar CLAUDE.md full
+/sdd.comprimir aplicar AGENTS.md full
 
 # Ahora cada sesión carga 70% menos — suma a lo largo de semanas
 ```

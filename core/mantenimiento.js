@@ -166,7 +166,7 @@ export function escribirBorradores(cwd, senales, ts) {
 }
 
 /**
- * Aviso para `forge status`: solo lectura, no escribe borradores. Vacío si no hay señales o el registro no se puede leer.
+ * Aviso para `fragua status`: solo lectura, no escribe borradores. Vacío si no hay señales o el registro no se puede leer.
  * @param {string} cwd
  * @returns {string[]}
  */
@@ -177,6 +177,6 @@ export function lineasMantenimiento(cwd) {
   return [
     `Mantenimiento: ${senales.length} señal${senales.length === 1 ? '' : 'es'} en el registro de eventos`,
     ...senales.map((s) => `  ${s.tipo}: ${s.detalle}`),
-    '  Ejecuta `forge mantenimiento --escribir` para dejar un borrador de idea por señal.',
+    '  Ejecuta `fragua mantenimiento --escribir` para dejar un borrador de idea por señal.',
   ];
 }

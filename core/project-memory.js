@@ -7,6 +7,9 @@ import * as path from 'path';
 
 export const SCHEMA_VERSION = '1.0';
 
+/** Etapas a las que solo se llega con la spec aprobada y verificada (ver core/aprobaciones-identidad.js). */
+const ETAPAS_CON_SPEC_APROBADA = ['plan', 'tasks', 'code', 'done'];
+
 /** Transiciones válidas del pipeline */
 const PIPELINE_TRANSITIONS = {
   idea:        ['discovery'],
@@ -114,7 +117,7 @@ export class ProjectMemory {
     }
     const errors = [];
     if (!estado['schemaVersion']) {
-      errors.push('schemaVersion ausente — ejecuta `forge doctor` para migrar');
+      errors.push('schemaVersion ausente — ejecuta `fragua doctor` para migrar');
     } else if (estado['schemaVersion'] !== SCHEMA_VERSION) {
       errors.push(`schemaVersion "${estado['schemaVersion']}" desconocida (esperada: "${SCHEMA_VERSION}")`);
     }
@@ -185,6 +188,11 @@ export class ProjectMemory {
    * @param {boolean} [force]
    */
   setPipelineStep(step, force = false) {
+    // Ni con force: llegar a plan o más allá sin la aprobación firmada de la spec es lo que cierra la spec
+    // aprobacion-verificable-en-todos-los-caminos (CA-001-03). La puerta es PipelineStateMachine.advance (fragua step).
+    if (step && ETAPAS_CON_SPEC_APROBADA.includes(step)) {
+      throw new Error(`setPipelineStep no sitúa el pipeline en "${step}": exige la aprobación firmada de la spec. Usa fragua step ${step} (PipelineStateMachine.advance).`);
+    }
     if (!force && step) {
       const current = this.read().pipeline_step;
       if (current && current !== step) {
@@ -218,7 +226,8 @@ export class ProjectMemory {
     else lines.push('  ⭕ Sin diseño — ejecuta /sdd.diseñar');
     if (e.design_direction) lines.push(`  🎨 Dirección visual: ${e.design_direction}`);
     if (e.pipeline_step) lines.push(`  📍 Paso actual: ${e.pipeline_step}`);
-    if (e.spec_activa) lines.push(`  📋 Spec activa: ${e.spec_activa}`);
+    const specActiva = e.spec_activa ?? e.especificacion_activa;
+    if (specActiva) lines.push(`  📋 Spec activa: ${specActiva}`);
     return lines.join('\n');
   }
 

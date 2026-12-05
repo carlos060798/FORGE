@@ -1,22 +1,26 @@
 ---
 name: effort-router
-description: Dado el nombre de la fase SDD actual, recomienda effort (low/medium/high/max) y modelo (Haiku/Sonnet/Opus) para cada agente. Evita pagar Opus cuando Sonnet o Haiku son suficientes — ahorro típico del 60-75% en fases mecánicas.
-model: haiku
+description: "Recomienda, para la fase SDD actual, cuánto razonamiento y qué nivel de modelo (alto, medio, económico) usar en cada agente, para no pagar el nivel alto donde basta uno menor. Úsala cuando quieras planificar el coste de una fase o elegir esfuerzo y modelo por agente."
+compatibility: "Diseñada para Claude Code: recomienda esfuerzo y nivel de modelo por fase. En otras herramientas sirve de guía (niveles alto, medio y economico); no cambia nada por sí sola. Consulta el estado con la CLI fragua; el impacto en coste se ve con la skill token-budget."
 allowed-tools: Read
+metadata:
+  fragua-nivel: "economico"
 ---
 
 # Skill: Effort Router
 
+Resumen: según la fase del proyecto, recomienda qué nivel de modelo (`alto`, `medio`, `economico`) y cuánto esfuerzo de razonamiento (`bajo`, `medio`, `alto`) usar en cada agente. Solo recomienda; depende de que tu herramienta permita ajustar esos dos valores.
+
 ## Propósito
 
-Los agentes de Fragua usan modelos fijos declarados en su frontmatter. Pero no toda fase requiere el mismo nivel de razonamiento. Esta skill lee la fase actual del proyecto y produce una tabla de configuración recomendada: qué modelo usar en cada agente y con qué nivel de `effort`, para evitar gastar Opus donde Haiku es suficiente.
+Dos ajustes deciden cuánto cuesta y cuánto razona un agente: el **nivel de modelo** (`alto`, `medio`, `economico`, los niveles neutrales de Fragua) y el **esfuerzo de razonamiento** (`bajo`, `medio`, `alto`: cuánto piensa el modelo antes de responder). No toda fase necesita lo mismo. Esta skill lee la fase actual del proyecto y produce una tabla recomendada: qué nivel de modelo y qué esfuerzo para cada agente, para no gastar el nivel alto donde basta uno menor.
 
-**Ahorro estimado por fase:**
-- Fases mecánicas (tests, docs, deploy): 75-80% vs. Opus en todo
-- Fases de verificación: 50-60%
-- Fases de decisión (spec, plan, análisis): 0% — estas SÍ necesitan Opus
+**Es una recomendación, no un cambio:** no modifica ningún archivo ni ajusta nada por sí sola. Cómo aplicar el esfuerzo y el nivel en la herramienta para la que se diseñó está en [`references/en-claude-code.md`](references/en-claude-code.md). Qué modelo concreto corresponde a cada nivel depende de tu proveedor y de tu configuración (`modelos:` en `.sdd/sdd.config.yaml`); la correspondencia que usa el registro de modelos de Fragua está en [`references/en-proveedores-de-modelos.md`](references/en-proveedores-de-modelos.md). En otras herramientas no hay equivalente confirmado de esta skill: úsala como guía.
 
----
+**Ahorro por fase** (orden de magnitud, depende de tus precios):
+- Fases mecánicas (pruebas, documentación, despliegue): el mayor ahorro frente a usar el nivel alto en todo.
+- Fases de verificación: un ahorro intermedio.
+- Fases de decisión (especificación, plan, análisis): ninguno; estas SÍ necesitan el nivel alto.
 
 ## Lo que lees primero
 
@@ -25,126 +29,85 @@ Los agentes de Fragua usan modelos fijos declarados en su frontmatter. Pero no t
 cat .sdd/estado.json 2>/dev/null | head -20 || echo "SIN_ESTADO"
 ```
 
----
-
 ## Tabla de routing por fase
 
-### GRUPO A — Siempre Opus (decisiones críticas, no degradar)
+### GRUPO A: nivel alto (decisiones críticas, no degradar)
 
-| Fase SDD | Agente principal | Effort | Modelo | Razón |
+| Fase SDD | Agente principal | Esfuerzo | Nivel | Razón |
 |---|---|---|---|---|
-| `especificacion` | arquitecto | high | claude-opus-4-8 | Define restricciones del sistema entero |
-| `planificacion` | arquitecto, critico | high | claude-opus-4-8 | Decisiones de arquitectura irreversibles |
-| `analisis` (7 dimensiones) | critico, seguridad | high | claude-opus-4-8 | Auditoría de riesgos — falsos negativos son costosos |
-| `aclaracion` (cuando hay `[MARCADOR]`) | arquitecto | high | claude-opus-4-8 | Ambigüedades de spec → decisiones de arquitectura |
+| `especificacion` | arquitecto | alto | alto | Define restricciones del sistema entero |
+| `planificacion` | arquitecto, critico | alto | alto | Decisiones de arquitectura irreversibles |
+| `analisis` (7 dimensiones) | critico, seguridad | alto | alto | Auditoría de riesgos: los falsos negativos son costosos |
+| `aclaracion` (cuando hay `[MARCADOR]`) | arquitecto | alto | alto | Ambigüedades de spec → decisiones de arquitectura |
 
-### GRUPO B — Sonnet suficiente (trabajo técnico estándar)
+### GRUPO B: nivel medio (trabajo técnico estándar)
 
-| Fase SDD | Agente principal | Effort | Modelo | Razón |
+| Fase SDD | Agente principal | Esfuerzo | Nivel | Razón |
 |---|---|---|---|---|
-| `checklist` | (sin agente dedicado) | medium | claude-sonnet-4-6 | Verificación mecánica contra criterios conocidos |
-| `tareas` | (sin agente dedicado) | medium | claude-sonnet-4-6 | Descomposición mecánica de plan → tareas |
-| `implementacion` (backend/API) | desarrollador-backend, disenador-api | medium | claude-sonnet-4-6 | Implementación con spec clara |
-| `implementacion` (frontend) | desarrollador-frontend | medium | claude-sonnet-4-6 | Implementación con spec clara |
-| `verificacion` | verificador-implementacion | medium | claude-sonnet-4-6 | Cruzar CAs — bien definido |
-| `qa` | tester | medium | claude-sonnet-4-6 | Orquestar Playwright — mecánico pero con estado |
-| `snapshot` | (sin agente dedicado) | low | claude-sonnet-4-6 | Serializar estado actual |
+| `checklist` | (sin agente dedicado) | medio | medio | Verificación mecánica contra criterios conocidos |
+| `tareas` | (sin agente dedicado) | medio | medio | Descomposición mecánica de plan → tareas |
+| `implementacion` (backend/API) | desarrollador-backend, disenador-api | medio | medio | Implementación con spec clara |
+| `implementacion` (frontend) | desarrollador-frontend | medio | medio | Implementación con spec clara |
+| `verificacion` | verificador-implementacion | medio | medio | Cruzar criterios de aceptación: está bien definido |
+| `qa` | tester | medio | medio | Orquestar pruebas de navegador: mecánico pero con estado |
+| `snapshot` | (sin agente dedicado) | bajo | medio | Serializar el estado actual |
 
-### GRUPO C — Haiku suficiente (operaciones mecánicas puras)
+### GRUPO C: nivel económico (operaciones mecánicas puras)
 
-| Fase SDD | Agente principal | Effort | Modelo | Razón |
+| Fase SDD | Agente principal | Esfuerzo | Nivel | Razón |
 |---|---|---|---|---|
-| `aclaracion` (sin marcadores) | (sin agente dedicado) | low | claude-haiku-4-5-20251001 | Solo formatear preguntas conocidas |
-| `implementacion` (tests) | tester | low | claude-haiku-4-5-20251001 | Tests unitarios con spec y código claros |
-| `implementacion` (docs) | documentador | low | claude-haiku-4-5-20251001 | Documentar código ya escrito |
-| `deploy` | operaciones | low | claude-haiku-4-5-20251001 | Ejecutar scripts CI/CD predefinidos |
-| `canary` | operaciones | low | claude-haiku-4-5-20251001 | Igual que deploy |
-| `release` | (sin agente dedicado) | low | claude-haiku-4-5-20251001 | Actualizar versiones y CHANGELOG |
-| `retro` | (sin agente dedicado) | low | claude-haiku-4-5-20251001 | Formato de retrospectiva estructurado |
-
----
+| `aclaracion` (sin marcadores) | (sin agente dedicado) | bajo | economico | Solo formatear preguntas conocidas |
+| `implementacion` (tests) | tester | bajo | economico | Pruebas unitarias con spec y código claros |
+| `implementacion` (docs) | documentador | bajo | economico | Documentar código ya escrito |
+| `deploy` | operaciones | bajo | economico | Ejecutar scripts de CI/CD predefinidos |
+| `canary` | operaciones | bajo | economico | Igual que deploy |
+| `release` | (sin agente dedicado) | bajo | economico | Actualizar versiones y CHANGELOG |
+| `retro` | (sin agente dedicado) | bajo | economico | Formato de retrospectiva estructurado |
 
 ## Output que produces
 
 Dado el JSON de `.sdd/estado.json`, imprime el bloque de configuración recomendada:
 
 ```
-╔══════════════════════════════════════════════════════════════╗
-║          🎯 EFFORT ROUTER — Configuración recomendada        ║
-╠══════════════════════════════════════════════════════════════╣
-║  Fase detectada: {FASE}                                      ║
-╠══════════════════════════════════════════════════════════════╣
-║  AGENTE               | MODELO          | EFFORT   | GRUPO  ║
-║  ─────────────────────┼─────────────────┼──────────┼─────── ║
-║  {agente}             | {modelo}        | {effort} | {A/B/C}║
-╠══════════════════════════════════════════════════════════════╣
-║  💰 AHORRO ESTIMADO vs. Opus-en-todo                         ║
-║                                                              ║
-║     Agentes en Grupo B:  {N} × ~60% ahorro por token        ║
-║     Agentes en Grupo C:  {N} × ~80% ahorro por token        ║
-║     Ahorro total estimado de la fase: ~{%}%                  ║
-╠══════════════════════════════════════════════════════════════╣
-║  ⚠️  ATENCIÓN                                                ║
-║                                                              ║
-║  Estos son defaults para la fase "{FASE}".                   ║
-║  Si la tarea actual tiene ambigüedad estructural →           ║
-║  sube a Opus para el agente afectado.                        ║
-╚══════════════════════════════════════════════════════════════╝
+EFFORT ROUTER — Configuración recomendada
+Fase detectada: {FASE}
+
+AGENTE               | NIVEL      | ESFUERZO | GRUPO
+{agente}             | {nivel}    | {esfuerzo} | {A/B/C}
+
+Agentes en Grupo B: {N}   Agentes en Grupo C: {N}
+Ahorro estimado de la fase frente a «alto en todo»: ~{%}% (con los precios de tu configuración)
+
+Atención: son valores por defecto para la fase «{FASE}». Si la tarea actual tiene
+ambigüedad estructural, sube al nivel alto el agente afectado.
 ```
 
 ### Cálculo del ahorro estimado
 
-Precios de referencia (por millón de tokens):
-- Opus 4.8: $5 input / $25 output
-- Sonnet 4.6: $3 input / $15 output  ← 40% más barato en input, 40% en output
-- Haiku 4.5: $1 input / $5 output   ← 80% más barato en input, 80% en output
+Toma los precios por millón de tokens de tu configuración (`precios:` en `.sdd/sdd.config.yaml`, o la lista incluida en `core/precios.js`, cuya fecha de revisión muestran `fragua status` y `fragua doctor`). Para la fase actual, suma los agentes activos de cada grupo y calcula el delta frente a «todos en nivel alto».
 
-Para la fase actual, suma los agentes activos y calcula el delta respecto a "todos Opus".
+**Ejemplo con precios inventados** (sustitúyelos por los tuyos): si el nivel medio costara el 60 % del alto y el económico el 20 %, en la fase `implementacion` con 3 agentes en el grupo B y 2 en el C:
 
-**Ejemplo — fase `implementacion`:**
 ```
-Grupo A (Opus):    0 agentes
-Grupo B (Sonnet):  3 agentes (backend, frontend, disenador-api) → ~40% ahorro c/u
-Grupo C (Haiku):   2 agentes (tester, documentador) → ~80% ahorro c/u
-
-Ahorro total estimado: ((3×0.40) + (2×0.80)) / 5 = ~56%
+Ahorro estimado: ((3 × 0,40) + (2 × 0,80)) / 5 = ~56 %
 ```
 
----
+## Observabilidad por nivel (registro de modelos)
 
-## Observabilidad multi-LLM por tier (model-registry)
+Fragua registra en `consumo.jsonl` qué modelo correspondería a cada agente según su nivel. Es un **registro de observabilidad**, no un enrutado real en tiempo de ejecución: los agentes usan el nivel que declaran. La lógica vive en `guardian/model-registry.js`. Qué modelo concreto sale de cada nivel y por qué proveedor, en [`references/en-proveedores-de-modelos.md`](references/en-proveedores-de-modelos.md).
 
-Fragua registra automáticamente qué provider y tier correspondería a cada agente en `consumo.jsonl`. Esta información es **registro de observabilidad**, no routing real en tiempo de ejecución.
-
-> **Estado actual (v4.0.0):** Claude Code no expone un mecanismo para cambiar el modelo de un agente en tiempo de ejecución desde un hook. Los agentes siguen usando el modelo declarado en su frontmatter `.md`. El registry resuelve qué modelo usaría cada agente para registrarlo en `consumo.jsonl` — lo que permite auditar el consumo por tier.
->
-> **Roadmap v5.1:** Cuando Claude Code exponga un mecanismo de override de modelo (via env var, flag de invocación, o frontmatter dinámico), el registry pasará de observabilidad a routing real sin cambios en la lógica de negocio — la infraestructura ya está lista.
-
-| Tier | Anthropic (default) | OpenAI (si OPENAI_API_KEY) | Google (si GOOGLE_API_KEY) | Cuándo aplica |
-|------|--------------------|-----------------------------|----------------------------|---------------|
-| **high** | claude-opus-4-8 | — (siempre Anthropic) | — (siempre Anthropic) | Arquitectura, crítica, seguridad, revisión |
-| **medium** | claude-sonnet-4-6 | gpt-4o | — | Implementación, tests, specs |
-| **low** | claude-haiku-4-5-20251001 | gpt-4o-mini | gemini-2.0-flash-lite | Docs, deploy, formateo, ops |
-
-**Reglas fijas (no negociables en v5.1 cuando el routing sea real):**
-- Los agentes del Grupo A (`arquitecto`, `critico`, `revisor`, `seguridad`, `asesor-datos`, `product-designer`) **siempre** usarán Anthropic, sin importar el entorno.
-- Si no hay provider alternativo disponible, todo cae en Anthropic (fallback garantizado).
-- Esta lógica vive en `claude-hooks/model-registry.js`.
-
----
+Reglas fijas del registro: los agentes del Grupo A (`arquitecto`, `critico`, `revisor`, `seguridad`, `asesor-datos`, `product-designer`) siempre usan el nivel alto; si no hay proveedor alternativo, todo cae en el proveedor por defecto.
 
 ## Cómo aplicar las recomendaciones
 
-Las recomendaciones son de sesión (no tocan los archivos `.md` de los agentes). Para aplicar en la sesión actual:
+Las recomendaciones son de sesión: no tocan los archivos de los agentes.
 
-1. Cuando Claude Code invoca un agente vía `/sdd.implementar`, puedes prefixar la invocación con el modelo sugerido si el runtime lo permite.
-2. Para cambios permanentes en el frontmatter del agente, edita `{PLUGIN_DIR}/agents/{nombre}.md` y cambia la línea `model:` del frontmatter.
-3. Para registrar que usaste el router en esta sesión, añadir al ledger: `/sdd.estado consumo`.
-
----
+1. Para la sesión actual, ajusta el esfuerzo y el modelo en tu herramienta (ver [`references/en-claude-code.md`](references/en-claude-code.md)).
+2. Para un cambio permanente en un proyecto instalado, edita la copia del agente en la carpeta de tu herramienta (una actualización de Fragua puede volver a escribirla). Solo si trabajas en el repositorio de Fragua: cambia la línea `nivel:` (`alto`, `medio` o `economico`) en `agents/{nombre}.md` y regenera las copias con `node scripts/generar-anfitriones.mjs`, un guion que no viaja en las instalaciones.
+3. Para registrar que usaste el router en la sesión, añade la entrada al registro de consumo con `/sdd.estado consumo`.
 
 ## Notas
 
-- Esta skill se invoca automáticamente desde `/sdd.optimizar` como PASO 2 cuando hay alertas de fan-out.
-- Para proyectos con presupuesto de tokens restringido, usa junto con `token-budget` para ver el impacto económico real.
-- La regla de oro: **si el agente toma una decisión que no se puede deshacer → Opus. Si ejecuta una decisión ya tomada → Sonnet o Haiku.**
+- Se invoca desde `/sdd.optimizar` como PASO 2 cuando hay alertas de fan-out.
+- Con presupuesto de tokens restringido, úsala junto con `token-budget` para ver el impacto económico real.
+- Regla de oro: **si el agente toma una decisión que no se puede deshacer → nivel alto. Si ejecuta una decisión ya tomada → medio o económico.**

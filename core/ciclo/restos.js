@@ -30,7 +30,7 @@ function esEnlace(ruta) {
 
 /**
  * Borra las copias de trabajo de todas las sesiones del proyecto. `SandboxRunner.barrerCopias` solo
- * mira la sesión en curso: tras un corte, un `forge run` nuevo (otra sesión) dejaba para siempre la
+ * mira la sesión en curso: tras un corte, un `fragua run` nuevo (otra sesión) dejaba para siempre la
  * copia del proyecto de la sesión cortada.
  * Una sesión o una carpeta `staging` que sea un enlace no se recorre (vaciaría su destino): se devuelve.
  * @param {string} cwd  proyecto

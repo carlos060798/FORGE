@@ -1,14 +1,17 @@
 ---
 name: resource-selector
-description: Decide autónomamente qué agentes y skills son necesarios para la spec activa, basándose en complejidad, tipo de producto y etapa del pipeline. Evita cargar recursos innecesarios en contexto.
-allowed-tools: Read, Bash
+description: "Decide qué agentes y skills hacen falta para la spec activa según su complejidad, el tipo de producto y la etapa del pipeline, para no cargar recursos de más en el contexto. Úsala al iniciar /sdd.planificar o cuando el contexto vaya justo."
+compatibility: "El manifiesto de activación está en el paquete y se localiza con la CLI fragua; sin ella valen las reglas de esta skill."
+allowed-tools: Read Bash
 ---
 
 # Skill: resource-selector
 
+> **Solo lo instalado.** La instalación por defecto (perfil esencial) trae pocos agentes y skills. Si algo de esta guía nombra uno que no está en este proyecto, no finjas usarlo: dilo y di que se instala con `fragua update --perfil completo` (perfil completo).
+
 ## Propósito
 
-Evalúa el contexto real del proyecto (ir.json, estado.json, sdd.config.yaml) y produce una lista mínima de agentes y skills necesarios para la sesión actual. Claude lo invoca automáticamente al inicio de `/sdd.planificar`, `/sdd.tareas` y `/sdd.implementar`.
+Evalúa el contexto real del proyecto (ir.json, estado.json, sdd.config.yaml) y produce una lista mínima de agentes y skills necesarios para la sesión actual. El agente lo invoca automáticamente al inicio de `/sdd.planificar`, `/sdd.tareas` y `/sdd.implementar`.
 
 ## Cuándo invocar
 
@@ -46,7 +49,7 @@ TIENE_FRONTEND=$(echo "$TIPO" | grep -iE "saas|web|mobile" | wc -l | tr -d ' ')
 
 ### PASO 2 — Aplicar manifiesto de activación
 
-Evalúa cada agente y skill contra estas reglas. El manifiesto canónico está en `configuracion-ejemplo/agent-manifest.yaml` pero las reglas base son:
+Evalúa cada agente y skill contra estas reglas. El manifiesto canónico viene en el paquete (`$(fragua ruta-paquete)/configuracion-ejemplo/agent-manifest.yaml`), pero las reglas base son:
 
 #### Agentes — Tabla de activación
 
@@ -90,7 +93,6 @@ Evalúa cada agente y skill contra estas reglas. El manifiesto canónico está e
 | `critica-diseno` | `STEP in [design]` Y `TIENE_FRONTEND > 0` |
 | `modo-guiado` | `perfil == guiado` (leer de sdd.config.yaml) |
 | `explicame` | `perfil == guiado` |
-| `compresion-tokens` | `sesion.modo in [rapido, prototipo]` |
 | `deploy-vercel` | `MENCIONA_DEPLOY > 0` Y destino Vercel |
 | `vercel-deploy` | igual que `deploy-vercel` |
 | `github-connect` | `STEP in [deploy]` Y repo no conectado |
@@ -147,7 +149,7 @@ Escribe `.sdd/recursos-sesion.json` con los recursos activos para esta sesión:
     "adr-indexer"
   ],
   "agentes_excluidos": ["product-designer", "operaciones", "investigador", "documentador", "architecture-designer"],
-  "skills_excluidas": ["descubrir-idea", "interpretar-idea", "elegir-direccion", "wireframe-mvp", "critica-diseno", "deploy-vercel", "vercel-deploy", "github-connect", "cache-audit", "orquestacion-ptc", "share-progress", "observabilidad-consumo", "explicame", "compresion-tokens", "mejorar-prompt", "indexador", "indexar-proyecto", "mutation-detector", "verificador-implementacion"]
+  "skills_excluidas": ["descubrir-idea", "interpretar-idea", "elegir-direccion", "wireframe-mvp", "critica-diseno", "deploy-vercel", "vercel-deploy", "github-connect", "cache-audit", "orquestacion-ptc", "share-progress", "observabilidad-consumo", "explicame", "mejorar-prompt", "indexador", "indexar-proyecto", "mutation-detector", "verificador-implementacion"]
 }
 ```
 
@@ -155,7 +157,7 @@ Escribe `.sdd/recursos-sesion.json` con los recursos activos para esta sesión:
 
 **Modo guiado:**
 ```
-Fragua cargó 9 de 14 agentes y 8 de 31 skills para esta spec.
+Fragua cargó 9 de 14 agentes y 8 de 30 skills para esta spec.
 Recursos excluidos: product-designer, operaciones, investigador,
 documentador, architecture-designer (no necesarios para API medium).
 ```

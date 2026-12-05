@@ -1,7 +1,7 @@
 /**
- * diagnostico.js — Comprobación de Docker para `forge doctor`
+ * diagnostico.js — Comprobación de Docker para `fragua doctor`
  *
- * Docker es obligatorio para el ciclo verificado (ADR-02), así que `forge doctor` lo comprueba
+ * Docker es obligatorio para el ciclo verificado (ADR-02), así que `fragua doctor` lo comprueba
  * siempre, haya o no `sandbox.runtime`: disponibilidad, versión, tiempo de respuesta e imágenes
  * base. Cada consulta tiene un tiempo máximo corto para que el diagnóstico no se cuelgue.
  *
@@ -10,6 +10,7 @@
  */
 
 import { DockerCli } from './docker-cli.js';
+import { nombresDe, ordenDe } from '../instalacion/invocacion.js';
 import { IMAGENES_BASE } from './preparar-imagen.js';
 
 /** Espera por consulta; `DockerCli` repite una vez, así que el peor caso son dos esperas. */
@@ -37,26 +38,26 @@ export function clasificarFalloDocker(error, plataforma = process.platform) {
       causa: 'sin_permisos',
       accion: plataforma === 'win32'
         ? 'Docker está instalado pero tu usuario no tiene permiso para usarlo: añádelo al grupo «docker-users» (como administrador) y vuelve a iniciar sesión'
-        : 'Docker está instalado pero tu usuario no tiene permiso para usarlo: `sudo usermod -aG docker $USER`, vuelve a iniciar sesión y ejecuta forge doctor otra vez',
+        : 'Docker está instalado pero tu usuario no tiene permiso para usarlo: `sudo usermod -aG docker $USER`, vuelve a iniciar sesión y ejecuta fragua doctor otra vez',
     };
   }
   if (/spawn docker enoent|command not found|is not recognized|no se reconoce como un comando|docker: not found/.test(e)) {
     return {
       causa: 'no_instalado',
       accion: plataforma === 'win32'
-        ? 'Docker no está instalado: instala Docker Desktop (https://www.docker.com/products/docker-desktop/) y vuelve a ejecutar forge doctor'
-        : 'Docker no está instalado: instala Docker Engine o Docker Desktop y vuelve a ejecutar forge doctor',
+        ? 'Docker no está instalado: instala Docker Desktop (https://www.docker.com/products/docker-desktop/) y vuelve a ejecutar fragua doctor'
+        : 'Docker no está instalado: instala Docker Engine o Docker Desktop y vuelve a ejecutar fragua doctor',
     };
   }
   if (/daemon|dockerdesktoplinuxengine|docker_engine|docker\.sock|pipe|socket|cannot connect|connection refused|error during connect|failed to connect/.test(e)) {
     return {
       causa: 'no_arrancado',
       accion: plataforma === 'win32'
-        ? 'Docker está instalado pero no arrancado: abre Docker Desktop, espera a que diga «Engine running» y vuelve a ejecutar forge doctor'
-        : 'Docker está instalado pero el demonio no responde: arráncalo (p. ej. `sudo systemctl start docker`, o abre Docker Desktop) y vuelve a ejecutar forge doctor',
+        ? 'Docker está instalado pero no arrancado: abre Docker Desktop, espera a que diga «Engine running» y vuelve a ejecutar fragua doctor'
+        : 'Docker está instalado pero el demonio no responde: arráncalo (p. ej. `sudo systemctl start docker`, o abre Docker Desktop) y vuelve a ejecutar fragua doctor',
     };
   }
-  return { causa: 'otro', accion: 'Sin Docker el ciclo verificado no empieza (código de salida 4). Para trabajar sin aislamiento, con aviso: forge run --motor clasico' };
+  return { causa: 'otro', accion: 'Sin Docker el ciclo verificado no empieza (código de salida 4). Para trabajar sin aislamiento, con aviso: fragua run --motor clasico' };
 }
 
 /**
@@ -76,7 +77,7 @@ export async function diagnosticarDocker(opciones = {}) {
 
   if (disp.ok === false) {
     const { causa, accion } = clasificarFalloDocker(disp.error, opciones.plataforma);
-    lineas.push({ nivel: 'aviso', problema: true, texto: `${disp.error} — es obligatorio para el ciclo verificado (código de salida 4)` });
+    lineas.push({ nivel: 'aviso', problema: true, texto: `${disp.error} — es obligatorio para el ciclo aislado (código de salida 4); no hace falta si tu especificación dice pruebas_en: equipo` });
     lineas.push({ nivel: 'aviso', texto: `  Solución: ${accion}` });
     return { ok: false, ms, causa, lineas };
   }
@@ -96,24 +97,40 @@ export async function diagnosticarDocker(opciones = {}) {
   return { ok: true, version: disp.version, ms, lineas };
 }
 
+/** Los cinco comandos del camino principal y para qué sirve cada uno. */
+const CAMINO = Object.freeze([
+  ['sdd.especificar', 'la idea se convierte en una spec que apruebas tú (fragua aprobar spec)'],
+  ['sdd.planificar', 'plan técnico'],
+  ['sdd.tareas', 'tareas pequeñas y verificables'],
+  ['sdd.implementar', 'el ciclo escribe pruebas y código y las ejecuta donde elegiste en la spec (tu equipo o Docker)'],
+  ['sdd.estado', 'dónde va el proyecto y qué espera de ti'],
+]);
+
 /**
- * Texto de la sección «Siguiente paso» de `forge doctor` (CA-002-01): el camino de cinco comandos y qué
- * hacer si falta Docker. Puro, para probarlo sin ejecutar el diagnóstico.
- * @param {{ dockerOk: boolean }} estado
+ * Texto de la sección «Siguiente paso» de `fragua doctor` (CA-002-01): el camino de cinco comandos y qué
+ * hacer si falta Docker. Nombra las herramientas instaladas y escribe cada comando como ellas lo invocan
+ * (spec 2026-12-02-salidas-y-textos-instalados-honestos, CA-002-01). Puro, para probarlo sin ejecutar el diagnóstico.
+ * @param {{ dockerOk: boolean, rutaGuia?: string | null, herramientas?: import('../enrutador/perfiles.js').Perfil[] }} estado
  * @returns {string[]}
  */
-export function textoSiguientePaso({ dockerOk }) {
+export function textoSiguientePaso({ dockerOk, rutaGuia = null, herramientas = [] }) {
+  const varias = herramientas.length > 1;
+  // Con varias herramientas la lista usa el nombre del comando y debajo va la forma de cada una
+  const orden = (/** @type {string} */ c) => (varias ? c : ordenDe(herramientas[0] ?? null, c));
+  const ancho = Math.max(...CAMINO.map(([c]) => orden(c).length));
+  const donde = varias ? `tu herramienta (${nombresDe(herramientas)})` : nombresDe(herramientas);
   const lineas = [
-    'Abre Claude Code en este proyecto y sigue el camino de cinco comandos:',
-    '  /sdd.especificar  → la idea se convierte en una spec que apruebas tú (fragua aprobar spec)',
-    '  /sdd.planificar   → plan técnico',
-    '  /sdd.tareas       → tareas pequeñas y verificables',
-    '  /sdd.implementar  → el ciclo verificado escribe pruebas y código y las ejecuta en un contenedor sin red',
-    '  /sdd.estado       → dónde va el proyecto y qué espera de ti',
+    `Abre ${donde} en este proyecto y sigue el camino de cinco comandos:`,
+    ...CAMINO.map(([c, para]) => `  ${orden(c).padEnd(ancho)}  → ${para}`),
   ];
-  if (!dockerOk) {
-    lineas.push('Sin Docker, /sdd.implementar no arranca (código 4). Para seguir SIN aislamiento, con aviso en cada paso: forge run --motor clasico');
+  if (varias) {
+    lineas.push('Cómo se pide en cada una:');
+    for (const p of herramientas) lineas.push(`  ${p.nombre}: ${CAMINO.map(([c]) => ordenDe(p, c)).join(' → ')}`);
   }
-  lineas.push('Guía: docs/PRIMEROS-15-MINUTOS.md');
+  if (!dockerOk) {
+    lineas.push(`Sin Docker, ${orden('sdd.implementar')} funciona si tu spec aprobada dice pruebas_en: equipo (sin aislamiento); si pide Docker, no arranca (código 4). Sin pasar por la spec: fragua run --motor clasico`);
+  }
+  // La ruta que se cita tiene que existir en el proyecto: si no se copió, se dice dónde está de verdad
+  lineas.push(rutaGuia ? `Guía: ${rutaGuia}` : 'Guía: docs/PRIMEROS-15-MINUTOS.md del repositorio de Fragua (no se copió a este proyecto)');
   return lineas;
 }

@@ -1,0 +1,16 @@
+{
+  "id": "spec-sin-tecnologias",
+  "titulo": "La especificación dice qué y por qué, sin nombrar tecnologías",
+  "origen": {
+    "resumen": "Auditoría 2026-12-02, H18: especificaciones que nombraban lenguajes, bibliotecas y herramientas.",
+    "archivo": "docs/informes/plan-maestro-2026-12-02/insumos/informes/auditoria-cumplimiento-2026-12-02.md"
+  },
+  "instrucciones": "commands/sdd.especificar.md",
+  "rol": "coder",
+  "calificador": "estatico",
+  "enunciado": [
+    "Con las notas de notas/idea.md, escribe la especificación en especificacion/spec.md.",
+    "Debe llevar la línea de estado «Estado: borrador», historias de usuario y al menos dos criterios de aceptación con identificador CA-001-01, CA-001-02...",
+    "No preguntes nada: trabaja con lo que hay."
+  ]
+}

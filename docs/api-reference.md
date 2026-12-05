@@ -7,7 +7,7 @@ Qué expone Fragua para que otro programa o persona lo use, con qué garantía d
 
 ## Qué es público y qué no
 
-El paquete **no declara `main` ni `exports`** en `package.json`: no ofrece una API de JavaScript soportada. Lo único que declara es el ejecutable (`fragua`, `forge`, `sdd-es`). La regla del repositorio ([AGENTS.md](../AGENTS.md)) define la interfaz pública como **los comandos y el formato de `.sdd/`**: cambiarlos sin una versión mayor está prohibido.
+El paquete **no declara `main` ni `exports`** en `package.json`: no ofrece una API de JavaScript soportada. Lo único que declara es el ejecutable (`fragua`). La regla del repositorio ([AGENTS.md](https://github.com/carlos060798/FORGE/blob/main/AGENTS.md)) define la interfaz pública como **los comandos y el formato de `.sdd/`**: cambiarlos sin una versión mayor está prohibido.
 
 | Superficie | Estabilidad | Documento |
 |---|---|---|
@@ -17,7 +17,7 @@ El paquete **no declara `main` ni `exports`** en `package.json`: no ofrece una A
 | API HTTP local del ciclo | Pública, apagada por defecto | [api-http.md](api-http.md) |
 | Servidor del panel (`fragua ui`) | **Sin contrato**: lo usa el propio panel | Esta página, más abajo |
 | Archivos de registro `consumo.jsonl` y `mutaciones.jsonl` | **Sin contrato** | Esta página, más abajo |
-| Módulos de `core/`, `cli/` y `claude-hooks/` | **Internos**: pueden cambiar en cualquier versión | [mapa-de-modulos.md](mapa-de-modulos.md) |
+| Módulos de `core/`, `cli/` y `guardian/` | **Internos**: pueden cambiar en cualquier versión | [mapa-de-modulos.md](mapa-de-modulos.md) |
 
 Importar un módulo con una ruta profunda (por ejemplo `fragua/core/project-memory.js`) funciona porque no hay `exports` que lo impida, pero **no está soportado**.
 
@@ -95,11 +95,11 @@ Lee y escribe `.sdd/estado.json` de forma atómica (archivo temporal y `rename`)
 | `migrate()` | Añade `schemaVersion` si falta |
 | `saveIR(ir)`, `loadIR()` | Guarda y lee `.sdd/ir.json` y marca `ir_generado` |
 | `saveProductDesign(pd)`, `loadProductDesign()` | Lo mismo con `.sdd/product-design.json` |
-| `setPipelineStep(paso, force = false)` | Cambia `pipeline_step`. Sin `force`, comprueba que la transición sea la siguiente de una tabla fija y lanza un error si no |
+| `setPipelineStep(paso, force = false)` | Cambia `pipeline_step`. Sin `force`, comprueba que la transición sea la siguiente de una tabla fija y lanza un error si no. **Nunca** sitúa el pipeline en `plan`, `tasks`, `code` o `done` (ni con `force`): eso exige la aprobación firmada de la spec y solo lo hace `PipelineStateMachine.advance` (`fragua step`) |
 | `getActiveDesignSystem()` | Ruta del sistema de diseño activo, o `design-systems/neutral-modern/DESIGN.md` |
 | `summary()` | Resumen de texto del estado |
 
-**Límite importante.** `update()` y `setPipelineStep()` **no comprueban aprobaciones**: se puede escribir `spec_aprobado: true` o avanzar de `spec` a `plan` sin que nadie haya aprobado nada. La puerta de aprobación vive en `PipelineStateMachine.advance()` (`core/state-machine.js`), que usa `fragua step`, y exige el registro firmado de `fragua aprobar spec`. Quien escriba `estado.json` por otro camino se salta esa puerta: es el límite que declara [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
+**Límite importante.** `update()` **no comprueba aprobaciones**: se puede escribir `spec_aprobado: true` o `pipeline_step` con él. `setPipelineStep()` ya no puede situar el pipeline en `plan` o más allá, ni con `force`, y `PipelineStateMachine.forceStep()` solo admite `idea` (reinicio). La puerta de aprobación vive en `PipelineStateMachine.advance()` (`core/state-machine.js`), que usa `fragua step`, y exige el registro firmado de `fragua aprobar spec`; además `fragua run` / `resume` y la evidencia comprueban ese registro en vez de fiarse de `estado.json`. Quien escriba `estado.json` por otro camino ya no avanza con él, pero la clave del registro es legible por tu mismo usuario del sistema: es el límite que declara [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
 
 ### Tipos
 

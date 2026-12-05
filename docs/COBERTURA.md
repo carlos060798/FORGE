@@ -39,13 +39,13 @@ De las 17 omisiones, 11 piden `FORGE_TEST_DOCKER=1` con Docker en marcha, 4 pide
 
 ## Qué dice y qué no dice esta medición
 
-- **Solo cuenta los archivos que alguna prueba llegó a cargar.** Un archivo que ninguna prueba importa no aparece con un 0 %: no aparece. En esta pasada no aparecieron 11 archivos de `core/`: los cuatro de `core/adapters/`, `checkpoint.js`, `complexity-reader.js`, `evaluator-optimizer.js`, `ir.types.js`, `project-memory.js`, `quality-gate.js` y `schemas/index.js`. No se midió si `tests/e2e/` o `__tests__/` los cargan.
+- **Solo cuenta los archivos que alguna prueba llegó a cargar.** Un archivo que ninguna prueba importa no aparece con un 0 %: no aparece. En esta pasada no aparecieron 11 archivos de `core/`: los cuatro de `core/adapters/`, `checkpoint.js`, `complexity-reader.js`, `evaluator-optimizer.js`, `ir.types.js`, `project-memory.js`, `quality-gate.js` y `schemas/index.js` (`checkpoint.js`, `complexity-reader.js` y `quality-gate.js` se retiraron después, el 2026-12-04). No se midió si `tests/e2e/` o `__tests__/` los cargan.
 - **El total del 87,49 % incluye archivos que no son del producto**: `tests/helpers.js` y dos scripts temporales que crean las propias pruebas.
 - **Los 36 archivos de las cuatro carpetas de abajo sí aparecen todos.**
 - **Una línea ejecutada no es una línea comprobada.** La cobertura dice que el código corrió durante las pruebas, no que una prueba fallaría si estuviera mal.
 - **Sin Docker real.** Lo que en `core/sandbox/` y `core/mcp/servidor.js` solo se alcanza con un contenedor de verdad se ejercitó aquí con un ejecutor de Docker simulado, o no se ejercitó. Con `FORGE_TEST_DOCKER=1` las cifras de esas carpetas serán distintas; no se midieron.
 - **En Windows.** Las ramas que solo corren en un sistema POSIX (permisos de la copia de trabajo) quedan sin cubrir en esta pasada.
-- **No hay umbral.** La constitución deja la herramienta de cobertura y el umbral como decisión pendiente; este documento no fija ninguno.
+- **El umbral es provisional** y está en la sección «Umbral», más abajo. La constitución sigue dejando la decisión final como pendiente.
 
 ## `core/ciclo/`
 
@@ -122,6 +122,34 @@ Otras dos ordenaciones señalan archivos distintos:
 - **Por ramas:** `core/mcp/servidor.js` (55,56 %), `core/ciclo/pruebas-confiables.js` (69,77 %, con el 98,87 % de líneas; las líneas 164-165 son el caso en que el agente de pruebas no escribe nada al reforzar, y el informe no dice qué otras ramas faltan), `core/llm-providers/ollama-provider.js` (70,00 %), `core/ciclo/candado.js` (76,92 %) y `core/sandbox/staging.js` (83,33 %).
 - **Por funciones:** `core/llm-providers/provider-interface.js` (20,00 %: es la clase base y los proveedores redefinen casi todo lo que declara, así que solo una de sus cinco funciones se llega a ejecutar) y `core/ciclo/motores/index.js` (50,00 %: la función de aviso por defecto, que no hace nada, no llega a llamarse).
 
+## Umbral
+
+> **Provisional (propuesto el 2026-12-02, spec `2026-12-02-higiene-proyecto-abierto`).** No sale de una medición nueva: sale de la del 2026-10-10 de este documento menos un margen. Hay que volver a medir antes de exigirlo en la CI, y el dueño tiene que aceptarlo (la constitución lo mantiene como decisión diferida).
+
+| Medida | Medida el 2026-10-10 | Umbral provisional |
+|---|---|---|
+| Líneas | 87,49 % | 80 % |
+| Ramas | 82,47 % | 75 % |
+| Funciones | 83,30 % | 75 % |
+
+Por qué provisional y con tanto margen: la medición del 2026-10-10 fue de 2004 pruebas (`npm run test:cobertura`, solo `tests/*.test.js`); la suite completa de hoy (`npm test`) tiene unas 5400, con módulos nuevos (el guardián endurecido, el transporte HTTP del servidor MCP, la generación de agentes por anfitrión) que no estaban. La cifra real de hoy puede ser mayor o menor; el margen evita fijar un umbral que la primera medición ya incumpla. Cuando se vuelva a medir con `npm run coverage` (suite entera, unos 30 minutos y sin otra carga en el equipo), el umbral se sube a unos 5 puntos por debajo de la cifra medida y esta sección cambia su fecha.
+
+Cómo se comprueba. Las opciones de umbral de Node hacen que la orden salga con código distinto de cero si la cobertura baja de ese valor (comprobado el 2026-12-02 con Node 24.20.0 sobre una prueba suelta: con un umbral de 99 % salió con 1 y con 1 % salió con 0; **no** se ha ejecutado sobre la suite entera):
+
+```bash
+npm run cobertura:umbral
+```
+
+que es lo mismo que:
+
+```bash
+node scripts/pruebas.mjs todo --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=75 --test-coverage-functions=75
+```
+
+El umbral vive en `scripts/cobertura.mjs` y una prueba impide que se separe de la tabla de arriba. Si la versión de Node no admite umbrales, la orden lo dice y sale con 2.
+
+**La CI no la ejecuta** (ADR-60, en propuesta). Las opciones `--test-coverage-*` no existen en las versiones de Node anteriores a la 20.17 y 22.8, y la CI prueba con Node 20 y 22 sin fijar la versión menor: antes de añadirlas a la CI hay que comprobarlo en esas versiones.
+
 ## Qué haría falta para subirla
 
 Solo se describe; no se escribió ninguna prueba para este documento.
@@ -129,4 +157,4 @@ Solo se describe; no se escribió ninguna prueba para este documento.
 1. Una prueba de `OpenAIProvider.complete` y otra de `OllamaProvider.complete` contra un servidor HTTP local de pega, como las que ya existen para el proveedor de Anthropic con un cliente falso.
 2. Ejecutar la medición con `FORGE_TEST_DOCKER=1` en un equipo con Docker, para saber la cobertura real de `core/sandbox/` y de `core/mcp/servidor.js`.
 3. Ejecutarla en Linux, donde corren las ramas de permisos POSIX y las pruebas de enlaces simbólicos.
-4. Decidir si se mide también con `npm run coverage` (suite entera) y si se fija un umbral, que hoy la constitución deja pendiente.
+4. Medir con `npm run coverage` (suite entera), sustituir el umbral provisional por uno basado en esa medición y decidir si la CI lo exige (la constitución sigue dejándolo pendiente).

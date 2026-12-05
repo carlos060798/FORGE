@@ -225,8 +225,8 @@ describe("cli doctor — verificación de hooks", () => {
     }
     writeFileSync(join(dir, ".claude", "settings.json"), JSON.stringify({
       hooks: {
-        PreToolUse: [{ hooks: [{ command: "node claude-hooks/pre-tool-guard.js" }] }],
-        PostToolUse: [{ matcher: "Write|Edit", hooks: [{ command: "node claude-hooks/agent-memory.js" }] }],
+        PreToolUse: [{ hooks: [{ command: "node guardian/pre-tool-guard.js" }] }],
+        PostToolUse: [{ matcher: "Write|Edit", hooks: [{ command: "node guardian/agent-memory.js" }] }],
       }
     }), "utf8");
 
@@ -264,5 +264,18 @@ describe("cli doctor — verificación de hooks", () => {
       r.output.includes("estado.json") && (r.output.includes("malformado") || r.output.includes("⚠")),
       "debe advertir que estado.json está malformado"
     );
+  });
+});
+
+describe("yamlGet con CRLF (CA-I03)", () => {
+  test("claves simples y anidadas se leen igual en LF y CRLF", async () => {
+    const { yamlGet } = await import("../cli/comandos/config.js");
+    const lf = ["perfil: experto", "", "presupuesto:", "  tope_usd: 2.5", "", "instalacion:", "  perfil: esencial", "  otra: x", ""].join("\n");
+    const crlf = lf.split("\n").join("\r\n");
+    for (const clave of ["perfil", "presupuesto.tope_usd", "instalacion.perfil"]) {
+      assert.equal(yamlGet(crlf, clave), yamlGet(lf, clave), clave);
+    }
+    assert.equal(yamlGet(crlf, "presupuesto.tope_usd"), "2.5");
+    assert.equal(yamlGet(crlf, "instalacion.perfil"), "esencial");
   });
 });

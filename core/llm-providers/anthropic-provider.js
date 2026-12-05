@@ -2,9 +2,12 @@
  * anthropic-provider.js — Provider para Claude (Anthropic API)
  *
  * Modelos soportados:
- *   opus   → claude-opus-4-8
- *   sonnet → claude-sonnet-4-6  (default)
- *   haiku  → claude-haiku-4-5-20251001
+ *   opus   → claude-opus-5-5
+ *   sonnet → claude-sonnet-5-5  (default)
+ *   haiku  → claude-haiku-5-5
+ *
+ * Generación 5.5 desde la spec 2026-12-02-modelos-vigentes (antes claude-opus-4-8, claude-sonnet-4-6 y
+ * claude-haiku-4-5-20251001). `modelos:` de sdd.config.yaml manda sobre estos valores.
  *
  * Config en sdd.config.yaml:
  *   llm:
@@ -29,11 +32,12 @@
 
 import { LlmProvider } from './provider-interface.js';
 import { modeloDeNivel } from './niveles.js';
+import { ErrorClaveAusente, ErrorSdkAusente } from './errores.js';
 
 const MODELOS = {
-  opus:   'claude-opus-4-8',
-  sonnet: 'claude-sonnet-4-6',
-  haiku:  'claude-haiku-4-5-20251001',
+  opus:   'claude-opus-5-5',
+  sonnet: 'claude-sonnet-5-5',
+  haiku:  'claude-haiku-5-5',
 };
 
 /** `stop_reason` de la API → motivo neutro del contrato de proveedor. */
@@ -135,6 +139,29 @@ export class AnthropicProvider extends LlmProvider {
      * @type {((opciones: { apiKey: string }) => any) | undefined}
      */
     this.crearCliente = typeof config.crearCliente === 'function' ? config.crearCliente : undefined;
+    /**
+     * Solo para pruebas: cargador del SDK. El SDK es dependencia OPCIONAL (C-10): se importa aquí, en la primera llamada,
+     * nunca al cargar el módulo.
+     * @type {() => Promise<any>}
+     */
+    this.cargarSdk = typeof config.cargarSdk === 'function' ? config.cargarSdk : () => import('@anthropic-ai/sdk');
+  }
+
+  /**
+   * Cliente del SDK con la clave. Sin clave: ErrorClaveAusente (sin intentar cargar nada). Clave sin SDK instalado:
+   * ErrorSdkAusente. Cualquier otro fallo de carga se propaga tal cual: no se disfraza de «no instalado».
+   */
+  async clienteConClave() {
+    if (!this.apiKey) throw new ErrorClaveAusente('anthropic', 'ANTHROPIC_API_KEY');
+    let sdk;
+    try { sdk = await this.cargarSdk(); } catch (e) {
+      const codigo = /** @type {any} */ (e)?.code;
+      if ((codigo === 'ERR_MODULE_NOT_FOUND' || codigo === 'MODULE_NOT_FOUND') && String(/** @type {any} */ (e)?.message ?? '').includes('@anthropic-ai/sdk')) {
+        throw new ErrorSdkAusente('anthropic', '@anthropic-ai/sdk');
+      }
+      throw e;
+    }
+    return new sdk.default({ apiKey: this.apiKey });
   }
 
   /** ADR-21: admite herramientas si tiene con qué llamar (una clave o un cliente inyectado). */
@@ -147,12 +174,8 @@ export class AnthropicProvider extends LlmProvider {
    */
   async conversar({ model, systemPrompt, mensajes, herramientas, maxTokens = 8192, signal }) {
     let client = this._clienteSdk;
-    if (!client) {
-      const sdk = await import('@anthropic-ai/sdk').catch(() => null);
-      // Aquí no hay respuesta de relleno: una conversación inventada acabaría escribiendo archivos
-      if (!sdk || !this.apiKey) throw new Error('Anthropic: falta el SDK o la clave de API; no se puede conversar con herramientas.');
-      client = new sdk.default({ apiKey: this.apiKey });
-    }
+    // Aquí no hay respuesta de relleno: una conversación inventada acabaría escribiendo archivos
+    if (!client) client = await this.clienteConClave();
     const messages = mensajes.map(aMensajeApi);
     // Cada turno reenvía la conversación entera. Con la caché activa se marcan dos puntos de corte:
     // el prompt de sistema (fijo en toda la tarea) y el final de la conversación, de modo que el turno
@@ -188,11 +211,8 @@ export class AnthropicProvider extends LlmProvider {
     if (this.crearCliente) {
       client = this.crearCliente({ apiKey: this.apiKey });
     } else {
-      const sdk = await import('@anthropic-ai/sdk').catch(() => null);
-      if (!sdk || !this.apiKey) {
-        return { output: `[stub-anthropic] sin SDK o API key. Prompt: ${userPrompt.slice(0, 80)}` };
-      }
-      client = new sdk.default({ apiKey: this.apiKey });
+      // Antes devolvía texto de relleno: una ejecución sin clave parecía normal. El proveedor de pruebas es `stub`, y se elige
+      client = await this.clienteConClave();
     }
 
     const res = await client.messages.create(

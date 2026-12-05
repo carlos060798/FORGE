@@ -21,6 +21,7 @@
     "design_system_path": { "type": "string" },
     "spec_draft_path": { "type": "string" },
     "spec_activa": { "type": "string" },
+    "especificacion_activa": { "type": "string", "description": "Alias de spec_activa que escriben los comandos /sdd.*" },
     "plan_activo": { "type": "string" },
     "artefactos_sesion": {
       "type": "object",

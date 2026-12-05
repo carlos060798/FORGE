@@ -14,10 +14,22 @@ import { join } from 'node:path';
 import { validarRuntime } from '../sandbox/politica.js';
 import { leerVariable } from '../entorno.js';
 import { tablaPorToken } from '../precios.js';
-import { esNivel, NOMBRES_DE_NIVEL } from '../llm-providers/niveles.js';
+import { TOPE_POR_DEFECTO_USD } from '../libro-costos.js';
+import { esNivel, NOMBRES_DE_NIVEL, rango } from '../llm-providers/niveles.js';
+import { leerModoDeYaml, ErrorModo } from '../modos/lector.js';
+import { resolverModo } from '../modos/resolver.js';
+import { CODIGOS_SALIDA_MODO } from '../modos/tabla.js';
+
+const avisosDeModo = new Set();
+/** @param {string} texto */
+function avisarModo(texto) {
+  if (avisosDeModo.has(texto)) return;
+  avisosDeModo.add(texto);
+  console.warn(`[Fragua] .sdd/sdd.config.yaml: ${texto}`);
+}
 
 /** Tope de gasto por defecto (USD) y techo de lo que un archivo del proyecto puede declarar. */
-export const TOPE_POR_DEFECTO_USD = 2.0;
+export { TOPE_POR_DEFECTO_USD };
 const topesAvisados = new Set();
 /** @param {number} pedido */
 function avisarTopeIgnorado(pedido) {
@@ -73,6 +85,8 @@ const SIN_PRECIO = ['avisar', 'rechazar'];
 const IMPLEMENTADORES = ['bloque', 'turnos'];
 const TOPE_TURNOS = 200;
 const MUTACION = ['no', 'informar', 'exigir'];
+/** Claves que se leen sin valor por defecto: `sandbox.requerido` (ADR-65, core/ciclo/entorno-pruebas.js). */
+const SIN_VALOR_POR_DEFECTO = /** @type {Record<string, string[]>} */ ({ sandbox: ['requerido'] });
 
 /**
  * ¿Es `clave` una clave que la sección `nombre` reconoce? Solo estas se vigilan por sangría: una
@@ -83,7 +97,7 @@ function claveConocida(nombre, clave) {
   if (nombre === 'modelos') return esNivel(clave);
   if (nombre === 'precios') return Object.keys(SUFIJOS_TODOS).some((s) => clave.endsWith(s) && clave.length > s.length);
   const defectos = /** @type {Record<string, object>} */ (POR_DEFECTO)[nombre];
-  return Boolean(defectos) && Object.prototype.hasOwnProperty.call(defectos, clave);
+  return (Boolean(defectos) && Object.prototype.hasOwnProperty.call(defectos, clave)) || Boolean(SIN_VALOR_POR_DEFECTO[nombre]?.includes(clave));
 }
 
 /**
@@ -430,6 +444,15 @@ export function leerConfigCiclo(cwd, overrides = {}) {
       throw new Error(`motor.${clave} no válido: "${texto ?? config.motor[clave]}". Debe ser un entero ≥ 1.`);
     }
   }
+  // Modos (spec 2026-11-27-modos-de-riesgo-y-persona, ADR-28 en propuesta): sobre el mínimo del modo el
+  // proyecto solo SUBE (core/modos/resolver.js). Sin `modo:` el modo es `personal` y nada cambia (CA-001-04).
+  const modo = leerModoDeYaml(yaml);
+  const resuelto = resolverModo({ riesgo: modo.riesgo, datos: modo.datos, proyecto: { mutacion: config.motor.mutacion, mutacion_minima: config.motor.mutacion_minima } });
+  const exigencias = resuelto.exigencias;
+  config.motor.mutacion = exigencias.mutacion;
+  config.motor.mutacion_minima = exigencias.mutacion_minima;
+  for (const a of resuelto.avisos) avisarModo(a);
+
   const topeEnv = leerVariable('BUDGET_USD');
   let topeDelUsuario = false;
   if (topeEnv) {
@@ -439,7 +462,7 @@ export function leerConfigCiclo(cwd, overrides = {}) {
   // El tope de gasto protege al USUARIO: un archivo del proyecto (que puede ser de un repositorio ajeno)
   // puede BAJARLO, nunca subirlo por encima del valor por defecto. Subirlo lo decide el usuario en su
   // entorno (FRAGUA_BUDGET_USD / FORGE_BUDGET_USD) o con --presupuesto-extra al reanudar.
-  if (!topeDelUsuario && config.presupuesto.tope_usd > TOPE_POR_DEFECTO_USD) {
+  if (!topeDelUsuario && config.presupuesto.tope_usd > exigencias.tope_proyecto_usd) {
     avisarTopeIgnorado(config.presupuesto.tope_usd);
     config.presupuesto.tope_usd = TOPE_POR_DEFECTO_USD;
   }
@@ -455,6 +478,12 @@ export function leerConfigCiclo(cwd, overrides = {}) {
   }
   if (!MODOS.includes(config.motor.modo)) {
     throw new Error(`motor.modo desconocido: "${config.motor.modo}". Valores válidos: ${MODOS.join(', ')}`);
+  }
+  if (exigencias.aislamiento === 'contenedor' && config.motor.modo !== 'ciclo') {
+    throw new ErrorModo('aislamiento_obligatorio', `el modo «${resuelto.riesgoEfectivo}» exige ejecución aislada (ciclo verificado en contenedor): motor.modo: ${config.motor.modo} (o --motor ${config.motor.modo}) ejecutaría las pruebas en tu equipo. Quita esa opción, o baja de modo con «fragua aprobar modo».`);
+  }
+  if (exigencias.piso_nivel_qa !== 'ninguno' && rango(config.motor.nivel_maximo) < rango(exigencias.piso_nivel_qa)) {
+    throw new ErrorModo('piso_modelo', `el modo «${resuelto.riesgoEfectivo}» exige que el rol qa use al menos el nivel «${exigencias.piso_nivel_qa}», y motor.nivel_maximo = «${config.motor.nivel_maximo}» lo dejaría por debajo. Sube motor.nivel_maximo (o FRAGUA_NIVEL_MAXIMO) o baja de modo con «fragua aprobar modo».`, CODIGOS_SALIDA_MODO.PISO_MODELO);
   }
   if (config.presupuesto.umbral_degradacion_usd > config.presupuesto.tope_usd) {
     config.presupuesto.umbral_degradacion_usd = config.presupuesto.tope_usd;

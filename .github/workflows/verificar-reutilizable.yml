@@ -1,0 +1,113 @@
+name: Veredicto de Fragua (reutilizable)
+
+# Otro repositorio lo llama para que una solicitud de cambio, escrita con cualquier agente de código o a mano,
+# reciba el veredicto de `fragua verificar`: las pruebas del proyecto, en un contenedor sin red, sin modelo y sin
+# secretos. Uso, límites y qué está sin comprobar: docs/verificar-en-ci.md. Spec 2026-12-04-veredicto-en-solicitudes-de-cambio.
+on:
+  workflow_call:
+    inputs:
+      fragua-ref:
+        description: "Commit completo (40 caracteres) de Fragua que juzga: el mismo con el que se llama a este flujo"
+        required: true
+        type: string
+      fragua-repositorio:
+        description: "Repositorio de Fragua"
+        required: false
+        type: string
+        default: "carlos060798/FORGE"
+      directorio:
+        description: "Carpeta del proyecto a verificar, relativa a la raíz"
+        required: false
+        type: string
+        default: "."
+      comando:
+        description: "Orden de pruebas, si no vale la que se detecta"
+        required: false
+        type: string
+        default: ""
+      mutacion-minima:
+        description: "Entre 0 y 1: exige detectar esa proporción de cambios deliberados en lo que la solicitud cambia"
+        required: false
+        type: string
+        default: ""
+      minutos:
+        description: "Tiempo máximo del trabajo"
+        required: false
+        type: number
+        default: 20
+    outputs:
+      veredicto:
+        description: "pasa, falla, sin_pruebas o infraestructura"
+        value: ${{ jobs.verificar.outputs.veredicto }}
+      codigo:
+        description: "0 pasa; 1 falla o sin pruebas; 4 sin aislamiento"
+        value: ${{ jobs.verificar.outputs.codigo }}
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: fragua verificar
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.minutos }}
+    outputs:
+      veredicto: ${{ steps.veredicto.outputs.veredicto }}
+      codigo: ${{ steps.veredicto.outputs.codigo }}
+
+    steps:
+      # Una rama o una etiqueta pueden moverse: solo un commit completo fija qué código juzga
+      - name: Comprobar la referencia de Fragua
+        shell: bash
+        env:
+          REFERENCIA: ${{ inputs.fragua-ref }}
+        run: |
+          if [[ ! "$REFERENCIA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::fragua-ref debe ser un commit completo de 40 caracteres hexadecimales."
+            exit 1
+          fi
+
+      - name: Copiar el proyecto
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          path: proyecto
+          persist-credentials: false
+          # La historia solo hace falta para saber qué cambió respecto a la base
+          fetch-depth: ${{ inputs.mutacion-minima != '' && '0' || '1' }}
+
+      - name: Copiar Fragua en el commit pedido
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: ${{ inputs.fragua-repositorio }}
+          ref: ${{ inputs.fragua-ref }}
+          path: fragua
+          persist-credentials: false
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+
+      # Solo las dependencias de Fragua. Las del proyecto se instalan dentro de la imagen aislada, nunca aquí.
+      - name: Instalar Fragua
+        working-directory: fragua
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+      - name: Verificar
+        id: veredicto
+        env:
+          VEREDICTO_PROYECTO: ${{ github.workspace }}/proyecto
+          VEREDICTO_DIRECTORIO: ${{ inputs.directorio }}
+          VEREDICTO_COMANDO: ${{ inputs.comando }}
+          VEREDICTO_MUTACION_MINIMA: ${{ inputs.mutacion-minima }}
+          VEREDICTO_BASE: ${{ github.event.pull_request.base.sha }}
+          VEREDICTO_INFORME: ${{ runner.temp }}/veredicto-fragua.json
+        run: node fragua/scripts/verificar-en-ci.mjs
+
+      - name: Subir el informe
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: veredicto-fragua
+          path: ${{ runner.temp }}/veredicto-fragua.json
+          if-no-files-found: ignore

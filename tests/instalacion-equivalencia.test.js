@@ -5,10 +5,14 @@
  * idéntica salvo por una decisión explícita: desde ADR-24 (2026-11-09) sin opciones se instalan los comandos
  * del perfil esencial, y `--perfil completo` los 39.
  *
+ * Desde la spec 2026-12-04-perfil-esencial-solo-lo-que-usa (C-06) el esencial trae además solo los agentes y las skills de su
+ * perfil (decisión explícita: antes llegaban los 14 agentes y las 31 skills); `--perfil completo` sigue trayendo todo.
+ *
  * La foto es de rutas (no de contenidos): los contenidos de commands/, agents/, skills/ y
- * claude-hooks/ se comparan con su origen en el plugin, para que añadir un comando no rompa la foto.
+ * guardian/ se comparan con su origen en el plugin, para que añadir un comando no rompa la foto.
  */
 
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync, existsSync } from "node:fs";
@@ -16,6 +20,7 @@ import { join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { forge, ROOT } from "./instalacion-ayudas.js";
 import { PERFILES } from "../core/instalacion/perfiles.js";
+import { SOLO_DEL_AUTONOMO, SOLO_DEL_PLUGIN } from "../core/instalacion/guardian-autonomo.js";
 
 /** Rutas estables fuera de las cuatro carpetas copiadas del plugin (foto tomada antes del cambio). */
 const FOTO_ESTABLE = [
@@ -53,14 +58,20 @@ function esperadoDeClaude(completo) {
   const lista = [];
   const esencial = new Set(/** @type {readonly string[]} */ (PERFILES.esencial.comandos).map((c) => `${c}.md`));
   for (const f of readdirSync(join(ROOT, "commands"))) if (f.endsWith(".md") && (completo || esencial.has(f))) lista.push(`.claude/commands/${f}`);
-  for (const f of readdirSync(join(ROOT, "agents"))) if (f.endsWith(".md")) lista.push(`.claude/agents/${f}`);
+  const agentes = new Set(/** @type {readonly string[]} */ (PERFILES.esencial.agentes).map((a) => `${a}.md`));
+  const skills = new Set(PERFILES.esencial.skills);
+  for (const f of readdirSync(join(ROOT, "agents"))) if (f.endsWith(".md") && (completo || agentes.has(f))) lista.push(`.claude/agents/${f}`);
   for (const e of readdirSync(join(ROOT, "skills"), { withFileTypes: true })) {
+    if (!completo && !skills.has(e.name.replace(/\.md$/, ""))) continue;
     if (e.isFile() && e.name.endsWith(".md")) lista.push(`.claude/skills/${e.name}`);
     else if (e.isDirectory()) for (const r of arbol(join(ROOT, "skills", e.name))) lista.push(`.claude/skills/${e.name}/${r}`);
   }
-  for (const e of readdirSync(join(ROOT, "claude-hooks"), { withFileTypes: true })) {
-    if (e.isDirectory()) for (const r of arbol(join(ROOT, "claude-hooks", e.name))) lista.push(`.claude/hooks/${e.name}/${r}`);
-    else if (/\.(js|sh)$/.test(e.name)) lista.push(`.claude/hooks/${e.name}`);
+  // Los archivos de guardian/ que son solo de la copia autónoma de las otras herramientas (`.fragua/guardian`, spec
+  // 2026-11-29-guardian-autonomo) NO van a `.claude/hooks/`: la foto de Claude Code no cambia (CA-A11).
+  for (const e of readdirSync(join(ROOT, "guardian"), { withFileTypes: true })) {
+    if (e.isDirectory()) { for (const r of arbol(join(ROOT, "guardian", e.name))) if (!SOLO_DEL_AUTONOMO.includes(`${e.name}/${r}`)) lista.push(`.claude/hooks/${e.name}/${r}`); }
+    else if (SOLO_DEL_AUTONOMO.includes(e.name) || SOLO_DEL_PLUGIN.includes(e.name)) continue;
+    else if (/\.(js|sh)$/.test(e.name) || e.name === "package.json") lista.push(`.claude/hooks/${e.name}`); // package.json: "type": "module" de los hooks
   }
   return lista;
 }
@@ -80,10 +91,11 @@ describe("CA-002-01 — forge init/update sin opciones: el árbol no cambia", ()
       assert.deepEqual(claude, esperadoDeClaude(completo).sort(), "las cuatro carpetas de .claude coinciden con el plugin (comandos según el perfil)");
       const estables = todas.filter((r) => !/^\.claude\/(commands|agents|skills|hooks)\//.test(r) && !r.startsWith(".sdd/docs/") && !r.startsWith(".sdd/plantillas/"));
       assert.deepEqual(estables, FOTO_ESTABLE);
-      // contenido: los comandos copiados son los del plugin, byte a byte
+      // contenido: los comandos copiados son los generados para Claude Code, resueltos para un proyecto (sin la variable del plugin)
       for (const f of readdirSync(join(ROOT, "commands")).filter((x) => x.endsWith(".md"))) {
         if (!existsSync(join(cwd, ".claude", "commands", f))) continue; // fuera del perfil
-        assert.equal(readFileSync(join(cwd, ".claude", "commands", f), "utf8"), readFileSync(join(ROOT, "commands", f), "utf8"));
+        const delPlugin = readFileSync(join(ROOT, "anfitriones", "claude", "commands", f), "utf8").replace(/\r\n/g, "\n");
+        assert.equal(readFileSync(join(cwd, ".claude", "commands", f), "utf8"), delPlugin.replaceAll("${CLAUDE_PLUGIN_ROOT}", "$(fragua ruta-paquete)"), f);
       }
       // sin opciones no hay carpetas de otras herramientas
       for (const otra of [".agents", ".github", ".cursor", ".gemini", ".devin", ".opencode", ".kiro"]) assert.ok(!existsSync(join(cwd, otra)), otra);

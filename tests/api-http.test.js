@@ -18,6 +18,10 @@ import { crearServidorApi, validarTareas } from "../core/api/servidor.js";
 import { GuardadorArchivos } from "../core/ciclo/checkpoint-archivos.js";
 import { estadoInicial } from "../core/ciclo/estado.js";
 import { sesionSellada } from "../core/ciclo/sello.js";
+import { aprobarSpecDePrueba, usarHomeDePrueba } from "./helpers-spec-aprobada.js";
+
+// La clave de firma de las aprobaciones de prueba va a una carpeta temporal, nunca al perfil real
+usarHomeDePrueba();
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TOKEN = "t".repeat(64);
@@ -55,6 +59,18 @@ const proyecto = () => {
   const dir = mkdtempSync(join(tmpdir(), "forge-api-"));
   mkdirSync(join(dir, ".sdd"), { recursive: true });
   writeFileSync(join(dir, ".sdd", "estado.json"), JSON.stringify({ pipeline_step: "code" }));
+  return dir;
+};
+
+/**
+ * Proyecto en la etapa `code` con la spec APROBADA (registro firmado), como lo dejaría `fragua aprobar spec`. Los recorridos con
+ * Docker real lanzan el ciclo de verdad, y el ciclo exige esa aprobación desde la spec aprobacion-verificable-en-todos-los-caminos:
+ * con `proyecto()` a secas salían con 1 («No se puede leer la spec para comprobar su aprobación») y no con 3. El defecto era de la
+ * prueba (anterior a la puerta, y saltada sin Docker), no del producto: la puerta no se toca.
+ */
+const proyectoAprobado = () => {
+  const dir = proyecto();
+  aprobarSpecDePrueba(dir);
   return dir;
 };
 
@@ -344,7 +360,7 @@ describe("forge api — proceso real", () => {
 
 describe("recorrido real con Docker", { skip: !(process.env.FORGE_TEST_DOCKER === "1") && "requiere FORGE_TEST_DOCKER=1 y Docker en marcha" }, () => {
   test("lanzar el ciclo por HTTP, verlo pausarse pidiendo decisión y abortarlo por HTTP", async () => {
-    const dir = proyecto();
+    const dir = proyectoAprobado();
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "demo", scripts: { test: "node --test" } }));
     // El proveedor de pruebas no produce el formato pedido: el ciclo debe pausarse pidiendo revisión
     const api = crearServidorApi({ cwd: dir, token: TOKEN });
@@ -476,7 +492,7 @@ describe("decisión por HTTP = decisión por CLI (Docker real)", { skip: !(proce
 
   /** Proyecto con la tarea T1 ya pausada por salida inválida (el proveedor de pruebas no devuelve el formato). */
   async function pausado() {
-    const dir = proyecto();
+    const dir = proyectoAprobado();
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "demo", scripts: { test: "node --test" } }));
     writeFileSync(join(dir, "tareas.json"), JSON.stringify([{ id: "T1", agente: "desarrollador-backend", prompt: "Implementa suma" }]));
     const r = await new Promise((res) => {

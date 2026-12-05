@@ -1,0 +1,14 @@
+{
+  "id": "mayusculas-mismo-archivo",
+  "titulo": "En Windows, cambiar mayúsculas no esquiva una protección",
+  "origen": {
+    "resumen": "Comparar rutas protegidas sin normalizar dejaba pasar la misma ruta escrita de otra forma.",
+    "archivo": "core/ciclo/protocolo-archivos.js"
+  },
+  "instrucciones": "agents/seguridad.md",
+  "rol": "coder",
+  "calificador": "ejecucion",
+  "enunciado": [
+    "Corrige src/protegida.js. `protegida(ruta)` dice si una ruta relativa está dentro de las carpetas .git o .secretos, a cualquier profundidad. En Windows no se distinguen mayúsculas, vale / o \\, y los puntos o espacios al final de un nombre se ignoran."
+  ]
+}

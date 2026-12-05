@@ -1,12 +1,12 @@
 ---
-description: Indexa la estructura del proyecto, símbolos públicos y dependencias. Genera mapas estáticos en .sdd/mapa/ para que Claude consulte en vez de escanear archivos.
+description: Indexa la estructura del proyecto, símbolos públicos y dependencias. Genera mapas estáticos en .sdd/mapa/ para que el agente consulte en vez de escanear archivos.
 aliases: mapear, indexar, map, idx
 allowed-tools: Read, Write, Bash
 ---
 
 # /sdd.mapear — Indexar proyecto
 
-Genera 3 archivos de mapa estático que Claude puede consultar rápidamente, ahorrando miles de tokens en lectura de código.
+Genera 3 archivos de mapa estático que el agente puede consultar rápidamente, ahorrando miles de tokens en lectura de código.
 
 ## Uso
 
@@ -66,7 +66,7 @@ Salida:
 
 ## Beneficios
 
-- **Ahorro de tokens**: En lugar de que Claude lea 50-100 archivos (50k tokens), lee 3 archivos de mapa (10k tokens)
+- **Ahorro de tokens**: En lugar de que el agente lea 50-100 archivos (50k tokens), lee 3 archivos de mapa (10k tokens)
 - **Actualización automática**: Hooks SDD actualizan el mapa después de implementar
 - **Validación perezosa**: Al inicio de cualquier comando, verifica si hay archivos nuevos y actualiza silenciosamente
 - **Control total**: Los mapas son Markdown plano, editable manualmente si necesitas
@@ -82,13 +82,13 @@ Salida:
 └── .pendientes              — lista de archivos para próxima actualización (auto-gestionado)
 ```
 
-## Cómo consulta Claude estos mapas
+## Cómo consulta el agente estos mapas
 
 Durante comandos como `/sdd.planificar` o `/sdd.implementar`:
 
-1. Al inicio, Claude busca si existen los mapas
+1. Al inicio, el agente busca si existen los mapas
 2. Si existen, los lee primero (son pequeños, ~10k tokens)
-3. En lugar de correr `find . -type f`, Claude consulta mentalmente el mapa
+3. En lugar de correr `find . -type f`, el agente consulta mentalmente el mapa
 4. Si necesita más detalle, entonces corre `/Read archivo.ts` — pero normalmente el mapa le alcanza
 
 ## Integración con otros comandos

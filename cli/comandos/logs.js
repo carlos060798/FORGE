@@ -18,11 +18,11 @@ export function cmdLogs(args) {
   const ledgerPath = join(process.cwd(), ".sdd", "observabilidad", "consumo.jsonl");
 
   console.log("");
-  titulo("FORGE — Historial de consumo (.sdd/observabilidad/consumo.jsonl)");
+  titulo("Fragua — Historial de consumo (.sdd/observabilidad/consumo.jsonl)");
 
   if (!existsSync(ledgerPath)) {
     aviso("El archivo consumo.jsonl no existe todavía.");
-    aviso("Se crea automáticamente cuando los agentes FORGE ejecutan tareas.");
+    aviso("Se crea automáticamente cuando los agentes Fragua ejecutan tareas.");
     console.log("");
     return;
   }

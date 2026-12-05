@@ -15,11 +15,14 @@
  *  e)    Dos `forge integraciones aprobar` simultáneos no duplican la publicación.
  */
 
+import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { test, describe, after } from 'node:test';
 import { ENTORNO_USUARIO, conHuella } from './fixtures/integraciones/entorno-usuario.mjs';
 import { leerPendiente, vistaPrevia } from '../core/integraciones/aprobacion.js';
 import { directorioDeEstado } from '../core/integraciones/estado-usuario.js';
 import assert from 'node:assert/strict';
+// La CLI exige la aprobación firmada de la spec desde `plan`: se firma con el FORGE_HOME temporal de ENTORNO_USUARIO
+import { aprobarSpecDePrueba } from './helpers-spec-aprobada.js';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -638,6 +641,7 @@ describe('HU-005 con la integración ausente o apagada, `forge run` no nota nada
     if (extra !== null) writeFileSync(join(dir, '.sdd', 'sdd.config.yaml'), `motor:\n  modo: clasico\n${extra}`);
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'demo', scripts: { test: 'node --test' } }));
     writeFileSync(join(dir, 'tareas.json'), JSON.stringify([{ id: 'T1', agente: 'arquitecto', prompt: 'Planifica la suma' }, { id: 'T2', agente: 'tester', prompt: 'Escribe las pruebas de la suma' }]));
+    aprobarSpecDePrueba(dir);
     return dir;
   }
 
