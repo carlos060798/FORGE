@@ -92,7 +92,7 @@
     "url": "https://github.com/carlos060798/FORGE.git"
   },
   "dependencies": {
-    "acorn": "^8.17.0"
+    "acorn": "^8.19.0"
   },
   "optionalDependencies": {
     "@anthropic-ai/sdk": "^0.132.1"
