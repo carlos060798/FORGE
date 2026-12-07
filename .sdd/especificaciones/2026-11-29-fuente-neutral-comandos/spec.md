@@ -182,7 +182,7 @@ Las pruebas son con directorios temporales y sin modelo (`AGENTS.md`).
 
 ## 9. Desglose en tareas
 
-Esfuerzo: S = menos de media sesión, M = una sesión, L = más de una. «Fase previa» es la fase del plan MVP (`C:\Users\usuario\.claude\plans\hidden-conjuring-raven.md`) que debe estar **fusionada** antes. Estado de la rama de partida `tmp/f6b`: ya incluye 1A, 2A, 2B, 2C y 3 `[V]`; **no** 1B, 4 ni 5. Las fases 4 y 5 editan los archivos que mide el baseline (`commands/forge.md`, `sdd.crear-app.md`, `sdd.modo.md`, `sdd.qa.md`, `skills/modo-guiado`, `skills/deploy-vercel`, `docs/ANFITRIONES.md`), por eso el baseline va después.
+Esfuerzo: S = menos de media sesión, M = una sesión, L = más de una. «Fase previa» es la fase del plan MVP (un archivo del dueño, fuera del repositorio) que debe estar **fusionada** antes. Estado de la rama de partida `tmp/f6b`: ya incluye 1A, 2A, 2B, 2C y 3 `[V]`; **no** 1B, 4 ni 5. Las fases 4 y 5 editan los archivos que mide el baseline (`commands/forge.md`, `sdd.crear-app.md`, `sdd.modo.md`, `sdd.qa.md`, `skills/modo-guiado`, `skills/deploy-vercel`, `docs/ANFITRIONES.md`), por eso el baseline va después.
 
 ### Alternativa (a), recomendada
 

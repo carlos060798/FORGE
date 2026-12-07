@@ -9,6 +9,8 @@ metadata:
 
 # Skill: Token Budget
 
+> **Es una guía para el modelo, no un control.** El tope de gasto lo impone el motor (`core/libro-costos.js`); aquí solo hay estimaciones con pesos relativos.
+
 ## Propósito
 
 Antes de lanzar una fase costosa (planificación, análisis 7-dimensiones, implementación de 10+ tareas), esta skill proyecta el costo estimado en tokens y recomienda la estrategia de ejecución más eficiente. Evita sorpresas de presupuesto a mitad de un proyecto largo.

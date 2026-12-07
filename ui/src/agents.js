@@ -1,5 +1,6 @@
 // @ts-check
-import { onConsumo } from "/src/sse.js";
+import { onConsumo, onEstado } from "/src/sse.js";
+import { aTexto, esc, formatBytes, objetos } from "/src/texto.js";
 
 // Módulo de agentes activos — se embebe dentro del nodo activo del grafo.
 // Pollea /agentes c/3s y actualiza el slot #agents-inline en pipeline.
@@ -11,27 +12,16 @@ const MODELO_BADGE = {
 };
 
 function modeloBadge(modelo) {
-  const m = String(modelo ?? "").toLowerCase();
+  const m = aTexto(modelo).toLowerCase();
   const found = Object.entries(MODELO_BADGE).find(([k]) => m.includes(k));
   if (!found) return `<span class="agent-model">${esc(modelo)}</span>`;
   const [, { label, color }] = found;
   return `<span class="agent-model" style="color:${color}">${label}</span>`;
 }
 
-function esc(str) {
-  return String(str ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-}
-
-function formatBytes(n) {
-  if (!n) return "–";
-  if (n < 1024) return n + " B";
-  return (n / 1024).toFixed(1) + " KB";
-}
-
-function renderAgentes(agentes) {
-  const slot = document.getElementById("agents-inline");
-  if (!slot) return;
-  if (!agentes || agentes.length === 0) {
+function renderAgentes(slot, datos) {
+  const agentes = objetos(datos);
+  if (agentes.length === 0) {
     slot.innerHTML = `<p class="agents-empty">Sin agentes activos en los últimos 60s</p>`;
     return;
   }
@@ -62,8 +52,11 @@ function recargarAgentes() {
   fetch("/agentes")
     .then(r => r.json())
     .then(data => {
+      const slot = document.getElementById("agents-inline");
+      if (!slot) return;
       const hash = JSON.stringify(data);
-      if (hash !== lastHash) { lastHash = hash; renderAgentes(data); }
+      // La vista del flujo vuelve a crear el hueco al redibujarse: si está vacío se rellena aunque nada haya cambiado
+      if (hash !== lastHash || !slot.innerHTML) { lastHash = hash; renderAgentes(slot, data); }
     })
     .catch(() => {});
 }
@@ -71,4 +64,5 @@ function recargarAgentes() {
 export function init() {
   recargarAgentes();
   onConsumo(recargarAgentes);
+  onEstado(recargarAgentes);
 }

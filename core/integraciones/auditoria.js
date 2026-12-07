@@ -34,7 +34,7 @@ import { ErrorVariableEnConflicto, leerVariable } from '../entorno.js';
 export const topeDiarioDe = (/** @type {number} */ tope) => Math.min(tope * 5, 200);
 
 /** Operaciones auditables; cada una es un tipo de evento `integracion:<operacion>`. */
-export const OPERACIONES_AUDITADAS = Object.freeze(['leer_elemento', 'comentar', 'proponer_cambio', 'comprobar_alcance', 'publicar']);
+export const OPERACIONES_AUDITADAS = Object.freeze(['leer_elemento', 'comentar', 'proponer_cambio', 'comprobar_alcance', 'publicar', 'comparar_historias', 'crear_historias']);
 
 const PROVEEDOR = /^[a-z][a-z0-9_-]{0,30}$/;
 

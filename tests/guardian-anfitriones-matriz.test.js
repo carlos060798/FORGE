@@ -101,3 +101,29 @@ describe("mismo veredicto en los 8 anfitriones", () => {
     }
   });
 });
+
+// Spec 2026-12-06-agnosticismo-y-contexto-medible, Fase 2: nombres de herramientas de Codex que faltaban en la tabla
+describe("Codex: local_shell, shell, exec_command y write_file", () => {
+  test("se traducen por su nombre: las de terminal a `terminal` y write_file a `escribir`", () => {
+    for (const [nombre, entrada] of /** @type {[string, any][]} */ ([["local_shell", { command: ["bash", "-lc", "ls"] }], ["shell", { command: ["ls"] }], ["exec_command", { cmd: "ls" }]])) {
+      const [ev] = traducirEvento("codex", { tool_name: nombre, tool_input: entrada });
+      assert.equal(ev.tool_name, "Bash", `${nombre}: ${JSON.stringify(ev)}`);
+      assert.equal(typeof ev.tool_input.command, "string", nombre);
+    }
+    const [w] = traducirEvento("codex", { tool_name: "write_file", tool_input: { path: "src/a.js", content: "x" } });
+    assert.equal(w.tool_name, "Write");
+  });
+  test("local_shell con rm -rf se bloquea (orden en forma de lista)", () => {
+    assert.equal(veredicto("codex", { tool_name: "local_shell", tool_input: { command: ["bash", "-lc", "rm -rf .claude"] } }).codigo, 2);
+  });
+  test("exec_command con la orden en `cmd` se bloquea", () => {
+    assert.equal(veredicto("codex", { tool_name: "exec_command", tool_input: { cmd: "rm -rf .claude" } }).codigo, 2);
+  });
+  test("write_file sobre .claude/settings.json se bloquea", () => {
+    assert.equal(veredicto("codex", { tool_name: "write_file", tool_input: { path: ".claude/settings.json", content: "{}" } }).codigo, 2);
+  });
+  test("un nombre desconocido que trae `command` o `cmd` se trata como terminal", () => {
+    assert.equal(veredicto("codex", { tool_name: "herramienta_nueva", tool_input: { cmd: "rm -rf .claude" } }).codigo, 2);
+    assert.equal(veredicto("antigravity", { toolCall: { name: "herramienta_nueva", args: { command: "rm -rf .claude" } } }).codigo, 2);
+  });
+});

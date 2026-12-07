@@ -41,8 +41,8 @@ function entorno(extra = {}) {
 }
 
 describe("esquemas", () => {
-  test("son exactamente cinco herramientas, cada una con nombre, descripción y esquema de entrada", () => {
-    assert.deepEqual(ESQUEMAS_HERRAMIENTAS.map((e) => e.nombre), ["leer_archivo", "listar", "buscar", "editar", "ejecutar_pruebas"]);
+  test("son exactamente seis herramientas, cada una con nombre, descripción y esquema de entrada", () => {
+    assert.deepEqual(ESQUEMAS_HERRAMIENTAS.map((e) => e.nombre), ["leer_archivo", "listar", "buscar", "editar", "ejecutar_pruebas", "leer_skill"]);
     for (const e of ESQUEMAS_HERRAMIENTAS) {
       assert.match(e.nombre, /^[a-zA-Z0-9_-]{1,128}$/);
       assert.ok(e.descripcion.length > 40, e.nombre);

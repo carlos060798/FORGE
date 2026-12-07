@@ -91,7 +91,8 @@ describe('F1.6 carga perezosa: prueba estática', () => {
   test('el propio paquete solo depende de módulos de Node y de módulos internos conocidos (sin dependencias nuevas)', () => {
     const dir = join(RAIZ, 'core', 'integraciones');
     // Módulos de core/ que el paquete puede importar, como rutas absolutas (valen desde proveedores/ también)
-    const internos = new Set(['estado-usuario.js', 'ciclo/redactar.js', 'ciclo/config.js', 'ciclo/checkpoint-archivos.js', 'ciclo/estado.js','ciclo/protocolo-archivos.js', 'escritura-segura.js', 'event-log.js', 'entorno.js'].map((r) => join(RAIZ, 'core', r)));
+    // config-proyecto.js: cómo se lee el texto de sdd.config.yaml, común con el resto del motor (solo usa node:)
+    const internos = new Set(['estado-usuario.js', 'ciclo/redactar.js', 'ciclo/config.js', 'ciclo/checkpoint-archivos.js', 'ciclo/estado.js','ciclo/protocolo-archivos.js', 'escritura-segura.js', 'event-log.js', 'entorno.js', 'config-proyecto.js'].map((r) => join(RAIZ, 'core', r)));
     for (const f of archivosJs(dir)) {
       const texto = readFileSync(f, 'utf8');
       for (const m of texto.matchAll(ESPECIFICADORES)) {

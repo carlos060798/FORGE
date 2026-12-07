@@ -45,8 +45,9 @@ function rutasDelPerfil(/** @type {string} */ clave) {
   const p = PERFILES[clave];
   /** @type {string[]} */ const r = [];
   if (p.hooks) r.push(p.hooks.archivo, ...(p.hooks.desactivan ?? []));
-  // `.mcp.json` sigue editable por decisión del dueño (D2)
-  if (p.mcp && p.mcp.archivo !== ".mcp.json") r.push(p.mcp.archivo);
+  // `.mcp.json` sigue editable por decisión del dueño (D2). `opencode.json` es además la configuración general de la herramienta:
+  // protegerlo es otra decisión del dueño (spec 2026-12-05-herramientas-al-dia, fuera de alcance)
+  if (p.mcp && p.mcp.archivo !== ".mcp.json" && p.mcp.archivo !== "opencode.json") r.push(p.mcp.archivo);
   if (p.agentes.carpeta) r.push(`${p.agentes.carpeta}/revisor.md`);
   if (p.comandos.carpeta) r.push(`${p.comandos.carpeta}/sdd/x.md`);
   for (const c of [p.skills.proyecto, ...p.leeTambien.map((x) => x.proyecto)]) if (c) r.push(`${c}/forge/SKILL.md`);
@@ -64,6 +65,11 @@ describe("CA-002-01: lo que la tabla de perfiles declara es ruta protegida", () 
       ".agents/agents/x.md", ".gemini/commands/sdd/x.toml", ".cursor/agents/x.md", ".kiro/settings/mcp.json", ".github/copilot/settings.json",
       ".github/copilot/settings.local.json", ".devin/config.json", ".devin/config.local.json", ".github/hooks/otro.json", ".cursor/hooks/x.sh",
       ".opencode/plugins/otro.js", "sub/../.codex/config.toml"]) assert.equal(esRutaCriticaDelGuardian(r), true, r);
+  });
+  test("opencode carga extensiones de `plugin/` y de `plugins/`: las dos carpetas están protegidas", () => {
+    for (const r of [".opencode/plugin/otro.js", ".opencode/plugin/otro.ts", ".opencode/plugins/otro.ts"]) assert.equal(esRutaCriticaDelGuardian(r), true, r);
+    bloquea("cp otro.js .opencode/plugin/");
+    bloquea("echo x > .opencode/plugin/otro.js");
   });
   test("lo que sigue editable (declarado)", () => {
     for (const r of ["CLAUDE.md", "AGENTS.md", "GEMINI.md", ".mcp.json", ".codex/config.toml.bak", ".codex/notas.md", ".cursor/rules/x.mdc", ".agents/rules/x.md",

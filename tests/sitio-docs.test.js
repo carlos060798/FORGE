@@ -68,8 +68,11 @@ describe("docs-site: contenido al día", () => {
     assert.ok(PAGES["ciclo-verificado"], "falta la página del ciclo verificado");
   });
 
-  test("dice que es pre-beta y que no está publicado en npm, y no vende «Producción»", () => {
-    assert.match(todoEs, /pre-beta/i);
+  // La spec 2026-12-05-textos-de-la-beta-publica sustituye el estado anterior por el que decidió el dueño el 2026-12-04
+  test("dice que es una beta pública experimental, cómo saber si está publicada, y no vende «Producción»", () => {
+    assert.match(todoEs, /beta pública experimental/i);
+    assert.match(todoEn, /public experimental beta/i);
+    assert.match(todoEs, /npm view fragua version/);
     assert.match(todoEs, /no (está|es)tá publicad/i);
     assert.doesNotMatch(todoEs + todoEn, /✅ Producción/);
   });

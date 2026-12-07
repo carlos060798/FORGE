@@ -43,14 +43,15 @@ const envLimpio = (/** @type {Record<string,string>} */ extra = {}) => {
 };
 
 describe('CA-005-01: sin proveedor configurado ni credenciales, se detiene', () => {
-  test('crearProvider lanza ErrorProveedorNoConfigurado, con las tres formas de configurarlo, en español e inglés', () => {
+  test('crearProvider lanza ErrorProveedorNoConfigurado, con las formas de configurarlo, en español y corto', () => {
     assert.throws(() => crearProvider({ cwd }), (e) => {
       assert.ok(e instanceof ErrorProveedorNoConfigurado, String(e));
       assert.equal(/** @type {any} */ (e).code, 'proveedor_no_configurado');
       assert.match(e.message, /FRAGUA_LLM_PROVIDER/);
       assert.match(e.message, /llm\.provider/);
       assert.match(e.message, /ANTHROPIC_API_KEY|OPENAI_API_KEY|GEMINI_API_KEY|OLLAMA_BASE_URL/);
-      assert.match(e.message, /No model provider is configured/i);
+      assert.match(e.message, /Qué hacer: /);
+      assert.doesNotMatch(e.message, /No model provider/i);
       assert.doesNotMatch(e.message, /por defecto|default/i);
       return true;
     });

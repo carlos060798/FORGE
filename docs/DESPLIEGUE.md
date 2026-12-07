@@ -1,7 +1,8 @@
 # Desplegar el servidor MCP en un servidor
 
 > Tipo: Guía
-> Última revisión: 2026-12-02
+> Última revisión: 2026-12-06 (límites y revisión 2026-07-28); la guía de despliegue se probó el 2026-12-02, solo en Windows 11 y con las partes que se listan al final
+> Estado: **experimental, no apto para producción** (beta pública experimental). Esta guía describe un servidor Linux que **no se probó**; lo probado está en «Qué se probó y qué no se probó».
 > Especificación: `.sdd/especificaciones/2026-12-02-mcp-desplegable/` (borrador). Decisión: `.sdd/arquitectura/ADR-50` (propuesta). Referencia del servidor: [servidor-mcp.md](servidor-mcp.md#transporte-http-desplegable).
 
 ## Qué se despliega
@@ -15,10 +16,14 @@ Lo que **no** trae, y tienes que poner tú:
 
 ## Requisitos
 
-- Node ≥20 y Fragua desde el clon del repositorio (el paquete no está publicado en npm). En el clon: `npm ci --omit=dev`.
+Todos los pasos de esta guía se ejecutan en una `TERMINAL` del servidor (los de la sección 4, en el equipo de cada cliente).
+
+- Node ≥20 y Fragua desde el clon del repositorio (así se ha escrito esta guía; publicar el paquete en npm es un paso aparte que puede no haberse dado). En el clon: `npm ci --omit=dev`.
 - **`verificar` necesita Docker en el servidor**, accesible para el usuario que ejecuta el servicio. Sin Docker el servidor arranca y lista la herramienta, pero cada verificación devuelve un error de infraestructura: no ejecuta nada fuera del aislamiento.
 - La imagen de pruebas del proyecto, preparada **una vez** en **el mismo Docker** que usará el servicio (con Docker sin root, como el mismo usuario): `fragua verificar --cwd /srv/fragua/proyecto`. Hay que repetirlo si cambian las dependencias del proyecto. El servidor nunca descarga ni construye imágenes porque lo pida un cliente.
 - Una copia del proyecto en el servidor. Cómo se actualiza (por ejemplo, con un trabajo de tu integración continua) queda fuera de Fragua.
+- No hace falta clave de API ni modelo: `verificar` no los usa. Lo que sí hace falta es que tengas claro quién puede alcanzar el servidor, porque el secreto compartido es el único control de acceso (ver arriba).
+- Las herramientas objetivo de esta beta son Claude Code y Codex CLI; los clientes de la sección 4 son los únicos de los que consta una conexión, y solo en local (Gemini CLI y Codex). Claude Code como cliente de este servidor no se probó.
 
 ## Reglas de exposición
 
@@ -127,6 +132,8 @@ bearer_token_env_var = "FRAGUA_MCP_TOKEN"
 
 ## 5. Comprobar
 
+Qué deberías ver: la primera orden devuelve una respuesta JSON con la versión de protocolo y el nombre del servidor; la segunda, una lista con la herramienta `verificar`. Tu salida variará. Esto comprueba que el servidor responde y que el proxy conserva `Host` y `Authorization`; no prueba que una verificación completa llegue a su fin a través del proxy (no se probó).
+
 ```bash
 curl -s https://fragua.ejemplo.com/mcp \
   -H "Authorization: Bearer $FRAGUA_MCP_TOKEN" -H "Content-Type: application/json" \
@@ -141,17 +148,29 @@ curl -s https://fragua.ejemplo.com/mcp \
 | `403` «Host no permitido» | El `Host` que llega no está declarado (revisa el proxy y el puerto) |
 | `403` por `Origin` | La petición viene de un navegador o de un cliente que envía `Origin`: decláralo si es tuyo |
 | `401` | Falta el secreto o no coincide |
-| `405` en `GET` | Normal: no hay flujo de eventos |
+| `405` en `GET` | Normal: no hay punto de consulta; las suscripciones se abren con `POST` |
+| `400` con `-32020` | Cliente de la revisión 2026-07-28 sin `MCP-Protocol-Version`, `Mcp-Method` o `Mcp-Name`, o un intermediario que las cambia o las quita |
 | `no_ejecutada` con `apagado`, `cupo`, `ocupado` o `tiempo` | Los topes del servidor: no insistas en bucle |
 | `infraestructura` | No hay Docker o no está preparada la imagen (`fragua verificar` una vez) |
+
+## Si falla
+
+La tabla de la sección 5 cubre las respuestas HTTP. Si el servicio no arranca: `journalctl -u fragua-mcp` (la unidad de ejemplo escribe ahí) y comprueba, por este orden, el secreto (32 caracteres como mínimo si hay `--host-permitido`), el `Host` declarado y que Docker responda al usuario del servicio (`docker info`). El contenedor de la sección 3 se niega a arrancar sin `FRAGUA_MCP_HOSTS` o con un secreto corto y dice por qué.
 
 ## Límites
 
 - Un servidor, un proyecto y un secreto. Una verificación a la vez.
-- Sin sesión, la cancelación enviada por un cliente con saludo no detiene una verificación en curso, y cerrar la conexión tampoco: la acota `FRAGUA_MCP_TIMEOUT_S`.
+- Sin sesión, la cancelación enviada por un cliente con saludo no detiene una verificación en curso, y cerrar la conexión tampoco: la acota `FRAGUA_MCP_TIMEOUT_S`. En la revisión 2026-07-28, cerrar la conexión sí la cancela: si el proxy corta por su tiempo de espera (`proxy_read_timeout`), la verificación se detiene y el cupo ya está gastado.
+- Las suscripciones (`subscriptions/listen`) son conexiones largas con una señal cada 15 s; hay como mucho 64 a la vez. No se probaron a través de un proxy.
 - No se admiten mensajes agrupados (lotes), que la revisión 2025-03-26 pide aceptar; ni el transporte HTTP+SSE antiguo.
 - La salida de las pruebas es texto escrito por el proyecto: el cliente la recibe marcada como dato no confiable.
 - Para cambiar el secreto hay que reiniciar el servicio.
+
+## Próximos pasos
+
+- [servidor-mcp.md](servidor-mcp.md): referencia del servidor y de la revisión 2026-07-28.
+- [mcp-verificar.md](mcp-verificar.md): qué comprueba `verificar` y qué no.
+- [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md): qué cubre el control de acceso y qué no.
 
 ## Qué se probó y qué no se probó
 
@@ -164,4 +183,4 @@ Probado el 2026-12-02 en Windows 11 con Docker Desktop 29.7.2 (contenedores Linu
 - `verificar` por HTTP con saludo, servidor en el equipo (no en contenedor), proyecto JavaScript mínimo: `pasa`. Dentro del contenedor: `infraestructura` («Docker no está disponible»).
 - La unidad de systemd solo pasa `systemd-analyze verify` (systemd 252, dentro de un contenedor).
 
-**No se probó:** el servicio arrancado en un servidor Linux con systemd (ni su endurecimiento junto a Docker), los pasos de instalación de la sección 1, Docker sin root, Caddy, un certificado y un nombre públicos, el límite de peticiones de nginx bajo carga, una verificación larga a través del proxy o frente al tiempo de espera de un cliente, una llamada a la herramienta desde una sesión con modelo, Claude Code, Antigravity, Cursor, Kiro y demás clientes por HTTP, y el cliente oficial del SDK de MCP.
+**No se probó:** el servicio arrancado en un servidor Linux con systemd (ni su endurecimiento junto a Docker), los pasos de instalación de la sección 1, Docker sin root, Caddy, un certificado y un nombre públicos, el límite de peticiones de nginx bajo carga, una verificación larga a través del proxy o frente al tiempo de espera de un cliente, una llamada a la herramienta desde una sesión con modelo, Claude Code, Antigravity, Cursor, Kiro y demás clientes por HTTP, y el cliente oficial del SDK de MCP a través de nginx o de un contenedor (en la misma máquina y sin proxy se probó el 2026-12-05: [servidor-mcp.md](servidor-mcp.md#conformidad-con-la-revisión-2026-07-28)).

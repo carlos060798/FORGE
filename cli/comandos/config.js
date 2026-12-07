@@ -3,6 +3,8 @@ import { modelosInvalidos } from "../../core/instalacion/modelos-config.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { c, info, aviso, titulo, error, escribirSeguro } from "./comun.js";
+import { POR_DEFECTO } from "../../core/ciclo/config.js";
+import { prepararYaml } from "../../core/config-proyecto.js";
 
 // ─── Config CLI (B3) ───────────────────────────────────────────────────────────
 
@@ -18,86 +20,128 @@ function leerConfigYaml() {
   return readFileSync(configPath, "utf8");
 }
 
+/** Una línea de primer nivel (otra sección u otra clave) cierra la sección en curso. */
+const esDePrimerNivel = (/** @type {string} */ l) => l.length > 0 && !/^[ \t#]/.test(l);
+const escapar = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /**
- * Extrae el bloque de una sección YAML dado su nombre (línea a línea).
- * Funciona incluso si la sección es la última del archivo.
- * @param {string[]} lineas
- * @param {string} seccion
- * @returns {string[]} líneas del bloque (sin la cabecera de sección)
+ * Lo que sigue a «clave:» separado en su valor (sin comillas) y el comentario de la línea (con los espacios que lo preceden).
+ * Entre comillas vale lo de dentro; sin comillas, una almohadilla precedida de espacio abre comentario (`a#b` no).
+ * @param {string} resto
+ * @returns {{ valor: string|null, comentario: string }}
  */
-function extraerBloqueSeccion(lineas, seccion) {
-  const inicio = lineas.findIndex((l) => l.match(new RegExp(`^${seccion}:\\s*$`)) ||
-    l.match(new RegExp(`^${seccion}:\\s+`)));
-  if (inicio === -1) return [];
-  const bloque = [];
-  for (let i = inicio + 1; i < lineas.length; i++) {
-    const l = lineas[i];
-    if (l.length > 0 && !l.startsWith(" ") && !l.startsWith("\t") && !l.startsWith("#")) break;
-    bloque.push(l);
-  }
-  return bloque;
+function partirValor(resto) {
+  const comillas = /^[ \t]*(["'])(.*?)\1([ \t]+#.*)?[ \t]*$/.exec(resto);
+  if (comillas) return { valor: comillas[2], comentario: comillas[3] ?? "" };
+  const comentario = /[ \t]+#.*$/.exec(resto)?.[0] ?? "";
+  const valor = resto.slice(0, resto.length - comentario.length).trim().replace(/^["']|["']$/g, "");
+  return { valor: valor === "" ? null : valor, comentario };
 }
 
 /**
- * Extrae el valor de una clave YAML simple (un nivel o dos niveles separados por punto).
- * Soporta: "sesion.modo", "memoria.umbral_bytes", "perfil"
- * @param {string} yaml
- * @param {string} clave  e.g. "sesion.modo" o "perfil"
- * @returns {string|null}
+ * Las líneas de una sección de primer nivel: dónde está su cabecera, la última línea sangrada y la sangría de sus claves.
+ * @param {string[]} lineas  @param {string} seccion
  */
-export function yamlGet(yaml, clave) {
-  const lineas = yaml.split(/\r?\n/);
-  const partes = clave.split(".");
-  if (partes.length === 1) {
-    const m = yaml.match(new RegExp(`^${partes[0]}:\\s*(.+)$`, "m"));
-    return m ? m[1].trim().replace(/^["']|["']$/g, "") : null;
+function bloqueDe(lineas, seccion) {
+  const cabecera = new RegExp(`^${escapar(seccion)}:(?=[ \\t]|$)(.*)$`);
+  const inicio = lineas.findIndex((l) => cabecera.test(l));
+  if (inicio === -1) return null;
+  let sangria = "", ultima = -1, fin = inicio + 1;
+  for (; fin < lineas.length && !esDePrimerNivel(lineas[fin]); fin++) {
+    const m = /^([ \t]+)(\S)/.exec(lineas[fin]);
+    if (!m) continue;
+    ultima = fin;
+    if (sangria === "" && m[2] !== "#") sangria = m[1];
   }
+  return { inicio, fin, ultima, sangria, enLinea: partirValor(/** @type {RegExpExecArray} */ (cabecera.exec(lineas[inicio]))[1]).valor };
+}
+
+/**
+ * La línea de una clave de uno o dos niveles («perfil», «sesion.modo»). Solo las claves directas de la sección.
+ * @param {string[]} lineas  @param {string} clave
+ * @returns {{ i: number, cabeza: string, resto: string }|{ seccion: true }|null}
+ */
+function localizar(lineas, clave) {
+  const partes = clave.split(".");
+  if (partes.length > 2) return null;
   const [seccion, sub] = partes;
-  const bloque = extraerBloqueSeccion(lineas, seccion);
-  if (!bloque.length) return null;
-  const subRe = new RegExp(`^\\s+${sub}:\\s*(.+)$`);
-  for (const l of bloque) {
-    const m = subRe.exec(l);
-    if (m) return m[1].trim().replace(/^["']|["']$/g, "");
+  const bloque = bloqueDe(lineas, seccion);
+  if (!bloque) return null;
+  if (sub === undefined) {
+    if (bloque.enLinea === null && bloque.sangria !== "") return { seccion: true };
+    const m = /^([^:]+:)(.*)$/.exec(lineas[bloque.inicio]);
+    return m ? { i: bloque.inicio, cabeza: m[1], resto: m[2] } : null;
+  }
+  const directa = new RegExp(`^(${bloque.sangria}${escapar(sub)}:)(?=[ \\t]|$)(.*)$`);
+  for (let i = bloque.inicio + 1; bloque.sangria !== "" && i < bloque.fin; i++) {
+    const m = directa.exec(lineas[i]);
+    if (m) return { i, cabeza: m[1], resto: m[2] };
   }
   return null;
 }
 
 /**
- * Cambia el valor de una clave YAML de uno o dos niveles.
- * Estrategia: reemplazo línea a línea, preserva indentación y comentarios.
+ * El valor de una clave, sin comillas ni comentario.
+ * @param {string} yaml
+ * @param {string} clave  e.g. "sesion.modo" o "perfil"
+ * @returns {string|null}
+ */
+export function yamlGet(yaml, clave) {
+  const donde = localizar(yaml.split(/\r?\n/), clave);
+  return donde === null || "seccion" in donde ? null : partirValor(donde.resto).valor;
+}
+
+/**
+ * Cambia el valor de una clave que ya tiene su línea. Conserva la sangría, el comentario y los finales de línea.
  * @param {string} yaml
  * @param {string} clave
  * @param {string} valor
- * @returns {string|null} yaml modificado, o null si clave no encontrada
+ * @returns {string|null} yaml modificado, o null si la clave no tiene línea (o es una sección)
  */
 export function yamlSet(yaml, clave, valor) {
-  const partes = clave.split(".");
-  if (partes.length === 1) {
-    const re = new RegExp(`^(${partes[0]}:\\s*).*$`, "m");
-    if (!re.test(yaml)) return null;
-    return yaml.replace(re, `$1${valor}`);
-  }
-  const [seccion, sub] = partes;
-  // Finales de línea de Windows (CRLF): se parte sin dejar un CR al final de cada línea y se vuelve a unir con el mismo final
-  const eol = yaml.includes(String.fromCharCode(13, 10)) ? String.fromCharCode(13, 10) : "\n";
+  const eol = yaml.includes("\r\n") ? "\r\n" : "\n";
   const lineas = yaml.split(/\r?\n/);
-  const inicioSeccion = lineas.findIndex((l) =>
-    l.match(new RegExp(`^${seccion}:\\s*$`)) || l.match(new RegExp(`^${seccion}:\\s+`))
-  );
-  if (inicioSeccion === -1) return null;
-  const subRe = new RegExp(`^(\\s+${sub}:\\s*)(.+)$`);
-  for (let i = inicioSeccion + 1; i < lineas.length; i++) {
-    const l = lineas[i];
-    // Si llegamos a otra sección de nivel raíz, no encontramos la subclave
-    if (l.length > 0 && !l.startsWith(" ") && !l.startsWith("\t") && !l.startsWith("#")) break;
-    const m = subRe.exec(l);
-    if (m) {
-      lineas[i] = `${m[1]}${valor}`;
-      return lineas.join(eol);
-    }
+  const donde = localizar(lineas, clave);
+  if (donde === null || "seccion" in donde) return null;
+  const separacion = /^[ \t]*/.exec(donde.resto)?.[0] || " ";
+  lineas[donde.i] = `${donde.cabeza}${separacion}${valor}${partirValor(donde.resto).comentario}`;
+  return lineas.join(eol);
+}
+
+/** Las claves que `config set` puede crear si faltan, por sección: las que algo lee. Lo que no está aquí no se crea. */
+const CLAVES_CREABLES = /** @type {Record<string, readonly string[]>} */ ({
+  llm: ["provider", "model", "base_url", "api_version", "cache", "timeout_s"],
+  motor: Object.keys(POR_DEFECTO.motor),
+  sandbox: [...Object.keys(POR_DEFECTO.sandbox), "requerido"],
+  presupuesto: Object.keys(POR_DEFECTO.presupuesto),
+  modelos: ["alto", "medio", "economico", "opus", "sonnet", "haiku"],
+  sesion: ["modo"],
+  instalacion: ["perfil", "integracion", "integraciones", "carpeta_skills", "con_hooks", "con_mcp"],
+});
+
+/**
+ * Añade `sub: valor` dentro de su sección (al final de ella), o la sección entera al final del archivo si no estaba.
+ * @param {string} yaml  @param {string} seccion  @param {string} sub  @param {string} valor
+ * @returns {string}
+ * @throws {Error} si el resultado no se podría leer
+ */
+function yamlCrear(yaml, seccion, sub, valor) {
+  const marca = yaml.startsWith("\uFEFF") ? "\uFEFF" : "";
+  const texto = yaml.slice(marca.length);
+  const eol = texto.includes("\r\n") ? "\r\n" : "\n";
+  const lineas = texto.split(/\r?\n/);
+  const bloque = bloqueDe(lineas, seccion);
+  let nuevo;
+  if (bloque === null) {
+    const antes = texto.replace(/(\r?\n)+$/, "");
+    nuevo = `${antes}${antes ? eol + eol : ""}${seccion}:${eol}  ${sub}: ${valor}${eol}`;
+  } else {
+    if (bloque.enLinea !== null) throw new Error(`la sección «${seccion}:» está escrita en una sola línea; escríbela como bloque (una clave por línea).`);
+    lineas.splice(bloque.ultima === -1 ? bloque.inicio + 1 : bloque.ultima + 1, 0, `${bloque.sangria || "  "}${sub}: ${valor}`);
+    nuevo = lineas.join(eol);
   }
-  return null; // subclave no encontrada en la sección
+  prepararYaml(nuevo);
+  return marca + nuevo;
 }
 
 /**
@@ -121,7 +165,82 @@ function mostrarSeccion(yaml, seccion) {
   console.log(bloque.join("\n").trimEnd());
 }
 
-export function cmdConfig(args) {
+/**
+ * Lo que la ejecución no podría leer. Usa los mismos lectores que ella: esta orden no da por bueno un archivo que
+ * después detiene `run`. Los valores de la sección de integraciones no se miran aquí: `run` no los lee y esta orden
+ * no carga ese paquete (los revisa `fragua doctor` cuando hay integraciones activas).
+ * @param {string} cwd
+ * @returns {Promise<string[]>}
+ */
+async function problemasDeLectura(cwd) {
+  const { leerConfigCiclo, leerRutasProtegidas } = await import("../../core/ciclo/config.js");
+  const { ROLES_DE_PERFIL, resolverPerfil } = await import("../../core/ciclo/perfiles.js");
+  const { leerTimeoutLlmMs } = await import("../../core/llm-providers/index.js");
+  const { leerPuertas } = await import("../../core/puertas/config.js");
+  const lectores = [
+    () => leerConfigCiclo(cwd),
+    () => leerRutasProtegidas(cwd),
+    () => ROLES_DE_PERFIL.forEach((rol) => resolverPerfil(rol, { cwd, usuario: {} })),
+    () => leerTimeoutLlmMs(cwd),
+    () => { const p = leerPuertas(cwd); if (p.ok === false) p.errores.forEach((x) => problemas.add(x)); },
+  ];
+  /** @type {Set<string>} */
+  const problemas = new Set();
+  for (const leer of lectores) {
+    try { leer(); } catch (e) { problemas.add(e instanceof Error ? e.message : String(e)); }
+  }
+  return [...problemas];
+}
+
+/** `config validate`: secciones obligatorias y modelos y, además, lo mismo que lee la ejecución. Avisa; no sale con error. @param {string} cwd */
+async function validar(cwd) {
+  const { leerTextoDeConfig, normalizarYaml } = await import("../../core/config-proyecto.js");
+  titulo("Validando sdd.config.yaml...");
+  const cerrar = (/** @type {boolean} */ ok) => {
+    console.log("");
+    if (ok) info("sdd.config.yaml válido ✓");
+    else aviso("Hay errores en sdd.config.yaml — revisa arriba", "corrige cada punto de arriba y repite fragua config validate.");
+  };
+  let yaml;
+  try {
+    const texto = leerTextoDeConfig(cwd);
+    if (texto === "" && !existsSync(join(cwd, ".sdd", "sdd.config.yaml"))) error("No se encontró .sdd/sdd.config.yaml — ejecuta 'fragua init' primero.");
+    yaml = normalizarYaml(texto);
+  } catch (e) {
+    aviso(e instanceof Error ? e.message : String(e), "corrige el archivo y repite fragua config validate.");
+    return cerrar(false);
+  }
+  let ok = true;
+  const obligatorias = ["agentes:", "comportamiento:", "rutas:", "memoria:"];
+  for (const clave of obligatorias) {
+    if (yaml.includes(clave)) {
+      info(`${clave} presente ✓`);
+    } else {
+      aviso(`Falta clave obligatoria: ${clave}`, "añade esa sección en .sdd/sdd.config.yaml (ejemplo en .sdd/docs/configuration.md)."); ok = false;
+    }
+  }
+  const proveedor = yamlGet(yaml, "llm.provider");
+  if (proveedor !== null) {
+    const { esProveedorValido, PROVEEDORES_PRINCIPALES } = await import("../../core/llm-providers/index.js");
+    if (!esProveedorValido(proveedor)) {
+      aviso(`llm.provider: "${proveedor}" no es un proveedor de modelos (válidos: ${PROVEEDORES_PRINCIPALES.join(", ")}, sus alias o una URL http(s) de Ollama)`, "corrígelo con fragua config set llm.provider <nombre>."); ok = false;
+    }
+  }
+  const umbral = yaml.match(/umbral_bytes:\s*(\d+)/);
+  if (umbral && parseInt(umbral[1], 10) <= 0) {
+    aviso("memoria.umbral_bytes debe ser > 0", "pon un número mayor que 0."); ok = false;
+  }
+  const invalidos = modelosInvalidos(yaml);
+  if (invalidos.length) {
+    aviso(`modelo desconocido: ${invalidos.map((v) => `"${v}"`).join(", ")} (válidos: alto | medio | economico, sus alias opus | sonnet | haiku, o un modelo de la tabla de precios de un proveedor)`, "corrige el valor en .sdd/sdd.config.yaml."); ok = false;
+  }
+  for (const problema of await problemasDeLectura(cwd)) {
+    aviso(problema, "corrige lo que dice en .sdd/sdd.config.yaml."); ok = false;
+  }
+  cerrar(ok);
+}
+
+export async function cmdConfig(args) {
   const sub = args[0] ?? "show";
   const configPath = join(process.cwd(), ".sdd", "sdd.config.yaml");
 
@@ -143,7 +262,10 @@ export function cmdConfig(args) {
     if (!clave) { error("Uso: fragua config get <clave>  (ej: sesion.modo)"); }
     const yaml = leerConfigYaml();
     const valor = yamlGet(yaml, clave);
-    if (valor === null) {
+    const donde = localizar(yaml.split(/\r?\n/), clave);
+    if (donde !== null && "seccion" in donde) {
+      aviso(`"${clave}" es una sección, no una clave`, `mírala entera con fragua config show ${clave}.`);
+    } else if (valor === null) {
       aviso(`Clave "${clave}" no encontrada en sdd.config.yaml`, "mira las claves que hay con fragua config show.");
     } else {
       console.log(`${clave}: ${c.verde(valor)}`);
@@ -157,54 +279,59 @@ export function cmdConfig(args) {
     if (!clave || valor === undefined) {
       error("Uso: fragua config set <clave> <valor>  (ej: sesion.modo rapido)");
     }
-    const yaml = leerConfigYaml();
-    const actual = yamlGet(yaml, clave);
-    if (actual === null) {
-      aviso(`Clave "${clave}" no encontrada — verifica el nombre exacto con 'fragua config show'`, "mira las claves que hay con fragua config show.");
+    if (/[\r\n]/.test(valor)) error("El valor no puede llevar saltos de línea.");
+    if (/(^|\.)api_key$/i.test(clave)) {
+      aviso(`"${clave}" es una credencial: no se escribe en .sdd/sdd.config.yaml, que suele compartirse con el proyecto.`,
+        "defínela en una variable de entorno (ANTHROPIC_API_KEY, OPENAI_API_KEY o GEMINI_API_KEY).");
       process.exit(1);
     }
-    if (actual === valor) {
-      info(`"${clave}" ya tiene el valor "${valor}" — sin cambios.`);
-      return;
+    const yaml = leerConfigYaml();
+    const donde = localizar(yaml.replace(/^\uFEFF/, "").split(/\r?\n/), clave);
+    const [seccion, nombre] = clave.split(".");
+    if ((donde !== null && "seccion" in donde) || (nombre === undefined && seccion in CLAVES_CREABLES)) {
+      aviso(`"${clave}" es una sección, no una clave: no se cambió nada`,
+        seccion === "llm" ? "cambia una clave suya, por ejemplo fragua config set llm.provider ollama." : `cambia una clave suya (las que hay: fragua config show ${seccion}).`);
+      process.exit(1);
     }
-    const yamlNuevo = yamlSet(yaml, clave, valor);
-    if (!yamlNuevo) {
-      error(`No se pudo actualizar "${clave}". Verifica que la clave existe en sdd.config.yaml`);
+    if (clave === "llm.provider") {
+      const { esProveedorValido, PROVEEDORES_PRINCIPALES, PROVEEDORES_VALIDOS } = await import("../../core/llm-providers/index.js");
+      if (!esProveedorValido(valor)) {
+        aviso(`"${valor}" no es un proveedor de modelos: no se cambió nada. Válidos: ${PROVEEDORES_PRINCIPALES.join(", ")} (alias: ${PROVEEDORES_VALIDOS.filter((v) => !PROVEEDORES_PRINCIPALES.includes(v)).join(", ")}) o una URL http(s) de Ollama`,
+          "elige uno, por ejemplo fragua config set llm.provider ollama.");
+        process.exit(1);
+      }
     }
-    console.log(`${c.amarillo("~")}  ${clave}: ${c.rojo(actual)} → ${c.verde(valor)}`);
+    let yamlNuevo;
+    if (donde === null) {
+      if (clave.split(".").length !== 2 || !CLAVES_CREABLES[seccion]?.includes(nombre)) {
+        aviso(`Clave "${clave}" no encontrada en sdd.config.yaml y Fragua no la conoce: no se crea`, "mira las claves que hay con fragua config show.");
+        process.exit(1);
+      }
+      try { yamlNuevo = yamlCrear(yaml, seccion, nombre, valor); } catch (e) {
+        error(`No se cambió nada: ${e instanceof Error ? e.message : e}`);
+      }
+      console.log(`${c.amarillo("+")}  ${clave}: ${c.verde(valor)}`);
+    } else {
+      const actual = yamlGet(yaml.replace(/^\uFEFF/, ""), clave);
+      if (actual === valor) {
+        info(`"${clave}" ya tiene el valor "${valor}" — sin cambios.`);
+        return;
+      }
+      const marca = yaml.startsWith("\uFEFF") ? "\uFEFF" : "";
+      const cambiado = yamlSet(yaml.slice(marca.length), clave, valor);
+      if (cambiado === null) error(`No se pudo actualizar "${clave}".`);
+      yamlNuevo = marca + cambiado;
+      console.log(`${c.amarillo("~")}  ${clave}: ${c.rojo(actual ?? "(vacío)")} → ${c.verde(valor)}`);
+    }
     // Por escritura segura: si `.sdd` o el archivo son un enlace (o un enlace duro a otro lugar), no se escribe a través de él
-    if (!escribirSeguro(configPath, yamlNuevo)) {
+    if (!escribirSeguro(configPath, /** @type {string} */ (yamlNuevo))) {
       error("No se cambió nada: el archivo de configuración o su carpeta es un enlace.");
     }
     info(`Actualizado en .sdd/sdd.config.yaml`);
     return;
   }
 
-  if (sub === "validate") {
-    const yaml = leerConfigYaml();
-    titulo("Validando sdd.config.yaml...");
-    let ok = true;
-    const obligatorias = ["agentes:", "comportamiento:", "rutas:", "memoria:"];
-    for (const clave of obligatorias) {
-      if (yaml.includes(clave)) {
-        info(`${clave} presente ✓`);
-      } else {
-        aviso(`Falta clave obligatoria: ${clave}`, "añade esa sección en .sdd/sdd.config.yaml (ejemplo en .sdd/docs/configuration.md)."); ok = false;
-      }
-    }
-    const umbral = yaml.match(/umbral_bytes:\s*(\d+)/);
-    if (umbral && parseInt(umbral[1], 10) <= 0) {
-      aviso("memoria.umbral_bytes debe ser > 0", "pon un número mayor que 0."); ok = false;
-    }
-    const invalidos = modelosInvalidos(yaml);
-    if (invalidos.length) {
-      aviso(`modelo desconocido: ${invalidos.map((v) => `"${v}"`).join(", ")} (válidos: alto | medio | economico, sus alias opus | sonnet | haiku, o un modelo de la tabla de precios de un proveedor)`, "corrige el valor en .sdd/sdd.config.yaml."); ok = false;
-    }
-    console.log("");
-    if (ok) info("sdd.config.yaml válido ✓");
-    else aviso("Hay errores en sdd.config.yaml — revisa arriba", "corrige cada punto de arriba y repite fragua config validate.");
-    return;
-  }
+  if (sub === "validate") return validar(process.cwd());
 
   // subcomando desconocido
   console.log(`
@@ -214,7 +341,8 @@ Uso: fragua config <subcomando>
                          Ej: fragua config show agentes
   get <clave>            Obtiene el valor de una clave
                          Ej: fragua config get sesion.modo
-  set <clave> <valor>    Cambia el valor de una clave
+  set <clave> <valor>    Cambia el valor de una clave; una clave que Fragua conoce y falta se crea en su sección
+                         Ej: fragua config set llm.provider ollama
                          Ej: fragua config set sesion.modo rapido
                          Ej: fragua config set memoria.umbral_bytes 40000
   validate               Valida la estructura del archivo

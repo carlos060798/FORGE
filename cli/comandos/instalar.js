@@ -1,37 +1,42 @@
 // @ts-check
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { join, dirname, relative, resolve } from "node:path";
+import { basename, join, dirname, relative, resolve } from "node:path";
 import { homedir } from "node:os";
 import { generarAgentsMd } from "../../core/agents-md.js";
 import { PRODUCTO, PRODUCTO_ANTIGUO } from "../../core/nombres.js";
 import { detectStack } from "../../core/stack-detector.js";
-import { copiarArbol, crearArchivo, ErrorEnlace, escribirArchivo } from "../../core/escritura-segura.js";
+import { crearArchivo, ErrorEnlace, escribirArchivo } from "../../core/escritura-segura.js";
 import { PERFILES, perfilDe } from "../../core/enrutador/perfiles.js";
-import { resolverIntegracion, validarCarpetaSkills } from "../../core/instalacion/herramientas-destino.js";
+import { CON_HOOKS_Y_MCP_POR_DEFECTO, INTEGRACION_POR_DEFECTO, resolverIntegracion, validarCarpetaSkills } from "../../core/instalacion/herramientas-destino.js";
 import { PERFIL_POR_DEFECTO, PERFILES as PERFILES_DE_INSTALACION, SKILLS_DE_PERSONA, agentesActivos, incluyeAgente, incluyeComando, incluyeSkill, resolverPerfil } from "../../core/instalacion/perfiles.js";
 import { nombreDeSkill } from "../../core/instalacion/skills-de-comandos.js";
 import { adaptarAgentsMd, adaptarAgentsMdVarias } from "../../core/instalacion/adaptar-anfitrion.js";
-import { agentesPropios, carpetasDeSkills, comandosPropios, guardadas, necesitaVariante, resolverHerramientas, variantePorSkill, varianteDeRol } from "../../core/instalacion/plan-instalacion.js";
+import { agentesPropios, avisosDeSkillsRepetidas, avisosPropios, carpetasDeSkills, comandosPropios, guardadas, necesitaVariante, resolverHerramientas, variantePorSkill, varianteDeRol } from "../../core/instalacion/plan-instalacion.js";
 import { ordenDe } from "../../core/instalacion/invocacion.js";
 import { DOCUMENTOS_DE_USUARIO, reescribirEnlaces } from "../../core/instalacion/documentos-usuario.js";
 import { combinarConfig } from "../../core/instalacion/plantillas-config.js";
+import { marcasDelProyecto, pendientesDeAclaracion } from "../../core/aclaraciones.js";
+import { specActivaDeEstado } from "../../core/aprobaciones-identidad.js";
 import { rutasDeRestos } from "../../core/instalacion/retirados.js";
+import { anadirLineasLocales } from "../../core/instalacion/gitignore.js";
+import { ARCHIVO_DE_CADA_COPIA, anadirLineasDeCopias, lineasDeCopias } from "../../core/instalacion/gitattributes.js";
 import { esNivel, limitarNivel } from "../../core/llm-providers/niveles.js";
-import { fusionarSettings } from "../../core/instalacion/fusionar-settings.js";
-import { ANFITRIONES_CON_MEMORIA, PLANTILLAS_HOOKS, fusionarHooks, hookAutonomo, ordenLegada } from "../../core/instalacion/hooks-anfitrion.js";
+import { fusionarSettings, migrarSettings } from "../../core/instalacion/fusionar-settings.js";
+import { ANFITRIONES_CON_MEMORIA, ANFITRIONES_GUARDIAN_HIJO, PLANTILLAS_HOOKS, fusionarHooks, hookAutonomo, ordenLegada } from "../../core/instalacion/hooks-anfitrion.js";
 import { SOLO_DEL_AUTONOMO, SOLO_DEL_PLUGIN, copiaCoincideConPaquete, instalarGuardianAutonomo, verificarGuardianAutonomo } from "../../core/instalacion/guardian-autonomo.js";
 import { planMcp } from "../../core/instalacion/mcp-anfitrion.js";
 import { diagnosticoSinOrden, fraguaEnPath, lanzadorDelProyecto } from "../../core/instalacion/orden-fragua.js";
 import { planPuente } from "../../core/instalacion/puentes.js";
 import { FORMATOS_NATIVOS } from "../../core/instalacion/agentes-nativos.js";
 import { rutaDeLaGuia } from "../../core/instalacion/guia.js";
-import { ganchosGlobales } from "../../core/instalacion/guardian-claude.js";
-import { hayOtraSenalDeClaude } from "../../core/instalacion/senal-claude.js";
-import { PLUGIN_DIR, c, info, aviso, titulo, error, raices, PROYECTO, sinEscribir, CARPETAS_GLOBALES_ENLAZABLES, fijarRaices, raizPara, paso, cerrarSiFalto, crearDir, crearNuevo, escribirSeguro, leerSeguro, copyMd, copyDir, copiarSeguro, pluginVersion, claudeEnPath } from "./comun.js";
+import { VERSION_CON_ARGS, VERSION_QUE_BLOQUEA_ANTE_FALLOS, esVersionAnterior, plantillaGlobal, versionDeClaudeCode } from "../../core/instalacion/guardian-claude.js";
+import { ordenesQueFaltan } from "../../core/instalacion/senal-entorno.js";
+import { PLUGIN_DIR, c, info, aviso, titulo, error, raices, PROYECTO, sinEscribir, CARPETAS_GLOBALES_ENLAZABLES, fijarRaices, raizPara, paso, cerrarSiFalto, crearDir, crearNuevo, escribirSeguro, leerSeguro, copyMd, copyDir, copiarSeguro, pluginVersion, ejecutableEnPath, carpetaPropiaDe } from "./comun.js";
 import { yamlGet, yamlSet } from "./config.js";
 import { asistenteGuiado, ErrorAsistente, NIVELES_DEL_ASISTENTE } from "./asistente.js";
 import { ErrorModo, leerModoDeYaml } from "../../core/modos/lector.js";
 import { leerModoDelProyecto } from "../../core/modos/proyecto.js";
+import { leerPuertas } from "../../core/puertas/config.js";
 import { detectarDisparadores } from "../../core/modos/detectores.js";
 import { guardarPersona, leerEstadoDeModo, leerPersona } from "../../core/modos/estado.js";
 import { escribirModoEnYaml } from "../../core/modos/escritura.js";
@@ -108,12 +113,23 @@ function validarModoYPersona(global, guided, preset) {
   const previos = [leido.declarado ? leido.riesgo : null, leerEstadoDeModo(PROYECTO)?.riesgo ?? null, modoDePreset(preset)].filter((x) => x !== null);
   const minimo = previos.sort((a, b) => rangoRiesgo(b) - rangoRiesgo(a))[0];
   if (minimo !== undefined && rangoRiesgo(modo) < rangoRiesgo(minimo)) {
-    error(`init no baja el modo: este proyecto (o el preset pedido) está en «${minimo}» y pides «${modo}». No se ha escrito nada.\n  Qué hacer: para bajar, edita modo.riesgo en .sdd/sdd.config.yaml y, si el motor ya lo había registrado, fírmalo en tu terminal: fragua aprobar modo ${modo} --motivo "<por qué>".`, CODIGOS_SALIDA_MODO.BAJADA_SIN_APROBAR);
+    error(`init no baja el modo: este proyecto (o el preset pedido) está en «${minimo}» y pides «${modo}». No se ha escrito nada.\n  Qué hacer: para bajar, edita modo.riesgo en .sdd/sdd.config.yaml y, si el motor ya lo había registrado, fírmalo en tu terminal: fragua aprobar modo ${modo} --motivo "escribe aquí el motivo".`, CODIGOS_SALIDA_MODO.BAJADA_SIN_APROBAR);
   }
   const r = resolverModo({ riesgo: modo, datos: leido.datos }, detectarDisparadores(PROYECTO));
   if (r.riesgoNoDeclarado.length) {
     const senales = r.riesgoNoDeclarado.map((d) => `${d.dato} (${d.fuente}: ${d.detalle})`).join(", ");
     error(`Con «${modo}» el riesgo queda sin declarar: hay señales de ${senales}. No se ha escrito nada.\n  Qué hacer: fragua init --modo ${r.riesgoEfectivo}, o quita lo que lo dispara.`, CODIGOS_SALIDA_MODO.RIESGO_NO_DECLARADO);
+  }
+}
+
+/**
+ * `--preset` y `--template` se validan antes de escribir nada: un valor que no existe, o la opción sin valor, no deja una
+ * instalación a medias (spec 2026-12-04-instalacion-que-bloquea-de-verdad, CA-004-01).
+ */
+function validarPlantillas(preset, template) {
+  for (const [opcion, valor, validos] of /** @type {const} */ ([["--preset", preset, Object.keys(MODO_DE_PRESET)], ["--template", template, TEMPLATES_DISPONIBLES]])) {
+    if (valor === null || validos.includes(valor)) continue;
+    error(`${opcion} ${valor === "" || valor.startsWith("-") ? "necesita un valor" : `«${valor}» no existe`}. Valores: ${validos.join(", ")}. No se ha escrito nada.\n  Qué hacer: repite con uno de ellos, por ejemplo fragua init ${opcion} ${validos[0]}.`, CODIGOS_SALIDA_MODO.CONFIGURACION);
   }
 }
 
@@ -456,18 +472,22 @@ function copiarHooksDelPaquete(hooksDest) {
   info(`Hooks instalados (${hooksDest})`);
 }
 
+export { CON_HOOKS_Y_MCP_POR_DEFECTO };
+const porDefecto = (/** @type {any} */ inst, /** @type {string} */ clave) => !inst.global && !inst.sinHooks && CON_HOOKS_Y_MCP_POR_DEFECTO.includes(clave);
+
 /** El guardián de una herramienta: copia donde dice su perfil y registro según su forma. */
 function instalarGuardian(inst, clave, { actualizar = false } = {}) {
   const p = PERFILES[clave];
   if (inst.sinHooks) return;
-  if (!p.guardianPorDefecto && !inst.conHooks) return;
+  if (!p.guardianPorDefecto && !inst.conHooks && !porDefecto(inst, clave)) return;
   if (!p.hooks) { aviso(`--con-hooks: ${p.nombre} no tiene adaptador de hook; el guardián no queda registrado (ver docs/ANFITRIONES.md).`, "nada que ejecutar: en esa herramienta las reglas solo se piden. Detalle en docs/ANFITRIONES.md."); return; }
   if (inst.global && !p.guardianGlobal) { info(`--global: el guardián de ${p.nombre} se registra por proyecto (fragua init --integracion ${clave} --con-hooks), no en la carpeta personal.`); return; }
   if (p.registro === "plantilla") {
-    const base = inst.global ? personal(p.global.base) : join(PROYECTO, p.copiaDelGuardian.split("/")[0]);
+    const base = carpetaPropiaDe(p, inst.global);
     copiarHooksDelPaquete(join(base, ...p.copiaDelGuardian.split("/").slice(1)));
     cuentaDe(clave).hooks = p.hooks.archivo;
-    if (!actualizar || p.registrarEnUpdate) copiarSettings(base, { global: inst.global });
+    if (!actualizar || p.registrarEnUpdate) copiarSettings(p, base, { global: inst.global });
+    else migrarSettingsInstalado(p, base, { global: inst.global });
     return;
   }
   registrarHookAutonomo(clave);
@@ -551,9 +571,9 @@ function lstatExiste(ruta) { try { lstatSync(ruta); return true; } catch { retur
 
 // ─── Servidor MCP ───────────────────────────────────────────────────────────────
 
-/** Declara el servidor de Fragua en la herramienta (solo con `--con-mcp`), fusionando sin pisar y sin escribir secretos. */
+/** Declara el servidor de Fragua en la herramienta (con `--con-mcp`, o por defecto en `CON_HOOKS_Y_MCP_POR_DEFECTO` salvo `--sin-hooks`), fusionando sin pisar y sin escribir secretos. */
 function instalarMcp(inst, clave) {
-  if (!inst.conMcp) return;
+  if (!inst.conMcp && !porDefecto(inst, clave)) return;
   const p = PERFILES[clave];
   // Con Fragua instalada solo en el proyecto, el servidor se declara con una ruta relativa: no depende del PATH
   const local = lanzadorDelProyecto(PROYECTO, PLUGIN_DIR);
@@ -599,11 +619,42 @@ function copiarNucleo(inst, { actualizar = false } = {}) {
     }
   }
   for (const clave of inst.claves) paso(`guardián de ${clave}`, () => instalarGuardian(inst, clave, { actualizar }));
+  if (!inst.global) paso("copias del guardián sin conversión de fin de línea", () => marcarCopiasDelGuardian(inst));
   for (const grupo of carpetasDeSkills(inst.claves, { global: inst.global, carpetaGenerica: inst.carpeta })) paso("copiar las skills", () => instalarSkills(inst, grupo));
   for (const clave of inst.claves) {
     paso(`comandos y agentes de ${clave}`, () => instalarComandosYAgentes(inst, clave));
     paso(`MCP de ${clave}`, () => instalarMcp(inst, clave));
   }
+  paso("avisos de las herramientas", () => avisarDeLasHerramientas(inst));
+}
+
+/**
+ * Marca en el `.gitattributes` del proyecto (`-text`) las copias del guardián que hay, para que Git no les cambie el fin de línea: la
+ * comprobación de integridad las compara byte a byte con el paquete y un clon con `core.autocrlf=true` las dejaba distintas (verificación
+ * de cierre 2026-12-05, V2-3; razones y límites en core/instalacion/gitattributes.js). Solo en repositorios de Git, sin pisar lo escrito por la
+ * persona y sin decir nada si no hay nada que hacer. Lo hacen `init` y `update`.
+ */
+function marcarCopiasDelGuardian(inst) {
+  if (!dentroDeUnRepositorio(PROYECTO)) return;
+  const carpetas = [...new Set(inst.claves.map((c) => PERFILES[c]).filter((p) => p.hooks).map((p) => p.copiaDelGuardian))]
+    .filter((c) => ARCHIVO_DE_CADA_COPIA[c] && existsSync(join(PROYECTO, ...c.split("/"), ARCHIVO_DE_CADA_COPIA[c])));
+  if (carpetas.length === 0) return;
+  const ruta = join(PROYECTO, ".gitattributes");
+  let existe = false;
+  try { lstatSync(ruta); existe = true; } catch { /* no existe */ }
+  const actual = existe ? leerSeguro(ruta) : null;
+  if (existe && actual === null) { sinEscribir.push(ruta); return; }
+  const r = anadirLineasDeCopias(actual, lineasDeCopias(carpetas));
+  if (!r.cambiado) return;
+  if (existe ? escribirSeguro(ruta, r.texto) : crearNuevo(ruta, r.texto)) info(`.gitattributes: ${r.anadidas.length} línea(s) añadidas para que Git no cambie el fin de línea de la copia del guardián (${carpetas.join(", ")}).`);
+}
+
+/** Skills que alguna herramienta leerá dos veces y lo que otras no activan o leen de más (spec 2026-12-05-herramientas-al-dia, REQ-004). */
+function avisarDeLasHerramientas(inst) {
+  if (inst.global) return;
+  for (const a of avisosDeSkillsRepetidas(inst.claves, { carpetaGenerica: inst.carpeta })) aviso(a, "si te estorban, instala sin una de esas herramientas.");
+  const existe = (r) => existsSync(join(PROYECTO, ...r.split("/")));
+  for (const clave of inst.claves) for (const a of avisosPropios(clave, inst.claves, existe)) aviso(a, "tenlo en cuenta al usar esa herramienta.");
 }
 
 /**
@@ -645,6 +696,12 @@ function guardarInstalacion(inst) {
   if (nuevo !== normal) escribirSeguro(ruta, nuevo);
 }
 
+/**
+ * Lo que pasa si el guardián falla en Codex y Antigravity. Es la misma frase en SECURITY.md, README.md, docs/hooks.md y
+ * docs/ANFITRIONES.md (la comprueba tests/textos-verdad-docs.test.js): la herramienta deja pasar, pero la orden registrada no.
+ */
+const FRASE_FALLA_ABIERTA_CON_ORDEN = "La herramienta deja pasar si el hook falla; la orden de Fragua convierte error, demora o respuesta vacía en bloqueo; si la herramienta no llega a lanzar node, la acción pasa.";
+
 /** Qué se instaló, qué no y cómo invocar la primera skill, por herramienta. */
 function resumenInstalacion(inst) {
   for (const clave of inst.claves) {
@@ -655,7 +712,7 @@ function resumenInstalacion(inst) {
     const faltan = inst.perfil === "completo" ? null : "el resto de comandos, agentes y skills del perfil completo. Para instalarlo: fragua update --perfil completo";
     if (p.cubreRoles && p.comandos.formato === "md") {
       const lista = inst.perfil === "completo" ? "todos los comandos, agentes, skills" : `los comandos del perfil esencial, ${n.nativos} agentes, ${n.skills} skills`;
-      info(`Instalado: ${lista}, hooks, settings.json y ${p.instrucciones.archivo} en ${p.skills.proyecto?.split("/")[0]}/; AGENTS.md.`);
+      info(`Instalado: ${lista}, hooks, ${archivoDeHooks(p) || "su configuración"} y ${p.instrucciones.archivo} en ${p.skills.proyecto?.split("/")[0]}/; AGENTS.md.`);
       info(`No instalado: ${faltan ?? "nada omitido."}`);
     } else {
       const comandos = n.comandos ? `${n.comandos} comandos en ${inst.global ? p.rutasGlobales?.comandos : `${p.comandos.carpeta}/`}, ` : "";
@@ -663,7 +720,7 @@ function resumenInstalacion(inst) {
       info(`Instalado: ${n.skills} skills propias, ${n.generadas} skills de comandos y ${n.roles} roles (los agentes, como skills rol-*) en ${n.destino}; ${comandos}${instrucciones}`);
       if (n.hooks) {
         info(`Hooks registrados en ${n.hooks}: guardián${p.hooks?.posteriores.length ? ` y, tras la herramienta, ${p.hooks.posteriores.join(", ")}` : ""}. Sin probar en la herramienta real salvo lo que diga docs/ANFITRIONES.md.`);
-        info(`${p.hooks?.fallaAbierto ? "Falla abierto: un error del hook deja pasar la acción." : p.hooks?.fallaAbierto === false ? "Falla cerrado según su documentación." : "No está confirmado si falla abierto o cerrado."}`);
+        info(`${p.hooks?.fallaAbierto ? (ANFITRIONES_GUARDIAN_HIJO.includes(clave) ? FRASE_FALLA_ABIERTA_CON_ORDEN : "Falla abierto: la herramienta deja pasar la acción si el hook falla o agota su tiempo, y también si `node` no arranca; solo el código 2 bloquea.") : p.hooks?.fallaAbierto === false ? "Falla cerrado según su documentación." : "No está confirmado si falla abierto o cerrado."}`);
       } else {
         info("No instalado: hooks (guardián, memoria de agentes). Sin el guardián, las reglas de AGENTS.md se piden, no se imponen (--con-hooks lo registra donde la herramienta lo admite).");
       }
@@ -677,7 +734,7 @@ function resumenInstalacion(inst) {
     }
     if (n.mcp) info(`MCP: servidor «fragua» declarado en ${n.mcp}.`);
     else if (!inst.conMcp) info(`MCP: no declarado. Para conectar el servidor de Fragua: fragua init --integracion ${clave} --con-mcp`);
-    info(`Cómo invocar: ${p.invocacion}. Ejemplo: ${p.ejemplo}`);
+    info(`Cómo invocar: ${p.invocacion}. Primera orden: ${ordenDe(p, "sdd.especificar")} "describe tu idea aquí"`);
   }
   if (omitidas.length) aviso(`${omitidas.length} archivo(s) ya existían y no se pisaron.`, "mira arriba cuáles son; muévelos y repite si quieres los de Fragua.");
   console.log("");
@@ -694,41 +751,94 @@ export const CODIGO_SALIDA_INSTALACION_INCOMPLETA = 3;
 /** Se pone a true cuando `copiarSettings` no pudo dejar registrado el guardián en el `settings.json` de Claude Code. */
 let guardianSinRegistrar = false;
 
+/** Se pone a true cuando en esta ejecución cambió algo que Fragua había escrito en un settings.json. */
+let settingsMigrado = false;
+
+/** Guarda una copia exacta del settings.json antes de cambiarlo, sin pisar otra. Devuelve su ruta, o null si no pudo. */
+function guardarCopiaPrevia(dest, texto) {
+  for (let i = 1; i <= 20; i++) {
+    const ruta = `${dest}.copia-previa${i > 1 ? `-${i}` : ""}`;
+    try { if (crearArchivo(raizPara(ruta), ruta, texto)) return ruta; } catch { /* ocupado por algo que no es un archivo, o sin permiso: se prueba otro nombre */ }
+  }
+  return null;
+}
+
 /**
- * Registra los hooks de Fragua en `<claudeDir>/settings.json`: si no existe lo crea de la plantilla; si existe, añade
- * los que falten sin tocar nada de la persona (core/instalacion/fusionar-settings.js). Si existe y no se puede leer, no lo
- * toca y deja marcado que el guardián no quedó registrado.
+ * Pasa al registro actual lo que escribió una versión anterior de Fragua, dejando antes una copia exacta: sin copia no se
+ * cambia nada (spec 2026-12-04-instalacion-que-bloquea-de-verdad, CA-002).
+ * @returns {string|null} el contenido que queda en el archivo, o null si había que cambiarlo y no se pudo
  */
-function copiarSettings(claudeDir, { global = false } = {}) {
-  const dest = join(claudeDir, "settings.json");
-  const src = join(PLUGIN_DIR, ".claude-plugin", ".claude", "settings.json");
-  if (!existsSync(src)) {
-    aviso(`No se encontró settings.json de plantilla en ${src} — se omite`, "reinstala Fragua: le falta una plantilla.");
+function migrarRegistroAnterior(dest, previo, global) {
+  const m = migrarSettings(previo, { global });
+  if (!m.cambiado) return previo;
+  const copia = guardarCopiaPrevia(dest, previo);
+  if (copia === null) {
+    aviso(`No se cambia ${dest}: no se pudo guardar una copia previa junto a él (${dest}.copia-previa).`, "libera ese nombre o borra copias antiguas, y repite la orden.");
+    sinEscribir.push(dest);
+    return null;
+  }
+  if (!escribirSeguro(dest, m.texto)) return null;
+  settingsMigrado = true;
+  info(`${m.guardian ? "Registro del guardián pasado a la forma actual" : `Órdenes de ${PRODUCTO} ancladas en tu carpeta personal`} en ${dest}. La versión anterior quedó en ${copia}`);
+  return m.texto;
+}
+
+/** El nombre del archivo donde una herramienta registra sus hooks, el que dice su perfil (vacío si no tiene hooks). @param {any} p */
+const archivoDeHooks = (p) => (p?.hooks?.archivo ? basename(p.hooks.archivo) : "");
+
+/** `update` no añade ganchos: solo pasa a la forma actual lo que escribió una versión anterior. */
+function migrarSettingsInstalado(p, carpetaPropia, { global }) {
+  const dest = join(carpetaPropia, archivoDeHooks(p));
+  let estado;
+  try { estado = lstatSync(dest); } catch { return; }
+  if (estado.isSymbolicLink()) { aviso(`${dest} es un enlace: no se revisa ni se cambia.`, "ejecuta fragua doctor; si dice que el registro del guardián es el anterior, cámbialo a mano."); return; }
+  const previo = leerSeguro(dest);
+  if (previo === null) { sinEscribir.push(dest); return; }
+  migrarRegistroAnterior(dest, previo, global);
+}
+
+/** Si se puede saber la versión de Claude Code y es anterior a la que garantiza el bloqueo, se dice; si no, cuál hace falta. */
+function avisarVersionDeClaude() {
+  const version = versionDeClaudeCode(PROYECTO);
+  const minima = VERSION_QUE_BLOQUEA_ANTE_FALLOS;
+  if (version !== null && esVersionAnterior(version, VERSION_CON_ARGS)) {
+    aviso(`Tu Claude Code es la ${version}, anterior a la ${VERSION_CON_ARGS}: no entiende el registro que escribe Fragua y el guardián no protege.`, `actualiza Claude Code a la ${minima} o posterior y comprueba con fragua doctor.`);
+  } else if (version !== null && esVersionAnterior(version, minima)) {
+    aviso(`Tu Claude Code es la ${version}: el guardián solo detiene la acción ante cualquier fallo suyo desde la ${minima}.`, "actualiza Claude Code y comprueba con fragua doctor.");
+  } else if (version === null) info(`El guardián necesita Claude Code ${minima} o posterior para detener la acción ante cualquier fallo suyo (compruébalo con: claude --version).`);
+}
+
+/**
+ * Registra los hooks de Fragua en el archivo de hooks de la carpeta propia de la herramienta: si no existe lo crea de la plantilla; si existe, pasa al
+ * registro actual lo que escribió una versión anterior y añade los que falten sin tocar nada de la persona
+ * (core/instalacion/fusionar-settings.js). Si existe y no se puede leer, no lo toca y deja marcado que el guardián no quedó
+ * registrado.
+ */
+function copiarSettings(p, carpetaPropia, { global = false } = {}) {
+  // El archivo y la plantilla del paquete los dice el perfil de la herramienta
+  const nombre = archivoDeHooks(p);
+  const dest = join(carpetaPropia, nombre);
+  const src = join(PLUGIN_DIR, ...String(p.hooks?.plantillaPaquete ?? "").split("/"));
+  if (!nombre || !p.hooks?.plantillaPaquete || !existsSync(src)) {
+    aviso(`No se encontró ${nombre || "el archivo de hooks"} de plantilla en ${src} — se omite`, "reinstala Fragua: le falta una plantilla.");
     guardianSinRegistrar = true;
     return;
   }
-  // La plantilla usaba "claude-hooks/" (hoy "guardian/") (válida en el repo del plugin), pero los hooks se instalan en "<claudeDir>/hooks/".
-  // El guardián se registra anclado a $CLAUDE_PROJECT_DIR y con fallo de arranque = bloqueo (exit 2) (spec guardian-cierre-c07, C-07).
-  const delProyecto = JSON.parse(readFileSync(src, "utf8").replaceAll("claude-hooks/", ".claude/hooks/").replaceAll("$CLAUDE_PROJECT_DIR/guardian/", "$CLAUDE_PROJECT_DIR/.claude/hooks/"));
-  // En global las órdenes se anclan en la carpeta personal y se corrigen las que una instalación anterior dejó apuntando al proyecto
-  const deGlobal = global ? ganchosGlobales(delProyecto) : null;
-  const plantilla = deGlobal ? deGlobal.plantilla : delProyecto;
+  // Los ganchos se instalan en la carpeta propia de la herramienta (`hooks/`); en global, además, anclados en la carpeta personal
+  const delProyecto = JSON.parse(readFileSync(src, "utf8"));
+  const plantilla = global ? plantillaGlobal(delProyecto) : delProyecto;
   let existe = false;
   try { lstatSync(dest); existe = true; } catch { /* no existe */ }
   let previo = null;
   if (existe) {
     previo = leerSeguro(dest);
     if (previo === null) { guardianSinRegistrar = true; sinEscribir.push(dest); return; }
-    if (deGlobal) {
-      try {
-        const leido = JSON.parse(previo.replace(/^\uFEFF/, ""));
-        if (deGlobal.corregir(leido) && escribirSeguro(dest, JSON.stringify(leido, null, 2) + "\n")) { previo = JSON.stringify(leido, null, 2) + "\n"; info(`Órdenes globales corregidas en ${dest}: ya no dependen de una instalación en el proyecto`); }
-      } catch { /* ilegible: lo dice la fusión, abajo */ }
-    }
+    previo = migrarRegistroAnterior(dest, previo, global);
+    if (previo === null) return;
   }
   const r = fusionarSettings(previo, plantilla);
   if (r.error) {
-    aviso(`settings.json en ${claudeDir} no se pudo fusionar y no se modifica: ${r.error}`, `Corrígelo y vuelve a ejecutar, o añade a mano los hooks de: ${src}`);
+    aviso(`${nombre} en ${carpetaPropia} no se pudo fusionar y no se modifica: ${r.error}`, `Corrígelo y vuelve a ejecutar, o añade a mano los hooks de: ${src}`);
     guardianSinRegistrar = true;
     return;
   }
@@ -736,11 +846,12 @@ function copiarSettings(claudeDir, { global = false } = {}) {
     if (crearNuevo(dest, r.texto)) info(`Settings de seguridad instalados (${dest})`);
     else guardianSinRegistrar = true;
   } else if (r.cambiado) {
-    if (escribirSeguro(dest, r.texto)) info(`Hooks de ${PRODUCTO} añadidos a tu settings.json existente (${dest}); tus permisos y hooks se conservan`);
+    if (escribirSeguro(dest, r.texto)) info(`Hooks de ${PRODUCTO} añadidos a tu ${nombre} existente (${dest}); tus permisos y hooks se conservan`);
     else guardianSinRegistrar = true;
   } else {
-    info(`settings.json ya tiene los hooks de ${PRODUCTO} (${dest})`);
+    info(`${nombre} ya tiene los hooks de ${PRODUCTO} (${dest})`);
   }
+  if (!guardianSinRegistrar) avisarVersionDeClaude();
 }
 
 // ─── Estructura .sdd/ del proyecto ──────────────────────────────────────────────
@@ -851,16 +962,16 @@ function caja(cabecera, cuerpo) {
 }
 
 /** @param {string} [perfil] perfil de instalación efectivo (CA-001-04) */
-function pasosFinales(perfil = PERFIL_POR_DEFECTO, herramienta = PERFILES.claude) {
+function pasosFinales(perfil = PERFIL_POR_DEFECTO, herramienta = PERFILES[INTEGRACION_POR_DEFECTO]) {
   const o = (comando) => ordenDe(herramienta, comando);
   caja([`                  ✅  ${PRODUCTO} instalado`], [
     "   1. Comprueba el entorno:   fragua doctor",
     "",
     `   2. Abre ${herramienta.nombre} y escribe:`,
-    `      ${o("forge")} "describe tu idea aquí"`,
+    `      ${o("sdd.especificar")} "describe tu idea aquí"`,
     "",
-    "      Es la única puerta que necesitas: te lleva paso a paso",
-    "      y te dice cuándo te toca decidir.",
+    "      Tu idea pasa a una especificación que apruebas tú;",
+    `      después va ${o("sdd.planificar")}.`,
     "",
     `   ¿Necesitas ayuda? Escribe:  ${o("forge")} ayuda`,
   ]);
@@ -953,7 +1064,7 @@ function integrarSeccion(cwd, herramienta) {
  * @param {string} contenido
  * @returns {{ inicio: number, fin: number } | null}
  */
-function seccionExistente(contenido) {
+export function seccionExistente(contenido) {
   for (const m of contenido.matchAll(/^## (FORGE|Fragua)[ \t]*\r?$/gm)) {
     const resto = contenido.slice(m.index);
     const siguiente = resto.slice(m[0].length).search(/\n## /);
@@ -963,6 +1074,49 @@ function seccionExistente(contenido) {
     return { inicio: m.index, fin: m.index + (marca ? marca.index + marca[0].length : bloque.length) };
   }
   return null;
+}
+
+/**
+ * Lo que Fragua escribe en `AGENTS.md` hoy para este proyecto: de su constitución o de la plantilla mínima, adaptado a las
+ * herramientas dadas. `conGuardian(perfil)` dice si el guardián de esa herramienta está registrado (cambia el texto).
+ * La comparten `init` y `fragua desinstalar` (que borra `AGENTS.md` solo si es exactamente esto).
+ * @param {string} cwd @param {any[]} perfiles @param {(perfil: any) => boolean} conGuardian
+ * @returns {{ contenido: string, origen: string }}
+ */
+function generarAgentsMdDelProyecto(cwd, perfiles, conGuardian) {
+  // Las lecturas de insumos pasan por la misma política que las escrituras: el contenido de un archivo enlazado a fuera no entra en AGENTS.md (N-07)
+  const constitucion = leerSeguro(join(cwd, ".sdd", "memoria", "constitucion.md"));
+  const plantilla = readFileSync(join(PLUGIN_DIR, "plantillas", "AGENTS.md"), "utf8");
+
+  // Solo datos del propio proyecto y nunca su ruta: el nombre de su manifiesto y su comando de pruebas
+  let nombre;
+  try { nombre = JSON.parse(leerSeguro(join(cwd, "package.json")) ?? "").name; } catch { /* sin manifiesto de Node */ }
+  let pruebas;
+  try { pruebas = detectStack(cwd).test_cmd || undefined; } catch { /* sin stack reconocible */ }
+
+  const generado = generarAgentsMd({ constitucion, plantilla, nombre: typeof nombre === "string" ? nombre : undefined, pruebas });
+  let contenido = generado.contenido;
+  // Si alguna herramienta necesita adaptación: sus órdenes en su sintaxis y el flujo de Fragua en ella, con lo que no está
+  // activo. Si todas leen la fuente tal cual, el archivo es el de siempre.
+  if (perfiles.some((p) => !p.sustituciones.textoNativo)) {
+    const comandos = nombresDeComandos();
+    contenido = perfiles.length === 1
+      ? adaptarAgentsMd(contenido, { integracion: perfiles[0], prefijo: perfiles[0].prefijo, comandos, conHooks: conGuardian(perfiles[0]) })
+      : adaptarAgentsMdVarias(contenido, { herramientas: perfiles.map((p) => ({ perfil: p, conHooks: conGuardian(p) })) });
+  }
+  return { contenido, origen: generado.origen };
+}
+
+/** Los textos que Fragua generaría hoy para `AGENTS.md` con las herramientas dadas, con el guardián registrado y sin él. */
+export function contenidosEsperadosDeAgentsMd(cwd, claves) {
+  const perfiles = claves.map((c) => PERFILES[c]).filter(Boolean);
+  // El guardián de una herramienta cuenta como registrado si existe su archivo de hooks; además, los dos extremos
+  const porArchivo = (p) => {
+    if (!p.hooks?.archivo) return false;
+    const ruta = join(cwd, ...String(p.hooks.archivo).split("/"));
+    try { return /entrada[.]js|pre-tool-guard|fragua-guardian/.test(ruta) || /entrada[.]js|pre-tool-guard/.test(readFileSync(ruta, "utf8")); } catch { return false; }
+  };
+  return [...new Set([porArchivo, () => true, () => false].map((g) => generarAgentsMdDelProyecto(cwd, perfiles, g).contenido))];
 }
 
 /**
@@ -976,30 +1130,8 @@ function seccionExistente(contenido) {
  */
 function integrarAgentsMd(cwd, inst = null) {
   const destino = join(cwd, "AGENTS.md");
-  const rutaConstitucion = join(cwd, ".sdd", "memoria", "constitucion.md");
-  // Las lecturas de insumos pasan por la misma política que las escrituras: el contenido de un archivo enlazado a fuera no entra en AGENTS.md (N-07)
-  const constitucion = leerSeguro(rutaConstitucion);
-  const plantilla = readFileSync(join(PLUGIN_DIR, "plantillas", "AGENTS.md"), "utf8");
-
-  // Solo datos del propio proyecto y nunca su ruta: el nombre de su manifiesto y su comando de pruebas
-  let nombre;
-  try { nombre = JSON.parse(leerSeguro(join(cwd, "package.json")) ?? "").name; } catch { /* sin manifiesto de Node */ }
-  let pruebas;
-  try { pruebas = detectStack(cwd).test_cmd || undefined; } catch { /* sin stack reconocible */ }
-
-  const generado = generarAgentsMd({ constitucion, plantilla, nombre: typeof nombre === "string" ? nombre : undefined, pruebas });
-  const origen = generado.origen;
-  let contenido = generado.contenido;
-  // Si alguna herramienta necesita adaptación: sus órdenes en su sintaxis y el flujo de Fragua en ella, con lo que no está
-  // activo. Si todas leen la fuente tal cual, el archivo es el de siempre.
   const perfiles = (inst?.claves ?? []).map((c) => PERFILES[c]);
-  if (perfiles.some((p) => !p.sustituciones.textoNativo)) {
-    const comandos = nombresDeComandos();
-    const conGuardian = (p) => Boolean(guardianRegistrado(inst, p.clave));
-    contenido = perfiles.length === 1
-      ? adaptarAgentsMd(contenido, { integracion: perfiles[0], prefijo: perfiles[0].prefijo, comandos, conHooks: conGuardian(perfiles[0]) })
-      : adaptarAgentsMdVarias(contenido, { herramientas: perfiles.map((p) => ({ perfil: p, conHooks: conGuardian(p) })) });
-  }
+  const { contenido, origen } = generarAgentsMdDelProyecto(cwd, perfiles, (p) => Boolean(guardianRegistrado(inst, p.clave)));
   const de = origen === "constitucion" ? "la constitución del proyecto" : "la plantilla mínima (el proyecto aún no tiene constitución)";
 
   // Un enlace (también colgante) no se sigue: `existsSync` lo vería «no existe» y se escribiría al otro lado
@@ -1048,26 +1180,26 @@ function integrarAgentsMd(cwd, inst = null) {
 
 export async function cmdInit(global, guided = false, withUi = false, preset = null, template = null) {
   banner();
+  validarPlantillas(preset, template);
   /** Lo que se dice al final, después del recuadro de cierre, para que no quede enterrado. */
   const avisosFinales = /** @type {{ que: string, hacer: string }[]} */ ([]);
   // Cada destino con su raíz: las carpetas personales para lo global, el proyecto (ya sin uniones) para lo local
-  const claudeDir = fijarRaices({ global });
+  fijarRaices({ global });
   // Herramientas y perfil. Se valida antes de escribir nada: una clave o carpeta inválida no deja rastro.
   const inst = resolverInstalacion(global);
   const perfiles = inst.claves.map((c) => PERFILES[c]);
   // La herramienta que concentra lo suyo en una carpeta (registro por plantilla) la dice: es donde queda lo instalado
-  const destinos = perfiles.map((p) => (p.registro === "plantilla" ? `${p.nombre}, ${claudeDir}` : p.nombre));
+  const destinos = perfiles.map((p) => (p.registro === "plantilla" ? `${p.nombre}, ${carpetaPropiaDe(p, global)}` : p.nombre));
   console.log(`  Modo: ${global ? "GLOBAL" : "PROYECTO"} (${destinos.join(", ")})`);
   if (inst.origen === "detectada") console.log(`  Detectadas en el proyecto por sus carpetas: ${inst.claves.join(", ")}. Para otra: --integracion <clave>`);
   if (inst.origen === "compatibilidad") console.log(`  Sin --integracion ni carpetas de otra herramienta: se instala ${perfiles[0].nombre} (comportamiento anterior). Otras: --integracion <clave[,clave]>`);
-  if (global) paso("preparar las carpetas personales", () => prepararGlobal(inst, claudeDir));
+  if (global) paso("preparar las carpetas personales", () => prepararGlobal(inst));
   if (template) console.log(`  Template: ${template}`);
   console.log("");
 
   // Si la orden de la herramienta no está en el PATH se dice, sin tratarlo como fallo (quien la usa desde un editor no la tiene)
-  for (const p of perfiles) {
-    if (!p.ejecutable || ordenEnPath(p.ejecutable)) continue;
-    if (hayOtraSenalDeClaude(process.env)) info(`${p.nombre} CLI no está en el PATH, pero se detecta ${p.nombre} por su entorno: no hace falta.`);
+  for (const { perfil: p, porEntorno } of ordenesQueFaltan(perfiles, { env: process.env, enPath: ejecutableEnPath })) {
+    if (porEntorno) info(`${p.nombre} CLI no está en el PATH, pero se detecta ${p.nombre} por su entorno: no hace falta.`);
     else aviso(`${p.nombre} CLI no detectado en PATH. Los archivos se instalarán de todos modos (si la usas desde un editor, no hace falta).`, "nada si la usas desde un editor; si la usas en la terminal, instálala o añádela a tu PATH.");
   }
 
@@ -1098,12 +1230,11 @@ export async function cmdInit(global, guided = false, withUi = false, preset = n
 
   if (!global) {
     paso("estructura .sdd/", () => configurarSdd(inst.perfil));
+    paso("archivos locales fuera del control de versiones", () => excluirLoLocal());
     for (const p of perfiles) paso("archivos propios", () => copiarArchivosExtra(p));
   }
 
-  if (template) {
-    paso(`template ${template}`, () => aplicarTemplate(template, inst.perfil));
-  }
+  const plantilla = template ? paso(`template ${template}`, () => aplicarTemplate(template, inst.perfil)) ?? null : null;
 
   if (preset) {
     paso(`preset ${preset}`, () => aplicarPreset(preset));
@@ -1127,10 +1258,16 @@ export async function cmdInit(global, guided = false, withUi = false, preset = n
   }
 
   if (withUi) {
-    paso("dashboard UI", () => instalarUi());
+    avisarDelPanel();
   }
 
-  if (!global) avisarModoFinal();
+  if (!global) {
+    avisarModoFinal();
+    // Un modo exigente nace con requisitos sin cumplir: se dice al final, y la especificación de la plantilla los refleja
+    const pide = exigenciasPendientes();
+    if (plantilla && pide.contenedor) paso("pruebas de la plantilla en contenedor", () => probarEnContenedor(plantilla.spec));
+    if (pide.faltan.length) avisosFinales.push(avisoDePuertas(pide));
+  }
   if (!global && !fraguaEnPath()) {
     const d = diagnosticoSinOrden({ proyecto: PROYECTO, paquete: PLUGIN_DIR, perfiles });
     if (d) avisosFinales.push(d);
@@ -1145,33 +1282,80 @@ export async function cmdInit(global, guided = false, withUi = false, preset = n
     console.log("");
     console.log(`  INSTALACIÓN INCOMPLETA: el guardián no quedó registrado en ${p.hooks?.archivo}.`);
     console.log(`  Sin él, ${p.nombre} no pasa las acciones por la comprobación de seguridad de ${PRODUCTO}.`);
-    console.log("  Corrige o mueve ese settings.json (los avisos de arriba dicen por qué) y vuelve a ejecutar: fragua init");
+    console.log(`  Corrige o mueve ese ${archivoDeHooks(p) || "archivo"} (los avisos de arriba dicen por qué) y vuelve a ejecutar: fragua init`);
     console.log("");
     process.exitCode = CODIGO_SALIDA_INSTALACION_INCOMPLETA;
     return;
   }
 
   const soloLaFuente = perfiles.every((p) => p.sustituciones.textoNativo);
-  if (!soloLaFuente || inst.explicita) {
-    resumenInstalacion(inst);
-  } else if (template) {
-    pasosFinalesConTemplate(template, perfiles[0]);
-  } else {
-    pasosFinales(inst.perfil, perfiles[0]);
-  }
+  const conResumen = !soloLaFuente || inst.explicita;
+  if (conResumen) resumenInstalacion(inst);
+  if (plantilla) pasosFinalesConTemplate(template, perfiles[0], plantilla);
+  else if (!conResumen) pasosFinales(inst.perfil, perfiles[0]);
   for (const a of avisosFinales) aviso(a.que, a.hacer);
 }
 
-/** ¿Está esta orden en el PATH? */
-function ordenEnPath(/** @type {string} */ orden) {
-  return orden === "claude" ? claudeEnPath() : true;
+/** ¿Está el proyecto dentro de un repositorio de Git? Se mira el sistema de archivos (una carpeta o un archivo `.git` en él o en un padre). */
+function dentroDeUnRepositorio(/** @type {string} */ desde) {
+  for (let d = resolve(desde); ; d = dirname(d)) {
+    if (existsSync(join(d, ".git"))) return true;
+    if (dirname(d) === d) return false;
+  }
+}
+
+/**
+ * Añade al `.gitignore` del proyecto los archivos locales de cada persona (spec 2026-12-06-quitar-fragua-del-proyecto, apartado 3.1).
+ * Solo con un repositorio: sin él no se crea un archivo que nadie usa. Lo escrito por la persona no se toca; repetirlo no cambia nada.
+ */
+function excluirLoLocal() {
+  if (!dentroDeUnRepositorio(PROYECTO)) { info("Sin repositorio de Git: no se toca .gitignore. Al crearlo, repite fragua init para dejar fuera los archivos locales."); return; }
+  const ruta = join(PROYECTO, ".gitignore");
+  let existe = false;
+  try { lstatSync(ruta); existe = true; } catch { /* no existe */ }
+  const actual = existe ? leerSeguro(ruta) : null;
+  if (existe && actual === null) { sinEscribir.push(ruta); return; }
+  const r = anadirLineasLocales(actual);
+  if (!r.cambiado) return;
+  if (existe ? escribirSeguro(ruta, r.texto) : crearNuevo(ruta, r.texto)) info(`.gitignore: ${r.anadidas.length} línea(s) de archivos locales añadidas (aprobaciones, memoria de máquina, estado del motor).`);
+}
+
+/**
+ * Lo que el modo del proyecto exige: contenedor, y qué puertas obligatorias faltan por declarar.
+ * @returns {{ modo: string, contenedor: boolean, faltan: string[] }}
+ */
+function exigenciasPendientes() {
+  let modo;
+  // Un «modo:» que no se entiende ya lo ha dicho avisarModoFinal
+  try { modo = leerModoDelProyecto(PROYECTO); } catch { return { modo: "", contenedor: false, faltan: [] }; }
+  const { exigencias, riesgoEfectivo } = resolverModo({ riesgo: modo.riesgo, datos: modo.datos });
+  const puertas = leerPuertas(PROYECTO);
+  const declaradas = puertas.ok === false ? [] : puertas.puertas.map((p) => String(p.nombre));
+  return { modo: riesgoEfectivo, contenedor: exigencias.aislamiento === "contenedor", faltan: exigencias.puertas_obligatorias.filter((p) => !declaradas.includes(p)) };
+}
+
+/** @param {{ modo: string, contenedor: boolean, faltan: string[] }} pide */
+function avisoDePuertas(pide) {
+  const puertas = pide.faltan.map((p) => `puertas.${p}`).join(", ");
+  return {
+    que: `El modo «${pide.modo}» de este proyecto nace con requisitos sin cumplir: falta declarar ${puertas}${pide.contenedor ? " y sus pruebas van en contenedor (Docker)" : ""}. Mientras falte, fragua run y fragua verificar no dan nada por bueno.`,
+    hacer: `declara tu comprobación en .sdd/sdd.config.yaml, bajo «puertas:» (por ejemplo «  seguridad: gitleaks detect --no-banner», con esa herramienta instalada)${pide.contenedor ? ", ten Docker en marcha" : ""} y revisa con fragua doctor.`,
+  };
+}
+
+/** La especificación recién copiada de una plantilla pide contenedor cuando el modo no admite probar en el equipo. */
+function probarEnContenedor(/** @type {string} */ relativa) {
+  const ruta = join(PROYECTO, ...relativa.split("/"));
+  const texto = leerSeguro(ruta);
+  if (texto === null) { sinEscribir.push(ruta); return; }
+  escribirSeguro(ruta, texto.replace(/^pruebas_en: equipo(?=\r?$)/m, "pruebas_en: docker"));
 }
 
 /** Con `--global`: cada carpeta personal que se va a escribir es una raíz de escritura propia, y se dice si es una unión. */
-function prepararGlobal(inst, claudeDir) {
+function prepararGlobal(inst) {
   for (const clave of inst.claves) {
     const p = PERFILES[clave];
-    if (p.registro === "plantilla") { mkdirSync(claudeDir, { recursive: true }); avisarEnlacesGlobales(claudeDir); continue; }
+    if (p.registro === "plantilla") { const propia = carpetaPropiaDe(p, true); mkdirSync(propia, { recursive: true }); avisarEnlacesGlobales(propia); continue; }
     for (const r of Object.values(p.rutasGlobales ?? {})) {
       if (!r) continue;
       const dir = personal(r);
@@ -1209,9 +1393,9 @@ function instalarPuente(clave) {
 }
 
 /** Dice, una vez, qué carpetas globales son una unión del usuario y a dónde se va a escribir. */
-function avisarEnlacesGlobales(claudeDir) {
+function avisarEnlacesGlobales(carpetaPropia) {
   for (const d of CARPETAS_GLOBALES_ENLAZABLES) {
-    const ruta = join(claudeDir, d);
+    const ruta = join(carpetaPropia, d);
     try {
       if (lstatSync(ruta).isSymbolicLink()) info(`${ruta} es una unión o un enlace tuyo: se escribe en su destino (${realpathSync(ruta)}) por decisión explícita.`);
     } catch { /* no existe o está roto: lo dirá la escritura */ }
@@ -1221,9 +1405,9 @@ function avisarEnlacesGlobales(claudeDir) {
 const TEMPLATES_DISPONIBLES = ["api-rest", "cli-tool", "saas-mvp"];
 
 const TEMPLATE_EJEMPLOS = {
-  "api-rest":  '/forge "añade endpoint para listar usuarios con paginación"',
-  "cli-tool":  '/forge "añade subcomando deploy que sube los archivos a producción"',
-  "saas-mvp":  '/forge "añade la gestión de equipos con invitación por email"',
+  "api-rest":  "listar usuarios con paginación",
+  "cli-tool":  "subcomando deploy a producción",
+  "saas-mvp":  "equipos con invitación por email",
 };
 
 const TEMPLATE_DESCRIPCION = {
@@ -1232,13 +1416,11 @@ const TEMPLATE_DESCRIPCION = {
   "saas-mvp":  "SaaS MVP con autenticación, dashboard y CRUD",
 };
 
+/**
+ * @returns {{ spec: string, registro: "nuevo"|"ya-activa"|"sin-registrar", aclaraciones: number }|null}
+ *   dónde quedó la especificación de la plantilla y si el estado del proyecto la nombra
+ */
 function aplicarTemplate(template, perfil) {
-  if (!TEMPLATES_DISPONIBLES.includes(template)) {
-    error(
-      `Template '${template}' no existe. Templates disponibles: ${TEMPLATES_DISPONIBLES.join(", ")}.\n` +
-      `  Uso: fragua init --template api-rest`
-    );
-  }
   const templateSrc = join(PLUGIN_DIR, "presets", "templates", template);
   if (!existsSync(templateSrc)) {
     aviso(`Directorio de template no encontrado: ${templateSrc}`, "reinstala Fragua o usa otra plantilla.");
@@ -1258,14 +1440,18 @@ function aplicarTemplate(template, perfil) {
 
   // Copiar spec.md a .sdd/especificaciones/
   const specSrc = join(templateSrc, "spec.md");
+  const specId = `template-${template}`;
+  let aclaraciones = 0;
+  let specEscrita = false;
   if (existsSync(specSrc)) {
-    const specId = `template-${template}`;
     const specDir = join(sddDir, "especificaciones", specId);
     crearDir(specDir);
     const specContent = readFileSync(specSrc, "utf8")
       .replace(/creada: TEMPLATE/g, `creada: ${new Date().toISOString().slice(0, 10)}`)
       .replace(/actualizada: TEMPLATE/g, `actualizada: ${new Date().toISOString().slice(0, 10)}`);
-    if (escribirSeguro(join(specDir, "spec.md"), specContent)) info(`Spec pre-generada desde template ${template}`);
+    specEscrita = escribirSeguro(join(specDir, "spec.md"), specContent);
+    if (specEscrita) info(`Spec pre-generada desde template ${template}`);
+    aclaraciones = pendientesDeAclaracion(specContent, { marcas: marcasDelProyecto(PROYECTO) }).length;
   }
 
   // La configuración de la plantilla se aplica encima de la que ya hay (o, sin ninguna, de la del perfil): por sí sola no es
@@ -1279,42 +1465,62 @@ function aplicarTemplate(template, perfil) {
     else if (escribirSeguro(configDest, combinarConfig(base, readFileSync(configSrc, "utf8")))) info(`Configuración del template ${template} aplicada`);
   }
 
-  // Inicializar estado.json con schemaVersion
+  // Sin estado, la especificación de la plantilla queda como la activa, en borrador y SIN aprobar: así `aprobar spec` y
+  // `step plan` tienen sobre qué actuar. Un estado que ya existía no se toca.
   const estadoDest = join(sddDir, "estado.json");
+  let registro = /** @type {"nuevo"|"ya-activa"|"sin-registrar"} */ ("sin-registrar");
   if (!existsSync(estadoDest)) {
-    crearNuevo(estadoDest, JSON.stringify({
+    if (specEscrita && crearNuevo(estadoDest, JSON.stringify({
       schemaVersion: "1.0",
       ir_generado: true,
       ir_path: ".sdd/ir.json",
-      pipeline_step: "ir",
+      pipeline_step: "spec",
+      especificacion_activa: specId,
+      spec_aprobado: false,
       ultima_actualizacion: new Date().toISOString(),
-    }, null, 2));
-  }
+    }, null, 2))) registro = "nuevo";
+  } else if (specActivaDe(estadoDest) === specId) registro = "ya-activa";
 
-  return template;
+  return specEscrita ? { spec: `.sdd/especificaciones/${specId}/spec.md`, registro, aclaraciones } : null;
 }
 
-function pasosFinalesConTemplate(template, herramienta = PERFILES.claude) {
+/** La especificación activa que nombra un estado.json ya existente; null si no la hay o no se puede leer. */
+function specActivaDe(ruta) {
+  try { return specActivaDeEstado(JSON.parse(leerSeguro(ruta) ?? "null")); } catch { return null; }
+}
+
+/** Cierre con plantilla: en qué estado quedó su especificación y qué hacer con ella. */
+function pasosFinalesConTemplate(template, herramienta, plantilla) {
   const desc = TEMPLATE_DESCRIPCION[template] || template;
-  const forge = ordenDe(herramienta, "forge");
-  const ejemplo = (TEMPLATE_EJEMPLOS[template] || '/forge "describe tu idea"').replace(/^\/forge/, forge);
+  const ejemplo = `${ordenDe(herramienta, "sdd.especificar")} "${TEMPLATE_EJEMPLOS[template] || "describe tu idea"}"`;
+  const cuerpo = plantilla.registro === "sin-registrar"
+    ? [
+      "   El proyecto ya tenía estado (.sdd/estado.json): la",
+      "   especificación de la plantilla no se registró y tu estado",
+      "   sigue igual. Quedó copiada en:",
+      `      ${plantilla.spec}`,
+      "   Para ver en qué etapa va tu proyecto: fragua status",
+    ]
+    : [
+      ...(plantilla.registro === "nuevo"
+        ? ["   La especificación de la plantilla quedó registrada,", "   en borrador y sin aprobar:"]
+        : ["   La especificación de la plantilla ya era la activa y su", "   archivo se volvió a escribir:"]),
+      `      ${plantilla.spec}`,
+      "",
+      "   1. Léela y ajústala a lo que quieres construir.",
+      ...(plantilla.aclaraciones ? ["      Tiene preguntas [NECESITA_ACLARACION]: respóndelas", "      y quita la marca."] : []),
+      "   2. Apruébala tú, en tu terminal: fragua aprobar spec",
+      `   3. En ${herramienta.nombre}: ${ordenDe(herramienta, "sdd.planificar")}`,
+    ];
   caja([`   ✅  ${PRODUCTO} listo — Template: ${desc}`], [
-    "   Tu proyecto ya tiene una spec pre-generada.",
-    `   Abre ${herramienta.nombre} y escribe tu primera idea:`,
+    ...cuerpo,
     "",
-    `   ${ejemplo}`,
-    "",
-    "   O personaliza desde cero:",
-    `      ${forge} "describe tu idea aquí"`,
+    "   Para otra idea distinta de la plantilla:",
+    `      ${ejemplo}`,
   ]);
 }
 
 function aplicarPreset(preset) {
-  const presets = ["lean", "startup", "enterprise"];
-  if (!presets.includes(preset)) {
-    aviso(`Preset desconocido: "${preset}". Opciones: lean, startup, enterprise`, "repite con --preset lean, startup o enterprise, o elige el nivel con --modo.");
-    return;
-  }
   const presetSrc  = join(PLUGIN_DIR, "presets", `${preset}.yaml`);
   const configDest = join(PROYECTO, ".sdd", "sdd.config.yaml");
   if (!existsSync(presetSrc)) {
@@ -1342,19 +1548,11 @@ function aplicarPreset(preset) {
   if (escribirSeguro(configDest, presetContent + (extraContent ? "\n" + extraContent : ""))) info(`Preset "${preset}" aplicado → .sdd/sdd.config.yaml`);
 }
 
-function instalarUi() {
-  titulo("Instalando dashboard UI...");
-  const uiSrc  = join(PLUGIN_DIR, "ui");
-  const uiDest = join(PROYECTO, ".forge-ui");
-  try {
-    const { bloqueados } = copiarArbol(raizPara(uiDest), uiSrc, uiDest);
-    for (const b of bloqueados) aviso(`No se escribe: es un enlace o pasa por uno: ${b}`, "quita el enlace y repite fragua init --ui.");
-    if (bloqueados.length > 0) return;
-    info(`Dashboard instalado en ${uiDest}`);
-    info("Usa 'fragua ui' para abrirlo en tu navegador");
-  } catch (e) {
-    aviso(`No se pudo instalar el dashboard: ${e.message}`, "revisa los permisos de la carpeta y repite fragua init --ui.");
-  }
+/** `--ui` ya no copia nada: `fragua ui` abre siempre el panel del paquete y una copia dentro del proyecto no se ejecuta. */
+function avisarDelPanel() {
+  titulo("Panel (dashboard)");
+  info("El panel viene con el paquete: ábrelo con «fragua ui». La opción «--ui» ya no copia nada en el proyecto.");
+  if (existsSync(join(PROYECTO, ".forge-ui"))) info("La carpeta .forge-ui/ de este proyecto no se usa; si no guardaste nada tuyo en ella, puedes borrarla.");
 }
 
 /**
@@ -1435,22 +1633,23 @@ export function cmdUpdate(global) {
   banner();
   // Antes `update` no fijaba la raíz de escritura: con --global todo quedaba «fuera del proyecto» y se
   // descartaba con decenas de avisos, y aun así imprimía «Núcleo actualizado» (N-04)
-  const claudeDir = fijarRaices({ global });
+  fijarRaices({ global });
   const inst = resolverInstalacion(global, { actualizar: true });
   const perfiles = inst.claves.map((c) => PERFILES[c]);
   const nucleos = perfiles.map((p) => {
-    if (p.registro === "plantilla") return claudeDir;
+    if (p.registro === "plantilla") return carpetaPropiaDe(p, global);
     if (global) return personal(p.rutasGlobales?.skills ?? p.global.base);
     return p.skills.proyecto ? join(PROYECTO, ...p.skills.proyecto.split("/")) : inst.carpeta;
   });
   console.log(`  Actualizando núcleo en: ${[...new Set(nucleos)].join(", ")}`);
-  console.log("  (.sdd/ y settings.json del usuario NO se tocan)");
+  const archivosDeRegistro = [...new Set(perfiles.filter((p) => p.registro === "plantilla").map(archivoDeHooks).filter(Boolean))].join(" y ") || "la configuración de la herramienta";
+  console.log(`  (.sdd/ no se toca; en ${archivosDeRegistro} solo se pasa a la forma actual lo que escribió una versión anterior, guardando antes una copia)`);
   console.log("");
 
   if (!nucleos.some((d) => d && existsSync(d))) {
     error(`No existe ${nucleos[0]}. Ejecuta 'fragua init' primero.`);
   }
-  if (global) paso("preparar las carpetas personales", () => prepararGlobal(inst, claudeDir));
+  if (global) paso("preparar las carpetas personales", () => prepararGlobal(inst));
 
   inst.agentesActivos = activosDelProyecto(global);
   // La persona guardada en tu usuario conserva sus skills al actualizar
@@ -1459,7 +1658,7 @@ export function cmdUpdate(global) {
   // Solo si pidieron algo en esta ejecución: una instalación existente no cambia sola
   if (inst.explicita && !global) paso("guardar integración y perfil", () => guardarInstalacion(inst));
   if (!cerrarSiFalto("fragua update")) return;
-  info("Núcleo actualizado. Tu .sdd/ y settings.json se conservan.");
+  info(settingsMigrado ? `Núcleo actualizado. Tu .sdd/ se conserva; en ${archivosDeRegistro} solo cambió lo que había escrito Fragua (con copia previa).` : `Núcleo actualizado. Tu .sdd/ y ${archivosDeRegistro} se conservan.`);
   if (!perfiles.every((p) => p.sustituciones.textoNativo)) resumenInstalacion(inst);
   avisarRestos({ global });
   console.log("");

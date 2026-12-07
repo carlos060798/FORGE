@@ -409,14 +409,13 @@ EOF
 
 ## PASO 7.5 — Persistir el perfil en la configuración
 
-Escribe el perfil elegido en `.sdd/sdd.config.yaml`. Si la clave `perfil:` no existe, añádela cerca del inicio del archivo; si existe, actualízala.
+Escribe el perfil elegido en `.sdd/sdd.config.yaml`. Si la clave `perfil:` no existe, añádela al final del archivo; si existe, actualiza solo esa línea con la herramienta de edición.
 
 ```bash
 # Asegura que .sdd/sdd.config.yaml registra el perfil (guiado|experto)
 if ! grep -q "^perfil:" .sdd/sdd.config.yaml 2>/dev/null; then
-  # Prepende la clave perfil al inicio del archivo de config
-  printf 'perfil: %s\n%s' "[PERFIL]" "$(cat .sdd/sdd.config.yaml 2>/dev/null)" > .sdd/sdd.config.yaml.tmp \
-    && mv .sdd/sdd.config.yaml.tmp .sdd/sdd.config.yaml
+  # Añade la clave al final: el archivo de configuración no se reescribe entero
+  printf '\nperfil: %s\n' "[PERFIL]" >> .sdd/sdd.config.yaml
 fi
 ```
 

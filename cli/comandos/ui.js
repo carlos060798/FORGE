@@ -12,20 +12,21 @@ export async function cmdUi(args) {
     ? parseInt(portArg.split("=")[1] ?? args[args.indexOf(portArg) + 1] ?? "3001", 10)
     : 3001;
 
-  // Busca server.js: primero en .forge-ui/ (instalado con --ui), luego en el paquete
-  const localUi  = join(process.cwd(), ".forge-ui", "server.js");
-  const bundleUi = join(PLUGIN_DIR, "ui", "server.js");
-  const serverJs = existsSync(localUi) ? localUi : existsSync(bundleUi) ? bundleUi : null;
+  // Se arranca siempre el panel del paquete: abrirlo no ejecuta nada que venga con el proyecto. La copia que
+  // `init --ui` dejaba en .forge-ui/ no se usa (además no arrancaba: le falta el resto del motor).
+  const serverJs = join(PLUGIN_DIR, "ui", "server.js");
 
-  if (!serverJs) {
+  if (!existsSync(serverJs)) {
     console.log("");
-    aviso("El dashboard no está instalado.");
-    console.log("  Instálalo con:  fragua init --ui");
+    aviso("Esta instalación de Fragua no trae el dashboard.", "reinstala el paquete.");
     console.log("");
     process.exit(1);
   }
 
   console.log("");
+  if (existsSync(join(process.cwd(), ".forge-ui"))) {
+    aviso("La copia del panel en .forge-ui/ no se usa: se abre el del paquete instalado.", "puedes borrar esa carpeta.");
+  }
   titulo(`Iniciando Fragua Dashboard en http://localhost:${port}`);
   console.log("  Presiona Ctrl+C para detener.");
   console.log("");

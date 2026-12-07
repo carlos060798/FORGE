@@ -1,20 +1,11 @@
 // @ts-check
 // Panel lateral de agente — se activa con el evento forge:open-agent.
 // Pide GET /agente/:nombre y renderiza en un sidebar.
-
-function esc(str) {
-  return String(str ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-}
-
-function formatBytes(n) {
-  if (!n) return "–";
-  if (n < 1024) return n + " B";
-  return (n / 1024).toFixed(1) + " KB";
-}
+import { aTexto, colorSeguro, esc, formatBytes, nombreCorto, objetos } from "/src/texto.js";
 
 function formatTs(iso) {
   try { return new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
-  catch { return iso; }
+  catch { return aTexto(iso); }
 }
 
 // ─── Crear/obtener panel ──────────────────────────────────────────────────────
@@ -49,15 +40,16 @@ function renderPanel(data) {
   const modelColor = {
     opus: "#a78bfa", sonnet: "#6ea8fe", haiku: "#4ade80",
   };
-  const modelKey = Object.keys(modelColor).find(k => String(fm.model ?? "").includes(k));
+  const modelKey = Object.keys(modelColor).find(k => aTexto(fm.model).includes(k));
   const modelStyle = modelKey ? `style="color:${modelColor[modelKey]}"` : "";
+  const color = colorSeguro(fm.color);
 
   // Actividad reciente
-  const actividad = (data.ultimaActividad ?? []).reverse().map(e => `
+  const actividad = objetos(data.ultimaActividad).reverse().map(e => `
     <div class="ap-activity-row">
-      <span class="ap-hora">${formatTs(e.ts)}</span>
+      <span class="ap-hora">${esc(formatTs(e.ts))}</span>
       <span class="ap-tool">${esc(e.tool)}</span>
-      <span class="ap-archivo">${esc(e.archivo ? e.archivo.split(/[\\/]/).pop() : "–")}</span>
+      <span class="ap-archivo">${esc(nombreCorto(e.archivo))}</span>
       <span class="ap-bytes">${formatBytes(e.bytes)}</span>
     </div>`).join("") || `<p class="ap-empty">Sin actividad reciente</p>`;
 
@@ -77,7 +69,7 @@ function renderPanel(data) {
         <span class="ap-label">Modelo</span>
         <span ${modelStyle}>${esc(fm.model ?? "–")}</span>
       </div>
-      ${fm.color ? `<div class="ap-meta-row"><span class="ap-label">Color</span><span class="ap-color-dot" style="background:${esc(fm.color)}"></span><span>${esc(fm.color)}</span></div>` : ""}
+      ${fm.color ? `<div class="ap-meta-row"><span class="ap-label">Color</span>${color ? `<span class="ap-color-dot" style="background:${esc(color)}"></span>` : ""}<span>${esc(fm.color)}</span></div>` : ""}
     </div>
 
     ${fm.goal ? `

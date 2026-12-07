@@ -1,6 +1,6 @@
 ---
 name: memory-compactor
-description: "Comprime los archivos de memoria de agentes cuando superan los 50 KB, quitando duplicados y resumiendo. Úsala cuando la memoria de un agente crezca y consuma demasiado contexto."
+description: "Comprime los archivos de memoria de agentes cuando superan el tamaño configurado, dejando la entrada más reciente de cada archivo. Úsala cuando la memoria de un agente crezca y consuma demasiado contexto."
 compatibility: "El disparo automático lo hace el hook agent-memory.js del guardián de Fragua; sin ese hook en tu herramienta, se ejecuta a mano."
 allowed-tools: Read Write Bash
 metadata:
@@ -9,61 +9,34 @@ metadata:
 
 # Skill: Memory Compactor
 
-**Propósito:** Comprimir automáticamente archivos de memoria de agentes (`.sdd/memoria/agente-*.md`) cuando superan 50KB, eliminando entradas duplicadas y aplicando técnicas de reducción de contexto.
+**Propósito:** reducir los archivos de memoria de agentes en formato Markdown (`.sdd/memoria/agente-*.md`) cuando crecen demasiado.
 
 ---
 
 ## Cuándo Usar
 
-1. **Automático:** Hook `agent-memory.js` la dispara cuando memoria > 50KB
-2. **Manual:** Usuario ejecuta `/sdd.optimizar memoria` en proyectos largos
+1. **Automático:** el hook `agent-memory.js` compacta tras escribir si el archivo pasa de `memoria.umbral_bytes` (en `.sdd/sdd.config.yaml`; por defecto 40 000 bytes). Sin ese hook en tu herramienta, no hay disparo automático.
+2. **Manual:** `/sdd.optimizar memoria`.
 
 ---
 
 ## Qué Hace
 
-### Deduplicación
-Elimina entradas duplicadas del mismo archivo.
+- Deja **una entrada por archivo**, la más reciente (clave: `## AAAA-MM-DD — ruta`).
+- Antes de escribir, copia el contenido anterior a `agente-<nombre>.original.md`. Esa copia **se sobrescribe en la siguiente compactación**: solo conserva la última versión previa.
+- No resume ni reescribe el texto de las entradas.
 
-### Compresión por Caveman (Nivel Full)
-Aplica diccionario de reemplazos: `CREATE TABLE` → `CT`, `SELECT * FROM` → `SF`, etc.
-
-### Backup Automático
-Crea `.original.md` antes de comprimir.
+Mensaje: `✨ [auto-compress] <agente>: <antes>KB → <después>KB (<porcentaje>%), backup en .original.md`
 
 ---
 
-## Output
+## Formato SQLite
 
-**Antes:** `.sdd/memoria/agente-arquitecto.md = 150KB (80 entradas)`
-
-**Después:** `.sdd/memoria/agente-arquitecto.md = 15KB (8 entradas únicas)`
-
-Mensaje: `✨ [auto-compress] arquitecto: 150KB → 15KB (10%)`
-
----
-
-## Detalles Técnicos
-
-- Deduplicación por `## YYYY-MM-DD — filepath`
-- Backup `.original.md` siempre
-- Performance: <100ms
-- Trigger automático >50KB en `agent-memory.js`
-
----
-
-## API (Internal)
-
-```javascript
-triggerAutoCompresion(cwd, agente, memoriaFile)
-```
-
-Ejecuta compresión automáticamente cuando se excede umbral.
+Con `memoria.backend: sqlite` no se usa esta compactación: el hook actualiza la entrada del mismo archivo y día, y cuando un archivo pasa de 10 entradas conserva las 5 más recientes.
 
 ---
 
 ## Notas
 
-- Idempotente (ejecutar 2 veces = mismo resultado)
-- Nunca pierdes datos (backup existe siempre)
-- No interrumpe flujos (solo stderr messages)
+- Idempotente: compactar dos veces seguidas deja el mismo contenido.
+- Un fallo al compactar no interrumpe el trabajo.

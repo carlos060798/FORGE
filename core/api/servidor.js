@@ -2,15 +2,17 @@
  * servidor.js — API HTTP local para lanzar y decidir tareas del ciclo verificado
  * (spec 2026-10-03-api-http, ADR-13)
  *
- * No es el servidor del panel (ui/server.js): aquel es de solo lectura y responde con
- * `Access-Control-Allow-Origin: *`. Esta API ESCRIBE, así que:
+ * No es el servidor del panel (ui/server.js): aquel es de solo lectura, no abre CORS y rechaza otros orígenes, pero no
+ * pide secreto. Esta API ESCRIBE, así que:
  *   - solo escucha en 127.0.0.1;
  *   - exige un token (Authorization: Bearer) en toda petición;
  *   - rechaza cualquier petición con cabecera Origin (un navegador la envía; un cliente de línea de comandos no)
  *     y cualquier Host que no sea el propio, contra páginas web y contra DNS rebinding;
  *   - no emite cabeceras CORS ni atiende OPTIONS;
  *   - solo lanza el ciclo verificado (`--motor ciclo`): nunca el modo clásico, que ejecutaría en el equipo
- *     el código que escribió un modelo.
+ *     el código que escribió un modelo;
+ *   - no lanza las tareas que llegan en la petición cuando las pruebas correrían en el equipo, o cuando no se
+ *     puede saber dónde correrían (ADR-66): nadie las habría leído antes.
  *
  * Cada ejecución es un proceso `fragua run|resume`, igual que desde la terminal.
  */
@@ -22,6 +24,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CicloVerificado, RESULTADOS_FINALES, sesionActual } from '../ciclo/index.js';
+import { nivelDePruebas } from '../ciclo/entorno-pruebas.js';
 import { cola } from '../ciclo/redactar.js';
 import { createStateStore } from '../state-store.js';
 import { PipelineStateMachine } from '../state-machine.js';
@@ -195,6 +198,18 @@ export function crearServidorApi(opciones) {
     return { etapa: fsm.currentStep(), sesion: sesion?.runId ?? null, tareas, gasto, ejecucion: activa };
   }
 
+  /** Por qué no se lanzan las tareas que llegan en la petición; null si las pruebas irán aisladas. @returns {string|null} */
+  function motivoParaNoLanzarTareas() {
+    const salida = 'La API no lanza tareas que llegan en la petición';
+    let nivel;
+    try { nivel = nivelDePruebas(cwd, createStateStore(cwd).read(), /** @type {NodeJS.ProcessEnv} */ (entorno)).nivel; } catch (e) {
+      return `${salida} sin saber dónde correrían las pruebas: ${e instanceof Error ? e.message : e}`;
+    }
+    return nivel === 'local'
+      ? `${salida} cuando las pruebas corren en tu equipo (pruebas_en: equipo). Deja las tareas en el proyecto y apruébalas con «fragua aprobar spec», o ejecútalas tú en tu terminal.`
+      : null;
+  }
+
   async function manejar(req, res) {
     // 1. Quién llama: solo clientes que no son un navegador y que se dirigen a nosotros
     if (req.headers.origin !== undefined) return fallo(res, 403, 'Se rechazan las peticiones con cabecera Origin (navegadores)');
@@ -239,6 +254,8 @@ export function crearServidorApi(opciones) {
       if (body.tareas !== undefined) {
         const problema = validarTareas(body.tareas);
         if (problema) return fallo(res, 400, problema);
+        const motivo = motivoParaNoLanzarTareas();
+        if (motivo) return fallo(res, 403, motivo);
         const dir = path.join(cwd, '.sdd', 'motor', 'api');
         fs.mkdirSync(dir, { recursive: true });
         const archivo = path.join(dir, `tareas-${Date.now()}-${randomBytes(3).toString('hex')}.json`);

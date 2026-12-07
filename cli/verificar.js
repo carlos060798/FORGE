@@ -13,12 +13,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 const CON_VALOR = new Set(['cwd', 'comando', 'archivos', 'desde', 'mutacion-minima', 'rojo-desde']);
-const BOOLEANAS = new Set(['json', 'mutacion', 'registrar', 'comprobar-evidencia', 'comprobar-aprobaciones', 'criterios', 'exigir-cobertura-de-criterios', 'informe-entrega', 'guardar']);
-export const USO = 'Uso: fragua verificar [--cwd <dir>] [--comando "<pruebas>"] [--json] [--registrar] [--rojo-desde <ref>] [--mutacion (--archivos <a,b> | --desde <ref>) [--mutacion-minima <0..1>]]\n       fragua verificar --comprobar-evidencia [--cwd <dir>] [--json]\n       fragua verificar --comprobar-aprobaciones [--cwd <dir>] [--json]\n       fragua verificar --informe-entrega [--guardar] [--cwd <dir>] [--json]';
+const BOOLEANAS = new Set(['json', 'mutacion', 'registrar', 'comprobar-evidencia', 'exigir-informes', 'comprobar-aprobaciones', 'criterios', 'exigir-cobertura-de-criterios', 'informe-entrega', 'guardar']);
+export const USO = 'Uso: fragua verificar [--cwd <dir>] [--comando "<pruebas>"] [--json] [--registrar] [--rojo-desde <ref>] [--mutacion (--archivos <a,b> | --desde <ref>) [--mutacion-minima <0..1>]]\n       fragua verificar --comprobar-evidencia [--exigir-informes] [--cwd <dir>] [--json]\n       fragua verificar --comprobar-aprobaciones [--cwd <dir>] [--json]\n       fragua verificar --informe-entrega [--guardar] [--cwd <dir>] [--json]';
 const NUMERO_0_1 = /^(?:0(?:\.\d+)?|1(?:\.0+)?|\.\d+)$/;
 
 /**
- * @typedef {{ cwd?: string, comando?: string, json: boolean, registrar: boolean, comprobarEvidencia?: boolean, comprobarAprobaciones?: boolean, rojoDesde?: string, criterios?: { exigir: boolean }, informeEntrega?: { guardar: boolean },
+ * @typedef {{ cwd?: string, comando?: string, json: boolean, registrar: boolean, comprobarEvidencia?: boolean, exigirInformes?: boolean, comprobarAprobaciones?: boolean, rojoDesde?: string, criterios?: { exigir: boolean }, informeEntrega?: { guardar: boolean },
  *   mutacion?: { archivos?: string[], desde?: string, minima?: number } }} OpcionesCli
  */
 
@@ -48,6 +48,7 @@ export function leerOpciones(argv) {
   if (v.comando !== undefined) o.comando = v.comando;
   if (v['rojo-desde'] !== undefined) o.rojoDesde = v['rojo-desde'];
   if (activas.has('guardar') && !activas.has('informe-entrega')) return { error: '--guardar solo tiene sentido con --informe-entrega.' };
+  if (activas.has('exigir-informes') && !activas.has('comprobar-evidencia')) return { error: '--exigir-informes solo tiene sentido con --comprobar-evidencia.' };
   if (activas.has('informe-entrega')) {
     // Solo lee la cadena de evidencia: no se combina con nada que ejecute, registre u otro modo de lectura
     const otras = ['comando', 'archivos', 'desde', 'mutacion-minima', 'rojo-desde'].filter((n) => v[n] !== undefined);
@@ -68,6 +69,7 @@ export function leerOpciones(argv) {
     const otras = ['comando', 'archivos', 'desde', 'mutacion-minima', 'rojo-desde'].filter((n) => v[n] !== undefined);
     if (activas.has('registrar') || activas.has('mutacion') || otras.length > 0) return { error: '--comprobar-evidencia solo lee: no se combina con --registrar, --mutacion, --comando, --archivos, --desde ni --mutacion-minima.' };
     o.comprobarEvidencia = true;
+    if (activas.has('exigir-informes')) o.exigirInformes = true;
     return o;
   }
 
@@ -133,7 +135,7 @@ export async function cmdVerificar(argv, deps = {}) {
 
   if (o.comprobarEvidencia) {
     const { comprobarEvidencia } = await import('../core/evidencia/cadena.js');
-    const c = comprobarEvidencia(cwd);
+    const c = decirSiNoHuboInformes(comprobarEvidencia(cwd), o.exigirInformes === true);
     salida(o.json ? JSON.stringify(c) : textoComprobacion(c));
     return c.ok ? 0 : 1;
   }
@@ -176,6 +178,19 @@ export async function cmdVerificar(argv, deps = {}) {
   const r = await verificar({ cwd, comando: o.comando, cli: deps.cli, mutacion: o.mutacion, registrar: o.registrar, rojoDesde: o.rojoDesde });
   salida(o.json ? JSON.stringify(r) : textoDelResultado(r));
   return r.codigoSalida;
+}
+
+/**
+ * Una cadena sin informes no tiene errores porque no hubo nada que comprobar: se dice, y quien quiera puede exigir al
+ * menos uno.
+ * @param {import('../core/evidencia/cadena.js').ResultadoComprobacion} c @param {boolean} exigir
+ * @returns {import('../core/evidencia/cadena.js').ResultadoComprobacion}
+ */
+function decirSiNoHuboInformes(c, exigir) {
+  if (c.informes > 0) return c;
+  const sin = 'No se comprobó ningún informe: que no haya errores no significa que haya evidencia.';
+  if (exigir) return { ...c, ok: false, errores: [...c.errores, { tipo: 'sin_informes', detalle: `${sin} Con --exigir-informes hace falta al menos uno.` }] };
+  return { ...c, avisos: [...c.avisos, sin] };
 }
 
 /** @param {import('../core/evidencia/cadena.js').ResultadoComprobacion} c */

@@ -32,11 +32,13 @@ import { clasificar, detalleSinPruebas, sinProgreso, sinPruebasEjecutadas } from
 import { cola, redactar } from './redactar.js';
 import { detectarSospecha } from './sospecha.js';
 import { ejecucionQaConPuertas } from '../puertas/ciclo.js';
+import { anotarComprobacion, fotografiar, marcaDePuerta, nivelDeEjecutor } from '../evidencia/constancias.js';
 import { ejecutarNoCambiar, textoDeRegresion, validarNoCambiar } from './regresion.js';
 import { leerPuertas } from '../puertas/config.js';
 import { ejecutarPuertas } from '../puertas/ejecutar.js';
 import { coderPorTurnos, modoImplementador } from './turnos.js';
 import { perfilEfectivo } from './perfiles.js';
+import { revisar } from './nodo-revision.js';
 import { DETALLE_PRUEBAS_NO_FALLAN, mutacion, refuerzo, seccionPasabanAntes, seccionPasanSinImplementacion } from './pruebas-confiables.js';
 import { listarArchivosIndexables } from '../recuperacion/indice-vectorial.js';
 import { nombreListable, comoArchivo } from './dato-no-confiable.js';
@@ -51,6 +53,7 @@ import { actorActual } from '../actor.js';
  * @property {string} userPrompt
  * @property {string} [extraContext]
  * @property {string} [clavePrompt]  parte del prompt que no cambia por lo que el nodo escribe en disco; el diario la usa en vez de userPrompt para reconocer una respuesta ya pagada
+ * @property {string} [nivel]  nivel de modelo para esta llamada; sin él, el que declara el agente
  */
 
 const DECISIONES = ['continuar', 'aceptar', 'abortar'];
@@ -70,10 +73,11 @@ export function pedirRevision(motivo, reanudarEn, detalle) {
 /**
  * Llama a un agente contabilizando el gasto. Nunca inicia una llamada con el
  * presupuesto agotado.
- * @returns {Promise<{ salida: string, presupuesto: any } | { fallo: Partial<EstadoCiclo> }>}
+ * @returns {Promise<{ salida: string, presupuesto: any, usd: number, modelo?: string, proveedor?: string } | { fallo: Partial<EstadoCiclo> }>}
+ *   `usd`: costo de esta respuesta (también si salió del diario)
  */
-async function invocar(estado, deps, presupuesto, nodo, /** @type {PeticionAgente} */ { agente, userPrompt, extraContext, clavePrompt }) {
-  const efectivo = modeloEfectivo(limitarNivel(deps.aliasDe(agente), deps.config.motor?.nivel_maximo), presupuesto, deps.config.presupuesto.degradar_a);
+export async function invocar(estado, deps, presupuesto, nodo, /** @type {PeticionAgente} */ { agente, userPrompt, extraContext, clavePrompt, nivel }) {
+  const efectivo = modeloDeInvocacion(deps, agente, presupuesto, nivel);
   // Una respuesta ya pagada y guardada en el diario no cuesta nada: se usa aunque haya agotado el tope
   const yaPagada = deps.respondida?.({ agente, userPrompt, extraContext, ...(clavePrompt ? { clavePrompt } : {}) }) === true;
   if (!yaPagada && !puedeLlamar(presupuesto)) {
@@ -91,6 +95,7 @@ async function invocar(estado, deps, presupuesto, nodo, /** @type {PeticionAgent
     if (!(e instanceof ErrorConsumo)) throw e;
     return { fallo: { presupuesto, ...pedirRevision('infraestructura', nodo, cola(String(e.message), 600)) } };
   }
+  const usd = Math.max(0, siguiente.gastado_usd - presupuesto.gastado_usd);
   // Un modelo sin precio se cobra al más caro conocido, y se avisa con su nombre (ADR-19)
   const sinPrecio = avisoSinPrecio(r, deps.config);
   if (sinPrecio) deps.log.append('ciclo:precio_desconocido', sinPrecio, { taskId: estado.taskId });
@@ -100,7 +105,15 @@ async function invocar(estado, deps, presupuesto, nodo, /** @type {PeticionAgent
   if (presupuesto.estado === 'ok' && siguiente.estado !== 'ok') {
     deps.log.append('ciclo:presupuesto_degradado', { gastado_usd: siguiente.gastado_usd, umbral_usd: siguiente.umbral_degradacion_usd }, { taskId: estado.taskId });
   }
-  return { salida: r.output, presupuesto: siguiente };
+  return { salida: r.output, presupuesto: siguiente, usd, modelo: r.modelo, proveedor: r.proveedor };
+}
+
+/**
+ * Modelo con el que se haría una llamada: el nivel pedido o el del agente, con el techo del proyecto y la degradación.
+ * @param {any} deps @param {string} agente @param {any} presupuesto @param {string} [nivel]
+ */
+export function modeloDeInvocacion(deps, agente, presupuesto, nivel) {
+  return modeloEfectivo(limitarNivel(nivel || deps.aliasDe(agente), deps.config.motor?.nivel_maximo), presupuesto, deps.config.presupuesto.degradar_a);
 }
 
 /**
@@ -646,6 +659,8 @@ export async function sandbox(estado, deps) {
     return pedirRevision('infraestructura', 'qa', `Las pruebas cambiaron desde que se escribieron: ${alteradas.join(', ')}. No se ejecutan. Si continúas, el agente de pruebas las vuelve a escribir; si las cambiaste tú y están bien, acepta.`);
   }
 
+  // Foto de lo que se va a probar, para la constancia con la que se cierra el trabajo (core/evidencia/constancias.js)
+  const antes = fotografiar(estado.cwd);
   const r = await deps.runner.test(estado.cwd);
   // Aquí un código 5 NO se trata como «ninguna prueba encontrada»: esa comprobación ya se hizo al escribir
   // las pruebas, antes de que existiera la implementación. Después, el 5 lo puede provocar el propio código
@@ -702,7 +717,14 @@ export async function sandbox(estado, deps) {
     if (sospecha.length > 0) ejecucion.sospecha = sospecha;
   }
   if (decision.motivo) ejecucion.puerta = decision.motivo;
-  deps.log.append('ciclo:ejecucion', { categoria, exitCode: ejecucion.exitCode, timedOut: ejecucion.timedOut, durationMs: ejecucion.durationMs, iteracion }, { taskId: estado.taskId });
+  // Un pase sospechoso no cuenta ni a favor ni en contra; un corte por tiempo es un fallo, no una prueba en rojo
+  const sinConstancia = anotarComprobacion(estado.cwd, {
+    antes, origen: 'ciclo', nivel: nivelDeEjecutor(deps.runner),
+    veredicto: categoria === 'pass' && !(/** @type {{ sospecha?: unknown }} */ (ejecucion)).sospecha ? 'pasa' : categoria === 'fail' || categoria === 'timeout' ? 'falla' : 'infraestructura',
+    codigoPruebas: r.exitCode ?? null, comando: String(deps.testCmd ?? ''), cortePorTiempo: Boolean(r.timedOut), cortePorMemoria: Boolean(r.oomKilled),
+    puertas: hayPuertas && categoria === 'pass' ? declaradas.puertas.map((p) => marcaDePuerta(p.nombre, redactar(p.comando))) : [],
+  });
+  deps.log.append('ciclo:ejecucion', { categoria, exitCode: ejecucion.exitCode, timedOut: ejecucion.timedOut, durationMs: ejecucion.durationMs, iteracion, ...(sinConstancia ? { sinConstancia } : {}) }, { taskId: estado.taskId });
 
   const parcial = { iteracion, ejecuciones: [ejecucion] };
   // Una herramienta ausente (127) no se arregla reintentando: la decide una persona (F3.2)
@@ -764,4 +786,4 @@ export async function revisionHumana(estado, deps, decision) {
   return { revision, presupuesto, maxIteraciones, resultado: 'en_curso' };
 }
 
-export const NODOS = { planner, retriever, qa, coder, sandbox, mutacion, refuerzo, revision_humana: revisionHumana };
+export const NODOS = { planner, retriever, qa, coder, sandbox, mutacion, refuerzo, revisar, revision_humana: revisionHumana };

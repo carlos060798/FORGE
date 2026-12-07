@@ -268,13 +268,24 @@ Añade entrada a `.sdd/INDICE.md`:
 
 ## PASO 7 — Actualizar estado
 
-```json
-{
-  "fase_actual": "especificacion",
-  "especificacion_activa": "{ID}",
-  "ultima_actualizacion": "{FECHA}",
-  "historial": [..., {"fase": "especificacion", "id": "{ID}", "fecha": "{FECHA}"}]
-}
+El estado se **fusiona**, no se reescribe: puede guardar ya la etapa y una aprobación, y el guardián intenta impedir que se reemplace (es una red de seguridad, no un límite).
+
+```bash
+SPEC_ID="{ID}" node -e "
+  const fs = require('fs');
+  const p = '.sdd/estado.json';
+  const e = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8') || '{}') : {};
+  const ahora = new Date().toISOString();
+  e.fase_actual = 'especificacion';
+  e.especificacion_activa = process.env.SPEC_ID;
+  // Una especificación nueva sustituye a la activa: el motor y el borrador no pueden seguir señalando a la anterior
+  delete e.spec_activa;
+  delete e.spec_draft_path;
+  e.ultima_actualizacion = ahora;
+  e.historial = [...(Array.isArray(e.historial) ? e.historial : []), { fase: 'especificacion', id: process.env.SPEC_ID, fecha: ahora }];
+  fs.mkdirSync('.sdd', { recursive: true });
+  fs.writeFileSync(p, JSON.stringify(e, null, 2));
+"
 ```
 
 ## VALIDACIÓN DE SALIDA
@@ -310,13 +321,15 @@ Si alguna verificación falla, corrige antes de continuar — no entregues una s
 
 ## PASO 8 — Mostrar resultado y siguiente paso
 
+**La especificación la aprueba la persona.** Antes de planificar, pídele que la lea y, si está de acuerdo, ejecute en su terminal `fragua aprobar spec` y teclee el código que le salga. Tú nunca la ejecutas ni anotas la aprobación en el estado. Si la especificación cambia después, tiene que aprobarla de nuevo.
+
 **Si es Micro:**
 ```
 ✅ Spec creada (micro). 
 📁 .sdd/especificaciones/{ID}/spec.md
 
-Como es un cambio pequeño, generaré plan y tareas automáticamente.
-Continuando con /sdd.planificar...
+Como es un cambio pequeño, generaré plan y tareas seguidos
+en cuanto la apruebes en tu terminal: fragua aprobar spec
 ```
 
 **Si tiene marcadores [NECESITA_ACLARACION]:**
@@ -335,8 +348,9 @@ PRÓXIMO PASO RECOMENDADO:
 📁 .sdd/especificaciones/{ID}/spec.md
 
 SIGUIENTES PASOS:
-   /sdd.checklist     — validar calidad de la spec (recomendado)
-   /sdd.planificar    — pasar al plan técnico
+   /sdd.checklist       — validar calidad de la spec (recomendado)
+   fragua aprobar spec  — la apruebas tú, en tu terminal
+   /sdd.planificar      — pasar al plan técnico
 ```
 
 ---
@@ -345,7 +359,9 @@ SIGUIENTES PASOS:
 
 ✅ Especificación creada y lista.
 
+Antes de planificar, apruébala tú en tu terminal: `fragua aprobar spec`.
+
 ¿Continúo con `/sdd.planificar`?
-- **`sí`** → ejecuto `/sdd.planificar` automáticamente
+- **`sí`** → ejecuto `/sdd.planificar`; si todavía falta tu aprobación, te la pido y espero
 - **`no`** → me detengo para que revises la spec primero
 - **`[instrucción]`** → ajusto la spec antes de continuar

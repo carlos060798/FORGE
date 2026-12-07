@@ -134,17 +134,30 @@ describe('R002: cada herramienta, completa según su perfil', () => {
 
   test('sin --con-mcp no se escribe ningún archivo de MCP y se dice cómo hacerlo', () => {
     const cwd = proyecto(), home = temporal('fragua-inv-h-');
+    // Gemini CLI no está entre las que llevan hooks y MCP por defecto (CON_HOOKS_Y_MCP_POR_DEFECTO)
+    const r = forge(cwd, home, 'init', '--integracion', 'gemini');
+    assert.equal(r.status, 0, r.salida);
+    assert.ok(!hay(cwd, '.gemini/settings.json') || !/mcpServers/.test(leer(cwd, '.gemini/settings.json')));
+    assert.match(r.salida, /--con-mcp/);
+  });
+
+  test('Codex, que sí lleva hooks y MCP por defecto, declara el servidor sin pedirlo, y --sin-hooks lo evita', () => {
+    const cwd = proyecto(), home = temporal('fragua-inv-h-');
     const r = forge(cwd, home, 'init', '--integracion', 'codex');
     assert.equal(r.status, 0, r.salida);
-    assert.ok(!hay(cwd, '.codex/config.toml'));
-    assert.match(r.salida, /--con-mcp/);
+    assert.ok(hay(cwd, '.codex/config.toml'));
+    const cwd2 = proyecto(), home2 = temporal('fragua-inv-h-');
+    const s = forge(cwd2, home2, 'init', '--integracion', 'codex', '--sin-hooks');
+    assert.equal(s.status, 0, s.salida);
+    assert.ok(!hay(cwd2, '.codex/config.toml'));
   });
 
   test('--con-mcp sin dialecto confirmado imprime el fragmento y no inventa un archivo', () => {
     const cwd = proyecto(), home = temporal('fragua-inv-h-');
-    const r = forge(cwd, home, 'init', '--integracion', 'cursor', '--con-mcp');
+    // Zed: sus servidores de herramientas van en un archivo de ajustes que Fragua no toca (spec 2026-12-05-herramientas-al-dia)
+    const r = forge(cwd, home, 'init', '--integracion', 'zed', '--con-mcp');
     assert.equal(r.status, 0, r.salida);
-    assert.ok(!hay(cwd, '.cursor/mcp.json'));
+    assert.ok(!hay(cwd, '.zed'));
     assert.match(r.salida, /sin confirmar/i);
     assert.match(r.salida, /fragua/);
   });
@@ -162,11 +175,14 @@ describe('R003: global y compatibilidad', () => {
   });
 
   test('CA-003-01: --global con un perfil sin carpeta personal confirmada sale con error y el motivo', () => {
-    const cwd = proyecto(), home = temporal('fragua-inv-h-');
-    const r = forge(cwd, home, 'init', '--global', '--integracion', 'cursor');
-    assert.notEqual(r.status, 0);
-    assert.match(r.salida, /no está confirmada/);
-    assert.deepEqual(readdirSync(home), []);
+    // La carpeta común no la documenta ninguna herramienta; Cursor sí documenta la suya, pero Fragua no instala en ella
+    for (const [clave, motivo] of [['agents', /no está confirmada/], ['cursor', /todavía no instala en la carpeta personal/]]) {
+      const cwd = proyecto(), home = temporal('fragua-inv-h-');
+      const r = forge(cwd, home, 'init', '--global', '--integracion', /** @type {string} */ (clave));
+      assert.notEqual(r.status, 0, r.salida);
+      assert.match(r.salida, /** @type {RegExp} */ (motivo));
+      assert.deepEqual(readdirSync(home), []);
+    }
   });
 
   test('CA-003-02: una configuración anterior (solo integracion) se actualiza', () => {

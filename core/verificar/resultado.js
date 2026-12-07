@@ -8,6 +8,7 @@
 import { cola, redactar } from '../ciclo/redactar.js';
 import { AVISO_ADVERSARIO } from './mutacion.js';
 import { textoDeGarantia, MARCA_SIN_MODELO_REAL } from '../modos/garantia.js';
+import { clasificarFalloDocker } from '../sandbox/diagnostico.js';
 
 /** Versión del formato del objeto; sube si cambia algún campo. */
 export const FORMATO = 1;
@@ -112,6 +113,22 @@ function sanearPuertas(p) {
 }
 
 /**
+ * El motivo para una persona. Sin Docker se dice la causa en una línea y qué hacer en otra, sin el error crudo del sistema; el
+ * motivo guardado en los datos no cambia. Solo presenta: el veredicto ya está decidido.
+ * @param {{ veredicto: string, motivo: string|null }} r
+ * @returns {string[]}
+ */
+function lineasDelMotivo(r) {
+  const motivo = String(r.motivo);
+  if (r.veredicto !== 'infraestructura' || !motivo.startsWith('Docker no está disponible')) return [`Motivo: ${motivo}`];
+  const { causa } = clasificarFalloDocker(motivo);
+  if (causa === 'no_instalado') return ['Motivo: Docker no está disponible: no está instalado.', 'Qué hacer: instala Docker Desktop (https://www.docker.com/products/docker-desktop/) y repite fragua verificar.'];
+  if (causa === 'no_arrancado') return ['Motivo: Docker no está disponible: está instalado pero parado.', 'Qué hacer: arranca Docker (en Windows, abre Docker Desktop y espera a «Engine running») y repite fragua verificar.'];
+  if (causa === 'sin_permisos') return ['Motivo: Docker no está disponible: tu usuario no tiene permiso para usarlo.', 'Qué hacer: añade tu usuario al grupo de Docker («docker-users» en Windows, «docker» en Linux), vuelve a iniciar sesión y repite fragua verificar.'];
+  return [`Motivo: ${motivo}`, 'Qué hacer: comprueba que `docker version` responde y repite fragua verificar.'];
+}
+
+/**
  * Texto para una persona. No decide nada: solo muestra el resultado.
  * @param {ReturnType<typeof crearResultado>} r
  */
@@ -125,7 +142,7 @@ export function textoDelResultado(r) {
   }[r.veredicto];
   // Hecho con el proveedor de pruebas: la marca va en la primera línea, antes que el veredicto (C-03)
   const l = r.registro?.sinModeloReal === true ? [`*** ${MARCA_SIN_MODELO_REAL}: evidencia hecha con el proveedor de pruebas (stub); no apta como evidencia ***`, titulo] : [titulo];
-  if (r.motivo) l.push(`Motivo: ${r.motivo}`);
+  if (r.motivo) l.push(...lineasDelMotivo(r));
   if (r.comando) l.push(`Comando: ${r.comando}`);
   if (r.lenguaje) l.push(`Lenguaje: ${r.lenguaje}${r.imagen ? ` · imagen: ${r.imagen}` : ''}`);
   if (r.codigoPruebas !== null) l.push(`Código de salida de las pruebas: ${r.codigoPruebas} · ${r.duracionMs} ms`);

@@ -32,9 +32,7 @@
  *     sonnet: claude-sonnet-5-5
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
+import { comprobarEstructura, errorEnLinea, leerTextoDeConfig, normalizarYaml } from '../config-proyecto.js';
 import { AnthropicProvider } from './anthropic-provider.js';
 import { ErrorProveedorNoConfigurado } from './errores.js';
 import { OpenAIProvider }    from './openai-provider.js';
@@ -45,21 +43,51 @@ export { ErrorClaveAusente, ErrorSdkAusente, ErrorStubNoPedido, ErrorSinHerramie
 import { leerModelosDe }     from '../ciclo/config.js';
 import { leerVariable, leerVariableRestrictiva } from '../entorno.js';
 
+/** Claves de `llm:` que alguien lee. Una escrita casi igual (mayúsculas, guiones) no haría nada sin avisar. */
+const CLAVES_LLM = Object.freeze(['provider', 'model', 'base_url', 'api_key', 'api_version', 'cache', 'timeout_s']);
+
+/**
+ * Una línea `clave: valor` de `llm:`. Lo que el lector no va a entender detiene la orden.
+ * @param {string} cuerpo  la línea sin su sangría
+ * @param {number} i  @param {Set<string>} vistas
+ * @returns {{ clave: string, valor: string|null, conocida: boolean }}  `valor` null: no se define
+ */
+function leerClaveLlm(cuerpo, i, vistas) {
+  const m = /^(?:"([^"\\]+)"|'([^']+)'|([^\s:#"'\-{}[\]&*!|>?<][^:#]*?))\s*:(.*)$/.exec(cuerpo);
+  if (!m) throw errorEnLinea(i, `«${cuerpo.slice(0, 60)}» no se entiende dentro de «llm:». Se espera «  clave: valor», sin listas, llaves, referencias ni fusiones.`);
+  const clave = m[1] ?? m[2] ?? m[3];
+  const parecida = clave.toLowerCase().replace(/-/g, '_');
+  const conocida = CLAVES_LLM.includes(clave);
+  if (!conocida && CLAVES_LLM.includes(parecida)) throw errorEnLinea(i, `la clave "llm.${clave.slice(0, 40)}" no existe y no haría nada: se escribe «${parecida}».`);
+  if (conocida && vistas.has(clave)) throw errorEnLinea(i, `la clave "llm.${clave}" está repetida. Deja una sola.`);
+  vistas.add(clave);
+  // El comentario de final de línea no es parte del valor: entre comillas vale lo de dentro; sin comillas, una almohadilla precedida
+  // de espacio abre comentario (`a#b` no). Antes `model: medio  # nivel` llegaba como «medio  # nivel».
+  const crudo = (m[4] ?? '').trim();
+  if (conocida && /^[{[|>&*!]/.test(crudo)) throw errorEnLinea(i, `el valor de "llm.${clave}" no se lee en esa forma (llaves, listas, referencias o texto en bloque). Escríbelo tal cual en la misma línea.`);
+  const entreComillas = /^(["'])(.*?)\1(?:\s+#.*)?$/.exec(crudo);
+  const valor = entreComillas ? entreComillas[2] : crudo.replace(/(^|\s+)#.*$/, '').trim().replace(/^["']|["']$/g, '');
+  return { clave, valor: valor !== '' || entreComillas ? valor : null, conocida };
+}
+
 /** Lee la sección llm: de sdd.config.yaml de forma simple (sin parser YAML completo) */
 export function leerConfigLlm(cwd) {
-  const configPath = join(cwd, '.sdd', 'sdd.config.yaml');
-  if (!existsSync(configPath)) return {};
-  const yaml = readFileSync(configPath, 'utf8');
+  const yaml = normalizarYaml(leerTextoDeConfig(cwd));
 
-  const config = {};
+  const config = /** @type {Record<string, string>} */ ({});
   let enSeccionLlm = false;
+  let sangria = 0; // la de las claves de `llm:`; 0 mientras no haya ninguna
+  let sinValor = /** @type {string|null} */ (null); // clave conocida que quedó sin valor en su línea
+  const vistas = /** @type {Set<string>} */ (new Set());
+  const lineas = yaml.split('\n');
 
-  for (const line of yaml.split('\n')) {
+  for (let i = 0; i < lineas.length; i++) {
+    const line = lineas[i];
     if (/^llm\s*:/.test(line)) {
       // Estilo de flujo (`llm: { cache: false }`): este lector no lo entiende y lo ignoraría sin
       // avisar, dejando la caché activa aunque el usuario la apagó (revisión H-07)
-      if (/^llm\s*:\s*[{\[|>]/.test(line)) throw new Error('.sdd/sdd.config.yaml: la sección "llm:" debe escribirse como un bloque (una clave por línea, con sangría de 2 o más espacios), no entre llaves ni en una línea.');
-      enSeccionLlm = true; continue;
+      if (/^llm\s*:\s*[{\[|>]/.test(line)) throw errorEnLinea(i, 'la sección "llm:" debe escribirse como un bloque (una clave por línea, con sangría de 2 o más espacios), no entre llaves ni en una línea.');
+      enSeccionLlm = true; sangria = 0; sinValor = null; continue;
     }
     // Salir de la sección si encontramos otra clave de primer nivel
     if (enSeccionLlm && /^\S/.test(line) && !/^#/.test(line)) { enSeccionLlm = false; }
@@ -69,17 +97,24 @@ export function leerConfigLlm(cwd) {
     // Una sangría de un espacio o con tabulaciones no la lee este analizador: antes se ignoraba la
     // clave en silencio; ahora se rechaza con un error claro (revisión H-07)
     if (/^\t/.test(line) || /^ [^ \t]/.test(line) || /^ +\t/.test(line)) {
-      throw new Error(`.sdd/sdd.config.yaml: la línea "${line.trim()}" de la sección "llm:" tiene una sangría que no se admite; usa 2 o más espacios (sin tabulaciones).`);
+      throw errorEnLinea(i, `la línea "${line.trim()}" de la sección "llm:" tiene una sangría que no se admite; usa 2 o más espacios (sin tabulaciones).`);
     }
-    const m = line.match(/^\s{2,}(\w+)\s*:\s*(.+)/);
-    if (!m) continue;
-    // El comentario de final de línea no es parte del valor: entre comillas vale lo de dentro; sin comillas, una almohadilla precedida
-    // de espacio abre comentario (`a#b` no). Antes `model: medio  # nivel` llegaba como «medio  # nivel».
-    const crudo = m[2].trim();
-    const entreComillas = /^(["'])(.*?)\1(?:\s+#.*)?$/.exec(crudo);
-    const valor = entreComillas ? entreComillas[2] : crudo.replace(/(^|\s+)#.*$/, '').trim().replace(/^["']|["']$/g, '');
-    if (valor !== '' || entreComillas) config[m[1].trim()] = valor;
+    const margen = line.length - line.trimStart().length;
+    if (sangria === 0) sangria = margen;
+    if (margen > sangria) {
+      // Lo que cuelga de una clave que nadie lee se salta; de una que sí se lee, no puede perderse
+      if (sinValor !== null) throw errorEnLinea(i, `«llm.${sinValor}» tiene el valor en la línea siguiente y ahí no se lee. Escríbelo en la misma línea.`);
+      const hondo = /^\s*["']?([\w-]+)["']?\s*:/.exec(line)?.[1];
+      if (hondo !== undefined && CLAVES_LLM.includes(hondo.toLowerCase().replace(/-/g, '_'))) throw errorEnLinea(i, `«llm.${hondo}» tiene más sangría que las demás claves y no se leería como una de ellas. Alinéala.`);
+      continue;
+    }
+    if (margen < sangria) throw errorEnLinea(i, `la línea "${line.trim().slice(0, 60)}" de la sección "llm:" tiene menos sangría que las claves anteriores. Usa la misma en todas.`);
+    const leida = leerClaveLlm(line.trim(), i, vistas);
+    sinValor = leida.conocida && leida.valor === null ? leida.clave : null;
+    if (leida.valor !== null && /^\w+$/.test(leida.clave)) config[leida.clave] = leida.valor;
   }
+  // La sección tiene que llamarse así y estar en la primera columna: «Llm:» o sangrada no se verían
+  comprobarEstructura(yaml);
   return config;
 }
 
@@ -268,6 +303,19 @@ function avisarVariasCredenciales(elegido, env) {
  */
 export function proveedorPorCredenciales(env = process.env) {
   return credencialesPresentes(env)[0] ?? null;
+}
+
+/** Los proveedores de modelos y, aparte, los alias que acepta `crearProvider` (una prueba comprueba que no se desincronicen). */
+export const PROVEEDORES_PRINCIPALES = Object.freeze(['anthropic', 'openai', 'ollama', 'gemini', 'stub']);
+export const PROVEEDORES_VALIDOS = Object.freeze([...PROVEEDORES_PRINCIPALES, 'claude', 'gpt', 'codex', 'azure', 'github-models', 'cursor', 'local', 'deepseek', 'llama', 'google', 'test']);
+
+/**
+ * ¿Es este valor de `llm.provider` uno que `crearProvider` acepta (un nombre o una URL http(s) de Ollama)?
+ * @param {string} valor
+ */
+export function esProveedorValido(valor) {
+  const v = String(valor).trim().toLowerCase();
+  return PROVEEDORES_VALIDOS.includes(v) || v.startsWith('http');
 }
 
 /**

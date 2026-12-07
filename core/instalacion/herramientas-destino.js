@@ -44,6 +44,13 @@ export const INTEGRACIONES = Object.freeze(Object.fromEntries(CLAVES_PERFIL.map(
 /** La que se instala por compatibilidad cuando nadie dice nada (ver plan-instalacion.js). */
 export const INTEGRACION_POR_DEFECTO = 'claude';
 
+/**
+ * Herramientas donde `init` registra el guardián y declara el servidor MCP sin pedirlo (spec 2026-12-06-agnosticismo-y-contexto-medible,
+ * Fase 2); `--sin-hooks` lo evita. Solo en el proyecto: con `--global` siguen haciendo falta las opciones. Es también la lista de las que
+ * admite `fragua guardian probar`. Decisión de producto: la lista vive aquí, una sola vez, y no en el instalador ni en cada orden.
+ */
+export const CON_HOOKS_Y_MCP_POR_DEFECTO = Object.freeze(['claude', 'codex', 'antigravity', 'opencode']);
+
 /** Claves válidas, en el orden de la tabla. */
 export const CLAVES = Object.freeze(Object.keys(INTEGRACIONES));
 

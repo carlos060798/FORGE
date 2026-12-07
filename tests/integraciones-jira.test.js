@@ -408,8 +408,8 @@ describe('F2.3 jira: proponerCambio y alcance', () => {
     assert.equal(srv.peticiones.length, 0);
   });
 
-  test('token con ámbitos: no_soportado, sin intentar nada y sin inventar un cloudId', async () => {
-    for (const extra of [{ conAmbitos: true }, { sitio: 'api.atlassian.com', baseUrl: undefined }]) {
+  test('la entrada de los tokens con ámbitos como sitio: no_soportado, sin intentar nada y sin inventar un cloudId', async () => {
+    for (const extra of [{ conAmbitos: true, sitio: 'api.atlassian.com', baseUrl: undefined }, { sitio: 'api.atlassian.com', baseUrl: undefined }]) {
       const p = proveedor(/** @type {any} */ (extra));
       const a = await p.comprobarAlcance();
       assert.equal(a.estado, 'no_soportado');

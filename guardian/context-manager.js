@@ -30,6 +30,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { leerForgeConfig } from './shared/config.js';
+import { anadirConfinado, avisarEscrituraOmitida, comprobarRutaConfinada, escribirConfinado } from './shared/escritura-confinada.js';
 import { agenteActivo, leerVariableRestrictiva } from './shared/entorno.js';
 import { precioDe } from './shared/precios-guardian.js';
 import { eventoDelContrato } from './shared/contrato.js';
@@ -62,9 +63,8 @@ const LEDGER_PATH     = join(ESTADO_DIR, 'consumo.jsonl');
 const BUDGET_STATE    = join(ESTADO_DIR, 'budget-state.json');
 const SUMMARY_PATH    = join(ESTADO_DIR, 'context-summary.md');
 
-function ensureObsDir() {
-  mkdirSync(ESTADO_DIR, { recursive: true });
-}
+/** Escribe en `.sdd/observabilidad` sin salir del proyecto por una unión o un enlace; si no puede, lo dice y sigue (tanda 3, V2-4) */
+function omitida(que, motivo) { avisarEscrituraOmitida('context-manager', que, motivo); }
 
 // ── Ledger: leer y acumular ───────────────────────────────────────────────────
 
@@ -76,8 +76,8 @@ function leerBudgetState() {
 }
 
 function guardarBudgetState(state) {
-  ensureObsDir();
-  writeFileSync(BUDGET_STATE, JSON.stringify({ ...state, updated_at: new Date().toISOString() }, null, 2));
+  const r = escribirConfinado(CWD, BUDGET_STATE, JSON.stringify({ ...state, updated_at: new Date().toISOString() }, null, 2));
+  if (!r.ok) omitida('el estado del presupuesto', r.motivo);
 }
 
 function calcularCosto(modelo, tokens_input, tokens_output) {
@@ -87,18 +87,21 @@ function calcularCosto(modelo, tokens_input, tokens_output) {
 }
 
 function registrarEnLedger(entrada) {
-  ensureObsDir();
+  const c = comprobarRutaConfinada(CWD, LEDGER_PATH);
+  if (!c.ok) { omitida('el ledger de consumo', c.motivo); return; }
   // Rotación simple: si el ledger supera el límite, renombrar y empezar de cero
   if (existsSync(LEDGER_PATH)) {
     const { size } = { size: readFileSync(LEDGER_PATH).length };
     if (size > CONFIG_DEFAULTS.ledger_max_bytes) {
       const ts = new Date().toISOString().replace(/[:.]/g, '-');
       const archivado = LEDGER_PATH.replace('.jsonl', `-${ts}.jsonl`);
-      writeFileSync(archivado, readFileSync(LEDGER_PATH));
-      writeFileSync(LEDGER_PATH, '');
+      const copia = escribirConfinado(CWD, archivado, readFileSync(LEDGER_PATH, 'utf8'));
+      if (copia.ok) escribirConfinado(CWD, LEDGER_PATH, '');
+      else omitida('la rotación del ledger', copia.motivo);
     }
   }
-  appendFileSync(LEDGER_PATH, JSON.stringify(entrada) + '\n');
+  const r = anadirConfinado(CWD, LEDGER_PATH, JSON.stringify(entrada) + '\n');
+  if (!r.ok) omitida('el ledger de consumo', r.motivo);
 }
 
 // ── Truncamiento de tool-results ──────────────────────────────────────────────
@@ -130,17 +133,18 @@ function actualizarResumenProgresivo(state, evento) {
   const porcentaje = state.costo_usd / CONFIG_DEFAULTS.budget_usd_warning;
   if (porcentaje < 0.5) return;
 
-  ensureObsDir();
   const linea = `- [${new Date().toISOString().slice(0, 16)}] ${evento.tool_name ?? 'tool'}: ${evento.agente ?? 'main'} (acum: $${state.costo_usd.toFixed(4)})\n`;
   if (!existsSync(SUMMARY_PATH)) {
-    writeFileSync(SUMMARY_PATH,
+    const nuevo = escribirConfinado(CWD, SUMMARY_PATH,
       `# Resumen de sesión FORGE (context-manager)\n\n`
       + `Generado automáticamente cuando el consumo supera el 50% del umbral.\n`
       + `Cargar este archivo en lugar del historial completo reduce el contexto significativamente.\n\n`
       + `## Eventos de sesión\n\n`
     );
+    if (!nuevo.ok) { omitida('el resumen de sesión', nuevo.motivo); return; }
   }
-  appendFileSync(SUMMARY_PATH, linea);
+  const r = anadirConfinado(CWD, SUMMARY_PATH, linea);
+  if (!r.ok) omitida('el resumen de sesión', r.motivo);
 }
 
 // ── Análisis de evento ────────────────────────────────────────────────────────
@@ -184,7 +188,7 @@ function evaluarPresupuesto(state) {
     return {
       action: 'block',
       mensaje:
-        `🚫 [FORGE context-manager] Presupuesto de sesión agotado: $${costo.toFixed(4)} USD\n`
+        `🚫 [Fragua context-manager] Presupuesto de sesión agotado: $${costo.toFixed(4)} USD\n`
         + `   Umbral configurado: $${CONFIG_DEFAULTS.budget_usd_block_opus} USD\n`
         + `   Para continuar:\n`
         + `   1. Aumenta el umbral definiendo FORGE_BUDGET_BLOCK_USD=2.0 en tu entorno (PowerShell: $env:FORGE_BUDGET_BLOCK_USD="2.0"; Git Bash: export FORGE_BUDGET_BLOCK_USD=2.0)\n`

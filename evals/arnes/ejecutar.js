@@ -33,6 +33,7 @@ export const MAXIMO_ERRORES_SEGUIDOS = 3;
 /** Códigos de salida de una ejecución. */
 export const SALIDA = Object.freeze({ OK: 0, FALLO: 1, NO_EJECUTADA: 2, INCOMPLETA: 3, SIN_AISLAMIENTO: 4 });
 
+export const AVISO_PRUEBA_DEL_ARNES = "PRUEBA DEL ARNÉS DE MEDICIÓN con el proveedor de pruebas: recorre la medición con las soluciones de referencia; no mide ningún modelo.";
 export const AVISO_AUTOPRUEBA = "AUTOCOMPROBACIÓN DEL ARNÉS con el proveedor de pruebas: comprueba que cada calificador distingue la solución correcta de la defectuosa; no mide la calidad de ningún modelo.";
 
 const PROTOCOLO = [
@@ -95,7 +96,7 @@ function proveedorDePruebas(nombre, t, cual) {
  * @typedef {{
  *   tareas: import('./conjunto.js').Tarea[], tope: number, intentos?: number, maxTokens?: number, modelo?: string,
  *   proveedor?: any, autoprueba?: boolean, aislado?: boolean, aislamiento?: import('./calificar.js').Aislamiento,
- *   conservar?: boolean, timeoutMs?: number, alAvanzar?: (texto: string) => void
+ *   conservar?: boolean, pruebaDelArnes?: boolean, timeoutMs?: number, alAvanzar?: (texto: string) => void
  * }} OpcionesEvals
  */
 
@@ -143,7 +144,7 @@ async function autoprueba(o) {
 }
 
 /** @param {{ tipo: string, proveedor: string, modelo: string, intentos: number, tope: number }} d */
-function base(d) {
+export function base(d) {
   return /** @type {Record<string, any>} */ ({
     formato: FORMATO, tipo: d.tipo, version: versionDelMarco(), fecha: new Date().toISOString(),
     proveedor: d.proveedor, modelo: d.modelo, intentosPorTarea: d.intentos, tope: d.tope,
@@ -163,18 +164,26 @@ function gastoDe(libro) {
  * @param {Record<string, any>} informe @param {LibroDeSesion} libro @param {string} motivo @param {string} [detalle] @param {any} [fila]
  */
 function cerrar(informe, libro, motivo, detalle, fila) {
+  informe.gasto = gastoDe(libro);
+  return cerrarInforme(informe, motivo, detalle, fila);
+}
+
+/**
+ * Lo común de toda parada anticipada (también la del modo --ciclo, evals/arnes/ciclo.js): el gasto ya está en el informe.
+ * @param {Record<string, any>} informe @param {string} motivo @param {string} [detalle] @param {any} [fila]
+ */
+export function cerrarInforme(informe, motivo, detalle, fila) {
   if (fila) informe.tareas.push(fila);
   informe.completa = false;
   informe.motivoParada = motivo;
   informe.detalleParada = detalle ? redactar(detalle).slice(0, 1000) : null;
   informe.codigoSalida = motivo === "aislamiento" ? SALIDA.SIN_AISLAMIENTO : SALIDA.INCOMPLETA;
-  informe.gasto = gastoDe(libro);
-  if (informe.tipo === "medicion") totalizar(informe);
+  if (informe.tipo !== "autoprueba") totalizar(informe);
   return informe;
 }
 
 /** @param {Record<string, any>} informe */
-function totalizar(informe) {
+export function totalizar(informe) {
   let aciertos = 0;
   let intentos = 0;
   for (const t of informe.tareas) {
@@ -202,19 +211,24 @@ export async function ejecutarEvals(o) {
   }
   const proveedor = o.proveedor;
   if (!proveedor) throw new ErrorDeOpciones("Falta el proveedor de modelos.");
-  if (proveedor.nombre === "stub") throw new ErrorDeOpciones("Con el proveedor de pruebas no se mide nada: usa --autoprueba para comprobar el arnés, o elige un proveedor real.");
+  // `pruebaDelArnes` (evals/medir.mjs con el proveedor de pruebas): recorre la medición entera con las soluciones de
+  // referencia del repositorio y las califica en este equipo. No mide ningún modelo ni sirve de línea base.
+  const pruebaDelArnes = o.pruebaDelArnes === true;
+  if (proveedor.nombre === "stub" && !pruebaDelArnes) throw new ErrorDeOpciones("Con el proveedor de pruebas no se mide nada: usa --autoprueba para comprobar el arnés, o elige un proveedor real.");
+  if (pruebaDelArnes && proveedor.nombre !== "stub") throw new ErrorDeOpciones("La prueba del arnés solo admite el proveedor de pruebas: el código de un modelo nunca se califica fuera del entorno aislado.");
   const intentos = entero(o.intentos, "--intentos", INTENTOS_POR_DEFECTO, MAXIMO_INTENTOS);
   const maxTokens = entero(o.maxTokens, "--max-tokens", MAX_TOKENS_POR_DEFECTO, 64_000);
   const alias = o.modelo ?? "medio";
   const modelo = String(proveedor.resolveModelId(alias));
   const aislamiento = o.aislamiento ?? aislamientoReal();
-  const informe = base({ tipo: "medicion", proveedor: String(proveedor.nombre), modelo, intentos, tope });
+  const informe = base({ tipo: pruebaDelArnes ? "prueba_del_arnes" : "medicion", proveedor: String(proveedor.nombre), modelo, intentos, tope });
+  if (pruebaDelArnes) informe.aviso = AVISO_PRUEBA_DEL_ARNES;
   informe.maxTokens = maxTokens;
   const libro = new LibroDeSesion({ tope_usd: tope });
 
   // Antes de gastar: si hay tareas que ejecutan código y no hay dónde ejecutarlo, no se empieza
   const conEjecucion = o.tareas.find((t) => t.calificador.tipo === "ejecucion");
-  if (conEjecucion) {
+  if (conEjecucion && !pruebaDelArnes) {
     const copia = prepararCopia(conEjecucion);
     try {
       const d = await aislamiento.disponible(copia.proyecto);
@@ -264,7 +278,7 @@ export async function ejecutarEvals(o) {
         if (!aplicacion.ok) {
           Object.assign(intento, { estado: "falla", motivo: aplicacion.motivo, rechazados: aplicacion.rechazados.map((x) => ({ ruta: redactar(x.ruta), motivo: x.motivo })) });
         } else {
-          const juicio = await calificar(t, copia, aplicacion, { aislamiento });
+          const juicio = await calificar(t, copia, aplicacion, { aislamiento, enAnfitrion: pruebaDelArnes });
           Object.assign(intento, { estado: juicio.estado, codigo: juicio.codigo });
           if (juicio.estado !== "pasa") intento.detalle = redactar(juicio.detalle).slice(-1500);
           if (juicio.infraestructura) {

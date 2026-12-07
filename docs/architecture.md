@@ -3,7 +3,9 @@
 > Tipo: Explicación
 > Última revisión: 2026-11-10 contra el commit 7683f83
 
-Este documento describe cómo está organizado FORGE (paquete `fragua`): qué piezas hay, cómo se relacionan y por dónde pasan los datos. El inventario por directorio, con los módulos clave y los puntos de extensión, está en [mapa-de-modulos.md](mapa-de-modulos.md). Los conceptos (SDD, IR, constitución, ciclo verificado) están en [core-concepts.md](core-concepts.md). El estado real del proyecto —pre-beta, `5.0.0-beta.1` sin publicar— está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y no se repite aquí.
+> **Estado (2026-12-06): en parte histórico, pendiente de rehacer.** La última revisión completa es la del 2026-11-10. Desfases comprobados contra el código el 2026-12-06 (commit `e11b5509`): (1) la tabla de proveedores y la detección por entorno no recogen `gemini`, que `core/llm-providers/index.js` registra y detecta con `GEMINI_API_KEY`; (2) el texto dice «Si no hay nada, `anthropic`», y hoy sin ninguna señal el motor se detiene y no supone proveedor (cabecera de ese mismo archivo); (3) el ciclo verificado se describe siempre «en un contenedor aislado», y con `pruebas_en: equipo` en una especificación aprobada las pruebas corren en tu equipo, sin aislamiento (`core/ciclo/entorno-pruebas.js`). El resto no se ha vuelto a contrastar. Si difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) o de [referencia-cli.md](referencia-cli.md), mandan esos.
+
+Este documento describe cómo está organizado FORGE (paquete `fragua`): qué piezas hay, cómo se relacionan y por dónde pasan los datos. El inventario por directorio, con los módulos clave y los puntos de extensión, está en [mapa-de-modulos.md](mapa-de-modulos.md). Los conceptos (SDD, IR, constitución, ciclo verificado) están en [core-concepts.md](core-concepts.md). El estado real del proyecto (beta pública experimental, `5.0.0-beta.1`) está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y no se repite aquí.
 
 ---
 
@@ -13,7 +15,7 @@ FORGE tiene dos superficies que comparten los artefactos de `.sdd/` pero no el m
 
 | Superficie | Qué la ejecuta | Qué aporta | Qué la protege |
 |---|---|---|---|
-| **Dentro de Claude Code** | El propio Claude Code lee los comandos de `commands/*.md`, los agentes de `agents/*.md` y las skills de `skills/` | La metodología guiada: descubrir, interpretar, especificar, planificar, implementar | Los hooks de `guardian/` (guardián, memoria, convenciones) |
+| **Dentro de la herramienta de código** | La propia herramienta lee lo que Fragua instala para ella: en Claude Code, los comandos de `commands/*.md`, los agentes de `agents/*.md` y las skills de `skills/`; las demás reciben su variante (véase [ANFITRIONES.md](ANFITRIONES.md)) | La metodología guiada: descubrir, interpretar, especificar, planificar, implementar | Los hooks de `guardian/` (guardián, memoria, convenciones) |
 | **Motor propio (`fragua run` / `fragua resume`)** | Código de `core/` con un proveedor de modelos configurado (Anthropic, OpenAI u Ollama) | El **ciclo verificado**: implementar hasta que las pruebas pasen, en un contenedor aislado, con tope de gasto | El aislamiento con Docker, el estado sellado, los perfiles de agente |
 
 Los comandos son texto para el modelo; no son código ejecutable. Lo que sí es código, y se prueba como tal, es `core/` y `cli/`. Las restricciones que valen para ambos (por ejemplo, «el código generado por un modelo no se ejecuta en el equipo anfitrión con el ciclo verificado activo») están en [AGENTS.md](https://github.com/carlos060798/FORGE/blob/main/AGENTS.md) y, como fuente, en [.sdd/memoria/constitucion.md](https://github.com/carlos060798/FORGE/blob/main/.sdd/memoria/constitucion.md).
@@ -24,7 +26,7 @@ Los comandos son texto para el modelo; no son código ejecutable. Lo que sí es 
 
 ```mermaid
 flowchart TB
-    subgraph CC["Superficie Claude Code (Markdown + hooks)"]
+    subgraph CC["Superficie de la herramienta de código (Markdown + hooks)"]
         CMD["commands/*.md"]
         AG["agents/*.md"]
         SK["skills/*/SKILL.md"]
@@ -111,11 +113,11 @@ Cuatro tipos de estado, con dueños distintos:
 | Etapa del pipeline | `.sdd/estado.json` | `core/state-store.js` y `core/state-machine.js` (9 estados, 8 transiciones con guardas); véase [core-concepts.md](core-concepts.md#etapas-comandos-y-estados) |
 | Eventos | `.sdd/events.jsonl` | `core/event-log.js`, de solo adición. Lo leen el panel y `fragua mantenimiento` |
 | Estado del ciclo | `.sdd/motor/sesion.json` y, por sesión, `.sdd/motor/<sesión>/` (`checkpoints/<hilo>/NNNNNN.json`, `diario/`, `gasto.jsonl`, `tope.json`, `respaldo/`, `mutacion/`) | `core/ciclo/`. Cada punto de guardado se escribe de forma atómica y lleva su huella; la sesión y los puntos llevan además un sello HMAC con una clave que vive **fuera del proyecto** ([sello.js](../core/ciclo/sello.js)) |
-| Memoria de agentes y observabilidad | `.sdd/memoria/`, `.sdd/observabilidad/` | Los hooks de Claude Code; véase [runtime.md](runtime.md) |
+| Memoria de agentes y observabilidad | `.sdd/memoria/`, `.sdd/observabilidad/` | Los hooks de la herramienta de código; véase [runtime.md](runtime.md) |
 
 Dos consecuencias de diseño que conviene conocer:
 
-- Un estado sin sello válido **se ignora** y la tarea empieza de cero. Es lo que impide que un repositorio traiga un estado fabricado, y también por qué un estado guardado en otro equipo, o tras perder la clave, no se puede reanudar ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
+- Un estado sin sello válido **se ignora** y la tarea empieza de cero. Así un repositorio ajeno no puede traer un estado fabricado que el ciclo acepte (el sello usa una clave local, no es una garantía entre personas), y también es la razón por la que un estado guardado en otro equipo, o tras perder la clave, no se puede reanudar ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
 - El ciclo guarda un punto tras cada nodo. Si el proceso se corta, al reanudar solo se repite el nodo en curso; un diario de llamadas ([diario.js](../core/ciclo/diario.js)) evita pagar dos veces una respuesta del modelo ya recibida.
 
 El almacén de decisiones ([core/decisions/decision-store.js](../core/decisions/decision-store.js)) y la recuperación de contexto ([core/recuperacion/](../core/recuperacion/), [memoria-semantica.md](memoria-semantica.md)) son piezas separadas del estado del pipeline.
@@ -143,13 +145,13 @@ Dos piezas:
 Los 14 agentes están en [agents/](../agents/). Son Markdown: una cabecera (`name`, `description`, `model` entre `opus`, `sonnet`, `haiku`, y `tools`) y un cuerpo que es el prompt de sistema. `AgentRegistry` los carga y los interpreta ([agent-registry.js](../core/agent-registry.js)). Hay dos hechos que se prestan a confusión:
 
 - **`tools:` es una solicitud, no una concesión.** El ciclo verificado no la impone. Lo que cada rol puede hacer lo fija un *perfil por rol* (`planner`, `qa`, `coder`) en [core/ciclo/perfiles.js](../core/ciclo/perfiles.js); el perfil es del rol del nodo, no del agente, porque el implementador lo elige el repositorio con `tarea.agente`. El proyecto solo puede apretar el perfil.
-- **Siete agentes son de solo lectura en el guardián de Claude Code:** `arquitecto`, `asesor-datos`, `critico`, `seguridad`, `investigador`, `revisor` y `disenador-api` (`READ_ONLY_AGENTS` en [pre-tool-guard.js](../guardian/pre-tool-guard.js)). Esa restricción solo existe cuando se trabaja dentro de Claude Code con `CLAUDE_AGENT_NAME` definida; si la variable falta, el hook lo avisa y las guardas por agente quedan desactivadas.
+- **Siete agentes son de solo lectura en el guardián:** `arquitecto`, `asesor-datos`, `critico`, `seguridad`, `investigador`, `revisor` y `disenador-api` (`READ_ONLY_AGENTS` en [pre-tool-guard.js](../guardian/pre-tool-guard.js)). Esa restricción solo existe cuando el guardián conoce la identidad del agente (en Claude Code, la variable `CLAUDE_AGENT_NAME`; en las demás herramientas, `FRAGUA_AGENTE` o `--agente`; véase [hooks.md](hooks.md)); si falta, el hook lo avisa y las guardas por agente quedan desactivadas.
 
 ---
 
-## Gobernanza dentro de Claude Code
+## Gobernanza dentro de la herramienta de código
 
-Los hooks de [guardian/](../guardian/) se describen en [hooks.md](hooks.md) (inventario y registro) y [runtime.md](runtime.md) (comportamiento). El guardián `pre-tool-guard.js` es la pieza de seguridad: falla cerrado, y aun así el propio código lo califica de «red de seguridad, no un límite». Para el modelo de amenazas y lo que se garantiza, véanse [SECURITY.md](../SECURITY.md) y [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
+Los hooks de [guardian/](../guardian/) se describen en [hooks.md](hooks.md) (inventario y registro) y [runtime.md](runtime.md) (comportamiento). El guardián `pre-tool-guard.js` es la pieza de seguridad: falla cerrado solo ante un evento ilegible, módulos que no cargan o un evento sin `tool_name` (el alcance exacto está en «Qué es y qué no es una barrera» de [SECURITY.md](../SECURITY.md)), y aun así el propio código lo califica de «red de seguridad, no un límite». Fragua no tiene un modelo de amenazas ni un mapa del flujo de datos; los riesgos y las defensas que sí existen están en la tabla de más abajo, y lo que se declara, en [SECURITY.md](../SECURITY.md) y [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
 
 Las puertas de calidad que intervienen en el ciclo son las de [core/puertas/](../core/puertas/) ([puertas-de-calidad.md](puertas-de-calidad.md)).
 
@@ -204,7 +206,7 @@ Códigos de salida de `fragua run` y `fragua resume` ([core/engine-cli.js:41](..
 
 ---
 
-## Modelo de amenazas: defensas en el código
+## Riesgos y defensas en el código (no es un modelo de amenazas)
 
 Una regla atraviesa estas defensas: **el archivo del proyecto, que puede venir de un repositorio ajeno, nunca decide algo que protege a quien lo usa; solo puede apretar.** Qué prueba cada una, en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
 

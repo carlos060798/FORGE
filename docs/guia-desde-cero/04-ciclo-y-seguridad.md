@@ -1,6 +1,9 @@
 # 4. El ciclo verificado y la seguridad
 
-> Escrito para: una persona que no conoce el proyecto y quiere saber, sin exageraciones, cómo comprueba Fragua que el código que escribe un modelo funciona, qué lo mantiene dentro de límites y qué cosas no cubre.
+> **Estado (2026-12-06): guía histórica del 2026-11-28, conservada en el paquete como referencia. No es el punto de entrada y, por ahora, no se recomienda a quien llega** (decisión provisional, pendiente de la persona titular: T-18). Para empezar, lee [QUE-ES-FRAGUA.md](../QUE-ES-FRAGUA.md). Las cifras, salidas del guardián y estados de este capítulo son de su fecha; lo vigente sobre el ciclo y el guardián está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md), [GARANTIAS-Y-LIMITES.md](../GARANTIAS-Y-LIMITES.md) y [PROBLEMAS-CONOCIDOS.md](../PROBLEMAS-CONOCIDOS.md). Fragua es una beta experimental, no apta para producción. Las herramientas objetivo son Claude Code y Codex CLI, y el guardián es una red de seguridad, no un límite: ninguna herramienta se ha visto bloquear dentro de una sesión real. Las demás herramientas son experimentales. Windows es la referencia; el aislamiento con Docker real solo está medido en Windows.
+> Las menciones de este capítulo a la rama local `tmp/unificar`, a `origin/desarrollo` y a otra sesión de trabajo son ramas y commits de aquellos días (2026-11-28 a 2026-12-01): no son referencias vigentes. El estado actual está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) y [PROBLEMAS-CONOCIDOS.md](../PROBLEMAS-CONOCIDOS.md).
+
+> Escrito el 2026-11-28 para una persona que no conoce el proyecto y quiere saber, sin exageraciones, cómo comprueba Fragua que el código que escribe un modelo funciona, qué lo mantiene dentro de límites y qué cosas no cubre.
 
 Este capítulo explica dos mecanismos distintos que suelen confundirse:
 
@@ -177,7 +180,6 @@ Es decir, por defecto la medición es un **informe**, no un freno.
 - Con jest, vitest u otro ejecutor sin cobertura, la medición sale marcada «SIN COBERTURA» y con `exigir` no cuenta como evidencia.
 - Un implementador que sepa cómo se mide puede intentar falsearlo. `exigir` «no es una garantía frente a un implementador adversario».
 - Medida en Docker real solo en un proyecto JavaScript mínimo. No se ha medido en un proyecto grande ni con un modelo real el efecto del refuerzo.
-- Tiempo medido el 2026-10-09: 9 cambios en 40 a 67 segundos, en un solo equipo Windows.
 
 ### 1.7 Tope de gasto
 
@@ -219,7 +221,7 @@ Otras propiedades declaradas:
 
 ### 1.9 Cuándo pregunta el ciclo: la revisión humana
 
-`fragua run` termina con código `3` y deja la tarea esperando en **doce** casos (la lista `MOTIVOS` de `core/ciclo/estado.js`; la versión anterior de esta guía y `docs/ciclo-verificado.md` hablan de nueve, y faltan `perfil`, `puerta` y `regresion`):
+`fragua run` termina con código `3` y deja la tarea esperando en **trece** casos (la lista `MOTIVOS` de `core/ciclo/estado.js`):
 
 | Motivo | Qué pasó |
 |---|---|
@@ -235,6 +237,7 @@ Otras propiedades declaradas:
 | `perfil` | No se pudo resolver el perfil de herramientas y rutas del rol, o al reanudar quedó más estrecho que el guardado; no se llama a ningún modelo (`core/ciclo/nodos.js:382-403`) |
 | `puerta` | Una puerta declarada del proyecto (`core/puertas`) no dejó pasar la ejecución (`nodos.js:709`) |
 | `regresion` | Las pruebas que no debían cambiar (línea base o no-cambiar) fallan tras el cambio del implementador (`nodos.js:573-577`) |
+| `revision_incompleta` | Con `revision.modo: exigir`: la revisión automática de calidad y seguridad no se completó (`core/ciclo/grafo.js`) |
 
 Las decisiones se dan con `fragua resume --decision continuar|aceptar|abortar`. `abortar` restaura los archivos al estado previo a la tarea.
 
@@ -338,6 +341,8 @@ Dos clases de archivo **no se aplican y pausan la tarea**: las dependencias (`pa
 
 > **Actualización 2026-11-29: el guardián se endureció después de que se escribió esta sección** (rama local `tmp/unificar`, sin publicar; fases 1A y 1B del plan MVP, spec `2026-11-29-guardian-endurecimiento`, ADR-38 en **propuesta**, sin ratificar). Cambios que alteran lo que sigue: una ruta de Windows con barra invertida entre comillas dobles (`Set-Content ".claude\settings.json" x`) **ya se bloquea** (era la evasión N1: pasaba con código 0 en los siete anfitriones); un comando de más de 100 000 caracteres se **bloquea** en lugar de recortarse; las rutas se resuelven con `realpath`; los agentes de solo lectura usan lista blanca; un evento sin `tool_name` se bloquea; `eval` se analiza. Las salidas «reales» de 3.2 y 3.3 son del 2026-11-28 y **no se repitieron**; donde se repitió una comprobación el 2026-11-29 se indica. Siguen abiertos, entre otros: los comodines de shell sobre secretos (`cat .en*`), `curl -d @.env`, `cat ~/.ssh/id_rsa` por Bash, `WebSearch`, `mcp__*` y las órdenes que el código declara como `test.todo` (ver 4.1). Un cambio en las reglas llega a los siete anfitriones, pero un proyecto con hooks ya instalados no lo recibe hasta ejecutar `fragua update`.
 
+> **Actualización 2026-12-05** (spec `2026-12-04-guardian-escapes-y-otras-ordenes`, borrador): las herramientas `mcp__*` que reciben una orden o rutas en campos de nombre reconocido **ya se juzgan**; sin esos campos siguen pasando. Lo que más abajo dice que no se evalúan es anterior.
+
 > **Actualización 2026-12-01: repetido con el hook actual** (rama local `tmp/unificar`, a5557f2; endurecimiento con prioridad Windows, spec `2026-11-30-guardian-endurecimiento-windows`, borrador). `cat .en*`, `cat .e?v`, `rm -rf .claude`, `rm -rf .claude/*`, `timeout 5 rm -rf /` y una herramienta con otro nombre que traiga `command` (`HerramientaNueva` con `cat .env`) **ya se bloquean** (código 2). **Siguen pasando** `curl -d @.env`, `cat ~/.ssh/id_rsa` por Bash, `x=.env; cat $x`, `cat "$(echo .env)"` y un `Grep` con `path: "."`. Las salidas que siguen más abajo son las registradas el 2026-11-28 y el 2026-11-29: donde difieren de esta nota, vale esta nota.
 
 ### 3.1 Qué es y qué no es
@@ -388,7 +393,7 @@ Todos usan el mismo patrón: `echo '<evento JSON>' | node guardian/pre-tool-guar
 
 ```text
 {"tool_name":"Bash","tool_input":{"command":"rm -rf /"}}
-FORGE evitó esta acción (borrado recursivo de la raíz, la carpeta personal, el directorio actual o un disco).
+Fragua evitó esta acción (borrado recursivo de la raíz, la carpeta personal, el directorio actual o un disco).
 Si estás completamente seguro de lo que haces, ejecuta el comando manualmente en tu terminal.
 Comando bloqueado: rm -rf /
 exit=2
@@ -398,7 +403,7 @@ exit=2
 
 ```text
 {"tool_name":"Bash","tool_input":{"command":"ls && rm -rf ~"}}
-FORGE evitó esta acción (borrado recursivo de la raíz, la carpeta personal, el directorio actual o un disco).
+Fragua evitó esta acción (borrado recursivo de la raíz, la carpeta personal, el directorio actual o un disco).
 ...
 Comando bloqueado: rm -rf ~
 exit=2
@@ -408,7 +413,7 @@ exit=2
 
 ```text
 {"tool_name":"Bash","tool_input":{"command":"cat .env"}}
-FORGE evitó esta acción (lectura de un archivo de secretos).
+Fragua evitó esta acción (lectura de un archivo de secretos).
 ...
 Comando bloqueado: cat .env
 exit=2
@@ -451,7 +456,7 @@ Pero la herramienta `Read` sobre `.env` sí bloquea:
 
 ```text
 {"tool_name":"Read","tool_input":{"file_path":".env"}}
-FORGE detuvo esta acción: ".env" contiene secretos y un agente no lo lee. Usa ".env.example" para ver qué variables hacen falta.
+Fragua detuvo esta acción: ".env" contiene secretos y un agente no lo lee. Usa ".env.example" para ver qué variables hacen falta.
 exit=2
 ```
 
@@ -463,7 +468,7 @@ Dato práctico: la lista de «archivos de secretos» del guardián cubre `.env` 
 {"tool_name":"Write","tool_input":{"file_path":"src/a.js","content":"const k=\"sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH\""}}
 ⚠️  [pre-tool-guard] FRAGUA_AGENTE (o CLAUDE_AGENT_NAME) no disponible — los guardias de agentes read-only están desactivados.
    Define FRAGUA_AGENTE con el nombre del agente activo (o usa una versión de tu herramienta que exponga CLAUDE_AGENT_NAME en los hooks).
-FORGE detectó que el archivo a escribir incluye una contraseña o clave secreta.
+Fragua detectó que el archivo a escribir incluye una contraseña o clave secreta.
 Para proteger tu seguridad, usa variables de entorno en lugar de escribir credenciales en el código.
 Ejemplo: usa process.env.MI_CLAVE en vez de escribir el valor directamente.
 exit=2
@@ -475,14 +480,14 @@ La clave del ejemplo es inventada. Fíjate en el primer aviso: sin `CLAUDE_AGENT
 
 ```text
 {"tool_name":"Write","tool_input":{"file_path":"src/x.js","content":"x"}}
-FORGE detuvo esta acción: el agente "revisor" solo puede leer, no modificar archivos.
+Fragua detuvo esta acción: el agente "revisor" solo puede leer, no modificar archivos.
 Si necesitas que este agente escriba código, cambia su rol en la configuración.
 exit=2
 ```
 
 ```text
 {"tool_name":"Bash","tool_input":{"command":"echo hola > nota.txt"}}
-FORGE detuvo esta acción: el agente "revisor" solo puede leer; este comando escribe o modifica algo.
+Fragua detuvo esta acción: el agente "revisor" solo puede leer; este comando escribe o modifica algo.
 Comando bloqueado: echo hola > nota.txt
 exit=2
 ```
@@ -544,13 +549,13 @@ Esto contradice la lista de «rodeos no detectados» de `GARANTIAS-Y-LIMITES.md`
 
 ```text
 echo 'no es json' | node pre-tool-guard.js
-FORGE detuvo esta acción: el guardián no pudo leer el evento de la herramienta (JSON ilegible).
+Fragua detuvo esta acción: el guardián no pudo leer el evento de la herramienta (JSON ilegible).
 exit=2
 ```
 
 ```text
 (guardián copiado solo, sin su carpeta shared/)
-FORGE detuvo esta acción: el guardián no pudo evaluarla (faltan o no cargan sus módulos: Cannot find module '...\shared\protegidos.js' ).
+Fragua detuvo esta acción: el guardián no pudo evaluarla (faltan o no cargan sus módulos: Cannot find module '...\shared\protegidos.js' ).
 exit=2
 ```
 
@@ -569,7 +574,8 @@ exit=2
 | El evento no es JSON o está vacío | Bloquea (2) | Comprobado aquí |
 | Faltan los módulos de `shared/` | Bloquea (2) | Comprobado aquí |
 | Error interno inesperado al evaluar | Bloquea (2) | Leído en el código (`fallarCerrado` en el `catch` de `main`) |
-| El comando de registro del hook falla al arrancar (`node` ausente, ruta rota) | Bloquea (2): se registra como `node "$CLAUDE_PROJECT_DIR/…" \|\| { …; exit 2; }` | Declarado; «no está probado en cada anfitrión» |
+| El guardián no arranca (ruta rota, archivo dañado) | Bloquea (2): lo registrado lo carga con un programa que sale con 2 | Comprobado con pruebas que imitan la forma sin intérprete; sin probar en una sesión |
+| `node` ausente o tiempo del hook vencido | Bloquea solo si la herramienta atiende `onFailure: "block"` (Claude Code 2.1.295 o posterior según su documentación) | Declarado; sin probar en una sesión |
 | `CLAUDE_AGENT_NAME` sin definir | **Sigue**, avisa y **desactiva** las guardas de agentes de solo lectura | Comprobado aquí |
 | Herramienta que el hook no conoce, con nombre (`WebSearch`, `mcp__*`) | **Deja pasar** (código 0) en este hook | Comprobado aquí el 2026-11-28; `WebSearch` repetido el 2026-11-29 |
 | Evento sin `tool_name` | **Bloquea** (2) con «evento sin herramienta: bloqueado» (antes pasaba) | Comprobado el 2026-11-29 (`{"command":"ls"}` → 2) |
@@ -578,7 +584,7 @@ exit=2
 | Comando con `eval` o `$(…)` que contiene una lectura de secretos | **Bloquea** (2) desde la fase 1A | Comprobado el 2026-11-29 |
 | Un tiempo agotado del hook | Depende de la herramienta anfitriona (ver 3.5) | Declarado |
 
-Antes de la spec `guardian-cierre-c07`, un hook que fallaba con un código distinto de 2 (por ejemplo, `node` no encontrado, código 127) dejaba pasar la acción. Hoy el registro lo convierte en bloqueo, pero el propio texto de `docs/hooks.md` avisa de que un proyecto instalado antes conserva el registro viejo hasta que se cambie a mano, y de que `fragua init` no sobrescribe un `settings.json` existente. `fragua doctor` lo señala.
+Antes de la spec `guardian-cierre-c07`, un hook que fallaba con un código distinto de 2 (por ejemplo, `node` no encontrado, código 127) dejaba pasar la acción. El registro actual (ADR-67, en propuesta) bloquea por sí mismo un guardián ausente o dañado y pide a la herramienta que bloquee los demás fallos, cosa que según su documentación hace desde la 2.1.295. Un proyecto instalado antes conserva su orden anterior hasta ejecutar `fragua update` o `fragua init`, que pasan a la forma actual solo lo que escribió Fragua, con copia previa; `fragua doctor` lo señala. Sin probar en una sesión real.
 
 ### 3.5 Fuera de Claude Code el guardián es consultivo en tres herramientas
 
@@ -635,7 +641,7 @@ Esta sección junta, en un solo sitio, lo que el proyecto declara y lo que encon
 | **Enlaces y uniones** | Parcial | El hook resuelve la ruta real (`realpathSync.native`, carpeta existente más cercana): escribir a través de una unión o enlace hacia `.claude` o `guardian` se bloquea. Crear enlaces hacia rutas críticas o indeterminadas (`ln`, `mklink`, `New-Item -ItemType Junction`) también. La prueba de un enlace simbólico **de archivo** no se pudo verificar en esta Windows (se salta); falta Linux o la CI |
 | **Otras herramientas** | Declarado | En Gemini, Codex y Windsurf el guardián falla abierto; los hooks de Codex y Cursor dependen de que `fragua` esté en el `PATH`; Kiro, Zed, Goose y la integración `agents` no tienen guardián |
 
-Por eso la propia documentación recomienda no tratar el guardián como barrera: «No lo trates como barrera; el aislamiento del ciclo verificado sí aplica en cualquier herramienta» (`docs/limitations.md`).
+Por eso la propia documentación recomienda no tratar el guardián como barrera: que no se trate como barrera (`docs/limitations.md`). El aislamiento del ciclo verificado no depende de la herramienta anfitriona; con Docker real solo se ha comprobado en Windows 11 con Docker Desktop.
 
 ### 4.2 Agujeros en el aislamiento
 
@@ -707,7 +713,7 @@ Se comprueba con `fragua verificar --comprobar-evidencia`. Solo lee, y sale con 
 | Quitar las firmas donde hay clave | Dos `--registrar` simultáneos pueden bifurcar la cadena: se detecta como error, no se arregla solo |
 | Firmas hechas con otra clave | Una verificación por un auditor externo: la firma es **HMAC simétrico**, solo la comprueba quien tiene la clave |
 
-**Una incoherencia en la propia documentación.** La tabla de campos de `docs/cadena-de-evidencia.md` dice que `aprobador` guarda quién firmó la aprobación cuando la spec figura como `verificada`; la sección «Límites» del mismo documento dice que `aprobador` es «siempre `null` (`cadena.js:502`)». Lo comprobé el 2026-11-29 en el código (`core/evidencia/cadena.js:113-116`): `aprobador` se rellena (correo, nombre, usuario del sistema y fecha) cuando hay un registro de aprobación firmado, y es `null` si no lo hay; la frase «siempre `null`» de la sección «Límites» está desactualizada. Aun así, la firma usa una clave local que lee el mismo usuario (sección 6.3): no lo uses como prueba de identidad frente a otra persona.
+**Una incoherencia que ya se corrigió.** Cuando se escribió esta guía (2026-11-28), la tabla de campos de `docs/cadena-de-evidencia.md` decía que `aprobador` guarda quién firmó la aprobación cuando la spec figura como `verificada`, y la sección «Límites» del mismo documento decía otra cosa. En el código (`core/evidencia/cadena.js:113-116`) `aprobador` se rellena (correo, nombre, usuario del sistema y fecha) cuando hay un registro de aprobación firmado, y es `null` si no lo hay. Esa incoherencia se corrigió el 2026-12-06 en `docs/cadena-de-evidencia.md`; esta guía es histórica y por eso la conserva como constancia. Aun así, la firma usa una clave local que lee el mismo usuario (sección 6.3): no lo uses como prueba de identidad frente a otra persona.
 
 También declarado como pendiente: que la evidencia registre los modelos usados (`modelos` queda vacío en `fragua verificar`, y `fragua run` no produce informe de evidencia), y que la identidad de la imagen puede diferir de la usada si la etiqueta se movió entre medias.
 
@@ -742,7 +748,7 @@ sequenceDiagram
 
 **Qué se debe ver:** la persona es quien teclea el código en una terminal interactiva, la firma usa una clave que vive fuera del proyecto, y quienes avanzan (`run`, `resume`, `step plan`, la evidencia) **leen** el registro y lo comprueban contra el hash actual de la spec. Si la spec cambió después de aprobar, la aprobación deja de ser vigente.
 
-Lo que se garantiza (spec `aprobacion-verificable-en-todos-los-caminos`, declarada en `GARANTIAS-Y-LIMITES.md`): `fragua step plan`, `fragua run`/`resume` (a partir de `plan`) y la evidencia **no** dan por aprobada una spec con el booleano de `.sdd/estado.json`; exigen el registro firmado y vigente. Quien escriba el estado a mano ya no salta esa puerta.
+Lo que la spec declara y comprueba la suite (spec `aprobacion-verificable-en-todos-los-caminos`, declarada en `GARANTIAS-Y-LIMITES.md`; no es una garantía entre personas, porque la clave es local): `fragua step plan`, `fragua run`/`resume` (a partir de `plan`) y la evidencia **no** dan por aprobada una spec con el booleano de `.sdd/estado.json`; exigen el registro firmado y vigente. Quien escriba el estado a mano ya no salta esa puerta.
 
 ### 6.3 El límite: mismo usuario del sistema
 
@@ -780,7 +786,7 @@ flowchart TB
 
 ---
 
-## 8. Tabla de garantías: dónde se aplica, qué evidencia hay, qué NO cubre
+## 8. Tabla de lo que se afirma: dónde se aplica, qué evidencia hay, qué NO cubre
 
 Las pruebas a las que se refiere la columna «Evidencia» están en `tests/` y las menciona `docs/GARANTIAS-Y-LIMITES.md`. **No las ejecuté** (el repositorio no tiene `node_modules`). Una prueba que existe no demuestra más que lo que comprueba.
 
@@ -811,7 +817,7 @@ Dos columnas del mismo tamaño, a propósito.
 **Lo que está bien resuelto**
 
 - El criterio de éxito es un hecho observable (código de salida de una ejecución real), no una opinión del modelo.
-- Ante la duda, el ciclo pausa y pregunta en lugar de dar éxito (doce motivos de pausa en el código, `MOTIVOS` de `core/ciclo/estado.js`: `iteraciones`, `presupuesto`, `infraestructura`, `dependencias`, `salida_invalida`, `exito_sospechoso`, `sin_progreso`, `pruebas_no_fallan`, `pruebas_debiles`, `perfil`, `puerta`, `regresion`; la documentación `ciclo-verificado.md` describe nueve casos).
+- Ante la duda, el ciclo pausa y pregunta en lugar de dar éxito (trece motivos de pausa en el código, `MOTIVOS` de `core/ciclo/estado.js`: `iteraciones`, `presupuesto`, `infraestructura`, `dependencias`, `salida_invalida`, `exito_sospechoso`, `sin_progreso`, `pruebas_no_fallan`, `pruebas_debiles`, `perfil`, `puerta`, `regresion`, `revision_incompleta`).
 - El guardián falla cerrado en Claude Code, y eso se comprobó con entradas rotas.
 - El proyecto **declara sus límites** con una frase explícita («red de seguridad, no un límite») y los lista en tablas; una prueba (`tests/garantias-documentadas.test.js`) falla si una garantía documentada deja de tener su prueba.
 - Las garantías están enlazadas a las pruebas que las sostienen.

@@ -248,7 +248,7 @@ Ninguno de estos puntos se puede cerrar con pruebas automáticas; cada uno es un
 
 ## 10. Desglose en tareas
 
-Esfuerzo: S = menos de media sesión, M = una sesión, L = más de una. «Fase previa» es la fase del plan MVP (`C:\Users\usuario\.claude\plans\hidden-conjuring-raven.md`) que debe estar **fusionada** antes de empezar. Estado de la rama de partida (`tmp/f6b`, desde `tmp/unificar`): ya contiene las fases 1A (reglas), 2A, 2B, 2C y 3 `[V]` (`git log`); **no** están 1B, 2D (no comprobado), 4 ni 5.
+Esfuerzo: S = menos de media sesión, M = una sesión, L = más de una. «Fase previa» es la fase del plan MVP (un archivo del dueño, fuera del repositorio) que debe estar **fusionada** antes de empezar. Estado de la rama de partida (`tmp/f6b`, desde `tmp/unificar`): ya contiene las fases 1A (reglas), 2A, 2B, 2C y 3 `[V]` (`git log`); **no** están 1B, 2D (no comprobado), 4 ni 5.
 
 | Id | Tarea | Archivos | Depende de | Esfuerzo | Fase previa |
 |---|---|---|---|---|---|

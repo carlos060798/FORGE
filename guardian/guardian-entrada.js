@@ -80,12 +80,12 @@ function salidaDeEmergencia(anfitrion, cual, codigo, texto, salidaJson) {
   const json = ANFITRIONES_JSON_DENY.includes(anfitrion);
   if (cual !== "guardian") return { codigo: json || codigo === 2 ? 0 : codigo, stdout: json ? "{}\n" : "", stderr: texto };
   if (!json && salidaJson && codigo !== 0 && ANFITRIONES_CON_SALIDA_JSON.includes(anfitrion)) {
-    const permissionDecisionReason = texto.trim() || "FORGE detuvo esta acción.";
+    const permissionDecisionReason = texto.trim() || "Fragua detuvo esta acción.";
     return { codigo: 0, stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason } }) + "\n", stderr: texto };
   }
   if (!json) return { codigo, stdout: "", stderr: texto };
   if (codigo === 0) return { codigo: 0, stdout: JSON.stringify({ decision: "allow" }) + "\n", stderr: texto };
-  return { codigo: 0, stdout: JSON.stringify({ decision: "deny", reason: texto.trim() || "FORGE detuvo esta acción." }) + "\n", stderr: texto };
+  return { codigo: 0, stdout: JSON.stringify({ decision: "deny", reason: texto.trim() || "Fragua detuvo esta acción." }) + "\n", stderr: texto };
 }
 
 /**
@@ -130,12 +130,12 @@ async function main() {
   const cual = args.cual;
   const guardian = cual === "guardian";
   const bloquea = (/** @type {string} */ motivo) => (guardian
-    ? terminar(args, cual, 2, `FORGE detuvo esta acción: ${motivo}`)
+    ? terminar(args, cual, 2, `Fragua detuvo esta acción: ${motivo}`)
     // Un hook posterior nunca bloquea: un 2 haría que la herramienta oculte el resultado (Gemini, Codex) o reintente
     : terminar(args, cual, 0, `Fragua (${cual}): ${motivo}`));
 
   try {
-    if (args.error !== null) return await terminar(args, cual, guardian ? 2 : 1, `FORGE detuvo esta acción: ${args.error}. ${USO}`);
+    if (args.error !== null) return await terminar(args, cual, guardian ? 2 : 1, `Fragua detuvo esta acción: ${args.error}. ${USO}`);
 
     // 1. La copia está entera y es la que se instaló (el sello). Una copia vieja pero íntegra funciona.
     const { verificarCopia } = await import("./shared/sello-guardian.js");
@@ -146,7 +146,7 @@ async function main() {
 
     // 2. Lo que se evalúa
     const { esAnfitrionConocido, evaluarEvento } = await import("./guardian-anfitrion.js");
-    if (!esAnfitrionConocido(args.anfitrion)) return await terminar(args, cual, guardian ? 2 : 1, `FORGE detuvo esta acción: anfitrión desconocido "${args.anfitrion}". ${USO}`);
+    if (!esAnfitrionConocido(args.anfitrion)) return await terminar(args, cual, guardian ? 2 : 1, `Fragua detuvo esta acción: anfitrión desconocido "${args.anfitrion}". ${USO}`);
 
     // 3. La raíz del proyecto sale de DÓNDE ESTÁ este archivo (`<proyecto>/.fragua/guardian/`), no del directorio de trabajo
     //    ni del entorno: así las rutas críticas se miden contra el proyecto aunque el hook se lance desde otra carpeta.
@@ -167,11 +167,15 @@ async function main() {
     // (si no, FRAGUA_PROYECTO y FORGE_PROYECTO discreparían y se ignorarían las dos).
     const { fijarVariable } = await import("./shared/entorno.js");
     fijarVariable("PROYECTO", raiz, env);
-    // La identidad del agente con `--agente`: se entrega al guardián por la variable que ya lee (`CLAUDE_AGENT_NAME`).
+    // La identidad del agente con `--agente` (spec 2026-12-06, Fase 2): entra como identidad neutral (FRAGUA_AGENTE) solo si el
+    // entorno no trae ya FRAGUA_AGENTE ni FORGE_AGENTE, y SIEMPRE además en FRAGUA_AGENTE_ARGUMENTO, que el guardián suma a las
+    // demás fuentes. Ninguna identidad declarada se pisa: T10 (D4, propuesta) compara todas y rige la más restrictiva.
     if (args.agente !== null) {
-      // T10 (D4, propuesta): si el entorno trae OTRA identidad, no se bloquea todo ni se elige una: el guardián compara todas las
-      // fuentes y rige la más restrictiva (basta que una sea de solo lectura). `--agente` entra como CLAUDE_AGENT_NAME.
-      env.CLAUDE_AGENT_NAME = args.agente;
+      const { leerVariableRestrictiva } = await import("./shared/entorno.js");
+      // Ante conflicto entre las dos formas se toma "declarada" (no se pisa): lo más cerrado.
+      const yaDeclarada = String(leerVariableRestrictiva("AGENTE", env, "conflicto") ?? "").trim() !== "";
+      fijarVariable("AGENTE_ARGUMENTO", args.agente, env);
+      if (!yaDeclarada) fijarVariable("AGENTE", args.agente, env);
     }
 
     let entrada = "";

@@ -1,7 +1,7 @@
 # Glosario de Fragua
 
 > Tipo: Referencia
-> Última revisión: 2026-11-10 contra el commit 55a9dd9
+> Última revisión: 2026-12-05 (agentes, comandos y perfil de instalación contra el árbol de esa fecha); el resto, 2026-11-10 contra el commit 55a9dd9
 
 Definiciones de los términos que usa la documentación, comprobadas contra el código. Cuando una definición remite a un documento, ese documento manda en los detalles. Estado del proyecto y cifras: [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
 
@@ -11,7 +11,7 @@ Definiciones de los términos que usa la documentación, comprobadas contra el c
 
 ### Anfitrión
 
-La **herramienta de código** en la que se usa Fragua (Claude Code, Codex, Cursor, Copilot, Gemini CLI…). Claude Code recibe comandos, subagentes y hooks. Las demás reciben su variante: skills, roles, agentes nativos donde su formato está confirmado y `AGENTS.md`; el guardián, solo con `--con-hooks` y donde hay adaptador. Qué recibe cada una: [ANFITRIONES.md](ANFITRIONES.md).
+La **herramienta de código** en la que se usa Fragua (Claude Code, Codex, Cursor, Copilot, Gemini CLI…). Claude Code recibe comandos, subagentes y hooks. Las demás reciben su variante: skills, roles, agentes nativos donde su formato está confirmado y `AGENTS.md`; el guardián, donde hay adaptador (en Codex, Antigravity y opencode sin pedirlo; en el resto con `--con-hooks`). Qué recibe cada una: [ANFITRIONES.md](ANFITRIONES.md).
 
 ### Integración
 
@@ -19,15 +19,15 @@ La clave de `fragua init --integracion <clave>` que fija el anfitrión de destin
 
 ### Agente
 
-Un **agente** es un rol especializado que ejecuta un modelo de lenguaje. Es un archivo `.md` en `agents/` (instalado en `.claude/agents/`) con nombre, instrucciones de sistema, modelo (`opus`, `sonnet` o `haiku`) y lista de herramientas.
+Un **agente** es un rol especializado que ejecuta un modelo de lenguaje. Es un archivo `.md` en `agents/` (instalado en `.claude/agents/`) con nombre, instrucciones de sistema, nivel de modelo (`nivel: alto`, `medio` o `economico`) y lista de herramientas.
 
-FORGE tiene **14 agentes totales**, agrupados por función (modelo de la cabecera: 6 con `opus`, 8 con `sonnet`):
-- 4 estratégicos (opus): arquitecto, critico, revisor, seguridad
-- 2 de diseño (opus): product-designer, asesor-datos
-- 4 de implementación (sonnet): desarrollador-backend, desarrollador-frontend, tester, operaciones
-- 4 de soporte (sonnet): disenador-api, architecture-designer, investigador, documentador
+FORGE tiene **14 agentes totales**, agrupados por función (nivel de la cabecera: 6 `alto`, 8 `medio`):
+- 4 estratégicos (alto): arquitecto, critico, revisor, seguridad
+- 2 de diseño (alto): product-designer, asesor-datos
+- 4 de implementación (medio): desarrollador-backend, desarrollador-frontend, tester, operaciones
+- 4 de soporte (medio): disenador-api, architecture-designer, investigador, documentador
 
-Seis tienen solo lectura de archivos (`Read`, `Grep`, `Glob`) y `Bash`, sin `Write`. El ciclo verificado reutiliza tres: `arquitecto` (planifica), `tester` (pruebas) y el agente que declare cada tarea (implementa). Ver [agents.md](agents.md) y [INVENTARIO-AGENTES-Y-SKILLS.md](INVENTARIO-AGENTES-Y-SKILLS.md).
+Siete tienen solo lectura según su cabecera `herramientas:` (`leer`, `buscar` y `terminal`, sin `escribir`): `arquitecto`, `asesor-datos`, `critico`, `disenador-api`, `investigador`, `revisor` y `seguridad`. El ciclo verificado reutiliza tres: `arquitecto` (planifica), `tester` (pruebas) y el agente que declare cada tarea (implementa). Ver [agents.md](agents.md) y [INVENTARIO-AGENTES-Y-SKILLS.md](INVENTARIO-AGENTES-Y-SKILLS.md).
 
 ### Rol
 
@@ -42,7 +42,7 @@ Un modelo de lenguaje concreto de un proveedor. Un agente es un rol; el modelo e
 
 ### Comando
 
-Una **etapa del pipeline invocable por el usuario**: archivo `.md` en `commands/` (instalado en `.claude/commands/`), que se invoca como `/sdd.nombre [argumentos]`. Hay **38 comandos**. En anfitriones que no son Claude Code se instalan como skills `sdd-*`.
+Una **etapa del pipeline invocable por el usuario**: archivo `.md` en `commands/` (instalado en `.claude/commands/`), que se invoca como `/sdd.nombre [argumentos]`. Hay **38 comandos**: `/forge`, `/compact`, `/sdd` y las 35 etapas `/sdd.<nombre>`. En anfitriones que no son Claude Code se instalan como skills `sdd-*`.
 
 Los 8 comandos principales que avanzan el pipeline linealmente:
 1. `/sdd.descubrir`
@@ -62,11 +62,11 @@ Una **skill** es un archivo `SKILL.md` en `skills/<nombre>/` (instalado en `.cla
 
 ### Hook
 
-Un script de `guardian/` que **Claude Code** (no el modelo) ejecuta en un evento. Los que registra el plugin: `pre-tool-guard.js` (`PreToolUse`; exit 2 bloquea la acción), `agent-memory.js` y `post-write-conventions.js` (`PostToolUse`, sobre `Write|Edit`), y `context-manager.js` (`PostToolUse`); `ast-indexer.js` solo está en el `settings.json` de este repositorio. En `PostToolUse` el archivo ya está escrito: el exit 2 devuelve un mensaje al agente, no revierte. Los hooks de Claude Code no existen en otros anfitriones: con `--con-hooks`, `fragua guardian evaluar --anfitrion <x>` los sustituye de forma opcional y sin probar en real (ver [ANFITRIONES.md](ANFITRIONES.md)). El motor (`fragua run`, `resume`, `verificar`) no depende de ellos. Tabla completa en [hooks.md](hooks.md).
+Un script de `guardian/` que la **herramienta de código** (no el modelo) ejecuta en un evento. Los que registra el plugin: `pre-tool-guard.js` (`PreToolUse`; exit 2 bloquea la acción), `agent-memory.js` y `post-write-conventions.js` (`PostToolUse`, sobre `Write|Edit`), y `context-manager.js` (`PostToolUse`); `ast-indexer.js` solo está en el `settings.json` de este repositorio. En `PostToolUse` el archivo ya está escrito: el exit 2 devuelve un mensaje al agente, no revierte. El registro por `settings.json` o por el plugin es propio de Claude Code; en las demás herramientas con hook, `fragua guardian evaluar --anfitrion <x>` ejecuta las mismas reglas (se registra sin pedirlo en Codex, Antigravity y opencode, y con `--con-hooks` en el resto; sin probar en real; ver [ANFITRIONES.md](ANFITRIONES.md)). El motor (`fragua run`, `resume`, `verificar`) no depende de ellos. Tabla completa en [hooks.md](hooks.md).
 
 ### Perfil de instalación
 
-Qué comandos recibe una instalación: `esencial` (6: `forge`, `sdd.especificar`, `sdd.planificar`, `sdd.tareas`, `sdd.implementar`, `sdd.estado`) o `completo` (todos). Se elige con `--perfil`. En el código de este árbol el valor por defecto es `esencial` (ADR-24); [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) sitúa ese cambio en la rama `fase-2-puerta-de-entrada`, sin fusionar hasta que la CI esté verde. `update` no borra comandos ya instalados. Ver `core/instalacion/perfiles.js`. No confundir con el **perfil de interacción** (`guiado` o `experto`) ni con el **perfil de capacidades** de un rol del ciclo.
+Qué comandos recibe una instalación: `esencial` (6: `forge`, `sdd.especificar`, `sdd.planificar`, `sdd.tareas`, `sdd.implementar`, `sdd.estado`) o `completo` (todos). Se elige con `--perfil`. El valor por defecto es `esencial` (ADR-24). `update` no borra comandos ya instalados. Ver `core/instalacion/perfiles.js`. No confundir con el **perfil de interacción** (`guiado` o `experto`) ni con el **perfil de capacidades** de un rol del ciclo.
 
 ### Preset
 
@@ -173,7 +173,7 @@ Las dos formas de trabajar del implementador (`motor.implementador`).
 - **Modo de bloque** (por defecto): una respuesta con todos los archivos completos.
 - **Modo por turnos** (opcional, ADR-21): varias respuestas con acciones entre medias.
 - **Turno**: una respuesta del modelo dentro de un intento, que pide acciones o declara que terminó.
-- **Acción**: una de cinco operaciones: `leer_archivo`, `listar`, `buscar`, `editar`, `ejecutar_pruebas`.
+- **Acción**: una de seis operaciones: `leer_archivo`, `listar`, `buscar`, `editar`, `ejecutar_pruebas` y `leer_skill`.
 - **Iteración**: una ejecución final de pruebas del ciclo. Es lo único que decide el éxito, en los dos modos.
 
 Ver [ciclo-verificado.md](ciclo-verificado.md).

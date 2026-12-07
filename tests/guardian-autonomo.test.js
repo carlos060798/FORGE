@@ -340,7 +340,7 @@ describe("CA-A14: el plugin de opencode ancla la ruta por su ubicación y falla 
     const ruta = join(proyecto, ".opencode", "plugins", "fragua-guardian.js");
     writeFileSync(ruta, contenido);
     const modulo = await import(pathToFileURL(ruta).href + "?v=" + Math.random());
-    return await modulo.FraguaGuardian();
+    return await modulo.default.server({ directory: proyecto });
   }
 
   test("el texto del plugin usa import.meta.url y existsSync, y no menciona fragua guardian", async () => {
@@ -457,7 +457,11 @@ describe("T6: plantillas y órdenes del guardián autónomo", () => {
 
   test("las herramientas con memoria registran la orden con --memoria y sin el envoltorio", async () => {
     const { hookAutonomo, ordenAutonoma, ordenDeMemoria, ANFITRIONES_CON_MEMORIA } = await cargarHooks();
-    for (const host of ANFITRIONES_CON_MEMORIA) {
+    // opencode no registra una orden: su extensión añade `--memoria` como argumento
+    const extension = hookAutonomo("opencode").contenido;
+    assert.match(extension, /execute.after/);
+    assert.match(extension, /"memoria", "convenciones", "contexto"/);
+    for (const host of ANFITRIONES_CON_MEMORIA.filter((h) => h !== "opencode")) {
       const contenido = hookAutonomo(host, { envoltorio: ["gemini", "codex", "windsurf"].includes(host) }).contenido;
       assert.match(contenido, / --anfitrion [a-z]+( --salida-json)? --memoria/, host);
       assert.ok(contenido.includes(".fragua/guardian/entrada.js"), host);

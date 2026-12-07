@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { forge, ROOT } from './instalacion-ayudas.js';
-import { clasificarComando, comandosDeGuardian } from '../core/instalacion/guardian-claude.js';
+import { clasificarRegistro, registrosDelGuardian } from '../core/instalacion/guardian-claude.js';
 
 const temporal = (/** @type {string} */ p) => realpathSync(mkdtempSync(join(tmpdir(), p)));
 
@@ -31,34 +31,35 @@ describe('CA-002: la instalación global ancla sus ganchos en la carpeta persona
     assert.equal(r.status, 0, r.salida);
     return { cwd, home, ruta: join(home, '.claude', 'settings.json') };
   };
-  const ejecutar = (/** @type {string} */ orden, /** @type {string} */ home, /** @type {string} */ proyecto, /** @type {string} */ command) => spawnSync('bash', ['-c', orden], {
+  /** Como la forma sin intérprete: `command` y `args` tal cual, con el marcador del proyecto sustituido. */
+  const ejecutar = (/** @type {any} */ h, /** @type {string} */ home, /** @type {string} */ proyecto, /** @type {string} */ command) => spawnSync(h.command, h.args.map((/** @type {string} */ a) => a.replaceAll('${CLAUDE_PROJECT_DIR}', proyecto)), {
     cwd: proyecto, encoding: 'utf8', timeout: 60_000, input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }),
-    env: { ...process.env, HOME: home.replaceAll('\\', '/'), USERPROFILE: home, CLAUDE_PROJECT_DIR: proyecto.replaceAll('\\', '/') },
+    env: { ...process.env, HOME: home, USERPROFILE: home, CLAUDE_PROJECT_DIR: proyecto },
   });
 
   test('CA-002-01 y CA-002-03: en un proyecto sin .claude el guardián deja pasar y bloquea; el diagnóstico la reconoce', () => {
     const { home, ruta } = instalar();
     const settings = JSON.parse(readFileSync(ruta, 'utf8'));
-    const [orden] = comandosDeGuardian(settings);
-    assert.doesNotMatch(JSON.stringify(settings.hooks), /CLAUDE_PROJECT_DIR\/\.claude\/hooks|node \.claude\/hooks/);
-    assert.equal(clasificarComando(orden).tipo, 'anclado', orden);
+    const [h] = registrosDelGuardian(settings);
+    assert.doesNotMatch(JSON.stringify(settings.hooks), /CLAUDE_PROJECT_DIR\}?\/\.claude\/hooks|node \.claude\/hooks/);
+    assert.deepEqual(clasificarRegistro(h), { tipo: 'actual', ruta: '~/.claude/hooks/pre-tool-guard.js' });
     const otro = temporal('fragua-resto-p-');
-    const bien = ejecutar(orden, home, otro, 'echo hola');
+    const bien = ejecutar(h, home, otro, 'echo hola');
     assert.equal(bien.status, 0, bien.stderr);
-    assert.equal(ejecutar(orden, home, otro, 'cat .env').status, 2);
+    assert.equal(ejecutar(h, home, otro, 'cat .env').status, 2);
   });
 
   test('CA-002-02: repetir sobre una instalación global anterior corrige la orden sin duplicar ni tocar lo propio', () => {
     const { cwd, home, ruta } = instalar();
     const s = JSON.parse(readFileSync(ruta, 'utf8'));
-    s.hooks.PreToolUse[0].hooks[0].command = 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/pre-tool-guard.js" || { [ $? -eq 2 ] || echo "FORGE bloqueó la acción: el guardián no se pudo ejecutar (¿falta .claude/hooks/pre-tool-guard.js o node?). Ejecuta: fragua doctor" >&2; exit 2; }';
+    s.hooks.PreToolUse[0].hooks[0] = { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/pre-tool-guard.js" || { [ $? -eq 2 ] || echo "FORGE bloqueó la acción: el guardián no se pudo ejecutar (¿falta .claude/hooks/pre-tool-guard.js o node?). Ejecuta: fragua doctor" >&2; exit 2; }' };
     s.hooks.PreToolUse.push({ matcher: 'Bash', hooks: [{ type: 'command', command: 'echo mio' }] });
     writeFileSync(ruta, JSON.stringify(s, null, 2));
     const r = forge(cwd, home, 'init', '--global');
     assert.equal(r.status, 0, r.salida);
     const d = JSON.parse(readFileSync(ruta, 'utf8'));
-    assert.equal(comandosDeGuardian(d).length, 1);
-    assert.doesNotMatch(comandosDeGuardian(d)[0], /CLAUDE_PROJECT_DIR\/\.claude/);
+    assert.equal(registrosDelGuardian(d).length, 1);
+    assert.deepEqual(clasificarRegistro(registrosDelGuardian(d)[0]), { tipo: 'actual', ruta: '~/.claude/hooks/pre-tool-guard.js' });
     assert.ok(JSON.stringify(d).includes('echo mio'));
   });
 });

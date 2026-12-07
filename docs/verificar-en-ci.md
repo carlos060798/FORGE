@@ -1,15 +1,15 @@
 # El veredicto de Fragua en las solicitudes de cambio
 
 > Tipo: Guía
-> Última revisión: 2026-12-02. Spec `.sdd/especificaciones/2026-12-04-veredicto-en-solicitudes-de-cambio/` (borrador), ADR-63 (propuesta).
+> Última revisión: 2026-12-05. Specs `.sdd/especificaciones/2026-12-04-veredicto-en-solicitudes-de-cambio/` (borrador; decisión: ADR-63) y, para GitLab, `.sdd/especificaciones/2026-12-05-integraciones-gitlab-jira-historias/` (borrador; decisión: ADR-72).
 
-> **Estado: el flujo no se ha ejecutado nunca en GitHub Actions.** Está comprobado en local el guion que da el veredicto (con un Docker falso y con Docker real en Windows) y la forma del archivo de flujo. Hasta que se suba y se llame desde un repositorio, trátalo como no verificado.
+> **Estado: el flujo no se ha ejecutado nunca en GitHub Actions y la plantilla no se ha ejecutado en GitLab.** Está comprobado en local el guion que da el veredicto (con un Docker falso y, para el de GitHub, con Docker real en Windows) y la forma de los dos archivos de integración continua. Hasta que se llamen desde un repositorio real, trátalos como no verificados.
 
 ## Qué es
 
-Un flujo reutilizable de GitHub Actions, `.github/workflows/verificar-reutilizable.yml`, que ejecuta `fragua verificar` sobre el código de una solicitud de cambio: las pruebas del proyecto, en un contenedor sin red, sin privilegios y con límites. No llama a ningún modelo, no usa claves y solo pide permiso de lectura. Da igual quién escribió el cambio: cualquier agente de código o una persona.
+Un flujo reutilizable de GitHub Actions, `.github/workflows/verificar-reutilizable.yml`, y una plantilla de GitLab CI, `templates/veredicto-fragua.yml`, que ejecutan `fragua verificar` sobre el código de una solicitud de cambio o de fusión: las pruebas del proyecto, en un contenedor sin red, sin privilegios y con límites. No llaman a ningún modelo ni usan claves. Da igual quién escribió el cambio: cualquier agente de código o una persona.
 
-## Cómo se usa
+## Cómo se usa en GitHub
 
 En el repositorio que quiere el veredicto, crea `.github/workflows/veredicto.yml`. Sustituye `<COMMIT>` en **los dos sitios** por el mismo commit completo de Fragua (40 caracteres), uno que ya contenga este flujo:
 
@@ -45,6 +45,50 @@ Salidas: `veredicto` (`pasa`, `falla`, `sin_pruebas`, `infraestructura`) y `codi
 
 Para que el veredicto impida fusionar, márcalo como comprobación obligatoria en la protección de la rama.
 
+## En GitLab
+
+> **No se ha ejecutado en GitLab.** Las pruebas leen la plantilla como texto y ejecutan en local los dos guiones que la sostienen, con un Docker falso. La sintaxis y el comportamiento de GitLab se han contrastado con su documentación (abajo), no con una instancia.
+
+En `.gitlab-ci.yml` del proyecto que quiere el veredicto, con el mismo commit completo de Fragua en **los dos sitios**:
+
+```yaml
+include:
+  - remote: https://raw.githubusercontent.com/carlos060798/FORGE/<COMMIT>/templates/veredicto-fragua.yml
+    inputs:
+      fragua-ref: <COMMIT>
+      # directorio: .
+      # comando: npm test
+      # mutacion-minima: "0.6"
+```
+
+La plantilla añade el trabajo `fragua-veredicto`, que solo corre en canalizaciones de solicitudes de fusión (`merge_request_event`). Fragua no está en GitLab, así que se incluye por su dirección (`include: remote`) y no como componente del catálogo.
+
+| Entrada | Obligatoria | Qué hace |
+|---|---|---|
+| `fragua-ref` | sí | Commit completo de Fragua que juzga. El trabajo copia ese commit y comprueba que es el que copió |
+| `fragua-repositorio` | no | Repositorio de Fragua, por HTTPS (por defecto el público en GitHub) |
+| `directorio`, `comando`, `mutacion-minima`, `minutos` | no | Igual que en GitHub. La base contra la que se mide la mutación es `CI_MERGE_REQUEST_DIFF_BASE_SHA` |
+| `etapa` | no | Etapa del trabajo (por defecto `test`; debe existir en tu canalización) |
+| `imagen` | no | Imagen del trabajo: Alpine con Node.js 20 o posterior (por defecto `node:22-alpine`) |
+| `imagen-docker` | no | Imagen del servicio de Docker dentro de Docker (por defecto `docker:27-dind`) |
+
+**Qué exige del ejecutor.** La verificación crea contenedores, así que el trabajo levanta un servicio Docker dentro de Docker. Según la documentación de GitLab, con el ejecutor de Docker eso pide `privileged = true` y el volumen `/certs/client` en la configuración del ejecutor. Un ejecutor con privilegios da mucho poder a lo que corre en él: usa uno dedicado, sin secretos ni acceso a otros sistemas. Con otros ejecutores (Kubernetes, un Docker ya disponible) hay que redefinir las variables del trabajo.
+
+**Resultado.** El trabajo solo termina bien con `pasa`. Deja el artefacto `fragua-veredicto/` (`informe.json`, `resumen.md`) y las variables `FRAGUA_VEREDICTO` y `FRAGUA_CODIGO` como informe `dotenv` para trabajos posteriores. Para que impida fusionar, activa en el proyecto la exigencia de que la canalización termine bien.
+
+**Cómo funciona.** `scripts/verificar-en-gitlab.mjs` copia el proyecto fuera de su carpeta, deja los temporales en `$CI_PROJECT_DIR/.fragua-ci` (lo que el servicio de Docker puede ver) y, si el trabajo corre como root, lanza el verificador como `1000:1000` con copias de los certificados. Si el proyecto ya trae `.fragua-ci` o `fragua-veredicto`, no verifica. Al proceso que verifica solo le pasan las variables del veredicto, `PATH`, el idioma y las de conexión con Docker: ni `CI_JOB_TOKEN` ni las variables que definas en el proyecto o el grupo. El registro se imprime sin caracteres de control.
+
+**Seguridad en GitLab.**
+
+- La solicitud de fusión puede cambiar `.gitlab-ci.yml`, y con él este trabajo. Protege ese archivo, la configuración de pruebas y `.sdd/sdd.config.yaml` con revisión obligatoria de sus responsables.
+- Las variables del proyecto y del grupo sí están en el trabajo (en los pasos anteriores a la verificación). No les des secretos a las canalizaciones de solicitudes de fusión ni al ejecutor privilegiado.
+- Una solicitud desde una bifurcación: GitLab advierte de que ejecutar su canalización en el proyecto de destino le da acceso a los recursos de este. Revisa el cambio antes de lanzarla allí.
+- Las imágenes se piden por etiqueta, no por huella, y `git` y el cliente de Docker se instalan en cada ejecución. Si necesitas fijarlos, usa `imagen` e `imagen-docker` con referencias propias.
+
+**Sin comprobar:** la inclusión de la plantilla, el ejecutor con privilegios, que el usuario `1000` pueda recorrer la carpeta del proyecto, el montaje de las copias en el servicio de Docker, el cambio de usuario (solo ocurre como root en Linux y ninguna prueba lo ejecuta) y las canalizaciones desde bifurcaciones.
+
+Documentación de GitLab consultada el 2026-12-05: [entradas](https://docs.gitlab.com/ci/inputs/), [componentes](https://docs.gitlab.com/ci/components/), [`include`](https://docs.gitlab.com/ci/yaml/), [Docker dentro de Docker](https://docs.gitlab.com/ci/docker/docker_in_docker/), [canalizaciones de solicitudes de fusión](https://docs.gitlab.com/ci/pipelines/merge_request_pipelines/) y [variables predefinidas](https://docs.gitlab.com/ci/variables/predefined_variables/).
+
 ## Qué demuestra y qué no
 
 Demuestra que **las pruebas que trae la solicitud** terminaron bien al ejecutarlas en el contenedor aislado, y que pasan las [puertas de calidad](puertas-de-calidad.md) que el proyecto declare.
@@ -55,7 +99,7 @@ No demuestra:
 - **Que el cambio haga lo pedido**, ni que sea seguro. No revisa el código.
 - **Nada contra un código escrito para engañar** al ejecutor de pruebas desde dentro: el código de la solicitud y sus pruebas comparten proceso. Lo que el aislamiento protege es la máquina que ejecuta, no la verdad del veredicto.
 
-## Seguridad
+## Seguridad en GitHub
 
 - Usa el disparador `pull_request`. No lo llames desde `pull_request_target` ni le pases secretos: ese disparador da al código ajeno el contexto del repositorio de destino.
 - En el ejecutor solo se instala Fragua (`npm ci --omit=dev --ignore-scripts`). Las dependencias del proyecto se instalan dentro de la imagen aislada, con las reglas de [ciclo-verificado.md](ciclo-verificado.md); esa preparación usa red.
@@ -64,7 +108,7 @@ No demuestra:
 
 ## Límites conocidos
 
-- Solo GitHub Actions, en `ubuntu-latest`.
+- GitHub Actions (en `ubuntu-latest`) y GitLab CI (con Docker dentro de Docker); ninguna otra integración continua.
 - Lenguajes: los que `fragua verificar` reconoce (JavaScript y TypeScript, Python, Go y Rust).
 - Fragua no está publicado como paquete: el flujo copia su repositorio en el commit pedido. El commit se escribe dos veces porque el flujo no deduce por sí mismo con qué commit se le llamó.
 - La imagen base se descarga y la imagen de dependencias se construye en cada ejecución: no hay caché entre ejecuciones.
@@ -78,4 +122,4 @@ El mismo guion que lanza el flujo:
 VEREDICTO_PROYECTO=/ruta/al/proyecto node scripts/verificar-en-ci.mjs
 ```
 
-En PowerShell: `$env:VEREDICTO_PROYECTO="C:\ruta"; node scripts/verificar-en-ci.mjs`. Pruebas: `node --test tests/verificar-en-ci.test.js` (con `FORGE_TEST_DOCKER=1` incluye la de Docker real).
+En PowerShell: `$env:VEREDICTO_PROYECTO="C:\ruta"; node scripts/verificar-en-ci.mjs`. Pruebas: `node --test tests/verificar-en-ci.test.js` (con `FORGE_TEST_DOCKER=1` incluye la de Docker real) y `node --test tests/verificar-en-gitlab.test.js`.

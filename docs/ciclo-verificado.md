@@ -11,7 +11,9 @@ Con el ciclo verificado, `fragua run` no ejecuta cada tarea de código una sola 
 
 ## Requisitos
 
-- **Docker** instalado y en marcha, si la especificación dice `pruebas_en: docker` o no declara el campo (sin Docker, código de salida 4). Con `pruebas_en: equipo` y la especificación aprobada, el mismo ciclo corre las pruebas **en tu equipo, sin aislamiento**; ese resultado no cuenta como aislado.
+- **Docker** instalado y en marcha, si la especificación dice `pruebas_en: docker` o no declara el campo (sin Docker, código de salida 4). Con `pruebas_en: equipo` y la especificación aprobada, el mismo ciclo corre las pruebas **en tu equipo, sin aislamiento**; ese resultado no cuenta como aislado. La aprobación cubre también la configuración que lee el motor, la orden y los guiones de prueba y las tareas: si cambian, antes o durante la ejecución, las pruebas no se ejecutan hasta que vuelvas a aprobar (con `--tasks <archivo>` si las tareas vienen de un archivo aparte).
+  - En el equipo, las pruebas corren sobre una copia del proyecto sin las variables que parecen credenciales: es un filtro por nombre (y por URL con usuario y clave) **incompleto**; `HOME` y `APPDATA` se conservan y la prueba puede leer tus archivos. Las dependencias de la raíz se encuentran subiendo carpetas; las de subcarpetas (`node_modules`) y los entornos propios (`.venv` o `venv` con `pyvenv.cfg`) se **enlazan** desde el proyecto, y el entorno de la raíz va delante en el `PATH`. Son las del proyecto: lo que la prueba cambie en ellas queda cambiado, y un paquete instalado en modo editable o un enlace de espacio de trabajo sigue apuntando al código original, no a la copia.
+  - Al agotar el tiempo, al interrumpir (Ctrl+C) o al terminar `fragua`, se cierran los procesos que lanzó la prueba. No se pueden localizar, en Windows, los que quedaron sueltos porque el proceso que los lanzó ya había terminado (también si la prueba acabó con normalidad); en Linux se cierra lo que siga en su grupo, pero no lo que además se puso en otro grupo; ninguno se cierra si `fragua` se mata de golpe. En Linux el cierre se comprobó en un contenedor el 2026-12-05; en macOS está sin probar.
 - **Node ≥20** (desde 5.0.0). El grafo lo ejecuta un motor propio, sin dependencias (LangGraph.js se retiró en 5.0.0, ADR-18).
 - Un proveedor de modelos que informe del consumo de cada llamada (Anthropic u OpenAI con clave, u Ollama).
 - El proyecto debe estar en la etapa de tareas generadas o de construcción. Desde "tareas generadas" se avanza solo; en cualquier otra etapa hace falta `--force`.
@@ -124,6 +126,7 @@ planner → retriever → qa → coder → sandbox ─┬─ las pruebas pasan �
 6. El **router** decide por el código de salida. El éxito se comprueba antes que los topes: pasar en la quinta ejecución es un éxito.
 7. **mutacion** (sin modelo): tras un pase, mide cuánto detectan las pruebas. Con `motor.mutacion: no` este paso no existe.
 8. **refuerzo** (agente `tester`, solo con `exigir`): añade comprobaciones a partir de lo que las pruebas no detectaron.
+9. **revisar** (agentes `revisor` y `seguridad`, desactivado de serie): tras el pase, un modelo lee el cambio. Ver «Revisión y seguridad».
 
 Las tareas de código se ejecutan de una en una. Las que no son de código (arquitecto, revisor, documentador…) siguen el camino clásico.
 
@@ -178,6 +181,50 @@ Tres modos, en `motor.mutacion`:
 La decisión entre éxito, refuerzo y pausa depende solo de la puntuación, del mínimo, de cuántos cambios fueron concluyentes y de cuántos refuerzos se han hecho. El implementador sigue sin poder tocar las pruebas, tampoco las reforzadas: sus huellas se vuelven a tomar tras el refuerzo y, si cambian en disco, no se ejecutan.
 
 **Cuánto tarda.** Medido el 2026-10-09 en Windows con Docker Desktop, en un proyecto JavaScript sin dependencias: 9 cambios tardaron entre 40 y 67 segundos en seis mediciones (entre 4,5 y 7,5 segundos cada uno, lo mismo que una ejecución normal de las pruebas). Son mediciones en un solo equipo y en un proyecto mínimo: en un proyecto real cada cambio cuesta lo que tarde su suite, hasta el tope de tiempo.
+
+## Revisión y seguridad (opcional)
+
+Con una sección `revision:` en `.sdd/sdd.config.yaml` (con ese nombre exacto: `Revision:`, `revisión:`, `revisiones:`, `revision.modo:` o la sección metida dentro de otra detienen la orden y dicen qué escribir; una errata distinta no se detecta), cuando las pruebas pasan (y tras la medición por mutación) el ciclo pide a dos agentes que lean el cambio de la tarea: `revisor` (paso `calidad`) y `seguridad` (paso `seguridad`). Sin la sección, nada de esto ocurre.
+
+```yaml
+revision:
+  modo: informar            # no (de serie) | informar | exigir
+  pasos: calidad, seguridad
+  tope_usd: 0.50            # gasto máximo de revisión por tarea
+```
+
+| Modo | Qué hace |
+|---|---|
+| `no` | no hay revisión |
+| `informar` | revisa y muestra el resultado; la tarea termina igual, haya salido bien o mal la revisión |
+| `exigir` | si la revisión no queda **completa**, la tarea se pausa (`revision_incompleta`). `continuar` repite solo la revisión, sin volver a pagar los pasos ya completos; `aceptar` da la tarea por buena sin ella. El modo clásico no revisa: con `exigir`, `run` y `resume` salen con 7 sin ejecutar nada; con `informar` avisan de que no se revisa |
+
+**Es consultiva (garantía G0).** Lo que digan los hallazgos no cambia el resultado de la tarea ni pausa nada, tampoco un hallazgo crítico y tampoco con `exigir`: la constitución no deja que el juicio de un modelo decida el flujo. «Completa» significa que los pasos respondieron con el formato pedido sobre todo el cambio enviado, no que el cambio sea correcto o seguro. Léelos tú.
+
+- **Qué se envía:** la descripción de la tarea y el cambio de los archivos que escribió el ciclo, con las líneas numeradas, sin los secretos de formatos reconocidos, delimitado como dato no confiable y sin herramientas. Va al proveedor de modelos que ya usa el proyecto (también uno local); no hay un proveedor aparte para revisar.
+- **Qué se admite:** un JSON de forma fija (`severidad`, `archivo`, `linea`, `regla`, `confianza`, `mensaje` y, opcional, `sugerencia`). Si no la cumple se pide otra vez; si sigue mal, el paso queda incompleto. Un hallazgo sobre una línea que no se envió se descarta y se cuenta.
+- **Gasto:** suma al de la sesión y respeta su tope. Además, `tope_usd` limita lo que gasta la revisión en cada tarea: no se inicia una llamada cuya entrada estimada no quepa. La estimación no incluye el perfil del agente ni la respuesta, así que una llamada iniciada puede pasarse del tope.
+- **Dónde se ve:** en la salida de `fragua run` y `fragua resume`, en una línea por tarea de `fragua status`, en el estado de la tarea (`revisionAutomatica`) y como suceso `ciclo:revision`, sin el texto de los hallazgos.
+- **Lo que no se envía** (binarios, archivos de más de 1 MB, rutas vetadas o lo que pase de `revision.max_bytes`) se lista y deja la revisión incompleta.
+
+Probado con el proveedor de pruebas y con respuestas fabricadas. **No se ha probado con un modelo real** y no se ha medido cuántos fallos reales encuentra ni cuántos inventa. No sustituye la revisión de una persona.
+
+## Trazas OpenTelemetry (opcional)
+
+**Apagadas de serie.** Solo las activa `FRAGUA_OTEL=1` en tu entorno; ningún archivo del proyecto puede activarlas ni elegir el destino. Con otro valor que no sea apagarla (`0`, `no`, `false`, `off`), la orden lo dice al terminar y no exporta nada. Al terminar `fragua run` o `fragua resume` se envía una traza a tu colector.
+
+```bash
+FRAGUA_OTEL=1 OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 fragua run
+```
+
+- **Formato:** [OTLP/HTTP](https://opentelemetry.io/docs/specs/otlp/) con JSON, solo trazas (consultado el 2026-12-05, versión 1.12.0).
+- **Variables:** `OTEL_EXPORTER_OTLP_ENDPOINT` (se le añade `/v1/traces`; por defecto `http://localhost:4318`), `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` (tal cual), `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_EXPORTER_OTLP_TIMEOUT` (milisegundos; 10 000, como mucho 60 000), sus formas `_TRACES_`, `OTEL_SERVICE_NAME` y `OTEL_SDK_DISABLED`. El protocolo solo puede ser `http/json`. Con cabeceras, un destino en otro equipo tiene que ser https. No se admiten compresión, certificados propios del exportador ni proxy.
+- **Qué sale:** un tramo por la ejecución, por tarea, por paso del ciclo, por ejecución de pruebas y por llamada a un modelo (proveedor, modelo, tokens y costo calculado por Fragua), con identificadores y códigos. En modo clásico, solo la ejecución y las tareas.
+- **Qué no sale:** prompts, respuestas, código, rutas, descripciones, errores, hallazgos ni salidas de pruebas, y no hay opción para incluirlos. Los identificadores de tarea, agente y modelo salen si tienen forma de identificador: no escribas en ellos nada reservado.
+- **Si falla,** se avisa y la ejecución acaba igual, con el mismo código de salida. Un colector lento la retrasa como mucho el tiempo máximo.
+- **Convenciones GenAI:** los atributos `gen_ai.*` siguen las [convenciones de OpenTelemetry](https://github.com/open-telemetry/semantic-conventions-genai), que están en estado **Development** y pueden cambiar. Los `fragua.*` son propios.
+
+Probado con un receptor HTTP local. **No se ha probado contra un colector real.**
 
 ## Aislamiento
 
@@ -244,7 +291,7 @@ motor:
 
 O, para una ejecución, `FORGE_IMPLEMENTADOR=turnos`.
 
-**Las cinco acciones, y ninguna más:**
+**Las seis acciones, y ninguna más:**
 
 | Acción | Qué hace |
 |---|---|
@@ -253,6 +300,7 @@ O, para una ejecución, `FORGE_IMPLEMENTADOR=turnos`.
 | `buscar` | Busca un texto literal y devuelve ruta, línea y texto |
 | `editar` | Sustituye un fragmento exacto que aparezca una sola vez, o escribe un archivo entero |
 | `ejecutar_pruebas` | Ejecuta las pruebas del proyecto en el contenedor. No acepta ningún comando |
+| `leer_skill` | Lee una skill del paquete o del proyecto, por nombre, solo cuando la pide. No se apaga con `motor.compactacion` ni con `motor.memoria_en_prompt`: depende solo del perfil de herramientas del rol |
 
 **Mismas protecciones que el modo de bloque**, con el mismo código:
 
@@ -291,7 +339,7 @@ El tope es **por sesión** (un `fragua run` y sus reanudaciones), no por tarea. 
 
 ## Cuando te pregunta
 
-El ciclo se pausa y `fragua run` termina con código 3 en doce casos:
+El ciclo se pausa y `fragua run` termina con código 3 en trece casos:
 
 | Motivo | Qué pasó |
 |---|---|
@@ -307,6 +355,7 @@ El ciclo se pausa y `fragua run` termina con código 3 en doce casos:
 | `perfil` | El perfil de un rol no se pudo resolver, es ahora más estrecho que cuando empezó la tarea, o una acción del implementador por turnos se salió de él. `continuar` sigue con el perfil estrecho; `abortar` restaura los archivos |
 | `puerta` | Una puerta de calidad declarada no pudo decidir (por ejemplo, su herramienta no está en la imagen). Arregla la puerta y `continuar` |
 | `regresion` | Lo que la tarea declara en `no_cambiar` no es válido o no estaba en verde antes de implementar. Arregla la línea base y `continuar` |
+| `revision_incompleta` | Solo con `revision.modo: exigir`: las pruebas pasan, pero la revisión automática no se completó (tope de gasto, fallo del proveedor, respuesta sin el formato pedido o parte del cambio sin enviar). `continuar` repite solo la revisión; `aceptar` da la tarea por buena sin ella; `abortar` restaura los archivos |
 
 `fragua resume` sin más muestra el motivo y **no gasta nada**. Si además hay tareas fallidas, las relanza y te avisa de las pausadas. Para decidir:
 

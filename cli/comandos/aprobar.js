@@ -4,28 +4,33 @@ import { join, isAbsolute, relative } from "node:path";
 import { c, info, aviso, error, paso, escribirSeguro } from "./comun.js";
 import { perfilesDelProyecto } from "./instalar.js";
 import { nombresDe, ordenesDe } from "../../core/instalacion/invocacion.js";
-import { describirEleccion, pruebasEnDeTexto } from "../../core/ciclo/entorno-pruebas.js";
+import { describirEleccion, huellaAtrasada, pruebasEnDeTexto } from "../../core/ciclo/entorno-pruebas.js";
+import { motivoDeAclaracionesPendientes } from "../../core/aclaraciones.js";
 
 /** El comando como lo pide cada herramienta instalada en este proyecto. */
 const orden = (/** @type {string} */ comando) => ordenesDe(perfilesDelProyecto(), comando);
 
 /**
- * fragua aprobar spec | fragua aprobar delegacion <carpeta>/<archivo>.md
+ * fragua aprobar spec [--tasks <archivo>] | fragua aprobar delegacion <carpeta>/<archivo>.md
  *
  * Exige un terminal interactivo real y que la persona teclee un código de un solo uso; deja la aprobación en
  * `.sdd/aprobaciones.jsonl` con quién, cuándo, qué y el hash del archivo. NO existe opción para saltarse el
- * terminal. Límite: con el mismo usuario del SO no hay separación criptográfica total (ver
+ * terminal. La aprobación de una spec lleva además la huella de lo que se ejecutaría (ADR-66): con --tasks entran las
+ * tareas de un archivo aparte. Límite: con el mismo usuario del SO no hay separación criptográfica total (ver
  * core/aprobaciones-identidad.js y la spec 2026-11-06-aprobaciones-con-identidad).
  */
 export async function cmdAprobar(subArgs) {
   const objetivo = subArgs[0];
   if (objetivo === "modo") return aprobarModo(subArgs.slice(1));
-  const desconocida = subArgs.slice(1).find((a) => a.startsWith("-"));
-  if (desconocida) error(`Opción desconocida: ${desconocida}. «fragua aprobar» no tiene opciones: exige un terminal real y un código que tecleas tú.`);
+  const resto = subArgs.slice(1);
+  const archivoTareas = objetivo === "spec" ? sacarTareas(resto) : undefined;
+  const desconocida = resto.find((a) => a.startsWith("-"));
+  if (desconocida) error(`Opción desconocida: ${desconocida}. «fragua aprobar spec» solo admite --tasks <archivo>; ninguna opción evita el terminal real ni el código que tecleas tú.`);
   if (objetivo !== "spec" && objetivo !== "delegacion") {
-    aviso("Uso: fragua aprobar spec | fragua aprobar delegacion <carpeta>/<archivo>.md | fragua aprobar modo <riesgo> --motivo \"...\"");
+    aviso("Uso: fragua aprobar spec [--tasks <archivo>] | fragua aprobar delegacion <carpeta>/<archivo>.md | fragua aprobar modo <riesgo> --motivo \"escribe aquí el motivo\"");
     aviso("  modo: registra que TÚ apruebas BAJAR el modo de riesgo del proyecto (subir no necesita aprobación).");
     aviso("  spec: aprueba la spec activa para permitir avanzar a la fase de planificación.");
+    aviso("        con --tasks apruebas además las tareas de ese archivo, para ejecutarlas con las pruebas en tu equipo.");
     aviso("  delegacion: registra que TÚ aprobaste un archivo marcado «aprobado_por_delegacion».");
     return;
   }
@@ -49,6 +54,7 @@ export async function cmdAprobar(subArgs) {
     let sha = null;
     try { sha = idm.hashDeArchivo(process.cwd(), abs); } catch (e) { error(`No se lee ${rel}: ${e.message}`); }
     if (sha === null) { error(`No existe .sdd/especificaciones/${rel}`); }
+    if (rel.endsWith("/spec.md")) exigirSinAclaraciones(abs, sha);
     const r = await aprobar({ tipo: "delegacion", id: rel, artefacto: `.sdd/especificaciones/${rel}`, sha256: sha });
     info(`Aprobación registrada en .sdd/aprobaciones.jsonl (${r.quien.email ?? r.quien.usuarioSO}, ${r.cuando}).`);
     return;
@@ -76,10 +82,17 @@ export async function cmdAprobar(subArgs) {
   if (estado.spec_aprobado) {
     const pendiente = idm.verificarAprobacionDeSpec(process.cwd(), estado);
     if (pendiente === null) {
-      info("La spec ya está aprobada ✓ — puedes avanzar a la planificación.");
-      return;
+      // Aprobada, pero con las pruebas en el equipo la huella puede haber quedado atrás: entonces se renueva
+      let atrasada = null;
+      try { atrasada = huellaAtrasada(process.cwd(), estado); } catch (e) { error(`No se aprobó nada: ${e.message}`); }
+      if (atrasada === null && archivoTareas === undefined) {
+        info("La spec ya está aprobada ✓ — puedes avanzar a la planificación.");
+        return;
+      }
+      aviso(atrasada === null ? `Se aprueba de nuevo para incluir las tareas de ${archivoTareas}.` : `La spec está aprobada, pero tu aprobación ya no cubre lo que se ejecutaría. ${atrasada}`, "nada: se aprueba de nuevo ahora.");
+    } else {
+      aviso(`estado.json dice que la spec está aprobada, pero no consta de forma verificable: ${pendiente.split(" Ejecuta:")[0]}`, "nada: se aprueba de nuevo ahora para dejar el registro.");
     }
-    aviso(`estado.json dice que la spec está aprobada, pero no consta de forma verificable: ${pendiente.split(" Ejecuta:")[0]}`, "nada: se aprueba de nuevo ahora para dejar el registro.");
   }
   // Qué se aprueba: el archivo de la spec (borrador indicado, o spec.md de la spec activa) y su hash
   const rutaSpec = idm.specDeEstado(process.cwd(), estado).ruta;
@@ -87,10 +100,13 @@ export async function cmdAprobar(subArgs) {
   try { sha = idm.hashDeArchivo(process.cwd(), rutaSpec); } catch (e) { error(`No se lee la spec: ${e.message}`); }
   if (sha === null) error(`No se encuentra el archivo de la spec a aprobar (${relative(process.cwd(), rutaSpec)}): no se aprueba algo que no se puede leer ni fijar con un hash.`);
 
+  exigirSinAclaraciones(rutaSpec, sha);
+
   // La persona lee dónde correrán las pruebas antes de confirmar: aprobar la spec es aprobar esa elección (ADR-65)
   try { info(describirEleccion(pruebasEnDeTexto(readFileSync(rutaSpec, "utf8")))); } catch (e) { error(`No se aprobó nada: ${e.message}`); }
   await aprobar({
     tipo: "spec", id: String(specActiva ?? estado.spec_draft_path), artefacto: relative(process.cwd(), rutaSpec).split("\\").join("/"), sha256: sha,
+    ...(archivoTareas === undefined ? {} : { archivoTareas }),
   });
   const nuevo = { ...estado, spec_aprobado: true, ultima_actualizacion: new Date().toISOString() };
   // Por escritura segura: no se aprueba "a través" de un enlace hacia fuera del proyecto
@@ -99,6 +115,27 @@ export async function cmdAprobar(subArgs) {
   }
   info("✅ Spec aprobada y registrada en .sdd/aprobaciones.jsonl. Ahora puedes avanzar a la fase de planificación.");
   info(`   Siguiente paso: ${orden("sdd.planificar")} en ${nombresDe(perfilesDelProyecto())}`);
+}
+
+/** Con aclaraciones pendientes no se aprueba (spec 2026-12-05-aclaraciones-pendientes-no-se-aprueban). */
+function exigirSinAclaraciones(ruta, sha) {
+  const motivo = motivoDeAclaracionesPendientes(process.cwd(), ruta, sha);
+  if (motivo !== null) error(`No se aprobó nada: ${motivo}`);
+}
+
+/**
+ * Saca de los argumentos `--tasks <archivo>` o `--tasks=<archivo>`.
+ * @param {string[]} args  se modifica
+ * @returns {string|undefined}
+ */
+function sacarTareas(args) {
+  const i = args.findIndex((a) => a === "--tasks" || a.startsWith("--tasks="));
+  if (i === -1) return undefined;
+  const junto = args[i].includes("=");
+  const valor = junto ? args[i].slice(args[i].indexOf("=") + 1) : args[i + 1];
+  if (!valor || (!junto && valor.startsWith("-"))) error("--tasks necesita el archivo de tareas: fragua aprobar spec --tasks <archivo>");
+  args.splice(i, junto ? 1 : 2);
+  return valor;
 }
 
 /**
@@ -112,7 +149,7 @@ async function aprobarModo(args) {
   const nuevo = args.find((a, i) => !a.startsWith("-") && args[i - 1] !== "--motivo");
   const desconocida = args.find((a) => a.startsWith("-") && a !== "--motivo" && !a.startsWith("--motivo="));
   if (desconocida) error(`Opción desconocida: ${desconocida}. «fragua aprobar modo» solo admite --motivo.`);
-  if (!nuevo) error("Uso: fragua aprobar modo <prototipo|personal|mvp|producto|plataforma> --motivo \"<por qué>\"");
+  if (!nuevo) error("Uso: fragua aprobar modo <prototipo|personal|mvp|producto|plataforma> --motivo \"escribe aquí el motivo\"");
   try {
     const r = await aprobarBajadaDeModo({
       cwd: process.cwd(), nuevo, motivo: idm.motivoDeArgs(args),

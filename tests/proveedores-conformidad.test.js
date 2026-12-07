@@ -174,6 +174,15 @@ const CASOS_COMPLETE = /** @type {[string, (a: Adaptador) => boolean, (a: Adapta
 
 /** Casos de `conversar`: solo para quien declara `admiteHerramientas`. */
 const CASOS_CONVERSAR = /** @type {[string, (a: Adaptador) => boolean, (a: Adaptador) => Promise<void>][]} */ ([
+  // Riesgo de ADR-77: el resumen de la compactación conversa con `herramientas: []`; algunas API rechazan una lista vacía
+  ['sin herramientas (lista vacía): responde texto y no envía ninguna lista de herramientas', () => true, (a) => con(a, [
+    { texto: 'resumen', tokens: { prompt: 10, completion: 3 } },
+  ], async (m) => {
+    const r = await m.provider.conversar({ ...BASE, herramientas: [], mensajes: [{ rol: 'usuario', contenido: 'resume' }] });
+    assert.ok(r.contenido.some((b) => b.tipo === 'texto' && b.texto === 'resumen'));
+    const enviada = JSON.stringify(m.peticiones()[0] ?? {});
+    assert.doesNotMatch(enviada, /"tools"|functionDeclarations|"tool_choice"|"toolConfig"/);
+  })],
   ['una herramienta: bloque uso_herramienta con id, nombre y entrada; parada «herramientas»', () => true, (a) => con(a, [
     { texto: 'Voy a leer.', usos: [{ id: 'u1', nombre: 'leer', entrada: { ruta: 'x.js' } }], tokens: { prompt: 40, completion: 9 } },
   ], async (m) => {

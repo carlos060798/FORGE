@@ -11,7 +11,7 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const leer = (/** @type {string} */ r) => readFileSync(join(RAIZ, r), "utf8");
 
 /** Órdenes de la herramienta: «forge <orden>» en un texto es pedir que se teclee la orden retirada. */
-const ORDENES = "init|update|doctor|ui|status|step|config|logs|export|import|reset|adr|aprobar|verificar|comprobar-sitio|mapear-ir|run|resume|api|mcp|probar-modelo|state|validate|guardian|memoria|indice|esquema|dispatch|adapters|decisions|integraciones|mantenimiento|ruta-paquete|--version|--help";
+const ORDENES = "init|update|doctor|ui|status|step|config|logs|dora|export|import|reset|adr|aprobar|verificar|comprobar-sitio|mapear-ir|run|resume|api|mcp|probar-modelo|state|validate|guardian|memoria|indice|esquema|dispatch|adapters|decisions|integraciones|mantenimiento|ruta-paquete|--version|--help";
 const PIDE_LA_ANTIGUA = new RegExp("(^|[ `\"'(\\[>*|])(npx )?(forge|sdd-es) (" + ORDENES + ")(?![\\w-])", "m");
 /** Historia: conserva los nombres con los que se escribió. */
 const HISTORIA = /^(\.sdd\/|tests\/|docs\/(archivo|informes|analisis)\/|docs\/MIGRACION|CHANGELOG\.md|AGENTS\.md|\.claude\/)/;
@@ -27,7 +27,7 @@ describe("una sola orden de terminal", () => {
   test("CA-001-02: la ayuda no dice que las órdenes antiguas sigan funcionando", () => {
     const r = spawnSync(process.execPath, [join(RAIZ, "cli", "index.js"), "--help"], { encoding: "utf8", timeout: 60_000 });
     assert.equal(r.status, 0, r.stderr);
-    assert.doesNotMatch(r.stdout, /sigue funcionando|equivale a «forge»|sdd-es/);
+    assert.doesNotMatch(r.stdout, /sigue funcionando|equivale a «forge»|sdd-es(?![\w-])/);
   });
 
   test("CA-001-03: ningún texto vigente pide teclear una orden antigua", () => {

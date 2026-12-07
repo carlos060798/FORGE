@@ -1,0 +1,111 @@
+# Excepciones de gitleaks (.github/workflows/secretos.yml). Spec 2026-12-06-agnosticismo-y-contexto-medible, CA-008-01.
+#
+# Solo datos inventados: cada excepción exige a la vez el lugar (paths) y el valor (regexes). No se exceptúan carpetas
+# enteras, reglas ni confirmaciones: un secreto nuevo, también dentro de las pruebas, se sigue detectando.
+# Dentro de cada valor hay un carácter entre corchetes para que este archivo no contenga el dato tal cual.
+# Un secreto de verdad NO se exceptúa: se revoca.
+
+title = "Fragua"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Valores inventados de las pruebas de redacción y bloqueo: el valor exacto y solo bajo tests/"
+condition = "AND"
+regexTarget = "secret"
+paths = [
+  '''^tests/''',
+]
+regexes = [
+  '''^AKIAAB[C]DEFGHIJKLMNOP$''',
+  '''^dXNlcj[p]wYXNzd29yZDEyMw==$''',
+  '''^sk-abc[d]efghij1234567890abcdefghij12$''',
+  '''^AIzaSy[A]1234567890abcdefghijklmnopqrstuv$''',
+  '''^012345[6]789abcdef0123456789abcdef01234567$''',
+  '''^7f3a9c[2]e1b8d4f6a0c5e7b9d1a3f5c7e$''',
+  '''^aB3dE5[g]H7jK9mN1pQ3sT$''',
+  '''^abcd12[3]4efgh5678$''',
+  '''^abcdef[1]23456$''',
+  '''^abcdef[1]23456789SECRETO$''',
+  '''^abcdef[g]h1234$''',
+  '''^abcdef[g]h12345$''',
+  '''^abcdef[g]h12345678$''',
+  '''^abcdef[g]hij1234$''',
+  '''^conten[i]do-de-secrets-5e1c7a9b$''',
+  '''^CONTEN[I]DO-SECRETO-QUE-NO-DEBE-LLEGAR-AL-PROMPT-7f3a$''',
+  '''^GOCSPX-[a]BcD3fGhIjKlMnOpQrStUvWx$''',
+  '''^s3cr3t[o]-de-prueba-0123456789abcdef$''',
+  '''^secret[o]-de-aws-0123456789$''',
+  '''^secret[o]-de-prueba-0123456789-abcdefghij$''',
+  '''^sk-123[4]567890abcdefghij$''',
+  '''^sk-abc[d]efghijklmnopqrst12345678901234$''',
+  '''^vercel_[f]also_123$''',
+  '''^wJalrX[U]tnFEMI/K7MDENG$''',
+  '''^Xy7Kp2[Q]w9Zr4Tn6B$''',
+  '''^Zq8kLm[2]xP9vRtY7u$''',
+  '''^ghp_FA[L]SA0123456789abcdefghijklmnopqrstu$''',
+  '''^glpat-[a]bcdefghijklmnopqrst$''',
+  '''^glpat-[E]JEMPLOINVENTADO0000$''',
+  '''^glpat-[v]alor-de-prueba-0123$''',
+  '''^eyJhbG[c]iOiJIUzI1NiJ9\.eyJzdWIiOiIxMjM0NTY3ODkwIn0\.abcdefghijk$''',
+  '''^xapp-1-[A]0123456789-0123456789-abcdef$''',
+  '''^xapp-1-[A]0123456789-1234567890-abcdef0123456789abcdef$''',
+  '''^https://[h]ooks\.slack\.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX$''',
+  '''^sk_liv[e]_abcdefghijklmnopqrstuvwx$''',
+]
+
+[[allowlists]]
+description = "Claves privadas inventadas en las pruebas: cabeceras sueltas y cuerpos de mentira reconocibles"
+targetRules = ["private-key"]
+condition = "AND"
+regexTarget = "secret"
+paths = [
+  '''^tests/(guardian-reglas|defensa-inyeccion|integraciones-revision1|revision3-correcciones|revision4-correcciones)\.test\.js$''',
+  '''^tests/fixtures/integraciones/hostiles\.json$''',
+]
+regexes = [
+  '''^-----BEGIN PRIVATE[ ]KEY-----["'], ["']-----BEGIN ''',
+  '''^-----BEGIN PRIVATE[ ]KEY-----\\n(EJEMPLOINVENTADO){3}\\n-----END ''',
+  '''^-----BEGIN PRIVATE[ ]KEY-----\\nMII'\), ''',
+  '''^-----BEGIN RSA PRIVATE[ ]KEY-----\\nMIIabc\\n-----END ''',
+  '''^-----BEGIN RSA PRIVATE[ ]KEY-----\\nMIIE\.\.\.\\n-----END ''',
+  '''^-----BEGIN RSA PRIVATE[ ]KEY-----\\nMIIBOgIBAAJBAKj34GkxFhD90vcNLYLInFEX6Ppy1tPf9Cnzj4p4WGeKLs1Pt8Qu\\n-----END ''',
+  '''^-----BEGIN RSA PRIVATE[ ]KEY-----", "Proc-Type: 4,ENCRYPTED", "DEK-Info: AES-128-CBC,0123456789ABCDEF", "", \.\.\.CUERPO''',
+]
+
+# Lo que sigue solo existe en la historia: marcadores de documentación ya retirada y una frase de una revisión.
+
+[[allowlists]]
+description = "Identificador de ejemplo en la documentación retirada de Figma"
+condition = "AND"
+regexTarget = "secret"
+paths = [
+  '''^mcp-figma/README\.md$''',
+]
+regexes = [
+  '''^ABCDEF[1]23456$''',
+]
+
+[[allowlists]]
+description = "Marcador de testigo en la documentación retirada de la skill de despliegue"
+condition = "AND"
+regexTarget = "secret"
+paths = [
+  '''^skills/vercel-deploy/''',
+]
+regexes = [
+  '''^vercel_[x]xx_abc123\.\.\.$''',
+]
+
+[[allowlists]]
+description = "Un informe de revisión que nombra la cabecera de una clave privada, sin ninguna clave"
+targetRules = ["private-key"]
+condition = "AND"
+regexTarget = "secret"
+paths = [
+  '''^\.sdd/especificaciones/2026-10-09-validacion-modelo-real/revision-independiente-3\.md$''',
+]
+regexes = [
+  '''^-----BEGIN RSA PRIVATE[ ]KEY-----` oculta TODO el resto del archivo''',
+]

@@ -224,11 +224,11 @@ describe('Jira: el límite de los tokens con ámbitos', () => {
     assert.equal(ji.peticiones.length, 0, 'Jira: ninguna petición');
   });
 
-  test('si el alcance declarado habla de ámbitos, avisa con más fuerza de que no está soportado', async () => {
+  test('si el alcance declarado habla de ámbitos y el tipo de token no se declaró, avisa con más fuerza', async () => {
     const cwd = proyecto(YAML.replace('token de API clásico, sin ámbitos', 'token con ámbitos write:jira-work'));
     const env = { ...U, FORGE_JIRA_USUARIO: USUARIO, FORGE_JIRA_TOKEN: TOKEN_JI, ...HOSTS };
     const r = await diagnosticarIntegraciones({ cwd, env, crearProveedor: () => { throw new ErrorAprobacion('sin_credencial', 'x'); } });
-    assert.ok(r.lineas.some((l) => l.nivel === 'aviso' && /ámbitos/i.test(l.texto) && /no (está )?soportad/i.test(l.texto)));
+    assert.ok(r.lineas.some((l) => l.nivel === 'aviso' && /ámbitos/i.test(l.texto) && /jira_token_tipo: con_ambitos/.test(l.texto)));
     assert.ok(r.problemas >= 1);
   });
 });

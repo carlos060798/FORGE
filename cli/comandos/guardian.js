@@ -15,6 +15,8 @@ import { join } from "node:path";
 import { PLUGIN_DIR } from "./comun.js";
 import { ANFITRIONES_CON_HOOK, esAnfitrionConocido, evaluarEvento, ejecutarHook as ejecutarHookEn } from "../../guardian/guardian-anfitrion.js";
 import { adaptarSalida } from "../../core/instalacion/hooks-anfitrion.js";
+import { INTEGRACION_POR_DEFECTO } from "../../core/instalacion/herramientas-destino.js";
+import { ANFITRIONES_PROBABLES } from "../../core/instalacion/prueba-guardian.js";
 import { fijarVariable, raizDelProyecto, raizPorMarcas } from "../../guardian/shared/entorno.js";
 
 /**
@@ -29,15 +31,36 @@ export function ejecutarHook(cual, entrada, { cwd = process.cwd(), env = process
   return ejecutarHookEn(cual, entrada, { dirScripts: join(PLUGIN_DIR, "guardian"), cwd, env });
 }
 
-/** @param {string[]} args  p. ej. ["evaluar"] */
+/** @param {string[]} args  p. ej. ["evaluar"] o ["probar", "--anfitrion", "codex"] @returns {number|Promise<number>} */
 export function cmdGuardian(args) {
-  const USO = "Uso: fragua guardian evaluar [--anfitrion " + ANFITRIONES_CON_HOOK.join("|") + "]   (evento JSON por la entrada estándar; 0 permite, 2 bloquea)";
+  const USO = "Uso: fragua guardian evaluar [--anfitrion " + ANFITRIONES_CON_HOOK.join("|") + "]   (evento JSON por la entrada estándar; 0 permite, 2 bloquea)   |   fragua guardian probar --anfitrion " + ANFITRIONES_PROBABLES.join("|");
+  if (args[0] === "probar") return cmdProbar(args);
   if (args[0] !== "evaluar") { console.error(USO); return 1; }
   const i = args.indexOf("--anfitrion");
-  const anfitrion = i === -1 ? "claude" : (args[i + 1] ?? "");
+  const anfitrion = i === -1 ? INTEGRACION_POR_DEFECTO : (args[i + 1] ?? "");
   // Falla cerrado: un anfitrión que no se reconoce no se evalúa «sin reglas», se bloquea (CA-002-03)
   if (!esAnfitrionConocido(anfitrion)) { console.error(`Fragua detuvo esta acción: anfitrión desconocido "${anfitrion}". ${USO}`); return 2; }
   return correr("guardian", anfitrion);
+}
+
+/**
+ * `fragua guardian probar --anfitrion <herramienta>` (las de ANFITRIONES_PROBABLES): envía al hook instalado un evento de `.env` y otro de
+ * `rm -rf` (solo se evalúan) y exige el bloqueo en el formato de la herramienta, y que `echo hola` pase. 0 si responde así; 1 si no.
+ * @param {string[]} args
+ * @returns {Promise<number>}
+ */
+async function cmdProbar(args) {
+  const i = args.indexOf("--anfitrion");
+  const anfitrion = i === -1 ? INTEGRACION_POR_DEFECTO : (args[i + 1] ?? "");
+  const { probarAnfitrion } = await import("../../core/instalacion/prueba-guardian.js");
+  const r = await probarAnfitrion(anfitrion, process.cwd());
+  if (r.error) { console.error(`✗ ${r.error}`); return 1; }
+  for (const c of r.casos) {
+    const dice = c.espera === "permite" ? (c.ok ? "permitido" : "NO permitido") : (c.ok ? "bloqueado" : "NO bloqueado");
+    console.log(`${c.ok ? "✓" : "✗"} ${c.nombre}: ${dice} (${c.detalle})`);
+  }
+  console.log(r.ok ? `El guardián instalado para ${anfitrion} deja pasar el caso benigno y bloquea los dos peligrosos (simulación: no prueba que la herramienta cargue el hook).` : `El guardián instalado para ${anfitrion} NO responde como debe en todos los casos.`);
+  return r.ok ? 0 : 1;
 }
 
 /**
@@ -69,12 +92,12 @@ export function cmdMemoria(args) {
   if (args[0] === "consultar") return ejecutarScriptDelPaquete("query-memory.js", args.slice(1));
   if (args[0] !== "registrar") { console.error(USO); return 1; }
   const i = args.indexOf("--anfitrion");
-  const anfitrion = i === -1 ? "claude" : (args[i + 1] ?? "");
+  const anfitrion = i === -1 ? INTEGRACION_POR_DEFECTO : (args[i + 1] ?? "");
   if (!esAnfitrionConocido(anfitrion)) { console.error(`Anfitrión desconocido: "${anfitrion}". ${USO}`); return 1; }
   return correr("memoria", anfitrion);
 }
 
-function correr(/** @type {"guardian"|"memoria"} */ cual, anfitrion = "claude") {
+function correr(/** @type {"guardian"|"memoria"} */ cual, anfitrion = INTEGRACION_POR_DEFECTO) {
   let entrada = "";
   try { entrada = readFileSync(0, "utf8"); } catch { /* sin entrada */ }
   // Sin variable que fije el proyecto (FRAGUA_PROYECTO o la del anfitrión), se mide desde la raíz del proyecto (el ancestro con

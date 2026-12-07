@@ -1,7 +1,7 @@
 # Extender Fragua
 
 > Tipo: Guía
-> Última revisión: 2026-11-10 contra el commit 55a9dd9
+> Última revisión: 2026-12-06. Revisados contra el código (`core/enrutador/perfiles.js`, `core/instalacion/agentes-nativos.js`, `core/llm-providers/index.js`, `anfitriones/claude/`, `core/ciclo/perfiles.js`) los agentes en otras herramientas y los proveedores de modelos. El resto del documento conserva la revisión del 2026-11-10 (commit 55a9dd9) y **no se ha vuelto a comprobar**. Lo vigente sobre estado y anfitriones: [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y [ANFITRIONES.md](ANFITRIONES.md)
 
 Cómo añadir un agente, un comando, una skill, un hook de proyecto o una regla de constitución, qué formato espera cada uno y qué límites tiene. Los pasos que exigen las pruebas, con los archivos exactos que hay que tocar, están en [CONTRIBUTING.md](../CONTRIBUTING.md). Aquí está el contenido de cada pieza. Para saber dónde vive cada módulo: [mapa-de-modulos.md](mapa-de-modulos.md).
 
@@ -9,9 +9,9 @@ Cómo añadir un agente, un comando, una skill, un hook de proyecto o una regla 
 
 | Pieza | Dónde | Qué recibe | Límite principal |
 |---|---|---|---|
-| Agente | `agents/<nombre>.md` | Se invoca desde un comando con la herramienta `Task` de Claude Code | **Solo existe en Claude Code.** Otras herramientas no reciben agentes. El ciclo verificado usa tres roles fijos y un agente nuevo no entra en él |
+| Agente | `agents/<nombre>.md` | Se invoca desde un comando con la herramienta `Task` de Claude Code; en otras herramientas la instalación reescribe `Task(` como `delegar_a_rol(` (`core/instalacion/construcciones-claude.js`) | **No es solo de Claude Code:** `fragua init` genera agentes nativos para Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, opencode y Kiro (`CLAVES_CON_AGENTE_NATIVO` en `core/instalacion/agentes-nativos.js`; carpetas en `core/enrutador/perfiles.js`); Windsurf, Zed, Goose y las carpetas común y genérica no tienen formato de agente confirmado ([ANFITRIONES.md](ANFITRIONES.md)). Ninguna está probada con un modelo y que cada herramienta invoque el agente instalado **no está verificado**. El ciclo verificado usa tres roles fijos y un agente nuevo no entra en él |
 | Comando | `commands/<nombre>.md` | Un `/<nombre>` en Claude Code, y una skill generada para otras herramientas | La skill generada copia el cuerpo sin cambios: lo que dependa de Claude Code no funciona fuera |
-| Skill | `skills/<nombre>/SKILL.md` | Cualquier herramienta compatible con el formato abierto de skills | `allowed-tools` es experimental en ese formato |
+| Skill | `skills/<nombre>/SKILL.md` | Las herramientas que leen el formato abierto de skills (no verificado fuera de Claude Code) | `allowed-tools` es experimental en ese formato |
 | Hook de proyecto | `.sdd/hooks/<antes\|despues>_<comando>.sh` | Lo ejecuta el texto del comando | **No lo ejecuta el motor**: depende de que el modelo siga el comando. No cancela nada |
 | Regla de constitución | `.sdd/memoria/constitucion.md` | Los agentes la leen; un hook aplica tres patrones | Solo tres reglas se aplican por máquina |
 | Proveedor de modelos | `core/llm-providers/` | El ciclo verificado | Guía propia: [guia-anadir-proveedor.md](guia-anadir-proveedor.md) |
@@ -52,11 +52,11 @@ Lo que comprueban las pruebas de catálogo (`tests/catalogo.test.js`, `tests/age
 
 `goal` y `backstory` son campos propios de Fragua. No existe un campo `phases`.
 
-**Solo lectura frente a escritura.** Si el agente no debe modificar archivos, añádelo a `AGENTES_SOLO_LECTURA` en `core/evidencia/guardian-reglas.js`: el guardián le bloquea las escrituras. Para que tenga memoria, añádelo a `AGENTES_CON_MEMORIA` en `guardian/agent-memory.js`. El guardián reconoce al agente por `FRAGUA_AGENTE` (o `FORGE_AGENTE`) y, si no está, por `CLAUDE_AGENT_NAME`; si ninguna está definida, esos bloqueos no actúan (hoy solo Claude Code fija `CLAUDE_AGENT_NAME`) ([SECURITY.md](../SECURITY.md)).
+**Solo lectura frente a escritura.** Si el agente no debe modificar archivos, añádelo a `AGENTES_SOLO_LECTURA` en `core/evidencia/guardian-reglas.js`: el guardián le bloquea las escrituras. Para que tenga memoria, añádelo a `AGENTES_CON_MEMORIA` en `guardian/agent-memory.js`. El guardián reconoce al agente por `FRAGUA_AGENTE` (o `FORGE_AGENTE`) y, si no está, por `CLAUDE_AGENT_NAME`; si ninguna está definida, esos bloqueos no actúan (hoy solo Claude Code fija `CLAUDE_AGENT_NAME`; en opencode, solo su versión 2 informa del agente y está sin confirmar: [ANFITRIONES.md](ANFITRIONES.md)) ([SECURITY.md](../SECURITY.md)).
 
 **Asistente.** `/sdd.crear-agente` es un comando que guía la creación con preguntas (nombre, rol, tipo, herramientas) y escribe el archivo. Es un texto que sigue el modelo, no un generador determinista: ejecuta después `npm test` para ver qué se le olvidó registrar.
 
-**El ciclo verificado no usa tus agentes.** Sus tres roles son fijos (`planner`, `qa` y `coder`, en `core/ciclo/perfiles.js`) y sus capacidades las impone el motor, no el archivo del agente. Un agente nuevo sirve para los comandos que lo invocan en Claude Code.
+**El ciclo verificado no usa tus agentes.** Sus tres roles son fijos (`planner`, `qa` y `coder`, en `core/ciclo/perfiles.js`) y sus capacidades las impone el motor, no el archivo del agente. Un agente nuevo sirve para los comandos que lo invocan, en Claude Code y en las herramientas que reciben agentes nativos (arriba); que la invocación funcione fuera de Claude Code no está verificado.
 
 ## Comando
 
@@ -129,11 +129,11 @@ El hook también deduce estilo (comillas, punto y coma, sangría, nomenclatura) 
 
 ## Proveedores de modelos
 
-Los que existen son Anthropic, OpenAI y compatibles (alias `gpt`, `codex`, `azure`, `github-models`, `cursor`), Ollama (alias `local`) y uno de prueba. **No hay proveedor de Gemini**: Gemini CLI es solo un destino de instalación de skills. Para añadir uno: [guia-anadir-proveedor.md](guia-anadir-proveedor.md).
+Los que existen (`PROVEEDORES_PRINCIPALES` en `core/llm-providers/index.js`) son `anthropic`, `openai` (con los alias `gpt`, `codex`, `azure`, `github-models` y `cursor`), `ollama` (alias `local`, `deepseek`, `llama`), `gemini` (alias `google`, `core/llm-providers/gemini-provider.js`, por HTTP sin SDK) y `stub`, el de pruebas. **El proveedor Gemini existe pero está sin probar con la API real**: solo se ha probado contra un servidor falso ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)); Gemini CLI, además, es un destino de instalación (anfitrión) distinto del proveedor. Para añadir uno: [guia-anadir-proveedor.md](guia-anadir-proveedor.md).
 
 ## Panel (`fragua ui`)
 
-Sirve archivos estáticos de `ui/` y un servidor de solo lectura (`ui/server.js`). Una vista nueva: un archivo en `ui/src/`, un panel en `ui/index.html` y, si necesita datos, una ruta `GET` en el servidor. El panel no tiene contrato: puede cambiar ([api-reference.md](api-reference.md)).
+Sirve archivos estáticos de `ui/` y un servidor de solo lectura (`ui/server.js`). Una vista nueva: un archivo en `ui/src/`, un panel en `ui/index.html` y, si necesita datos, una ruta `GET` en el servidor. Dos reglas: todo lo que venga del proyecto y entre en `innerHTML` pasa por `ui/src/texto.js`, y la página no admite programas escritos dentro del HTML (se enlazan desde `ui/src/`). El panel no tiene contrato: puede cambiar ([api-reference.md](api-reference.md)).
 
 ## Prácticas que evitan problemas
 

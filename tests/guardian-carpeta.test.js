@@ -62,7 +62,7 @@ describe("el resto del paquete apunta a guardian/", () => {
   });
   test("el settings.json de este repositorio registra los hooks desde guardian/", () => {
     const t = readFileSync(join(ROOT, ".claude", "settings.json"), "utf8");
-    assert.match(t, /\$CLAUDE_PROJECT_DIR\/guardian\/pre-tool-guard\.js/);
+    assert.match(t, /\$\{CLAUDE_PROJECT_DIR\}\/guardian\/pre-tool-guard\.js/);
     assert.ok(!t.includes(`${COMPAT}/`), "settings.json ya no nombra la carpeta antigua");
   });
   test("las rutas del guardián y las rutas críticas conocen guardian/ y conservan la carpeta antigua", () => {

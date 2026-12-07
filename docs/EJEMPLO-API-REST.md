@@ -1,394 +1,167 @@
-# Caso completo: API REST con autenticación
+# Caso ilustrado: API REST con autenticación
 
-> Tipo: Tutorial · Última revisión: sin registrar (este documento no lleva fecha ni commit de revisión)
+> Tipo: Tutorial · Última revisión: 2026-12-06 · Estado: **ilustración, no una captura**. Ninguno de los textos de código o de salida de esta página lo produjo Fragua con un modelo real: son ejemplos inventados para que se entienda la forma de cada artefacto. **Tu salida variará.**
 
-Este ejemplo muestra un flujo FORGE para un proyecto mediano con backend real, base de datos y autenticación JWT. Está orientado a desarrolladores que quieren entender qué produce cada agente en detalle.
+> **Aviso:** este recorrido usa comandos que **no están en el perfil por defecto**. Instala con `fragua init --perfil completo` (o `fragua update --perfil completo`); con el perfil `esencial` solo tienes `/forge`, `/sdd.especificar`, `/sdd.planificar`, `/sdd.tareas`, `/sdd.implementar` y `/sdd.estado`. Además, **la especificación la apruebas tú en una terminal con `fragua aprobar spec`**: sin esa aprobación no se puede planificar (paso 4 bis). Fragua es una beta experimental: no es para producción ni para código que no puedas perder (ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
 
-Para un primer recorrido más corto, ver [getting-started.md](getting-started.md).
+Este caso muestra cómo sería el flujo de Fragua para un proyecto mediano con backend, base de datos y autenticación JWT, y qué documento deja cada paso. Es para quien ya usa una herramienta de código en terminal y quiere ver la forma de los artefactos. Para un primer recorrido más corto, ver [getting-started.md](getting-started.md); para las órdenes con sus límites, [examples.md](examples.md).
+
+## Requisitos
+
+- Node >= 20 y la orden `fragua` instalada.
+- Una herramienta objetivo de esta beta: Claude Code o Codex CLI. Las demás son experimentales. Los `/sdd.*` están escritos con la forma de Claude Code; en Codex CLI se invocan de otra manera y no se verificó en una sesión real.
+- Una clave de API de un proveedor de modelos, aparte de tu suscripción: el ciclo del paso 7 gasta con ella (tope por defecto de 2,00 USD por sesión; una estimación propia, no comparada con una factura).
+- Docker es opcional: sin él, las pruebas solo corren en tu equipo, sin aislamiento, si la especificación lo dice con `pruebas_en: equipo`.
+- Windows 10/11 es la referencia. Linux es experimental y macOS está sin probar.
+
+## Cómo leer los pasos
+
+Cada paso dice **dónde se ejecuta**: `TERMINAL` (una terminal normal, en la carpeta del proyecto) o `CHAT de la herramienta` (la sesión de Claude Code o de Codex CLI, donde escribes los `/sdd.*`). Lo que sigue a «Qué podrías ver» es una descripción de la forma, no una salida copiada.
+
+## Contexto del ejemplo
+
+**Idea**: API REST para una agenda de contactos con cuentas de usuario. **Pila supuesta**: Node.js y TypeScript, PostgreSQL, JWT. **Perfil de conducción**: `experto` (ves los comandos y decides los aspectos técnicos).
 
 ---
 
-## Contexto del proyecto
+## Paso 1 — Instalar y fijar los principios
 
-**Idea**: API REST para una agenda de contactos con cuentas de usuario.
-
-**Stack**: Node.js + TypeScript, PostgreSQL, JWT para autenticación.
-
-**Perfil**: `experto` (el usuario ve los comandos y toma decisiones técnicas).
-
----
-
-## Paso 1 — Inicializar y configurar
+`TERMINAL`:
 
 ```bash
-fragua init
+fragua init --perfil completo
 ```
 
-Esto copia los archivos de FORGE al proyecto. Luego configura la constitución:
+`CHAT de la herramienta`:
 
 ```
 /sdd.constitucion
 ```
 
-El agente `arquitecto` hace preguntas sobre los principios del proyecto. Ejemplo de constitución resultante (`.sdd/memoria/constitucion.md`):
+Qué podrías ver: preguntas sobre los principios del proyecto y un archivo `.sdd/memoria/constitucion.md`. Una forma plausible (ilustrativa) de lo que contendría:
 
 ```markdown
 ## Principios técnicos
-
-- **Sin ORMs pesados**: usa el driver nativo de PostgreSQL (`pg`)
-- **Tipado estricto**: TypeScript strict mode, sin `any`
-- **Errores como valores**: Result type en lugar de excepciones en lógica de negocio
-- **Tests obligatorios**: toda función no trivial tiene test unitario
-- **Sin dependencias innecesarias**: solo lo que la spec pide hoy
+- Sin ORM: driver nativo de PostgreSQL (`pg`)
+- TypeScript en modo estricto, sin `any`
+- Toda función no trivial tiene prueba unitaria
 ```
 
----
+## Paso 2 — Interpretar la idea (opcional)
 
-## Paso 2 — Interpretar la idea
+`CHAT de la herramienta`:
 
 ```
 /sdd.interpretar "API REST para agenda de contactos con cuentas de usuario, autenticación JWT"
 ```
 
-El agente `investigador` lee el directorio actual (solo existe `package.json` vacío) y hace 4 preguntas:
-
-```
-¿Qué base de datos? → PostgreSQL
-¿Operaciones sobre contactos? → CRUD + búsqueda por nombre
-¿Roles de usuario? → todos los usuarios son iguales (sin admin)
-¿Paginación en listas? → sí, por cursor
-```
-
-Produce `.sdd/ir.json`:
-
-```json
-{
-  "id": "ir-agenda-contactos-001",
-  "product": {
-    "name": "Agenda de Contactos",
-    "type": "api",
-    "estimated_complexity": "media"
-  },
-  "features": {
-    "core": [
-      "registro de usuario",
-      "login con JWT",
-      "CRUD de contactos",
-      "búsqueda de contactos por nombre",
-      "paginación por cursor"
-    ],
-    "nice_to_have": ["importar contactos desde CSV", "compartir agenda entre usuarios"]
-  },
-  "constraints": {
-    "tech_preference": "TypeScript, PostgreSQL, sin ORM",
-    "auth": "JWT",
-    "api_style": "REST"
-  }
-}
-```
-
-El campo `estimated_complexity: "media"` activa el routing dinámico: el grupo OPUS usará `sonnet` en lugar de `opus` (ahorra ~40% de costo sin perder calidad para complejidad media).
-
----
+Qué podrías ver: preguntas de aclaración (base de datos, operaciones sobre contactos, roles, paginación) y un resumen estructurado de la idea guardado en `.sdd/ir.json`. Los campos exactos los define `core/ir.types.js`; no se copian aquí. Que el resumen cambie qué modelo se usa o cuánto cuesta **no está verificado**.
 
 ## Paso 3 — Especificar
+
+`CHAT de la herramienta`:
 
 ```
 /sdd.especificar "API REST agenda de contactos con JWT"
 ```
 
-Produce `.sdd/especificaciones/2026-06-20-agenda-contactos/spec.md` con criterios de aceptación:
+Qué podrías ver: una especificación en `.sdd/especificaciones/<fecha>-<nombre>/spec.md` con historias y criterios de aceptación. Un fragmento ilustrativo:
 
 ```markdown
-## Autenticación
-- CA-001: POST /auth/register acepta email + password, crea usuario, retorna JWT
-- CA-002: POST /auth/login valida credenciales, retorna JWT con expiración 24h
-- CA-003: Rutas de contactos requieren JWT válido; sin JWT retorna 401
-
-## Contactos
-- CA-004: GET /contactos retorna lista paginada por cursor (≤20 por página)
-- CA-005: POST /contactos crea contacto asociado al usuario autenticado
-- CA-006: GET /contactos/:id retorna contacto solo si pertenece al usuario
-- CA-007: PUT /contactos/:id actualiza contacto; 403 si no es del usuario
-- CA-008: DELETE /contactos/:id elimina contacto; 403 si no es del usuario
-- CA-009: GET /contactos?q=nombre filtra por nombre (case-insensitive, parcial)
+- CA-001: POST /auth/register acepta email y contraseña, crea el usuario y devuelve un token
+- CA-003: las rutas de contactos sin token válido responden 401
+- CA-006: GET /contactos/:id devuelve el contacto solo si pertenece al usuario
 ```
 
----
+## Paso 4 — Aclarar y revisar la lista de calidad
 
-## Paso 4 — Verificar la spec con aclarar y checklist
+`CHAT de la herramienta`:
 
 ```
 /sdd.aclarar
-```
-
-El agente detecta `[NECESITA_ACLARACION]` en la spec: ¿qué campos tiene un contacto?
-
-```
-El usuario responde: nombre (requerido), email (opcional), teléfono (opcional), notas (opcional)
-```
-
-```
 /sdd.checklist
 ```
 
-Verifica que la spec tiene criterios de aceptación testeables, sin ambigüedades. Resultado: `8/8 ítems OK, 1 advertencia`.
+`/sdd.aclarar` busca las marcas `[NECESITA_ACLARACION]` de la especificación y te pregunta por ellas; `/sdd.checklist` aplica una lista de calidad a la especificación activa. Ambos los redacta el modelo: sirven para encontrar huecos, no demuestran que no queden.
 
-Advertencia: `CA-009 no especifica qué pasa si q está vacío`. El usuario añade: `q vacío retorna todos los contactos (comportamiento de CA-004)`.
+## Paso 4 bis — Aprobar la especificación (la haces tú, en una terminal)
 
----
+`TERMINAL`, una terminal real:
 
-## Paso 5 — Planificar
+```bash
+fragua aprobar spec
+```
+
+La orden pide un terminal interactivo real y que teclees un código de un solo uso que ves en pantalla; el agente no debería poder hacerlo por ti (con tu mismo usuario podría intentar abrir un seudoterminal; el límite está en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md)). La aprobación queda en `.sdd/aprobaciones.jsonl` con el hash de la spec: si la editas después, hay que aprobarla de nuevo. Si eliges `pruebas_en: equipo`, cuando ya existan las tareas y antes de implementar vuelve a ejecutar `fragua aprobar spec`: la aprobación cubre también las tareas y las órdenes de prueba (ver [getting-started.md](getting-started.md)). La aprobación se firma con una clave local del mismo usuario del sistema: dificulta que un agente apruebe por ti, pero no sirve como control entre personas.
+
+## Paso 5 — Planificar y desglosar
+
+`CHAT de la herramienta`:
 
 ```
 /sdd.planificar
-```
-
-Los agentes activos durante esta fase:
-
-**`arquitecto`** produce el diseño técnico:
-
-```markdown
-## Estructura de capas
-
-src/
-  routes/          ← Express routers, sin lógica de negocio
-  services/        ← lógica de negocio pura, testeables sin HTTP
-  repositories/    ← acceso a PostgreSQL, interfaces + implementaciones
-  middleware/       ← auth JWT, manejo de errores
-  types/           ← tipos compartidos
-
-## Decisiones técnicas
-
-| Decisión | Elegida | Alternativa descartada | Razón |
-|---|---|---|---|
-| Hash de contraseñas | bcrypt (salt rounds: 12) | argon2 | bcrypt es más estable en ecosistema Node |
-| JWT library | jsonwebtoken | jose | jsonwebtoken tiene más años en producción |
-| Paginación | por cursor (id) | por offset | offset degrada con tablas grandes |
-| Pool de conexiones | pg.Pool nativo | pgBouncer | suficiente para escala inicial |
-
-## Riesgos identificados (delego a crítico)
-- Concurrencia en registro con mismo email
-- Expiración de JWT sin refresh token en scope
-```
-
-**`asesor-datos`** produce el schema de BD:
-
-```sql
-CREATE TABLE usuarios (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  email       TEXT UNIQUE NOT NULL,
-  password_hash TEXT NOT NULL,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE contactos (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  usuario_id  UUID NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
-  nombre      TEXT NOT NULL,
-  email       TEXT,
-  telefono    TEXT,
-  notas       TEXT,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- Índice para búsqueda por nombre (case-insensitive)
-CREATE INDEX idx_contactos_nombre ON contactos USING gin(to_tsvector('simple', nombre));
-
--- Índice para paginación por cursor
-CREATE INDEX idx_contactos_cursor ON contactos(usuario_id, id);
-```
-
-**`critico`** reporta:
-
-```markdown
-### 🔴 Riesgos altos
-
-**R1 — Race condition en registro: dos requests con mismo email simultáneos**
-- Probabilidad: Media (cualquier cliente que hace doble-click)
-- Impacto: Alto (dos usuarios con el mismo email — corrupción de datos)
-- Mitigación: El UNIQUE constraint en BD lo captura; el service debe manejar
-  el error de violación de constraint y retornar 409 Conflict, no 500.
-- Costo: Bajo — manejo de error ya planificado
-
-### 🟡 Riesgos medios
-
-**R2 — JWT sin refresh token**
-- Probabilidad: Alta (expiración a las 24h es corta para apps móviles)
-- Impacto: Medio (UX degradada, no un bug de seguridad)
-- Mitigación: Documentar como limitación conocida; añadir refresh en v2
-```
-
-Usuario revisa y aprueba:
-
-```
-/sdd.planificar aprobar
-```
-
----
-
-## Paso 6 — Desglose de tareas
-
-```
 /sdd.tareas
 ```
 
-El skill `enrutador-agentes` genera tareas atómicas y asigna el agente correcto:
+Qué podrías ver: `plan.md` en la carpeta de la especificación (estructura de capas, decisiones técnicas con alternativas, riesgos) y, tras aprobar el plan, `tareas.md` con tareas pequeñas, cada una con su criterio de verificación y un agente asignado. Según el texto de los comandos, intervienen roles como `arquitecto`, `asesor-datos` y `critico`; lo que escribe cada uno lo decide el modelo. Un ejemplo de una línea de decisión, ilustrativo:
 
-```
-T001 [arquitecto]         → Tipos TypeScript: Usuario, Contacto, JWTPayload, Result<T>
-T002 [desarrollador-backend] → Repository: UsuarioRepository (interfaz + implementación pg)
-T003 [desarrollador-backend] → Repository: ContactoRepository (CRUD + búsqueda + cursor)
-T004 [desarrollador-backend] → Service: AuthService (register, login, verifyToken)
-T005 [desarrollador-backend] → Service: ContactoService (crear, leer, actualizar, eliminar, buscar)
-T006 [desarrollador-backend] → Middleware: authMiddleware (verifica JWT, añade usuario al request)
-T007 [desarrollador-backend] → Routes: /auth/register, /auth/login
-T008 [desarrollador-backend] → Routes: /contactos (GET lista, POST crear)
-T009 [desarrollador-backend] → Routes: /contactos/:id (GET, PUT, DELETE)
-T010 [tester]             → Tests de integración: flujo completo register→login→CRUD
-T011 [operaciones]        → Docker Compose con PostgreSQL + migrations
+```markdown
+| Paginación | por cursor (id) | por offset | el offset degrada con tablas grandes |
 ```
 
----
+Lee el plan antes de aprobarlo: es la última oportunidad barata de cambiar una decisión. La aprobación del plan se da en la conversación y solo escribe un valor en `.sdd/estado.json`; no se firma como la de la especificación.
+
+## Paso 6 — Revisar la consistencia antes de implementar
+
+`CHAT de la herramienta`:
+
+```
+/sdd.analizar
+```
+
+Verifica la consistencia entre constitución, especificación, plan y tareas y señala huecos o contradicciones. Es una lectura de un modelo, no una prueba.
 
 ## Paso 7 — Implementar
 
+`CHAT de la herramienta`:
+
 ```
-/sdd.analizar   ← auditoría cruzada antes de implementar (recomendado para proyectos medianos)
 /sdd.implementar
 ```
 
-FORGE ejecuta las tareas en secuencia. Ejemplo de output por tarea:
+Este comando lanza `fragua run` y lee su código de salida (también puedes ejecutar `fragua run` en la `TERMINAL`). Cada tarea de código se repite hasta que sus pruebas pasan o se agota un tope; decide el código de salida de las pruebas, no el modelo. Con `pruebas_en: docker` corren en un contenedor sin red; con `pruebas_en: equipo`, en tu equipo y sin aislamiento. Qué podrías ver: archivos de código y de pruebas nuevos en tu proyecto, y `.sdd/motor/` con los puntos de guardado y el gasto. Si el ciclo sale con 3, una tarea espera tu decisión (`fragua resume --decision continuar|aceptar|abortar`).
 
-**T001 — arquitecto (tipos)**:
-```typescript
-// src/types/index.ts
-export type Result<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: string; code: number };
+Que el ciclo termine con 0 significa que las pruebas pasaron; no prueba que el código sea correcto ni que cumpla cada criterio: unas pruebas pobres dan un verde sin valor. Revisa el cambio tú antes de confirmarlo.
 
-export interface Usuario {
-  id: string;
-  email: string;
-  created_at: Date;
-}
+## Paso 8 — Verificar y publicar (opcional)
 
-export interface Contacto {
-  id: string;
-  usuario_id: string;
-  nombre: string;
-  email?: string;
-  telefono?: string;
-  notas?: string;
-  created_at: Date;
-}
-
-export interface JWTPayload {
-  sub: string;  // usuario_id
-  email: string;
-  iat: number;
-  exp: number;
-}
-```
-
-**T004 — desarrollador-backend (AuthService)**:
-```typescript
-// src/services/auth.service.ts
-import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
-import type { UsuarioRepository } from '../repositories/usuario.repository.js';
-import type { Result } from '../types/index.js';
-
-const JWT_SECRET = process.env.JWT_SECRET!;
-const SALT_ROUNDS = 12;
-
-export async function register(
-  email: string,
-  password: string,
-  repo: UsuarioRepository
-): Promise<Result<{ token: string }>> {
-  const existing = await repo.findByEmail(email);
-  if (existing) return { ok: false, error: 'Email ya registrado', code: 409 };
-
-  const password_hash = await bcrypt.hash(password, SALT_ROUNDS);
-  const usuario = await repo.create({ email, password_hash });
-
-  const token = jwt.sign({ sub: usuario.id, email }, JWT_SECRET, { expiresIn: '24h' });
-  return { ok: true, data: { token } };
-}
-```
-
-El `critico` evalúa T004 en el ciclo Evaluator-Optimizer:
-
-```
-EVALUACION: PASA (score: 9.2/10)
-- CA-001: cubierto — register crea usuario y retorna JWT ✓
-- Race condition R1: manejada — findByEmail antes de create; el UNIQUE constraint
-  como fallback produce error que el service retorna como 409 ✓
-- Observación menor: el error de UNIQUE constraint de pg debería caparse
-  explícitamente en lugar de depender de findByEmail (no es bloqueante)
-```
-
----
-
-## Paso 8 — Verificar y desplegar
+`CHAT de la herramienta`:
 
 ```
 /sdd.verificar
-```
-
-Output:
-```
-Verificación de spec: 2026-06-20-agenda-contactos
-
-CA-001 ✓  POST /auth/register → cubierto en AuthService + ruta + test T010
-CA-002 ✓  POST /auth/login    → cubierto
-CA-003 ✓  JWT requerido       → cubierto en authMiddleware + test T010
-CA-004 ✓  Paginación cursor   → cubierto en ContactoRepository + ruta
-CA-005 ✓  POST /contactos     → cubierto
-CA-006 ✓  GET /contactos/:id  → cubierto + verificación de ownership
-CA-007 ✓  PUT /contactos/:id  → cubierto + 403 si no es del usuario
-CA-008 ✓  DELETE /contactos/:id → cubierto
-CA-009 ✓  Búsqueda por nombre → cubierto con índice GIN
-
-Tests: 47/47 pasando
-Constitución: sin violaciones
-Secrets: ninguno en el código
-
-Gate: ✅ PASA — listo para desplegar
-```
-
-```
 /sdd.desplegar
 ```
 
-El usuario confirma escribiendo `desplegar`. El agente `operaciones` hace deploy a Railway (o Render, o cualquier plataforma configurada en la constitución), verifica el health check y registra la URL en `.sdd/estado.json`.
+`/sdd.verificar` pide a un modelo contrastar los criterios de la especificación con el código; es una auditoría de lectura, distinta del veredicto por código de salida de `fragua verificar` (`TERMINAL`; con Docker aísla las pruebas). `/sdd.desplegar` son instrucciones al modelo para publicar tras una confirmación tuya: **ningún código de Fragua impide publicar si el modelo no las sigue**. Publicar y las plataformas de despliegue no se han probado con una cuenta real; si no sabes qué hace, no lo uses.
 
 ---
 
-## Resumen de lo que produce cada agente
+## Si falla
 
-| Agente | Tarea | Artefacto producido |
+| Síntoma | Causa | Arreglo |
 |---|---|---|
-| `investigador` | Interpretar idea | `.sdd/ir.json` |
-| `arquitecto` | Planificar | Decisiones técnicas, estructura de capas |
-| `asesor-datos` | Planificar | Schema SQL + índices + estrategia de migración |
-| `critico` | Planificar | Reporte de riesgos con mitigaciones |
-| `arquitecto` | T001 implementar | `src/types/index.ts` |
-| `desarrollador-backend` | T002-T009 implementar | Código de producción + unit tests |
-| `tester` | T010 implementar | Tests de integración |
-| `operaciones` | T011 implementar | `docker-compose.yml` + migration SQL |
-| `revisor` | Verificar | Score por CA + deuda técnica identificada |
+| Un `/sdd.*` no existe en tu herramienta | Instalaste el perfil esencial | `fragua update --perfil completo` |
+| `fragua step plan` dice «La spec debe aprobarse antes de planificar» | La especificación no está aprobada o cambió después de aprobarla | `fragua aprobar spec` en una terminal real |
+| `fragua aprobar spec` dice que exige un terminal interactivo real | Se lanzó desde un agente, un script o la integración continua | Ejecútalo tú, en tu propia terminal |
+| `fragua run` sale con 4 | Docker no disponible y la especificación pide `pruebas_en: docker` | Arranca Docker, o decide `pruebas_en: equipo` sabiendo que no hay aislamiento |
+| `fragua run` sale con 6 o 12 | Falta la clave del proveedor (6) o no hay proveedor configurado (12) | Defínela en tu entorno o fija `FRAGUA_LLM_PROVIDER` ([referencia-cli.md](referencia-cli.md)) |
+| `fragua run` sale con 3 | Una tarea espera tu decisión | `fragua resume --decision continuar`, `aceptar` o `abortar` |
 
----
+Más casos: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
-## Diferencias con el caso introductorio (lista de tareas)
+## Próximos pasos
 
-| Aspecto | Todo app | Agenda de contactos |
-|---|---|---|
-| Complejidad estimada | `baja` | `media` |
-| Modelos usados (grupo OPUS) | `sonnet` | `sonnet` (igual — media y baja usan sonnet) |
-| Agentes activos | 4 | 8 (incluye `asesor-datos`, `disenador-api`, `operaciones`) |
-| Ciclo Evaluator-Optimizer | no (complejidad baja) | sí (tareas de auth y repositories) |
-| Tests generados | 5 unitarios | 47 (unitarios + integración) |
-| Fases del flujo | 4 (interpretar, diseñar, implementar, desplegar) | 7 (+ aclarar, checklist, analizar) |
+- [examples.md](examples.md): ejemplos de cada orden con su límite.
+- [ciclo-verificado.md](ciclo-verificado.md): qué hace el ciclo y qué no comprueba.
+- [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md): qué cubre Fragua y qué no.
+- [guia-scrum-kanban.md](guia-scrum-kanban.md): cómo encaja en vuestro proceso.

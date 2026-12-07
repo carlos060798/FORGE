@@ -1,6 +1,9 @@
 # 2. Cómo está organizado el repositorio
 
-> Escrito para: una persona que ya sabe, a grandes rasgos, que Fragua es un marco para especificar y verificar software con ayuda de un modelo de lenguaje, pero que nunca abrió su repositorio. No hace falta saber JavaScript.
+> **Estado (2026-12-06): guía histórica del 2026-11-28, conservada en el paquete como referencia. No es el punto de entrada y, por ahora, no se recomienda a quien llega** (decisión provisional, pendiente de la persona titular: T-18). Para empezar, lee [QUE-ES-FRAGUA.md](../QUE-ES-FRAGUA.md) y el [índice de la documentación](../0-INDICE.md). Las cifras, recuentos y estados de este capítulo son de su fecha (hoy hay, por ejemplo, 14 agentes, 38 comandos y 30 skills: [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md)); lo que cubre y lo que no, en [GARANTIAS-Y-LIMITES.md](../GARANTIAS-Y-LIMITES.md). Fragua es una beta experimental, no apta para producción: las herramientas objetivo son Claude Code y Codex CLI, las demás son experimentales o no se han probado en una sesión real, y Windows es la referencia.
+> Las menciones de este capítulo a la rama local `tmp/unificar`, a `origin/desarrollo` y a otra sesión de trabajo son ramas y commits de aquellos días (2026-11-28 a 2026-12-01): no son referencias vigentes. El estado actual está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) y [PROBLEMAS-CONOCIDOS.md](../PROBLEMAS-CONOCIDOS.md).
+
+> Escrito el 2026-11-28 para una persona que ya sabe, a grandes rasgos, que Fragua es un marco para especificar y verificar software con ayuda de un modelo de lenguaje, pero que nunca abrió su repositorio. No hace falta saber JavaScript.
 
 > Estado de las cifras: se contaron con comandos el 2026-11-28 sobre la rama `desarrollo` (commit `5e83456`). Los hechos de calidad y los límites vienen de un análisis interno, no publicado: `docs/analisis/DOFA-2026-11-28.md`. Lo que no se pudo ejecutar se marca como «sin probar».
 
@@ -162,7 +165,7 @@ Nota sobre los 39 comandos: son 39 archivos, no 39 funciones distintas. Muchos s
 
 | Carpeta | Contenido real | Quién la lee |
 |---|---|---|
-| `docs/` | Unos 120 archivos. Documentos de uso en la raíz (52 archivos), más subcarpetas: `archivo/` (documentos históricos), `informes/`, `analisis/`, `contrato/` (esquemas públicos), `investigacion/`, `uso-real/`, `guia-desde-cero/`. | Personas |
+| `docs/` | Más de cien archivos (141 en git y 75 en la raíz de `docs/`, contados el 2026-12-06 sobre `d8c70387`; el 2026-11-28 eran unos 120 y 52). Documentos de uso en la raíz, más subcarpetas: `archivo/` (documentos históricos), `informes/`, `analisis/`, `contrato/` (esquemas públicos), `investigacion/`, `uso-real/`, `guia-desde-cero/`. | Personas |
 | `docs-site/` | 5 archivos del sitio publicado. | Personas |
 | Raíz: `README.md`, `QUICK-START.md`, `AGENTS.md`, `CLAUDE.md`, `SECURITY.md`, `CHANGELOG.md`, `GOVERNANCE.md`... | Documentos de entrada y de política. `AGENTS.md` lo leen también los agentes. | Personas y agentes |
 | `.sdd/` | 246 archivos. El método aplicado al propio proyecto: 53 carpetas de especificaciones, 37 ADR, constitución, glosario, índice. | Personas, y el motor al tratar este repositorio como proyecto |
@@ -305,7 +308,9 @@ Qué enseña: el perfil por defecto instala 6 comandos; el completo, 39. Lo que 
 
 La tabla de herramientas de destino está en `core/instalacion/herramientas-destino.js`. Tiene 12 filas: `claude`, `generica`, `agents`, `codex`, `zed`, `goose`, `copilot`, `cursor`, `gemini`, `windsurf`, `opencode` y `kiro`. Dos de ellas (`generica` y `agents`) no son herramientas sino carpetas: una a elegir y la común `.agents/skills`. «Las otras 11» incluye esas dos. Contando solo herramientas reales hay 10 además de Claude Code.
 
-La diferencia esencial: **Claude Code es la única con instalación nativa** (marcada `nativa: true` en la tabla). Recibe comandos, agentes y hooks con la cabecera de Claude Code. Las demás reciben una traducción.
+Las herramientas objetivo de la beta son Claude Code y Codex CLI; el resto de filas de la tabla son experimentales y la instalación en ellas se comprobó escribiendo archivos, no usando la herramienta.
+
+La diferencia esencial: **Claude Code es la única con instalación nativa**
 
 ```mermaid
 flowchart TB
@@ -374,7 +379,7 @@ El agente `tester` en tres sitios, tomado de las carpetas temporales:
 
 Qué enseña: el mismo texto de fondo viaja a tres formatos. Solo en el primero la lista de herramientas es un permiso que la herramienta reconoce. En el segundo es un dato informativo y en el tercero la nota de instalación de Codex avisa de que «solo lectura» va como instrucción, no como límite.
 
-Un límite importante, tomado del DOFA (D8) y de la tabla: el repositorio dice que ninguna herramienta de terceros está probada de punta a punta. La tabla de herramientas cita la documentación oficial de cada una y la fecha de consulta (todas entre 2026-10-13 y 2026-11-24), pero la instalación en ellas se comprobó escribiendo archivos, no usando la herramienta. En Windsurf, la forma de invocación `@<nombre>` aparece sin confirmar en el propio código.
+Un límite importante, tomado del DOFA (D8) y de la tabla: el repositorio dice que ninguna herramienta de terceros está probada de punta a punta. La tabla de herramientas cita la documentación oficial de cada una y la fecha de consulta (todas entre 2026-10-13 y 2026-11-24), pero la instalación en ellas se comprobó escribiendo archivos, no usando la herramienta. Varios de esos datos cambiaron en la revisión del 2026-12-05 (por ejemplo, la invocación en Windsurf, hoy Devin, es `/<nombre>`).
 
 ## 2.6 Flujo de datos: de un comando al contenedor
 
@@ -499,7 +504,7 @@ La estructura tiene decisiones razonables y también fricciones reales. Esta sec
 
 - El producto es **Fragua** desde 2026-10-13, pero el código, los mensajes y gran parte de la documentación dicen **FORGE**. El propio `.sdd/INDICE.md` avisa de que los documentos anteriores a esa fecha «no se reescriben».
 - Hay **una sola orden de terminal**, `fragua` (las otras dos se retiraron en la 5.0.0).
-- El paquete de npm es `fragua`, pero el plugin de Claude Code se llama `forge` (`.claude-plugin/plugin.json`). Antes se llamó `forja-mvp`. El `settings.json` del propio repositorio (`.claude/settings.json`, el que usa quien desarrolla Fragua) menciona `forge-sdd` en algunos permisos; la plantilla que se instala en un proyecto ajeno (`.claude-plugin/.claude/settings.json`) ya no lleva permisos de desarrollo desde la fase 2A.
+- El paquete de npm es `fragua`, pero el plugin de Claude Code se llama `forge` (`.claude-plugin/plugin.json`). Antes se llamó `forja-mvp`. El `settings.json` del propio repositorio (`.claude/settings.json`, el que usa quien desarrolla Fragua) dejó de mencionar `forge-sdd` el 2026-12-06; la plantilla que se instala en un proyecto ajeno (`.claude-plugin/.claude/settings.json`) ya no lleva permisos de desarrollo desde la fase 2A.
 - Hay un riesgo concreto derivado de esto (DOFA, A7): la ayuda y varios documentos recomiendan `npx forge ...` y `npx fragua ...` mientras el paquete no está publicado. `npx` ejecutaría lo que exista en npm con ese nombre. El README ya avisa de que `npx forge` descarga otro paquete.
 
 ### 39 comandos frente a 6
@@ -533,9 +538,9 @@ La estructura tiene decisiones razonables y también fricciones reales. Esta sec
 Para que la sección no quede sesgada, lo que esta organización hace bien y se pudo comprobar:
 
 - **Separación clara entre texto y código.** Es fácil saber qué se prueba con pruebas automáticas y qué no.
-- **El instalador es honesto.** Dice qué no instala y por qué (se vio en la salida de Codex), y avisa cuando no se puede garantizar algo («las reglas se piden, no se imponen»).
+- **El instalador dice lo que no instala y por qué** (se vio en la salida de Codex), y avisa cuando no puede cumplir algo («las reglas se piden, no se imponen»).
 - **`guardian/` autónomo.** El guardián no necesita el motor, de modo que se instala en un proyecto ajeno sin arrastrarlo.
-- **Dependencias mínimas.** Tres paquetes de ejecución, con lockfile (DOFA, F8).
+- **Pocas dependencias.** Dos paquetes de npm declarados, `acorn` y `@anthropic-ai/sdk` (este último opcional), con lockfile (recuento actual en [mapa-de-modulos.md](../mapa-de-modulos.md)).
 - **Un perfil por defecto pequeño.** Aun con sus fricciones, el menú de comandos queda con 6 entradas.
 - **Tabla única de herramientas de destino.** Añadir una es añadir una fila, con su fuente y fecha de consulta.
 
@@ -543,7 +548,7 @@ Para que la sección no quede sesgada, lo que esta organización hace bien y se 
 
 1. Hay tres lectores: la persona, el motor y la herramienta de destino. Cada carpeta se escribe para uno de ellos.
 2. Hay tres tipos de archivo: texto de metodología (no determinista), código del motor (determinista y probado) y artefactos del proyecto (el estado).
-3. Las garantías fuertes están en el motor: veredicto por código de salida, aislamiento sin red, tope de gasto. El guardián de hooks es una red de seguridad, no un límite.
+3. Lo más firme está en el motor, con los límites del capítulo 4: veredicto por código de salida, aislamiento sin red (con Docker, que es opcional) y tope de gasto (una estimación propia). El guardián de hooks es una red de seguridad, no un límite.
 4. `fragua init` copia al proyecto 164 archivos por defecto (recontados el 2026-12-01): 6 comandos, 14 agentes, 31 skills, hooks, 17 plantillas, 52 documentos y una configuración. Las carpetas de artefactos nacen vacías.
 5. Claude Code recibe una instalación nativa. Las otras herramientas reciben skills, roles que se ejecutan en la misma conversación y, donde el formato está confirmado, agentes nativos.
 6. Lo confuso: varios nombres, 39 frente a 6, mucho que se instala siempre y documentación abundante y desigual en fecha.
@@ -560,7 +565,7 @@ Para que la sección no quede sesgada, lo que esta organización hace bien y se 
 | 12 filas de la tabla de herramientas, 2 de ellas no son herramientas | Lectura de `core/instalacion/herramientas-destino.js` |
 | Argumentos del contenedor | Lectura de `core/sandbox/politica.js` (no se ejecutó Docker) |
 | Dependencias entre módulos | `grep` de importaciones relativas en nueve archivos clave |
-| Unas 4900 pruebas, CI en verde en `9689619`, 40 pruebas en rojo en `5e83456` | Declarado por el DOFA; no se repitió (el repositorio no tiene `node_modules`) |
+| Cifra de pruebas de su fecha, CI en verde en `9689619`, 40 pruebas en rojo en `5e83456` |
 | Fallo del guardián con `type: commonjs`, `fragua ui` en Windows, `/sdd.constitucion` ausente | Declarado por el DOFA; no se repitió |
 | Instalación en herramientas que no son Claude Code | Solo la escritura de archivos; sin usar la herramienta: **sin probar** |
 | `instalar.sh`, `instalar.ps1` | **Sin probar** |

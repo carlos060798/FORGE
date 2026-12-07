@@ -1,14 +1,17 @@
 // @ts-check
 /**
- * instalacion/fusionar-settings.js — añade a un `.claude/settings.json` existente los hooks de la plantilla de Fragua
+ * instalacion/fusionar-settings.js — añade a un `.claude/settings.json` existente los hooks de la plantilla de Fragua y pasa
+ * al registro actual los que escribió una versión anterior
  *
- * Spec 2026-11-29-instalacion-y-primer-paso-2a (CA-I01…I05). Antes, si el proyecto ya tenía `settings.json`, el
- * instalador no lo tocaba y el guardián quedaba sin registrar. Función PURA: no lee ni escribe archivos.
+ * Spec 2026-11-29-instalacion-y-primer-paso-2a (CA-I01…I05) y 2026-12-04-instalacion-que-bloquea-de-verdad (CA-002; ADR-67
+ * en propuesta). Funciones PURAS: no leen ni escriben archivos.
  *
  *  - Los hooks de la plantilla que falten se añaden a su evento; los que ya estén (aunque con otra ruta) no se duplican.
+ *  - Solo se cambia una orden que sea EXACTAMENTE una de las que escribió Fragua (core/instalacion/guardian-claude.js).
  *  - `permissions` y todas las demás claves y hooks de la persona se conservan tal cual.
  *  - Si el JSON no se puede leer, o no tiene la forma esperada, no se toca nada y se devuelve `error`.
  */
+import { posteriorAnclado, registroMigrado } from "./guardian-claude.js";
 
 /** Hooks que Fragua registra: el nombre de archivo es lo que se busca en lo ya registrado (misma heurística que `doctor`). */
 const NOMBRES_DE_HOOK = Object.freeze(["pre-tool-guard", "agent-memory", "post-write-conventions", "context-manager"]);
@@ -23,6 +26,59 @@ const esObjeto = (x) => x !== null && typeof x === "object" && !Array.isArray(x)
 function nombreDe(h) {
   const t = JSON.stringify(h);
   return NOMBRES_DE_HOOK.find((n) => t.includes(n)) ?? null;
+}
+
+/**
+ * Pasa al registro actual los registros del guardián que escribió una versión anterior y, en la carpeta personal, ancla allí
+ * los ganchos posteriores de Fragua. Si no hay nada suyo que cambiar, o el texto no se entiende (eso lo dice la fusión),
+ * devuelve el mismo texto.
+ * @param {string} texto  contenido de `settings.json`
+ * @param {{ global?: boolean }} [o]  global: es el de la carpeta personal
+ * @returns {{ texto: string, cambiado: boolean, guardian: boolean }}  guardian: cambió el registro del guardián
+ */
+export function migrarSettings(texto, o = {}) {
+  const igual = { texto, cambiado: false, guardian: false };
+  let leido;
+  try { leido = JSON.parse(texto.replace(/^﻿/, "")); } catch { return igual; }
+  if (!esObjeto(leido) || !esObjeto(leido.hooks)) return igual;
+
+  let cambiado = false;
+  let guardian = false;
+  /** Registros del guardián que ya constan, por filtro: dos órdenes anteriores no se convierten en dos guardianes iguales */
+  const constan = new Set();
+  const clave = (/** @type {any} */ grupo, /** @type {any} */ h) => JSON.stringify([grupo?.matcher ?? "", h.command, h.args]);
+  for (const g of Array.isArray(leido.hooks.PreToolUse) ? leido.hooks.PreToolUse : []) {
+    for (const h of Array.isArray(g?.hooks) ? g.hooks : []) if (h?.args !== undefined) constan.add(clave(g, h));
+  }
+  for (const [evento, grupos] of Object.entries(leido.hooks)) {
+    if (!Array.isArray(grupos)) continue;
+    const vaciados = new Set();
+    for (const g of grupos) {
+      if (!Array.isArray(g?.hooks)) continue;
+      const nuevos = g.hooks.flatMap((/** @type {any} */ h) => {
+        const migrado = evento === "PreToolUse" ? registroMigrado(h, o) : null;
+        if (migrado) {
+          cambiado = guardian = true;
+          const k = clave(g, migrado);
+          if (constan.has(k)) return [];
+          constan.add(k);
+          return [migrado];
+        }
+        if (o.global && h?.args === undefined && typeof h?.command === "string" && posteriorAnclado(h.command) !== h.command) {
+          cambiado = true;
+          return [{ ...h, command: posteriorAnclado(h.command) }];
+        }
+        return [h];
+      });
+      if (nuevos.length === 0 && g.hooks.length > 0) vaciados.add(g);
+      g.hooks = nuevos;
+    }
+    if (vaciados.size > 0) leido.hooks[evento] = grupos.filter((g) => !vaciados.has(g));
+  }
+  if (!cambiado) return igual;
+  const sangria = /\n([ \t]+)"/.exec(texto)?.[1] ?? "  ";
+  const nuevo = JSON.stringify(leido, null, sangria) + "\n";
+  return { texto: texto.includes("\r\n") ? nuevo.replaceAll("\n", "\r\n") : nuevo, cambiado: true, guardian };
 }
 
 /**

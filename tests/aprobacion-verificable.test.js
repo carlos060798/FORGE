@@ -264,11 +264,13 @@ describe('CA-001-01: todo llamador de advance pasa por la verificación (inspecc
     assert.deepEqual(llamadores.map((f) => f.ruta).sort(), ['cli/runner.js', 'core/engine-cli.js']);
   });
 
-  test('cli/runner.js aporta verificarSpec; core/engine-cli.js solo avanza tasks → code (literal) y comprueba la aprobación antes', () => {
+  test('cli/runner.js aporta verificarSpec y verificarEvidencia; core/engine-cli.js solo avanza tasks → code (literal) y comprueba la aprobación antes', () => {
     const runner = llamadores.find((f) => f.ruta === 'cli/runner.js')?.texto ?? '';
     assert.match(runner, /verificarSpec/);
     const engine = llamadores.find((f) => f.ruta === 'core/engine-cli.js')?.texto ?? '';
-    for (const m of engine.matchAll(/\.advance\(([^)]*)\)/g)) assert.equal(m[1].trim(), "'code'", `advance inesperado en engine-cli: ${m[0]}`);
+    assert.match(runner, /verificarEvidencia/);
+    // Sin forzar y sin verificador de la spec: el motor no puede llegar a otra etapa. La prueba en rojo la impone el ciclo
+    for (const m of engine.matchAll(/\.advance\(.*$/gm)) assert.ok(m[0].startsWith(".advance('code', false, { verificarEvidencia: () => null })"), `advance inesperado en engine-cli: ${m[0]}`);
     assert.match(engine, /motivoSinAprobacionParaEjecutar/);
   });
 
@@ -373,6 +375,8 @@ describe('HU-004: los comandos del anfitrión no saltan la puerta', () => {
     ['Bash', { command: 'echo \'"pipeline_step": "code"\' >> .sdd/estado.json' }],
     ['Bash', { command: 'cd .sdd && sed -i \'s/"pipeline_step": "spec"/"pipeline_step": "code"/\' estado.json' }],
     ['PowerShell', { command: '(Get-Content .sdd/estado.json) -replace \'spec_aprobado\\W+false\',\'spec_aprobado: true\' | Set-Content .sdd/estado.json' }],
+    // plan_aprobado también decide un avance: desde la quinta ronda del guardián no se edita a mano (G109)
+    ['Edit', { file_path: '.sdd/estado.json', old_string: '"plan_aprobado": false', new_string: '"plan_aprobado": true' }],
   ];
   for (const [herramienta, entrada] of BLOQUEADOS) {
     test(`CA-004-01: bloquea ${herramienta} ${JSON.stringify(entrada).slice(0, 110)}`, () => {
@@ -383,7 +387,6 @@ describe('HU-004: los comandos del anfitrión no saltan la puerta', () => {
   }
 
   const PERMITIDOS = [
-    ['Edit', { file_path: '.sdd/estado.json', old_string: '"plan_aprobado": false', new_string: '"plan_aprobado": true' }],
     ['Bash', { command: 'cat .sdd/estado.json' }],
     ['Bash', { command: 'fragua step plan' }],
     ['Bash', { command: 'node -e "console.log(JSON.parse(require(\'fs\').readFileSync(\'.sdd/estado.json\')).pipeline_step)"' }],

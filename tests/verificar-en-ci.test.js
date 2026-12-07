@@ -4,6 +4,7 @@
  * CA-002-03, CA-003-01, CA-003-02, CA-004-01
  * El flujo reutilizable se comprueba como texto; el guion que da el veredicto, con el Docker falso (y, con
  * FORGE_TEST_DOCKER=1, con Docker real). Lo que solo se puede probar subiendo el flujo no se prueba aquí.
+ * Spec 2026-12-06-agnosticismo-y-contexto-medible: CA-008-01 (el resumen fuera de GitHub).
  */
 import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
@@ -171,6 +172,51 @@ describe("veredicto (HU-002)", () => {
     const fuera = r.resumen.split(valla[1]).filter((_x, i) => i % 2 === 0).join("");
     assert.doesNotMatch(fuera, /Veredicto de Fragua: PASA|<img|# otro/);
     assert.equal([...r.salidas.matchAll(/^veredicto=/gm)].length, 1);
+  });
+});
+
+describe("resumen fuera de GitHub", () => {
+  const FALLO = () => ({ codigo: 1, salida: JSON.stringify({ formato: 1, veredicto: "falla", codigoSalida: 1, motivo: "no\u001b[2Jpasa", avisos: [] }), errores: "" });
+
+  test("sin GITHUB_STEP_SUMMARY el resumen queda junto al informe, sin caracteres de control, y se dice dónde", async () => {
+    const c = entornoDeCi(PASA);
+    delete c.env.GITHUB_STEP_SUMMARY;
+    const r = await correr(c.env, FALLO);
+    const ruta = join(c.dir, "fragua-resumen.md");
+    assert.equal(r.codigo, 1);
+    assert.match(readFileSync(ruta, "utf8"), /Veredicto de Fragua: FALLA/);
+    assert.doesNotMatch(readFileSync(ruta, "utf8"), /\u001b/);
+    assert.ok(r.log.includes(ruta), r.log);
+  });
+
+  test("VEREDICTO_RESUMEN elige el archivo; con GITHUB_STEP_SUMMARY no se crea ningún otro", async () => {
+    const c = entornoDeCi(PASA);
+    const elegido = join(c.dir, "otra", "r.md");
+    const conGitHub = await correr({ ...c.env, VEREDICTO_RESUMEN: elegido }, FALLO);
+    assert.match(conGitHub.resumen, /Veredicto de Fragua/);
+    assert.equal(existsSync(elegido), false);
+    assert.equal(existsSync(join(c.dir, "fragua-resumen.md")), false);
+    delete c.env.GITHUB_STEP_SUMMARY;
+    await correr({ ...c.env, VEREDICTO_RESUMEN: elegido }, FALLO);
+    assert.match(readFileSync(elegido, "utf8"), /Veredicto de Fragua: FALLA/);
+    assert.equal(existsSync(join(c.dir, "fragua-resumen.md")), false);
+  });
+
+  test("sin informe queda en la carpeta actual, y un enlace con ese nombre no desvía la escritura", async (t) => {
+    const c = entornoDeCi(PASA);
+    delete c.env.GITHUB_STEP_SUMMARY;
+    delete c.env.VEREDICTO_INFORME;
+    const aqui = join(c.dir, "aqui");
+    const ajena = join(c.dir, "ajena");
+    mkdirSync(aqui);
+    mkdirSync(ajena);
+    writeFileSync(join(ajena, "dato.txt"), "intacto");
+    try { symlinkSync(ajena, join(aqui, "fragua-resumen.md"), "junction"); } catch { t.diagnostic("sin enlaces en esta plataforma"); }
+    const antes = process.cwd();
+    process.chdir(aqui);
+    try { await correr(c.env, FALLO); } finally { process.chdir(antes); }
+    assert.match(readFileSync(join(aqui, "fragua-resumen.md"), "utf8"), /Veredicto de Fragua: FALLA/);
+    assert.equal(readFileSync(join(ajena, "dato.txt"), "utf8"), "intacto");
   });
 });
 

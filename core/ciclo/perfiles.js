@@ -20,13 +20,12 @@
  * Qué NO es: la cabecera `tools:` de `agents/*.md` sigue sin imponerse al ciclo (es una solicitud).
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { ErrorConfig, leerTextoDeConfig, normalizarYaml } from '../config-proyecto.js';
 import { leerVariable } from '../entorno.js';
 import { leerSeccion } from './config.js';
 
 /** Herramientas que ofrece el implementador por turnos (herramientas-coder.js). */
-export const HERRAMIENTAS_CODER = Object.freeze(['leer_archivo', 'listar', 'buscar', 'editar', 'ejecutar_pruebas']);
+export const HERRAMIENTAS_CODER = Object.freeze(['leer_archivo', 'listar', 'buscar', 'editar', 'ejecutar_pruebas', 'leer_skill']);
 export const ROLES_DE_PERFIL = Object.freeze(['planner', 'qa', 'coder']);
 const CAMPOS = ['herramientas', 'rutas_escribir', 'pasos_max', 'pruebas_max', 'contexto_max_bytes'];
 
@@ -187,14 +186,20 @@ function pedidoDeUsuario(rol) {
  * @param {string} cwd @returns {Record<string, Record<string, string>>}
  */
 export function leerPerfilesDeProyecto(cwd) {
-  const ruta = join(cwd, '.sdd', 'sdd.config.yaml');
-  if (!existsSync(ruta)) return {};
-  const yaml = readFileSync(ruta, 'utf8').replace(/^﻿/, '');
-  // M2: una cabecera `perfiles:` con sangría no la lee este analizador; sin aviso, el proyecto parecería no pedir nada
-  if (!/^perfiless*:/m.test(yaml) && /^[ 	]+perfiless*:/m.test(yaml)) {
-    throw new ErrorPerfil('.sdd/sdd.config.yaml: la sección "perfiles:" tiene sangría y no se lee. Escríbela en la primera columna.');
+  /** @type {Record<string, string>} */
+  let seccion;
+  try {
+    const yaml = normalizarYaml(leerTextoDeConfig(cwd));
+    // M2: una cabecera `perfiles:` con sangría no la lee este analizador; sin aviso, el proyecto parecería no pedir nada
+    if (!/^perfiles\s*:/m.test(yaml) && /^[ \t]+perfiles\s*:/m.test(yaml)) {
+      throw new ErrorPerfil('.sdd/sdd.config.yaml: la sección "perfiles:" tiene sangría y no se lee. Escríbela en la primera columna.');
+    }
+    seccion = leerSeccion(yaml, 'perfiles');
+  } catch (e) {
+    // Lo que no se entiende deja el perfil sin resolver: falla cerrado, como cualquier otro perfil no válido
+    if (e instanceof ErrorConfig) throw new ErrorPerfil(e.message);
+    throw e;
   }
-  const seccion = leerSeccion(yaml, 'perfiles');
   /** @type {Record<string, Record<string, string>>} */
   const porRol = {};
   for (const [clave, valor] of Object.entries(seccion)) {

@@ -1,11 +1,8 @@
 name: Deploy docs site to GitHub Pages
 
+# Solo a mano (F-24): el sitio conserva páginas pendientes de actualizar y no se anuncia con la beta.
+# Se vuelve a activar el despliegue al subir a main cuando la persona titular decida publicarlo.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "docs-site/**"
-      - ".github/workflows/docs.yml"
   workflow_dispatch:
 
 # Mínimo a nivel de workflow; pages/id-token solo en el job que despliega
@@ -30,6 +27,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Configure Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5

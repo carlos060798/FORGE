@@ -32,8 +32,9 @@ describe("al terminar de instalar (CA-001-01)", () => {
   test("se propone una sola forma de pedir la primera tarea", () => {
     const r = ejecutar(proyecto(), ["init"]);
     assert.equal(r.status, 0, r.out + r.err);
-    assert.match(r.out, /\/forge "describe tu idea aquí"/);
-    assert.doesNotMatch(r.out, /\/sdd\.especificar|camino de cinco comandos/);
+    // Enmendado por 2026-12-05-panel-marca-y-guiado (CA-004-02): la forma propuesta es la de la portada y el diagnóstico
+    assert.match(r.out, /\/sdd\.especificar "describe tu idea aquí"/);
+    assert.doesNotMatch(r.out, /\/forge "|camino de cinco comandos/);
   });
 });
 

@@ -1,6 +1,6 @@
 # Anti-AI-Slop Rules
 
-> Reglas cardinales para evitar patrones visuales genéricos de IA. Adoptado de open-design (nexu-io).
+> Reglas cardinales para evitar patrones visuales genéricos de IA. Origen: adoptado de open-design (nexu-io/open-design), proyecto con licencia Apache-2.0; reescritura en español. Comparación por lectura hecha el 2026-12-06 por un asistente de IA, sin herramienta de similitud y sin revisión de una persona: grado de copia no verificado. Ver NOTICE en la raíz del paquete.
 > **P0 = bloqueante**: si el artefacto viola estas reglas, la crítica automática lo rechaza (score < 4).
 
 ---
@@ -154,5 +154,5 @@ La skill **critica-diseno** evalúa explícitamente "Ausencia de AI-slop" como u
 
 ## Origen
 
-Estas reglas están adaptadas de `open-design` (nexu-io/open-design), proyecto Apache-2.0.
+Origen: adaptado de `open-design` (nexu-io/open-design), proyecto con licencia Apache-2.0; reescritura en español. Comparación por lectura hecha el 2026-12-06 por un asistente de IA, sin herramienta de similitud y sin revisión de una persona: grado de copia no verificado. Ver NOTICE en la raíz del paquete.
 La lista de colores prohibidos y los patrones fueron identificados por análisis de outputs de modelos de lenguaje entre 2023–2025.

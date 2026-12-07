@@ -27,6 +27,7 @@ tests/hook-instalado.test.js
 tests/informe-entrega.test.js
 tests/instalacion-equivalencia.test.js
 tests/instalacion-integraciones.test.js
+tests/instalacion-que-bloquea.test.js
 tests/instalacion-skills-comandos.test.js
 tests/integraciones-aislamiento.test.js
 tests/integraciones-extremo-a-extremo.test.js
@@ -42,3 +43,6 @@ tests/evals/arnes-evals.test.js
 tests/init-plantillas.test.js
 tests/restos-retirados.test.js
 tests/pruebas-por-fases.test.js
+tests/copia-publica-probada.test.js
+tests/quitar-fragua.test.js
+tests/instalacion-gitignore.test.js

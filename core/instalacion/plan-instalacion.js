@@ -111,6 +111,52 @@ export function carpetasDeSkills(claves, { global = false, carpetaGenerica = nul
 }
 
 /**
+ * Herramientas que leerán skills de dos carpetas instaladas sin que su documentación diga cuál usan (spec
+ * 2026-12-05-herramientas-al-dia, REQ-004): una frase por herramienta, con las carpetas. Solo instalaciones de proyecto.
+ * @param {string[]} claves
+ * @param {{ carpetaGenerica?: string|null }} [opc]
+ * @returns {string[]}
+ */
+export function avisosDeSkillsRepetidas(claves, { carpetaGenerica = null } = {}) {
+  const grupos = carpetasDeSkills(claves, { carpetaGenerica });
+  const instaladas = new Set(grupos.map((g) => g.carpeta));
+  return claves.flatMap((c) => {
+    const p = PERFILES[c];
+    if (p.precedenciaDeSkills) return [];
+    const suya = grupos.find((g) => g.claves.includes(c))?.carpeta;
+    const lee = [...new Set([suya, ...p.leeTambien.map((x) => x.proyecto), ...p.leeSinCompartir])]
+      .filter((x) => typeof x === 'string' && instaladas.has(x)).sort();
+    if (lee.length < 2) return [];
+    return [`${p.nombre} lee ${lee.map((x) => `${x}/`).join(' y ')}: verá repetidas las skills que estén en más de una. No se puede evitar sin quitar una de las herramientas que las usan.`];
+  });
+}
+
+/**
+ * Lo que hay que saber de una herramienta al instalarla: qué no activa Fragua en ella y qué leerá que se escribió para otras.
+ * @param {string} clave
+ * @param {string[]} claves  las herramientas instaladas
+ * @param {(rutaRelativa: string) => boolean} existe  ¿está ese archivo en el proyecto?
+ * @returns {string[]}
+ */
+export function avisosPropios(clave, claves, existe) {
+  const p = PERFILES[clave];
+  /** @type {string[]} */ const r = [];
+  if (p.noActiva) {
+    r.push(`${p.nombre}: ${p.noActiva}`);
+    const grupo = carpetasDeSkills(claves).find((g) => g.claves.includes(clave));
+    const otras = grupo?.claves.filter((c) => c !== clave) ?? [];
+    if (grupo && otras.length) r.push(`${p.nombre} leerá las skills de ${grupo.carpeta}/, que se instalan también para ${otras.map((c) => PERFILES[c].nombre).join(', ')}: verá las generadas para ellas, incluidos los roles.`);
+  }
+  const antes = p.instruccionesAntes.filter((a) => existe(a));
+  if (antes.length) r.push(`${p.nombre} usa solo el primer archivo de instrucciones que encuentra: no leerá AGENTS.md porque antes está ${antes.join(', ')}. Copia en ese archivo lo que quieras que siga, o quítalo.`);
+  const otra = p.cargaHooksDe;
+  if (otra && (claves.includes(otra.clave) || existe(otra.archivo))) {
+    r.push(`${p.nombre} carga además, por defecto, los hooks de ${otra.archivo}, escritos para los nombres de herramienta de ${PERFILES[otra.clave].nombre}: según su documentación se desactiva con «read_config_from.${otra.clave}». Sin probar en la herramienta.`);
+  }
+  return r;
+}
+
+/**
  * ¿Hace falta adaptar este texto para el perfil, o se copia tal cual (byte a byte)? Se copia solo cuando la herramienta es la
  * que lee la fuente sin cambios y la fuente no trae marcadores ni apartados de herramienta.
  * @param {string} texto @param {Perfil} perfil

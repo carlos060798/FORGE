@@ -10,7 +10,7 @@ etiquetas: [comandos, estado, primer-paso, fase-2c]
 
 # Especificación: Primer paso y estado coherente (Fase 2C)
 
-> **Estado: borrador, sin aprobar.** La aprobación es del dueño del proyecto; ningún agente la marca. Plan: `hidden-conjuring-raven.md`, Fase 2, subtrabajo 2C.
+> **Estado: borrador, sin aprobar.** La aprobación es del dueño del proyecto; ningún agente la marca. Plan: el plan MVP del dueño (fuera del repositorio), Fase 2, subtrabajo 2C.
 
 ## 1. Contexto
 

@@ -7,7 +7,7 @@
  * Uso:
  *   fragua init             instala en el proyecto actual (.claude/ + .sdd/)
  *   fragua init --global    instala en $HOME/.claude (todos los proyectos)
- *   fragua update           re-copia commands/agents/skills/hooks sin tocar .sdd/ ni settings
+ *   fragua update           re-copia commands/agents/skills/hooks sin tocar .sdd/ (en settings solo migra lo que escribió Fragua)
  *   fragua doctor           diagnostica la instalación
  *   fragua --version        muestra la versión
  */
@@ -23,6 +23,8 @@ import { cmdConfig } from "./comandos/config.js";
 import { cmdUi } from "./comandos/ui.js";
 import { cmdLogs } from "./comandos/logs.js";
 import { cmdAprobar } from "./comandos/aprobar.js";
+import { argumentoDesconocido } from "./comandos/argumentos-init.js";
+import { CODIGOS_SALIDA_MODO } from "../core/modos/tabla.js";
 
 // ─── Colores (degradan a texto plano si no hay TTY) ─────────────────────────────
 
@@ -38,21 +40,34 @@ Uso:
                                      --persona <guiado|individual|experto|equipo>: tu guía y las órdenes que ves (se guarda en tu usuario)
                                      --guided: asistente en lenguaje llano; pregunta qué está en juego, recomienda un modo y
                                      no escribe nada hasta la última respuesta (también por tubería, una respuesta por línea)
-  fragua update [--global]        Re-copia núcleo sin tocar tu .sdd/ ni settings
+  fragua update [--global]        Re-copia núcleo sin tocar tu .sdd/; en settings.json solo pasa a la forma actual el
+                                     registro que escribió una versión anterior (guarda antes una copia)
   Opciones de init/update: --integracion <clave[,clave...]>: claude, codex, gemini, antigravity, copilot, cursor, windsurf, opencode, kiro, zed, goose, agents, generica
                            --perfil <esencial|completo>   --carpeta-skills <ruta> (solo generica)
                            --con-mcp     declara el servidor MCP de Fragua en la herramienta (donde su formato está confirmado)
                            --con-hooks   registra el guardián en los hooks de cursor, copilot, gemini, codex, antigravity, windsurf u opencode (opcional;
                                          update lo recuerda). --sin-hooks lo desactiva y update lo respeta.
+  fragua desinstalar [--confirmar]  Quita Fragua de este proyecto: sin --confirmar solo enseña qué borraría y qué dejaría;
+                                     con él borra solo lo que Fragua escribió. Nunca toca .sdd/ ni tus archivos
   fragua doctor [--estricto]      Diagnostica la instalación y providers disponibles
                                      --estricto: sale con 1 si hay algún problema (por defecto sale con 0)
                                      --siguiente-modo: lista qué falta para el modo de riesgo siguiente
-  fragua ui [--port N] [--no-open]  Abre el dashboard en el navegador
+  fragua guardian probar --anfitrion <claude|codex|antigravity|opencode>
+                                     Comprueba el guardián instalado con tres eventos de prueba que solo se evalúan, no se ejecutan
+                                     (simulación: no prueba que la herramienta cargue el hook). Sale con 0 si responde como debe
+  fragua guardian evaluar [--anfitrion <nombre>]
+                                     Evalúa un evento de herramienta (JSON por la entrada estándar): sale con 0 si lo permite y con 2 si lo bloquea
+  fragua ui [--port N] [--no-open]  Abre en el navegador el dashboard que trae el paquete
+                                     (por eso «init --ui» ya no copia nada al proyecto)
   fragua config show [sección]    Muestra sdd.config.yaml o una sección
   fragua config get <clave>       Obtiene el valor de una clave
   fragua config set <clave> <v>   Cambia un valor en sdd.config.yaml
   fragua config validate          Valida la estructura del config
   fragua logs [--last N]          Historial de consumo de tokens (default: 20 entradas)
+  fragua dora [--dias N] [--entorno X] [--json]
+                                     Métricas DORA solo con los despliegues que anotes (30 días, produccion); sin dato, «no medido»
+  fragua dora registrar --resultado ok|fallo [--commit <ref>] [--planificado|--por-incidente] [--entorno X] [--fecha ISO] [--id X]
+  fragua dora fallo|recuperado <id> [--fecha ISO]
   fragua export [--format=speckit|openspec] [--out=dir]
                                      Exporta .sdd/ a formato portable (Spec Kit / OpenSpec)
   fragua import --from=speckit --dir=<dir> [--merge]
@@ -67,10 +82,11 @@ Uso:
   fragua mapear-ir [--cwd <proyecto>]
                                      Convierte .sdd/ir.json y .sdd/product-design.json en .sdd/spec-draft.json (paso 1 de /sdd.construir; sin red ni modelo)
   fragua status                   Estado del pipeline + transiciones disponibles
-  fragua step <paso> [--force --motivo ".."]  Avanzar el pipeline al paso indicado (sin LLM)
+  fragua step <paso> [--force --motivo "escribe aquí el motivo"]
+                                     Avanzar el pipeline al paso indicado (sin LLM); code y done exigen evidencia
   fragua state                    Volcar estado.json formateado
   fragua validate                 Verificar precondiciones del paso actual
-  fragua reset --force            Resetear pipeline a 'idea'
+  fragua reset --force            Resetear pipeline a 'idea' (queda anotado; admite --motivo)
   fragua adr <raíz> "<glob>" [--update-ledger]
                                      Busca ADRs en el código y, con --update-ledger, los añade al registro
   fragua probar-modelo [--tope USD] [--conservar]
@@ -94,7 +110,9 @@ Uso:
                                      Para exponerlo: [--host <ip>] --host-permitido <nombre> (repetible) y FRAGUA_MCP_TOKEN de 32 caracteres
                                      o más; sin TLS ni OAuth: va detrás de un proxy TLS (ver docs/DESPLIEGUE.md).
                                      Configúralo en tu cliente: {"mcpServers":{"forge":{"command":"fragua","args":["mcp"]}}} (con «fragua» instalado y en el PATH)
-  fragua aprobar spec             Aprueba la especificación activa (terminal real; muestra dónde correrán las pruebas)
+  fragua aprobar spec [--tasks <archivo>]
+                                     Aprueba la especificación activa (terminal real; muestra dónde correrán las
+                                     pruebas y lo que se ejecutaría). Con --tasks, también las tareas de ese archivo
   fragua run [--tasks <json>] [--motor clasico|ciclo] [--force]
                                      Ejecuta las tareas. Con --motor ciclo, cada tarea de código
                                      se corrige hasta que sus pruebas pasan. Dónde corren lo dice la
@@ -107,12 +125,14 @@ Uso:
                                      3 revisión pendiente · 4 Docker no disponible
   fragua --version                Muestra la versión
 
+  Hay otras órdenes internas que esta ayuda no lista; están en docs/referencia-cli.md.
+
   (Instala el paquete y usa «fragua»: ejecutar sin instalarlo otras órdenes parecidas descarga paquetes ajenos.)
 
-Tras instalar, abre tu herramienta de código y pide el flujo:
-  Claude Code:       /forge "describe tu idea aquí"
-  Otra herramienta:  la skill forge, con la sintaxis de esa herramienta (por ejemplo /forge en Cursor,
-                     $forge en Codex); detalle por herramienta en docs/USO-EN-OTRAS-HERRAMIENTAS.md
+Tras instalar, abre tu herramienta de código y pide la primera tarea:
+  Claude Code:       /sdd.especificar "describe tu idea aquí"
+  Otra herramienta:  la misma orden con su sintaxis (por ejemplo /sdd-especificar en Cursor,
+                     $sdd-especificar en Codex); detalle por herramienta en docs/USO-EN-OTRAS-HERRAMIENTAS.md
 `;
 
 function uso() {
@@ -153,16 +173,23 @@ async function main() {
     const ayuda = await ayudaDe(comando);
     if (ayuda) { console.log(ayuda); return; }
   }
+  // Una opción mal escrita detiene la instalación antes de escribir nada
+  const desconocido = comando === "init" ? argumentoDesconocido(args.slice(1)) : null;
+  if (desconocido !== null) {
+    error(`fragua init no conoce «${desconocido}». No se ha escrito nada.\n  Qué hacer: revisa cómo está escrito; lo que admite está en fragua init --help.`, CODIGOS_SALIDA_MODO.CONFIGURACION);
+  }
+
   const global  = args.includes("--global") || args.includes("-g");
   const guided  = args.includes("--guided");
   const withUi  = args.includes("--ui");
   const presetIdx = args.findIndex(a => a === "--preset" || a.startsWith("--preset="));
+  // La opción sin valor llega como "" (no como «no pedida»): init la rechaza antes de escribir nada
   const preset  = presetIdx !== -1
-    ? (args[presetIdx].includes("=") ? args[presetIdx].split("=")[1] : args[presetIdx + 1])
+    ? (args[presetIdx].includes("=") ? args[presetIdx].split("=").slice(1).join("=") : (args[presetIdx + 1] ?? ""))
     : null;
   const templateIdx = args.findIndex(a => a === "--template" || a.startsWith("--template="));
   const template = templateIdx !== -1
-    ? (args[templateIdx].includes("=") ? args[templateIdx].split("=")[1] : args[templateIdx + 1])
+    ? (args[templateIdx].includes("=") ? args[templateIdx].split("=").slice(1).join("=") : (args[templateIdx + 1] ?? ""))
     : null;
 
   const valorDe = (nombre) => {
@@ -185,11 +212,14 @@ async function main() {
     case "update":
       cmdUpdate(global);
       break;
+    case "desinstalar":
+      process.exitCode = (await import("./comandos/desinstalar.js")).cmdDesinstalar(args.slice(1));
+      break;
     case "doctor":
       await cmdDoctor(args.slice(1));
       break;
     case "guardian":
-      process.exitCode = (await import("./comandos/guardian.js")).cmdGuardian(args.slice(1));
+      process.exitCode = await (await import("./comandos/guardian.js")).cmdGuardian(args.slice(1));
       break;
     case "memoria":
       process.exitCode = (await import("./comandos/guardian.js")).cmdMemoria(args.slice(1));
@@ -201,7 +231,7 @@ async function main() {
       process.exitCode = (await import("./esquema.js")).cmdEsquema(args.slice(1));
       break;
     case "config":
-      cmdConfig(args.slice(1));
+      await cmdConfig(args.slice(1));
       break;
     case "ui":
       cmdUi(args.slice(1)).catch(e => error(e.message));
@@ -209,6 +239,12 @@ async function main() {
     case "logs":
       cmdLogs(args.slice(1));
       break;
+    case "dora": {
+      // Carga perezosa: lee el registro de despliegues y las fechas de git; sin red ni modelo (spec 2026-12-05-metricas-dora-con-datos-propios)
+      const { cmdDora } = await import("./comandos/dora.js");
+      process.exitCode = cmdDora(args.slice(1));
+      break;
+    }
     case "export":
       import("./export.js").then(({ cmdExport }) => cmdExport(args.slice(1))).catch(e => error(e.message));
       break;

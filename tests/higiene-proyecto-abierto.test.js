@@ -58,13 +58,14 @@ describe("R003: política de seguridad", () => {
 });
 
 describe("R004: publicación con procedencia", () => {
-  test("CA-004-01: la lista documenta --provenance e id-token, con la etiqueta beta, y el flujo no existe aún", () => {
+  // La spec 2026-12-04-publicacion-con-procedencia sustituye lo que este criterio decía de que el flujo no existía
+  test("CA-004-01: la lista documenta --provenance e id-token, con la etiqueta beta, y dice que el flujo no se ha ejecutado", () => {
     const t = leer("RELEASE-CHECKLIST.md");
     assert.match(t, /npm publish[^\n]*--provenance/);
     assert.match(t, /id-token: write/);
     assert.match(t, /--tag beta/);
-    assert.match(t, /propuesta/i);
-    assert.equal(existsSync(join(RAIZ, ".github", "workflows", "publicar.yml")), false, "el flujo de publicación no se crea en esta entrega");
+    assert.match(t, /sin ejecutar nunca/i);
+    assert.equal(existsSync(join(RAIZ, ".github", "workflows", "publicar.yml")), true);
   });
 });
 
@@ -112,7 +113,8 @@ describe("R006: entrada bilingüe", () => {
 
   test("CA-006-03: la traducción conserva los avisos de estado", () => {
     const en = leer("README.en.md");
-    assert.match(en, /pre-beta/i);
+    // La spec 2026-12-05-textos-de-la-beta-publica sustituye el estado anterior por el que decidió el dueño el 2026-12-04
+    assert.match(en, /public experimental beta/i);
     assert.match(en, /Not published/i);
     assert.match(en, /Windows[^\n]*only supported platform|only supported platform[^\n]*Windows/i);
     assert.match(en, /Docker/);

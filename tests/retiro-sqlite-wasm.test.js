@@ -59,7 +59,7 @@ describe("R001: la dependencia", () => {
     "docs/MERCADO-CLASIFICACION.md", "docs-site/assets/data.js",
   ];
   for (const doc of VIGENTES) {
-    test(`CA-001-04: ${doc} no lista sqlite-wasm ni dice tres dependencias`, () => {
+    test(`CA-001-04: ${doc} no lista sqlite-wasm ni dice tres dependencias`, { skip: motivoDeOmision(RAIZ, doc) ?? false }, () => {
       const t = leer(doc);
       assert.doesNotMatch(t, /sqlite-wasm/i);
       assert.doesNotMatch(t, /tres dependencias|3 dependencias|three dependencies|3 \(<code>@anthropic/i);

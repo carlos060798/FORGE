@@ -6,6 +6,9 @@
  *                                      arma la publicación desde el estado del ciclo y la deja PENDIENTE
  *   pendientes                         lista la cola
  *   vista <id> [--archivos]            el texto exacto, el destino y la cuenta
+ *   historias <especificacion> [--destino owner/repo] [--preparar]
+ *                                      compara las historias con las incidencias de GitHub (solo lee);
+ *                                      --preparar deja las que faltan PENDIENTES (ADR-73)
  *   aprobar <id> --huella <hex>        publica (la aprobación explícita; sin --huella solo muestra y sale con 2)
  *   rechazar <id> [--motivo <texto>]
  *   estado                             interruptor, operaciones por proveedor, cola
@@ -34,16 +37,18 @@ import { ErrorAprobacion, aprobar, crearPendiente, leerAlcance, leerPendiente, l
 import { ErrorPublicacion, destinoDeReferencia, prepararPublicacion } from '../core/integraciones/publicacion.js';
 import { diagnosticarIntegraciones } from '../core/integraciones/doctor.js';
 import { comoDato } from '../core/integraciones/confianza.js';
+import { prepararHistorias, publicacionDeHistorias } from '../core/integraciones/historias.js';
 import { MODOS, PROVEEDORES } from '../core/integraciones/puerto.js';
+import { crearSincronizadorGitHub } from '../core/integraciones/proveedores/github-historias.js';
 import { crearProveedorGitHub } from '../core/integraciones/proveedores/github.js';
 import { crearProveedorGitLab } from '../core/integraciones/proveedores/gitlab.js';
 import { crearProveedorJira } from '../core/integraciones/proveedores/jira.js';
 
 const AGENTE_DE_LA_TAREA = 'desarrollador-backend';
-const FLAGS_CON_VALOR = new Set(['--cwd', '--proveedor', '--referencia', '--tipo', '--base', '--huella', '--motivo']);
-const FLAGS_BOOLEANOS = new Set(['--archivos', '--red']);
+const FLAGS_CON_VALOR = new Set(['--cwd', '--proveedor', '--referencia', '--tipo', '--base', '--huella', '--motivo', '--destino']);
+const FLAGS_BOOLEANOS = new Set(['--archivos', '--red', '--preparar']);
 /** Códigos de error de preparación que son un uso incorrecto (la entrada no tiene forma válida). */
-const CODIGOS_DE_USO = new Set(['referencia_no_valida', 'proveedor_no_valido', 'tipo_no_valido', 'tarea_no_valida', 'base_no_valida', 'destino_no_coincide', 'id_no_valido', 'huella_requerida', 'huella_no_valida']);
+const CODIGOS_DE_USO = new Set(['referencia_no_valida', 'proveedor_no_valido', 'tipo_no_valido', 'tarea_no_valida', 'base_no_valida', 'destino_no_coincide', 'id_no_valido', 'huella_requerida', 'huella_no_valida', 'especificacion_no_valida']);
 
 const USO = `Uso: fragua integraciones <subcomando>
 
@@ -51,7 +56,10 @@ const USO = `Uso: fragua integraciones <subcomando>
                                     (proveedor: github | gitlab | jira; referencia: org/repo#7, grupo/proyecto#7, ABC-7)
   publicar <tarea> --proveedor <p> --referencia <r> [--tipo comentario|propuesta] [--base <rama>]
                                     Arma la publicación desde el estado del ciclo y la deja PENDIENTE (no escribe en la plataforma)
-  pendientes                        Lista las publicaciones en cola
+  historias <especificacion> [--destino owner/repo] [--preparar]
+                                    Compara las historias de la especificación con las incidencias de GitHub. Es una
+                                    SIMULACIÓN: solo lee. --preparar deja las que faltan PENDIENTES de aprobación
+  pendientes                       Lista las publicaciones en cola
   vista <id> [--archivos]           Muestra el texto exacto, el destino y la cuenta
   aprobar <id> --huella <hex>       Muestra y publica lo aprobado; la huella (completa o ≥ 12 caracteres) es OBLIGATORIA y sale de «vista»
                                     (idempotente; un fallo de la plataforma lo deja reintentable)
@@ -74,7 +82,30 @@ export function fabricaPorDefecto(cfg, { token, usuario, auditoria, env }) {
   const comunes = { token, destinos: cfg.destinos, modo: cfg.modo, ...(auditoria ? { auditoria } : {}), ...(env ? { env } : {}) };
   if (cfg.nombre === 'github') return /** @type {any} */ (crearProveedorGitHub(comunes));
   if (cfg.nombre === 'gitlab') return /** @type {any} */ (crearProveedorGitLab({ ...comunes, host: cfg.host }));
-  return /** @type {any} */ (crearProveedorJira({ ...comunes, sitio: cfg.host, usuario: String(usuario ?? '') }));
+  return /** @type {any} */ (crearProveedorJira({ ...comunes, sitio: cfg.host, usuario: String(usuario ?? ''), ...(cfg.tokenConAmbitos ? { conAmbitos: true } : {}) }));
+}
+
+/**
+ * El sincronizador de historias, con las mismas garantías que los adaptadores.
+ * @param {import('../core/integraciones/config.js').ConfigProveedor} cfg
+ * @param {{ token: string, auditoria?: import('../core/integraciones/auditoria.js').AuditoriaIntegraciones, env?: Record<string, string|undefined> }} cred
+ */
+export function fabricaDeHistoriasPorDefecto(cfg, { token, auditoria, env }) {
+  return crearSincronizadorGitHub({ token, destinos: cfg.destinos, modo: /** @type {any} */ (cfg.modo), ...(auditoria ? { auditoria } : {}), ...(env ? { env } : {}) });
+}
+
+/** Una línea por historia, y los avisos. @param {import('../core/integraciones/proveedores/github-historias.js').Comparacion} c */
+function lineasDeComparacion(c) {
+  const numeros = (/** @type {number[]} */ n) => n.map((x) => `#${x}`).join(', ');
+  const lineas = c.historias.map((h) => {
+    if (h.estado === 'falta') return `  ${h.id}  se crearía: ${h.titulo}`;
+    const difiere = h.estado === 'distinta' ? ` · difiere en ${h.diferencias.join(' y ')}: no se modifica` : '';
+    const repetida = h.repetidas.length > 0 ? ` · su marca está también en ${numeros(h.repetidas)}` : '';
+    return `  ${h.id}  ya existe (#${h.numero})${difiere}${repetida}`;
+  });
+  for (const a of c.ajenas) lineas.push(`  AVISO: la marca de ${a.id} está en ${numeros(a.numeros)}, de alguien ajeno al equipo: no cuenta.`);
+  if (!c.completo) lineas.push('  AVISO: hay demasiadas incidencias para revisarlas todas: lo que aparece como «se crearía» podría existir ya.');
+  return lineas;
 }
 
 /**
@@ -82,6 +113,7 @@ export function fabricaPorDefecto(cfg, { token, usuario, auditoria, env }) {
  * @property {string} [cwd]
  * @property {Record<string, string|undefined>} [env]
  * @property {typeof fabricaPorDefecto} [fabrica]   solo pruebas: construye los adaptadores contra servidores falsos
+ * @property {typeof fabricaDeHistoriasPorDefecto} [fabricaHistorias]   solo pruebas: lo mismo para las historias
  * @property {(linea: string) => void} [salida]
  * @property {(linea: string) => void} [error]
  */
@@ -132,6 +164,7 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
   const err = (/** @type {string} */ l) => errCrudo(paraTerminal(l));
   const env = opciones.env ?? process.env;
   const fabrica = opciones.fabrica ?? fabricaPorDefecto;
+  const fabricaHistorias = opciones.fabricaHistorias ?? fabricaDeHistoriasPorDefecto;
 
   const [sub, ...resto] = args;
   const p = analizar(resto);
@@ -158,7 +191,7 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
     } catch (e) { err(`No se pudo cambiar el interruptor: ${corta(e instanceof Error ? e.message : e)}`); return 1; }
   }
 
-  const SUBS = ['leer', 'publicar', 'pendientes', 'vista', 'aprobar', 'rechazar', 'estado', 'doctor'];
+  const SUBS = ['leer', 'publicar', 'historias', 'pendientes', 'vista', 'aprobar', 'rechazar', 'estado', 'doctor'];
   if (!SUBS.includes(sub)) return uso(`Subcomando desconocido: «${corta(sub, 40)}»`);
 
   // Forma de los argumentos, antes de leer configuración, entorno o red
@@ -170,6 +203,7 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
     if (typeof flags['--proveedor'] !== 'string' || typeof flags['--referencia'] !== 'string') return uso('publicar necesita --proveedor y --referencia');
     if (flags['--tipo'] !== undefined && flags['--tipo'] !== 'comentario' && flags['--tipo'] !== 'propuesta') return uso('--tipo debe ser comentario o propuesta');
   }
+  if (sub === 'historias') { const m = exacto(1, 'historias <especificacion> [--destino owner/repo] [--preparar]'); if (m !== null) return m; }
   if (sub === 'vista') { const m = exacto(1, 'vista <id> [--archivos]'); if (m !== null) return m; }
   if (sub === 'aprobar') { const m = exacto(1, 'aprobar <id> --huella <hex>'); if (m !== null) return m; }
   if (sub === 'rechazar') { const m = exacto(1, 'rechazar <id> [--motivo <texto>]'); if (m !== null) return m; }
@@ -191,10 +225,17 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
   /** Secretos leídos durante esta ejecución, para enmascararlos en cualquier mensaje. @type {string[]} */
   const secretos = [];
   /** @param {import('../core/integraciones/config.js').ConfigProveedor} cfg */
-  const crearProveedor = (cfg) => {
+  const leerCredencial = (cfg) => {
     const token = leerToken(cfg, env);
     if (!token) throw new ErrorAprobacion('sin_credencial', `La variable ${cfg.tokenEnv ?? '(sin nombre)'} no está definida: ${cfg.nombre} no se puede usar.`);
     secretos.push(token);
+    return token;
+  };
+  /** @param {import('../core/integraciones/config.js').ConfigProveedor} cfg */
+  const crearSincronizador = (cfg) => fabricaHistorias(cfg, { token: leerCredencial(cfg), auditoria: auditoria(), env });
+  /** @param {import('../core/integraciones/config.js').ConfigProveedor} cfg */
+  const crearProveedor = (cfg) => {
+    const token = leerCredencial(cfg);
     /** @type {string|undefined} */
     let usuario;
     if (cfg.nombre === 'jira') {
@@ -215,6 +256,7 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
     switch (sub) {
       case 'leer': return await cmdLeer();
       case 'publicar': return cmdPublicar();
+      case 'historias': return await cmdHistorias();
       case 'pendientes': return cmdPendientes();
       case 'vista': return cmdVista();
       case 'aprobar': return await cmdAprobar();
@@ -311,6 +353,49 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
     return 0;
   }
 
+  // ── historias ──
+  async function cmdHistorias() {
+    const [spec] = posicionales;
+    if (!config.activa) { err(apagadas()); return 1; }
+    const cfg = config.proveedores.github;
+    if (cfg.modo === 'apagado') { err('La integración con github está apagada (github_modo). No se hizo ninguna petición.'); return 1; }
+    const unico = cfg.destinos.length === 1 ? cfg.destinos[0] : undefined;
+    const destino = typeof flags['--destino'] === 'string' ? flags['--destino'] : unico;
+    if (destino === undefined) return uso('historias necesita --destino owner/repo (hay varios en github_destinos)');
+    destinoDeReferencia('github', `${destino}#1`);
+    if (!destinoPermitido(cfg, destino)) { err(`El destino «${corta(destino, 80)}» no está en github_destinos. No se hizo ninguna petición.`); return 1; }
+    const preparar = flags['--preparar'] === true;
+    if (preparar && MODOS.indexOf(/** @type {any} */ (cfg.modo)) < MODOS.indexOf('proponer')) {
+      err(`github: el modo efectivo es «${cfg.modo}»${cfg.modoDelProyecto ? ` (el proyecto pide «${cfg.modoDelProyecto}», pero el proyecto no puede conceder escritura)` : ''} y crear incidencias necesita «proponer»: github_modo: proponer en .sdd/sdd.config.yaml Y, en TU entorno, FRAGUA_INTEGRACIONES_ESCRITURA=github. No se preparó nada.`);
+      return 1;
+    }
+    const { historias } = prepararHistorias(cwd, spec);
+    const comparacion = await crearSincronizador(cfg).compararHistorias(destino, historias);
+    salida(`Historias de ${spec} frente a ${destino}:`);
+    for (const l of lineasDeComparacion(comparacion)) salida(l);
+    const faltan = historias.filter((h) => comparacion.historias.some((x) => x.id === h.id && x.estado === 'falta'));
+    return preparar ? prepararLasQueFaltan(destino, spec, faltan, comparacion.completo) : soloSimular(destino, spec, faltan.length);
+  }
+
+  /** @param {string} destino @param {string} spec @param {number} faltan */
+  function soloSimular(destino, spec, faltan) {
+    salida('SIMULACIÓN: no se escribió nada en la plataforma ni se dejó nada pendiente.');
+    if (faltan > 0) salida(`Para dejar las que faltan pendientes de tu aprobación: fragua integraciones historias ${spec} --destino ${destino} --preparar`);
+    return 0;
+  }
+
+  /** @param {string} destino @param {string} spec @param {import('../core/integraciones/historias.js').Historia[]} faltan @param {boolean} completo */
+  function prepararLasQueFaltan(destino, spec, faltan, completo) {
+    if (!completo) { err('No se pudieron revisar todas las incidencias: no se preparó nada, para no duplicar.'); return 1; }
+    if (faltan.length === 0) { salida('No falta ninguna historia por crear: no se preparó nada.'); return 0; }
+    const { pendiente, nuevo } = crearPendiente(cwd, publicacionDeHistorias(destino, spec, faltan), { env, reabrirPublicado: true });
+    salida(`${nuevo ? 'Publicación preparada' : 'Ya estaba preparada'}: ${pendiente.id} (${faltan.length} incidencia(s) en ${destino}, estado ${pendiente.estado}).`);
+    salida('NO se escribió nada en la plataforma. Revísala con:');
+    salida(`  fragua integraciones vista ${pendiente.id}`);
+    salida(`  fragua integraciones aprobar ${pendiente.id} --huella <la huella de la vista>`);
+    return 0;
+  }
+
   // ── pendientes ──
   function cmdPendientes() {
     if (!config.activa) salida(apagadas());
@@ -335,7 +420,12 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
     salida(`Vista previa de ${v.id} (estado: ${v.estado})`);
     salida(`  Cuenta:      ${v.cuenta.proveedor}, modo ${v.cuenta.modo}${v.cuenta.modoDelProyecto ? ` (el proyecto pidió ${v.cuenta.modoDelProyecto}; lo reduce tu entorno)` : ''}${v.cuenta.host ? `, host ${v.cuenta.host}` : ''}${v.cuenta.variable ? `, token en la variable ${v.cuenta.variable}` : ''}`);
     salida(`  Destino:     ${corta(v.destino, 120)} (${corta(v.referencia, 120)})`);
-    salida(`  Operación:   ${v.operacion === 'proponer_cambio' ? `proponer un cambio: rama ${v.rama}, base ${v.base}, solicitud en BORRADOR` : 'comentar'}`);
+    const operaciones = {
+      comentar: 'comentar',
+      proponer_cambio: `proponer un cambio: rama ${v.rama}, base ${v.base}, solicitud en BORRADOR`,
+      crear_historias: `crear ${v.incidencias} incidencia(s) nueva(s); no se modifica, cierra ni borra ninguna`,
+    };
+    salida(`  Operación:   ${operaciones[v.operacion]}`);
     salida(`  Identificador de idempotencia: ${v.marcador}`);
     salida(`  Huella:      ${v.huella}`);
     salida('               (cubre proveedor, operación, destino, referencia y contenido: «aprobar --huella» la ata a esto)');
@@ -389,14 +479,17 @@ export async function ejecutarIntegraciones(args, opciones = {}) {
       return 2;
     }
     const r = await aprobar(cwd, id, {
-      config, auditoria: auditoria(), crearProveedor, secretos, env,
+      config, auditoria: auditoria(), crearProveedor, crearSincronizador, secretos, env,
       huella: flags['--huella'],
     });
     if (r.ok) {
       const x = r.resultado ?? {};
       if (r.yaPublicado) salida(`Ya estaba publicada: ${r.id}. No se llamó a la plataforma.`);
       else salida(`Publicada: ${r.id}${x.yaExistia ? ' (el identificador ya estaba en la plataforma: no se duplicó)' : ''}.`);
-      if (x.url) salida(`  ${x.url}`);
+      if (x.creadas) {
+        for (const h of x.creadas) salida(`  ${h.id}  creada: ${h.url ?? `#${h.numero}`}`);
+        for (const h of x.yaExistian ?? []) salida(`  ${h.id}  ya existía: ${h.url ?? `#${h.numero}`}`);
+      } else if (x.url) salida(`  ${x.url}`);
       if (x.rama) salida(`  rama: ${x.rama}${x.borrador === true ? ' · solicitud en borrador' : x.borrador === false ? ' · la plataforma NO confirmó que sea borrador: revísala' : ''}`);
       return 0;
     }

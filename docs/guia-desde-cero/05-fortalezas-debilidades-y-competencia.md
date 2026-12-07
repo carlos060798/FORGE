@@ -1,13 +1,16 @@
-# 05. Fortalezas, debilidades y competencia
+# 05. Fortalezas y debilidades
 
 > Tipo: Guía
-> Fecha: 2026-11-28. Base: `docs/analisis/DOFA-2026-11-28.md` (código de la rama `desarrollo` en `5e83456`) y `docs/analisis/COMPETIDORES-2026-11-28.md` (los dos son análisis internos, no publicados).
+> **Estado (2026-12-06): guía histórica del 2026-11-28, conservada en el paquete como referencia. No es el punto de entrada y, por ahora, no se recomienda a quien llega** (decisión provisional, pendiente de la persona titular: T-18). Las cifras y los estados de este capítulo son de su fecha; lo vigente está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md), [GARANTIAS-Y-LIMITES.md](../GARANTIAS-Y-LIMITES.md) y [PROBLEMAS-CONOCIDOS.md](../PROBLEMAS-CONOCIDOS.md). Fragua es una beta experimental, no apta para producción: las herramientas objetivo son Claude Code y Codex CLI, las demás son experimentales o no se han probado en una sesión real, y Windows es la referencia.
+> **Retirado el 2026-12-06:** las secciones de comparación con otras herramientas por nombre, los riesgos de absorción y los escenarios a 12 meses. Salían de resúmenes de buscador y de juicios de un crítico, no de pruebas, y la documentación de Fragua no compara con otras herramientas.
+> Las menciones de este capítulo a la rama local `tmp/unificar`, a `origin/desarrollo` y a otra sesión de trabajo son ramas y commits de aquellos días: no son referencias vigentes. Lo vigente está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md).
+> Fecha de los hechos: 2026-11-28. Base: `docs/analisis/DOFA-2026-11-28.md` (código de la rama `desarrollo` en `5e83456`; análisis interno, no publicado).
 
-**Escrito para:** una persona que no conoce Fragua (también llamado FORGE) ni a sus competidores y necesita decidir con honestidad si le conviene usarlo. No hace falta saber de desarrollo guiado por especificaciones: cada término se explica la primera vez que aparece.
+**Escrito el 2026-11-28 para:** una persona que no conoce Fragua (también llamado FORGE) y necesita decidir con honestidad si le conviene probarlo. No hace falta saber de desarrollo guiado por especificaciones: cada término se explica la primera vez que aparece.
 
 ## Cómo leer este capítulo
 
-Este capítulo no vende nada. Dice lo que Fragua hace bien, lo que hace mal o aún no hace, y frente a qué compite. Las fortalezas y las debilidades pesan lo mismo.
+Este capítulo dice lo que Fragua hace bien y lo que hace mal o aún no hace. Las fortalezas y las debilidades pesan lo mismo.
 
 Cada afirmación lleva una etiqueta que dice cuánta confianza merece:
 
@@ -36,20 +39,20 @@ Cada fortaleza va con su evidencia y con su límite. Una fortaleza sin límite e
 ### F1. El veredicto lo da un código de salida, no el modelo
 
 - **Qué es.** Las pruebas se ejecutan en un contenedor sin red. El ciclo decide «éxito» o «reintentar» por el código de salida. El modelo no puede convencer al sistema de que «ya está bien».
-- **Evidencia.** Los argumentos del `docker run` se comprobaron por mutación `[C]` (se alteró el código para ver si las pruebas lo notaban). Entre los marcos SDD revisados, ninguno presenta este rasgo como central `[C]`.
-- **Límite.** Esa comparación sale de resúmenes de buscador, no de las páginas oficiales de los otros marcos. No hay mediciones que contrasten este enfoque con los demás. El aislamiento con Docker real se comprobó solo en Windows; fuera de Windows queda sin comprobar.
+- **Evidencia.** Los argumentos del `docker run` se comprobaron por mutación `[C]` (se alteró el código para ver si las pruebas lo notaban).
+- **Límite.** No hay mediciones que contrasten este enfoque con otros, así que no se afirma que sea mejor. Que las pruebas pasen no prueba que el código sea correcto. El aislamiento con Docker real se comprobó solo en Windows; fuera de Windows queda sin comprobar.
 
-### F2. Honestidad documental
+### F2. Límites publicados
 
 - **Qué es.** El proyecto publica sus límites: una tabla de estado, una lista de límites conocidos y marcas de «sin probar».
-- **Evidencia.** De 61 afirmaciones auditadas por un crítico, 35 se cumplen, 10 en parte, 4 no y 12 no se pudieron verificar `[C]`. Los límites declarados coinciden con el código en su mayoría.
+- **Evidencia.** Un crítico contrastó las afirmaciones de la documentación con el código y halló que la mayoría se cumplen, otras en parte y otras no `[C]`; el recuento no se repitió aquí.
 - **Límite.** Hay incoherencias reales: cifras viejas, una ayuda desactualizada y un README que dice que el guardián «bloquea secretos» cuando no bloquea cualquier lectura (ver D5 y D6). Ser honesto en general no impide tener errores concretos.
 
 ### F3. Pruebas y CI
 
 - **Qué es.** CI significa integración continua: un servicio que ejecuta las pruebas automáticamente en cada cambio.
-- **Evidencia.** La suite local tiene unas 4900 pruebas. El 2026-11-28, sobre el commit `9689619`, la CI de GitHub pasó entera: Linux (Node 20 y 22), Windows y Docker real `[V]`.
-- **Límite.** El estado publicado el 2026-11-28 sobre `5e83456` estaba en rojo: fallaban 40 pruebas por fixtures de prueba (ver D13); la reparación solo está en local y su CI **no está verificada**. La CI no cubre macOS. El 2026-11-29 la suite local de `tmp/unificar` dio 5189 pruebas, 0 fallos y 35 omitidas, con tipos y `npm run emular` en verde `[V]`.
+- **Evidencia.** El 2026-11-28, sobre el commit `9689619`, la CI de GitHub pasó entera: Linux (Node 20 y 22), Windows y Docker real `[V]`. Las cifras de pruebas vigentes están en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md).
+- **Límite.** El estado publicado el 2026-11-28 sobre `5e83456` estaba en rojo: fallaban 40 pruebas por fixtures de prueba (ver D13), un periodo ya cerrado; el estado actual de la suite está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) y la CI de GitHub no se ha comprobado sobre los commits de la beta. La CI no cubre macOS.
 
 ### F4. Agnosticismo de diseño
 
@@ -59,8 +62,7 @@ Cada fortaleza va con su evidencia y con su límite. Una fortaleza sin límite e
 ### F5. Metodología completa en español
 
 - **Qué es.** Plantillas, comandos y guías en español para todo el flujo.
-- **Evidencia.** No se halló un marco equivalente en español `[C]`.
-- **Límite.** Es un nicho pequeño. «No se halló» viene de búsquedas de un crítico, no de un censo.
+- **Límite.** No se ha medido la calidad de los textos ni cuánta gente los usa; es un nicho pequeño.
 
 ### F6. Camino mínimo
 
@@ -86,20 +88,20 @@ Esta sección tiene la misma extensión y el mismo detalle que la anterior a pro
 | Id | Debilidad | Estado hoy |
 |---|---|---|
 | D1 | Difícil de reproducir sin Claude Code, clave de Anthropic y Docker | Abierta |
-| D2 | El guardián rompía la herramienta tras `init` en proyectos `commonjs` | Corregida e integrada en `tmp/unificar` (2026-11-29); sin publicar |
-| D3 | El primer paso documentado probablemente se detiene | Corregida en `tmp/unificar` (constitución provisional); sin probar en Claude Code real |
+| D2 | El guardián rompía la herramienta tras `init` en proyectos `commonjs` | Corregida en 5.0.0-beta.1 (el instalador copia `guardian/package.json`); ver «Estado» en D2 |
+| D3 | El primer paso documentado probablemente se detiene | Corregida en 5.0.0-beta.1 (constitución provisional); sin probar en una sesión real |
 | D4 | El marco no se aplica a sí mismo | Abierta |
 | D5 | El guardián no bloquea cualquier lectura de secretos | Parcial: `Read` de claves y rutas, `eval`, N1 y (desde el 2026-11-30) `cat .en*` corregidos; `curl -d @.env` y `cat ~/.ssh/id_rsa` por Bash siguen pasando (repetido el 2026-12-01) |
-| D6 | Documentación desactualizada o contradictoria | Abierta (la ayuda de `fragua --help` ya no recomienda `fragua mcp`; falta la documentación) |
-| D7 | `fragua ui` no arranca en Windows | Corregida en `tmp/unificar`; sin publicar |
+| D6 | Documentación desactualizada o contradictoria | Abierta (la ayuda de `fragua --help` ya no recomienda `fragua mcp`; falta la documentación; ver D6) |
+| D7 | `fragua ui` no arranca en Windows | Corregida en 5.0.0-beta.1 (`pathToFileURL` en `cli/comandos/ui.js`); sin probar en una sesión real |
 | D8 | Madurez: un mantenedor, paquete sin publicar | Abierta |
 | D9 | Superficie grande | Abierta |
 | D10 | Aprobaciones con clave local | Abierta |
 | D11 | Tiempos de arranque | Informativa |
 | D12 | Mensaje contradictorio sobre el público | Abierta |
-| D13 | La integración publicada el 2026-11-28 estaba en rojo (fixtures de prueba) | Reparada en local, sin publicar; CI sin verificar |
+| D13 | La integración publicada el 2026-11-28 estaba en rojo (fixtures de prueba) | Reparada (periodo histórico cerrado); estado actual de la suite en ESTADO-ACTUAL.md |
 | D14 | Contenido generado por IA y autoverificado | Abierta |
-| D15 a D20 | Alias del estado, `init --help` que instalaba, CRLF en `config get`, presets sin efecto, contradicciones menores, guardián evadible | Ver el DOFA; D15, D16 y D17 corregidas en `tmp/unificar`; D18 y D19 sin verificar de nuevo; D20 parcial (ver D5) |
+| D15 a D20 | Alias del estado, `init --help` que instalaba, CRLF en `config get`, presets sin efecto, contradicciones menores, guardián evadible | Ver el DOFA; D15, D16 y D17 corregidas en la rama de aquel día (`tmp/unificar`, histórica) y no se volvieron a comprobar aquí; D18 y D19 sin verificar de nuevo; D20 parcial (ver D5) |
 
 ### D1. Reproducibilidad
 
@@ -107,16 +109,16 @@ Esta sección tiene la misma extensión y el mismo detalle que la anterior a pro
 - **Vías parciales sin clave de Anthropic.** Ollama (modelos locales), el proveedor de pruebas, `--motor clasico` y `fragua verificar` `[V]`.
 - **Puntuación.** Un crítico lo puntuó 4 de 10 `[O]`. Es una opinión, no una medida.
 
-### D2. El guardián quedaba roto tras `init` (corregido e integrado en `tmp/unificar`, sin publicar)
+### D2. El guardián quedaba roto tras `init` (en versiones anteriores; corregido en 5.0.0-beta.1)
 
-- **Qué pasaba.** El guardián es un conjunto de hooks (programas que se ejecutan antes de que el agente use una herramienta) que bloquea acciones peligrosas. En proyectos con `"type": "commonjs"` (lo que escribe `npm init -y`), los hooks, escritos como módulos ESM, fallaban con «Cannot use import statement outside a module». Como el guardián «falla cerrado» (ante un error, bloquea), bloqueaba la herramienta entera `[V]`.
-- **Estado.** Corregido en el commit `86b8d4c` (fusión `809032d`): `init` copia `guardian/package.json` con `"type": "module"`. Está integrado en la rama local `tmp/unificar` y **no publicado**: quien instale desde la rama publicada (`5e83456`) sigue sufriéndolo. Un barrido de instalación lo confirmó desde el paquete empaquetado.
+- **Qué pasaba.** El guardián es un conjunto de hooks (programas que se ejecutan antes de que el agente use una herramienta) que bloquea acciones peligrosas. En proyectos con `"type": "commonjs"` (lo que escribe `npm init -y`), los hooks, escritos como módulos ESM, fallaban con «Cannot use import statement outside a module». Como en Claude Code un error del guardián bloquea la acción (no es lo mismo en todas las herramientas: ver [GARANTIAS-Y-LIMITES.md](../GARANTIAS-Y-LIMITES.md)), bloqueaba la herramienta entera `[V]`.
+- **Estado.** Corregido en el commit `86b8d4c` (fusión `809032d`): `init` copia `guardian/package.json` con `"type": "module"`. Quien instale una versión anterior a esa corrección (como `5e83456`, el commit sobre el que se escribió este capítulo) sigue sufriéndolo. El código actual copia `guardian/package.json` (comprobado en `cli/comandos/instalar.js`); sigue pendiente verlo dentro de una sesión real de Claude Code. Un barrido de instalación lo confirmó desde el paquete empaquetado.
 
 ### D3. El primer paso del camino documentado probablemente se detiene
 
 - **Qué pasa.** `/sdd.especificar` ordena «ejecuta /sdd.constitucion primero» y sale con error 1 si falta `.sdd/memoria/constitucion.md`. Tras `init` esa carpeta está vacía y `/sdd.constitucion` no se instala en el perfil esencial `[V por lectura e instalación real]`.
 - **Qué falta.** Ejecutarlo dentro de Claude Code para saber si el modelo se detiene o sigue por su cuenta `[D]`.
-- **Actualización 2026-11-29.** En `tmp/unificar`, `/sdd.especificar` ya no se detiene: si falta la constitución crea una provisional («BORRADOR — sin ratificar», con la fecha de ratificación sin rellenar; no ratifica nada) y sigue. Falta verlo en Claude Code real.
+- **Actualización 2026-11-29 (rama de aquel día, `tmp/unificar`, histórica; el comando actual conserva el comportamiento).** `/sdd.especificar` ya no se detiene: si falta la constitución crea una provisional («BORRADOR — sin ratificar», con la fecha de ratificación sin rellenar; no ratifica nada) y sigue. Falta verlo en una sesión real de Claude Code.
 
 ### D4. El marco no se aplica a sí mismo
 
@@ -128,17 +130,17 @@ Esta sección tiene la misma extensión y el mismo detalle que la anterior a pro
 ### D5. El guardián no bloquea cualquier lectura de secretos
 
 - **Lo que pasaba (2026-11-28).** Pasaban `cat .en*`, `cat .e?v`, `curl -d @.env`, `cat ~/.ssh/id_rsa` y la herramienta Read sobre `~/.ssh/id_rsa`. Se bloqueaban `cat .env` y `rm -rf /` `[V]`.
-- **Lo que pasa hoy (2026-12-01, repetido en `tmp/unificar` a5557f2; el 2026-11-29 pasaban también `cat .en*` y `cat .e?v`).** `cat .en*` y `cat .e?v` ya se bloquean `[V]`; siguen pasando `curl -d @.env`, `cat ~/.ssh/id_rsa` por Bash, `x=.env; cat $x` y `cat "$(echo .env)"` `[V]`. La herramienta `Read` (y `Grep` y `Glob`) sobre `~/.ssh/id_rsa`, `.aws/credentials`, `.npmrc` y `.netrc` **ya se bloquea** `[V]`.
-- **Matiz justo.** La documentación lo llama «red de seguridad, no un límite», y las garantías fuertes son del motor del ciclo, no del hook.
+- **Lo que pasa hoy (2026-12-01, repetido en la rama histórica `tmp/unificar` a5557f2; el 2026-11-29 pasaban también `cat .en*` y `cat .e?v`).** `cat .en*` y `cat .e?v` ya se bloquean `[V]`; siguen pasando `curl -d @.env`, `cat ~/.ssh/id_rsa` por Bash, `x=.env; cat $x` y `cat "$(echo .env)"` `[V]`. La herramienta `Read` (y `Grep` y `Glob`) sobre `~/.ssh/id_rsa`, `.aws/credentials`, `.npmrc` y `.netrc` **ya se bloquea** `[V]`.
+- **Matiz.** La documentación lo llama «red de seguridad, no un límite», y lo más firme está en el motor del ciclo, no en el hook.
 - **Lo que está mal.** El README dice que el guardián «bloquea secretos», y eso está inflado `[V]`.
 
 ### D6. Documentación desactualizada o contradictoria
 
-Cifras viejas (24 frente a 53 especificaciones; 31 frente a 34 pruebas omitidas); `fragua --help` no lista `aprobar` aunque la guía lo exige (comprobado de nuevo el 2026-11-29: sigue sin listarlo); la ayuda `/sdd.ayuda` enseña una sintaxis que ya no existe; el README da por abierto un hueco que el código ya cierra `[V/C]`. Nótese que el error va en las dos direcciones: a veces la documentación promete de más y a veces de menos.
+Cifras viejas (24 frente a 53 especificaciones; 31 frente a 34 pruebas omitidas); el 2026-11-29 `fragua --help` no listaba `aprobar` aunque la guía lo exigía (hoy sí lo lista, según `cli/index.js`); la ayuda `/sdd.ayuda` enseña una sintaxis que ya no existe; el README da por abierto un hueco que el código ya cierra `[V/C]`. Nótese que el error va en las dos direcciones: a veces la documentación promete de más y a veces de menos.
 
 ### D7. `fragua ui` no arranca en Windows
 
-`cli/comandos/ui.js:33` importaba una ruta absoluta sin convertirla a URL `[V]`. Afecta a una interfaz opcional, no al ciclo. Corregido en `tmp/unificar` (`pathToFileURL`); sin publicar.
+`cli/comandos/ui.js:33` importaba una ruta absoluta sin convertirla a URL `[V]`. Afecta a una interfaz opcional, no al ciclo. Corregido después (`pathToFileURL` en `cli/comandos/ui.js`); no se probó en una sesión real.
 
 ### D8. Madurez
 
@@ -154,19 +156,19 @@ Las aprobaciones se firman con una clave local legible por el mismo usuario. No 
 
 ### D11. Tiempos
 
-Medidos en una máquina Windows: `--help` 0,5 s, `doctor` 7,4 s, `init` 23,9 s en su primera ejecución `[V]`. Otro crítico midió 4 a 12 s por orden y 2 min 43 s para instalar el paquete `[C]`. Varía según la orden y la máquina; no es un defecto grave, pero sí una fricción.
+Algunas órdenes tardan según la máquina. La guía no da tiempos porque los de su fecha no se repitieron; no es un defecto grave, pero sí una fricción.
 
 ### D12. Mensaje contradictorio sobre el público
 
 El README dice «No (todavía)» a quien espera algo «no-code» y que se necesita Docker y una clave. En cambio `/forge` se dirige al «citizen developer» (persona sin formación técnica) y promete «yo me encargo del resto» `[V]`.
 
-### D13. La integración publicada hoy está en rojo
+### D13. La integración publicada el 2026-11-28 estaba en rojo (periodo cerrado)
 
-En `origin/desarrollo` (`5e83456`) fallaban 40 pruebas en Linux y en Windows, casi todas de `fragua run` y `fragua resume`: el comando se detenía antes con «No se puede leer la spec para comprobar su aprobación» `[V]`. **La causa eran los fixtures de las pruebas**, que no preparaban una spec con aprobación firmada frente a la puerta nueva (mensaje del commit `8604ee2`); no era un defecto del producto ni tenía relación con el alias `especificacion_activa`. El commit anterior (`9689619`) estaba en verde. La reparación está solo en local (`e656da5` en el `desarrollo` de la otra sesión); si hoy la CI está en verde sobre un commit publicado **no está verificado**.
+El 2026-11-28, en la rama publicada de entonces (`5e83456`), fallaban 40 pruebas en Linux y en Windows, casi todas de `fragua run` y `fragua resume`: el comando se detenía antes con «No se puede leer la spec para comprobar su aprobación» `[V]`. **La causa eran los fixtures de las pruebas**, que no preparaban una spec con aprobación firmada frente a la puerta nueva (mensaje del commit `8604ee2`); no era un defecto del producto ni tenía relación con el alias `especificacion_activa`. El commit anterior (`9689619`) estaba en verde. Hubo un periodo, ya cerrado, en que la integración estaba en rojo por esos fixtures; el estado actual de la suite está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md), y si la CI de GitHub está en verde sobre un commit publicado **no está verificado**.
 
 ### D14. Contenido mayoritariamente generado por IA y autoverificado
 
-381 de unos 411 commits están bajo un mismo usuario local; en el índice, la verificación habitual es «autoevaluación» sin revisión independiente `[C]`. Esto no invalida el contenido, pero quita una capa de control que otros proyectos sí tienen.
+Casi todos los commits están bajo un mismo usuario local y, en el índice de especificaciones, la verificación habitual es «autoevaluación» sin revisión independiente `[C]`. Esto no invalida el contenido, pero quita una capa de control que otros proyectos sí tienen.
 
 ### Balance de las dos secciones
 
@@ -174,111 +176,11 @@ El DOFA lista ocho fortalezas y veinte debilidades (D1 a D20; esta sección deta
 
 ---
 
-## 3. Las alternativas, explicadas
+## 3. Comparaciones con otras herramientas (retiradas)
 
-**Aviso.** La información de esta sección procede de resúmenes de buscador consultados el 2026-11-28. No se abrieron las páginas oficiales. Las cifras (estrellas, precios) pueden estar desactualizadas o contradecirse entre fuentes. Todo lo que dice «`[NV]`» no se pudo comprobar. No se hicieron pruebas de ninguna de estas herramientas.
+Una versión anterior de este capítulo describía por nombre otros marcos y asistentes, traía una tabla comparativa, un mapa de posicionamiento y una lista de dónde Fragua era «diferente», «iba por detrás» o era «indistinguible». **Se retira el 2026-12-06**: la información de esas secciones salía de resúmenes de buscador consultados el 2026-11-28 (ninguna página oficial se abrió, ninguna herramienta se probó) y no hay mediciones que comparen los enfoques. Una tabla así envejece en semanas y pesa más de lo que prueba. Si necesitas comparar, abre las páginas oficiales de lo que te interese y prueba cada herramienta en tu proyecto.
 
-### 3.1 Marcos de desarrollo guiado por especificaciones
-
-**GitHub Spec Kit.** Es un kit de código abierto de GitHub. Se instala con una línea de órdenes (`specify init`) y propone un flujo por fases `[NV]`. (Una versión anterior detallaba las fases como «principios, especificación, plan, tareas, implementación»; ese detalle lo añadió quien redactó la guía y no está en las fuentes consultadas, así que se retira.) Según los resúmenes se lanzó en septiembre de 2025, su web indica más de 96 000 estrellas y más de 30 integraciones, y un blog de terceros lo da como MIT. La fecha exacta de esas cifras `[NV]`.
-
-**OpenSpec.** Es una alternativa ligera. En lugar de varios documentos por fase, mantiene un documento de especificación «vivo» y un ciclo de tres pasos: proponer, aplicar, archivar. Es MIT, se instala con npm (Node 20.19 o superior) y cubre entre 20 y 25 herramientas. Las estrellas varían mucho entre fuentes `[NV]`. Se posiciona contra el exceso de ceremonia.
-
-**BMAD-METHOD.** Es un método donde varios agentes de IA hacen de roles de un equipo ágil (los roles concretos `[NV]`: un detalle añadido sin fuente en una versión anterior se retira). Una fuente secundaria le atribuye unas 49 000 estrellas en junio de 2026. Su licencia `[NV]`.
-
-**Kiro (AWS).** Es un IDE (editor de código) propietario de Amazon, construido alrededor de las especificaciones. Tiene un plan gratuito y planes por créditos. Los precios hallados son de agosto de 2025 y cambian `[NV]`.
-
-**Tessl.** Es un registro de skills y especificaciones. Estuvo en beta cerrada y, desde enero de 2026, se reposicionó hacia un registro de skills con una alianza de seguridad (Snyk). Su precio no es público.
-
-### 3.2 Agentes e IDEs que ya traen planificación propia
-
-Un agente de programación es un asistente de IA que lee y modifica código. Varios ya traen un «modo plan» (el agente propone un plan y espera aprobación antes de escribir código), de modo que parte de lo que hace Fragua ya viene incluido.
-
-- **Claude Code.** El agente de Anthropic sobre el que Fragua se apoya. Tiene modo plan, skills, hooks, plugins y un sandbox (jaula de sistema operativo) con restricción de red y de escritura. Si el sandbox no puede arrancar, por defecto se ejecuta sin él salvo que se configure lo contrario. Los precios muestran discrepancias entre blogs.
-- **Cursor.** Editor con IA, propietario, con modo plan. Su estructura de precios cambia y las fuentes se contradicen.
-- **GitHub Copilot.** Tiene un agente de plan en VS Code que se puede entregar a un agente en la nube. Su integración oficial con Spec Kit está sin confirmar.
-- **Aider.** Herramienta de terminal, licencia Apache 2.0, unas 50 000 estrellas, con un «modo arquitecto». Dos fuentes lo describen con poca actividad reciente.
-- **Devin.** Un «ingeniero autónomo» en la nube, propietario. Sus planes y precios muestran discrepancias.
-
-### 3.3 Tabla comparativa por dimensiones
-
-«Sin comprobar» significa que ni los resúmenes ni este equipo lo verificaron. La columna de Fragua es la única respaldada por revisión del código; las demás son lo que dicen resúmenes de buscador.
-
-| Dimensión | Fragua | Spec Kit | OpenSpec | BMAD-METHOD | Kiro | Tessl | Agentes con plan propio |
-|---|---|---|---|---|---|---|---|
-| Tipo | Marco de línea de órdenes, MIT | Kit de código abierto, MIT según un blog | Ligero, MIT | Método de agentes con roles | IDE propietario | Registro de skills | Productos (Claude Code, Cursor, Copilot, Aider, Devin) |
-| Flujo spec, plan, tareas | Sí `[V]` | Sin comprobar | Sin comprobar | Sin comprobar | Sin comprobar | Sin comprobar | Plan sí; spec formal sin comprobar |
-| Verificar ejecutando en contenedor sin red y decidir por código de salida | Sí, rasgo central `[C]` | Sin comprobar; no se presenta como central | Sin comprobar | Sin comprobar | Sin comprobar | Sin comprobar | Claude Code: sandbox parecido, no cierra el ciclo; Devin: entornos propios |
-| Idioma de la metodología | Español completo | Sin comprobar | Sin comprobar | Sin comprobar | Sin comprobar | Sin comprobar | No aplica |
-| Herramientas cubiertas | 12 destinos de instalación (ninguno de terceros probado) | 30 o más según su web `[NV]` | 20 a 25 | Sin comprobar | Es su propio IDE | Sin comprobar | Cada uno es la suya |
-| Adopción y comunidad | Un mantenedor, sin publicar | Más de 96 000 estrellas según su web `[NV]` | Dispar entre fuentes `[NV]` | Unas 49 000 estrellas, jun. 2026 `[NV]` | Respaldo de AWS | Beta cerrada, luego registro | Grandes, salvo Aider con poca actividad reciente |
-| Respaldo institucional | Ninguno | GitHub | Sin comprobar | Sin comprobar | AWS | Con alianza de seguridad (Snyk) | Empresas grandes |
-| Coste | Gratuito más coste del modelo; tope de 2 USD por defecto `[C]` | Sin comprobar | Sin comprobar | Sin comprobar | Plan gratuito y créditos; datos de ago. 2025 `[NV]` | No público | Discrepancias entre blogs |
-| Ligereza | Superficie grande (D9) | Sin comprobar | Se posiciona como ligero | Sin comprobar | Sin comprobar | Sin comprobar | Depende |
-| Interoperar con las otras | Exporta a Spec Kit y OpenSpec, sin probar con herramientas reales | Sin comprobar | Sin comprobar | Sin comprobar | Sin comprobar | Sin comprobar | No aplica |
-
-Fuentes: resúmenes de buscador y las páginas listadas en `COMPETIDORES-2026-11-28.md` (análisis interno, no publicado) (entre ellas el artículo de Martin Fowler sobre tres herramientas SDD), consultadas el 2026-11-28. Ninguna página oficial se abrió.
-
-### 3.4 Mapa de posicionamiento (retirado)
-
-Una versión anterior de esta guía incluía un mapa de dos ejes que colocaba a Spec Kit, OpenSpec, BMAD, Kiro y los agentes con modo plan en «verificación débil». **Se retira el 2026-11-29**: ninguna de las fuentes consultadas dice eso. Lo que las fuentes permiten afirmar es otra cosa: de esas herramientas **no se comprobó** si verifican ejecutando (la tabla anterior lo marca «Sin comprobar»), y ninguna de las páginas oficiales se abrió. Un mapa que las pone en «verificación débil» presentaba como hecho una opinión sin evidencia, y por eso no se conserva ni siquiera rotulado.
-
-Lo único que se mantiene, con su cautela: Fragua presenta como rasgo central ejecutar el código en un contenedor sin red y decidir por código de salida `[C]`; que otros no lo presenten como central no demuestra que no lo hagan, y no hay mediciones que comparen los enfoques.
-
---- SBX
-  OTR --- SK
-  FRA -.- OTR
-  SBX -.- SK
-```
-
-Qué debe verse: Fragua es la única caja del cuadrante superior izquierdo (verificación fuerte, adopción baja); casi todos los demás están en la fila de abajo, con verificación débil o sin comprobar.
-
----
-
-## 4. Dónde es diferente, dónde va por detrás, dónde es indistinguible
-
-Estas conclusiones vienen de las fuentes de los competidores (resúmenes) más el DOFA.
-
-### Dónde sí es diferente
-
-1. **Verificar ejecutando, sin red, y decidir por código de salida.** Entre los marcos SDD revisados, ninguno lo presenta como rasgo central. El sandbox de Claude Code y los entornos de Devin se acercan, pero ninguno cierra el bucle «genera, ejecuta, decide el reintento por código». Cautela: no hay mediciones y la comparación parte de resúmenes.
-2. **Metodología completa en español.** Diferencial real pero en un nicho pequeño.
-3. **Verificación utilizable por separado** (`fragua verificar`, MCP, sin modelo). Es una parte separable, aunque sin probar con terceros.
-
-### Dónde va por detrás
-
-1. **Adopción y comunidad.** Decenas de miles de estrellas en otros frente a un paquete sin publicar con un solo mantenedor.
-2. **Cobertura de herramientas.** 12 destinos (ninguno de terceros probado) frente a 30 o más.
-3. **Respaldo institucional.** Spec Kit (GitHub) y Kiro (AWS) tienen empresas detrás.
-4. **Madurez práctica.** Camino inicial con tropiezos (D3, corregido en local, sin probar en Claude Code real), integración publicada en rojo el 2026-11-28 (D13, reparada solo en local), gobierno incoherente (D4).
-5. **Revisión independiente.** Casi todo el contenido es generado y autoverificado (D14).
-
-### Dónde es indistinguible
-
-1. **El flujo especificación, plan y tareas.** Es el mismo patrón que Spec Kit y Kiro.
-2. **Skills, hooks y plugins en Markdown.** Es el mecanismo estándar.
-3. **El modo plan.** Claude Code, Copilot, Cursor y Aider ya lo traen.
-
-```mermaid
-flowchart LR
-  subgraph DIF["Diferente"]
-    D1["Verificar por codigo de salida en contenedor sin red"]
-    D2["Metodologia en espanol"]
-    D3["Verificacion separable"]
-  end
-  subgraph IND["Indistinguible"]
-    I1["Flujo spec, plan, tareas"]
-    I2["Skills, hooks, plugins"]
-    I3["Modo plan"]
-  end
-  subgraph ATR["Por detras"]
-    T1["Adopcion y comunidad"]
-    T2["Cobertura de herramientas"]
-    T3["Respaldo institucional"]
-  end
-```
-
-Qué debe verse: tres columnas con tres elementos cada una; la columna «Diferente» es la más pequeña en peso práctico y la de «Por detrás» es la más grande en tamaño de lo que falta.
+Lo que sí consta de Fragua, sin comparar: el rasgo que el proyecto presenta como propio es ejecutar las pruebas en un contenedor sin red (opcional) y decidir por código de salida (F1); el flujo especificación, plan y tareas y el modo plan son patrones comunes; la verificación se puede usar por separado (F7).
 
 ---
 
@@ -288,13 +190,13 @@ Qué debe verse: tres columnas con tres elementos cada una; la columna «Diferen
 
 ```mermaid
 flowchart TB
-  S["Quiero probar Fragua"] --> Q1{"Tengo Claude Code, clave de Anthropic y Docker?"}
+  S["Quiero probar Fragua"] --> Q1{"Tengo Claude Code o Codex CLI, clave de un proveedor y, si las pruebas van en contenedor, Docker?"}
   Q1 -- "No" --> R1["Todavia no. Solo fragua verificar o Ollama si te interesa la verificacion"]
   Q1 -- "Si" --> Q2{"Es para un equipo que lo adoptara como proceso?"}
   Q2 -- "Si, mas de unas pocas personas" --> R2["No lo adoptes hoy como proceso. Haz un piloto individual"]
   Q2 -- "No, es personal" --> Q3{"Lo que me interesa es la verificacion o la metodologia en espanol?"}
   Q3 -- "Si" --> R3["Adecuado para un piloto personal, con los defectos conocidos a la vista"]
-  Q3 -- "No, quiero solo planificar" --> R4["Usa el modo plan de tu agente o un marco ligero"]
+  Q3 -- "No, quiero solo planificar" --> R4["Usa el modo plan de tu herramienta"]
 ```
 
 Qué debe verse: la mayoría de los caminos terminan en «todavía no», «piloto individual» o «usa otra cosa»; solo uno llega a «adecuado», y con condiciones.
@@ -310,8 +212,8 @@ Recomendación: no es para ti hoy. El propio README dice «No (todavía)» a ese
 **Perfil C. Desarrollador individual curioso con Claude Code, clave y Docker.**
 Recomendación: es el perfil para el que está pensado. Haz un piloto en un proyecto pequeño, no crítico. Espera tropiezos en el primer paso (D3), aplica primero el arreglo del guardián si te toca un proyecto `commonjs` (D2) y no confíes en el guardián como protección de secretos (D5).
 
-**Perfil D. Persona o equipo que ya usa Spec Kit u OpenSpec y quiere verificar de verdad.**
-Recomendación: no cambies de marco. Usa solo `fragua verificar` (funciona sin modelo, MCP, exportación a Spec Kit y OpenSpec), y trátalo como una capa añadida. La exportación y la interoperación están sin probar con herramientas reales `[V]`, así que haz una prueba corta antes de depender de ella.
+**Perfil D. Persona o equipo que ya tiene su propio método y solo quiere un veredicto aislado de las pruebas.**
+Recomendación: no cambies de método. Usa solo `fragua verificar` (funciona sin modelo y se expone por MCP), y trátalo como una capa añadida. Necesita Docker y la integración por MCP se probó en local con dos clientes (ver [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md)); haz una prueba corta antes de depender de ella.
 
 **Perfil E (extra). Hispanohablante que enseña o aprende SDD.**
 Recomendación: la metodología en español y la honestidad documental son útiles como material. Úsalo como lectura, no como proceso de producción.
@@ -324,8 +226,8 @@ Situación: les gustó la idea de que el modelo no decida solo cuándo algo est�
 **Ejemplo 2. Una desarrolladora con Claude Code y Docker quiere probarlo un fin de semana.**
 Situación: proyecto personal de baja criticidad. Decisión: sí, como piloto. Preparación: ejecutar `doctor`, crear a mano `.sdd/memoria/constitucion.md` si el primer paso se detiene (D3; esa solución es una sugerencia sin probar) y no depender del guardián para proteger secretos (D5).
 
-**Ejemplo 3. Un equipo ya usa OpenSpec y sufre código «verificado» solo por el modelo.**
-Situación: quieren una comprobación real. Decisión: añadir solo `fragua verificar` y exportar desde OpenSpec. Condición: probar la interoperación primero, porque no hay prueba con la herramienta real `[V]`.
+**Ejemplo 3. Un equipo ya tiene su método y sufre código «verificado» solo por el modelo.**
+Situación: quieren una comprobación real. Decisión: añadir solo `fragua verificar`. Condición: probarlo antes en un proyecto pequeño, porque no hay prueba con su flujo real `[V]`.
 
 **Ejemplo 4. Alguien sin Docker y sin clave de Anthropic.**
 Situación: quiere «probar Fragua». Decisión: todavía no el ciclo completo. Vías parciales: Ollama, el proveedor de pruebas, `--motor clasico` y `fragua verificar` (D1). No obtendrá la propuesta de valor central.
@@ -333,149 +235,22 @@ Situación: quiere «probar Fragua». Decisión: todavía no el ciclo completo. 
 **Ejemplo 5. Un instalador pega en su documentación interna `npx fragua init`.**
 Situación: el paquete no está publicado. Decisión: no hacerlo. `npx` ejecutaría lo que exista en npm con ese nombre (A7); el README ya avisa de que `npx forge` descarga otro paquete `[V]`. Instalar solo desde el repositorio, tal como lo documenta el proyecto (la instalación documentada no se pudo comprobar).
 
-**Ejemplo 6. Una responsable técnica evalúa si merece la pena el esfuerzo frente a esperar al producto base.**
-Situación: usa Claude Code a diario y el plan nativo le basta. Decisión: seguir con el modo plan nativo; revisar Fragua si necesita verificación aislada con decisión por código. Razón: la planificación es la parte más expuesta a absorción (sección 6).
+**Ejemplo 6. Una responsable técnica evalúa si merece la pena el esfuerzo frente a quedarse con el modo plan de su herramienta.**
+Situación: usa Claude Code a diario y el plan nativo le basta. Decisión: seguir con el modo plan nativo; revisar Fragua si necesita verificación aislada con decisión por código.
 
 ---
 
-## 6. Riesgos de absorción y escenarios a 12 meses
+## 6. Riesgos de absorción y escenarios a 12 meses (retirados)
 
-**Absorción** significa que un producto base (Claude Code, Copilot, Cursor) incorpora de serie lo que hace una herramienta como Fragua, y esta deja de hacer falta. La fuente de los riesgos son resúmenes y juicios de un crítico `[C]`; son hipótesis, no previsiones medidas.
-
-### Relación con los productos base
-
-```mermaid
-flowchart LR
-  BASE["Producto base: Claude Code u otro agente"]
-  FRA["Fragua"]
-  BASE -->|"ofrece modo plan y skills"| FRA
-  BASE -->|"ofrece sandbox y hooks"| FRA
-  FRA -->|"usa como motor y destino de instalacion"| BASE
-  FRA -->|"anade ciclo verificado y metodologia"| EXTRA["Capa propia"]
-  EXTRA -.->|"si el base la copia, desaparece"| BASE
-```
-
-Qué debe verse: las flechas entre el producto base y Fragua van en los dos sentidos; Fragua depende del producto base, y la capa propia (línea punteada) es lo único que el producto base podría copiar.
-
-### Línea de riesgo por componente
-
-El riesgo de que el producto base lo absorba, según el análisis fuente: alto para la planificación y las skills, medio para el guardián y el sandbox, bajo a medio para el ciclo verificado.
-
-```mermaid
-flowchart LR
-  P["Planificacion y skills: riesgo ALTO"] --> G["Guardian y sandbox: riesgo MEDIO"]
-  G --> C["Ciclo verificado por codigo de salida: riesgo BAJO A MEDIO"]
-  C --> M["Metodologia en espanol: riesgo BAJO, mercado pequeno"]
-```
-
-Qué debe verse: una línea ordenada de mayor a menor riesgo de absorción; el ciclo verificado queda al final entre lo más protegido. La ubicación de la metodología en español en esta línea es una deducción de este capítulo `[D]`, no del análisis fuente.
-
-| Componente | Riesgo de absorción | Por qué (según el análisis fuente) |
-|---|---|---|
-| Planificación | Alto | Plan mode nativo en Claude Code, Copilot, Cursor y Aider |
-| Skills | Alto | Estándar abierto de skills; mecanismo común |
-| Guardián | Medio | El sandbox de Claude Code reduce el hueco (A2); además el guardián tiene huecos propios (D5) |
-| Sandbox | Medio | Claude Code ya lo trae |
-| Ciclo verificado por código de salida | Bajo a medio | Nadie lo presenta como central; podría cambiar sin aviso |
-| Metodología en español | Bajo (pero mercado pequeño) | Deducción de este capítulo `[D]` |
-
-### Tres escenarios a 12 meses
-
-Son ejercicios de imaginación con base en lo anterior. No son predicciones ni tienen probabilidades medidas.
-
-```mermaid
-flowchart TB
-  HOY["Hoy: beta honesta, integracion en rojo, un mantenedor"]
-  HOY --> OPT["Optimista: nicho de verificacion consolidado"]
-  HOY --> REA["Realista: capa de verificacion y metodologia en espanol, uso pequeno"]
-  HOY --> PES["Pesimista: absorbido o abandonado"]
-```
-
-Qué debe verse: tres salidas desde el mismo punto de partida; solo la optimista requiere acciones concretas del mantenedor antes de que ocurran.
-
-**Optimista.** Se corrigen D13, D3, D5 y D7; se publica el paquete bajo su nombre; la verificación separable se prueba con Spec Kit y OpenSpec reales y funciona; aparecen mediciones públicas que contrastan el ciclo verificado con otros enfoques. Se vuelve la «capa de verificación» que otros marcos recomiendan. Para llegar aquí hace falta que la ventaja de F1 se demuestre con casos medidos y que no haya un segundo mantenedor que falle.
-
-**Realista.** Se cierran los defectos más visibles, pero sigue siendo un proyecto de un mantenedor, con uso pequeño y sobre todo hispanohablante. Los productos base mejoran el plan y el sandbox y el guardián pierde sentido. Fragua sobrevive como capa de verificación y metodología en español, no como marco general. La conclusión del análisis fuente apunta a este escenario: una apuesta de nicho con ventana limitada.
-
-**Pesimista.** Los productos base incorporan verificación en sandbox con decisión por código, el estándar de skills hace trivial copiar el resto, el mantenedor deja el proyecto, la integración en rojo no se arregla y un nombre sin publicar (A7) provoca un incidente de cadena de suministro. El proyecto queda como archivo de ideas.
-
-### Qué haría cambiar de escenario
-
-- A favor del optimista: ciclo en verde, paquete publicado, casos medidos, segundo mantenedor, interoperación probada.
-- A favor del pesimista: absorción por el producto base (A1, A2), consolidación en otros marcos (A3), abandono (A6), incidente con `npx` (A7).
+Se retiran el 2026-12-06: eran hipótesis de un crítico sobre el mercado, sin probabilidades medidas, y comparaban por nombre con productos de terceros. Lo que queda de ese análisis, dicho sin comparar: Fragua depende de la herramienta de código donde se instala, un solo mantenedor la sostiene y su futuro no se puede prever desde aquí.
 
 ---
 
-## 7. La matriz DOFA en lenguaje llano
+## 7. Qué hacer antes de enseñarla a otras personas
 
-DOFA es lo mismo que SWOT: Debilidades, Oportunidades, Fortalezas, Amenazas. Las fortalezas y debilidades son internas (dependen del proyecto); las oportunidades y amenazas son externas (dependen del mercado). Los cruces son propuestas de acción, no resultados.
+Según el DOFA de su fecha (2026-11-28; estados al 2026-11-29): D2 (guardián tras `init` en proyectos `commonjs`, corregido en una rama local y sin publicar), D3 y D7 (corregidos en local, sin publicar), D5 (parcial) y D13 (reparado en local; la CI sobre un commit nuevo no se verificó). El estado vigente de cada uno está en [PROBLEMAS-CONOCIDOS.md](../PROBLEMAS-CONOCIDOS.md) y [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md).
 
-### Las oportunidades y amenazas externas
-
-Son juicios de mercado de un crítico con resúmenes de buscador como fuente: léanse como hipótesis `[C]`.
-
-**Oportunidades.**
-- **O1.** El estándar abierto de skills, publicado por Anthropic y donado a una fundación, abarata la portabilidad. Las cifras de adopción son dispares.
-- **O2.** Crece la preocupación por la seguridad de las skills; un guardián y un sandbox propios responden a ella.
-- **O3.** La crítica de que «el spec se desvía del código» favorece verificar ejecutando.
-- **O4.** Un nicho hispanohablante sin marco SDD completo.
-- **O5.** La verificación independiente se puede usar sin adoptar el resto del marco.
-- **O6.** Interoperar con Spec Kit y OpenSpec en vez de competir.
-
-**Amenazas.**
-- **A1.** Los agentes base absorben planificación y skills (riesgo alto).
-- **A2.** El sandbox de Claude Code reduce el hueco del guardián (riesgo medio).
-- **A3.** Consolidación en pocos marcos con masa crítica y respaldo institucional.
-- **A4.** La crítica del exceso de ceremonia del SDD; OpenSpec se posiciona contra ella.
-- **A5.** Planes y precios de los proveedores cambian a menudo; parte de las herramientas de terminal se estanca.
-- **A6.** Un solo mantenedor.
-- **A7.** Riesgo de cadena de suministro por nombres sin publicar: tres documentos recomendaban `fragua mcp` (desde el 2026-11-29 `fragua --help` ya no lo recomienda) y la documentación usa `npx fragua …` en unos diez sitios, mientras el paquete no está publicado `[V]`. Es más grave en el servidor MCP, que accede a archivos.
-- **A8.** Metadatos de licencia incoherentes: `LICENSE` nombra a un titular y `GOVERNANCE.md` a otro `[C]`.
-
-### Diagrama de la matriz
-
-```mermaid
-flowchart TB
-  subgraph FO["FO: fortalezas con oportunidades"]
-    FO1["F1 con O3 y O5: verificacion como capa separable y medible"]
-    FO2["F8 con O2: pocas dependencias como argumento de seguridad"]
-    FO3["F7 con O6: interoperar"]
-  end
-  subgraph FA["FA: fortalezas contra amenazas"]
-    FA1["F1 y F3 frente a A1 y A2: demostrar con casos medidos"]
-    FA2["Condicion previa: CI en verde sobre un commit publicado (D13 reparado solo en local)"]
-  end
-  subgraph DO["DO: debilidades con oportunidades"]
-    DO1["D1 con O5: modo de demostracion sin clave ni Docker"]
-    DO2["D9 con O1: instalar menos por defecto"]
-    DO3["D3 y D7: corregir antes de ensenar el camino"]
-  end
-  subgraph DA["DA: debilidades contra amenazas"]
-    DA1["D4 con A6: ratificar constitucion y decidir delegacion"]
-    DA2["D6 con A7: quitar npx forge y npx fragua de la documentacion"]
-    DA3["D9 con A4: perfil minimo solo verificar"]
-  end
-```
-
-Qué debe verse: cuatro recuadros, uno por cruce; los de la parte de debilidades (DO y DA) son tareas de arreglo, y los de fortalezas (FO y FA) son maneras de aprovechar lo que ya funciona.
-
-### Los cuatro cruces explicados en llano
-
-**FO: lo que ya funciona, aprovechando lo que el entorno ofrece.** Fragua hace bien una cosa: decidir por código de salida. Como crece la crítica de que las especificaciones se desvían del código (O3) y como la verificación se puede usar suelta (O5), la propuesta es ofrecerla como una pieza aparte y medible. Que tenga pocas dependencias (F8) es un argumento ante quien se preocupa por la seguridad de las skills (O2). Que exporte a Spec Kit y OpenSpec (F7) permite no competir con ellos sino acompañarlos (O6).
-
-**FA: lo que ya funciona, contra lo que viene de fuera.** Si los productos base copian la planificación y el sandbox (A1, A2), la defensa no es decir que Fragua es mejor, sino demostrarlo con casos medidos usando las pruebas y la CI (F1, F3). Condición previa de sentido común: la CI debe estar en verde (D13). Hoy no lo está en la rama publicada.
-
-**DO: arreglar defectos para no desperdiciar la oportunidad.** Hay interés potencial, pero un visitante nuevo se encontraría con la exigencia de clave y Docker (D1), una superficie enorme (D9) y un primer paso que se detiene (D3) o una interfaz que no abre en Windows (D7). Propuestas: un modo de demostración sin clave ni Docker, instalar menos por defecto y corregir el camino antes de enseñarlo a una persona nueva.
-
-**DA: arreglar defectos para no agravar las amenazas.** Un solo mantenedor (A6) combinado con un gobierno propio incoherente (D4) es una mala combinación: conviene ratificar la constitución y decidir la delegación (la especificación `gobierno-delegacion` ya lo propone). La documentación que recomienda comandos `npx` de un paquete sin publicar (D6 con A7) es una puerta abierta a un incidente de cadena de suministro: hay que quitarla hasta publicar. Y contra la crítica del exceso de ceremonia (A4), un perfil mínimo «solo verificar» (D9).
-
-### Qué hacer antes de cualquier difusión
-
-Según el DOFA, antes de enseñar Fragua a otras personas: D2 (corregido e integrado en `tmp/unificar`, falta publicarlo), D5 (parcial), D13 (reparado en local, falta publicar y ver la CI), D3 y D7 (corregidos en local, sin publicar).
-
-### Conclusión del DOFA, en llano
-
-La idea central, verificar ejecutando en un entorno aislado y decidir por códigos de salida, es defendible y poco común entre las alternativas revisadas. Lo demás (la metodología spec, plan y tareas) coincide con el patrón de otros marcos. Hoy es una beta honesta en sus límites, difícil de reproducir sin Claude Code, una clave y Docker, con deuda de coherencia en su propio gobierno y una rama de integración en rojo. La apuesta realista es una capa de verificación y seguridad más una metodología en español, no un marco general.
+**Conclusión, en llano.** La idea central, verificar ejecutando en un entorno aislado y decidir por códigos de salida, es el rasgo propio de Fragua; no se ha medido frente a otros enfoques. Lo demás (la metodología especificación, plan y tareas) sigue un patrón común. Hoy es una beta experimental con sus límites declarados, difícil de reproducir sin una herramienta objetivo, una clave y, según el caso, Docker, con deuda de coherencia en su propio gobierno.
 
 ---
 
@@ -483,24 +258,7 @@ La idea central, verificar ejecutando en un entorno aislado y decidir por códig
 
 ### El proceso
 
-El DOFA nace de cuatro críticos independientes y de un quinto que intentó refutarlo:
-
-1. **Cuatro agentes críticos independientes**, cada uno con un enfoque: reproducibilidad, documentación frente a realidad, facilidad y alcance, y competidores.
-2. **Un quinto agente, el refutador.** Intentó tumbar el primer borrador. Tumbó o matizó tres puntos, y la versión que se usa aquí ya los incorpora.
-3. **Comprobaciones propias.** Ejecución de comandos y lectura del código en una máquina Windows.
-4. **Un redactor** (este capítulo) que no añadió capacidades ni cifras nuevas: se apoya en el DOFA y en el informe de competidores, y no hizo búsquedas web.
-
-```mermaid
-flowchart LR
-  C["Criticos independientes"] --> B["Borrador de DOFA"]
-  B --> R["Refutador"]
-  R --> V["DOFA corregido"]
-  W["Resumenes de buscador"] --> X["Informe de competidores"]
-  V --> Z["Este capitulo"]
-  X --> Z
-```
-
-Qué debe verse: el DOFA pasa por un refutador antes de llegar al capítulo; el informe de competidores entra directo, sin refutación, porque sus fuentes son resúmenes.
+El DOFA nace de varios críticos independientes (agentes revisores, cada uno con un enfoque: reproducibilidad, documentación frente a realidad, facilidad y alcance) y de otro que intentó refutarlo; tumbó o matizó tres puntos, y la versión que se usa aquí ya los incorpora. Las comprobaciones propias fueron ejecuciones de comandos y lectura del código en una máquina Windows. Quien redactó este capítulo no añadió capacidades ni cifras nuevas.
 
 ### Qué no se pudo comprobar
 
@@ -508,21 +266,17 @@ Qué debe verse: el DOFA pasa por un refutador antes de llegar al capítulo; el 
 - El aislamiento con Docker real fuera de Windows.
 - La instalación documentada (`git clone` y `npm install -g .`).
 - El comportamiento en macOS.
-- El estado actual de estrellas y precios de los competidores.
-- Cualquier herramienta de terceros: ninguna se probó, ni los competidores ni la exportación a ellos.
-- La comparación del rasgo central (F1) con las demás herramientas: sale de resúmenes, no de pruebas.
+- Cualquier herramienta de terceros con Fragua.
 
 ### Límites que conviene recordar
 
-- **Las puntuaciones son opiniones.** El «4 de 10» de reproducibilidad y las valoraciones de riesgo (alto, medio, bajo) no tienen método publicado `[O]`. Úsense para ordenar la conversación, no para calcular.
-- **La información de los competidores es de segunda mano.** Son resúmenes de buscador del 2026-11-28, no páginas oficiales. Las estrellas y los precios cambian y varias fuentes se contradicen.
+- **Las puntuaciones son opiniones.** El «4 de 10» de reproducibilidad y las valoraciones de riesgo no tienen método publicado `[O]`. Úsense para ordenar la conversación, no para calcular.
 - **Hay un riesgo de coherencia circular.** El contenido de Fragua es mayoritariamente generado por IA y autoverificado (D14), y este análisis también lo hizo un conjunto de agentes. Ninguno de los dos reemplaza a una persona que revise.
 - **Una fotografía de un día.** El estado de la CI, el número de especificaciones y los defectos corresponden a `5e83456` y a la fecha 2026-11-28. Pueden haber cambiado cuando lo leas.
-- **Los escenarios a 12 meses son imaginación disciplinada**, no pronósticos.
 
 ### Si vas a decidir con dinero o con un equipo
 
-Repite las comprobaciones que te importen en tu entorno: ejecuta `doctor`, prueba el primer paso, abre las páginas oficiales de las alternativas y compara precios del día. Este capítulo te ahorra el trabajo de partida, no el de comprobar.
+Repite las comprobaciones que te importen en tu entorno: ejecuta `doctor`, prueba el primer paso y lee [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md). Este capítulo te ahorra el trabajo de partida, no el de comprobar.
 
 ---
 **Navegación:** [Índice](00-indice.md) · [← El ciclo verificado y la seguridad](04-ciclo-y-seguridad.md) · [Ejemplos →](06-ejemplos.md)

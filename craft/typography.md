@@ -1,6 +1,6 @@
 # Typography Rules — FORGE Craft
 
-Adoptado de open-design (nexu-io). Referencia para agentes de diseño.
+Origen: adoptado de open-design (nexu-io/open-design), proyecto con licencia Apache-2.0; reescritura en español. Comparación por lectura hecha el 2026-12-06 por un asistente de IA, sin herramienta de similitud y sin revisión de una persona: grado de copia no verificado. Ver NOTICE en la raíz del paquete. Referencia para agentes de diseño.
 
 ---
 

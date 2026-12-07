@@ -23,7 +23,7 @@ function conProyecto(f) {
 }
 
 const ordenes = (/** @type {any} */ s, /** @type {string} */ ev) =>
-  (s.hooks?.[ev] ?? []).flatMap((/** @type {any} */ g) => (g.hooks ?? []).map((/** @type {any} */ h) => h.command));
+  (s.hooks?.[ev] ?? []).flatMap((/** @type {any} */ g) => (g.hooks ?? []).map((/** @type {any} */ h) => [h.command, ...(h.args ?? [])].join(" ")));
 
 describe("init con settings.json previo", () => {
   test("CA-I01: un settings.json válido se fusiona: el guardián queda registrado, lo de la persona se conserva y init sale con 0", () => {

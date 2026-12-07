@@ -3,16 +3,15 @@
   "name": "fragua",
   "displayName": "Fragua (antes FORGE)",
   "version": "5.0.0-beta.1",
-  "description": "Experimental. Desarrollo guiado por especificaciones en español, de la idea a código probado: una persona aprueba la especificación antes de que los agentes escriban nada; las pruebas corren en tu equipo o en Docker. Plugin para Claude Code; el mismo paquete instala skills, roles y guardián en otras herramientas de código (fragua init --integracion). 14 agentes especializados, 38 comandos, 30 skills; motor con proveedores Anthropic, OpenAI y compatibles, Ollama y Gemini. Pre-beta: ver docs/ESTADO-ACTUAL.md.",
+  "description": "Experimental. Beta pública. Fragua es un framework de desarrollo guiado por especificaciones en español: una persona aprueba la especificación, otro rol escribe las pruebas, el veredicto lo da el código de salida y un tope de gasto limita las llamadas al modelo. Referencia: Claude Code en Windows; las demás herramientas son experimentales. 14 agentes, 38 comandos y 30 skills. Motor con proveedores Anthropic, OpenAI y compatibles, Ollama y Gemini. Instalar el plugin no pone la orden fragua en el PATH: la orden de terminal la instala aparte el paquete de npm. Estado y límites: docs/ESTADO-ACTUAL.md.",
   "homepage": "https://github.com/carlos060798/FORGE",
   "repository": "https://github.com/carlos060798/FORGE",
   "license": "MIT",
   "author": {
     "name": "Carlos Danilo Angarita",
-    "email": "daniloangaritagarcia@gmail.com",
     "url": "https://github.com/carlos060798/FORGE"
   },
-  "keywords": ["spec-driven-development", "sdd", "tdd", "español", "agentes", "mcp", "local-first"],
+  "keywords": ["spec-driven-development", "sdd", "tdd", "español", "agentes", "mcp"],
 
   "commands": ["./anfitriones/claude/commands/"],
 

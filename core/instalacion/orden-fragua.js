@@ -1,11 +1,12 @@
 // @ts-check
 /**
  * orden-fragua.js — ¿Se encuentra la orden `fragua`, quién la llama y cómo se ejecuta sin instalar nada global?
- * (spec 2026-12-04-la-orden-fragua-disponible, brecha C-07; ADR-56 en propuesta). Solo lee el disco: no ejecuta nada.
+ * (spec 2026-12-04-la-orden-fragua-disponible, brecha C-07; ADR-56). Solo lee el disco: no ejecuta nada.
  */
 
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, isAbsolute, join, resolve } from 'node:path';
+import { valorEnRaiz } from './mcp-anfitrion.js';
 
 /**
  * ¿Hay una orden `fragua` en alguna carpeta del PATH? En Windows valen `fragua.cmd`, `fragua.exe`, `fragua.ps1` (los que crea
@@ -80,7 +81,8 @@ export function mcpQueLlaman(proyecto, perfiles) {
     if (p.mcp.formato === 'toml') {
       if (/^\[mcp_servers\.fragua\]\s*$(?:\r?\n(?!\[)[^\r\n]*)*?\r?\ncommand\s*=\s*"fragua"/m.test(texto)) r.add(p.mcp.archivo);
     } else {
-      try { if (JSON.parse(texto)?.[p.mcp.raiz]?.fragua?.command === 'fragua') r.add(p.mcp.archivo); } catch { /* ilegible: lo dice otro apartado */ }
+      // `command` es un texto o, donde la herramienta lo pide así, una lista que empieza por la orden
+      try { if ([valorEnRaiz(JSON.parse(texto), p.mcp.raiz)?.fragua?.command].flat()[0] === 'fragua') r.add(p.mcp.archivo); } catch { /* ilegible: lo dice otro apartado */ }
     }
   }
   return [...r];
@@ -103,4 +105,60 @@ export function diagnosticoSinOrden(e) {
     : `sin instalar nada global, dentro del proyecto: npm install --save-dev "${paquete}" y usa «npx --no-install fragua» donde veas «fragua»; o escribe node "${paquete}/cli/index.js" en su lugar. `
       + `Si la quieres para todo tu usuario: npm install -g "${paquete}". El paquete aún no está publicado en npm: por eso se instala desde esa carpeta.`;
   return { que, hacer: `${hacer} (El guardián no la necesita.)` };
+}
+
+/**
+ * ¿Dónde se resuelve una orden? Con ruta, esa ruta (relativa al proyecto); sin ella, la primera carpeta del PATH que la tenga. En
+ * Windows se prueban las extensiones de `PATHEXT` (`.cmd`, `.exe`...): sin ellas `npm` no se encontraría. Solo mira el disco.
+ * @param {string} orden @param {string} proyecto @param {{ env?: Record<string, string|undefined>, plataforma?: string }} [o]
+ * @returns {string|null}
+ */
+export function resolverOrden(orden, proyecto, { env = process.env, plataforma = process.platform } = {}) {
+  const win = plataforma === 'win32';
+  const extensiones = win ? [...String(env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean).map((x) => x.toLowerCase()), ''] : [''];
+  const candidatos = (/** @type {string} */ base) => extensiones.map((x) => base + x);
+  const existe = (/** @type {string} */ p) => { try { return existsSync(p); } catch { return false; } };
+  if (/[\\/]/.test(orden) || isAbsolute(orden)) return candidatos(resolve(proyecto, orden)).find(existe) ?? null;
+  const ruta = String(env.PATH ?? env.Path ?? '');
+  for (const dir of ruta.split(win ? ';' : delimiter)) {
+    if (!dir) continue;
+    const hallado = candidatos(join(dir, orden)).find(existe);
+    if (hallado) return hallado;
+  }
+  return null;
+}
+
+/**
+ * El servidor MCP «fragua» declarado en cada herramienta del proyecto y si la orden con que se lanza se resuelve (spec
+ * 2026-12-06-mensajes-de-configuracion-claros, CA-001-05). Si lanza `node <archivo.js>`, el archivo también tiene que existir.
+ * Solo lee: no ejecuta nada.
+ * @param {string} proyecto @param {readonly Perfil[]} perfiles @param {{ env?: Record<string, string|undefined>, plataforma?: string }} [o]
+ * @returns {{ archivo: string, orden: string, resuelve: boolean, como: string|null }[]}
+ */
+export function servidoresMcpDeFragua(proyecto, perfiles, o = {}) {
+  /** @type {{ archivo: string, orden: string, resuelve: boolean, como: string|null }[]} */
+  const salida = [];
+  for (const p of perfiles) {
+    if (!p.mcp) continue;
+    let texto;
+    try { texto = readFileSync(join(proyecto, ...p.mcp.archivo.split('/')), 'utf8').replace(/^\uFEFF/, ''); } catch { continue; }
+    /** @type {string[]} */ let partes = [];
+    if (p.mcp.formato === 'toml') {
+      const bloque = /^\[mcp_servers\.fragua\]\s*$((?:\r?\n(?!\[)[^\r\n]*)*)/m.exec(texto)?.[1] ?? '';
+      const orden = /^\s*command\s*=\s*"([^"]*)"/m.exec(bloque)?.[1];
+      const args = /^\s*args\s*=\s*\[([^\]]*)\]/m.exec(bloque)?.[1];
+      if (orden) partes = [orden, ...[...(args ?? '').matchAll(/"([^"]*)"/g)].map((m) => m[1])];
+    } else {
+      try {
+        const s = valorEnRaiz(JSON.parse(texto), p.mcp.raiz)?.fragua;
+        partes = [s?.command, ...(Array.isArray(s?.args) ? s.args : [])].flat().filter((/** @type {any} */ x) => typeof x === 'string');
+      } catch { /* ilegible: lo dice otro apartado */ }
+    }
+    if (partes.length === 0 || salida.some((x) => x.archivo === p.mcp?.archivo)) continue;
+    const como = resolverOrden(partes[0], proyecto, o);
+    const guion = partes.slice(1).find((x) => /\.[cm]?js$/.test(x));
+    const guionExiste = guion === undefined || existsSync(resolve(proyecto, guion));
+    salida.push({ archivo: p.mcp.archivo, orden: partes[0], resuelve: como !== null && guionExiste, como: como !== null && guionExiste ? como : null });
+  }
+  return salida;
 }

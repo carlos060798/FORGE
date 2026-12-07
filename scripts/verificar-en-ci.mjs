@@ -2,26 +2,33 @@
 // @ts-check
 /**
  * verificar-en-ci.mjs — Pide el veredicto de `fragua verificar` dentro de una integración continua
- * (spec 2026-12-04-veredicto-en-solicitudes-de-cambio; ADR-63). Lo lanza `.github/workflows/verificar-reutilizable.yml`.
+ * (spec 2026-12-04-veredicto-en-solicitudes-de-cambio; ADR-63). Lo lanzan `.github/workflows/verificar-reutilizable.yml`
+ * y, en GitLab, `verificar-en-gitlab.mjs` (ADR-72).
  *
  * No decide nada: traduce entradas (SOLO por variables de entorno, nunca pegadas en una orden) a opciones de
  * `verificar` y publica su resultado. El éxito exige a la vez código 0 y veredicto «pasa»; lo demás falla.
- * Todo texto que venga del proyecto se trata como ajeno: en el registro va entre la parada y la reanudación de las
- * órdenes del ejecutor, y en el resumen, dentro de un bloque literal.
+ * Todo texto que venga del proyecto se trata como ajeno: en el registro de GitHub va entre la parada y la
+ * reanudación de las órdenes del ejecutor; en el de GitLab, sin caracteres de control; en el resumen, dentro de
+ * un bloque literal.
  *
  * Variables:
+ *   VEREDICTO_PLATAFORMA       `github` (por defecto) o `gitlab`; otra cosa no verifica
  *   VEREDICTO_PROYECTO         (obligatoria) carpeta con el código de la solicitud de cambio
  *   VEREDICTO_DIRECTORIO       subcarpeta a verificar (relativa, dentro del proyecto)
  *   VEREDICTO_COMANDO          orden de pruebas, si no vale la detectada
  *   VEREDICTO_MUTACION_MINIMA  entre 0 y 1: exige esa proporción de cambios deliberados detectados en lo cambiado
  *   VEREDICTO_BASE             commit completo contra el que se mide lo cambiado (la base de la solicitud)
  *   VEREDICTO_INFORME          archivo donde dejar el resultado en JSON
- *   GITHUB_STEP_SUMMARY, GITHUB_OUTPUT  los pone el ejecutor
+ *   GITHUB_STEP_SUMMARY, GITHUB_OUTPUT  los pone el ejecutor de GitHub
+ *   VEREDICTO_RESUMEN, VEREDICTO_DOTENV  en GitLab: dónde dejar el resumen y el veredicto como variables
+ *
+ * Sin GITHUB_STEP_SUMMARY (otra integración continua, o un equipo) el resumen no se pierde: va a VEREDICTO_RESUMEN
+ * y, si tampoco está, a `fragua-resumen.md` junto al informe o, sin informe, en la carpeta actual.
  */
 
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { appendFileSync, mkdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cola } from "../core/ciclo/redactar.js";
@@ -124,6 +131,62 @@ export function resumenMarkdown(/** @type {Record<string, any>} */ r) {
   ].join("\n");
 }
 
+/** Quita lo que un registro interpretaría como orden: secuencias de escape, retornos de carro y demás controles. */
+const sinControles = (/** @type {string} */ t) => t.replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029]/g, "");
+
+/** @param {(t: string) => void} escribir @param {Record<string, any>} resultado @param {number} codigo @param {string} ajeno */
+function registrarEnGitHub(escribir, resultado, codigo, ajeno) {
+  const testigo = randomBytes(24).toString("hex");
+  const titulo = TITULOS[/** @type {Veredicto} */ (resultado.veredicto)];
+  escribir(`Veredicto de Fragua: ${titulo}`);
+  escribir(`::stop-commands::${testigo}`);
+  escribir(ajeno);
+  escribir(`::${testigo}::`);
+  if (codigo !== 0) escribir(`::error title=Veredicto de Fragua::${titulo}. El detalle está en el resumen de la ejecución.`);
+}
+
+export const RESUMEN_NEUTRAL = "fragua-resumen.md";
+
+/**
+ * El resumen cuando no hay un ejecutor de GitHub que lo recoja. Lo que ya hubiera con ese nombre se quita antes y el
+ * archivo se crea de cero: un enlace puesto ahí no desvía la escritura.
+ * @param {Record<string, string|undefined>} env @param {Record<string, any>} resultado @returns {string} dónde quedó
+ */
+function escribirResumenNeutral(env, resultado) {
+  const pedida = (env.VEREDICTO_RESUMEN ?? "").trim();
+  const ruta = resolve(pedida || join(env.VEREDICTO_INFORME ? dirname(env.VEREDICTO_INFORME) : ".", RESUMEN_NEUTRAL));
+  mkdirSync(dirname(ruta), { recursive: true });
+  rmSync(ruta, { force: true });
+  writeFileSync(ruta, sinControles(resumenMarkdown(resultado)) + "\n", { encoding: "utf8", flag: "wx" });
+  return ruta;
+}
+
+/** @param {Record<string, string|undefined>} env @param {Record<string, any>} resultado @param {number} codigo @param {(t: string) => void} escribir */
+function publicarEnGitHub(env, resultado, codigo, escribir) {
+  if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, resumenMarkdown(resultado) + "\n", "utf8");
+  else escribir(`Resumen: ${escribirResumenNeutral(env, resultado)}`);
+  // Solo valores de nuestras propias listas: nada ajeno entra en las salidas del paso
+  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `veredicto=${resultado.veredicto}\ncodigo=${codigo}\n`, "utf8");
+}
+
+/** @param {Record<string, string|undefined>} env @param {Record<string, any>} resultado @param {number} codigo */
+function publicarEnGitLab(env, resultado, codigo) {
+  if (env.VEREDICTO_RESUMEN) writeFileSync(env.VEREDICTO_RESUMEN, sinControles(resumenMarkdown(resultado)) + "\n", "utf8");
+  // Solo valores de nuestras propias listas: estas líneas se convierten en variables de trabajos posteriores
+  if (env.VEREDICTO_DOTENV) writeFileSync(env.VEREDICTO_DOTENV, `FRAGUA_VEREDICTO=${resultado.veredicto}\nFRAGUA_CODIGO=${codigo}\n`, "utf8");
+}
+
+const PLATAFORMAS = Object.freeze({
+  github: { registrar: registrarEnGitHub, publicar: publicarEnGitHub },
+  gitlab: {
+    registrar: (/** @type {(t: string) => void} */ escribir, /** @type {Record<string, any>} */ r, /** @type {number} */ _codigo, /** @type {string} */ ajeno) => {
+      escribir(`Veredicto de Fragua: ${TITULOS[/** @type {Veredicto} */ (r.veredicto)]}`);
+      escribir(sinControles(ajeno));
+    },
+    publicar: publicarEnGitLab,
+  },
+});
+
 /**
  * @param {Record<string, string|undefined>} env
  * @param {Dependencias} [deps]
@@ -132,6 +195,12 @@ export function resumenMarkdown(/** @type {Record<string, any>} */ r) {
 export async function principal(env, deps = {}) {
   const escribir = deps.escribir ?? ((t) => process.stdout.write(t + "\n"));
   const ejecutar = deps.ejecutar ?? ejecutarCli;
+  const nombre = (env.VEREDICTO_PLATAFORMA ?? "").trim() || "github";
+  if (!Object.hasOwn(PLATAFORMAS, nombre)) {
+    escribir("Veredicto de Fragua: VEREDICTO_PLATAFORMA debe ser «github» o «gitlab». No se verifica.");
+    return 1;
+  }
+  const plataforma = PLATAFORMAS[/** @type {keyof typeof PLATAFORMAS} */ (nombre)];
   const entradas = argumentosDesdeEntorno(env);
   /** @type {{ codigo: number, resultado: Record<string, any> }} */
   let juicio;
@@ -145,20 +214,13 @@ export async function principal(env, deps = {}) {
   }
   const { codigo, resultado } = juicio;
 
-  const testigo = randomBytes(24).toString("hex");
-  escribir(`Veredicto de Fragua: ${TITULOS[/** @type {Veredicto} */ (resultado.veredicto)]}`);
-  escribir(`::stop-commands::${testigo}`);
-  escribir([textoAjeno(resultado), errores ? cola(errores, 4096) : ""].filter(Boolean).join("\n"));
-  escribir(`::${testigo}::`);
-  if (codigo !== 0) escribir(`::error title=Veredicto de Fragua::${TITULOS[/** @type {Veredicto} */ (resultado.veredicto)]}. El detalle está en el resumen de la ejecución.`);
+  plataforma.registrar(escribir, resultado, codigo, [textoAjeno(resultado), errores ? cola(errores, 4096) : ""].filter(Boolean).join("\n"));
 
   if (env.VEREDICTO_INFORME) {
     mkdirSync(dirname(resolve(env.VEREDICTO_INFORME)), { recursive: true });
     writeFileSync(env.VEREDICTO_INFORME, JSON.stringify(resultado, null, 2) + "\n", "utf8");
   }
-  if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, resumenMarkdown(resultado) + "\n", "utf8");
-  // Solo valores de nuestras propias listas: nada ajeno entra en las salidas del paso
-  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `veredicto=${resultado.veredicto}\ncodigo=${codigo}\n`, "utf8");
+  plataforma.publicar(env, resultado, codigo, escribir);
   return codigo;
 }
 

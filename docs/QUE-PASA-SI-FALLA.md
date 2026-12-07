@@ -1,8 +1,20 @@
 # ¿Qué pasa si algo sale mal? Guía de recuperación
 
-> Tipo: Guía · Última revisión: sin registrar (este documento no lleva fecha ni commit de revisión)
+> Tipo: Guía
+> Última revisión: 2026-12-06. Ese día se ejecutaron `fragua doctor` y `fragua status` en Windows 11 (Node 24.20) y se comprobaron en el código los mensajes citados. Los escenarios 1 a 7 **no se ejecutaron**: describen lo que hace el código o lo que haces tú con Git.
 
-Para quien no es técnico: qué puedes recuperar, qué no, y a quién preguntar. Lo que solo describe el comportamiento esperado de un comando, sin que se haya ejecutado de extremo a extremo, se marca como **no verificado**. Para un síntoma concreto (un mensaje, un código de salida), ve a [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+> **Fragua es experimental**: una beta pública experimental. No la uses sobre código que no puedas perder.
+
+Qué puedes recuperar, qué no, y a quién preguntar. Herramientas objetivo: Claude Code y Codex CLI en Windows.
+
+**Dónde se ejecuta cada cosa:** las órdenes `fragua …` y `git …` van en la **TERMINAL**; las órdenes `/sdd.*` (en Codex CLI, `$sdd-*`) van en el **CHAT de la herramienta**.
+
+## Requisitos
+
+- Git instalado y tu proyecto dentro de un repositorio: sin Git, casi nada de esta página se puede deshacer.
+- La orden `fragua` en la terminal ([INSTALAR.md](INSTALAR.md)).
+
+Lo que solo describe el comportamiento esperado de un comando, sin que se haya ejecutado de extremo a extremo, se marca como **no verificado**. Para un síntoma concreto (un mensaje, un código de salida), ve a [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ---
 
@@ -23,8 +35,13 @@ Sin Docker, una especificación que pide aislamiento (o que no declara `pruebas_
 
 El ciclo verificado se **pausa** cuando no puede seguir solo (dependencia nueva, configuración protegida, sin progreso, tope de gasto, Docker apagado). Mientras no decidas, no gasta nada.
 
+**Dónde:** TERMINAL, en la raíz del proyecto.
+
 1. `fragua status` dice en qué paso está y si hay una tarea esperando.
-2. `fragua resume` lista lo pendiente sin gastar; `fragua resume --decision continuar|aceptar|abortar` lo decide.
+2. `fragua resume` lista lo pendiente sin gastar; `fragua resume --decision continuar|aceptar|abortar` lo decide (`abortar` restaura los archivos al estado previo).
+
+**Qué deberías ver:** «N tarea(s) esperan tu decisión:», una línea por tarea con su motivo, las tres opciones y «Mientras no decidas, no se gasta nada.». La orden sale con código 3. Tu salida variará.
+
 3. Qué significa cada pausa y qué hacer: [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md) y [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ## Escenario 2: «Cambié de idea a mitad del proceso»
@@ -36,7 +53,7 @@ El ciclo verificado se **pausa** cuando no puede seguir solo (dependencia nueva,
 
 ## Escenario 3: «Quiero deshacer un cambio»
 
-Con Git: `git revert <commit>` crea un commit que lo deshace; `git checkout <commit> -- <archivo>` recupera un archivo. Solo funciona para lo que estaba en un commit. Fragua no tiene una orden propia de «deshacer».
+**Dónde:** TERMINAL. Con Git: `git revert <commit>` crea un commit que lo deshace; `git checkout <commit> -- <archivo>` recupera un archivo. Solo funciona para lo que estaba en un commit. Fragua no tiene una orden propia de «deshacer».
 
 ## Escenario 4: «El despliegue falló»
 
@@ -54,7 +71,8 @@ Describe el problema con exactitud (qué hizo, qué esperaba, qué vio) y pásal
 
 Fragua reduce riesgos, no los elimina:
 
-- Los secretos en lo que escribe el modelo se rechazan (garantía G13 de [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md)).
+- El ciclo rechaza lo que escribe el modelo si reconoce en ello un secreto (G13 en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md)); reconoce unas formas y otras no.
+- El guardián es una red de seguridad, no un límite, y ninguna herramienta se ha visto bloquear dentro de una sesión real.
 - El agente de seguridad revisa el código, pero es un modelo y puede dejarse cosas.
 - Nada de esto sustituye una auditoría de seguridad independiente.
 - Si pasara algo, Git te dice quién cambió qué (si hiciste commit) y puedes volver a una versión anterior.
@@ -65,32 +83,47 @@ Fragua reduce riesgos, no los elimina:
 
 ## Escenario 8: «Pasó algo raro, no sé qué está mal»
 
-Ejecuta en una terminal (no existe `/sdd.doctor` dentro de Claude Code):
+**Dónde:** TERMINAL (no existe `/sdd.doctor` en el chat de la herramienta):
 
 ```bash
 fragua doctor
 fragua status
 ```
 
-`doctor` comprueba Node, la clave del proveedor, Docker, los hooks, la configuración y el proveedor, y acaba con una sección «Siguiente paso». Lo que no funciona y es accionable cuenta como problema; lo opcional que falta se marca como información. Ejemplo ilustrativo (los números y versiones cambian en cada equipo):
+**Qué deberías ver:** `doctor` lista por apartados, con `✓` y `⚠`, Node, lo instalado en el proyecto, los hooks, la orden `fragua`, Docker y el proveedor, y acaba con «Diagnóstico OK — sin problemas críticos» o «N problema(s) detectado(s). Revisa arriba.» y una sección «Siguiente paso». Cada `⚠` trae debajo una línea «Qué hacer:». `status` dice «Paso actual:» y «Siguiente paso:». Tu salida variará.
 
+Tres líneas de una ejecución real del 2026-12-06, en un proyecto recién instalado, sin clave y con Docker cerrado («…» marca lo recortado):
+
+```text
+✓ Node 24.20.0 (>=20 requerido) ✓
+✓ Docker no responde y hoy no hace falta: ni el proyecto ni una especificación activa piden pruebas aisladas. …
+⚠  Ningún proveedor configurado todavía: hará falta para ejecutar tareas, porque fragua run se detiene hasta que elijas uno (no se supone Anthropic ni ningún otro). …
 ```
-✓ Node 24.x (>=20 requerido)
-⚠ ANTHROPIC_API_KEY no está definida — los agentes LLM no funcionarán
-✓ Docker disponible
-```
+
+`doctor` sale con código 0 aunque encuentre problemas, y si hay una clave en tu entorno hace una llamada mínima real al modelo.
 
 ---
 
-## Resumen: qué depende de qué
+## Si falla: resumen
 
-| Problema | Qué lo hace reversible | Condición |
+| Síntoma | Causa | Arreglo (y su condición) |
 |----------|------------------------|-----------|
-| El ciclo se pausó | `fragua resume --decision …` | Que decidas tú; no gasta mientras esperas |
-| Cambié de idea | Git (una rama o un commit anterior) | Que hayas hecho commit antes |
-| Un cambio mal hecho | `git revert` o `git checkout` | Que ese cambio esté en un commit |
-| Despliegue fallido | Corregir y repetir `/sdd.desplegar` | Que el error se pueda corregir en el proyecto |
+| «N tarea(s) esperan tu decisión:» (código 3) | El ciclo se pausó porque no puede seguir solo | `fragua resume --decision continuar\|aceptar\|abortar`. Decides tú; no gasta mientras esperas |
+| «El ciclo verificado no ejecuta código generado fuera del entorno aislado.» (código 4) | La especificación pide Docker y Docker no responde | Abre Docker Desktop, o `pruebas_en: equipo` en la especificación y apruébala de nuevo (sin aislamiento) |
+| «La spec debe aprobarse antes de planificar — ejecuta: fragua aprobar spec» | Falta tu aprobación, o la especificación cambió después | `fragua aprobar spec` en una terminal real |
+| Cambié de idea a mitad | — | Git (una rama o un commit anterior). Condición: haber hecho commit antes |
+| Un cambio mal hecho | El modelo o tú escribisteis algo que no querías | `git revert` o `git checkout`. Condición: que ese cambio esté en un commit |
+| Tras `fragua update` falta un cambio tuyo en un archivo de Fragua | `update` sobrescribe sin avisar lo que Fragua instaló | Recupéralo de Git. Condición: haber hecho commit antes |
+| Despliegue fallido | Casi siempre, una variable de entorno o un error de compilación | Corregir y repetir `/sdd.desplegar`. Condición: que el error se pueda corregir en el proyecto |
 
 ## Si necesitas ayuda
 
-Describe el problema a Claude con el contenido de `.sdd/` (spec, plan, tareas) y la salida de `fragua doctor` y `fragua status`. Eso le da contexto, pero no garantiza que pueda arreglarlo. Problemas conocidos: [PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md).
+Describe el problema a tu herramienta de código con el contenido de `.sdd/` (spec, plan, tareas) y la salida de `fragua doctor` y `fragua status`. Eso le da contexto, pero no garantiza que pueda arreglarlo. Antes de pegarlo en un sitio público, quita claves y datos personales: `.sdd/` puede llevar tu nombre y tu correo ([DATOS-Y-PRIVACIDAD.md](DATOS-Y-PRIVACIDAD.md)).
+
+## Próximos pasos
+
+1. Un mensaje o un código de salida concretos: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+2. Defectos abiertos: [PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md).
+3. Pedir ayuda: [SUPPORT.md](../SUPPORT.md).
+
+Límites: [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).

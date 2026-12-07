@@ -10,7 +10,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PERFILES } from '../enrutador/perfiles.js';
 import { planPuente } from './puentes.js';
-import { planMcp } from './mcp-anfitrion.js';
+import { planMcp, valorEnRaiz } from './mcp-anfitrion.js';
+import { avisosPropios } from './plan-instalacion.js';
 import { nodeEnPath } from './prueba-guardian.js';
 
 /** @param {string} ruta */
@@ -34,8 +35,27 @@ export function servidoresDeclarados(texto, { formato, raiz }) {
   if (formato === 'toml') return [...texto.matchAll(new RegExp(`^\\s*\\[${raiz}\\."?([^\\]."]+)"?\\]`, 'gm'))].map((m) => m[1]);
   try {
     const json = JSON.parse(texto.replace(/^﻿/, ''));
-    return Object.keys(json?.[raiz] ?? json ?? {});
+    // Una raíz con puntos no admite la forma «sin envoltura»: sin esa clave no hay servidores
+    return Object.keys(valorEnRaiz(json, raiz) ?? (raiz.includes('.') ? {} : json ?? {}));
   } catch { return []; }
+}
+
+/**
+ * ¿Excluye `opencode.json` la extensión del guardián? opencode desactiva extensiones con una entrada `-<nombre>` (o `-*`, todas) en
+ * `plugin` / `plugins` (spec 2026-12-06-agnosticismo-y-contexto-medible, Fase 1). Devuelve la entrada que la excluye, o null.
+ * @param {string} texto
+ * @returns {string|null}
+ */
+export function exclusionDelPluginOpencode(texto) {
+  let json;
+  try { json = JSON.parse(texto.replace(/^﻿/, '')); } catch { return null; }
+  for (const clave of ['plugin', 'plugins']) {
+    const lista = json?.[clave];
+    if (!Array.isArray(lista)) continue;
+    const hallada = lista.find((v) => typeof v === 'string' && (v.trim() === '-*' || v.trim() === '-fragua-guardian'));
+    if (hallada !== undefined) return hallada.trim();
+  }
+  return null;
 }
 
 /** ¿Está declarado el servidor `fragua` en el archivo MCP de la herramienta? */
@@ -45,7 +65,7 @@ export function mcpDeclarado(/** @type {string} */ clave, /** @type {string} */ 
   const texto = leer(join(proyecto, ...m.archivo.split('/')));
   if (texto === null) return false;
   if (m.formato === 'toml') return new RegExp(`^\\s*\\[${m.raiz}\\.fragua\\]`, 'm').test(texto);
-  try { return Boolean(JSON.parse(texto.replace(/^﻿/, ''))?.[m.raiz]?.fragua); } catch { return false; }
+  try { return Boolean(valorEnRaiz(JSON.parse(texto.replace(/^﻿/, '')), m.raiz)?.fragua); } catch { return false; }
 }
 
 /**
@@ -67,8 +87,15 @@ export function diagnosticar(clave, proyecto, { conHooks = false, carpetaGeneric
       .filter((x) => x.n);
     if (!donde.length) decir('problema', `skills: ninguna en ${propia}/ (fragua update las reinstala)`);
     else decir('ok', `skills: ${donde.map((x) => `${x.n} en ${x.c}/`).join(' y ')}`);
-    if (donde.length > 1) decir('info', `${p.nombre} lee las dos carpetas: las skills con el mismo nombre quedan duplicadas`);
+    const ajenas = p.leeSinCompartir.map((c) => ({ c, n: contar(abs(c), (x) => x === 'SKILL.md') })).filter((x) => x.n && x.c !== propia);
+    const todas = [...donde, ...ajenas].map((x) => `${x.c}/`);
+    if (todas.length > 1) {
+      decir('info', p.precedenciaDeSkills
+        ? `${p.nombre} lee ${todas.join(' y ')}: ${p.precedenciaDeSkills}`
+        : `${p.nombre} lee ${todas.join(' y ')}: las skills con el mismo nombre quedan duplicadas`);
+    }
   }
+  for (const aviso of avisosPropios(clave, [clave], (r) => existsSync(abs(r)))) decir('info', aviso);
   if (p.comandos.carpeta) {
     const n = contar(abs(p.comandos.carpeta), (x) => x.endsWith(p.comandos.extension ?? '.md'));
     decir(n ? 'ok' : 'problema', n ? `comandos: ${n} en ${p.comandos.carpeta}/` : `comandos: ninguno en ${p.comandos.carpeta}/ (fragua update los reinstala)`);

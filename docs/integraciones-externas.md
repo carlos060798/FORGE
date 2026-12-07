@@ -23,7 +23,9 @@ Una tarea puede **nacer de una incidencia o ticket** y su resultado puede **volv
 | Prueba de contrato común a los tres adaptadores | Hecha | `tests/integraciones-contrato-comun.test.js` |
 | Cola de pendientes (en el estado del usuario, firmada), vista previa y aprobación con huella | Hecha (`core/integraciones/aprobacion.js`, `tests/integraciones-aprobacion.test.js`); sin probar contra una plataforma real | `core/integraciones/aprobacion.js` |
 | Armar la publicación desde el estado del ciclo | Implementada en código; sin probar contra una plataforma real | `core/integraciones/publicacion.js` |
-| Comando `fragua integraciones` (`leer`, `publicar`, `pendientes`, `vista`, `aprobar`, `rechazar`, `estado`, `doctor`, `apagar`, `encender`) | Existe | `cli/integraciones.js`, registrado en `cli/index.js` |
+| Comando `fragua integraciones` (`leer`, `publicar`, `historias`, `pendientes`, `vista`, `aprobar`, `rechazar`, `estado`, `doctor`, `apagar`, `encender`) | Existe | `cli/integraciones.js`, registrado en `cli/index.js` |
+| Historias de una especificación como incidencias de GitHub (ADR-73) | Implementadas en código, **contra un servidor simulado**; sin probar contra una cuenta real | `core/integraciones/historias.js`, `core/integraciones/proveedores/github-historias.js` |
+| Tokens de Jira limitados por permisos (ADR-72) | Implementados en código, **contra un servidor simulado**; sin probar contra una cuenta real | `core/integraciones/proveedores/jira.js` |
 | Comprobaciones de integraciones (`fragua integraciones doctor`) | Existen (`core/integraciones/doctor.js`); no se ha verificado su integración en `fragua doctor` general | `core/integraciones/doctor.js` |
 | Prueba de no filtración del token en todo el recorrido, revisión independiente | **Pendientes** (F5) | — |
 | Cliente MCP de solo lectura detrás del mismo puerto | **No empezado**; solo con decisión del dueño (F6) | — |
@@ -36,6 +38,7 @@ Corrección 2026-11: este documento decía que el comando `fragua integraciones`
 - **Comentar** en esa incidencia o ticket, con un marcador oculto para no duplicar la publicación.
 - **Proponer un cambio** como rama nueva con prefijo `forge/` y solicitud de cambio **en borrador** (GitHub y GitLab). Jira no tiene equivalente: ahí `proponer` se trata como `comentar`.
 - **Comprobar el alcance del token** donde la plataforma lo permite (GitLab con token personal).
+- **Crear en GitHub las incidencias de las historias** de una especificación, sin duplicarlas (ver «Historias de una especificación como incidencias»).
 - **Auditar** cada operación (`integracion:*`: proveedor, operación, destino, resultado y duración; sin contenido ni credenciales) y **cortar** cuando se supera un tope por sesión y por proveedor.
 
 ## Qué NO hace
@@ -70,6 +73,7 @@ integraciones:
   jira_sitio: ejemplo.atlassian.net      # solo Jira Cloud
   jira_usuario_env: FORGE_JIRA_USUARIO   # variable con el correo del usuario de servicio
   jira_token_env: FORGE_JIRA_TOKEN
+  jira_token_tipo: sin_ambitos           # sin_ambitos (por defecto) | con_ambitos
   jira_destinos: ABC, DEF                # claves de proyecto
 
   topes_operaciones_por_sesion: 20       # por proveedor; de 1 a 1000
@@ -83,12 +87,15 @@ integraciones:
 | `gitlab_host` | No | Solo nombre de host, sin esquema (siempre HTTPS), sin ruta ni credenciales ni dirección IP |
 | `jira_sitio` | Sí en Jira | Debe ser `nombre.atlassian.net` |
 | `jira_usuario_env` | Sí en Jira | Variable con el correo del usuario de servicio |
+| `jira_token_tipo` | No (`sin_ambitos`) | `sin_ambitos` o `con_ambitos`, según el token que hayas creado. Cualquier otro valor impide empezar |
 | `<proveedor>_alcance` | No | Texto libre que describe el alcance del token (solo informativo, acotado; si parece un token se rechaza) |
 | `topes_operaciones_por_sesion` | No (20) | Entero de 1 a 1000. Cuenta intentos, no éxitos |
 
 El host de GitHub es siempre `api.github.com`. Un GitLab autoalojado o un sitio de Jira solo se usan si el usuario los autoriza en `FORGE_INTEGRACIONES_HOSTS` (ver más abajo).
 
 **Interruptor.** `FORGE_INTEGRACIONES=apagado` en el entorno, o el archivo `.sdd/integraciones/apagado`, detiene toda operación posterior, también las ya aprobadas y aún no publicadas. No cancela una petición que ya salió (ver Límites).
+
+**Quién aprueba (spec `2026-12-05-guardian-segunda-ronda`, borrador).** Fragua no comprueba quién teclea la orden. En una herramienta de código con hooks, el guardián impide que el agente apruebe una publicación, encienda el interruptor, quite el archivo `.sdd/integraciones/apagado`, ponga en la propia orden las variables `FRAGUA_INTEGRACIONES*` que conceden permisos o cambie la sección `integraciones:` de la configuración; preparar, ver, listar y apagar sí puede. Eso lo haces tú en tu terminal. Sin hooks, o por una forma indirecta (un programa guardado en un archivo, el nombre de la orden en una variable), no hay quien lo impida.
 
 ## Modos
 
@@ -99,9 +106,9 @@ El host de GitHub es siempre `api.github.com`. Un GitLab autoalojado o un sitio 
 | `comentar` | Sí | Sí | No |
 | `proponer` | Sí | Sí | Sí (rama `forge/…` y solicitud en borrador) |
 
-**El modo de escritura lo concede el usuario, no el proyecto** (revisión 2, H8): `comentar` y `proponer` en `sdd.config.yaml` son una petición; solo valen si en TU entorno defines `FORGE_INTEGRACIONES_ESCRITURA=github,gitlab` (proveedores, separados por comas, comparación exacta). Sin ella el modo efectivo es `solo_lectura` como máximo y `fragua doctor` lo dice. Con `FORGE_INTEGRACIONES_DESTINOS=org/repo,otro/repo` solo valen esos destinos aunque el proyecto liste más.
+**El modo de escritura se concede en el entorno de quien ejecuta, no en el proyecto** (revisión 2, H8): `comentar` y `proponer` en `sdd.config.yaml` son una petición; solo valen si en TU entorno defines `FORGE_INTEGRACIONES_ESCRITURA=github,gitlab` (proveedores, separados por comas, comparación exacta). Sin ella el modo efectivo es `solo_lectura` como máximo y `fragua doctor` lo dice. Con `FORGE_INTEGRACIONES_DESTINOS=org/repo,otro/repo` solo valen esos destinos aunque el proyecto liste más.
 
-El modo por defecto al activar un proveedor es `solo_lectura`. En Jira, `proponer` equivale a `comentar`. **Toda escritura exige aprobación humana**: la opción `aprobacion: no_requerida` de la spec original **no existe** en la primera entrega (suposición 5 del plan).
+El modo por defecto al activar un proveedor es `solo_lectura`. En Jira, `proponer` equivale a `comentar`. **Toda escritura exige un paso de aprobación con la huella de lo mostrado**: la opción `aprobacion: no_requerida` de la spec original **no existe** en la primera entrega (suposición 5 del plan). Que ese paso lo dé una persona no lo comprueba Fragua (ver «Quién aprueba», arriba).
 
 ## Modelo de seguridad
 
@@ -111,7 +118,7 @@ El modo por defecto al activar un proveedor es `solo_lectura`. En Jira, `propone
 4. **Red estricta.** Solo HTTPS; el host debe estar en la lista; sin redirecciones a otro host (se sigue una sola, a la misma ruta de un host permitido y solo para lecturas); tiempo máximo y tope de bytes por respuesta; reintento acotado solo para 429 y 503.
 5. **Lista cerrada de destinos**, comprobada antes de cualquier llamada de red.
 6. **La publicación la decide el estado de control, no un texto** (Principio VI): qué se publica y dónde sale del estado del ciclo y de la configuración (`core/integraciones/publicacion.js`).
-7. **Aprobación humana con vista previa exacta** (`aprobar <id> --huella <hex>`), y la solicitud en borrador de la plataforma como segunda barrera.
+7. **Aprobación aparte con vista previa exacta** (`aprobar <id> --huella <hex>`), pensada para una persona (ver «Quién aprueba»), y la solicitud en borrador de la plataforma como segunda barrera.
 8. **Idempotencia local**, porque ninguna de las tres APIs documenta una clave de idempotencia: un marcador oculto en el texto y una búsqueda previa.
 9. **Topes y apagado**, con el mismo espíritu que el tope de gasto.
 
@@ -163,14 +170,24 @@ En total, para `proponer`: Issues (write), Contents (write) y Pull requests (wri
 
 Notas: en **GitLab.com Free no hay tokens de proyecto** (se usa un token personal de un usuario de servicio con acceso solo a los proyectos permitidos); los tokens de proyecto exigen rol Maintainer u Owner para crearlos. Con un token personal, `GET /personal_access_tokens/self` informa de los ámbitos: es lo único comprobable. La lectura de la tabla de roles del spike fue indirecta (por posición de columnas): hay que verificarla en la página.
 
-### Jira Cloud (token de API de un usuario de servicio, sin ámbitos)
+### Jira Cloud (token de API de un usuario de servicio)
 
-| Operación | Ruta | Permiso de proyecto | Estado |
+| Operación | Ruta | Permiso de proyecto | Ámbito si el token está limitado |
 |---|---|---|---|
-| Leer ticket y comentarios | `GET /rest/api/3/issue/{clave}` y `.../comment` | Browse projects | Confirmado; ámbito `read:jira-work` |
-| Comentar | `POST /rest/api/3/issue/{clave}/comment` | Browse projects y Add comments | Confirmado; ámbito `write:jira-work` |
+| Leer ticket y comentarios | `GET /rest/api/3/issue/{clave}` y `.../comment` | Browse projects | `read:jira-work` |
+| Saber de quién es el token (al comentar) | `GET /rest/api/3/myself` | — | `read:jira-user` |
+| Comentar | `POST /rest/api/3/issue/{clave}/comment` | Browse projects y Add comments | `write:jira-work` |
 
-Autenticación: `Authorization: Basic base64(correo:token)` contra `https://<sitio>.atlassian.net`. **`write:jira-work` es más amplio que «comentar»** (incluye crear, editar y borrar incidencias); con ámbitos granulares (marcados Beta) se podría acotar a `write:comment:jira`. La API **no tiene un permiso más estrecho que «Add comments»** a nivel de proyecto: lo gobierna el esquema de permisos del proyecto, no el token. **La primera entrega solo admite token sin ámbitos**: con ámbitos la base de la API cambia (`api.atlassian.com/ex/jira/{cloudId}`) y cómo obtener el `cloudId` está **sin confirmar**. **El alcance de un token no se puede consultar**; `mypermissions` informa de los permisos del usuario, no de los ámbitos del token. Jira no tiene equivalente a una solicitud de cambio.
+En resumen: para `solo_lectura`, `read:jira-work`; para `comentar` y `proponer`, `read:jira-work`, `write:jira-work` y `read:jira-user`. `fragua integraciones doctor` lo recuerda.
+
+Autenticación: `Authorization: Basic base64(correo:token)` en los dos casos. Cambia la dirección:
+
+- **Token sin ámbitos** (por defecto): contra `https://<sitio>.atlassian.net`.
+- **Token con ámbitos** (`jira_token_tipo: con_ambitos`): contra `https://api.atlassian.com/ex/jira/{cloudId}`. Fragua pide el `cloudId` a `https://<sitio>.atlassian.net/_edge/tenant_info` **sin enviar credenciales**, solo al sitio que autorizaste en `FORGE_INTEGRACIONES_HOSTS`; si no llega o no tiene la forma esperada, no envía ninguna. Autorizar el sitio autoriza esa entrada.
+
+Fuentes, leídas el 2026-12-05: [tokens de API](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/) (entrada de los tokens con ámbitos, caducidad de 1 a 365 días), [cómo obtener el cloudId](https://support.atlassian.com/jira/kb/retrieve-my-atlassian-sites-cloud-id/), [ámbitos](https://developer.atlassian.com/cloud/jira/platform/scopes-for-oauth-2-3LO-and-forge-apps/) y [especificación de la API](https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json) (ámbito de cada ruta). **No se ha probado contra una cuenta real**, ni con un tipo de token ni con el otro.
+
+**`write:jira-work` es más amplio que «comentar»** (incluye crear, editar y borrar incidencias); con ámbitos granulares se podría acotar más, y Fragua no lo ha probado. La API **no tiene un permiso más estrecho que «Add comments»** a nivel de proyecto: lo gobierna el esquema de permisos del proyecto, no el token. **Los ámbitos de un token no se pueden consultar**; `mypermissions` informa de los permisos del usuario, no de los del token. Jira no tiene equivalente a una solicitud de cambio.
 
 ## Flujo: leer → ciclo → publicar → aprobar
 
@@ -196,6 +213,24 @@ fragua integraciones aprobar <id>                      (el comando existe)
 ```
 
 Subcomandos, uso y códigos de salida (0 bien, 1 rechazo o fallo, 2 uso incorrecto): `cli/integraciones.js:1-20`. La cola vive en el estado del usuario (ver «revisión 2»), no en `.sdd/integraciones/pendientes/`. Si una publicación falla (caída, límite de uso, token caducado), queda pendiente y reintentable. Excluir de lo publicado los archivos de dependencias y configuración que el ciclo pausó: ver «Exclusiones» al final; que el ciclo los entregue ya filtrados **no está verificado** en esta revisión.
+
+## Historias de una especificación como incidencias
+
+Solo GitHub (ADR-73). No se ha probado contra una cuenta real.
+
+```
+fragua integraciones historias <especificacion> [--destino org/repo]              SIMULACIÓN: solo lee
+fragua integraciones historias <especificacion> [--destino org/repo] --preparar   deja las que faltan PENDIENTES
+fragua integraciones vista <id>                                                  el texto exacto de cada incidencia
+fragua integraciones aprobar <id> --huella <huella>                              las crea
+```
+
+- **Qué se lee.** `.sdd/especificaciones/<especificacion>/spec.md`: una historia por cada encabezado `### HU-001: Título` (o `### HU-001 Título`), hasta el siguiente encabezado de nivel 1 a 3. Un encabezado de historia que no se entiende, una historia repetida o ninguna historia detienen la orden. `--destino` se puede omitir si `github_destinos` tiene uno solo.
+- **Qué sale.** Título `<especificacion> · HU-001: Título` y el texto de la sección, sin caracteres invisibles, redactado de secretos y sin menciones, referencias, enlaces ni HTML activos (los caracteres que GitHub interpreta salen en su forma de ancho completo; las casillas de los criterios se conservan). El saneado puede ocultar texto que no era un secreto: la vista muestra lo que saldrá. Topes: 50 historias, 200 caracteres de título y 20 000 de texto; lo que no cabe no se recorta, se rechaza.
+- **Sin duplicar.** Cada incidencia termina con una marca oculta. Antes de comparar o crear se revisan todas las incidencias, abiertas y cerradas. Una historia existe si la marca está en una incidencia de la cuenta del token o de un propietario, miembro o colaborador; la marca puesta por alguien ajeno se avisa y no cuenta. Si no se pueden revisar todas (más de 5 000 incidencias y solicitudes de cambio) o no se sabe de quién es el token, no se crea ninguna. Si una tanda falla a medias, repetir la aprobación crea solo las que faltan.
+- **Nunca actualiza.** Si una incidencia difiere de la especificación (título o texto), la simulación lo dice; Fragua no la modifica, cierra ni borra.
+- **Permisos.** Comparar pide `solo_lectura` (Issues: read). Crear pide `github_modo: proponer`, `FRAGUA_INTEGRACIONES_ESCRITURA=github` en tu entorno y el destino en la lista (Issues: write). Una tanda cuenta como una operación en el tope y se audita como `integracion:crear_historias`.
+- **Límites.** El candado es local: dos personas que aprueben a la vez desde equipos distintos pueden duplicar. Si GitHub no presenta como miembro a quien creó una incidencia, otra persona puede crear una segunda. La aprobación por huella no distingue quién teclea la orden; en una herramienta con hooks el guardián impide que la dé el agente (ver «Quién aprueba»).
 
 ## Límites
 

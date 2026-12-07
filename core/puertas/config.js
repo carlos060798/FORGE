@@ -26,8 +26,9 @@
  * cualquier herramienta, así que el umbral va dentro del comando de `cobertura` (spike varias-ejecuciones).
  */
 
-import { existsSync, readFileSync, lstatSync } from 'node:fs';
+import { lstatSync } from 'node:fs';
 import { join, basename } from 'node:path';
+import { ErrorConfig, leerTextoDeConfig, normalizarYaml } from '../config-proyecto.js';
 import { dividirComando } from '../sandbox/sandbox-runner.js';
 import { leerVariableRestrictiva } from '../entorno.js';
 import { leerModoDeYaml, ErrorModo } from '../modos/lector.js';
@@ -102,8 +103,13 @@ export function leerPuertasDeYaml(yaml, o = {}) {
   const env = o.env ?? process.env;
   /** @type {string[]} */ const errores = [];
   /** @type {string[]} */ const avisos = [];
-  const lineas = String(yaml ?? '').split(/\r?\n/);
-  const en = (/** @type {number} */ i, /** @type {string} */ m) => `${ARCHIVO_CONFIG}, línea ${i + 1}: ${m}`;
+  let texto;
+  try { texto = normalizarYaml(yaml); } catch (e) {
+    if (e instanceof ErrorConfig) return { ok: false, errores: [e.message] };
+    throw e;
+  }
+  const lineas = texto.split('\n');
+  const en= (/** @type {number} */ i, /** @type {string} */ m) => `${ARCHIVO_CONFIG}, línea ${i + 1}: ${m}`;
 
   /** @type {Map<string, string>} */ const comandos = new Map();
   /** @type {Map<string, number>} */ const topesProyecto = new Map();
@@ -165,9 +171,10 @@ export function leerPuertasDeYaml(yaml, o = {}) {
     comandos.set(clave, v.valor);
   }
 
-  // Modos (spec 2026-11-27-modos-de-riesgo-y-persona): el modo puede hacer OBLIGATORIA una puerta (solo suben)
+  // Modos (spec 2026-11-27-modos-de-riesgo-y-persona): el modo puede hacer OBLIGATORIA una puerta (solo suben).
+  // Su lector comprueba además la forma del archivo entero: una sección «puertas:» que aquí no se viera no pasa.
   try {
-    const modo = leerModoDeYaml(String(yaml ?? ''));
+    const modo = leerModoDeYaml(texto);
     const { exigencias, riesgoEfectivo } = resolverModo({ riesgo: modo.riesgo, datos: modo.datos });
     for (const p of exigencias.puertas_obligatorias) {
       if (!comandos.has(p)) errores.push(`${ARCHIVO_CONFIG}: el modo «${riesgoEfectivo}» exige la puerta «${p}» y no está declarada. Añade «  ${p}: <comando>» bajo «puertas:» (sin ella no se da nada por bueno), o baja de modo con «fragua aprobar modo».`);
@@ -210,12 +217,13 @@ export function leerPuertasDeYaml(yaml, o = {}) {
  * @returns {LecturaPuertas}
  */
 export function leerPuertas(cwd, o = {}) {
-  const ruta = join(cwd, '.sdd', 'sdd.config.yaml');
-  if (!existsSync(ruta)) return leerPuertasDeYaml('', o);
+  let st = null;
+  try { st = lstatSync(join(cwd, '.sdd', 'sdd.config.yaml')); } catch { /* no está, o no se puede mirar: lo distingue leerTextoDeConfig */ }
+  if (st && !st.isFile()) return { ok: false, errores: [`${ARCHIVO_CONFIG} no es un archivo normal: no se lee.`] };
   try {
-    if (!lstatSync(ruta).isFile()) return { ok: false, errores: [`${ARCHIVO_CONFIG} no es un archivo normal: no se lee.`] };
-    return leerPuertasDeYaml(readFileSync(ruta, 'utf8'), o);
+    return leerPuertasDeYaml(leerTextoDeConfig(cwd), o);
   } catch (e) {
+    if (e instanceof ErrorConfig) return { ok: false, errores: [e.message] };
     return { ok: false, errores: [`No se pudo leer ${ARCHIVO_CONFIG}: ${e instanceof Error ? e.message : String(e)}`] };
   }
 }

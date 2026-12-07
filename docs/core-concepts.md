@@ -3,9 +3,11 @@
 > Tipo: Explicación
 > Última revisión: 2026-11-10 contra el commit 7683f83
 
+> **Estado (2026-12-06): en parte histórico, pendiente de rehacer.** La última revisión completa es la del 2026-11-10. Desfase comprobado contra el código el 2026-12-06 (commit `e11b5509`): el apartado del ciclo verificado dice que las pruebas corren siempre en un contenedor y que `fragua run` «no degrada a ejecutar en el equipo»; hoy la especificación puede declarar `pruebas_en: equipo` y, si está aprobada, las pruebas corren en tu equipo, sin aislamiento (`core/ciclo/entorno-pruebas.js`). El resto no se ha vuelto a contrastar. Si difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) o de [referencia-cli.md](referencia-cli.md), mandan esos.
+
 Este documento explica los conceptos sobre los que se apoya FORGE (paquete y orden `fragua`): qué es una especificación, cómo se avanza por el pipeline, qué hace distinto al ciclo verificado y qué papel tienen los hooks. Es una explicación, no una referencia: los formatos exactos están en los esquemas de [contrato/](contrato/) y en [api-reference.md](api-reference.md).
 
-El estado real del proyecto (pre-beta, `5.0.0-beta.1` sin publicar, qué está probado y qué no) está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Aquí no se repiten sus cifras.
+El estado real del proyecto (beta pública experimental, `5.0.0-beta.1`, qué está probado y qué no) está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Aquí no se repiten sus cifras.
 
 ---
 
@@ -19,7 +21,7 @@ El estado real del proyecto (pre-beta, `5.0.0-beta.1` sin publicar, qué está p
 6. [El ciclo verificado](#el-ciclo-verificado)
 7. [Lo que un repositorio ajeno no puede decidir](#lo-que-un-repositorio-ajeno-no-puede-decidir)
 8. [Memoria de agentes](#memoria-de-agentes)
-9. [Los hooks de Claude Code](#los-hooks-de-claude-code)
+9. [Los hooks](#los-hooks)
 10. [Perfiles y modos de sesión](#perfiles-y-modos-de-sesión)
 11. [Despacho paralelo de agentes (PTC)](#despacho-paralelo-de-agentes-ptc)
 12. [Registros de decisiones de arquitectura (ADR)](#registros-de-decisiones-de-arquitectura-adr)
@@ -136,19 +138,21 @@ flowchart LR
     ir -->|"ir_path registrado"| design
     design -->|"product_design_aprobado = true"| spec
     spec -->|"spec aprobada (registro firmado)"| plan
-    plan -->|"plan_activo registrado"| tasks
+    plan -->|"plan.md escrito"| tasks
     tasks --> code
     code --> done
 ```
 
-Hay ocho transiciones, todas hacia delante. Una versión anterior de este documento (y el [glosario](GLOSARIO.md), que conviene corregir) hablaba de 11 estados con `aclaracion` y `verificacion`: esos valores no existen en la máquina. `aclarar` y `verificar` son comandos, no estados.
+Hay ocho transiciones hacia delante. La única que se puede repetir es `spec → plan`, desde `plan`, `tasks`, `code` o `done`: es la forma de empezar otra especificación (véase abajo). Una versión anterior de este documento (y el [glosario](GLOSARIO.md), que conviene corregir) hablaba de 11 estados con `aclaracion` y `verificacion`: esos valores no existen en la máquina. `aclarar` y `verificar` son comandos, no estados.
 
 Particularidades comprobadas en el código:
 
 - `spec → plan` exige una spec activa (`spec_activa`, `especificacion_activa` o `spec_draft_path`), `spec_aprobado` verdadero **y** que el registro firmado de la aprobación se verifique (`opciones.verificarSpec`). Sin verificador, la transición falla cerrada.
-- Saltarse una guarda exige `--force` con un motivo de al menos 10 caracteres, y deja un evento firmado en el registro (`pipeline_step_forzado`) antes de escribir el estado.
+- `tasks → code` exige una prueba en rojo registrada y `code → done` ninguna tarea abierta y una verificación en verde del contenido actual ([referencia-cli.md](referencia-cli.md), `step`). Sin verificador de evidencia, la máquina falla cerrada.
+- Saltarse una guarda exige `--force` con un motivo de al menos 10 caracteres, y deja un evento firmado en el registro (`pipeline_step_forzado`) antes de escribir el estado, que además lo conserva en `avances_forzados`.
+- Desde `plan`, la etapa es de una especificación: `spec_del_ciclo`, que el estado anota al entrar (si falta, se deduce de la ruta de `plan_activo`). Si la especificación activa es otra, solo se puede volver a planificar con las guardas de `spec → plan`, incluida su aprobación firmada y vigente; avanzar, `fragua run` y `fragua resume` se niegan. Volver a planificar retira `plan_activo`, `plan_aprobado` y `tareas_generadas` y anota `ciclo_desde`: lo que el motor anotó antes, las constancias anteriores y las tareas cerradas con la anterior no cuentan. Con la misma especificación, solo se vuelve a planificar con `--force --motivo`. Decisión: `.sdd/arquitectura/ADR-79-una-etapa-pertenece-a-una-especificacion.md` (propuesta, pendiente de aceptación del dueño).
 - Si falta `pipeline_step`, la máquina lo deduce de `fase_actual` con una tabla de traducción (`descubrimiento`, `especificacion`, `tareas_generadas`, `implementacion`, `implementacion_completa`).
-- Desde la terminal: `fragua status`, `fragua step <paso>`, `fragua validate` y `fragua state` ([cli/index.js](../cli/index.js)); `fragua reset --force` devuelve el pipeline a `idea`.
+- Desde la terminal: `fragua status`, `fragua step <paso>`, `fragua validate` y `fragua state` ([cli/index.js](../cli/index.js)); `fragua reset --force` devuelve el pipeline a `idea` (no hace falta para empezar otra especificación).
 
 ---
 
@@ -177,7 +181,7 @@ Las ideas que lo definen:
 6. **Revisión humana explícita.** Un tope de iteraciones, el gasto agotado, un fallo del entorno o un «pase sospechoso» detienen el ciclo hasta que alguien decide `continuar`, `aceptar` o `abortar` (`fragua resume --decision ...`). Mientras no hay decisión no se gasta nada.
 7. **Tope de gasto por sesión**, con los precios de una lista interna ([core/precios.js](../core/precios.js)). La comparación del gasto calculado con la factura real no se ha hecho ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
 
-El diagrama de nodos y transiciones, leído de [core/ciclo/grafo.js](../core/ciclo/grafo.js), está en [mapa-de-modulos.md](mapa-de-modulos.md#core-el-ciclo-verificado). La descripción de uso, en [ciclo-verificado.md](ciclo-verificado.md). Lo que garantiza y lo que no, en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
+El diagrama de nodos y transiciones, leído de [core/ciclo/grafo.js](../core/ciclo/grafo.js), está en [mapa-de-modulos.md](mapa-de-modulos.md#core-el-ciclo-verificado). La descripción de uso, en [ciclo-verificado.md](ciclo-verificado.md). Lo que se declara y lo que no, en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
 
 ---
 
@@ -215,13 +219,13 @@ Las consultas selectivas (`query-memory.js`) funcionan sobre el índice JSONL. L
 
 ---
 
-## Los hooks de Claude Code
+## Los hooks
 
-Los hooks son scripts de Node que Claude Code ejecuta antes (`PreToolUse`) o después (`PostToolUse`) de una herramienta. Son una integración con Claude Code: el motor (`core/`, `fragua run`) **no** depende de ellos. En otras herramientas el mismo guardián se registra, de forma opcional y sin probar en real, con `fragua init --integracion <clave> --con-hooks` (orden `fragua guardian evaluar --anfitrion <x>`; ver [ANFITRIONES.md](ANFITRIONES.md) y [contrato/evento-herramienta.md](contrato/evento-herramienta.md)). La referencia completa, con qué hook registra cada `settings.json`, está en [hooks.md](hooks.md); el comportamiento de cada uno, en [runtime.md](runtime.md). En resumen:
+Los hooks son scripts de Node que la herramienta de código ejecuta antes o después de usar una herramienta (los eventos se nombran como en Claude Code: `PreToolUse` y `PostToolUse`). Son una integración con la herramienta de código: el motor (`core/`, `fragua run`) **no** depende de ellos. En otras herramientas el mismo guardián se registra, de forma opcional y sin probar en real, con `fragua init --integracion <clave> --con-hooks` (orden `fragua guardian evaluar --anfitrion <x>`; ver [ANFITRIONES.md](ANFITRIONES.md) y [contrato/evento-herramienta.md](contrato/evento-herramienta.md)). La referencia completa, qué hook registra cada archivo de configuración, está en [hooks.md](hooks.md); el comportamiento de cada uno, en [runtime.md](runtime.md). En resumen:
 
 - `pre-tool-guard.js` (`PreToolUse`): el guardián. Bloquea comandos destructivos, secretos en lo que se escribe, escritura de agentes de solo lectura, edición de la configuración de calidad protegida y del propio guardián. Falla cerrado.
 - `agent-memory.js` y `post-write-conventions.js` (`PostToolUse`): memoria y convenciones.
-- `ast-indexer.js` o `context-manager.js` según el `settings.json` que se use.
+- `ast-indexer.js` o `context-manager.js` según la configuración que se use.
 
 El guardián se describe a sí mismo como una **red de seguridad, no un límite**: la defensa principal es `permissions.deny` gestionado y el aislamiento (véase [SECURITY.md](../SECURITY.md)).
 

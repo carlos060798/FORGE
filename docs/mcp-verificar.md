@@ -20,7 +20,8 @@ mismo resultado que `fragua verificar --json` (`formato: 1`).
 
 Si la llamada ni siquiera se ejecuta (apagado, cupo, ocupado, tiempo, ruta no válida…), el cuerpo trae
 `"veredicto": "no_ejecutada"` y un `codigo`: `apagado`, `cupo`, `contador_invalido`, `ocupado`, `tiempo`,
-`cancelada`, `ruta_no_valida`. Nunca se confunde con «las pruebas fallan».
+`cancelada`, `ruta_no_valida`, `configuracion_no_valida` (se pidió medir archivos y la lista de rutas protegidas
+del proyecto no se puede leer entera). Nunca se confunde con «las pruebas fallan».
 
 ## Registrarlo en un cliente MCP
 
@@ -95,7 +96,9 @@ ya al usuario; y el modelo del cliente puede agotar los cupos (denegación de se
 
 ## Cancelación
 
-Si el cliente cancela una llamada (`notifications/cancelled`, revisión sin estado 2026-07-28) o se agota el
-tiempo, el servidor detiene el contenedor por nombre (`docker kill` + `rm -f`) y no lanza más. Con las
-revisiones con saludo (`initialize`) el protocolo de este servidor no propaga la cancelación a la herramienta:
-la llamada termina por su tiempo máximo.
+Si el cliente cancela una llamada en la revisión sin estado 2026-07-28 (por stdio con `notifications/cancelled`;
+por HTTP cerrando la conexión) o se agota el tiempo, el servidor detiene el contenedor por nombre
+(`docker kill` + `rm -f`) y no lanza más. El cupo ya gastado no se devuelve. Por HTTP, la cancelación por
+desconexión se probó con una verificación falsa, no con un contenedor real. Con las revisiones con saludo
+(`initialize`) el protocolo de este servidor no propaga la cancelación a la herramienta: la llamada termina por
+su tiempo máximo.

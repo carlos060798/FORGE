@@ -104,7 +104,7 @@ describe("el desempaquetado ocurre dentro del contenedor", () => {
     const { args } = guion.construirOrdenDocker({ node: "22", archivo: null, rutaTar: "C:\\tmp\\x\\repo.tar", conDockerReal: false });
     assert.ok(args.includes("C:\\tmp\\x\\repo.tar:/repo.tar:ro"), args.join(" "));
     assert.equal(args.filter((a) => a === "-v").length, 1, "no se monta ninguna carpeta del anfitrión");
-    assert.equal(args.at(-1), "tar -xf /repo.tar -C /work || exit 70; npm ci && npm test");
+    assert.equal(args.at(-1), "mkdir -p /home/node/work && tar -xf /repo.tar -C /home/node/work && cd /home/node/work || exit 70; npm ci && npm test");
   });
 });
 

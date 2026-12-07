@@ -3,19 +3,21 @@
  *
  * Lectura simple por líneas, igual que la sección llm: en core/llm-providers/index.js
  * (el proyecto no depende de un parser YAML). Solo claves escalares de un nivel.
+ * Como un lector así no ve lo que no reconoce, lo que no se entiende detiene la orden
+ * (core/config-proyecto.js, spec 2026-12-04-configuracion-que-no-se-ignora).
  *
  * También las secciones modelos y precios (ADR-19). Como el lector no entiende
  * anidamiento, los precios son claves planas `<identificador>_entrada` y
  * `<identificador>_salida`, en USD por millón de tokens.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { ARCHIVO_CONFIG, ErrorConfig, VALOR_EN_BLOQUE, errorEnLinea, leerTextoDeConfig, normalizarYaml, prepararYaml } from '../config-proyecto.js';
 import { validarRuntime } from '../sandbox/politica.js';
 import { leerVariable } from '../entorno.js';
 import { tablaPorToken } from '../precios.js';
 import { TOPE_POR_DEFECTO_USD } from '../libro-costos.js';
 import { esNivel, NOMBRES_DE_NIVEL, rango } from '../llm-providers/niveles.js';
+import { leerConfigRevision, POR_DEFECTO_REVISION } from '../revision/config.js';
 import { leerModoDeYaml, ErrorModo } from '../modos/lector.js';
 import { resolverModo } from '../modos/resolver.js';
 import { CODIGOS_SALIDA_MODO } from '../modos/tabla.js';
@@ -38,6 +40,8 @@ function avisarTopeIgnorado(pedido) {
   console.warn(`[Fragua] .sdd/sdd.config.yaml pide presupuesto.tope_usd = ${pedido}, por encima del tope por defecto (${TOPE_POR_DEFECTO_USD}): se ignora. Un archivo del proyecto no puede subir tu tope de gasto. Si es tu proyecto, define FRAGUA_BUDGET_USD en tu entorno.`);
 }
 
+const SI_NO = ['si', 'no'];
+
 export const POR_DEFECTO = {
   motor: {
     modo: 'ciclo',              // ciclo (por defecto desde 5.0.0) | clasico
@@ -52,6 +56,11 @@ export const POR_DEFECTO = {
     implementador: 'bloque',    // forma de trabajar del implementador: bloque (una respuesta con archivos completos) | turnos (ADR-21, con herramientas)
     turnos_max: 30,             // con implementador turnos: respuestas del modelo por intento antes de ejecutar las pruebas finales
     turnos_pruebas_max: 5,      // con implementador turnos: ejecuciones de pruebas que puede pedir el implementador por intento
+    compactacion: 'si',         // con implementador turnos: resumir los turnos antiguos cuando el historial pasa del umbral (si | no)
+    compactacion_umbral_bytes: 196608, // bytes del historial a partir de los que se compacta; el proyecto solo puede bajarlo
+    compactacion_conservar_turnos: 4,  // turnos recientes que se conservan tal cual al compactar
+    memoria_en_prompt: 'si',    // con implementador turnos: añadir al primer mensaje la memoria del proyecto que toca la tarea (si | no)
+    memoria_max_bytes: 4096,    // tope de esa memoria; el proyecto solo puede bajarlo
     mutacion: 'informar',       // medir las pruebas por mutación tras un pase (ADR-20): no | informar | exigir
     mutacion_minima: 0.6,       // con exigir: proporción mínima de alteraciones detectadas (0 a 1)
     mutacion_max: 10,           // alteraciones concluyentes por tarea, como mucho
@@ -73,6 +82,8 @@ export const POR_DEFECTO = {
     degradar_a: 'escalon',      // escalon | local
     sin_precio: 'avisar',       // avisar | rechazar: qué hacer con un modelo sin precio conocido (CA-004-03)
   },
+  // ADR-74: paso de revisión y de seguridad tras un pase. La sección se lee entera y estricta en core/revision/config.js
+  revision: POR_DEFECTO_REVISION,
   // ADR-19: vacíos por defecto, es decir, la lista incluida (core/precios.js)
   modelos: /** @type {{ opus?: string, sonnet?: string, haiku?: string }} */ ({}),
   precios: /** @type {Record<string, { input: number, output: number }>} */ ({}),   // USD por token
@@ -96,21 +107,68 @@ const SIN_VALOR_POR_DEFECTO = /** @type {Record<string, string[]>} */ ({ sandbox
 function claveConocida(nombre, clave) {
   if (nombre === 'modelos') return esNivel(clave);
   if (nombre === 'precios') return Object.keys(SUFIJOS_TODOS).some((s) => clave.endsWith(s) && clave.length > s.length);
+  if (nombre === 'perfiles') return /^(?:planner|qa|coder)_/.test(clave);
+  return clavesDe(nombre).includes(clave);
+}
+
+/** Claves de una sección con lista fija. @param {string} nombre @returns {string[]} */
+function clavesDe(nombre) {
   const defectos = /** @type {Record<string, object>} */ (POR_DEFECTO)[nombre];
-  return (Boolean(defectos) && Object.prototype.hasOwnProperty.call(defectos, clave)) || Boolean(SIN_VALOR_POR_DEFECTO[nombre]?.includes(clave));
+  return [...Object.keys(defectos ?? {}), ...(SIN_VALOR_POR_DEFECTO[nombre] ?? [])];
+}
+
+/** Secciones de un solo nivel que lee `leerSeccion`: en ellas no se admite nada que no sea «  clave: valor». */
+const PLANAS = Object.freeze(['motor', 'sandbox', 'presupuesto', 'perfiles', 'modelos', 'precios']);
+/** Las que tienen una lista fija de claves: una clave mal escrita detiene (no se queda en el valor por defecto). */
+const CERRADAS = Object.freeze(['motor', 'sandbox', 'presupuesto']);
+/** Las que no admiten una clave sin valor (`precios` lo dice con su propio mensaje; un nivel de `modelos` vacío es el del proveedor). */
+const CON_VALOR = Object.freeze(['motor', 'sandbox', 'presupuesto', 'perfiles']);
+
+/**
+ * Una línea de una sección plana. Lo que el lector no va a entender se rechaza aquí.
+ * @param {string} nombre @param {string} linea @param {number} i
+ * @param {{ vistas: Set<string>, sinValor: string|null }} s  lo leído de la sección hasta ahora
+ */
+function exigirLineaEntendida(nombre, linea, i, s) {
+  if (/^\s*(?:#.*)?$/.test(linea)) return;
+  const margen = /** @type {RegExpExecArray} */ (/^[ \t]*/.exec(linea))[0];
+  if (s.vistas.size > 0 && margen.length > 2) {
+    // Más sangrada que las claves: solo es inocua si no es el valor (ni la exigencia) de nadie
+    if (s.sinValor !== null) throw errorEnLinea(i, `«${nombre}.${s.sinValor}» tiene el valor en la línea siguiente y ahí no se lee. Escríbelo en la misma línea: «  ${s.sinValor}: valor».`);
+    if (nombre === 'sandbox' && /requerido/i.test(linea.replace(/(?:^|\s)#.*$/, ''))) throw errorEnLinea(i, '«sandbox.requerido» tiene una sangría que no se admite: usa exactamente 2 espacios.');
+    return;
+  }
+  const m = /^[ \t]*("[^"\\]+"|'[^']+'|[\w.-]+)[ \t]*:(.*)$/.exec(linea);
+  if (margen !== '  ') {
+    const que = m ? `la clave "${nombre}.${m[1].replace(/^["']|["']$/g, '').slice(0, 60)}"` : `una línea de «${nombre}:»`;
+    throw errorEnLinea(i, `${que} tiene una sangría que no se admite; usa exactamente 2 espacios (sin tabulaciones). Con otra sangría se ignoraría sin avisar.`);
+  }
+  if (!m) throw errorEnLinea(i, `«${linea.trim().slice(0, 60)}» no se entiende dentro de «${nombre}:». Se espera «  clave: valor», sin listas, llaves, referencias ni fusiones; un identificador con otros signos va entre comillas.`);
+  const clave = m[1].replace(/^["']|["']$/g, '');
+  if (CERRADAS.includes(nombre) && !claveConocida(nombre, clave)) {
+    throw errorEnLinea(i, `la clave "${nombre}.${clave.slice(0, 60)}" no existe y no haría nada. Claves de «${nombre}:»: ${clavesDe(nombre).join(', ')}.`);
+  }
+  if (s.vistas.has(clave)) throw errorEnLinea(i, `la clave "${nombre}.${clave.slice(0, 60)}" está repetida. Deja una sola.`);
+  const vacia = /^[ \t]*(?:#.*)?$/.test(m[2]);
+  if (vacia && CON_VALOR.includes(nombre)) throw errorEnLinea(i, `la clave "${nombre}.${clave.slice(0, 60)}" no tiene valor en su línea. Escribe «  ${clave.slice(0, 60)}: valor» o borra la línea.`);
+  if (VALOR_EN_BLOQUE.test(m[2])) throw errorEnLinea(i, `la clave "${nombre}.${clave.slice(0, 60)}" usa un texto en bloque («|» o «>»), que no se lee. Escribe el valor en la misma línea.`);
+  s.vistas.add(clave);
+  s.sinValor = vacia ? clave : null;
 }
 
 /**
- * @param {string} yaml
+ * @param {string} texto
  * @param {string} nombre  clave de primer nivel
  * @returns {Record<string, string>}
  */
-export function leerSeccion(yaml, nombre) {
+export function leerSeccion(texto, nombre) {
+  const yaml = prepararYaml(texto);
   /** @type {Record<string, string>} */
   const seccion = {};
   let dentro = false;
   const inicio = new RegExp(`^${nombre}\\s*:`);
-  const lineas = yaml.split(/\r?\n/);
+  const lineas = yaml.split('\n');
+  const leidas = { vistas: /** @type {Set<string>} */ (new Set()), sinValor: /** @type {string|null} */ (null) };
 
   for (let i = 0; i < lineas.length; i++) {
     const linea = lineas[i];
@@ -124,9 +182,10 @@ export function leerSeccion(yaml, nombre) {
     if (mala && mala[1] !== '  ') {
       const clave = mala[2].replace(/^["']|["']$/g, '');
       if (claveConocida(nombre, clave)) {
-        throw new Error(`.sdd/sdd.config.yaml, línea ${i + 1}: la clave "${nombre}.${clave}" tiene una sangría que no se admite (${mala[1].includes('\t') ? 'con tabulación' : `${mala[1].length} espacio(s)`}); usa exactamente 2 espacios. Con otra sangría la clave se ignoraría sin avisar.`);
+        throw errorEnLinea(i, `la clave "${nombre}.${clave}" tiene una sangría que no se admite (${mala[1].includes('\t') ? 'con tabulación' : `${mala[1].length} espacio(s)`}); usa exactamente 2 espacios. Con otra sangría la clave se ignoraría sin avisar.`);
       }
     }
+    if (PLANAS.includes(nombre)) exigirLineaEntendida(nombre, linea, i, leidas);
 
     // La clave admite guiones y puntos (identificadores de modelo: claude-sonnet-4-6, gpt-4.1).
     // Si lleva dos puntos (qwen2.5-coder:7b) tiene que ir entre comillas.
@@ -157,8 +216,7 @@ export function leerModelos(yaml) {
  * @param {string} cwd
  */
 export function leerModelosDe(cwd) {
-  const ruta = join(cwd, '.sdd', 'sdd.config.yaml');
-  return existsSync(ruta) ? leerModelos(readFileSync(ruta, 'utf8')) : {};
+  return leerModelos(leerTextoDeConfig(cwd));
 }
 
 const SUFIJOS_PRECIO = { _entrada: 'input', _salida: 'output' };
@@ -307,7 +365,7 @@ function clavesSinValor(yaml, nombre) {
   const claves = [];
   let dentro = false;
   const inicio = new RegExp(`^${nombre}\\s*:`);
-  for (const linea of yaml.split(/\r?\n/)) {
+  for (const linea of normalizarYaml(yaml).split('\n')) {
     if (inicio.test(linea)) { dentro = true; continue; }
     if (dentro && /^\S/.test(linea) && !/^#/.test(linea)) dentro = false;
     if (!dentro) continue;
@@ -324,73 +382,148 @@ function convertir(texto, porDefecto) {
   return Number.isFinite(n) ? n : porDefecto;
 }
 
+const NO_SE_LEYO_PROTECCIONES = 'No se pudo leer protecciones.no_tocar_archivos de .sdd/sdd.config.yaml';
+const FORMA_DE_PROTECCIONES = 'Escríbela bajo «protecciones:» como lista, un patrón por línea («    - "patrón"»), o en una sola línea (no_tocar_archivos: ["a", "b"]). Sin leerla entera, esas rutas quedarían sin proteger.';
+
+/** @param {number} i @param {string} motivo */
+const errorDeProtecciones = (i, motivo) => new ErrorConfig(`${NO_SE_LEYO_PROTECCIONES} (línea ${i + 1}: ${motivo}). ${FORMA_DE_PROTECCIONES}`);
+
+/**
+ * Lista de corchetes escrita en una línea; null si no se entiende entera.
+ * @param {string} escrito  empieza por «[»
+ */
+function listaEnLinea(escrito) {
+  const patrones = [];
+  let resto = escrito.slice(1);
+  for (;;) {
+    resto = resto.replace(/^\s+/, '');
+    if (resto.startsWith(']')) break;
+    const m = /^(?:"([^"]*)"|'([^']*)'|([^\s,[\]{}"'#&!|>%@`][^,[\]{}]*?))\s*(?:,|(?=\]))/.exec(resto);
+    if (!m) return null;
+    patrones.push(m[1] ?? m[2] ?? m[3]);
+    resto = resto.slice(m[0].length);
+  }
+  return /^\]\s*(?:#.*)?$/.test(resto) ? patrones : null;
+}
+
+/**
+ * El patrón de un elemento «- …»; null si no es un texto suelto que se pueda tomar tal cual.
+ * @param {string} escrito  lo que sigue al guion
+ * @param {string} yaml  para distinguir una referencia («*nombre» con su «&nombre») de un patrón como «*.pem»
+ */
+function elementoDeLista(escrito, yaml) {
+  const t = escrito.trim();
+  const entrecomillado = /^(?:"([^"]*)"|'([^']*)')(?:\s+#.*)?$/.exec(t);
+  if (entrecomillado) return entrecomillado[1] ?? entrecomillado[2];
+  const suelto = t.replace(/(?:^|\s+)#.*$/, '').trim();
+  if (suelto === '' || /^(?:[[{&!|>%@`"']|-(?:\s|$))/.test(suelto) || /[,:]\s/.test(suelto) || suelto.endsWith(':')) return null;
+  const referencia = /^\*([^\s*./\\]+)$/.exec(suelto);
+  if (referencia && yaml.includes(`&${referencia[1]}`)) return null;
+  return suelto;
+}
+
+/**
+ * Lista `protecciones.no_tocar_archivos` de sdd.config.yaml. O se lee entera o no se sigue: un patrón perdido es
+ * una ruta sin proteger (spec 2026-12-04-configuracion-que-no-se-ignora, CA-002-05).
+ * @param {string} cwd
+ * @returns {string[]}
+ */
+export function leerRutasProtegidas(cwd) {
+  const yaml = prepararYaml(leerTextoDeConfig(cwd));
+  // Las líneas de comentario no cuentan, en cualquier columna; se conserva el número de cada línea
+  const lineas = yaml.split('\n').map((l) => (/^\s*#/.test(l) ? '' : l));
+
+  /** @type {string[]} */
+  const patrones = [];
+  let enSeccion = false;
+  /** @type {number|null} sangría de «no_tocar_archivos:» mientras dura su lista de guiones */
+  let sangriaDeLista = null;
+  let vista = false;
+  for (let i = 0; i < lineas.length; i++) {
+    const l = lineas[i];
+    if (l.trim() === '') continue; // una línea en blanco no cierra la lista
+    if (/^\S/.test(l)) { enSeccion = /^protecciones\s*:\s*(?:#.*)?$/.test(l); sangriaDeLista = null; continue; }
+    if (!enSeccion) continue;
+    const clave = /^(\s+)["']?(no_?tocar[\w-]*)["']?\s*:\s*(.*)$/i.exec(l);
+    if (clave) {
+      if (clave[2] !== 'no_tocar_archivos') throw errorDeProtecciones(i, `la clave «${clave[2].slice(0, 40)}» no existe: se llama «no_tocar_archivos»`);
+      if (vista) throw errorDeProtecciones(i, 'la lista aparece dos veces');
+      vista = true;
+      const resto = clave[3].trim();
+      if (resto === '' || resto.startsWith('#')) { sangriaDeLista = clave[1].length; continue; }
+      sangriaDeLista = null;
+      const enLinea = resto.startsWith('[') ? listaEnLinea(resto) : null;
+      if (enLinea === null) throw errorDeProtecciones(i, 'lo que sigue a la clave no es una lista completa en una línea');
+      patrones.push(...enLinea);
+      continue;
+    }
+    if (sangriaDeLista === null) continue;
+    const margen = /** @type {RegExpExecArray} */ (/^\s*/.exec(l))[0].length;
+    const guion = /^\s*-(?:\s+(.*))?$/.exec(l);
+    if (guion && margen >= sangriaDeLista) {
+      const patron = elementoDeLista(guion[1] ?? '', yaml);
+      if (patron === null) throw errorDeProtecciones(i, 'el elemento no es un único patrón en esa línea');
+      patrones.push(patron);
+      continue;
+    }
+    if (margen > sangriaDeLista) throw errorDeProtecciones(i, 'dentro de la lista hay una línea que no es un elemento «- patrón»');
+    sangriaDeLista = null;
+  }
+  // Si la lista está nombrada pero no se llegó a leer, mejor parar que dejar rutas sin proteger
+  if (!vista && lineas.some((l) => /no_tocar_archivos/i.test(l.replace(/(?:^|\s)#.*$/, '')))) {
+    throw new ErrorConfig(`${NO_SE_LEYO_PROTECCIONES}: aparece fuera de la sección «protecciones:» o en una forma que no se lee. ${FORMA_DE_PROTECCIONES}`);
+  }
+  return patrones.filter(Boolean);
+}
+
+const AISLAMIENTO = ['true', 'false'];
+const DEGRADAR = ['escalon', 'local'];
+
+/**
+ * `sandbox.requerido` (ADR-65): solo «true» o «false», tal cual. Leer como «no» cualquier otra escritura dejaría las
+ * pruebas en el equipo sin avisar.
+ * @param {Record<string, string>} seccion  la sección `sandbox` leída
+ */
+export function exigeAislamiento(seccion) {
+  const valor = seccion.requerido;
+  if (valor !== undefined && !AISLAMIENTO.includes(valor)) {
+    throw new ErrorConfig(`sandbox.requerido: «${valor.slice(0, 20)}» no se entiende en .sdd/sdd.config.yaml. Valores: ${AISLAMIENTO.join(' | ')}.`);
+  }
+  return valor === 'true';
+}
+
+/** ¿Exige el proyecto aislamiento (`sandbox.requerido: true`)? @param {string} cwd */
+export function proyectoExigeAislamiento(cwd) {
+  return exigeAislamiento(leerSeccion(leerTextoDeConfig(cwd), 'sandbox'));
+}
+
 /**
  * @param {string} cwd
  * @param {{ motor?: string }} [overrides]  valores de línea de comandos
  * @returns {typeof POR_DEFECTO}
  */
-/**
- * Lista `protecciones.no_tocar_archivos` de sdd.config.yaml (elementos `- "patron"`).
- * @param {string} cwd
- * @returns {string[]}
- */
-export function leerRutasProtegidas(cwd) {
-  const ruta = join(cwd, '.sdd', 'sdd.config.yaml');
-  if (!existsSync(ruta)) return [];
-  // Sin BOM y sin lineas de comentario (en cualquier columna)
-  const texto = readFileSync(ruta, 'utf8').replace(/^\uFEFF/, '');
-  const lineas = texto.split(/\r?\n/).filter((l) => !/^\s*#/.test(l));
-  const valor = (v) => (v.match(/"([^"]*)"|'([^']*)'|([^,\]\s#][^,\]#]*)/g) ?? []).map((x) => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
-
-  const patrones = [];
-  let enSeccion = false;
-  let enLista = false;
-  let vista = false;
-  let vacia = false;
-  for (const l of lineas) {
-    if (/^\S/.test(l)) { enSeccion = /^["']?protecciones["']?\s*:\s*(#.*)?$/.test(l); enLista = false; continue; }
-    if (!enSeccion) continue;
-    const clave = /^\s+["']?no_tocar_archivos["']?\s*:\s*(.*)$/.exec(l);
-    if (clave) {
-      vista = true;
-      const resto = clave[1].replace(/\s+#.*$/, '').trim();
-      if (resto === '') { enLista = true; continue; }
-      enLista = false;
-      if (/^\[.*\]$/.test(resto)) {
-        const items = valor(resto.slice(1, -1));
-        if (items.length === 0) vacia = true;
-        patrones.push(...items);
-      }
-      continue;
-    }
-    if (enLista) {
-      const m = /^\s*-\s*(.*?)\s*$/.exec(l);
-      if (m) { patrones.push(...valor(m[1].replace(/\s+#.*$/, '')).slice(0, 1)); continue; }
-      enLista = false;
-    }
-  }
-  // Si la lista esta declarada pero no se entendio, mejor parar que dejar rutas sin proteger
-  const mencionada = lineas.some((l) => /no_tocar_archivos/.test(l));
-  if ((mencionada && !vista) || (vista && patrones.length === 0 && !vacia && lineas.some((l) => /^\s*-\s*\S/.test(l)))) {
-    throw new Error('No se pudo leer protecciones.no_tocar_archivos de .sdd/sdd.config.yaml. Usa una lista con "- \"patron\"" o [\"a\", \"b\"] bajo la seccion protecciones, o corrigela: sin ella las rutas no estarian protegidas.');
-  }
-  return patrones;
-}
-
 export function leerConfigCiclo(cwd, overrides = {}) {
-  const ruta = join(cwd, '.sdd', 'sdd.config.yaml');
-  const yaml = existsSync(ruta) ? readFileSync(ruta, 'utf8') : '';
+  const yaml = leerTextoDeConfig(cwd);
+  // El modo se lee lo primero: su lector dice con su propio código qué no entiende de la sección `modo:`
+  const modo = leerModoDeYaml(yaml);
 
   const config = /** @type {any} */ ({});
   /** @type {Record<string, Record<string, string>>} */
   const leidos = {};
   for (const [nombre, defectos] of Object.entries(POR_DEFECTO)) {
+    if (nombre === 'revision') continue; // la lee entera su propio lector, más abajo
     const leido = leidos[nombre] = leerSeccion(yaml, nombre);
     config[nombre] = { ...defectos };
     for (const [clave, valor] of Object.entries(defectos)) {
       if (clave in leido) config[nombre][clave] = convertir(leido[clave], valor);
     }
   }
+
+  // La exigencia de aislamiento se valida en cualquier ejecución, no solo cuando la spec pide probar en el equipo
+  exigeAislamiento(leidos.sandbox);
+
+  // ADR-74: paso de revisión y de seguridad; desactivado sin sección `revision:`
+  config.revision = leerConfigRevision(normalizarYaml(yaml));
 
   // ADR-19: lo que indique el proyecto manda sobre la lista incluida (core/precios.js)
   config.modelos = leerModelos(yaml);
@@ -430,6 +563,25 @@ export function leerConfigCiclo(cwd, overrides = {}) {
       throw new Error(`motor.${clave} no válido: "${leido ?? valor}". Debe ser un entero entre ${minimo} y ${maximo}.`);
     }
   }
+  // Spec 2026-12-06 (CA-004, CA-005): compactación y memoria en el prompt. Los topes de fábrica son
+  // techos: un proyecto ajeno no puede subirlos para inflar el contexto (y el gasto) de cada turno
+  for (const clave of ['compactacion', 'memoria_en_prompt']) {
+    if (!SI_NO.includes(config.motor[clave])) throw new Error(`motor.${clave} desconocido: "${config.motor[clave]}". Valores válidos: ${SI_NO.join(', ')}`);
+  }
+  for (const [clave, minimo] of /** @type {[string, number][]} */ ([['compactacion_umbral_bytes', 1024], ['compactacion_conservar_turnos', 1], ['memoria_max_bytes', 0]])) {
+    const leido = leidos.motor[clave];
+    const valor = config.motor[clave];
+    if ((leido !== undefined && !/^\d+$/.test(leido)) || !Number.isInteger(valor) || valor < minimo) {
+      throw new Error(`motor.${clave} no válido: "${leido ?? valor}". Debe ser un entero ≥ ${minimo}.`);
+    }
+  }
+  for (const clave of ['compactacion_umbral_bytes', 'memoria_max_bytes']) {
+    const techo = /** @type {any} */ (POR_DEFECTO.motor)[clave];
+    if (config.motor[clave] > techo) {
+      console.warn(`[Fragua] .sdd/sdd.config.yaml pide motor.${clave} = ${config.motor[clave]}, por encima del máximo (${techo}): se usa ${techo}. Un archivo del proyecto solo puede bajarlo.`);
+      config.motor[clave] = techo;
+    }
+  }
   if (!MUTACION.includes(config.motor.mutacion)) {
     throw new Error(`motor.mutacion desconocido: "${config.motor.mutacion}". Valores válidos: ${MUTACION.join(', ')}`);
   }
@@ -444,14 +596,29 @@ export function leerConfigCiclo(cwd, overrides = {}) {
       throw new Error(`motor.${clave} no válido: "${texto ?? config.motor[clave]}". Debe ser un entero ≥ 1.`);
     }
   }
+  if (!DEGRADAR.includes(config.presupuesto.degradar_a)) {
+    throw new Error(`presupuesto.degradar_a desconocido en .sdd/sdd.config.yaml: "${config.presupuesto.degradar_a}". Valores válidos: ${DEGRADAR.join(', ')}`);
+  }
+  // Un número que no se entiende no puede convertirse en silencio en el de por defecto («tope_usd: 0,10»)
+  for (const nombre of CERRADAS) {
+    for (const [clave, porDefecto] of Object.entries(/** @type {any} */ (POR_DEFECTO)[nombre])) {
+      const texto = leidos[nombre][clave];
+      if (typeof porDefecto === 'number' && texto !== undefined && !Number.isFinite(Number(texto))) {
+        throw new Error(`${nombre}.${clave} no es un número en .sdd/sdd.config.yaml: "${texto}". Escríbelo con cifras y punto decimal.`);
+      }
+    }
+  }
   // Modos (spec 2026-11-27-modos-de-riesgo-y-persona, ADR-28 en propuesta): sobre el mínimo del modo el
   // proyecto solo SUBE (core/modos/resolver.js). Sin `modo:` el modo es `personal` y nada cambia (CA-001-04).
-  const modo = leerModoDeYaml(yaml);
   const resuelto = resolverModo({ riesgo: modo.riesgo, datos: modo.datos, proyecto: { mutacion: config.motor.mutacion, mutacion_minima: config.motor.mutacion_minima } });
   const exigencias = resuelto.exigencias;
   config.motor.mutacion = exigencias.mutacion;
   config.motor.mutacion_minima = exigencias.mutacion_minima;
-  for (const a of resuelto.avisos) avisarModo(a);
+  // Solo se avisa de lo que el proyecto escribió: subir al mínimo un valor de fábrica no es ignorar nada suyo
+  for (const a of resuelto.avisos) {
+    const clave = /^motor\.(\w+) /.exec(a)?.[1];
+    if (clave === undefined || leidos.motor[clave] !== undefined) avisarModo(a);
+  }
 
   const topeEnv = leerVariable('BUDGET_USD');
   let topeDelUsuario = false;

@@ -21,10 +21,10 @@ export const ANFITRIONES_CON_HOOK = Object.freeze(['cursor', 'copilot', 'gemini'
  * Anfitriones que además tienen hook POSTERIOR a la herramienta para la memoria de agentes.
  * Windsurf/Devin sí (docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.md, leído el 2026-11-11: `PostToolUse`
  * entrega `tool_name`, `tool_input` y `tool_response`). Antigravity sí (`PostToolUse`, antigravity.google/docs/hooks,
- * leído el 2026-12-03: trae `toolCall` y `error`, NO la salida de la herramienta). opencode NO: la forma de su evento posterior
- * (`tool.execute.after`) no aparece en la documentación leída.
+ * leído el 2026-12-03: trae `toolCall` y `error`, NO la salida de la herramienta). opencode sí (`execute.after` en la versión
+ * 2.4.5, `tool.execute.after` en la 1.19.6; código publicado, leído el 2026-12-05): lo registra su extensión, no una orden.
  */
-export const ANFITRIONES_CON_MEMORIA = Object.freeze(['cursor', 'copilot', 'gemini', 'codex', 'antigravity', 'windsurf']);
+export const ANFITRIONES_CON_MEMORIA = Object.freeze(['cursor', 'copilot', 'gemini', 'codex', 'antigravity', 'windsurf', 'opencode']);
 
 /**
  * Hooks posteriores que registra cada anfitrión en su evento posterior (spec 2026-12-03-hooks-y-guardian-neutrales, D7). Una prueba
@@ -44,7 +44,7 @@ export const POSTERIORES_POR_ANFITRION = Object.freeze({
   codex: Object.freeze(['memoria', 'contexto', 'convenciones']),
   antigravity: Object.freeze(['memoria', 'convenciones']),
   windsurf: Object.freeze(['memoria', 'contexto', 'convenciones']),
-  opencode: Object.freeze([]),
+  opencode: Object.freeze(['memoria', 'contexto', 'convenciones']),
 });
 
 /**
@@ -135,11 +135,11 @@ export function adaptarSalida({ anfitrion, cual, codigo, stderr = '', salidaJson
   }
   if (bloqueo !== 'json-deny') {
     if (!salidaJson || codigo === 0 || !ANFITRIONES_CON_SALIDA_JSON.includes(anfitrion)) return { codigo, stdout: '', stderr: texto };
-    const permissionDecisionReason = texto.trim() || 'FORGE detuvo esta acción (el guardián bloqueó el evento sin dar un motivo).';
+    const permissionDecisionReason = texto.trim() || 'Fragua detuvo esta acción (el guardián bloqueó el evento sin dar un motivo).';
     return { codigo: 0, stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason } }) + '\n', stderr: texto };
   }
   if (codigo === 0) return { codigo: 0, stdout: JSON.stringify({ decision: 'allow' }) + '\n', stderr: texto };
-  const reason = texto.trim() || 'FORGE detuvo esta acción (el guardián bloqueó el evento sin dar un motivo).';
+  const reason = texto.trim() || 'Fragua detuvo esta acción (el guardián bloqueó el evento sin dar un motivo).';
   return { codigo: 0, stdout: JSON.stringify({ decision: 'deny', reason }) + '\n', stderr: texto };
 }
 
@@ -168,7 +168,9 @@ export const VOCABULARIO = Object.freeze(['leer', 'escribir', 'editar', 'buscar'
  * tabla de un anfitrión se clasifica por lo que trae su entrada (`clasificarDesconocida`).
  * Gemini: nombres de herramienta y de campos de `tool_input` (`file_path`, `content`, `command`) SIN CONFIRMAR
  * en la documentación leída (solo se confirmó `tool_name` y `tool_input` en general).
- * Copilot (CLI): nombres de herramienta SIN CONFIRMAR; se aceptan variantes comunes.
+ * Copilot (docs.github.com/en/copilot/reference/hooks-configuration, 2026-12-05): constan `bash`, `powershell`, `view`, `create` y `edit`
+ * (`write` y `read` se aceptan además); `glob`, `grep`, `web_fetch`, `ask_user` y `task` se clasifican por lo que trae su entrada,
+ * porque las claves de `toolArgs` están SIN CONFIRMAR.
  * @type {Readonly<Record<string, Readonly<Record<string, string>>>>}
  */
 export const NOMBRES = Object.freeze({
@@ -180,16 +182,18 @@ export const NOMBRES = Object.freeze({
   gemini: { write_file: 'escribir', replace: 'editar', run_shell_command: 'terminal', read_file: 'leer', read_many_files: 'leer' },
   copilot: { bash: 'terminal', powershell: 'terminal/powershell', create: 'escribir', edit: 'editar', write: 'escribir', view: 'leer', read: 'leer' },
   // Codex (2026-12-01): `Bash`, `apply_patch` (por archivo, abajo), `spawn_agent` y `mcp__<servidor>__<herramienta>`
-  codex: { Bash: 'terminal', spawn_agent: 'delegar' },
+  // `local_shell`, `shell` (orden en lista, `command`), `exec_command` (`cmd`) y `write_file`: nombres que también puede mandar
+  // (spec 2026-12-06, Fase 2); antes se clasificaban solo por su entrada.
+  codex: { Bash: 'terminal', local_shell: 'terminal', shell: 'terminal', exec_command: 'terminal', write_file: 'escribir', spawn_agent: 'delegar' },
   // Cursor (2026-12-01): `Shell`, `Read`, `Write`, `Grep`, `Delete`, `Task` y `MCP:<herramienta>`. `Delete` no tiene palabra: se clasifica por su entrada.
   cursor: { Shell: 'terminal', Read: 'leer', Write: 'escribir', Edit: 'editar', Grep: 'buscar/contenido', Task: 'delegar' },
   // Windsurf/Devin (lifecycle-hooks.md, 2026-11-11): nombres `read`, `write`, `edit`, `apply_patch`, `exec` confirmados.
   // Claves de `tool_input` confirmadas SOLO para `exec` (`command`, `shell_id`); las de archivo no se documentan.
   windsurf: { exec: 'terminal', read: 'leer', write: 'escribir', edit: 'editar', apply_patch: 'escribir' },
-  // opencode (opencode.ai/docs/tools, 2026-11-11): herramientas `read` (path), `edit` (path, oldString, newString),
-  // `write` (path, content), `patch` (patchText) y `shell` (workdir, timeout, background; el parámetro del comando
-  // NO aparece en la página). `bash` es el nombre de versiones anteriores: no confirmado, se acepta por compatibilidad.
-  opencode: { read: 'leer', edit: 'editar', write: 'escribir', patch: 'escribir', shell: 'terminal', bash: 'terminal' },
+  // opencode (código publicado, leído el 2026-12-05). Versión 2 (v2.4.5, packages/core/src/tool/plugin/): `shell` (command, workdir),
+  // `read`, `write`, `edit` (path), `patch` (patchText), `grep` (pattern, path, include) y `glob` (pattern, path). Versión 1
+  // (v1.19.6, packages/opencode/src/tool/): `bash`, `apply_patch` y las de archivo con `filePath`.
+  opencode: { read: 'leer', edit: 'editar', write: 'escribir', patch: 'escribir', apply_patch: 'escribir', shell: 'terminal', bash: 'terminal', grep: 'buscar/contenido', glob: 'buscar/nombre' },
   // Antigravity (antigravity.google/docs/hooks, leído el 2026-12-03; CONFIRMADOS por esa página los nombres y los argumentos de
   // `run_command` (`CommandLine`), `write_file` (`Path`, `Content`), `edit_file` (`Path`, `Target`, `Replacement`) y `read_file` (`Path`)).
   // `search_web` (`query`) y `invoke_subagent` (`Subagents`) se traducen por su nombre. `call_mcp_tool` y el resto (`list_resources`,
@@ -246,7 +250,7 @@ function buscarEnClaude(/** @type {string} */ nombre) {
 }
 
 /** Nombres de herramienta que llevan un parche con rutas dentro (se evalúa una escritura por archivo). */
-const HERRAMIENTAS_DE_PARCHE = Object.freeze({ windsurf: ['apply_patch'], opencode: ['patch'], codex: ['apply_patch'] });
+const HERRAMIENTAS_DE_PARCHE = Object.freeze({ windsurf: ['apply_patch'], opencode: ['patch', 'apply_patch'], codex: ['apply_patch'] });
 
 /** @param {unknown} v @returns {Record<string, any>} */
 function comoObjeto(v) {
@@ -421,13 +425,40 @@ function respuestaDe(ev) {
  *   Lo que sale de leer el evento de un anfitrión, antes de darle forma de v1 o de v2.
  */
 
+/** Claves que nombran la ruta de un archivo, sin mayúsculas ni guiones */
+const CLAVES_DE_RUTA = new Set(['filepath', 'path', 'absolutepath', 'notebookpath', 'targetfile', 'targetpath', 'filename']);
+const comoClaveDeRuta = (/** @type {string} */ k) => CLAVES_DE_RUTA.has(k.toLowerCase().replace(/[_-]/g, ''));
+
 /**
- * Lee el evento de un anfitrión con adaptador (no `claude`) y lo deja en la forma interna, una palabra del vocabulario por evento.
+ * Cuando un evento de lectura, escritura, edición o búsqueda trae rutas distintas en varias claves, sale un evento por cada una:
+ * no se sabe cuál usará la herramienta, y juzgar solo la primera dejaba pasar la otra (spec 2026-12-05-guardian-segunda-ronda, CA-006-01).
+ * @param {EventoInterno} i @returns {EventoInterno[]}
+ */
+function unoPorRuta(i) {
+  if (!['leer', 'escribir', 'editar', 'buscar'].includes(i.herramienta)) return [i];
+  const e = i.entrada;
+  const juzgada = e.file_path ?? e.notebook_path ?? e.path;
+  const otras = [...new Set(Object.entries(e).filter(([k, v]) => comoClaveDeRuta(k) && typeof v === 'string' && v !== '' && !/[\r\n]/.test(v)).map(([, v]) => v))]
+    .filter((v) => v !== juzgada);
+  const sinRutas = Object.fromEntries(Object.entries(e).filter(([k]) => !comoClaveDeRuta(k)));
+  return [i, ...otras.map((ruta) => ({
+    ...i, entrada: { ...sinRutas, file_path: ruta, ...(i.herramienta === 'buscar' ? { path: ruta } : {}), ...(i.modo === 'cuaderno' ? { notebook_path: ruta } : {}) },
+  }))];
+}
+
+/**
+ * Lee el evento de un anfitrión con adaptador (no `claude`) y lo deja en la forma interna, una palabra del vocabulario por evento
+ * (y por ruta, ver `unoPorRuta`).
  * @param {string} anfitrion
  * @param {Record<string, any>} ev
  * @returns {EventoInterno[]}
  */
 function leerEventoDeAnfitrion(anfitrion, ev) {
+  return eventosDelAnfitrion(anfitrion, ev).flatMap(unoPorRuta);
+}
+
+/** @param {string} anfitrion @param {Record<string, any>} ev @returns {EventoInterno[]} */
+function eventosDelAnfitrion(anfitrion, ev) {
   if (!ANFITRIONES_CON_HOOK.includes(anfitrion)) throw new Error(`Anfitrión desconocido: "${anfitrion}"`);
 
   if (anfitrion === 'cursor') {
@@ -482,14 +513,20 @@ function leerEventoDeAnfitrion(anfitrion, ev) {
   const entrada = normalizarEntrada(ev.tool_input);
   if (HERRAMIENTAS_DE_PARCHE[anfitrion]?.includes(n)) {
     const texto = textoDeParche(entrada);
-    const rutas = rutasDeParche(texto);
+    // opencode recorta cada cabecera antes de leerla (`@opencode/util/patch`): una sangrada también escribe
+    const rutas = rutasDeParche(anfitrion === 'opencode' ? texto.split(/\r?\n/).map((l) => l.trim()).join(String.fromCharCode(10)) : texto);
     if (rutas.length === 0) return [{ herramienta: 'escribir', entrada: { content: texto }, ...respuestaDe(ev) }];
     return rutas.map((file_path) => ({ herramienta: 'escribir', entrada: { file_path, content: texto }, ...respuestaDe(ev) }));
   }
-  // opencode `shell`: el nombre del parámetro del comando no lo da la documentación; se aceptan los habituales
-  if (anfitrion === 'opencode' && Object.hasOwn(NOMBRES.opencode, n) && separarValor(NOMBRES.opencode[n]).herramienta === 'terminal' && entrada.command === undefined) {
-    const comando = entrada.cmd ?? entrada.script;
-    if (typeof comando === 'string') entrada.command = comando;
+  // opencode `grep` llama `include` al filtro de archivos que las reglas leen como `glob`
+  if (anfitrion === 'opencode' && n === 'grep' && typeof entrada.include === 'string' && entrada.glob === undefined) entrada.glob = entrada.include;
+  // opencode `shell`/`bash`: la orden va en `command`; se aceptan además los otros nombres habituales
+  // Codex `local_shell`/`shell` (orden en lista) y `exec_command` (`cmd`): la misma normalización
+  if ((anfitrion === 'opencode' || anfitrion === 'codex') && Object.hasOwn(NOMBRES[anfitrion], n) && separarValor(NOMBRES[anfitrion][n]).herramienta === 'terminal' && typeof entrada.command !== 'string') {
+    const comando = ordenComoTexto(entrada.command) ?? ordenComoTexto(entrada.cmd) ?? ordenComoTexto(entrada.script);
+    if (comando !== undefined) entrada.command = comando;
+    // Sin orden de texto en el primer nivel (más adentro, o una lista que no es de textos): se clasifica por su entrada, como antes
+    else if (anfitrion === 'codex') return [{ ...clasificarDesconocida(n, entrada), ...respuestaDe(ev) }];
   }
   return [{ ...traducirNombre(anfitrion, n, entrada), ...respuestaDe(ev) }];
 }
@@ -562,10 +599,150 @@ function posteriores(anfitrion, orden) {
   return out;
 }
 
+/** Lo que vale para las dos formas de la extensión de opencode (fuentes y límites; docs/COMPATIBILIDAD.md). */
+const NOTA_OPENCODE = 'La extensión sigue la interfaz de opencode 2 (`setup` y `ctx.tool.hook("execute.before")`) y la de opencode 1.18.29 o posterior (`server` y `tool.execute.before`), según su documentación y su código publicado (v2.4.5 y v1.19.6, leídos el 2026-12-05). NO PROBADO con la herramienta instalada. Queda fuera: si opencode no puede cargar la extensión, o su configuración la desactiva (`plugins: ["-fragua-guardian"]` o `"-*"` en `opencode.json`; `--pure` en la versión 1), la sesión sigue SIN guardián: compruébalo con `opencode plugin list`. La extensión autónoma registra además memoria, contexto y convenciones después de cada herramienta (nunca bloquean); la forma con orden de intérprete, no. Solo opencode 2 informa de qué agente actúa: en la versión 1 no se aplican las reglas por agente.';
+
+/**
+ * Código de la extensión de opencode (spec 2026-12-05-herramientas-al-dia, REQ-001). Exporta por defecto UN objeto que sirve a las
+ * dos versiones mayores: opencode 2 lee `id` y `setup` (`@opencode/plugin`: `Plugin.define` devuelve el objeto tal cual, así que no
+ * hace falta importarlo) y opencode 1.18.29 o posterior lee `id` y `server`. En las dos, una excepción en el hook anterior a la
+ * herramienta impide que se ejecute. Falla cerrado en todo lo que el archivo controla: argumentos que no se pueden evaluar, guardián
+ * ausente, `node` ausente, salida distinta de 0 o tiempo agotado. `node` se busca solo en las entradas absolutas del PATH, nunca en la
+ * carpeta del proyecto.
+ * @param {{ origen: string, constantes: readonly string[], lanzar: readonly string[], previo?: readonly string[], posterior?: boolean }} p
+ *   `constantes`: líneas con lo que cambia de una forma a otra; `lanzar`: cuerpo de `lanzar(texto, correr, extra)`;
+ *   `posterior`: registra además los hooks posteriores (solo la copia autónoma: `extra` son argumentos de `entrada.js`).
+ * @returns {string}
+ */
+function extensionOpencode({ origen, constantes, lanzar, previo = [], posterior = false }) {
+  return [
+    `// Generado por Fragua (fragua init --con-hooks). ${origen}`,
+    '// Sirve a opencode 2 (`setup`) y a opencode 1.18.29 o posterior (`server`). Si el hook lanza, la herramienta no se ejecuta.',
+    '// Falla cerrado dentro del hook. Si opencode no puede cargar este archivo, o su configuración lo desactiva, la sesión sigue SIN guardián.',
+    'import { spawn } from "node:child_process";',
+    'import { existsSync, statSync } from "node:fs";',
+    'import { delimiter, isAbsolute, join, resolve } from "node:path";',
+    'import { fileURLToPath } from "node:url";',
+    '',
+    ...constantes,
+    'const LIMITE_MS = 30000;',
+    '',
+    'const parar = (motivo) => new Error(`Fragua detuvo esta acción: ${motivo}`);',
+    '',
+    '// Con qué argumento tiene que llegar cada herramienta para que el guardián pueda evaluarla (nombres de las versiones 1 y 2)',
+    'const ARGUMENTOS = {',
+    '  shell: ["command", "cmd", "script"], bash: ["command", "cmd", "script"],',
+    '  read: ["path", "filePath"], write: ["path", "filePath"], edit: ["path", "filePath"],',
+    '  patch: ["patchText"], apply_patch: ["patchText"],',
+    '};',
+    '// Las que el modelo puede mandar como texto suelto',
+    'const CAMPO_DE_TEXTO = { shell: "command", bash: "command", patch: "patchText", apply_patch: "patchText", execute: "code" };',
+    '',
+    'function argumentosDe(herramienta, entrada) {',
+    '  if (typeof herramienta !== "string" || herramienta === "") throw parar("la llamada no dice qué herramienta es");',
+    '  let a = entrada ?? {};',
+    '  if (typeof a === "string") {',
+    '    let json;',
+    '    try { json = JSON.parse(a); } catch { /* no es JSON */ }',
+    '    if (json && typeof json === "object") a = json;',
+    '    else if (Object.hasOwn(CAMPO_DE_TEXTO, herramienta)) a = { [CAMPO_DE_TEXTO[herramienta]]: a };',
+    '  }',
+    '  if (typeof a !== "object" || a === null || Array.isArray(a)) throw parar(`los argumentos de «${herramienta}» llegan en una forma que no se puede evaluar`);',
+    '  const claves = Object.hasOwn(ARGUMENTOS, herramienta) ? ARGUMENTOS[herramienta] : null;',
+    '  if (claves && !claves.some((k) => (typeof a[k] === "string" || Array.isArray(a[k])) && a[k].length > 0)) throw parar(`«${herramienta}» llega sin ${claves.join(" ni ")}: no se puede evaluar`);',
+    '  if (claves && claves[0] === "patchText" && !/^\\s*\\*\\*\\* (?:Add|Update|Delete) File:/m.test(String(a.patchText))) throw parar(`el parche de «${herramienta}» no nombra ningún archivo: no se puede evaluar`);',
+    '  return a;',
+    '}',
+    '',
+    'const esCarpeta = (ruta) => { try { return statSync(ruta).isDirectory(); } catch { return false; } };',
+    '',
+    '// La carpeta desde la que se miden las rutas relativas: la que pide la acción (`workdir`) o la del proyecto abierto',
+    'function carpetaDe(base, a) {',
+    '  const proyecto = typeof base === "string" && isAbsolute(base) && esCarpeta(base) ? base : undefined;',
+    '  const pedida = typeof a.workdir === "string" && a.workdir !== "" ? resolve(proyecto ?? process.cwd(), a.workdir) : undefined;',
+    '  return pedida && esCarpeta(pedida) ? pedida : proyecto;',
+    '}',
+    '',
+    '// Resuelve con null si el guardián permite; con el motivo si bloquea, no arranca o no termina a tiempo',
+    'function correrGuardian(texto, carpeta, arrancar) {',
+    '  return new Promise((resolver) => {',
+    '    let errores = "";',
+    '    const hijo = arrancar({ cwd: carpeta, stdio: ["pipe", "ignore", "pipe"], windowsHide: true });',
+    '    const reloj = setTimeout(() => { hijo.kill(); terminar("el guardián no terminó a tiempo"); }, LIMITE_MS);',
+    '    const terminar = (motivo) => { clearTimeout(reloj); resolver(motivo); };',
+    '    hijo.stderr.on("data", (d) => { if (errores.length < 8000) errores += d; });',
+    '    hijo.on("error", (e) => terminar(`el guardián no pudo ejecutarse: ${e.message}`));',
+    '    hijo.on("close", (codigo) => terminar(codigo === 0 ? null : errores.trim() || `el guardián salió con ${codigo}`));',
+    '    hijo.stdin.on("error", () => { /* el proceso terminó sin leer: lo dice su código de salida */ });',
+    '    hijo.stdin.end(texto);',
+    '  });',
+    '}',
+    '',
+    ...previo,
+    'function lanzar(texto, correr, extra) {',
+    ...lanzar,
+    '}',
+    '',
+    '// El agente que informa la herramienta (solo opencode 2); un nombre con otra forma no se pasa',
+    'const argumentosDeAgente = (agente) => (typeof agente === "string" && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(agente) ? ["--agente", agente] : []);',
+    '',
+    'async function evaluar(herramienta, entrada, base, agente) {',
+    '  const a = argumentosDe(herramienta, entrada);',
+    '  const texto = JSON.stringify({ tool_name: herramienta, tool_input: a });',
+    '  const motivo = await lanzar(texto, (t, arrancar) => correrGuardian(t, carpetaDe(base, a), arrancar), argumentosDeAgente(agente));',
+    '  if (motivo !== null) throw parar(motivo);',
+    '}',
+    '',
+    ...(posterior ? [
+      '// Después de la herramienta: registra y avisa. Nada de aquí puede detener ni alterar lo que ya se ejecutó',
+      'const ESCRIBEN = ["write", "edit", "patch", "apply_patch"];',
+      'async function registrar(herramienta, entrada, base, agente, respuesta) {',
+      '  try {',
+      '    const a = argumentosDe(herramienta, entrada);',
+      '    const texto = JSON.stringify({ tool_name: herramienta, tool_input: a, tool_response: respuesta });',
+      '    const modos = ESCRIBEN.includes(herramienta) ? ["memoria", "convenciones", "contexto"] : ["contexto"];',
+      '    for (const modo of modos) {',
+      '      await lanzar(texto, (t, arrancar) => correrGuardian(t, carpetaDe(base, a), arrancar), [`--${modo}`, ...argumentosDeAgente(agente)]);',
+      '    }',
+      '  } catch (e) {',
+      '    console.error(`Fragua no pudo registrar después de «${herramienta}»: ${e instanceof Error ? e.message : String(e)}`);',
+      '  }',
+      '}',
+      '',
+    ] : []),
+    'const FraguaGuardian = {',
+    '  id: "fragua-guardian",',
+    '  // opencode 2',
+    '  async setup(ctx) {',
+    '    await ctx.tool.hook("execute.before", (evento) => evaluar(evento.tool, evento.input, ctx.location?.directory, evento.agent));',
+    ...(posterior ? ['    await ctx.tool.hook("execute.after", (evento) => (evento.status === "error" ? undefined : registrar(evento.tool, evento.input, ctx.location?.directory, evento.agent, evento.result)));'] : []),
+    '  },',
+    '  // opencode 1',
+    '  async server(contexto) {',
+    '    return {',
+    '      "tool.execute.before": (input, output) => evaluar(input.tool, output.args, contexto?.directory),',
+    ...(posterior ? ['      "tool.execute.after": (input, output) => registrar(input.tool, input.args, contexto?.directory, undefined, output?.output),'] : []),
+    '    };',
+    '  },',
+    '};',
+    '',
+    'export default FraguaGuardian;',
+    '',
+  ].join('\n');
+}
+
+/**
+ * ¿Tiene esta extensión de opencode la forma que escribe Fragua hoy? La anterior solo la carga opencode 1: en opencode 2 la
+ * sesión seguiría sin guardián.
+ * @param {string} texto
+ */
+export const extensionOpencodeVigente = (texto) => /^export default FraguaGuardian;\r?$/m.test(texto) && /ctx\.tool\.hook\("execute\.before"/.test(texto);
+
 /**
  * Archivos de configuración que registra el guardián en cada herramienta.
  * `fusionable: false`: si el archivo ya existe NO se toca (puede traer otra configuración); se avisa con el fragmento.
- * @typedef {{ nombre: string, ruta: string, contenido: (orden: string) => string, nota: string }} PlantillaHook
+ * `formaAnterior` (opcional): si el archivo instalado sigue una forma que la herramienta ya no carga, devuelve el motivo.
+ * @typedef {{ nombre: string, ruta: string, contenido: (orden: string) => string, nota: string, formaAnterior?: (texto: string) => string|null }} PlantillaHook
  * @type {Readonly<Record<string, PlantillaHook>>}
  */
 export const PLANTILLAS_HOOKS = Object.freeze({
@@ -655,30 +832,17 @@ export const PLANTILLAS_HOOKS = Object.freeze({
   opencode: {
     nombre: 'opencode',
     ruta: '.opencode/plugins/fragua-guardian.js',
-    // Plugin V1 (documentado en migrate-v1): función `Plugin` con "tool.execute.before"; `throw` bloquea.
-    // Falla cerrado: si `fragua` no existe o sale con código distinto de 0, se lanza.
-    contenido: (orden) => [
-      '// Generado por Fragua (fragua init --con-hooks). Registra el guardián antes de cada herramienta.',
-      '// Falla cerrado: si `fragua` no se puede ejecutar o bloquea, la herramienta no se ejecuta.',
-      'import { spawnSync } from "node:child_process";',
-      '',
-      `const ORDEN = ${JSON.stringify(orden)};`,
-      '',
-      'export const FraguaGuardian = async () => ({',
-      '  "tool.execute.before": async (input, output) => {',
-      '    const r = spawnSync(ORDEN, {',
-      '      input: JSON.stringify({ tool_name: input.tool, tool_input: output.args }),',
-      '      encoding: "utf8", shell: true, timeout: 30000,',
-      '    });',
-      '    if (r.error || r.status !== 0) {',
-      '      const motivo = (r.stderr || (r.error && r.error.message) || "el guardián no pudo ejecutarse").trim();',
-      '      throw new Error(`Fragua detuvo esta acción: ${motivo}`);',
-      '    }',
-      '  },',
-      '});',
-      '',
-    ].join('\n'),
-    nota: 'Guardián: FALLA CERRADO (el plugin lanza si `fragua` falla). Evalúa `read`, `edit`, `write`, `patch` y `shell` (nombres y argumentos de opencode.ai/docs/tools, salvo el parámetro del comando de `shell`, que la página no da: se buscan `command`, `cmd` y `script`; si es otro, los comandos pasan sin evaluar). NO CONFIRMADO en la documentación leída: la forma del evento del plugin (`tool.execute.before` con `input.tool` y `output.args`) y que `node:child_process` funcione dentro de un plugin; si no es así, el plugin fallará cerrado y bloqueará toda herramienta. No hay memoria de agentes (el evento posterior no está documentado).',
+    // La «configuración» de opencode es código: la extensión que ejecuta la orden por un intérprete (forma legada)
+    contenido: (orden) => extensionOpencode({
+      origen: 'Registra el guardián antes de cada herramienta.',
+      constantes: [`const ORDEN = ${JSON.stringify(orden)};`],
+      lanzar: ['  return correr(texto, (opciones) => spawn(ORDEN, { ...opciones, shell: true }));'],
+    }),
+    nota: `Guardián: FALLA CERRADO dentro del hook (la extensión lanza si \`fragua\` falla). ${NOTA_OPENCODE}`,
+    // La «configuración» de opencode es código: la forma anterior lleva la orden, pero la versión vigente no la carga
+    formaAnterior: (texto) => (/\bFraguaGuardian\b/.test(texto) && !extensionOpencodeVigente(texto)
+      ? 'sigue la interfaz anterior de las extensiones de opencode: opencode 2 no la carga y la sesión sigue SIN guardián.'
+      : null),
   },
 });
 
@@ -726,6 +890,12 @@ export const DIR_GUARDIAN_AUTONOMO = '.fragua/guardian';
 /** Herramientas donde un error o un código que no es 2 DEJA PASAR la acción (documentación guardada; sin probar en real). */
 export const ANFITRIONES_FALLAN_ABIERTO = Object.freeze(['gemini', 'codex', 'antigravity', 'windsurf']);
 
+/**
+ * Donde la orden lanza el guardián como proceso hijo con límite de tiempo y convierte un fallo o una demora en bloqueo explícito
+ * (spec 2026-12-06-agnosticismo-y-contexto-medible, Fase 2). Límite: si el arnés no lanza la orden, Fragua no puede bloquear.
+ */
+export const ANFITRIONES_GUARDIAN_HIJO = Object.freeze(['codex', 'antigravity']);
+
 /** Donde el envoltorio `|| exit 2` tiene sentido: la herramienta falla abierta y un 2 bloquea (Antigravity ignora un código distinto de 0). */
 export const ANFITRIONES_CON_ENVOLTORIO = Object.freeze(ANFITRIONES_FALLAN_ABIERTO.filter((a) => BLOQUEO_POR_ANFITRION[a] !== 'json-deny'));
 
@@ -750,7 +920,19 @@ function programaLocalizador(anfitrion) {
     `for(const b of ${bases}){let d=b?p.resolve(b):'';while(d&&e===''){const f=p.join(d,'${DIR_GUARDIAN_AUTONOMO}/entrada.js'),u=p.dirname(d);if(s.existsSync(f))e=f;d=u===d?'':u}}`,
     "const no=(m)=>{const t='Fragua detuvo esta accion: '+m+'. Ejecuta: fragua doctor';console.error(t);",
     `if(['memoria','contexto','convenciones'].some((x)=>a.includes('--'+x))){${jsonDeny ? "console.log('{}')" : ''}}else{${bloquear}}};`,
-    "if(e){process.argv=[process.argv[0],e,...a];import(require('url').pathToFileURL(e).href).catch((x)=>no('el guardian no se pudo cargar: '+x.message))}",
+    ANFITRIONES_GUARDIAN_HIJO.includes(anfitrion)
+      // Codex y Antigravity dejan pasar si el hook falla o se pasa de tiempo: el guardián corre como proceso hijo con un límite
+      // (20 s por defecto, por debajo de los 30 s del arnés; FRAGUA_GUARDIAN_LIMITE_MS solo lo puede bajar) y cualquier fallo,
+      // demora o salida sin respuesta termina en un bloqueo explícito en el formato propio. Solo vale un entero positivo (si no,
+      // 20 s), y todo va dentro de try: una excepción aquí también bloquea (revisión de seguridad 2026-12-05).
+      ? "if(e){try{const v=Number(process.env.FRAGUA_GUARDIAN_LIMITE_MS),l=Number.isInteger(v)&&v>0?Math.min(v,20000):20000;let i='';try{i=s.readFileSync(0,'utf8')}catch{}" +
+        "const r=require('child_process').spawnSync(process.execPath,[e,...a],{input:i,encoding:'utf8',timeout:l,windowsHide:true});" +
+        "process.stderr.write(r.stderr||'');" +
+        "if(r.error&&r.error.code==='ETIMEDOUT'){no('el guardian no respondio en '+l+' ms (tiempo agotado)')}" +
+        "else if(r.error){no('el guardian no arranco: '+r.error.message)}" +
+        "else if(r.status===0||(r.status===2&&(r.stdout||'').trim()!=='')){process.stdout.write(r.stdout||'');process.exitCode=r.status}" +
+        "else{no('el guardian termino con un error (codigo '+r.status+')')}}catch(x){no('el guardian no se pudo lanzar: '+(x&&x.message))}}"
+      : "if(e){process.argv=[process.argv[0],e,...a];import(require('url').pathToFileURL(e).href).catch((x)=>no('el guardian no se pudo cargar: '+x.message))}",
     `else{no('no se encuentra ${DIR_GUARDIAN_AUTONOMO}/entrada.js desde '+process.cwd())}`,
   ].join('');
 }
@@ -792,10 +974,8 @@ export function ordenAutonoma(anfitrion, { anclaje, raiz, envoltorio = false } =
 }
 
 /**
- * Plugin de opencode que ejecuta la copia autónoma. Ancla la ruta por la UBICACIÓN del plugin (no por el directorio de
- * trabajo), comprueba que el script existe y lanza con un mensaje claro si no; falla cerrado ante cualquier salida distinta de
- * 0. NO CONFIRMADO en la documentación leída: que el plugin se cargue como ESM con `import.meta.url` y que `node:child_process`
- * funcione dentro de un plugin; si no, fallará cerrado y bloqueará toda herramienta.
+ * Extensión de opencode que ejecuta la copia autónoma (la forma de `extensionOpencode`). Ancla la ruta por la UBICACIÓN de la
+ * extensión (no por el directorio de trabajo), comprueba que el script existe y lanza con un mensaje claro si no.
  * @param {{ anclaje?: 'relativo'|'absoluto', raiz?: string }} [opc]
  */
 export function pluginOpencodeAutonomo({ anclaje = 'relativo', raiz } = {}) {
@@ -804,32 +984,29 @@ export function pluginOpencodeAutonomo({ anclaje = 'relativo', raiz } = {}) {
     if (!raiz) throw new Error('El anclaje absoluto necesita la raíz del proyecto');
     entrada = JSON.stringify(`${raiz.replace(/\\/g, '/').replace(/\/+$/, '')}/${DIR_GUARDIAN_AUTONOMO}/entrada.js`);
   }
-  return [
-    '// Generado por Fragua (fragua init --con-hooks). Registra el guardián autónomo antes de cada herramienta.',
-    '// Falla cerrado: si el guardián del proyecto no se encuentra, no se puede ejecutar o bloquea, la herramienta no se ejecuta.',
-    'import { spawnSync } from "node:child_process";',
-    'import { existsSync } from "node:fs";',
-    'import { fileURLToPath } from "node:url";',
-    '',
-    `const ENTRADA = ${entrada};`,
-    '',
-    'export const FraguaGuardian = async () => ({',
-    '  "tool.execute.before": async (input, output) => {',
-    '    if (!existsSync(ENTRADA)) {',
-    '      throw new Error(`Fragua detuvo esta acción: no se encuentra el guardián (${ENTRADA}). Ejecuta \\`fragua update\\`.`);',
-    '    }',
-    '    const r = spawnSync("node", [ENTRADA, "--anfitrion", "opencode"], {',
-    '      input: JSON.stringify({ tool_name: input.tool, tool_input: output.args }),',
-    '      encoding: "utf8", timeout: 30000,',
-    '    });',
-    '    if (r.error || r.status !== 0) {',
-    '      const motivo = (r.stderr || (r.error && r.error.message) || "el guardián no pudo ejecutarse").trim();',
-    '      throw new Error(`Fragua detuvo esta acción: ${motivo}`);',
-    '    }',
-    '  },',
-    '});',
-    '',
-  ].join('\n');
+  return extensionOpencode({
+    origen: 'Registra el guardián autónomo antes de cada herramienta, y la memoria, el contexto y las convenciones después.',
+    posterior: true,
+    constantes: [`const ENTRADA = ${entrada};`],
+    previo: [
+      '// `node` solo desde las entradas absolutas del PATH: nunca uno que esté en la carpeta del proyecto',
+      'function buscarNode() {',
+      '  const nombre = process.platform === "win32" ? "node.exe" : "node";',
+      '  for (const entrada of String(process.env.PATH ?? process.env.Path ?? "").split(delimiter)) {',
+      '    const carpeta = entrada.replaceAll(String.fromCharCode(34), "");',
+      '    if (isAbsolute(carpeta) && existsSync(join(carpeta, nombre))) return join(carpeta, nombre);',
+      '  }',
+      '  return null;',
+      '}',
+      '',
+    ],
+    lanzar: [
+      '  if (!existsSync(ENTRADA)) return Promise.resolve(`no se encuentra el guardián (${ENTRADA}). Ejecuta \\`fragua update\\`.`);',
+      '  const node = buscarNode();',
+      '  if (node === null) return Promise.resolve("no se encuentra `node` en el PATH: instala Node 20 o superior o abre opencode desde una terminal donde exista.");',
+      '  return correr(texto, (opciones) => spawn(node, [ENTRADA, "--anfitrion", "opencode", ...(extra ?? [])], opciones));',
+    ],
+  });
 }
 
 /**
@@ -841,10 +1018,10 @@ const NOTAS_AUTONOMAS = Object.freeze({
   cursor: 'Guardián autónomo (`node` + .fragua/guardian): falla cerrado (failClosed). La orden localiza la copia desde CURSOR_PROJECT_DIR o la carpeta de la sesión. No confirmado: que Cursor la lance tal cual con su intérprete (probado por simulación). Posteriores (afterFileEdit): memoria y convenciones; sin hook de contexto (ese evento solo cubre ediciones de archivo).',
   copilot: 'Guardián autónomo: un error del hook deniega; un tiempo agotado deja pasar y avisa. La orden localiza la copia subiendo desde la carpeta de la sesión. No confirmado: el directorio desde el que Copilot lanza el hook ni su intérprete.',
   gemini: 'Guardián autónomo: FALLA ABIERTO; solo el código 2 bloquea. La orden localiza la copia desde la carpeta de la sesión (GEMINI_PROJECT_DIR). Si `node` no arranca, la acción continúa (el envoltorio `|| exit 2` no está activo). No confirmado: el hook dentro de una sesión.',
-  codex: 'Guardián autónomo: FALLA ABIERTO. En Windows Codex lanza el hook con PowerShell, que pierde el código 2; por eso el bloqueo va como JSON `permissionDecision: "deny"` con código 0 (según el código publicado de 0.172.0). La orden localiza la copia subiendo desde la carpeta de la sesión. Los hooks del proyecto solo se cargan si `.codex/` es de confianza y hay que aprobarlos en Codex (al cambiar la orden, otra vez). No confirmado: el hook dentro de una sesión.',
-  antigravity: 'Guardián autónomo: FALLA ABIERTO; el bloqueo se imprime como JSON `{"decision":"deny","reason":…}` y sale con 0, porque según el spike un código distinto de 0 se registra y se ignora (la página de hooks leída el 2026-12-03 no lo menciona). Por eso el envoltorio `|| exit 2` NO aplica a Antigravity y no existe una orden de respaldo: si `node` no arranca, la acción continúa. La orden localiza la copia subiendo desde la carpeta de la sesión. Sin confirmar: directorio de trabajo del proceso del hook (si no está dentro del proyecto, la orden bloquea todo), comportamiento del código de salida y del tiempo agotado, cómo se combinan las decisiones de varios hooks, y si hay herramientas de lectura o búsqueda con otros nombres. Posteriores (PostToolUse): memoria y convenciones; sin hook de contexto (el evento no trae la salida de la herramienta) y sin canal documentado para devolver el aviso al agente: va a stderr.',
+  codex: 'Guardián autónomo: Codex FALLA ABIERTO, pero la orden lanza el guardián como proceso hijo con un límite de 20 s y convierte un error, una demora o una salida sin respuesta en `permissionDecision: "deny"` (probado por simulación). Límite: si Codex no lanza la orden (falta `node`, hooks sin aprobar), no hay bloqueo. En Windows Codex lanza el hook con PowerShell, que pierde el código 2; por eso el bloqueo va como JSON `permissionDecision: "deny"` con código 0 (según el código publicado de 0.172.0). La orden localiza la copia subiendo desde la carpeta de la sesión. Los hooks del proyecto solo se cargan si `.codex/` es de confianza y hay que aprobarlos en Codex (al cambiar la orden, otra vez). No confirmado: el hook dentro de una sesión.',
+  antigravity: 'Guardián autónomo: Antigravity FALLA ABIERTO, pero la orden lanza el guardián como proceso hijo con un límite de 20 s y convierte un error o una demora en `{"decision":"deny"}` (probado por simulación). El bloqueo se imprime como JSON `{"decision":"deny","reason":…}` y sale con 0, porque según el spike un código distinto de 0 se registra y se ignora (la página de hooks leída el 2026-12-03 no lo menciona). Por eso el envoltorio `|| exit 2` NO aplica a Antigravity: si `node` no arranca, la acción continúa. La orden localiza la copia subiendo desde la carpeta de la sesión. Sin confirmar: directorio de trabajo del proceso del hook (si no está dentro del proyecto, la orden bloquea todo), comportamiento del código de salida y del tiempo agotado, cómo se combinan las decisiones de varios hooks, y si hay herramientas de lectura o búsqueda con otros nombres. Posteriores (PostToolUse): memoria y convenciones; sin hook de contexto (el evento no trae la salida de la herramienta) y sin canal documentado para devolver el aviso al agente: va a stderr.',
   windsurf: 'Guardián autónomo: FALLA ABIERTO; solo el código 2 bloquea. La orden localiza la copia desde DEVIN_PROJECT_DIR o la carpeta de la sesión. No confirmado: el intérprete que usa en Windows (si fuera PowerShell, el código 2 se perdería y no bloquearía) ni el directorio de trabajo. Los hooks no corren con el espacio de trabajo en Restricted Mode.',
-  opencode: 'Guardián autónomo: FALLA CERRADO (el plugin lanza si el guardián no se encuentra o bloquea). No confirmado: que el plugin se cargue como ESM con `import.meta.url` y que `node:child_process` funcione dentro de un plugin.',
+  opencode: `Guardián autónomo: FALLA CERRADO dentro del hook (la extensión lanza si el guardián no se encuentra, bloquea, tarda más de 30 s o no entiende la acción). No confirmado en una sesión real: la carga como módulo con \`import.meta.url\` y \`node:child_process\`. ${NOTA_OPENCODE}`,
 });
 
 /**

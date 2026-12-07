@@ -5,6 +5,7 @@ import { join, dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 import { execSync } from "node:child_process";
+import { PERFILES, perfilesQue } from "../../core/enrutador/perfiles.js";
 import { copiarArbol, copiarArchivo, crearArchivo, crearDirectorio, ErrorEnlace, escribirArchivo, leerArchivo } from "../../core/escritura-segura.js";
 
 
@@ -55,9 +56,9 @@ export function error(msg, codigo = 1) {
 // informa y no se escribe.
 
 /**
- * Raíces de escritura. Con `--global` hay dos destinos: `~/.claude` (comandos, agentes, skills, hooks
- * y settings) y el proyecto (`.sdd`, `.forge-ui`, ...). Cada ruta se escribe con la raíz que la contiene;
- * una ruta fuera de las dos se rechaza. Sin `fijarRaices`, la única raíz es el directorio actual.
+ * Raíces de escritura. Con `--global` hay un destino más por cada herramienta con carpeta propia (la carpeta personal que dice su perfil:
+ * comandos, agentes, skills, hooks y la configuración de hooks) además del proyecto (`.sdd`, `.forge-ui`, ...). Cada ruta se escribe con la
+ * raíz que la contiene; una ruta fuera de ellas se rechaza. Sin `fijarRaices`, la única raíz es el directorio actual.
  * @type {{ raiz: string, enlacesPermitidos?: string[] }[] | null}
  */
 export let raices = null;
@@ -68,11 +69,23 @@ export let PROYECTO = process.cwd();
 /** Rutas que no se pudieron escribir en esta ejecución: el comando no puede acabar diciendo «listo». */
 export const sinEscribir = /** @type {string[]} */ ([]);
 
-/** Subcarpetas de `~/.claude` que pueden ser una unión del usuario (p. ej. a un repositorio de dotfiles). */
+/** Subcarpetas de la carpeta personal de una herramienta que pueden ser una unión del usuario (p. ej. a un repositorio de dotfiles). */
 export const CARPETAS_GLOBALES_ENLAZABLES = ["commands", "agents", "skills", "hooks"];
 
 /**
- * Fija las raíces de escritura y devuelve la carpeta `.claude` de destino.
+ * La carpeta propia de una herramienta con registro por plantilla (donde concentra lo suyo): en lo global, su carpeta personal
+ * (`global.base` del perfil); en el proyecto, la primera carpeta de su copia del guardián (`copiaDelGuardian`).
+ * @param {import("../../core/enrutador/perfiles.js").Perfil} perfil @param {boolean} global
+ * @returns {string}
+ */
+export function carpetaPropiaDe(perfil, global) {
+  if (global) return join(homedir(), ...String(perfil.global.base ?? "").replace(/^~\//, "").split("/"));
+  return join(PROYECTO, perfil.copiaDelGuardian.split("/")[0]);
+}
+
+/**
+ * Fija las raíces de escritura y devuelve la carpeta propia de la primera herramienta con registro por plantilla (la del proyecto, o
+ * la personal con `--global`).
  * @param {{ global?: boolean }} [o]
  * @returns {string}
  */
@@ -80,14 +93,18 @@ export function fijarRaices(o = {}) {
   // Una raíz que es una unión (el proyecto abierto a través de una) se resuelve una sola vez y se usa esa
   try { PROYECTO = realpathSync(process.cwd()); } catch { PROYECTO = process.cwd(); }
   raices = [{ raiz: PROYECTO }];
-  const claudeDir = o.global ? join(homedir(), ".claude") : join(PROYECTO, ".claude");
+  const conPlantilla = perfilesQue((p) => p.registro === "plantilla").map((c) => PERFILES[c]);
   if (o.global) {
-    // Decisión (N-14): `~/.claude/commands` como unión a los dotfiles del usuario es un caso común y es
+    // Decisión (N-14): `commands` de la carpeta personal como unión a los dotfiles del usuario es un caso común y es
     // SUYA: solo esas cuatro subcarpetas, solo en lo global y solo si el enlace ya existía (FORGE nunca
     // crea enlaces). En un proyecto, ningún enlace se sigue.
-    raices.push({ raiz: claudeDir, enlacesPermitidos: CARPETAS_GLOBALES_ENLAZABLES.map((d) => join(claudeDir, d)) });
+    for (const p of conPlantilla) {
+      if (!p.global.admitido || !p.global.base) continue;
+      const personal = carpetaPropiaDe(p, true);
+      raices.push({ raiz: personal, enlacesPermitidos: CARPETAS_GLOBALES_ENLAZABLES.map((d) => join(personal, d)) });
+    }
   }
-  return claudeDir;
+  return carpetaPropiaDe(conPlantilla[0], !!o.global);
 }
 
 /** La raíz de escritura que contiene `ruta`: la más específica. */
@@ -200,10 +217,11 @@ export function pluginVersion() {
   }
 }
 
-/** ¿Está `claude` en el PATH? */
-export function claudeEnPath() {
+/** ¿Está esa orden en el PATH? El nombre sale del perfil (`ejecutable`); uno con caracteres de shell no se busca. @param {string} orden */
+export function ejecutableEnPath(orden) {
+  if (!/^[\w.-]+$/.test(orden)) return false;
   try {
-    execSync(process.platform === "win32" ? "where claude" : "command -v claude", {
+    execSync(process.platform === "win32" ? `where ${orden}` : `command -v ${orden}`, {
       stdio: "ignore",
     });
     return true;

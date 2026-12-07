@@ -16,8 +16,7 @@
  * Funciona con el backend markdown (indice.jsonl) — no requiere SQLite.
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { cargarIndice } from "./shared/memoria-consulta.js";
 
 function parsearArgs(argv) {
   const args = {};
@@ -28,19 +27,6 @@ function parsearArgs(argv) {
     }
   }
   return args;
-}
-
-function cargarIndice(cwd) {
-  const indiceFile = join(cwd, ".sdd", "memoria", "indice.jsonl");
-  if (!existsSync(indiceFile)) return [];
-  try {
-    return readFileSync(indiceFile, "utf8")
-      .split("\n")
-      .filter(Boolean)
-      .map((l) => JSON.parse(l));
-  } catch {
-    return [];
-  }
 }
 
 function formatearEntrada(e) {

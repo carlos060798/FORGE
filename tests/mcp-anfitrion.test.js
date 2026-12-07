@@ -6,8 +6,8 @@ import { NOMBRE_SERVIDOR, PUERTO_POR_DEFECTO, VARIABLE_TOKEN, planMcp } from '..
 import { CLAVES_PERFIL, PERFILES } from '../core/enrutador/perfiles.js';
 
 const SECRETO = 's3cr3to-de-prueba-0123456789abcdef';
-const CONFIRMADOS = ['claude', 'codex', 'gemini', 'antigravity', 'kiro'];
-const SIN_DIALECTO = ['copilot', 'cursor', 'windsurf', 'opencode', 'zed', 'goose'];
+const CONFIRMADOS = ['claude', 'codex', 'gemini', 'antigravity', 'kiro', 'copilot', 'cursor', 'windsurf', 'opencode'];
+const SIN_DIALECTO = ['zed', 'goose'];
 
 /** Plan que no debe fallar. */
 const plan = (/** @type {string} */ c, /** @type {any} */ o) => {
@@ -387,7 +387,8 @@ describe('aprobación humana y herramientas sin dialecto (CA-001-10, CA-001-11, 
       assert.equal(p.confirmado, false, c);
       assert.equal(p.ruta, null, c);
       assert.match(p.fragmento, /sin confirmar/i, c);
-      assert.match(p.fragmento, /"command": "fragua"/, c);
+      // La forma es la de cada una (spec 2026-12-05-herramientas-al-dia, CA-002-02)
+      assert.match(p.fragmento, /fragua/, c);
       const r = p.fusionar('{"a":1}');
       assert.equal(r.cambiado, false);
       assert.equal(r.texto, '{"a":1}');

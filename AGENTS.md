@@ -56,8 +56,9 @@ Resumen de [`.sdd/memoria/constitucion.md`](.sdd/memoria/constitucion.md), que e
 
 ## Herramientas de código
 
-- Nada del motor, del instalador ni de la metodología depende de una herramienta: lo propio de cada una es un dato de `core/enrutador/perfiles.js`. Añadir una herramienta es añadir un perfil.
+- Nada del motor, del instalador ni de la metodología depende de una herramienta: lo propio de cada una es un dato de `core/enrutador/perfiles.js`. Añadir una herramienta que solo recibe skills es añadir un perfil; si además tiene hooks o agentes en formato propio, hace falta código (`core/instalacion/hooks-anfitrion.js` y `core/instalacion/agentes-nativos.js` tienen ramas por herramienta).
 - La fuente (`commands/`, `skills/`, `agents/`) no nombra productos en su camino principal; lo propio va en apartados `## En <herramienta>` o en `references/en-<herramienta>.md`.
+- Límite aceptado: la fuente está escrita en el formato de Claude Code. La cabecera `allowed-tools` (con sus nombres de herramientas) y las órdenes `/sdd.x` son de ese formato; en las demás herramientas se traducen o se pierden al instalar ([docs/ANFITRIONES.md](docs/ANFITRIONES.md)).
 - Tras tocar la fuente: `node scripts/generar-skills.mjs` y `node scripts/generar-anfitriones.mjs`, y sus `--verificar` en verde.
 
 ## Convenciones

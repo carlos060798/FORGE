@@ -11,10 +11,9 @@
  *   import { leerForgeConfig, leerSddConfig } from './shared/config.js';
  */
 
-import { existsSync, readFileSync, mkdirSync, appendFileSync } from "node:fs";
-
-const _fs = { mkdirSync, appendFileSync };
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { anadirConfinado } from "./escritura-confinada.js";
 
 // ── Defaults ─────────────────────────────────────────────────────────────────
 
@@ -125,14 +124,9 @@ export function leerMaxMBConsumo(cwd = process.cwd()) {
  */
 export function dlqAppend(cwd, entry) {
   try {
-    const { mkdirSync, appendFileSync } = _fs;
-    const dir = join(cwd, ".sdd", "observabilidad");
-    mkdirSync(dir, { recursive: true });
-    appendFileSync(
-      join(dir, "dlq.jsonl"),
-      JSON.stringify({ ts: new Date().toISOString(), retryable: true, ...entry }) + "\n",
-      "utf8"
-    );
+    // Sin salir del proyecto por una unión o un enlace (tanda 3, V2-4); si no se puede, se omite
+    anadirConfinado(cwd, join(cwd, ".sdd", "observabilidad", "dlq.jsonl"),
+      JSON.stringify({ ts: new Date().toISOString(), retryable: true, ...entry }) + "\n");
   } catch { /* DLQ nunca debe romper el hook padre */ }
 }
 

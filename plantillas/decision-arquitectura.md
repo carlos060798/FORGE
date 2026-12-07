@@ -1,6 +1,6 @@
 # ADR-[NN]: [Título de la decisión]
 
-> Estado: aceptada  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
+> Estado: propuesta  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
 > Fecha: [FECHA]
 > Spec relacionada: [SPEC_ID]
 > Autor: [agente o humano]

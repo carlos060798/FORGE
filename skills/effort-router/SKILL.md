@@ -9,6 +9,8 @@ metadata:
 
 # Skill: Effort Router
 
+> **Es una guía para el modelo, no un control.** Quien decide el nivel de cada llamada del ciclo es el motor (`core/llm-providers/niveles.js`), no esta skill.
+
 Resumen: según la fase del proyecto, recomienda qué nivel de modelo (`alto`, `medio`, `economico`) y cuánto esfuerzo de razonamiento (`bajo`, `medio`, `alto`) usar en cada agente. Solo recomienda; depende de que tu herramienta permita ajustar esos dos valores.
 
 ## Propósito

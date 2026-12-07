@@ -2,7 +2,11 @@
 
 > **Fragua es experimental.** No la uses en producción ni sobre código que no puedas perder. Qué es, qué hace y qué no, con simulaciones: [QUE-ES-FRAGUA.md](docs/QUE-ES-FRAGUA.md).
 
-Fragua (FORGE) es un proyecto de código abierto en **pre-beta**, mantenido por **una sola persona** en su tiempo disponible. Esto es lo que puedes esperar y dónde acudir.
+Fragua (FORGE) es un proyecto de código abierto en **beta pública experimental**, mantenido por **una sola persona** en su tiempo disponible. Esto es lo que puedes esperar y dónde acudir.
+
+## Si has probado la beta: cuéntalo
+
+El [formulario de opinión de la beta](https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md) pide lo justo: qué intentaste, qué pasó y qué no entendiste. Vale aunque no haya fallado nada, y vale en inglés. Hace falta una cuenta de GitHub y lo escrito es público. Cómo se usan las opiniones: [docs/PLAN-DE-MEJORAS.md](docs/PLAN-DE-MEJORAS.md). Para probar en cinco minutos: [docs/PROBAR-EN-5-MINUTOS.md](docs/PROBAR-EN-5-MINUTOS.md).
 
 ## Honestidad sobre el soporte
 
@@ -26,9 +30,10 @@ Ejecuta también `node cli/index.js doctor` (o `fragua doctor` si ya lo tienes i
 
 ## Dónde preguntar
 
+- **Una opinión sobre la beta:** el [formulario de opinión](https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md).
 - **Una pregunta de uso o una duda:** abre una incidencia en https://github.com/carlos060798/FORGE/issues. Si la respuesta debería estar en los documentos y no está, dilo: el documento debe mejorar.
-- **Un bug:** incidencia con la plantilla «Reporte de bug», o «Reporte de fallo» si es del ciclo verificado, el CLI, el servidor MCP o la API.
-- **Una propuesta de mejora:** incidencia describiendo el problema que resuelve; si se acepta, se escribe como spec (ver [CONTRIBUTING.md](CONTRIBUTING.md)).
+- **Un fallo:** incidencia con la plantilla «Reporte de fallo» (el ciclo verificado, el CLI, el servidor MCP o la API).
+- **Una propuesta de mejora:** incidencia con la plantilla «Propuesta de mejora», describiendo el problema que resuelve; si se acepta, se escribe como spec (ver [CONTRIBUTING.md](CONTRIBUTING.md)).
 - **Quieres contribuir:** [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Dónde NO preguntar
@@ -54,4 +59,4 @@ Los reportes sin esta información suelen quedar a la espera de que la completes
 
 ## Estado del proyecto que conviene recordar
 
-En npm se instala con `npm install -g fragua@beta`. Si `npm view fragua version` no responde, todavía no está publicado: instala desde el repositorio. La integración continua de GitHub no estaba verde en Linux en la última comprobación documentada. La validación con Docker real se hizo en Windows. Detalles en [docs/ESTADO-ACTUAL.md](docs/ESTADO-ACTUAL.md).
+La publicación en npm es un paso aparte. Solo si `npm view fragua version` responde con un número y `npm view fragua repository.url` nombra `carlos060798/FORGE`, se instala con `npm install -g fragua@beta`; si responde `E404`, no está publicado. Desde una copia del repositorio sirve siempre: `npm install` y `npm install -g .`. La integración continua de GitHub no estaba verde en Linux en la última comprobación documentada. La validación con Docker real se hizo en Windows. Detalles en [docs/ESTADO-ACTUAL.md](docs/ESTADO-ACTUAL.md).

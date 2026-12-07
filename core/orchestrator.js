@@ -7,6 +7,7 @@ import { bus } from './event-bus.js';
 import { sessionBudget } from './session-budget.js';
 import { circuitBreaker } from './execution-context.js';
 import { ErrorConsumo } from './libro-costos.js';
+import { eventosDelCiclo } from './spec-del-ciclo.js';
 
 const CODE_AGENTS = new Set(['desarrollador-backend', 'desarrollador-frontend', 'tester']);
 
@@ -44,7 +45,8 @@ export class Orchestrator {
     const pausedTasks = [];
     const abortedTasks = [];
 
-    const knownStates = this.log.replayTaskStates();
+    // Los identificadores de tarea se repiten entre especificaciones: solo cuenta lo anotado en el ciclo vigente
+    const knownStates = this.log.replayTaskStates(eventosDelCiclo(this.log.readAll(), this.store?.read() ?? {}));
     const completed = new Set(
       [...knownStates.entries()]
         .filter(([, v]) => v.estado === 'completada')
@@ -270,7 +272,7 @@ export class Orchestrator {
     const r = await this.options.ciclo.ejecutar(task, decision);
     const base = {
       taskId: task.id, agente: task.agente, output: '', durationMs: Date.now() - start,
-      ciclo: { iteracion: r.estado.iteracion, resultado: r.estado.resultado, gastado_usd: r.estado.presupuesto.gastado_usd, revision: r.estado.revision },
+      ciclo: { iteracion: r.estado.iteracion, resultado: r.estado.resultado, gastado_usd: r.estado.presupuesto.gastado_usd, revision: r.estado.revision, ...(r.estado.revisionAutomatica ? { revisionAutomatica: r.estado.revisionAutomatica } : {}) },
     };
 
     if (r.status === 'completada') {

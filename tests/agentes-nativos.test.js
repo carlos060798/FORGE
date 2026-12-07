@@ -223,11 +223,10 @@ describe("agentes de solo lectura sin terminal (fuera de Claude Code no hay guar
       assert.match(opencode, /action: shell\n\s+resource: "\*"\n\s+effect: deny/, `opencode ${a}`);
     }
   });
-  test("los que conservan el shell lo mantienen (y siguen sin poder escribir archivos)", () => {
+  test("los que conservan el shell lo mantienen, salvo en opencode (D6), y siguen sin poder escribir archivos", () => {
     for (const a of conShell) {
       assert.match(/** @type {any} */ (agenteANativo("copilot", a, texto(a), opciones)).contenido, /"execute"/, a);
       assert.match(/** @type {any} */ (agenteANativo("gemini", a, texto(a), opciones)).contenido, /run_shell_command/, a);
-      assert.ok(!/action: shell/.test(/** @type {any} */ (agenteANativo("opencode", a, texto(a), opciones)).contenido), a);
       assert.ok(/```bash/.test(/** @type {any} */ (agenteANativo("cursor", a, texto(a), opciones)).contenido), `${a}: conserva sus bloques bash`);
     }
   });
@@ -261,6 +260,15 @@ describe("agentes de solo lectura sin terminal (fuera de Claude Code no hay guar
     });
     test("un texto sin bloques bash no cambia", () => {
       assert.equal(cuerpoSinShell("Solo prosa.\n```js\nx\n```\n"), "Solo prosa.\n```js\nx\n```\n");
+    });
+    test("un comando que EJECUTA algo (pruebas, linters, versiones) no pasa a lista de lectura: se dice que no se puede ejecutar", () => {
+      const r = cuerpoSinShell("TS/JS:\n```bash\nnpx jest --coverage 2>/dev/null | tail -20\n```\nPython:\n```bash\npython -m pytest tests/ -v\n```");
+      assert.ok(!/```bash|npx jest|pytest/.test(r), r);
+      assert.match(r, /pruebas no ejecutadas/);
+      const mixto = cuerpoSinShell("```bash\nnode --version 2>/dev/null; python --version 2>/dev/null\ncat .nvmrc 2>/dev/null\n```");
+      assert.match(mixto, /- `\.nvmrc`/);
+      assert.ok(!/node --version/.test(mixto), mixto);
+      assert.match(mixto, /no se pueden ejecutar comandos/);
     });
     test("el heredoc de anexo se convierte en plantilla sin fecha del sistema", () => {
       const r = cuerpoSinShell("```bash\nmkdir -p a\ncat >> a/b.md << EOF\n\n## $(date -u +%Y) — x\n- Decisión: d\nEOF\n```");
@@ -334,6 +342,45 @@ describe("una sola fuente de «solo lectura»", () => {
         assert.deepEqual(r, base, `${clave}/${a}: la escritura declarada no debe cambiar el resultado`);
         if (r && "contenido" in r && clave === "cursor") assert.match(r.contenido, /^readonly: true$/m, `${clave}/${a}`);
       }
+    }
+  });
+});
+
+// Spec 2026-12-06-agnosticismo-y-contexto-medible, CA-002-02: la restricción la impone también la propia herramienta
+// (edición Y terminal). Decisión D6: revisor e investigador conservan la terminal en los demás formatos, pero no en opencode,
+// porque no está confirmado que el guardián (una extensión) vea las llamadas de los subagentes (fallo upstream #5894, citado en la auditoría).
+describe('CA-002-02: en opencode todo agente de solo lectura tiene denegadas la edición y la terminal', () => {
+  for (const nombre of AGENTES_SOLO_LECTURA) {
+    test(nombre, () => {
+      const texto = readFileSync(new URL(`../agents/${nombre}.md`, import.meta.url), 'utf8');
+      const r = /** @type {any} */ (agenteANativo('opencode', nombre, texto, opciones));
+      // Forma de la versión 2 (`permissions`)
+      assert.match(r.contenido, /- action: edit\r?\n\s+resource: "\*"\r?\n\s+effect: deny/);
+      assert.match(r.contenido, /- action: shell\r?\n\s+resource: "\*"\r?\n\s+effect: deny/);
+      // Forma de la versión 1 (`permission`; la terminal es `bash`)
+      assert.match(r.contenido, /permission:\r?\n\s+edit: deny/);
+      assert.match(r.contenido, /^ {2}bash: deny$/m);
+    });
+  }
+  test('la excepción de la terminal (revisor, investigador) es solo de los demás formatos, no de opencode', () => {
+    for (const a of Object.keys(SOLO_LECTURA_CON_SHELL)) {
+      assert.match(/** @type {any} */ (agenteANativo('copilot', a, texto(a), opciones)).contenido, /"execute"/, a);
+      assert.doesNotMatch(/** @type {any} */ (agenteANativo('opencode', a, texto(a), opciones)).contenido, /```bash/, a);
+    }
+  });
+  test('revisor sin terminal informa «pruebas no ejecutadas» y no manda ejecutar jest ni pytest', () => {
+    const c = /** @type {any} */ (agenteANativo('opencode', 'revisor', texto('revisor'), opciones)).contenido;
+    assert.match(c, /pruebas no ejecutadas/);
+    assert.doesNotMatch(c, /npx jest|python -m pytest/);
+  });
+  test('ningún agente de agents/ queda en opencode con terminal si es de solo lectura, ni con edición si no la declara', () => {
+    for (const a of agentes) {
+      const c = /** @type {any} */ (agenteANativo('opencode', a, texto(a), opciones)).contenido;
+      const declaradas = aClaude(herramientasNeutralesDe(separarCabecera(texto(a)).campos).neutrales);
+      const escribe = !SOLO_LECTURA.includes(a) && declaradas.some((h) => ESCRIBE.includes(h));
+      const shell = !SOLO_LECTURA.includes(a) && declaradas.some((h) => h === "Bash" || h === "PowerShell");
+      assert.equal(/- action: edit/.test(c), !escribe, `${a}: edición`);
+      assert.equal(/- action: shell/.test(c), !shell, `${a}: terminal`);
     }
   });
 });

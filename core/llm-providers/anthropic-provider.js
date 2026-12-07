@@ -186,7 +186,8 @@ export class AnthropicProvider extends LlmProvider {
         model: this.resolveModelId(model),
         max_tokens: maxTokens,
         system: this.cache ? sistemaConCache(systemPrompt) : systemPrompt,
-        tools: herramientas.map((h) => ({ name: h.nombre, description: h.descripcion, input_schema: h.esquema })),
+        // Sin herramientas (el resumen de la compactación) no se envía `tools`: una lista vacía no aporta nada y no se arriesga un 400
+        ...(herramientas?.length ? { tools: herramientas.map((h) => ({ name: h.nombre, description: h.descripcion, input_schema: h.esquema })) } : {}),
         messages,
       },
       { signal }

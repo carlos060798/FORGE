@@ -319,21 +319,21 @@ describe("H-02 — el limpiador cubre los formatos de la revisión (falsos negat
   }
 
   const RUTAS = {
-    "c:\\users\\x en minúsculas": ["abre c:\\users\\danil\\proy\\a.js ahora", "danil"],
-    "C:\\Users\\x": ["en C:\\Users\\danil\\proy", "danil"],
-    "JSON escapado C:\\\\Users\\\\x": ["\"ruta\": \"C:\\\\Users\\\\danil\\\\proy\"", "danil"],
-    "C:/Users/x": ["C:/Users/danil/proy/a.js:12:3", "danil"],
-    "WSL /mnt/c/Users/x": ["cd /mnt/c/Users/danil/proy", "danil"],
-    "Git Bash /c/Users/x": ["cd /c/Users/danil/proy", "danil"],
+    "c:\\users\\x en minúsculas": ["abre c:\\users\\persona\\proy\\a.js ahora", "persona"],
+    "C:\\Users\\x": ["en C:\\Users\\persona\\proy", "persona"],
+    "JSON escapado C:\\\\Users\\\\x": ["\"ruta\": \"C:\\\\Users\\\\persona\\\\proy\"", "persona"],
+    "C:/Users/x": ["C:/Users/persona/proy/a.js:12:3", "persona"],
+    "WSL /mnt/c/Users/x": ["cd /mnt/c/Users/persona/proy", "persona"],
+    "Git Bash /c/Users/x": ["cd /c/Users/persona/proy", "persona"],
     "/root": ["lee /root/.ssh/config", ".ssh"],
-    "/home/x": ["ls /home/danil/proy", "danil"],
-    "/Users/x": ["ls /Users/danil/proy", "danil"],
+    "/home/x": ["ls /home/persona/proy", "persona"],
+    "/Users/x": ["ls /Users/persona/proy", "persona"],
     "~/": ["ls ~/proy/secreto", "secreto"],
-    "UNC \\\\servidor\\recurso": ["copia a \\\\srv-archivos\\compartido\\danil\\x", "danil"],
-    "UNC escapado en JSON": ["\"p\": \"\\\\\\\\srv-archivos\\\\compartido\\\\danil\"", "danil"],
+    "UNC \\\\servidor\\recurso": ["copia a \\\\srv-archivos\\compartido\\persona\\x", "persona"],
+    "UNC escapado en JSON": ["\"p\": \"\\\\\\\\srv-archivos\\\\compartido\\\\persona\"", "persona"],
     "con espacios en el nombre": ["C:\\Users\\Juan Perez\\Docs\\a.txt y más", "Juan"],
     "con espacios, estilo /Users": ["/Users/Juan Perez/Docs/x.js", "Juan"],
-    "como URL file:///": ["file:///C:/Users/danil/x.js", "danil"],
+    "como URL file:///": ["file:///C:/Users/persona/x.js", "persona"],
   };
   for (const [nombre, [texto, secreto]] of Object.entries(RUTAS)) {
     test(`ruta ${nombre} se omite`, () => {
@@ -343,7 +343,7 @@ describe("H-02 — el limpiador cubre los formatos de la revisión (falsos negat
     });
   }
   test("lo que va después del final de la ruta se conserva", () => {
-    assert.equal(limpiar("abre C:\\Users\\danil\\a.js y sigue"), "abre [ruta local omitida] y sigue");
+    assert.equal(limpiar("abre C:\\Users\\persona\\a.js y sigue"), "abre [ruta local omitida] y sigue");
     assert.match(limpiar("C:\\Users\\Juan Perez\\Docs\\a.txt y más"), /\[ruta local omitida\] y más$/);
   });
 });

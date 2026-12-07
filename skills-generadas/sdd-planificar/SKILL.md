@@ -43,7 +43,12 @@ SPEC_DIR=".sdd/especificaciones/${SPEC_ID}"
 
 # La spec debe existir
 [ ! -f "${SPEC_DIR}/spec.md" ] && echo "ERROR: no hay spec activa" && exit 1
+
+# La etapa pasa a «plan» con el motor, que exige la especificación aprobada
+fragua step plan
 ```
+
+`fragua step plan` solo avanza si la persona aprobó la especificación. Si la rechaza por la aprobación, detente y pídele que ejecute en su terminal `fragua aprobar spec` (teclea un código que le sale en pantalla). Tú nunca la ejecutas, ni escribes la aprobación o la etapa en el estado, ni añades `--force`. Cuando te diga que ya está, repite `fragua step plan`. Si responde que ya estás en ese paso, sigue. Si la etapa del proyecto era de una especificación anterior (ya había llegado a las tareas, a la construcción o al cierre con otra), la orden empieza el ciclo de la activa: dice que lo de la anterior no cuenta (su plan, su aprobación en la conversación, las tareas generadas) y sigues como la primera vez, con el plan y las tareas de esta. Si responde que la transición no es válida porque la misma especificación ya pasó de la planificación, no la fuerces: dile a la persona lo que respondió; volver a planificar la misma especificación lo decide ella.
 
 ## PASO 1 — Cargar contexto completo
 
@@ -333,7 +338,7 @@ cat > "${SPEC_DIR}/plan.md" << 'EOF'
 EOF
 
 # Si hubo decisiones técnicas no triviales, generar ADRs
-# Cada ADR va en .sdd/arquitectura/YYYY-MM-DD-titulo.md
+# Cada ADR va en .sdd/arquitectura/ADR-NN-slug.md (NN: el número siguiente al último que haya)
 ```
 
 ## PASO 7 — Actualizar índice

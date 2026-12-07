@@ -14,7 +14,7 @@ import { PLANTILLAS_HOOKS, ordenLegada } from '../core/instalacion/hooks-anfitri
 
 const CLI = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'cli', 'index.js');
 
-function doctor(yaml, { path, archivos = {} } = {}) {
+function doctor(yaml, { path, archivos = {}, args = [] } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), 'forge-docinst-'));
   try {
     mkdirSync(join(cwd, '.sdd'), { recursive: true });
@@ -26,7 +26,7 @@ function doctor(yaml, { path, archivos = {} } = {}) {
     const e = { ...process.env };
     delete e.ANTHROPIC_API_KEY; delete e.CLAUDE_API_KEY;
     if (path !== undefined) { e.PATH = path; e.Path = path; }
-    return spawnSync(process.execPath, [CLI, 'doctor'], { cwd, env: e, encoding: 'utf8', timeout: 100_000 }).stdout;
+    return spawnSync(process.execPath, [CLI, 'doctor', ...args], { cwd, env: e, encoding: 'utf8', timeout: 100_000 }).stdout;
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -112,8 +112,9 @@ test('CA-D05: tras `fragua init`, con clave, doctor no tiene ⚠ de ruido y cuen
   }
 });
 
-test('CA-D06: sin proveedor configurado ni clave sigue contando como problema (ya no se supone Anthropic)', () => {
-  const s = doctor('agentes:\n  a:\n    modelo: sonnet\ncomportamiento:\n  x: 1\n');
+// Cuándo cuenta: enmienda de la spec 2026-12-05-recorrido-de-usuario-nuevo, CA-007-04
+test('CA-D06: sin proveedor configurado ni clave, el diagnóstico estricto lo cuenta como problema (ya no se supone Anthropic)', () => {
+  const s = doctor('agentes:\n  a:\n    modelo: sonnet\ncomportamiento:\n  x: 1\n', { args: ['--estricto'] });
   assert.match(s, /Ningún proveedor configurado/);
   assert.doesNotMatch(s, /ANTHROPIC_API_KEY no está definida/, 'no se da por elegido Anthropic');
   assert.match(s, /problema\(s\) detectado/);

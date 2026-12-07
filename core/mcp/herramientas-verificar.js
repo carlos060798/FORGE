@@ -158,7 +158,10 @@ export function crearHerramientaVerificar(opciones) {
       // 1. Argumentos: ya pasaron el esquema; ahora cada ruta contra las reglas del ciclo
       if (args?.mutacion_archivos !== undefined) {
         let vetadas = [];
-        try { vetadas = leerRutasProtegidas(cwd); } catch { /* sin vetos extra del proyecto: los fijos siguen */ }
+        try { vetadas = leerRutasProtegidas(cwd); } catch {
+          // Sin la lista no se sabe qué no se puede tocar. El mensaje no repite texto del proyecto: lo lee un modelo
+          return cerrar(rechazo('configuracion_no_valida', 'La lista de rutas protegidas de .sdd/sdd.config.yaml no se puede leer entera, o el archivo está escrito de una forma que Fragua no entiende. No se midió ni se ejecutó nada: la persona puede ver la línea con «fragua config validate».'));
+        }
         const vistos = new Set();
         for (const ruta of args.mutacion_archivos) {
           if (typeof ruta !== 'string' || ruta === '' || ruta !== ruta.trim() || /[\0\r\n]/.test(ruta)) return cerrar(rechazo('ruta_no_valida', 'Una de las rutas de mutacion_archivos no es válida.'));

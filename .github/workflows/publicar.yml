@@ -1,0 +1,135 @@
+name: Publicar en npm
+
+# Solo a mano, y sobre la etiqueta de git de la versión (Actions → «Publicar en npm» → Run workflow → elegir la etiqueta).
+# Spec 2026-12-04-publicacion-con-procedencia; ADR-68 (propuesta). Secuencia completa: RELEASE-CHECKLIST.md.
+#
+# Antes de que pueda funcionar (lo configura el dueño, una vez):
+#   1. El paquete tiene que existir en npm: la primera publicación se hace desde su equipo (sin procedencia).
+#   2. En npmjs.com, publicación de confianza del paquete: GitHub Actions, este repositorio, archivo `publicar.yml`,
+#      entorno `npm-publish`, permitiendo `npm publish` (por defecto npm solo permite `npm stage publish`).
+#   3. En GitHub, el entorno `npm-publish` con revisor obligatorio y limitado a etiquetas `v*`.
+# Documentación: https://docs.npmjs.com/trusted-publishers (consultada el 2026-12-04).
+#
+# Etiqueta de npm: `beta` para versiones preliminares. En la PRIMERA publicación de un paquete el registro tiene además que
+# darle una versión a `latest` (ver RELEASE-CHECKLIST.md, «Qué pasa con latest»). Este flujo no se ha ejecutado nunca.
+on:
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: "Etiqueta de npm: beta para una versión preliminar, latest para una estable"
+        required: true
+        type: choice
+        options: [beta, latest]
+        default: beta
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  # Todo lo que ejecuta código del proyecto y de sus dependencias, sin ninguna identidad con la que publicar
+  comprobar:
+    name: Comprobar y empaquetar
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ETIQUETA: ${{ inputs.etiqueta }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Etiqueta, versión y árbol
+        run: node scripts/comprobar-publicacion.mjs --referencia "$GITHUB_REF" --etiqueta "$ETIQUETA"
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Dependencias sin fallos conocidos de gravedad media o mayor
+        run: npm audit --audit-level=moderate
+
+      - name: Tipos, estilo y archivos generados
+        run: |
+          npm run typecheck
+          npm run typecheck:estricto
+          npm run estilo
+          node scripts/generar-skills.mjs --verificar
+          node scripts/generar-anfitriones.mjs --verificar
+
+      - name: Suite completa (sin Docker real; Docker lo cubre la integración continua)
+        run: npm test
+        env:
+          FORGE_TEST_DOCKER: "0"
+
+      - name: El árbol sigue limpio después de las pruebas
+        run: node scripts/comprobar-publicacion.mjs --referencia "$GITHUB_REF" --etiqueta "$ETIQUETA"
+
+      - name: Paquete, sumas y lista de componentes
+        env:
+          SALIDA: ${{ runner.temp }}/publicacion
+        run: |
+          node scripts/version-verificable.mjs preparar --salida "$SALIDA"
+          npm sbom --sbom-format cyclonedx --sbom-type application --omit=dev > "$SALIDA/sbom.cdx.json"
+          cd "$SALIDA"
+          sha256sum sbom.cdx.json >> SUMAS.sha256
+          cat SUMAS.sha256 manifiesto.json
+
+      - name: Guardar lo que se va a publicar
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: publicacion
+          path: ${{ runner.temp }}/publicacion/
+          if-no-files-found: error
+          retention-days: 90
+
+  # Lo único con identidad para publicar: no copia el repositorio ni instala nada, publica el archivo ya comprobado
+  publicar:
+    name: Publicar (espera aprobación del entorno)
+    needs: comprobar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ETIQUETA: ${{ inputs.etiqueta }}
+
+    steps:
+      # Node 24 trae npm 11: la publicación de confianza exige npm 11.5.1 o posterior
+      - name: Setup Node.js 24
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Recuperar lo comprobado
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: publicacion
+          path: publicacion
+
+      - name: Publicar con procedencia
+        working-directory: publicacion
+        run: |
+          set -euo pipefail
+          sha256sum -c SUMAS.sha256
+          npm --version
+          node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); if (a<11||(a===11&&(b<5||(b===5&&c<1)))) { console.error("npm "+process.argv[1]+" no admite la publicación de confianza (11.5.1 o posterior)"); process.exit(1) }' "$(npm --version)"
+          paquete=$(ls ./*.tgz | sed 's|^\./||')
+          npm publish "./$paquete" --access public --tag "$ETIQUETA" --provenance --ignore-scripts
+
+      - name: Etiquetas que quedaron en el registro
+        run: npm view fragua dist-tags

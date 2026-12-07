@@ -1,10 +1,12 @@
 # 1. La idea
 
-> Escrito para: una persona que no conoce el proyecto, que quizá ya usa un asistente de programación con inteligencia artificial y quiere saber, sin adornos, qué problema intenta resolver Fragua, cómo lo hace y qué no debe esperar de él.
+> **Estado (2026-12-06): guía histórica del 2026-11-28, conservada en el paquete como referencia. No es el punto de entrada y, por ahora, no se recomienda a quien llega** (decisión provisional, pendiente de la persona titular: T-18). Para empezar, lee [QUE-ES-FRAGUA.md](../QUE-ES-FRAGUA.md) y el [índice de la documentación](../0-INDICE.md). Las cifras, salidas y estados de este capítulo son de su fecha; lo vigente está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) y [GARANTIAS-Y-LIMITES.md](../GARANTIAS-Y-LIMITES.md). Fragua es una beta experimental, no apta para producción: las herramientas objetivo son Claude Code y Codex CLI, las demás son experimentales o no se han probado en una sesión real, y Windows es la referencia. Este capítulo no compara Fragua con otras herramientas: la comparación que traía se retiró el 2026-12-06 porque salía de resúmenes de buscador, no de pruebas.
+
+> Escrito el 2026-11-28 para una persona que no conoce el proyecto, que quizá ya usa un asistente de programación con inteligencia artificial y quiere saber, sin adornos, qué problema intenta resolver Fragua, cómo lo hace y qué no debe esperar de él.
 
 Fecha de los hechos: 2026-11-28, sobre el commit `5e83456`. Versión descrita: `5.0.0-beta.1` (beta, sin publicar en npm).
 
-> **Actualización 2026-11-29 (rama local `tmp/unificar`, sin publicar).** Este capítulo se escribió sobre `5e83456`. Desde entonces se integraron en esa rama el arreglo del guardián en proyectos `commonjs` (D2), el endurecimiento del guardián (fases 1A y 1B), la fusión de `settings.json` en `init`, `--help` por subcomando, la constitución provisional y la corrección de los fixtures de las pruebas (D13). Las salidas «reales» de los ejemplos **no se volvieron a ejecutar** salvo donde se dice lo contrario; donde una salida cambió, lo indica una nota «Actualización». Los puntos abiertos del guardián siguen en [el capítulo 4](04-ciclo-y-seguridad.md#4-lo-que-esta-seguridad-no-hace).
+> **Actualización 2026-11-29 (rama local `tmp/unificar`, ya histórica: no es la referencia vigente; lo vigente está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md)).** Este capítulo se escribió sobre `5e83456`. Desde entonces se integraron en esa rama el arreglo del guardián en proyectos `commonjs` (D2), el endurecimiento del guardián (fases 1A y 1B), la fusión de `settings.json` en `init`, `--help` por subcomando, la constitución provisional y la corrección de los fixtures de las pruebas (D13). Las salidas «reales» de los ejemplos **no se volvieron a ejecutar** salvo donde se dice lo contrario; donde una salida cambió, lo indica una nota «Actualización». Los puntos abiertos del guardián siguen en [el capítulo 4](04-ciclo-y-seguridad.md#4-lo-que-esta-seguridad-no-hace).
 
 **Cómo leer las etiquetas.** Este capítulo usa las del análisis DOFA del proyecto (`docs/analisis/DOFA-2026-11-28.md`, análisis interno, no publicado: donde este capítulo cita el DOFA, no hay una fuente que puedas abrir): **[V]** verificado ejecutando o leyendo el código; **[C]** lo declara un crítico o un documento y no se repitió; **[D]** deducido por lectura; **[O]** opinión. Cuando algo lo comprobé yo ejecutando un comando, lo digo. Lo que no lleva etiqueta es una explicación, no una medición.
 
@@ -237,47 +239,9 @@ Esto pesa tanto como lo anterior:
 - **Verde no es correcto.** El proyecto lo dice así: «Que las pruebas pasen no prueba que el código sea correcto; un pase se puede falsear parcialmente» (`docs/limitations.md`).
 - **El juicio se desplaza, no desaparece.** Si el modelo no decide, alguien decide qué pruebas valen. Esa persona eres tú, al aprobar la spec y al revisar.
 
-### Qué dicen las comparaciones, con su reserva
+### Sobre las comparaciones con otras herramientas
 
-Según el informe de competidores (2026-11-28), entre los marcos de desarrollo guiado por especificaciones revisados ninguno presenta la verificación por código de salida en un contenedor sin red como rasgo central. Dos reservas importantes, porque este es el punto donde más se podría exagerar:
-
-- **[C]** Esa comparación sale de resúmenes de buscador, no de las páginas oficiales de cada herramienta. El informe lo dice expresamente.
-- El mismo informe señala que el sandbox de Claude Code y los entornos de Devin «se acercan», aunque ninguno cierra el bucle «genera, ejecuta, decide el reintento por código». Tampoco hay mediciones que contrasten la ventaja.
-
-### Diagrama 3: quién decide qué
-
-Qué se debe ver: tres columnas de responsabilidad. La persona decide el alcance y aprueba; el modelo propone texto y código; el código de salida da el veredicto. Ninguna decisión de «éxito» pasa por el modelo.
-
-```mermaid
-flowchart TB
-    subgraph PERSONA["Persona"]
-        P1["Dice que quiere"]
-        P2["Aprueba la spec"]
-        P3["Decide cuando el ciclo se detiene"]
-    end
-    subgraph MODELO["Modelo de IA"]
-        M1["Redacta spec, plan y tareas"]
-        M2["Escribe pruebas"]
-        M3["Escribe codigo"]
-    end
-    subgraph CODIGO["Codigo de Fragua"]
-        C1["Aplica el orden de etapas"]
-        C2["Ejecuta pruebas en contenedor"]
-        C3["Decide exito o reintento"]
-        C4["Corta por tope de gasto o iteraciones"]
-    end
-    P1 --> M1
-    M1 --> P2
-    P2 --> C1
-    C1 --> M2
-    M2 --> M3
-    M3 --> C2
-    C2 --> C3
-    C3 --> C4
-    C4 --> P3
-```
-
-Una advertencia sobre la caja «Aprueba la spec»: es el punto más delicado. Lo desarrollo en la sección siguiente.
+Una versión anterior de este capítulo citaba un informe de competidores para decir que ningún otro marco presenta la verificación por código de salida como rasgo central. **Se retira**: salía de resúmenes de buscador, no de pruebas ni de las páginas oficiales, y no hay mediciones que comparen los enfoques. Lo que sí se puede decir de Fragua está en las secciones de arriba, con su límite.
 
 ---
 
@@ -335,9 +299,9 @@ Qué se debe ver: dos zonas. La de texto (blanda: el modelo la interpreta) y la 
 ```mermaid
 flowchart TB
     subgraph TEXTO["Texto: lo interpreta el modelo (puede desviarse)"]
-        T1["39 comandos sdd"]
+        T1["38 comandos"]
         T2["14 agentes"]
-        T3["31 skills"]
+        T3["30 skills"]
         T4["Plantillas"]
     end
     subgraph MOTOR["Motor: codigo que se ejecuta igual cada vez"]
@@ -354,7 +318,7 @@ flowchart TB
     GUARDIAN -.->|"red de seguridad, no limite"| TEXTO
 ```
 
-Tres cifras de ese mapa, y de dónde vienen: 39 comandos, 14 agentes y 31 skills son las que da el README; el perfil esencial instala 6 comandos, los 6 agentes activos y las 9 skills que usan (medido por `tests/perfil-esencial-medido.test.js`); hasta el 2026-12-04 llegaban también los 14 agentes y las 31 skills.
+Tres cifras de ese mapa, y de dónde vienen: 38 comandos, 14 agentes y 30 skills son el conteo de archivos del 2026-12-06 (ver [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md); este capítulo dio 39 y 31 el 2026-11-28, y el diagrama ya está actualizado); el perfil esencial instala 6 comandos, los 6 agentes activos y las 9 skills que usan (medido por `tests/perfil-esencial-medido.test.js`); hasta el 2026-12-04 llegaban también los 14 agentes y todas las skills de entonces.
 
 ### El guardián, sin inflarlo
 
@@ -409,14 +373,14 @@ Esta sección tiene el mismo peso que las secciones anteriores. Está construida
 
 Lista del DOFA, en el orden en que importan a quien llega por primera vez. Todas **[V]** salvo indicación:
 
-1. **La integración publicada estaba en rojo (D13).** En `origin/desarrollo` (`5e83456`) fallaban 40 pruebas en Linux y en Windows, casi todas de `fragua run` y `fragua resume`. La causa eran los **fixtures de las pruebas** (no preparaban una aprobación firmada frente a la puerta nueva; mensaje del commit `8604ee2`), no un defecto del producto, y no tiene relación con el alias `especificacion_activa`. Está reparado en local, **sin publicar**: el estado de la CI sobre un commit nuevo **no está verificado**. El commit anterior (`9689619`) estaba en verde.
-2. **El primer paso del camino documentado probablemente se detenía (D3).** *Actualización 2026-11-29: en `tmp/unificar`, si falta la constitución, `/sdd.especificar` crea una provisional marcada «BORRADOR — sin ratificar» y sigue; no ratifica nada. Sin probar dentro de Claude Code real.* Lo que se vio el 2026-11-28: `/sdd.especificar` ordena ejecutar `/sdd.constitucion` primero, y ese comando no se instala en el perfil esencial. Lo comprobé en parte: en mi carpeta temporal tras `init` los comandos instalados fueron `forge`, `sdd.especificar`, `sdd.estado`, `sdd.implementar`, `sdd.planificar` y `sdd.tareas`, y la carpeta `.sdd/memoria` no contenía ningún archivo (no hay `constitucion.md`). Lo que no sé es qué hace el modelo dentro de Claude Code ante esa orden **[D]**.
-3. **`fragua ui` no arrancaba en Windows (D7).** Corregido en `tmp/unificar` (`pathToFileURL`), sin publicar.
-4. **El guardián quedaba roto tras `init` en proyectos `"type": "commonjs"` (D2).** Corregido e integrado en `tmp/unificar` (`init` copia `guardian/package.json` con `"type": "module"`); sin publicar.
-5. **Documentación desactualizada o contradictoria (D6).** Cifras viejas, una ayuda que enseña una sintaxis que ya no existe, y `fragua --help` que no lista `aprobar`. Un ejemplo que vi yo: la constitución del repositorio habla de «dos dependencias» y el DOFA cuenta tres.
+1. **La integración publicada estaba en rojo (D13).** El 2026-11-28, en la rama publicada de entonces (`5e83456`), fallaban 40 pruebas en Linux y en Windows, casi todas de `fragua run` y `fragua resume`. La causa eran los **fixtures de las pruebas** (no preparaban una aprobación firmada frente a la puerta nueva; mensaje del commit `8604ee2`), no un defecto del producto, y no tiene relación con el alias `especificacion_activa`. Fue un periodo ya cerrado: el estado actual de la suite está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md); el estado de la CI de GitHub sobre un commit publicado **no está verificado**. El commit anterior (`9689619`) estaba en verde.
+2. **El primer paso del camino documentado probablemente se detenía (D3).** *Actualización 2026-11-29 (rama histórica `tmp/unificar`): si falta la constitución, `/sdd.especificar` crea una provisional marcada «BORRADOR — sin ratificar» y sigue; no ratifica nada. Sin probar dentro de una sesión real de Claude Code.* Lo que se vio el 2026-11-28: `/sdd.especificar` ordena ejecutar `/sdd.constitucion` primero, y ese comando no se instala en el perfil esencial. Lo comprobé en parte: en mi carpeta temporal tras `init` los comandos instalados fueron `forge`, `sdd.especificar`, `sdd.estado`, `sdd.implementar`, `sdd.planificar` y `sdd.tareas`, y la carpeta `.sdd/memoria` no contenía ningún archivo (no hay `constitucion.md`). Lo que no sé es qué hace el modelo dentro de Claude Code ante esa orden **[D]**.
+3. **`fragua ui` no arrancaba en Windows (D7).** Corregido después (`pathToFileURL` en `cli/comandos/ui.js`); sin probar en una sesión real.
+4. **El guardián quedaba roto tras `init` en proyectos `"type": "commonjs"` (D2).** Corregido en 5.0.0-beta.1 (`init` copia `guardian/package.json` con `"type": "module"`); sin probar en una sesión real.
+5. **Documentación desactualizada o contradictoria (D6).** Cifras viejas, una ayuda que enseña una sintaxis que ya no existe, y `fragua --help` que entonces no listaba `aprobar` (hoy sí lo lista). Un ejemplo que vi yo: la constitución del repositorio habla de «dos dependencias» y el DOFA cuenta tres.
 6. **Riesgo por nombres sin publicar (A7).** La documentación usa `npx fragua …` en varios sitios (el 2026-11-29 `fragua --help` ya no recomienda `fragua mcp`, pero otros documentos siguen con `npx fragua`; se corrige en la fase de documentación); como el paquete no está publicado, `npx` ejecutaría lo que exista con ese nombre en npm. El README avisa de que `npx forge` descarga otro paquete.
 7. **El marco no se aplica a sí mismo del todo (D4).** 53 especificaciones: 25 en borrador, 17 en implementación, 11 aprobadas y ninguna completada.
-8. **Superficie grande (D9) y tiempos (D11).** Medidos por el DOFA en una máquina Windows: `--help` 0,5 s, `doctor` 7,4 s, `init` 23,9 s en su primera ejecución. Varían según la máquina.
+8. **Superficie grande (D9).** Muchos archivos copiados a tu proyecto y varias órdenes que tardan según la máquina; la guía no da tiempos porque los de su fecha no se repitieron.
 
 ---
 
@@ -487,7 +451,7 @@ flowchart LR
 - Una herramienta de línea de comandos que instala metodología y guardián en un proyecto y lleva un estado visible. **Lo comprobé** con `init`, `status`, `step` y `doctor` en una carpeta temporal.
 - Un ciclo de implementación con pruebas escritas por otro rol, ejecutadas en un contenedor sin red. Está probado con Docker real **solo en Windows 11 con Docker Desktop**, y con 24 ejecuciones pequeñas con Anthropic en octubre de 2026, hechas por el autor (`docs/introduction.md`, `docs/PUBLICO-OBJETIVO.md`) **[C]**.
 - Un tope de gasto de 2 USD por sesión por defecto. El cálculo nunca se comparó con una factura.
-- Una suite de unas 4900 pruebas locales **[V por el DOFA]**. El 2026-11-28 pasó la CI sobre el commit `9689619`: Linux (Node 20 y 22), Windows y Docker real. **No cubre macOS.**
+- Una suite de pruebas automáticas. El 2026-11-28 pasó la CI sobre el commit `9689619` (Linux con Node 20 y 22, Windows y Docker real); es una cifra de su fecha, la vigente y su alcance están en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md). **No cubre macOS.**
 
 ### Lo que no deberías esperar hoy
 
@@ -519,15 +483,15 @@ Fragua es un marco de trabajo para desarrollar software con un asistente de inte
 
 **El ciclo.** Un agente escribe pruebas y se comprueba que fallan. Otro implementa y no puede tocar las pruebas. Las pruebas corren en el contenedor y el código de salida decide: éxito, reintento o parada para pedir una decisión humana. Un fallo del entorno, un tope de iteraciones o el gasto agotado detienen el ciclo, y mientras nadie decide no se gasta nada.
 
-**Qué lo distingue.** Entre los marcos de especificaciones que revisó el análisis de competidores, ninguno presenta como rasgo central este bucle de «generar, ejecutar aislado, decidir por código de salida». Esa afirmación viene de resúmenes de buscador, no de las páginas oficiales, y no hay mediciones que la contrasten. El resto de la metodología (especificación, plan, tareas) sigue un patrón que comparten otros marcos, y el modo de planificar ya lo traen los asistentes base. La metodología completa en español es un nicho: el análisis no halló un marco equivalente, también con reservas.
+**Qué hace de distinto, y su límite.** El rasgo propio es el bucle de «generar, ejecutar las pruebas y decidir por código de salida». No hay mediciones que lo contrasten con otros enfoques, así que no se afirma que sea mejor. El resto de la metodología (especificación, plan, tareas) sigue un patrón común, y el modo de planificar ya lo traen los asistentes de código. La metodología completa está en español.
 
 **Qué no es.** No es «no-code». No garantiza que el código sea correcto: unas pruebas pobres dan un verde sin valor. Su guardián es una red de seguridad con rodeos conocidos. La aprobación humana demuestra que alguien ejecutó la aprobación, no que la leyera, y un agente con tu mismo usuario podría falsificarla.
 
-**Estado.** Versión `5.0.0-beta.1`, sin publicar en npm, un solo mantenedor. Con modelo real solo se probó Anthropic. El aislamiento se probó con Docker real solo en Windows. La CI del 2026-11-28 pasó sobre un commit y quedó en rojo sobre el siguiente (40 pruebas fallan en `fragua run` y `fragua resume`). El propio repositorio no aplica del todo su regla de aprobación humana: aprobó 11 especificaciones en bloque por delegación y su constitución sigue pendiente de ratificación.
+**Estado.** Versión `5.0.0-beta.1`, sin publicar en npm, un solo mantenedor. Con modelo real solo se probó Anthropic. El aislamiento se probó con Docker real solo en Windows. La CI del 2026-11-28 pasó sobre un commit y quedó en rojo sobre el siguiente (40 pruebas fallaron en `fragua run` y `fragua resume`, por fixtures; periodo ya cerrado, ver ESTADO-ACTUAL.md). El propio repositorio no aplica del todo su regla de aprobación humana: aprobó 11 especificaciones en bloque por delegación y su constitución sigue pendiente de ratificación.
 
 **Para quién.** Un desarrollador que ya usa Claude Code, en Windows con Docker, con un proyecto pequeño en JavaScript, TypeScript, Python o Go que ya tenga pruebas. No para equipos regulados, ni para quien esté en Linux o macOS esperando garantías, ni para quien busque ahorros medidos.
 
-**Conclusión del análisis, y la mía.** El DOFA concluye que la idea central es defendible y poco común, y que lo demás coincide con el patrón de otros marcos. La apuesta realista, dice, es una capa de verificación y seguridad más una metodología en español, no un marco general. Estoy de acuerdo con esa lectura, con una condición: hay que repetirla junto con sus reservas. Hoy es una beta honesta en sus límites, difícil de reproducir sin Claude Code, una clave y Docker, con deuda de coherencia en su gobierno.
+**Conclusión.** La idea central, verificar ejecutando y decidir por códigos de salida, es la parte que el proyecto presenta como propia; no se ha medido frente a nada. Hoy es una beta experimental, difícil de reproducir sin una herramienta objetivo, una clave y, según el caso, Docker, con deuda de coherencia en su gobierno. Conviene repetir estas reservas junto con cualquier afirmación sobre ella.
 
 ---
 
@@ -546,24 +510,22 @@ Lista de lo que este capítulo **no pudo comprobar** o que está declarado sin p
 7. **Si el delimitador de «dato no confiable» reduce la obediencia de un modelo real.** El estudio correspondiente (`modelo-real.md`, S0.4) no se ejecutó (`docs/GARANTIAS-Y-LIMITES.md`).
 8. **Que el gasto calculado coincida con la factura.** Nunca se comparó.
 
-### Sobre la comparación con otras herramientas
+### Sobre otras herramientas
 
-9. **Que ningún otro marco use verificación por código de salida como rasgo central.** Sale de resúmenes de buscador, no de las páginas oficiales (DOFA F1, informe de competidores) **[C]**.
-10. **Cifras de terceros:** estrellas de Spec Kit (más de 96 000), OpenSpec, BMAD (unas 49 000), precios de Kiro y Cursor. Pueden estar desactualizadas o contradecirse entre fuentes. No las uso como hechos propios.
-11. **El estado actual de estrellas y precios** de cualquier competidor.
-12. **Cualquier herramienta de terceros con Fragua.** Ninguna está probada en una instalación real.
+9. **Cualquier herramienta de terceros con Fragua.** Ninguna está probada de extremo a extremo en una sesión real; las herramientas objetivo de la beta son Claude Code y Codex CLI y las demás son experimentales.
+10. **Cualquier comparación con otros marcos.** No se hace en esta guía (ver la sección 5).
 
 ### Sobre el mercado y el público
 
-13. **Cuántos usuarios querrían un ciclo con verificación en Docker.** No hay cifra fiable (`docs/PUBLICO-OBJETIVO.md`: «no verificado»).
-14. **Las dos cifras de Stack Overflow (66 % y 33 %).** Las leí a través del documento del proyecto, que a su vez las toma de artículos; no abrí la encuesta.
-15. **Las puntuaciones de ajuste por segmento (0 a 5).** Son estimaciones del propio proyecto, sin método publicado **[O]**.
-16. **Las oportunidades y amenazas del DOFA** (el estándar abierto de skills, la absorción por los productos base) son hipótesis de un crítico con resúmenes de buscador **[C]**.
+11. **Cuántos usuarios querrían un ciclo con verificación en Docker.** No hay cifra fiable (`docs/PUBLICO-OBJETIVO.md`: «no verificado»).
+12. **Las dos cifras de Stack Overflow (66 % y 33 %).** Las leí a través del documento del proyecto, que a su vez las toma de artículos; no abrí la encuesta.
+13. **Las puntuaciones de ajuste por segmento (0 a 5).** Son estimaciones del propio proyecto, sin método publicado **[O]**.
+14. **Las oportunidades y amenazas del DOFA** (el estándar abierto de skills, la absorción por los productos base) son hipótesis de un crítico con resúmenes de buscador **[C]**.
 
 ### Sobre la autoría y la revisión
 
-17. **Revisión independiente.** No se ha hecho (`docs/GARANTIAS-Y-LIMITES.md`; DOFA D14). La mayoría del contenido es generado por IA y autoverificado **[C]**.
-18. **Licencia.** `LICENSE` y `GOVERNANCE.md` nombrarían a titulares distintos (A8) **[C]**. No lo comprobé.
+15. **Revisión independiente.** No se ha hecho (`docs/GARANTIAS-Y-LIMITES.md`; DOFA D14). La mayoría del contenido es generado por IA y autoverificado **[C]**.
+16. **Licencia.** `LICENSE` y `GOVERNANCE.md` nombrarían a titulares distintos (A8) **[C]**. No lo comprobé.
 
 ### Una advertencia final sobre este mismo capítulo
 

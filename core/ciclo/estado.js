@@ -7,7 +7,7 @@ import { validarPerfilGuardado } from './perfiles.js';
 export const SCHEMA_VERSION = '1.0';
 
 export const CATEGORIAS    = ['pass', 'fail', 'timeout', 'infra_error'];
-export const MOTIVOS       = ['iteraciones', 'presupuesto', 'infraestructura', 'dependencias', 'salida_invalida', 'exito_sospechoso', 'sin_progreso', 'pruebas_no_fallan', 'pruebas_debiles', 'perfil', 'puerta', 'regresion'];
+export const MOTIVOS       = ['iteraciones', 'presupuesto', 'infraestructura', 'dependencias', 'salida_invalida', 'exito_sospechoso', 'sin_progreso', 'pruebas_no_fallan', 'pruebas_debiles', 'perfil', 'puerta', 'regresion', 'revision_incompleta'];
 export const ESTADOS_ROJO  = ['fallan', 'pasan', 'exenta', 'sin_comprobar'];
 export const RESULTADOS    = ['en_curso', 'exito', 'revision_pendiente', 'aceptada_por_humano', 'abortada'];
 export const ESTADOS_GASTO = ['ok', 'degradado', 'agotado'];
@@ -61,6 +61,20 @@ export const ESTADOS_GASTO = ['ok', 'degradado', 'agotado'];
  */
 
 /**
+ * Resultado del nodo `revisar` (core/ciclo/nodo-revision.js, ADR-74). Consultivo: garantía G0.
+ * @typedef {Object} RevisionAutomatica
+ * @property {1} version
+ * @property {'completa'|'incompleta'} estado
+ * @property {string} [motivo]  código de causa (core/revision/texto.js)
+ * @property {number} gastado_usd  gasto de revisión acumulado en la tarea
+ * @property {string} huella  sha256 de lo enviado y lo omitido
+ * @property {number} archivos
+ * @property {{ruta: string, motivo: string}[]} omitidos
+ * @property {{paso: string, estado: 'completa'|'incompleta', motivo?: string, detalle?: string, modelo?: string, proveedor?: string, hallazgos: import('../revision/hallazgos.js').Hallazgo[], total: number, descartados?: {formato: number, fuera_del_cambio: number, duplicados: number}}[]} pasos
+ * @property {'G0'} garantia
+ */
+
+/**
  * @typedef {Object} EstadoCiclo
  * @property {string} schemaVersion
  * @property {string} runId
@@ -75,6 +89,7 @@ export const ESTADOS_GASTO = ['ok', 'degradado', 'agotado'];
  * @property {{estado: 'fallan'|'pasan'|'exenta'|'sin_comprobar', reintentado: boolean}|null} [rojo]  comprobación de que las pruebas fallan antes de implementar
  * @property {{base: 'verde'}} [regresion]  la línea base de `no_cambiar` se comprobó en verde antes de implementar (core/ciclo/regresion.js)
  * @property {Mutacion|null} [mutacion]  última medición de las pruebas por mutación; null si no se ha medido
+ * @property {RevisionAutomatica} [revisionAutomatica]  lectura consultiva del cambio por un modelo (ADR-74); solo si `revision.modo` la activa
  * @property {Ejecucion[]} ejecuciones
  * @property {number} iteracion
  * @property {number} maxIteraciones
@@ -179,6 +194,17 @@ export function validarEstado(estado) {
   // Opcional: los puntos de guardado anteriores a la regresión (HU-006) no lo llevan
   if (e.regresion !== undefined && e.regresion?.base !== 'verde') errores.push('regresion.base debe ser "verde"');
   if (e.tarea?.no_cambiar !== undefined && !(Array.isArray(e.tarea.no_cambiar) && e.tarea.no_cambiar.every((r) => typeof r === 'string'))) errores.push('tarea.no_cambiar debe ser una lista de textos');
+
+  // Opcional: solo la lleva una tarea con la revisión automática activada (ADR-74)
+  if (e.revisionAutomatica !== undefined) {
+    const r = e.revisionAutomatica;
+    const estados = ['completa', 'incompleta'];
+    if (!r || typeof r !== 'object' || r.version !== 1 || !estados.includes(r.estado) || typeof r.huella !== 'string'
+      || typeof r.gastado_usd !== 'number' || !(r.gastado_usd >= 0)
+      || !Array.isArray(r.pasos) || !r.pasos.every((/** @type {any} */ p) => typeof p?.paso === 'string' && estados.includes(p.estado) && Array.isArray(p.hallazgos))) {
+      errores.push('revisionAutomatica no tiene la forma esperada');
+    }
+  }
 
   // Opcionales: los puntos de guardado anteriores a ADR-20 no los llevan
   if (e.rojo !== undefined && e.rojo !== null && !ESTADOS_ROJO.includes(e.rojo?.estado)) errores.push(`estado del rojo desconocido: ${e.rojo?.estado}`);

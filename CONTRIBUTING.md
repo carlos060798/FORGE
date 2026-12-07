@@ -4,8 +4,10 @@ Gracias por querer mejorar el proyecto. Esta guía dice cómo se trabaja de verd
 
 Antes de empezar, dos avisos de honestidad:
 
-- El proyecto está en **pre-beta** y hoy lo mantiene **una sola persona** ([GOVERNANCE.md](GOVERNANCE.md)). No hay plazo garantizado de revisión: una PR puede tardar. Una PR pequeña, con spec y pruebas, es la que más rápido se puede revisar.
+- El proyecto es una **beta pública experimental** y hoy lo mantiene **una sola persona** ([GOVERNANCE.md](GOVERNANCE.md)). No hay plazo garantizado de revisión: una PR puede tardar. Una PR pequeña, con spec y pruebas, es la que más rápido se puede revisar.
 - Participar implica respetar el [código de conducta](CODE_OF_CONDUCT.md).
+
+Contribuir no exige tocar código: contar qué te pasó al probar la beta, con el [formulario de opinión](https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md), ya ayuda. Qué falta y en qué orden se piensa hacer: [docs/PLAN-DE-MEJORAS.md](docs/PLAN-DE-MEJORAS.md).
 
 Documentos hermanos: [AGENTS.md](https://github.com/carlos060798/FORGE/blob/main/AGENTS.md) (reglas y convenciones, léelo entero), [REVIEW.md](https://github.com/carlos060798/FORGE/blob/main/REVIEW.md) (con qué criterios se revisa tu cambio), [SUPPORT.md](SUPPORT.md) (dónde preguntar), [SECURITY.md](SECURITY.md) (vulnerabilidades: nunca por incidencia pública).
 
@@ -36,9 +38,9 @@ npm install
 npm test
 ```
 
-- Node.js ≥ 20. La CI prueba Node 20 y 22 en Linux y Node 22 en Windows.
+- Node.js ≥ 20. La CI define Node 20 y 22 en Linux y Node 22 en Windows, y una pasada en macOS que aún no se ha ejecutado ni bloquea (tabla de abajo).
 - Docker solo es necesario para las pruebas de aislamiento real. Sin Docker esas pruebas se saltan solas.
-- Windows y Linux/macOS son plataformas de primera clase: las rutas con `\` y `/` y las mayúsculas en Windows y macOS son casos de revisión (REVIEW.md). En Windows, crear enlaces simbólicos de archivo puede estar prohibido: las pruebas afectadas se marcan «NO VERIFICADO» en vez de pasar en silencio. En Windows usa PowerShell o Git Bash; las órdenes `npm` son las mismas.
+- **Plataformas, como las declara el [README](README.md) y [docs/ESTADO-ACTUAL.md](docs/ESTADO-ACTUAL.md):** Windows 10 y 11 es la única plataforma admitida y la única donde se han medido las cifras de esta beta; Linux es experimental (se intenta no romperlo, sin promesa) y macOS no se ha probado. Aun así, las rutas con `\` y `/` y las mayúsculas en Windows y macOS son casos de revisión (REVIEW.md): un cambio que solo funcione en una plataforma no se acepta. En Windows, crear enlaces simbólicos de archivo puede estar prohibido: las pruebas afectadas se marcan «NO VERIFICADO» en vez de pasar en silencio. En Windows usa PowerShell o Git Bash; las órdenes `npm` son las mismas.
 - Para variables de entorno de una orden: en Bash `FORGE_TEST_DOCKER=1 npm test`; en PowerShell `$env:FORGE_TEST_DOCKER = "1"; npm test`.
 
 ---
@@ -91,6 +93,7 @@ Jobs de [.github/workflows/ci.yml](https://github.com/carlos060798/FORGE/blob/ma
 | `tipos` | `npm run typecheck` | Sí |
 | `evidencia` | Criterios de aceptación con prueba citada y cadena de evidencia, sin modelo | Sí |
 | `aislamiento` | `tests/sandbox-real.test.js` con Docker real en Linux | Sí |
+| `test-macos` | `npm test` en macOS, Node 22, sin Docker real. Aún no se ha ejecutado: no consta ninguna pasada | No (`continue-on-error`) |
 | `pruebas-docker` | Todos los archivos que usan `FORGE_TEST_DOCKER`, uno a uno | Sí |
 | `cuarentena` | Pruebas apartadas | No (`continue-on-error`) |
 
@@ -128,7 +131,7 @@ Pasos que las pruebas exigen:
 7. Si el agente es de solo lectura, añádelo a `AGENTES_SOLO_LECTURA` en `core/evidencia/guardian-reglas.js`; si necesita memoria, a `AGENTES_CON_MEMORIA` en `guardian/agent-memory.js`. El reparto entre solo lectura y escritura también lo comprueba la prueba de cifras.
 8. Escribe las pruebas de lo que añada comportamiento. Los criterios del rol no solapado con agentes existentes los revisa la persona que mantiene el proyecto.
 
-Para proponer un agente sin implementarlo, usa la plantilla de incidencia «Propuesta de agente».
+Para proponer un agente sin implementarlo, usa la plantilla de incidencia «Propuesta de agente»; para cualquier otro cambio o función nueva, «Propuesta de mejora».
 
 ## Cómo añadir un comando
 
@@ -152,7 +155,7 @@ La guía completa es [docs/guia-anadir-proveedor.md](docs/guia-anadir-proveedor.
 
 ## Cómo reportar un bug
 
-Mira primero [docs/PROBLEMAS-CONOCIDOS.md](docs/PROBLEMAS-CONOCIDOS.md). Después abre una incidencia con la plantilla [Reporte de bug](https://github.com/carlos060798/FORGE/blob/main/.github/ISSUE_TEMPLATE/bug_report.md) o, si el fallo es del ciclo verificado, del CLI, del servidor MCP o de la API, con [Reporte de fallo](https://github.com/carlos060798/FORGE/blob/main/.github/ISSUE_TEMPLATE/fallo.md) (pide la versión de Docker, el comando y el fragmento de `.sdd/events.jsonl`, y avisa de qué revisar para no publicar secretos). Incluye siempre la versión de Fragua, la de Node y el sistema operativo, el comando que falló y la salida de `node cli/index.js doctor`.
+Mira primero [docs/PROBLEMAS-CONOCIDOS.md](docs/PROBLEMAS-CONOCIDOS.md). Después abre una incidencia con la plantilla [Reporte de fallo](https://github.com/carlos060798/FORGE/blob/main/.github/ISSUE_TEMPLATE/fallo.md) (pide la versión de Docker, el comando y el fragmento de `.sdd/events.jsonl`, y avisa de qué revisar para no publicar secretos). Incluye siempre la versión de Fragua, la de Node y el sistema operativo, el comando que falló y la salida de `node cli/index.js doctor`.
 
 **Una vulnerabilidad no se reporta por incidencia pública**: usa el aviso privado descrito en [SECURITY.md](SECURITY.md).
 
@@ -167,4 +170,6 @@ Mira primero [docs/PROBLEMAS-CONOCIDOS.md](docs/PROBLEMAS-CONOCIDOS.md). Despué
 
 ## Licencia
 
-Al contribuir aceptas que tu aportación se distribuya bajo la [licencia MIT](LICENSE).
+Al enviar una contribución aceptas que se publica bajo la licencia del proyecto (la de LICENSE) y que tienes derecho a ofrecerla. Hoy [LICENSE](LICENSE) es la licencia MIT. No se pide firmar nada más (ni acuerdo de cesión ni línea `Signed-off-by`).
+
+<!-- T-10: fórmula de licencia entrante elegida por un asistente; pendiente de confirmación de la persona titular antes de aceptar la primera contribución. -->

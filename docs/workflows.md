@@ -21,7 +21,7 @@ Nueve pasos, definidos en `core/state-machine.js` (`TRANSITIONS`). Solo existen 
 | `ir` | `design` | `ir_path` registrado |
 | `design` | `spec` | `product_design_aprobado` verdadero |
 | `spec` | `plan` | hay spec activa o borrador, y `spec_aprobado` verdadero (se aprueba con `fragua aprobar spec`, que exige un terminal real) |
-| `plan` | `tasks` | `plan_activo` registrado |
+| `plan` | `tasks` | `plan.md` escrito en la carpeta de la especificación activa; la orden lo anota en `plan_activo` |
 | `tasks` | `code` | ninguna |
 | `code` | `done` | ninguna |
 
@@ -31,7 +31,9 @@ flowchart LR
 ```
 
 - Se consulta y se mueve a mano, sin modelo, con `fragua status`, `fragua step <paso>`, `fragua validate` y `fragua state` ([referencia-cli.md](referencia-cli.md)).
-- `fragua step <paso> --force --motivo "..."` salta las condiciones; exige un motivo de al menos 10 caracteres y deja un evento firmado `pipeline_step_forzado`.
+- Para empezar otra especificación después de la primera no hace falta reiniciar: con la nueva activa y aprobada (`fragua aprobar spec`), `fragua step plan` vuelve a planificar desde `plan`, `tasks`, `code` o `done` y deja de contar lo de la anterior (plan, evidencia, tareas cerradas). Hasta entonces nada avanza ([referencia-cli.md](referencia-cli.md), `step`).
+- A `code` solo se pasa con una prueba en rojo registrada y a `done` con las tareas cerradas y una verificación en verde de lo que hay; la dejan `fragua verificar --registrar` y `fragua run` ([referencia-cli.md](referencia-cli.md), `step`).
+- `fragua step <paso> --force --motivo "escribe aquí el motivo"` salta las condiciones y la evidencia; exige un motivo de al menos 10 caracteres, deja un evento firmado `pipeline_step_forzado` y `fragua status` lo muestra.
 - Los comandos `/sdd.*` registran su avance en `fase_actual` con su propio vocabulario (`descubrimiento`, `especificacion`, `tareas_generadas`, `implementacion`, `implementacion_completa`); la máquina lo traduce cuando falta `pipeline_step`. Verificación y despliegue **no** son pasos de la máquina: `code` pasa directamente a `done`.
 
 ## Los comandos, por etapa

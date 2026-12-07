@@ -88,10 +88,13 @@ describe("CA-A01 con init real: --con-hooks copia el guardián y registra la ord
     }
   });
 
-  test("sin --con-hooks no se crea .fragua/; --sin-hooks tampoco, y update lo respeta", () => {
+  test("con --sin-hooks no se crea .fragua/ (en Codex los hooks van por defecto desde la spec 2026-12-06), y update lo respeta", () => {
     const cwd = temporal("fragua-t7-"), home = temporal("fragua-t7-h-");
-    assert.equal(forge(cwd, home, "init", "--integracion", "codex").status, 0);
+    assert.equal(forge(cwd, home, "init", "--integracion", "codex", "--sin-hooks").status, 0);
     assert.ok(!existsSync(join(cwd, ".fragua")));
+    const g = temporal("fragua-t7-");
+    assert.equal(forge(g, home, "init", "--integracion", "gemini").status, 0);
+    assert.ok(!existsSync(join(g, ".fragua")), "donde no van por defecto, sin --con-hooks no se crea");
     assert.equal(forge(cwd, home, "update", "--sin-hooks").status, 0);
     assert.ok(!existsSync(join(cwd, ".fragua")));
   });

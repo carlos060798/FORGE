@@ -13,7 +13,7 @@ metadata:
 
 Después de generar el wireframe, esta skill lo evalúa en **5 dimensiones** y da un **score 1–5**. Si el score es bajo, refina el wireframe automáticamente y lo re-evalúa. El ciclo se repite hasta score ≥ 4 o 3 iteraciones.
 
-Inspirado en `critique-theater` de open-design (nexu-io).
+Origen: inspirado en `critique-theater` de open-design (nexu-io/open-design), proyecto con licencia Apache-2.0; no verificado si contiene texto suyo. Ver NOTICE en la raíz del paquete.
 
 ---
 

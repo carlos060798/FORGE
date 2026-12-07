@@ -22,6 +22,7 @@ import { aClaude, herramientasNeutralesDe, soloLecturaDe } from './vocabulario-h
 
 const FECHA = '2026-11-11';
 const FECHA_ANTIGRAVITY = '2026-12-03';
+const FECHA_REVISION = '2026-12-05';
 
 /**
  * @typedef {Object} FormatoNativo
@@ -37,12 +38,12 @@ const FECHA_ANTIGRAVITY = '2026-12-03';
 export const FORMATOS_NATIVOS = Object.freeze({
   copilot: {
     nombre: 'GitHub Copilot', carpeta: '.github/agents', extension: '.agent.md',
-    fuente: 'https://docs.github.com/en/copilot/reference/custom-agents-configuration', consultado: FECHA,
+    fuente: 'https://docs.github.com/en/copilot/reference/custom-agents-configuration', consultado: FECHA_REVISION,
     nota: 'sin campo model (los valores permitidos no están documentados): hereda el modelo por defecto',
   },
   cursor: {
     nombre: 'Cursor', carpeta: '.cursor/agents', extension: '.md',
-    fuente: 'https://cursor.com/docs/subagents', consultado: FECHA,
+    fuente: 'https://docs.grok.com/build/agents-window/subagents', consultado: FECHA_REVISION,
     nota: 'model: inherit; los agentes que no escriben se marcan readonly',
   },
   codex: {
@@ -52,12 +53,12 @@ export const FORMATOS_NATIVOS = Object.freeze({
   },
   opencode: {
     nombre: 'opencode', carpeta: '.opencode/agents', extension: '.md',
-    fuente: 'https://opencode.ai/docs/agents/', consultado: FECHA,
-    nota: 'mode: subagent; sin model (formato proveedor/modelo); permisos edit y shell denegados cuando el agente no los tiene',
+    fuente: 'https://opencode.ai/docs/agents/', consultado: FECHA_REVISION,
+    nota: 'mode: subagent; sin model (formato proveedor/modelo); edición y terminal denegadas cuando el agente no las tiene, en la forma de la versión 2 (`permissions`) y en la de la 1 (`permission`); los agentes de solo lectura no conservan la terminal, tampoco `revisor` ni `investigador` (decisión D6: el guardián de la extensión puede no ver las llamadas de los subagentes), y sus bloques de comandos pasan a instrucciones de lectura; sin probar en la herramienta',
   },
   kiro: {
     nombre: 'Kiro', carpeta: '.kiro/agents', extension: '.json',
-    fuente: 'https://kiro.dev/docs/custom-agents/', consultado: FECHA,
+    fuente: 'https://kiro.dev/docs/custom-agents/', consultado: FECHA_REVISION,
     nota: 'forma JSON; solo se traducen las herramientas read, write y shell (los únicos nombres confirmados); los agentes de workspace solo cargan si el workspace es de confianza',
   },
   antigravity: {
@@ -80,6 +81,9 @@ const SHELL = new Set(['Bash', 'PowerShell']);
 
 /**
  * Agentes de solo lectura que CONSERVAN el shell en los formatos nativos, con el motivo (comprobado leyendo `agents/`).
+ * EXCEPCIÓN: en opencode no lo conservan (decisión D6, auditoría 2026-12-05): allí el guardián es una extensión y la
+ * documentación de Fragua declara que no está confirmado que vea las llamadas de los subagentes (fallo upstream #5894,
+ * citado en la auditoría y no verificado aquí); sin terminal, un subagente de solo lectura no puede escribir por esa vía.
  * Los demás agentes de solo lectura solo usaban el shell para `cat`, `ls` y `find` (lectura) y para anexar a la memoria
  * compartida con un heredoc; fuera de Claude Code no hay guardián que impida escribir por la terminal, así que en el
  * formato nativo se les quita el shell y sus bloques bash pasan a instrucciones de lectura.
@@ -89,6 +93,11 @@ export const SOLO_LECTURA_CON_SHELL = Object.freeze({
   revisor: 'ejecuta las pruebas del proyecto (npx jest, python -m pytest) en la capa de cobertura',
   investigador: 'consulta las versiones instaladas de node y python (node --version, python --version)',
 });
+
+/** Lo que sustituye a los comandos que EJECUTABAN algo (pruebas, linters, versiones): sin terminal no hay forma de hacerlo. */
+const AVISO_SIN_EJECUTAR = 'Este agente no tiene terminal: no se pueden ejecutar comandos (pruebas, linters, versiones). Lo que dependa de ejecutarlos consta como «no comprobado»; si son las pruebas del proyecto, informa «pruebas no ejecutadas» y revisa por lectura qué cubren.';
+/** Primer comando de una línea que ejecuta algo en vez de leer. */
+const EJECUTA = /^(npx|npm|pnpm|yarn|pip|node|python3?|pytest|jest|ruff|cargo|go)\b/;
 
 /**
  * Cuerpo para un agente SIN terminal: los bloques bash de lectura pasan a una lista de archivos que leer con las
@@ -101,16 +110,20 @@ export function cuerpoSinShell(cuerpo) {
   // El hook de memoria registraba los cambios del agente; sin hook y sin escritura, lo devuelve en su respuesta
   const sinHook = cuerpo.replace(/(^|[ \t])[^.\n]*\bhook `agent-memory\.js`[^.\n]*\./gm, (_m, antes) => antes + 'Este agente no escribe archivos: devuelve en tu respuesta lo que habrías anotado en la memoria.');
   return sinHook.replace(/```bash\r?\n([\s\S]*?)```/g, (_m, bloque) => {
-    const texto = String(bloque);
+    // Un comando partido con «\» al final de línea es uno solo
+    const texto = String(bloque).replace(/\\\r?\n\s*/g, ' ');
     const anexo = /cat\s*>>\s*(\S+)\s*<<\s*['"]?(\w+)['"]?\r?\n([\s\S]*?)\r?\n\2\s*$/m.exec(texto);
     if (anexo) {
       const plantilla = anexo[3].replace(/\$\(date[^)]*\)/g, '<fecha UTC>').trim();
       return 'Este agente no tiene terminal ni escribe archivos. Al terminar, incluye al final de tu respuesta este bloque para que quien te invocó lo registre en `' + anexo[1] + '`:\n\n```\n' + plantilla + '\n```';
     }
     const items = [];
+    let ejecutaba = false;
     for (const crudo of texto.split(/\r?\n/)) {
       const linea = crudo.trim();
       if (!linea || linea.startsWith('#') || /^(SPEC_ID=|mkdir\b|echo\b)/.test(linea)) continue;
+      // Un comando que ejecuta algo no es una lectura: no pasa a la lista, se avisa de que no se puede ejecutar
+      if (EJECUTA.test(linea)) { ejecutaba = true; continue; }
       const limpia = linea.replace(/\$\{SPEC_ID\}/g, '<id-spec-activa>').replace(/\s*2>\/dev\/null/g, '');
       const cat = /\bcat\s+((?:[^\s|&;]+\s*)+)/.exec(limpia);
       if (cat && !/\bfind\b|\bls\b/.test(limpia.slice(0, cat.index))) {
@@ -119,8 +132,8 @@ export function cuerpoSinShell(cuerpo) {
         items.push('buscar o listar: `' + limpia.replace(/\s*\|\s*(head|sort|tail)\b[^|]*/g, '').replace(/\s*\|\|\s*.*$/, '') + '`');
       }
     }
-    if (items.length === 0) return '';
-    return 'Este agente no tiene terminal: consulta con las herramientas de lectura y búsqueda de tu entorno (si un archivo no existe, sigue):\n\n' + [...new Set(items)].map((x) => '- ' + x).join('\n');
+    if (items.length === 0) return ejecutaba ? AVISO_SIN_EJECUTAR : '';
+    return 'Este agente no tiene terminal: consulta con las herramientas de lectura y búsqueda de tu entorno (si un archivo no existe, sigue):\n\n' + [...new Set(items)].map((x) => '- ' + x).join('\n') + (ejecutaba ? '\n\n' + AVISO_SIN_EJECUTAR : '');
   });
 }
 
@@ -174,7 +187,8 @@ export function agenteANativo(clave, archivo, texto, opciones) {
   // Fuente única de «solo lectura» (la del guardián) o la cabecera neutral `solo_lectura: true`: nunca reciben herramientas de escritura
   const soloLectura = AGENTES_SOLO_LECTURA.includes(nombre) || AGENTES_SOLO_LECTURA.includes(archivo) || soloLecturaDe(campos);
   // Sin guardián fuera de Claude Code, un agente de solo lectura no conserva el shell salvo que lo necesite de verdad
-  const sinShell = soloLectura && !Object.hasOwn(SOLO_LECTURA_CON_SHELL, nombre) && !Object.hasOwn(SOLO_LECTURA_CON_SHELL, archivo);
+  // En opencode ni siquiera esas excepciones (decisión D6): el guardián de su extensión puede no ver las llamadas de un subagente
+  const sinShell = soloLectura && (clave === 'opencode' || (!Object.hasOwn(SOLO_LECTURA_CON_SHELL, nombre) && !Object.hasOwn(SOLO_LECTURA_CON_SHELL, archivo)));
   // La fuente es neutral (`herramientas: ["leer", …]`); se traduce a los nombres de Claude Code, que es el vocabulario de las tablas de abajo
   const herramientas = aClaude(herramientasNeutralesDe(campos).neutrales).filter((h) => !(soloLectura && ESCRIBE.has(h)) && !(sinShell && SHELL.has(h)));
   const escribe = herramientas.some((h) => ESCRIBE.has(h));
@@ -205,6 +219,8 @@ export function agenteANativo(clave, archivo, texto, opciones) {
     if (reglas.length) {
       lineas.push('permissions:');
       for (const r of reglas) lineas.push(`  - action: ${r.action}`, `    resource: ${JSON.stringify(r.resource)}`, `    effect: ${r.effect}`);
+      // La versión 1 no lee `permissions` (la guarda sin aplicarla): su forma es un mapa `permission`, con `bash` por terminal
+      lineas.push('permission:', ...reglas.map((r) => `  ${r.action === 'shell' ? 'bash' : r.action}: ${r.effect}`));
     }
     lineas.push('---', '');
     return { ruta, contenido: lineas.join('\n') + '\n' + instrucciones };

@@ -20,8 +20,9 @@ export function escribirModoEnYaml(yaml, modo) {
   const eol = yaml.includes('\r\n') ? '\r\n' : '\n';
   const datos = DATOS.filter((d) => previo.datos.includes(d) || (modo.datos ?? []).includes(d));
   const lineaDatos = `  datos: [${datos.join(', ')}]`;
-  const lineas = yaml.split(/\r?\n/);
-  const cabecera = lineas.findIndex((l) => /^modo\s*:\s*(#.*)?$/.test(l.replace(/^﻿/, '')));
+  const lineas = yaml.split(/\r\n?|\n/);
+  // La cabecera puede llevar delante la marca de orden de bytes y el nombre entre comillas: es la misma sección
+  const cabecera = lineas.findIndex((l) => /^(["']?)modo\1\s*:\s*(#.*)?$/.test(l.replace(/^\uFEFF+/, '')));
   if (cabecera === -1) {
     const bloque = [
       '# Modo de riesgo: lo que está en juego en este proyecto; fija las puertas. Bajarlo exige «fragua aprobar modo».',

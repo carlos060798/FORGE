@@ -176,8 +176,8 @@ describe("CA-004-05/06: plantillas, perfil y copia", () => {
     assert.deepEqual([...PERFILES.claude.hooks.posteriores].sort(), ["contexto", "convenciones", "memoria"]);
     assert.deepEqual([...PERFILES.antigravity.hooks.posteriores].sort(), ["convenciones", "memoria"]);
     assert.deepEqual([...PERFILES.cursor.hooks.posteriores].sort(), ["convenciones", "memoria"]);
-    assert.deepEqual(PERFILES.opencode.hooks.posteriores, []);
-    assert.equal(PERFILES.opencode.hooks.eventoDespues, null);
+    assert.deepEqual([...PERFILES.opencode.hooks.posteriores].sort(), ["contexto", "convenciones", "memoria"]);
+    assert.equal(PERFILES.opencode.hooks.eventoDespues, "execute.after");
   });
 
   test("las plantillas registran exactamente los modos que el perfil declara, en su evento posterior", () => {

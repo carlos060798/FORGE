@@ -3,8 +3,10 @@
 > Tipo: Referencia
 > Última revisión: 2026-12-02 (tablas regeneradas y hallazgos recalculados); 2026-12-04, filas y cifras de la skill y la orden retiradas
 >
+> **Estado (2026-12-06): vigente como inventario de cabeceras.** Describe lo que declaran los archivos de `agents/`, `skills/` y `commands/`, no lo que hace cada herramienta con ellos: qué recibe cada una y qué se observó, en [SOPORTE-POR-HERRAMIENTA.md](SOPORTE-POR-HERRAMIENTA.md). Las cifras de componentes coinciden con [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md); si difieren, manda ese.
+>
 > **Generado con:** `node scripts/inventario-agentes.mjs` (las tablas de la sección 4 son su salida; los hallazgos de la sección 2 se recalculan a mano)
-> Lee solo las cabeceras de `agents/`, `skills/` y `commands/`. Las tablas de la sección 4 salen del script; los hallazgos, de ejecutarlo y de leer las cabeceras. La comparación con la industria y las recomendaciones están en `docs/investigacion/` y en `docs/ADECUACION-DEL-CATALOGO.md`.
+> Lee solo las cabeceras de `agents/`, `skills/` y `commands/`. Las tablas de la sección 4 salen del script; los hallazgos, de ejecutarlo y de leer las cabeceras. Los análisis internos que lo acompañan (no se publican) están en `docs/investigacion/` y en `docs/ADECUACION-DEL-CATALOGO.md`.
 
 ## 1. Resumen
 
@@ -14,7 +16,7 @@
 | Skills (`skills/*/SKILL.md`) | 30 | Capacidades que se cargan por demanda (formato abierto Agent Skills) |
 | Comandos (`commands/*.md`) | 38 | Órdenes `sdd.*` del flujo; hay una skill generada por cada uno en `skills-generadas/` |
 
-El ciclo verificado (`core/ciclo/`) **reutiliza tres de los 14 agentes**: `arquitecto` hace de planificador (`core/ciclo/nodos.js`, nodo con `agente: 'arquitecto'`), `tester` escribe las pruebas (`nodos.js` y `pruebas-confiables.js`, `agente: 'tester'`) y el implementador es el agente que declare la tarea (`nodos.js`: `estado.tarea.agente`; p. ej. `desarrollador-backend`). Su cabecera y su texto son, por tanto, parte de la garantía del ciclo, no solo documentación.
+El ciclo verificado (`core/ciclo/`) **reutiliza tres de los 14 agentes**: `arquitecto` hace de planificador (`core/ciclo/nodos.js`, nodo con `agente: 'arquitecto'`), `tester` escribe las pruebas (`nodos.js` y `pruebas-confiables.js`, `agente: 'tester'`) y el implementador es el agente que declare la tarea (`nodos.js`: `estado.tarea.agente`; p. ej. `desarrollador-backend`). Su cabecera y su texto son, por tanto, parte de lo que el ciclo comprueba, no solo documentación.
 
 ## 2. Hallazgos de las cabeceras
 
@@ -39,10 +41,10 @@ Recalculados el 2026-12-02 con el script (`--json`) y leyendo las cabeceras. Los
 |---|---|---|
 | Ciclo verificado (`fragua run --motor ciclo`) | `arquitecto` (planifica), `tester` (pruebas), el agente de la tarea (implementa) | Cargados con `registry.get` (`core/ciclo/index.js`); el nivel de modelo sale de la cabecera `nivel` y de `motor.nivel_maximo` |
 | Modo clásico (`--motor clasico`) | Los 14 de `agents/*.md` vía `core/agent-registry.js` | La cabecera `nivel` (o la antigua `model`) se lee como nivel; sin ella, `sonnet` (nivel medio) |
-| Flujo SDD en Claude Code | Comandos `sdd.*` y los agentes que invocan | Es la parte que más contexto consume |
+| Flujo SDD en Claude Code | Comandos `sdd.*` y los agentes que invocan | Cada invocación carga su comando en contexto (los más largos, en H7); cuánto consume no se ha medido |
 | `fragua verificar` | Ninguno | No llama a modelos |
 
-**Consecuencia:** tres agentes (`arquitecto`, `tester` y el implementador de cada tarea) forman parte del ciclo verificado, así que un cambio en sus textos o en su lista de herramientas cambia el comportamiento garantizado y exige pruebas. Los otros once solo intervienen en el flujo SDD y el modo clásico. `revisor` y `seguridad` **no** participan en el ciclo: la revisión de calidad del ciclo es la mutación y la aprobación humana.
+**Consecuencia:** tres agentes (`arquitecto`, `tester` y el implementador de cada tarea) forman parte del ciclo verificado, así que un cambio en sus textos o en su lista de herramientas cambia el comportamiento que fijan las pruebas del ciclo y exige pruebas nuevas. Los otros once solo intervienen en el flujo SDD y el modo clásico. Desde ADR-74 (en propuesta), `revisor` y `seguridad` pueden además participar en el ciclo como revisión del cambio de cada tarea, pero solo si el proyecto pone `revision.modo` en `informar` o `exigir`: de serie está en `no` (apagada) y la revisión de calidad del ciclo es entonces la mutación y la aprobación humana. Esa revisión no se ha probado con un modelo real.
 
 ## 4. Tablas generadas
 

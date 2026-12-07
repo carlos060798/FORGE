@@ -136,7 +136,7 @@ describe("CA-002: cada aviso dice qué pasó y qué hacer", () => {
 
   test("CA-002-02: init sobre un proyecto con cosas propias: cada aviso trae su qué hacer", () => {
     const cwd = roto({ "AGENTS.md": "mío\n", ".claude/settings.json": "{roto", ".sdd/sdd.config.yaml": "perfil: experto\n" });
-    const s = ejecutar(cwd, "init", "--preset", "inventado");
+    const s = ejecutar(cwd, "init", "--preset", "lean");
     assert.ok(s.includes("⚠"), s);
     assert.deepEqual(sinQueHacer(s), []);
   });

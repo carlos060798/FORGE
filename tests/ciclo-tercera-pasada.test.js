@@ -375,7 +375,8 @@ describe("H1 — la lista de rutas protegidas no se ignora en silencio", () => {
   });
   test("si la lista está declarada y no se entiende, falla en lugar de dejar rutas sin proteger", async () => {
     await assert.rejects(leer('protecciones:\n  no_tocar_archivos: src/secreto/**\n    - algo\n'), /No se pudo leer protecciones\.no_tocar_archivos/);
-    await assert.rejects(leer('proteccion:\n  no_tocar_archivos:\n    - "a"\n'), /No se pudo leer/);
+    // Un nombre de sección casi igual se rechaza al leer la configuración, diciendo cuál es el correcto
+    await assert.rejects(leer('proteccion:\n  no_tocar_archivos:\n    - "a"\n'), /«proteccion:» no se lee: la sección se llama «protecciones:»/);
     assert.deepEqual(await leer("protecciones:\n  no_tocar_archivos: []\n"), []);
   });
 });

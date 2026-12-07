@@ -51,7 +51,7 @@ const PREGUNTA_PERFIL = Object.freeze({
   texto: "¿Cómo prefieres trabajar?",
   opciones: [
     { valor: "experto", texto: "experto — flujo técnico directo" },
-    { valor: "guiado", texto: "guiado — el hub /sdd te conduce paso a paso" },
+    { valor: "guiado", texto: "guiado — te conducen paso a paso y en lenguaje sencillo" },
   ],
 });
 const PREGUNTA_NIVEL = Object.freeze({
@@ -131,7 +131,8 @@ export async function asistenteGuiado(o = {}) {
       riesgo = /** @type {typeof riesgo} */ (await preguntar("¿Qué nivel?", posibles.map((r) => ({ valor: r, texto: `${NOMBRES_RIESGO[r].es} (${r})` }))));
     }
 
-    const perfil = await preguntar(PREGUNTA_PERFIL.texto, PREGUNTA_PERFIL.opciones);
+    // A quien contestó que no programa se le marca la forma guiada
+    const perfil = await preguntar(PREGUNTA_PERFIL.texto, PREGUNTA_PERFIL.opciones, persona === "guiado" ? PREGUNTA_PERFIL.opciones.findIndex((o) => o.valor === "guiado") : 0);
     const modelo = await preguntar(PREGUNTA_NIVEL.texto, PREGUNTA_NIVEL.opciones);
     const sesionModo = await preguntar(PREGUNTA_SESION.texto, PREGUNTA_SESION.opciones);
 

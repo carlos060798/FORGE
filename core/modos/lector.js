@@ -10,9 +10,10 @@
  * propio (CA-001-01). La persona vive en el estado del usuario (core/modos/estado.js).
  */
 
+import { ARCHIVO_CONFIG, ErrorConfig, comprobarEstructura, normalizarYaml } from '../config-proyecto.js';
 import { RIESGOS, DATOS, RIESGO_POR_DEFECTO, CODIGOS_SALIDA_MODO } from './tabla.js';
 
-export const ARCHIVO_CONFIG = '.sdd/sdd.config.yaml';
+export { ARCHIVO_CONFIG };
 const CLAVES = Object.freeze(['riesgo', 'datos']);
 
 export class ErrorModo extends Error {
@@ -25,15 +26,23 @@ export class ErrorModo extends Error {
   }
 }
 
-/** @param {string} crudo */
+/** El valor sin su comentario; null si detrás de unas comillas hay algo más que un comentario. @param {string} crudo */
 function sinComentario(crudo) {
   const v = crudo.trim();
   const q = v[0];
   if (q === '"' || q === "'") {
     const fin = v.indexOf(q, 1);
-    if (fin !== -1) return v.slice(1, fin);
+    if (fin !== -1) return /^(?:\s+#.*)?$/.test(v.slice(fin + 1)) ? v.slice(1, fin) : null;
   }
   return v.replace(/\s+#.*$/, '').trim();
+}
+
+/** Lo que detiene a cualquier lector del archivo, dicho con el código de este. @template T @param {() => T} f */
+function comoErrorDeModo(f) {
+  try { return f(); } catch (e) {
+    if (e instanceof ErrorConfig) throw new ErrorModo('formato', e.message);
+    throw e;
+  }
 }
 
 /**
@@ -41,7 +50,8 @@ function sinComentario(crudo) {
  * @returns {{ riesgo: import('./tabla.js').Riesgo, datos: import('./tabla.js').Dato[], declarado: boolean }}
  */
 export function leerModoDeYaml(yaml) {
-  const lineas = String(yaml ?? '').replace(/^﻿/, '').split(/\r?\n/);
+  const texto = comoErrorDeModo(() => normalizarYaml(yaml));
+  const lineas = texto.split('\n');
   const en = (/** @type {number} */ i, /** @type {string} */ m) => `${ARCHIVO_CONFIG}, línea ${i + 1}: ${m}`;
   /** @type {string|null} */ let riesgo = null;
   /** @type {string[]|null} */ let datos = null;
@@ -73,6 +83,7 @@ export function leerModoDeYaml(yaml) {
     if (clave === 'persona') throw new ErrorModo('persona_en_repo', en(i, '«modo.persona» no se admite: la persona es tuya, no del repositorio (se guarda en tu estado de usuario y nunca baja exigencias).'));
     if (!CLAVES.includes(clave)) throw new ErrorModo('clave_desconocida', en(i, `clave desconocida «modo.${clave}». Admitidas: ${CLAVES.join(', ')}. modo.riesgo: ${RIESGOS.join(' | ')}; modo.datos: ${DATOS.join(' | ')}.`));
     const valor = sinComentario(m[3]);
+    if (valor === null) throw new ErrorModo('linea_no_valida', en(i, `«modo.${clave}» lleva texto detrás de las comillas. Escribe el valor solo: «  riesgo: mvp» o «  datos: [personales, pagos]».`));
     if (clave === 'riesgo') {
       if (riesgo !== null) throw new ErrorModo('clave_repetida', en(i, '«modo.riesgo» aparece dos veces.'));
       if (!RIESGOS.includes(/** @type {any} */ (valor))) {
@@ -88,6 +99,8 @@ export function leerModoDeYaml(yaml) {
       datos = [...new Set(items)];
     }
   }
+  // Al final, para que lo anterior conserve su código: una sección que no se llame así, o fuera de la primera columna
+  comoErrorDeModo(() => comprobarEstructura(texto));
   return {
     riesgo: /** @type {any} */ (riesgo ?? RIESGO_POR_DEFECTO),
     datos: /** @type {any} */ (datos ?? []),

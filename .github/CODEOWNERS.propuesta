@@ -1,0 +1,29 @@
+# PROPUESTA de CODEOWNERS. No está activa: GitHub solo lee `.github/CODEOWNERS`, y este archivo se llama .propuesta a propósito.
+# Es del plan de cambios C1-13 (informe de seguridad 2, «secretos.yml»): la propia solicitud de cambio puede modificar
+# `.gitleaks.toml` y los flujos que lo ejecutan, así que quien las revisa debería ser una persona concreta, no «cualquiera con
+# permiso de escritura».
+#
+# Antes de activarla, el dueño decide tres cosas (nadie las ha decidido):
+#   1. El usuario o equipo de GitHub que sustituye a @PROPIETARIO-A-DEFINIR. No se ha inventado ningún nombre.
+#   2. Si activa «Require review from Code Owners» en la regla de la rama `main` (Settings → Rules). Sin esa casilla,
+#      CODEOWNERS solo pide revisión, no la exige.
+#   3. Qué hacer con su propio cambio: con una sola persona mantenedora, GitHub no deja aprobar la propia solicitud de cambio,
+#      así que exigir revisión de código a ese mismo usuario bloquea sus solicitudes salvo que la regla le deje saltársela
+#      (bypass) o haya una segunda persona o equipo. Con una sola persona, estas líneas sirven de aviso y de registro, no de freno.
+#
+# Ya existe `.github/CODEOWNERS` con una sola línea (`*` y un usuario): cubre todo el repositorio. Las líneas de abajo solo
+# importan si se quieren revisores distintos para estas rutas. En CODEOWNERS gana la última regla que coincide, por eso
+# estas van después de la general.
+#
+# Para activarla: copiar estas reglas al final de `.github/CODEOWNERS`, con el usuario ya puesto.
+
+# Búsqueda de secretos: sus excepciones y el flujo que la ejecuta
+/.gitleaks.toml                       @PROPIETARIO-A-DEFINIR
+/.github/workflows/secretos.yml       @PROPIETARIO-A-DEFINIR
+
+# Todos los flujos: quién puede publicar, con qué permisos y con qué claves
+/.github/workflows/                   @PROPIETARIO-A-DEFINIR
+
+# Quién puede cambiar a quién revisa
+/.github/CODEOWNERS                   @PROPIETARIO-A-DEFINIR
+/.github/dependabot.yml               @PROPIETARIO-A-DEFINIR

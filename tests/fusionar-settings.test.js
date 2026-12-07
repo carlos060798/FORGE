@@ -13,9 +13,9 @@ import { fusionarSettings } from "../core/instalacion/fusionar-settings.js";
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PLANTILLA = JSON.parse(readFileSync(join(RAIZ, ".claude-plugin", ".claude", "settings.json"), "utf8"));
 
-/** Todas las órdenes registradas en un evento. */
+/** Todas las órdenes registradas en un evento, con sus argumentos (el guardián se registra con `command` y `args`). */
 const ordenes = (/** @type {any} */ s, /** @type {string} */ ev) =>
-  (s.hooks?.[ev] ?? []).flatMap((/** @type {any} */ g) => (g.hooks ?? []).map((/** @type {any} */ h) => h.command));
+  (s.hooks?.[ev] ?? []).flatMap((/** @type {any} */ g) => (g.hooks ?? []).map((/** @type {any} */ h) => [h.command, ...(h.args ?? [])].join(" ")));
 const cuenta = (/** @type {string[]} */ xs, /** @type {string} */ t) => xs.filter((x) => x.includes(t)).length;
 
 describe("fusionarSettings", () => {

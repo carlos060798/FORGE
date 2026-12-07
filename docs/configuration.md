@@ -9,8 +9,12 @@ Referencia de `.sdd/sdd.config.yaml`, el archivo de configuración de cada proye
 
 `fragua init` copia `configuracion-ejemplo/sdd.config.yaml` a `.sdd/sdd.config.yaml` si no existe (no lo sobrescribe). **No hay un analizador YAML completo**: cada parte del código lee las secciones que le interesan con expresiones regulares por líneas. Consecuencias que el código impone:
 
-- Las claves leídas por el ciclo (`motor`, `sandbox`, `presupuesto`, `modelos`, `precios`, `perfiles`, `integraciones`, `puertas`) son **claves escalares de un nivel, con exactamente 2 espacios de sangría**. Una clave conocida con otra sangría lanza un error en vez de ignorarse (`core/ciclo/config.js`, `leerSeccion`).
+- Las claves leídas por el ciclo (`motor`, `sandbox`, `presupuesto`, `revision`, `modelos`, `precios`, `perfiles`, `integraciones`, `puertas`) son **claves escalares de un nivel, con exactamente 2 espacios de sangría**. Una clave conocida con otra sangría lanza un error en vez de ignorarse (`core/ciclo/config.js`, `leerSeccion`).
 - La sección `llm:` debe escribirse como bloque, no `llm: { cache: false }`; una sangría de un espacio o con tabulación lanza un error (`core/llm-providers/index.js`).
+- **La forma del archivo no cambia lo que se lee** (`core/config-proyecto.js`): da igual el final de línea (LF, CRLF o solo CR), la marca de orden de bytes, UTF-16 con marca o las comillas en el nombre de una sección.
+- **Lo que podría esconder una sección o una clave detiene la orden**, con la línea y lo que hay que escribir. Entre otras: una sección escrita entre llaves, con ancla, con referencia o con una fusión (`<<:`); su nombre con otras mayúsculas o con caracteres invisibles; el de una sección que protege (`sandbox`, `modo`, `protecciones`, `puertas`, `presupuesto`, `revision`) con tilde o con guiones, o en el singular o el plural equivocado cuando abre un bloque (`revisiones:`, `modos:`, `puerta:`); `revision:` metida dentro de otra sección o escrita como `revision.modo:`; repetida; sangrada o metida dentro de otra; una línea suelta, o una clave con su valor metida en mitad de una sección. En `motor`, `sandbox` y `presupuesto` también una clave que no existe, repetida, sin valor o con un número que no se entiende; `sandbox.requerido` solo admite `true` o `false`. (Los límites del contenedor siguen como estaban: un tamaño de `memoria` no válido, o un límite en cero o negativo, avisa y usa el valor por defecto.)
+- Un archivo que existe y no se puede leer, o un `.sdd/sdd.config.yml` (o `.yaml.txt`) en su lugar, **no equivale a no tener configuración**: la orden se detiene.
+- Límite: no es un validador de YAML. Una sección con el nombre mal escrito de otra manera (por ejemplo `sandox:` o `revison:`) es para Fragua una sección distinta y no se avisa.
 - Un valor con dos puntos (por ejemplo `qwen2.5-coder:7b`) va entre comillas.
 - `fragua config get|set` solo maneja claves de uno o dos niveles (`perfil`, `sesion.modo`); no llega a `agentes.arquitecto.modelo` (tres niveles).
 
@@ -41,7 +45,7 @@ Un archivo del proyecto puede venir de un repositorio ajeno, así que lo que pro
 | Perfiles de agente por rol | Dos capas: el entorno del usuario (`FRAGUA_PERFIL_<ROL>_<CAMPO>`) y el proyecto (sección `perfiles:`). El proyecto **solo puede apretar** (menos herramientas, menos pasos); lo que intente ampliar se ignora y se anota | `core/ciclo/perfiles.js` |
 | Integraciones externas | El archivo declara proveedor, modo y destinos; el token va en una variable de entorno cuyo nombre declara el archivo. El usuario puede reducir el modo y limitar hosts, destinos y escritura con `FRAGUA_INTEGRACIONES*` | `core/integraciones/config.js` |
 | Puertas de calidad | La sección `puertas:` solo añade exigencias; sus topes de tiempo y salida solo pueden bajar. El usuario fija el techo con `FRAGUA_PUERTAS_*` | `core/puertas/config.js` |
-| Rutas protegidas | `protecciones.no_tocar_archivos` la lee el ciclo (`leerRutasProtegidas`): si la lista está declarada pero no se entiende, el ciclo para en vez de dejar rutas sin proteger | `core/ciclo/config.js` |
+| Rutas protegidas | `protecciones.no_tocar_archivos` la leen el ciclo, `fragua verificar` (al medir por mutación o comparar con una referencia), la publicación en integraciones y la medición de archivos por MCP (`leerRutasProtegidas`): si la lista está declarada y no se puede leer entera, la orden para en vez de dejar rutas sin proteger | `core/ciclo/config.js` |
 
 Resumen: **entorno del usuario > orden de la CLI > archivo del proyecto** para todo lo que afecta a gasto, recursos, credenciales y destinos. El detalle de las garantías está en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md) y [MIGRACION-5.0.md](MIGRACION-5.0.md).
 
@@ -103,7 +107,7 @@ Un bloque por agente (14 en el ejemplo: `arquitecto`, `architecture-designer`, `
 | Clave | Valores | Lectura |
 |---|---|---|
 | `agentes.<nombre>.activo` | `true` \| `false` | declarativa. `fragua config validate` y `fragua doctor` solo comprueban que exista la clave `agentes:` (`cli/comandos/config.js`, `cli/comandos/doctor.js`) |
-| `agentes.<nombre>.modelo` | `alto` \| `medio` \| `economico` (alias `opus` \| `sonnet` \| `haiku`) | ningún código lo aplica a la ejecución: el nivel real de cada agente sale de la cabecera `nivel:` de `agents/<nombre>.md` (`core/agent-registry.js`). Ejemplo de la diferencia: `agents/arquitecto.md` declara `nivel: alto` y el ejemplo de configuración `medio`. `fragua doctor` acepta los dos juegos de nombres; `fragua config validate` **todavía solo admite los alias** y avisa «modelo desconocido» sobre la configuración que instala `init` (defecto abierto, comprobado el 2026-12-02) |
+| `agentes.<nombre>.modelo` | `alto` \| `medio` \| `economico` (alias `opus` \| `sonnet` \| `haiku`) | ningún código lo aplica a la ejecución: el nivel real de cada agente sale de la cabecera `nivel:` de `agents/<nombre>.md` (`core/agent-registry.js`). Ejemplo de la diferencia: `agents/arquitecto.md` declara `nivel: alto` y el ejemplo de configuración `medio`. `fragua doctor` acepta los dos juegos de nombres; `fragua config validate` acepta los tres niveles, sus alias o un modelo de la tabla de precios de un proveedor, y sobre la configuración que instala `init` dice «válido» y sale con 0 (comprobado el 2026-12-05) |
 | `agentes.<nombre>.descripcion` | texto | declarativa |
 | `agentes.<nombre>.timeout_ms` | entero (ms) | el ejemplo lo muestra comentado. `core/agent-registry.js` usa `definition.timeout_ms`, pero la definición se construye solo con las cabeceras de `agents/*.md` (`name`, `description`, `nivel`, `herramientas`, `goal`, `backstory`), así que **esta clave del archivo de configuración no se lee** |
 
@@ -119,7 +123,8 @@ Todas **declarativas**: `raiz_sdd`, `constitucion`, `estado_global`, `especifica
 |---|---|---|---|
 | `deteccion_tamano_automatica` | booleano | `true` | declarativa |
 | `ruta_rapida_micro` | booleano | `true` | declarativa |
-| `marcador_clarificacion`, `marcador_pendiente`, `marcador_decidir` | texto | `[NECESITA_ACLARACION]`, `[PENDIENTE]`, `[POR_DECIDIR]` | declarativa |
+| `marcador_clarificacion` | texto (3 caracteres o más) | `[NECESITA_ACLARACION]` | `fragua aprobar` (`core/aclaraciones.js`): una marca propia se **suma** a la de fábrica, no la sustituye; con alguna pendiente no se aprueba la spec |
+| `marcador_pendiente`, `marcador_decidir` | texto | `[PENDIENTE]`, `[POR_DECIDIR]` | declarativa |
 | `numeracion_especificaciones` | `fecha` \| `secuencial` \| `ambos` | `fecha` | prompt (`/sdd.especificar`) |
 | `requerir_aprobacion_plan` | booleano | `true` | prompt (`/sdd.planificar`, solo con perfil `experto`) |
 | `requerir_aprobacion_tareas` | booleano | `false` | declarativa |
@@ -206,6 +211,11 @@ Motor del ciclo verificado (`core/ciclo/config.js`, todas **código**). Varias c
 | `implementador` | `bloque` \| `turnos` | `bloque` | `turnos` (ADR-21) lee, busca y edita por pasos; funciona con cualquier proveedor que declare herramientas (anthropic, openai, ollama, gemini); solo Anthropic está probado con un modelo real, los otros tres contra un servidor falso, sin probar con el modelo real. Con `turnos` y un proveedor que no las admita, la orden se detiene (código de salida 11 antes de empezar, o revisión por infraestructura si el servidor las rechaza), sin pasar a `bloque` ni a otro proveedor. `FRAGUA_IMPLEMENTADOR` manda |
 | `turnos_max` | entero 1 a 200 | `30` | con `turnos` |
 | `turnos_pruebas_max` | entero 0 a 200 | `5` | con `turnos` |
+| `compactacion` | `si` \| `no` | `si` | con `turnos`: cuando el historial pasa del umbral se resumen los turnos antiguos con una llamada sin herramientas (nivel haiku, con el techo y el tope de gasto). Si el resumen falla o no hay presupuesto, no se compacta. Sin probar con un modelo real (ADR-77, propuesta) |
+| `compactacion_umbral_bytes` | entero ≥ 1024 | `196608` | bytes del historial; el proyecto solo puede bajarlo |
+| `compactacion_conservar_turnos` | entero ≥ 1 | `4` | turnos recientes que se conservan sin resumir |
+| `memoria_en_prompt` | `si` \| `no` | `si` | con `turnos`: el primer mensaje lleva lo que `.sdd/memoria/indice.jsonl` dice de los archivos de la tarea (vigente, ≤ 90 días), como dato no confiable. En modo `bloque` no se añade. Con `si`, al cerrar una tarea con éxito `fragua run` añade al índice una entrada por archivo tocado (`origen: ciclo`) con un resumen de nivel haiku, dentro del tope de gasto |
+| `memoria_max_bytes` | entero ≥ 0 | `4096` | tope de esa memoria; el proyecto solo puede bajarlo; `0` la quita |
 
 ### `sandbox`
 
@@ -221,7 +231,7 @@ Contenedor del ciclo (todas **código**, con los techos de «Quién manda»).
 | `runtime` | vacío (el de Docker) | ver «Quién manda» | `FRAGUA_RUNTIMES_PERMITIDOS` autoriza |
 | `requerido` | sin definir | `true` o `false` | `true` impide que una especificación elija probar en el equipo (`pruebas_en: equipo`) |
 
-`sandbox.requerido` **no existe**: no hay forma de exigir por configuración que el ciclo falle si no hay aislamiento más allá de lo que el modo `ciclo` ya hace (sin Docker, sale con código 4).
+Con `requerido: true` el ciclo usa el contenedor aunque la especificación pida el equipo (sin Docker, sale con código 4). El modo clásico, que ejecutaría en el equipo, no se admite: `fragua run` y `fragua resume` con `--motor clasico` (o `motor.modo: clasico`) salen con 7 sin ejecutar nada, también con `--force`.
 
 ### `presupuesto`
 
@@ -231,6 +241,19 @@ Contenedor del ciclo (todas **código**, con los techos de «Quién manda»).
 | `umbral_degradacion_usd` | número | `1.50` | a partir de aquí se usa un modelo más barato; si supera el tope, se baja al tope |
 | `degradar_a` | `escalon` \| `local` | `escalon` | `escalon`: opus → sonnet → haiku |
 | `sin_precio` | `avisar` \| `rechazar` | `avisar` | qué hacer con un modelo sin precio conocido; no está en el ejemplo |
+
+### `revision`
+
+Paso de revisión y de seguridad del ciclo (`core/revision/config.js`, todas **código**); no está en el ejemplo. Es estricta: una clave desconocida, repetida, sin valor, mal sangrada o con un valor no válido impide empezar. Qué hace y sus límites: [ciclo-verificado.md](ciclo-verificado.md).
+
+| Clave | Valores | Defecto | Efecto |
+|---|---|---|---|
+| `modo` | `no` \| `informar` \| `exigir` | `no` | revisión del cambio tras un pase; `exigir` pausa si no se completa (nunca por lo que diga) |
+| `pasos` | `calidad`, `seguridad` (uno o los dos, en la misma línea) | los dos | qué agentes revisan |
+| `nivel` | un nivel de modelo | el de cada agente | modelo de los dos pasos; `motor.nivel_maximo` sigue siendo el techo |
+| `tope_usd` | número ≥ 0 | `0.50` | gasto máximo de revisión por tarea, además del tope de la sesión |
+| `max_bytes` | entero 1000 a 500000 | `49152` | tamaño máximo del cambio que se envía |
+| `max_hallazgos` | entero 1 a 200 | `20` | hallazgos que se guardan por paso |
 
 ### `modelos` y `precios`
 
@@ -247,7 +270,7 @@ Tienen lector en el código y se añaden a mano:
 |---|---|---|
 | `perfiles` | Perfil de agente por rol, claves `<rol>_<campo>` con rol en `planner`, `qa`, `coder` y campo en `herramientas`, `rutas_escribir`, `pasos_max`, `pruebas_max`, `contexto_max_bytes`. Solo puede apretar. Una clave desconocida es un error | `core/ciclo/perfiles.js`, [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md) |
 | `puertas` | Comprobaciones adicionales que corren en el contenedor: `tipos`, `linter`, `seguridad`, `cobertura` (cada una un comando) y topes `timeout_s`, `timeout_total_s`, `salida_max_bytes`. Cualquier otra clave es un error con su línea | [puertas-de-calidad.md](puertas-de-calidad.md) |
-| `integraciones` | `github_*`, `gitlab_*`, `jira_*` (`_modo`: `apagado`, `solo_lectura`, `comentar` o `proponer`; `_token_env`, `_destinos`, `_alcance`; `gitlab_host`; `jira_sitio`, `jira_usuario_env`) y `topes_operaciones_por_sesion` (1 a 1000, 20 por defecto). Con un proveedor activo, `_destinos` y `_token_env` son obligatorias | [INTEGRACIONES.md](INTEGRACIONES.md) |
+| `integraciones` | `github_*`, `gitlab_*`, `jira_*` (`_modo`: `apagado`, `solo_lectura`, `comentar` o `proponer`; `_token_env`, `_destinos`, `_alcance`; `gitlab_host`; `jira_sitio`, `jira_usuario_env`, `jira_token_tipo`: `sin_ambitos` por defecto o `con_ambitos`) y `topes_operaciones_por_sesion` (1 a 1000, 20 por defecto). Con un proveedor activo, `_destinos` y `_token_env` son obligatorias | [INTEGRACIONES.md](INTEGRACIONES.md) |
 | `instalacion` | Integración y perfil de instalación; ver arriba | `cli/comandos/instalar.js` |
 
 ## `forge.config.json` (raíz del proyecto)
@@ -268,7 +291,7 @@ Los efectos concretos de `memoria.max_archivos_agente`, `routing.*` e `ignore_pa
 
 ## Presets
 
-`fragua init --preset <nombre>` **reemplaza** `.sdd/sdd.config.yaml` por `presets/<nombre>.yaml` y le añade los bloques `rutas`, `protecciones`, `figma`, `mapeos`, `memoria`, `compresion` y `control_versiones` del archivo anterior. Eso significa que las secciones `motor`, `sandbox`, `presupuesto`, `llm`, `sesion` y `perfil` del archivo anterior **se pierden** y vuelven a sus valores por defecto del código. Los presets definen `preset`, `agentes`, `comportamiento` y `calidad`.
+`fragua init --preset <nombre>` **reemplaza** `.sdd/sdd.config.yaml` por `presets/<nombre>.yaml` y le añade los bloques `rutas`, `protecciones`, `figma`, `mapeos`, `memoria`, `compresion` y `control_versiones` del archivo anterior. Eso significa que las secciones `motor`, `sandbox`, `presupuesto`, `llm`, `sesion` y `perfil` del archivo anterior **se pierden** y vuelven a sus valores por defecto del código. Los presets definen `preset`, `modo`, `agentes`, `comportamiento` y `calidad`; el `modo` (`personal`, `mvp` o `producto`) fija las puertas de exigencia.
 
 | Preset | Agentes activos | `requerir_aprobacion_plan` | `cobertura_tests_minima` |
 |---|---|---|---|
@@ -287,7 +310,7 @@ fragua config set sesion.modo rapido
 fragua config validate
 ```
 
-`config set` reemplaza el valor de una clave que ya existe, conservando sangría y comentarios; no crea claves nuevas. Dentro de Claude Code, `/sdd.configurar` hace lo mismo con más claves y presets. `config validate` solo comprueba lo descrito en [referencia-cli.md](referencia-cli.md#config); las secciones del ciclo se validan al ejecutar `fragua status`, `doctor` o `run`.
+`config set` cambia el valor de una clave conservando la sangría y el comentario de su línea. Si la clave falta y es una que Fragua conoce (de `llm`, `motor`, `sandbox`, `presupuesto`, `modelos`, `sesion` o `instalacion`), la crea dentro de su sección, o añade la sección si no estaba; las demás no se crean. `llm.api_key` no se escribe: las credenciales van en el entorno. Para fijar el proveedor: `fragua config set llm.provider ollama`. Dentro de Claude Code, `/sdd.configurar` hace lo mismo con más claves y presets. `config validate` comprueba lo descrito en [referencia-cli.md](referencia-cli.md#config), incluidas las secciones que lee la ejecución.
 
 ## No verificado
 

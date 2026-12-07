@@ -23,6 +23,7 @@
 
 import { ErrorConfigIntegraciones, HOSTS_POR_DEFECTO, VARIABLE_HOSTS, hostAutorizado, leerConfigIntegraciones, leerToken, leerUsuario } from './config.js';
 import { hostsDelUsuario } from './hosts.js';
+import { ENTRADA_CON_AMBITOS, PERMISOS_POR_MODO } from './proveedores/jira.js';
 import { AuditoriaIntegraciones, estadoInterruptor } from './auditoria.js';
 import { escribirAlcance, leerAlcance, listarNoAutenticados, listarPendientes, sesionDeIntegraciones } from './aprobacion.js';
 import { VARIABLE_DESTINOS, VARIABLE_ESCRITURA } from './config.js';
@@ -138,9 +139,14 @@ export async function diagnosticarIntegraciones(o) {
 
     if (nombre === 'jira') {
       info('jira: Jira no tiene solicitudes de cambio: el modo «proponer» equivale a «comentar» y una propuesta no se puede publicar allí');
-      info('jira: solo se admite un token de API SIN ámbitos contra <sitio>.atlassian.net; un token con ámbitos usa otra base de la API (api.atlassian.com/ex/jira/{cloudId}) y no está soportado en esta entrega');
-      if (cfg.alcance && /(?<!\p{L})(?:[áa]mbitos?|scopes?|oauth)(?!\p{L})/iu.test(cfg.alcance) && !/(?<!\p{L})sin\s+(?:[áa]mbitos?|scopes?)(?!\p{L})/iu.test(cfg.alcance)) {
-        problema('jira: el alcance declarado parece ser el de un token CON ámbitos, que no está soportado: usa un token de API clásico (sin ámbitos) de un usuario de servicio');
+      if (cfg.tokenConAmbitos) {
+        info(`jira: token con ámbitos (jira_token_tipo: con_ambitos): las credenciales van solo a ${ENTRADA_CON_AMBITOS}; el identificador del sitio se pregunta sin credenciales a ${seguro(cfg.host)}`);
+        info(`jira: ámbitos que debe tener el token según el modo: ${PERMISOS_POR_MODO}`);
+      } else {
+        info('jira: token de API sin ámbitos contra <sitio>.atlassian.net (jira_token_tipo: sin_ambitos, el valor por defecto)');
+        if (cfg.alcance && /(?<!\p{L})(?:[áa]mbitos?|scopes?|oauth)(?!\p{L})/iu.test(cfg.alcance) && !/(?<!\p{L})sin\s+(?:[áa]mbitos?|scopes?)(?!\p{L})/iu.test(cfg.alcance)) {
+          problema('jira: el alcance declarado parece el de un token CON ámbitos, pero no se declaró ese tipo: si lo es, añade jira_token_tipo: con_ambitos (con el tipo equivocado Jira lo rechaza)');
+        }
       }
     }
 

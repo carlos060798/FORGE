@@ -1,65 +1,178 @@
 // @ts-check
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { leerVariable } from "../../core/entorno.js";
 import { PRODUCTO } from "../../core/nombres.js";
 import { INTEGRACION_POR_DEFECTO, resolverIntegracion } from "../../core/instalacion/herramientas-destino.js";
-import { PERFILES, perfilDe } from "../../core/enrutador/perfiles.js";
+import { PERFILES, perfilDe, perfilesQue } from "../../core/enrutador/perfiles.js";
 import { guardadas } from "../../core/instalacion/plan-instalacion.js";
-import { diagnosticar, servidoresDeclarados } from "../../core/instalacion/diagnostico-anfitrion.js";
+import { contieneGuardian, diagnosticar, exclusionDelPluginOpencode, mcpDeclarado, servidoresDeclarados } from "../../core/instalacion/diagnostico-anfitrion.js";
 import { PERFIL_POR_DEFECTO, resolverPerfil } from "../../core/instalacion/perfiles.js";
 import { nombresDe, ordenesDe, skillEn } from "../../core/instalacion/invocacion.js";
 import { modeloValido, modelosInvalidos } from "../../core/instalacion/modelos-config.js";
 import { PLANTILLAS_HOOKS, ordenAutonoma, ordenDeGuardian } from "../../core/instalacion/hooks-anfitrion.js";
 import { copiaCoincideConPaquete, verificarGuardianAutonomo } from "../../core/instalacion/guardian-autonomo.js";
-import { eventosDePrueba, nodeEnPath, ordenDelArchivo, veredicto } from "../../core/instalacion/prueba-guardian.js";
-import { clasificarComando, comandoDelGuardian, comandosDeGuardian, probarGuardianRegistrado } from "../../core/instalacion/guardian-claude.js";
+import { guardianEsElDelPaquete } from "../../core/instalacion/integridad-guardian.js";
+import { eventosDePrueba, esOrdenDeFragua, nodeEnPath, ordenDelArchivo, veredicto } from "../../core/instalacion/prueba-guardian.js";
+import { clasificarRegistro, esVersionAnterior, probarGuardianRegistrado, registroDelGuardian, registroDelGuardianGlobal, registroMigrado, registrosDelGuardian, versionDeHerramienta } from "../../core/instalacion/guardian-claude.js";
 
 /**
- * Spec guardian-cierre-c07 (HU-002): «registrado» no es «funciona». Cada comando que el settings.json registra para el
- * guardián se clasifica: la forma de Fragua se EJECUTA (desde otra carpeta, con CLAUDE_PROJECT_DIR) y debe responder 0 a un
- * evento benigno y 2 a uno que bloquea; una ruta relativa o cualquier otra forma es un problema y NO se ejecuta (un settings.json
- * del repositorio puede venir de un tercero).
- * @param {any} settings @param {string} etiqueta @returns {number} problemas detectados
+ * Spec guardian-cierre-c07 (HU-002) e instalacion-que-bloquea-de-verdad (CA-003): «registrado» no es «funciona». El registro
+ * actual de Fragua se EJECUTA (desde otra carpeta) y debe responder 0 a un evento benigno y 2 a uno que bloquea; el anterior,
+ * una ruta relativa o cualquier otra forma son un problema y NO se ejecutan (un settings.json del repositorio puede venir de
+ * un tercero). Si algún registro es el actual, dice además qué versión de la herramienta hace falta.
+ * @param {import("../../core/enrutador/perfiles.js").Perfil} p  la herramienta con registro por plantilla
+ * @param {any} settings @param {string} etiqueta @param {boolean} global  es el archivo de hooks de la carpeta personal
+ * @returns {number} problemas detectados
  */
-function comprobarGuardianRegistrado(settings, etiqueta) {
+function comprobarGuardianRegistrado(p, settings, etiqueta, global) {
   let problemas = 0;
-  for (const comando of comandosDeGuardian(settings)) {
-    const { tipo, ruta } = clasificarComando(comando);
-    if (tipo === "relativo") {
-      aviso(`El guardián de ${etiqueta} se registra con una ruta relativa al directorio de trabajo (${ruta}): si Claude Code se lanza desde otra carpeta, o falta el archivo o \`node\`, el guardián falla ABIERTO. Cambia el comando por: ${comandoDelGuardian(ruta ?? ".claude/hooks/pre-tool-guard.js")}`, "sustituye en settings.json esa orden por la indicada, o repite fragua init.");
+  let hayActual = false;
+  const actualizar = global ? "fragua update --global" : "fragua update";
+  for (const h of registrosDelGuardian(settings)) {
+    const { tipo, ruta } = clasificarRegistro(h);
+    if (tipo === "anterior" || tipo === "relativo") {
+      const que = tipo === "anterior"
+        ? `El guardián de ${etiqueta} sigue con la orden anterior, que solo entiende un intérprete de órdenes de tipo Unix (en un Windows sin Git Bash no hace su trabajo).`
+        : `El guardián de ${etiqueta} sigue con la orden anterior, una ruta relativa al directorio de trabajo (${ruta}): si ${p.nombre} se lanza desde otra carpeta, o falta el archivo o \`node\`, el guardián falla ABIERTO.`;
+      const aMano = JSON.stringify(global ? registroDelGuardianGlobal() : registroDelGuardian(`${p.copiaDelGuardian}/pre-tool-guard.js`));
+      aviso(que, registroMigrado(h, { global }) !== null
+        ? `ejecuta ${actualizar}: la pasa al registro actual y guarda antes una copia del archivo.`
+        : `esa orden no es exactamente una de las que escribió Fragua, así que ninguna orden la cambia: sustituye ese manejador en ${etiqueta} por ${aMano}`);
       problemas++;
     } else if (tipo === "otro") {
-      aviso(`El comando del guardián en ${etiqueta} no es la forma que escribe Fragua: no se ejecuta ni se prueba aquí. Cámbialo por: ${comandoDelGuardian(".claude/hooks/pre-tool-guard.js")}`, "sustituye la orden en settings.json por la indicada, o repite fragua init.");
+      aviso(`El comando del guardián en ${etiqueta} no es la forma que escribe Fragua: no se ejecuta ni se prueba aquí.`, `quita ese manejador de ${etiqueta} y repite ${global ? "fragua init --global" : "fragua init"}: añade el registro actual.`);
       problemas++;
     } else {
-      const r = probarGuardianRegistrado(comando, process.cwd());
+      hayActual = true;
+      const r = probarGuardianRegistrado(h, process.cwd());
       if (r.ok) {
         info(`El guardián funciona: ejecutado desde otra carpeta deja pasar un evento benigno (0) y bloquea uno peligroso (2) ✓`);
       } else {
-        aviso(`El guardián NO funciona (${ruta}): ${r.motivo}. Repara con: fragua init (reinstala los hooks) o restaura el archivo.`, "ejecuta fragua init y compruébalo con fragua doctor.");
+        aviso(`El guardián NO funciona (${ruta}): ${r.motivo}.`, `ejecuta ${global ? "fragua init --global" : "fragua init"} (reinstala los hooks) o restaura el archivo, y compruébalo con fragua doctor.`);
         problemas++;
       }
     }
   }
-  return problemas;
+  return hayActual ? problemas + comprobarVersionMinima(p) : problemas;
+}
+
+/**
+ * La versión de la herramienta decide cuánto garantiza el registro actual; sin saberla, se dice cuál hace falta. Las versiones y la
+ * orden que la dice son las del perfil (`hooks.versionMinima`).
+ * @param {import("../../core/enrutador/perfiles.js").Perfil} p
+ * @returns {number}
+ */
+function comprobarVersionMinima(p) {
+  const v = p.hooks?.versionMinima;
+  if (!v) return 0;
+  const version = versionDeHerramienta(process.cwd(), v.comando);
+  const minima = v.anteFallos;
+  if (version === null) {
+    info(`No se pudo saber la versión de ${p.nombre}: el guardián detiene la acción ante cualquier fallo suyo desde la ${minima} (compruébalo con: ${v.comando.join(" ")}).`);
+    return 0;
+  }
+  if (esVersionAnterior(version, v.conArgs)) {
+    aviso(`${p.nombre} ${version} es anterior a la ${v.conArgs}: no entiende este registro y el guardián no protege.`, `actualiza ${p.nombre} a la ${minima} o posterior.`);
+    return 1;
+  }
+  if (esVersionAnterior(version, minima)) {
+    aviso(`${p.nombre} ${version} es anterior a la ${minima}: si \`node\` no se puede lanzar o el guardián vence su límite de tiempo, la acción sigue adelante.`, `actualiza ${p.nombre} a la ${minima} o posterior.`);
+    return 1;
+  }
+  info(`${p.nombre} ${version}: desde la ${minima} detiene la acción ante cualquier fallo del guardián ✓ (según su documentación; sin probar en una sesión)`);
+  return 0;
+}
+
+/**
+ * Qué pide pruebas aisladas en este proyecto: su configuración, su modo de riesgo o la especificación activa. null: nada
+ * (y entonces la falta de Docker no es un problema, spec instalacion-que-bloquea-de-verdad, CA-006-01). `admiteEquipo`
+ * es false cuando lo exige el proyecto o su modo: la especificación no puede elegir el equipo (CA-006-05).
+ * @param {string} cwd @returns {Promise<{ motivo: string, admiteEquipo: boolean }|null>}
+ */
+async function quienPideAislamiento(cwd) {
+  const { leerSeccion } = await import("../../core/ciclo/config.js");
+  const { textoDeConfig } = await import("../../core/modos/proyecto.js");
+  const { leerModoDeYaml } = await import("../../core/modos/lector.js");
+  const { resolverModo } = await import("../../core/modos/resolver.js");
+  try {
+    const yaml = textoDeConfig(cwd);
+    const requerido = leerSeccion(yaml, "sandbox").requerido;
+    if (requerido !== undefined && requerido !== "false") return { motivo: `el proyecto lo exige (sandbox.requerido: ${requerido})`, admiteEquipo: false };
+    const modo = leerModoDeYaml(yaml);
+    const resuelto = resolverModo({ riesgo: modo.riesgo, datos: modo.datos, proyecto: {} });
+    if (resuelto.exigencias.aislamiento === "contenedor") return { motivo: `el modo «${resuelto.riesgoEfectivo}» lo exige`, admiteEquipo: false };
+  } catch { return { motivo: "no se pudo leer qué exige .sdd/sdd.config.yaml", admiteEquipo: true }; }
+  const rutaEstado = join(cwd, ".sdd", "estado.json");
+  if (!existsSync(rutaEstado)) return null;
+  try {
+    const { specActivaDeEstado, specDeEstado } = await import("../../core/aprobaciones-identidad.js");
+    const { pruebasEnDeTexto } = await import("../../core/ciclo/entorno-pruebas.js");
+    const estado = JSON.parse(readFileSync(rutaEstado, "utf8"));
+    if (!specActivaDeEstado(estado) && !estado?.spec_draft_path) return null;
+    return pruebasEnDeTexto(readFileSync(specDeEstado(cwd, estado).ruta, "utf8")) === "equipo" ? null : { motivo: "tu especificación activa pide pruebas aisladas", admiteEquipo: true };
+  } catch { return { motivo: "no se pudo leer qué pide tu especificación activa", admiteEquipo: true }; }
 }
 
 /**
  * Hooks registrados en otra herramienta (guardián autónomo, spec 2026-11-29-guardian-autonomo, T11, CA-A08): el archivo de hooks
  * existe y lleva la orden; la copia `.fragua/guardian/` está al día, vieja, modificada o ausente; la orden registrada se EJECUTA
  * (benigno → 0, peligroso → 2) desde la raíz y desde una subcarpeta; y `node` está en el PATH. Nada de esto prueba la herramienta real.
- * @param {{ clave: string, nombre: string }} integracion @param {{ ruta: string, nombre: string }} plantilla @returns {number} problemas
+ * @param {{ clave: string, nombre: string }} integracion @param {{ ruta: string, nombre: string, formaAnterior?: (texto: string) => string|null }} plantilla @returns {number} problemas
  */
 function comprobarHooksDeOtraHerramienta(integracion, plantilla) {
+  // Lo propio de cada herramienta es un dato del perfil: la que carga el guardián como extensión (`tipo: 'plugin'`) puede excluirla en su configuración
+  const extra = PERFILES[integracion.clave]?.hooks?.tipo === "plugin" ? comprobarOpencodeJson() : 0;
+  return extra + comprobarArchivoDeHooks(integracion, plantilla);
+}
+
+/**
+ * opencode carga la extensión del guardián salvo que `opencode.json` la excluya (`-fragua-guardian` o `-*`), y el servidor MCP solo
+ * si figura en ese archivo (spec 2026-12-06-agnosticismo-y-contexto-medible, Fase 1). `--pure` no se puede ver desde aquí.
+ * @returns {number} problemas
+ */
+function comprobarOpencodeJson() {
+  let problemas = 0;
+  /** @type {string|null} */ let texto = null;
+  try { texto = readFileSync(join(process.cwd(), "opencode.json"), "utf8"); } catch { /* no existe */ }
+  const exclusion = texto === null ? null : exclusionDelPluginOpencode(texto);
+  if (exclusion !== null) {
+    aviso(`opencode.json excluye la extensión del guardián («${exclusion}» en plugin): opencode no la carga y la sesión sigue SIN guardián.`, "quita esa entrada de opencode.json.");
+    problemas++;
+  }
+  if (mcpDeclarado("opencode", process.cwd())) info("opencode.json: declara el servidor MCP de Fragua ✓");
+  else info("opencode.json: no declara el servidor MCP de Fragua (fragua init --integracion opencode lo escribe salvo --sin-hooks).");
+  return problemas;
+}
+
+/**
+ * ¿Hay guardián instalado para esta herramienta? Se deduce de lo que hay en el proyecto: la copia de la carpeta del perfil
+ * (`.fragua/guardian/`) o un archivo de hooks que lo registra. No depende de `con_hooks`, que solo se guardaba con `--con-hooks`.
+ * @param {string} clave @param {import("../../core/enrutador/perfiles.js").Perfil} p
+ */
+function guardianInstalado(clave, p) {
+  if (existsSync(join(process.cwd(), ...p.copiaDelGuardian.split("/")))) return true;
+  const plantilla = PLANTILLAS_HOOKS[clave];
+  if (!plantilla) return false;
+  try { return contieneGuardian(readFileSync(join(process.cwd(), ...plantilla.ruta.split("/")), "utf8")); } catch { return false; }
+}
+
+/** @param {{ clave: string, nombre: string }} integracion @param {any} plantilla @returns {number} */
+function comprobarArchivoDeHooks(integracion, plantilla) {
   const clave = integracion.clave;
   const archivo = join(process.cwd(), plantilla.ruta);
   /** @type {string|null} */ let texto = null;
   try { texto = readFileSync(archivo, "utf8"); } catch { /* no existe o no se puede leer */ }
   if (texto === null) {
     aviso(`Hooks registrados en la instalación, pero falta ${plantilla.ruta}: el guardián no está activo en ${integracion.nombre}. Repite: fragua init --integracion ${clave} --con-hooks`, `ejecuta fragua init --integracion ${clave} --con-hooks.`);
+    return 1;
+  }
+  // El archivo puede llevar la orden y, aun así, seguir una forma que la herramienta ya no carga
+  const anterior = plantilla.formaAnterior?.(texto);
+  if (anterior) {
+    aviso(`${plantilla.ruta} ${anterior} Ejecuta \`fragua update\`.`, "ejecuta fragua update.");
     return 1;
   }
   const autonoma = ordenAutonoma(clave);
@@ -106,13 +219,19 @@ function comprobarCopiaAutonoma(clave, plantilla, texto) {
   info("`node` en el PATH ✓");
 
   const registrada = ordenDelArchivo(texto) ?? ordenAutonoma(clave);
-  const actual = ordenAutonoma(clave);
   const relativa = ordenAutonoma(clave, { anclaje: "relativo" });
   // Lo único que la persona puede añadir a la orden de Fragua sin que deje de reconocerse es la identidad del agente
   const sinAgente = registrada.replace(/\s--agente\s+[A-Za-z0-9_.:-]+/, "");
-  const esperadas = [actual, relativa].flatMap((o) => [o, `${o} || exit 2`]);
-  if (!esperadas.includes(sinAgente)) {
+  // El mismo criterio que `guardian probar`: solo se ejecuta una orden que sea exactamente la que escribe Fragua
+  if (!esOrdenDeFragua(clave, registrada)) {
     aviso(`La orden del guardián en ${plantilla.ruta} no es la forma que escribe Fragua: no se ejecuta ni se prueba aquí. Cámbiala por: ${ordenAutonoma(clave)}`, "sustituye la orden del archivo de hooks por la indicada.");
+    return problemas + 1;
+  }
+  // La misma regla que `guardian probar`: la orden es la de Fragua, pero el script que lanza vive en el proyecto y solo se ejecuta
+  // si es, byte a byte, el del paquete (el sello no sirve: está en el mismo proyecto y se puede rehacer)
+  const integra = guardianEsElDelPaquete(clave, process.cwd());
+  if (!integra.ok) {
+    aviso(`En ${plantilla.ruta}: ${integra.motivo}`, "ejecuta fragua update y repite fragua doctor.");
     return problemas + 1;
   }
   const eventos = eventosDePrueba(clave);
@@ -145,10 +264,10 @@ function comprobarCopiaAutonoma(clave, plantilla, texto) {
 }
 
 export { modeloValido, modelosInvalidos, fraguaEnPath };
-import { PLUGIN_DIR, c, info, aviso, titulo, error, pluginVersion, claudeEnPath, comandoParaDefinirVariable } from "./comun.js";
+import { PLUGIN_DIR, c, info, aviso, titulo, error, pluginVersion, ejecutableEnPath, comandoParaDefinirVariable } from "./comun.js";
 import { comprobarAgentesActivos, comprobarModoDeRiesgo } from "./doctor-modo.js";
-import { diagnosticoSinOrden, fraguaEnPath } from "../../core/instalacion/orden-fragua.js";
-import { banner, instalado, leerInstalacionGuardada, herramientasDelProyecto, perfilesDelProyecto, avisarRestos, CLAUDE_MD_VERSION } from "./instalar.js";
+import { diagnosticoSinOrden, fraguaEnPath, servidoresMcpDeFragua } from "../../core/instalacion/orden-fragua.js";
+import { banner, instalado, leerInstalacionGuardada, herramientasDelProyecto, perfilesDelProyecto, avisarRestos, CLAUDE_MD_VERSION as VERSION_DE_LA_SECCION } from "./instalar.js";
 
 /** Variables de entorno con la clave de cada proveedor (los que no figuran no usan clave). */
 /**
@@ -186,19 +305,19 @@ export function lineaContratoHooks(existe) {
  */
 function detectarAnfitrion() {
   const claves = guardadas(leerInstalacionGuardada()).filter((c) => perfilDe(c));
-  const conSeñales = !!(
-    process.env.CLAUDE_AGENT_NAME ||
-    process.env.CLAUDE_SESSION_ID ||
-    existsSync(join(process.cwd(), ".claude", "settings.json")) ||
-    existsSync(join(process.cwd(), ".claude-plugin", ".claude", "settings.json"))
-  );
+  // Las señales de cada herramienta con registro por plantilla las dice su perfil: las variables que solo define dentro de sus hooks y
+  // su archivo de hooks (en el proyecto o la plantilla del paquete, que está en este repositorio)
+  const porSenales = perfilesQue((p) => p.registro === "plantilla" && (
+    p.senalesEnHooks.some((k) => process.env[k]) ||
+    (!!p.hooks && [p.hooks.archivo, p.hooks.plantillaPaquete].some((r) => typeof r === "string" && existsSync(join(process.cwd(), ...r.split("/")))))
+  )).map((c) => PERFILES[c]);
   const perfiles = claves.map((c) => PERFILES[c]);
   if (perfiles.length && !perfiles.some((p) => p.sustituciones.textoNativo)) return { nombre: perfiles.map((p) => p.nombre).join(", "), guardiasDeLectura: false };
-  if (conSeñales || perfiles.length) return { nombre: (perfiles.length ? perfiles : [PERFILES.claude]).map((p) => p.nombre).join(", "), guardiasDeLectura: true };
+  if (porSenales.length || perfiles.length) return { nombre: (perfiles.length ? perfiles : porSenales).map((p) => p.nombre).join(", "), guardiasDeLectura: true };
   return null;
 }
 
-async function cmdDoctorLlm({ problemas }) {
+async function cmdDoctorLlm({ problemas, estricto, pendiente }) {
   // 0. Provider activo
   // La misma detección que usa el motor: el fijado y, si no, la clave de Anthropic, la de OpenAI o la URL de Ollama
   const { proveedorPorCredenciales, leerConfigLlm } = await import("../../core/llm-providers/index.js");
@@ -211,38 +330,45 @@ async function cmdDoctorLlm({ problemas }) {
   }
   // El orden con que las credenciales eligen proveedor cuando nadie lo fija, y un aviso si hay varias (spec 2026-12-03, D10)
   {
-    const { ORDEN_DE_CREDENCIALES, textoDeVariasCredenciales } = await import("../../core/llm-providers/index.js");
-    info(`Orden de credenciales: ${ORDEN_DE_CREDENCIALES.map((c) => c.proveedor).join(" > ")} (si hay varias y no fijas proveedor, gana la primera)`);
+    const { ORDEN_DE_CREDENCIALES, credencialesPresentes, textoDeVariasCredenciales } = await import("../../core/llm-providers/index.js");
+    if (credencialesPresentes(process.env).length > 0) info(`Orden de credenciales: ${ORDEN_DE_CREDENCIALES.map((c) => c.proveedor).join(" > ")} (si hay varias y no fijas proveedor, gana la primera)`);
     const fijado = leerVariable('LLM_PROVIDER') ?? delProyecto;
     const varias = fijado ? null : textoDeVariasCredenciales(process.env);
     if (varias) aviso(varias, "fija el que quieras con FRAGUA_LLM_PROVIDER o con llm.provider en .sdd/sdd.config.yaml.");
   }
   if (!providerActivo) {
     // Desde el 2026-12-02 no se supone Anthropic: sin señal, el motor se detiene (spec independencia-del-anfitrion, D4)
-    problemas(1);
-    aviso("Ningún proveedor configurado: fragua run se detendrá hasta que elijas uno (no se supone Anthropic ni ningún otro).",
-      "Elígelo con FRAGUA_LLM_PROVIDER=anthropic|openai|ollama|gemini (el nombre antiguo, FORGE_LLM_PROVIDER, también vale) o con llm.provider en .sdd/sdd.config.yaml, o define la credencial del que quieras (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY u OLLAMA_BASE_URL) y se detecta sola.");
+    // Recién instalado aún no es un fallo (mucho se usa sin motor): cuenta con --estricto o si el motor ya ejecutó tareas
+    const cuenta = estricto || existsSync(join(process.cwd(), ".sdd", "motor"));
+    if (cuenta) problemas(1); else pendiente();
+    aviso(cuenta
+      ? "Ningún proveedor configurado: fragua run se detendrá hasta que elijas uno (no se supone Anthropic ni ningún otro)."
+      : "Ningún proveedor configurado todavía: hará falta para ejecutar tareas, porque fragua run se detiene hasta que elijas uno (no se supone Anthropic ni ningún otro). Aún no cuenta como problema; con --estricto, sí.",
+      "Elígelo con FRAGUA_LLM_PROVIDER=anthropic|openai|ollama|gemini (el nombre antiguo, FORGE_LLM_PROVIDER, también vale) o con fragua config set llm.provider <nombre>, o define la credencial del que quieras (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY u OLLAMA_BASE_URL) y se detecta sola.");
   }
-  const { lineaRevision } = await import("../../core/precios.js");
-  info(lineaRevision());
-  try {
-    const { lineasDeNiveles } = await import("../../core/llm-providers/niveles.js");
-    const { AnthropicProvider, OpenAIProvider, OllamaProvider, GeminiProvider } = await import("../../core/llm-providers/index.js");
-    const { leerModelosDe } = await import("../../core/ciclo/config.js");
-    const modelos = leerModelosDe(process.cwd());
-    info("Modelo de cada nivel por proveedor (modelos: del proyecto manda sobre los de la tabla):");
-    for (const l of lineasDeNiveles([new AnthropicProvider({ modelos }), new OpenAIProvider({ modelos }), new OllamaProvider({ modelos }), new GeminiProvider({ modelos, api_key: "" })])) info(l);
-  } catch (e) {
-    aviso(`No se pudieron leer los niveles de modelo: ${e?.message ?? e}`, "revisa la sección modelos: de .sdd/sdd.config.yaml.");
+  // Solo los modelos y precios del proveedor elegido: sin elegir ninguno, una tabla no le dice nada a nadie
+  if (providerActivo) {
+    try {
+      const { lineaRevision } = await import("../../core/precios.js");
+      const { lineasDeNiveles } = await import("../../core/llm-providers/niveles.js");
+      const { AnthropicProvider, OpenAIProvider, OllamaProvider, GeminiProvider } = await import("../../core/llm-providers/index.js");
+      const { leerModelosDe } = await import("../../core/ciclo/config.js");
+      const clases = { anthropic: AnthropicProvider, claude: AnthropicProvider, openai: OpenAIProvider, gpt: OpenAIProvider, ollama: OllamaProvider, gemini: GeminiProvider, google: GeminiProvider };
+      const Clase = clases[String(providerActivo).toLowerCase()];
+      if (Clase) {
+        info(lineaRevision());
+        info("Modelo de cada nivel (modelos: del proyecto manda sobre los de la tabla):");
+        for (const l of lineasDeNiveles([new Clase({ modelos: leerModelosDe(process.cwd()), api_key: "" })])) info(l);
+      }
+    } catch (e) {
+      aviso(`No se pudieron leer los niveles de modelo: ${e?.message ?? e}`, "revisa la sección modelos: de .sdd/sdd.config.yaml.");
+    }
   }
 
   // 1. Anfitrión: la herramienta de código desde la que se usa Fragua. No decide qué proveedor llama al modelo.
+  // Que haya archivos suyos en el proyecto no dice que la herramienta esté en el equipo: se dice para qué está instalado
   const anfitrion = detectarAnfitrion();
-  if (anfitrion) {
-    info(`Anfitrión detectado: ${anfitrion.nombre} ✓`);
-  } else {
-    info("Anfitrión: ninguno detectado — Fragua llamará al proveedor de modelos directamente");
-  }
+  if (anfitrion) info(`Instalación de ${PRODUCTO} preparada para: ${anfitrion.nombre}`);
 
   // 2. Proveedor de modelos configurado (FORGE_LLM_PROVIDER, sdd.config.yaml o la clave presente)
   let proveedor;
@@ -257,7 +383,7 @@ async function cmdDoctorLlm({ problemas }) {
     return;
   }
   const nombreProveedor = proveedor.nombre;
-  info(`Proveedor en uso: ${nombreProveedor}`);
+  if (nombreProveedor !== providerActivo) info(`Proveedor en uso: ${nombreProveedor}`);
   if (nombreProveedor === "stub") {
     info("Proveedor de pruebas: se omite el ping (no demostraría nada)");
     return;
@@ -355,10 +481,12 @@ const SERVICIOS_MCP = Object.freeze([["Vercel", "deploy-vercel"], ["GitHub", nul
  */
 function comprobarMcpOpcionales(perfiles) {
   const archivos = perfiles.flatMap((p) => (p.mcp ? [{ ruta: join(process.cwd(), ...p.mcp.archivo.split("/")), dialecto: p.mcp }] : []));
-  // La herramienta que se registra con plantilla propia leía además estas dos rutas antiguas: se siguen mirando solo para ella
-  const conPlantilla = perfiles.find((p) => p.registro === "plantilla" && p.mcp);
-  if (conPlantilla?.mcp) {
-    for (const ruta of [join(process.cwd(), "mcp.json"), join(homedir(), ".claude", "mcp.json")]) archivos.push({ ruta, dialecto: conPlantilla.mcp });
+  // Cada herramienta que declara rutas antiguas de su archivo MCP en el perfil (`mcp.rutasAntiguas`) las sigue teniendo mirando
+  for (const p of perfiles) {
+    for (const antigua of p.mcp?.rutasAntiguas ?? []) {
+      const ruta = antigua.startsWith("~/") ? join(homedir(), ...antigua.slice(2).split("/")) : join(process.cwd(), ...antigua.split("/"));
+      archivos.push({ ruta, dialecto: p.mcp });
+    }
   }
   if (!archivos.length) {
     info(`MCP opcionales (Vercel, GitHub, Figma): no se comprueban; Fragua no tiene confirmado dónde declara sus servidores ${nombresDe(perfiles)}.`);
@@ -376,6 +504,85 @@ function comprobarMcpOpcionales(perfiles) {
   if (faltan.length) info(`MCP opcionales no instalados: ${faltan.join(", ")} — no hacen falta para el ciclo`);
 }
 
+/**
+ * El registro de los hooks de una herramienta que se registra con la plantilla de su perfil: dónde está su archivo de hooks (el del
+ * proyecto y el de la carpeta personal), que el guardián y la memoria estén registrados, que el guardián funcione y que los archivos
+ * de hooks existan y tengan sintaxis válida. Todo sale del perfil (`hooks.archivo`, `global.base`, `copiaDelGuardian`).
+ * @param {import("../../core/enrutador/perfiles.js").Perfil} p
+ * @returns {number} problemas detectados
+ */
+function comprobarRegistroPorPlantilla(p) {
+  let problemas = 0;
+  const archivo = p.hooks?.archivo ?? "";
+  const nombre = archivo.split("/").pop() ?? "";
+  titulo(`Verificando hooks en ${nombre}...`);
+  const settingsPaths = [
+    join(process.cwd(), ...archivo.split("/")),
+    join(homedir(), ...String(p.global.base ?? "").replace(/^~\//, "").split("/"), nombre),
+  ];
+  let hooksVerificados = false;
+  for (const sp of settingsPaths) {
+    if (!existsSync(sp)) continue;
+    try {
+      const settings = JSON.parse(readFileSync(sp, "utf8"));
+      const hooks = settings?.hooks ?? {};
+      const preHooks = hooks?.[p.hooks?.eventoAntes ?? ""] ?? [];
+      const postHooks = hooks?.[p.hooks?.eventoDespues ?? ""] ?? [];
+
+      const tienePreGuard = preHooks.some((h) =>
+        JSON.stringify(h).includes("pre-tool-guard")
+      );
+      const tieneMemory = postHooks.some((h) =>
+        JSON.stringify(h).includes("agent-memory")
+      );
+
+      if (tienePreGuard) {
+        info(`pre-tool-guard registrado en ${sp.replace(process.cwd(), ".")}`);
+        problemas += comprobarGuardianRegistrado(p, settings, sp.replace(process.cwd(), "."), sp === settingsPaths[1]);
+      } else {
+        aviso(`pre-tool-guard NO encontrado en ${sp.replace(process.cwd(), ".")} — seguridad reducida`, "ejecuta fragua init para registrar el guardián.");
+        problemas++;
+      }
+      if (tieneMemory) {
+        info(`agent-memory registrado en ${sp.replace(process.cwd(), ".")} ✓`);
+      } else {
+        aviso(`agent-memory NO encontrado en ${sp.replace(process.cwd(), ".")} — memoria de agentes inactiva`, "ejecuta fragua init para registrar la memoria de agentes.");
+      }
+
+      // Verificar que los archivos de hook existen físicamente y tienen sintaxis válida
+      const hooksDir = join(dirname(sp), "hooks"); // los del mismo sitio que el registro: del proyecto o de la carpeta personal
+      const carpetaDeHooks = join(dirname(sp), "hooks").replace(process.cwd(), ".").replaceAll("\\", "/");
+      const hooksRequeridos = ["pre-tool-guard.js", "agent-memory.js", "post-write-conventions.js", "context-manager.js"];
+      for (const hookFile of hooksRequeridos) {
+        const hookPath = join(hooksDir, hookFile);
+        if (!existsSync(hookPath)) {
+          problemas++;
+          aviso(`Hook no encontrado en disco: ${carpetaDeHooks}/${hookFile}`, `ejecuta ${sp === settingsPaths[1] ? "fragua init --global" : "fragua init"}: reinstala los hooks.`);
+        } else {
+          try {
+            // Sin shell: una ruta con comillas o metacaracteres no puede inyectar comandos
+            execFileSync(process.execPath, ["--check", hookPath], { stdio: "pipe" });
+            info(`Hook válido: ${carpetaDeHooks}/${hookFile} ✓`);
+          } catch {
+            problemas++;
+            aviso(`Hook con error de sintaxis: ${carpetaDeHooks}/${hookFile}`, "ejecuta fragua init: reinstala los hooks.");
+          }
+        }
+      }
+
+      hooksVerificados = true;
+      break;
+    } catch {
+      aviso(`${nombre} malformado en ${sp}`, "corrige el JSON de ese archivo y repite fragua doctor."); problemas++;
+    }
+  }
+  if (!hooksVerificados && settingsPaths.every((r) => !existsSync(r))) {
+    aviso(`${nombre} no encontrado — los hooks no están activos. Ejecuta 'fragua init'`, "ejecuta fragua init.");
+    problemas++;
+  }
+  return problemas;
+}
+
 export async function cmdDoctor(args = []) {
   // `--estricto`: sale con 1 si hay algún problema accionable (por defecto el diagnóstico es informativo y sale con 0)
   const estricto = args.includes('--estricto');
@@ -386,23 +593,8 @@ export async function cmdDoctor(args = []) {
   let problemas = 0;
   /** Para la sección «Siguiente paso»: si Docker respondió (CA-002-01) */
   let dockerOk = false;
-
-  // Servidor MCP propio: perfil y límites efectivos (solo del entorno del usuario; carga perezosa, sin integraciones)
-  try {
-    const { resolverPerfil } = await import("../../core/mcp/perfiles.js");
-    const { leerLimites, estadoInterruptor } = await import("../../core/mcp/limites.js");
-    const p = resolverPerfil({ env: process.env });
-    const l = leerLimites(process.env);
-    const apagado = estadoInterruptor(process.env);
-    if (p.ok) {
-      info(`MCP: perfil ${p.perfil} (${p.herramientas.join(", ")}) · ciclo ${apagado.apagado ? "apagado" : "activo"} · ${l.timeout_s} s por llamada, ${l.salida_max_bytes} bytes de salida, ${l.por_hora}/hora, ${l.por_dia}/día ✓`);
-    } else {
-      aviso(`MCP: perfil no válido en FRAGUA_MCP_PERFIL; ${p.error}`, "corrige o quita FRAGUA_MCP_PERFIL en tu entorno.");
-      problemas++;
-    }
-  } catch (e) {
-    aviso(`MCP: no se pudo leer el perfil (${e instanceof Error ? e.message : e})`, "revisa las variables FRAGUA_MCP_* de tu entorno.");
-  }
+  /** Por qué este proyecto no admite pruebas fuera de Docker; null: las admite */
+  let sinEquipo = /** @type {string|null} */ (null);
 
   // Node
   const nodeMajor = Number(process.versions.node.split(".")[0]);
@@ -438,24 +630,19 @@ export async function cmdDoctor(args = []) {
   for (const clave of herramientasDelProyecto()) {
     const p = PERFILES[clave];
     if (!p.ejecutable) continue;
-    if (claudeEnPath()) info(`${p.nombre} CLI detectado en PATH ✓`);
-    else info(`${p.nombre} CLI no está en PATH (solo hace falta si lo usas como anfitrión)`);
+    if (ejecutableEnPath(p.ejecutable)) info(`${p.nombre}: su orden de terminal está en el PATH ✓`);
+    else info(`${p.nombre}: su orden de terminal no está en el PATH (no hace falta si la usas desde un editor)`);
   }
 
-  // Versión del plugin
-  info(`Versión del plugin: ${pluginVersion()}`);
+  info(`Versión de ${PRODUCTO}: ${pluginVersion()}`);
 
-  // Integridad del plugin
-  titulo("Verificando integridad del plugin...");
-  for (const dir of ["commands", "agents", "skills", "plantillas", "guardian"]) {
-    const p = join(PLUGIN_DIR, dir);
-    if (existsSync(p)) {
-      const n = readdirSync(p).length;
-      info(`${dir}/ (${n} entradas)`);
-    } else {
-      aviso(`falta ${dir}/ en el plugin`, "reinstala Fragua: al paquete le falta esa carpeta.");
-      problemas++;
-    }
+  // Integridad del paquete: una línea; solo se detalla lo que falta
+  const carpetas = ["commands", "agents", "skills", "plantillas", "guardian"];
+  const faltanCarpetas = carpetas.filter((dir) => !existsSync(join(PLUGIN_DIR, dir)));
+  if (faltanCarpetas.length === 0) info(`Paquete de ${PRODUCTO} completo ✓ (${carpetas.join(", ")})`);
+  for (const dir of faltanCarpetas) {
+    aviso(`falta ${dir}/ en el paquete de ${PRODUCTO}`, "reinstala Fragua: al paquete le falta esa carpeta.");
+    problemas++;
   }
 
   // ¿Instalado en el proyecto actual?
@@ -463,15 +650,24 @@ export async function cmdDoctor(args = []) {
   // La herramienta instalada que se registra con su propia plantilla de configuración tiene comprobaciones propias; las demás
   // guardan lo suyo en sus carpetas y se diagnostican por su perfil, más abajo
   const conPlantilla = herramientasDelProyecto().map((c) => PERFILES[c]).find((p) => p.registro === "plantilla") ?? null;
-  const otraHerramienta = "la integración instalada no es Claude Code";
-  const localClaude = join(process.cwd(), ".claude", "commands");
+  // Los textos de lo que se omite nombran la herramienta con registro por plantilla que haya en la tabla de perfiles, la instalada o no
+  const conPlantillaDeLaTabla = perfilesQue((p) => p.registro === "plantilla").map((c) => PERFILES[c]);
+  const referencia = conPlantilla ?? conPlantillaDeLaTabla[0];
+  const otraHerramienta = `la integración instalada no es ${conPlantillaDeLaTabla.map((p) => p.nombre).join(" ni ")}`;
+  const carpetaPropia = referencia.copiaDelGuardian.split("/")[0];
+  const archivoDeInstrucciones = referencia.instrucciones.archivo;
+  const comandosDelProyecto = referencia.comandos.carpeta ?? "";
+  const comandosPersonales = referencia.rutasGlobales?.comandos ?? "";
+  const localComandos = join(process.cwd(), ...comandosDelProyecto.split("/"));
   const localSdd = join(process.cwd(), ".sdd");
   if (!conPlantilla) {
-    // Otra herramienta guarda sus comandos en su propia carpeta: .claude/commands/ no le corresponde
-  } else if (existsSync(localClaude)) {
-    info(`.claude/commands/ presente (${readdirSync(localClaude).length} comandos)`);
+    // Otra herramienta guarda sus comandos en su propia carpeta: los de la herramienta con plantilla no le corresponden
+  } else if (existsSync(localComandos)) {
+    info(`${comandosDelProyecto}/ presente (${readdirSync(localComandos).length} comandos)`);
+  } else if (comandosPersonales && existsSync(join(homedir(), ...comandosPersonales.replace(/^~\//, "").split("/"), "forge.md"))) {
+    info(`Comandos instalados en tu carpeta personal (${comandosPersonales}/)`);
   } else {
-    aviso(".claude/commands/ no encontrado — ejecuta 'fragua init'", "ejecuta fragua init en la carpeta del proyecto.");
+    aviso(`${comandosDelProyecto}/ no encontrado — ejecuta 'fragua init'`, "ejecuta fragua init en la carpeta del proyecto.");
   }
   if (existsSync(localSdd)) {
     info(".sdd/ presente");
@@ -482,18 +678,19 @@ export async function cmdDoctor(args = []) {
   // ── Auditoría CLAUDE.md (límite oficial: 4,000 chars por archivo) ───────────
   // `.claude/CLAUDE.md` es un segundo archivo opcional que `init` no crea: solo se menciona si existe (el CLAUDE.md del proyecto se
   // comprueba más abajo). Decir que «no se encontró» recién instalado parecía hablar de ese.
-  const claudeMdLocal = join(process.cwd(), ".claude", "CLAUDE.md");
+  const instruccionesDeLaCarpeta = join(process.cwd(), carpetaPropia, archivoDeInstrucciones);
+  const nombreDeLaCarpeta = `${carpetaPropia}/${archivoDeInstrucciones}`;
   if (!conPlantilla) {
     titulo("Auditoría de instrucciones (límites oficiales de la herramienta)...");
-    info(`Auditoría de CLAUDE.md omitida: ${otraHerramienta} (sus instrucciones van en AGENTS.md)`);
-  } else if (existsSync(claudeMdLocal)) {
+    info(`Auditoría de ${archivoDeInstrucciones} omitida: ${otraHerramienta} (sus instrucciones van en AGENTS.md)`);
+  } else if (existsSync(instruccionesDeLaCarpeta)) {
     titulo("Auditoría de instrucciones (límites oficiales de la herramienta)...");
-    const size = readFileSync(claudeMdLocal, "utf8").length;
+    const size = readFileSync(instruccionesDeLaCarpeta, "utf8").length;
     if (size > 3500) {
-      aviso(`.claude/CLAUDE.md: ${size} chars — cerca del límite silencioso de 4,000 chars`, "recorta .claude/CLAUDE.md o reparte el contenido en archivos importados.");
+      aviso(`${nombreDeLaCarpeta}: ${size} chars — cerca del límite silencioso de 4,000 chars`, `recorta ${nombreDeLaCarpeta} o reparte el contenido en archivos importados.`);
       problemas++;
     } else {
-      info(`.claude/CLAUDE.md: ${size} chars (límite: 4,000) ✓`);
+      info(`${nombreDeLaCarpeta}: ${size} chars (límite: 4,000) ✓`);
     }
   }
 
@@ -557,154 +754,69 @@ export async function cmdDoctor(args = []) {
       const p = PERFILES[clave];
       if (!p) continue;
       titulo(`Herramienta: ${p.nombre}...`);
-      for (const d of diagnosticar(clave, process.cwd(), { conHooks: Boolean(g.conHooks), carpetaGenerica: g.carpeta ?? null })) {
+      // Si el guardián está instalado no se decide por `con_hooks` (solo se guarda con la opción explícita y desde b40bf017 la instalación
+      // por defecto también lo instala): se mira lo que hay en disco, así vale también para instalaciones hechas por versiones anteriores
+      const hooksInstalados = Boolean(g.conHooks) || guardianInstalado(clave, p);
+      for (const d of diagnosticar(clave, process.cwd(), { conHooks: hooksInstalados, carpetaGenerica: g.carpeta ?? null })) {
         if (d.nivel === "problema") { aviso(d.texto, `ejecuta fragua update (o fragua init --integracion ${clave}) y repite fragua doctor.`); problemas++; }
         else info(d.texto);
       }
       if (p.registro !== "fusion" || !p.hooks) continue;
       // Desde T7 (guardián autónomo) `init --con-hooks` copia el guardián al proyecto y la orden solo necesita `node`;
       // la orden antigua (`fragua guardian evaluar …`) sigue entendiéndose en instalaciones anteriores a `fragua update`.
-      if (!g.conHooks) info(`Guardián de ${p.nombre}: si registras sus hooks (--con-hooks), se copia a .fragua/guardian/ y solo hace falta \`node\` en el PATH${nodeEnPath() ? " (ahora está ✓)" : " (ahora no está)"}`);
+      // Siempre que exista `.fragua/guardian/` (o el registro del guardián) se compara con el paquete y se dice (V2-2).
+      if (!hooksInstalados) info(`Guardián de ${p.nombre}: si registras sus hooks (--con-hooks), se copia a .fragua/guardian/ y solo hace falta \`node\` en el PATH${nodeEnPath() ? " (ahora está ✓)" : " (ahora no está)"}`);
       else problemas += comprobarHooksDeOtraHerramienta({ clave, nombre: p.nombre }, PLANTILLAS_HOOKS[clave]);
     }
   }
 
-  // ── Verificar hooks registrados en settings.json ──────────────────────────
+  // ── Verificar hooks registrados en el archivo de hooks de la herramienta ──────
   if (!conPlantilla) {
-    info(`Hooks y settings de Claude Code (.claude/): omitidos, ${otraHerramienta}`);
+    info(`Hooks y settings de ${referencia.nombre} (${carpetaPropia}/): omitidos, ${otraHerramienta}`);
   } else {
-  titulo("Verificando hooks en settings.json...");
-  const settingsPaths = [
-    join(process.cwd(), ".claude", "settings.json"),
-    join(homedir(), ".claude", "settings.json"),
-  ];
-  let hooksVerificados = false;
-  for (const sp of settingsPaths) {
-    if (!existsSync(sp)) continue;
-    try {
-      const settings = JSON.parse(readFileSync(sp, "utf8"));
-      const hooks = settings?.hooks ?? {};
-      const preHooks = hooks?.PreToolUse ?? [];
-      const postHooks = hooks?.PostToolUse ?? [];
-
-      const tienePreGuard = preHooks.some((h) =>
-        JSON.stringify(h).includes("pre-tool-guard")
-      );
-      const tieneMemory = postHooks.some((h) =>
-        JSON.stringify(h).includes("agent-memory")
-      );
-
-      if (tienePreGuard) {
-        info(`pre-tool-guard registrado en ${sp.replace(process.cwd(), ".")}`);
-        problemas += comprobarGuardianRegistrado(settings, sp.replace(process.cwd(), "."));
-      } else {
-        aviso(`pre-tool-guard NO encontrado en ${sp.replace(process.cwd(), ".")} — seguridad reducida`, "ejecuta fragua init para registrar el guardián.");
-        problemas++;
-      }
-      if (tieneMemory) {
-        info(`agent-memory registrado en ${sp.replace(process.cwd(), ".")} ✓`);
-      } else {
-        aviso(`agent-memory NO encontrado en ${sp.replace(process.cwd(), ".")} — memoria de agentes inactiva`, "ejecuta fragua init para registrar la memoria de agentes.");
-      }
-
-      // Verificar que los archivos de hook existen físicamente y tienen sintaxis válida
-      const hooksDir = join(process.cwd(), ".claude", "hooks");
-      const hooksRequeridos = ["pre-tool-guard.js", "agent-memory.js", "post-write-conventions.js", "context-manager.js"];
-      for (const hookFile of hooksRequeridos) {
-        const hookPath = join(hooksDir, hookFile);
-        if (!existsSync(hookPath)) {
-          problemas++;
-          aviso(`Hook no encontrado en disco: .claude/hooks/${hookFile}`, "ejecuta fragua init: reinstala los hooks.");
-          info(`  Ejecuta: fragua init  para reinstalar los hooks`);
-        } else {
-          try {
-            // Sin shell: una ruta con comillas o metacaracteres no puede inyectar comandos
-            execFileSync(process.execPath, ["--check", hookPath], { stdio: "pipe" });
-            info(`Hook válido: .claude/hooks/${hookFile} ✓`);
-          } catch {
-            problemas++;
-            aviso(`Hook con error de sintaxis: .claude/hooks/${hookFile}`, "ejecuta fragua init: reinstala los hooks.");
-          }
-        }
-      }
-
-      // Validar estado.json si existe
-      const estadoPath = join(process.cwd(), ".sdd", "estado.json");
-      if (existsSync(estadoPath)) {
-        try {
-          JSON.parse(readFileSync(estadoPath, "utf8"));
-          info("estado.json válido (JSON parseable) ✓");
-        } catch {
-          aviso("estado.json malformado — borra o regenera con /sdd.estado", "restáuralo desde tu control de versiones o bórralo para que se cree de nuevo."); problemas++;
-        }
-      }
-
-      hooksVerificados = true;
-      break;
-    } catch {
-      aviso(`settings.json malformado en ${sp}`, "corrige el JSON de ese archivo y repite fragua doctor."); problemas++;
-    }
-  }
-  if (!hooksVerificados && settingsPaths.every((p) => !existsSync(p))) {
-    aviso("settings.json no encontrado — los hooks no están activos. Ejecuta 'fragua init'", "ejecuta fragua init.");
-    problemas++;
-  }
-  }
-
-  // ── Contrato de hooks ──────────────────────────────────────────────────────
-  if (conPlantilla) titulo(`Contrato de hooks ${conPlantilla.nombre}...`);
-  const hooksContractTest = join(PLUGIN_DIR, "tests", "hooks-contract.test.js");
-  {
-    const l = lineaContratoHooks(existsSync(hooksContractTest));
-    if (l.nivel === "info") info(l.texto);
-    else aviso(l.texto, "reinstala Fragua y repite fragua doctor.");
+    problemas += comprobarRegistroPorPlantilla(conPlantilla);
   }
 
   // ── CLAUDE.md del proyecto ─────────────────────────────────────────────────
-  titulo("Verificando CLAUDE.md del proyecto...");
-  const claudeMdProyecto = join(process.cwd(), "CLAUDE.md");
+  // El archivo de instrucciones de la herramienta con plantilla (el que dice su perfil)
+  titulo(`Verificando ${archivoDeInstrucciones} del proyecto...`);
+  const instruccionesDelProyecto = join(process.cwd(), archivoDeInstrucciones);
   if (!conPlantilla) {
-    info(`CLAUDE.md omitido: ${otraHerramienta}`);
-  } else if (existsSync(claudeMdProyecto)) {
-    const claudeMdContenido = readFileSync(claudeMdProyecto, "utf8");
+    info(`${archivoDeInstrucciones} omitido: ${otraHerramienta}`);
+  } else if (existsSync(instruccionesDelProyecto)) {
+    const contenidoDeInstrucciones = readFileSync(instruccionesDelProyecto, "utf8");
     // La sección con el nombre anterior sigue reconociéndose hasta que `init` la sustituya
-    if (/^## (Fragua|FORGE)\b/m.test(claudeMdContenido)) {
-      const tieneVersion = claudeMdContenido.includes(`forge-version: ${CLAUDE_MD_VERSION}`);
+    if (/^## (Fragua|FORGE)\b/m.test(contenidoDeInstrucciones)) {
+      const tieneVersion = contenidoDeInstrucciones.includes(`forge-version: ${VERSION_DE_LA_SECCION}`);
       if (tieneVersion) {
-        info(`CLAUDE.md: ✅ sección de ${PRODUCTO} v${CLAUDE_MD_VERSION} registrada`);
+        info(`${archivoDeInstrucciones}: ✅ sección de ${PRODUCTO} v${VERSION_DE_LA_SECCION} registrada`);
       } else {
-        aviso(`CLAUDE.md: sección de ${PRODUCTO} desactualizada — ejecuta 'fragua init' para actualizar`, "ejecuta fragua init.");
+        aviso(`${archivoDeInstrucciones}: sección de ${PRODUCTO} desactualizada — ejecuta 'fragua init' para actualizar`, "ejecuta fragua init.");
       }
     } else {
-      aviso(`CLAUDE.md: sección de ${PRODUCTO} no encontrada — ejecuta 'fragua init' para añadirla`, "ejecuta fragua init.");
+      aviso(`${archivoDeInstrucciones}: sección de ${PRODUCTO} no encontrada — ejecuta 'fragua init' para añadirla`, "ejecuta fragua init.");
     }
   } else {
-    aviso("CLAUDE.md: no existe en el directorio actual — ejecuta 'fragua init'", "ejecuta fragua init.");
+    aviso(`${archivoDeInstrucciones}: no existe en el directorio actual — ejecuta 'fragua init'`, "ejecuta fragua init.");
   }
 
-  // ── CLAUDE_AGENT_NAME (AG-01) ──────────────────────────────────────────────
+  // ── Variable de identidad del agente (AG-01) ───────────────────────────────
   titulo("Verificando variable de identidad de agentes...");
-  // Esta variable la inyecta Claude Code en cada hook — determina qué agente ejecuta cada tool.
-  // Si no está disponible, los guardias read-only y la memoria por agente quedan desactivados.
-  const agentNameEnv = process.env.CLAUDE_AGENT_NAME;
-  if (!conPlantilla) {
-    // CLAUDE_AGENT_NAME es de Claude Code: otra herramienta no la inyecta, y ninguna define FRAGUA_AGENTE
-    aviso(
-      "Fuera de Claude Code, las guardias de agentes de solo lectura y la memoria por agente están desactivadas: " +
-      "ninguna herramienta define FRAGUA_AGENTE (CLAUDE_AGENT_NAME es de Claude Code).",
-      "es un límite de la herramienta y no hay nada que instalar. El guardián evalúa cada acción, no el rol de quien la pide: " +
-      "los agentes «de solo lectura» lo son por su instrucción, no por una barrera."
-    );
-  } else if (agentNameEnv !== undefined) {
-    info(`CLAUDE_AGENT_NAME disponible ✓ (valor actual: "${agentNameEnv || '<vacío en contexto doctor>'}")`);
+  // La herramienta que la define (`identidadAgente` de su perfil) la pone en cada hook: dice qué agente actúa (guardias de solo lectura y
+  // memoria por agente)
+  const conIdentidad = perfilesQue((p) => typeof p.identidadAgente === "string").map((c) => PERFILES[c])[0] ?? null;
+  const variableDeIdentidad = conPlantilla?.identidadAgente ?? null;
+  const identidadEnElEntorno = variableDeIdentidad ? process.env[variableDeIdentidad] : undefined;
+  if (!conPlantilla || !variableDeIdentidad) {
+    // La variable es de una herramienta concreta: otra no la inyecta, y ninguna define FRAGUA_AGENTE
+    info(conIdentidad
+      ? `Fuera de ${conIdentidad.nombre} no corren las guardias de agentes de solo lectura ni la memoria por agente (ninguna herramienta define FRAGUA_AGENTE; ${conIdentidad.identidadAgente} es de ${conIdentidad.nombre}): el guardián evalúa cada acción, no quién la pide.`
+      : "No corren las guardias de agentes de solo lectura ni la memoria por agente (ninguna herramienta define FRAGUA_AGENTE): el guardián evalúa cada acción, no quién la pide.");
+  } else if (identidadEnElEntorno !== undefined) {
+    info(`${variableDeIdentidad} disponible ✓ (valor actual: "${identidadEnElEntorno || '<vacío en contexto doctor>'}")`);
   } else {
-    info(
-      "CLAUDE_AGENT_NAME no encontrada en este entorno (normal fuera de un hook activo).\n" +
-      "   Esta variable la inyecta Claude Code automáticamente durante la ejecución de hooks.\n" +
-      "   Si los agentes read-only no están bloqueando escrituras, actualiza Claude Code."
-    );
+    info(`${variableDeIdentidad} no encontrada en esta terminal: es normal fuera de un hook activo (la pone ${conPlantilla.nombre} al ejecutarlos).`);
   }
-  info("El proveedor de modelos se comprueba más abajo (Anthropic, OpenAI u Ollama, según la configuración)");
 
   // ── schemaVersion del estado ────────────────────────────────────────────────
   titulo("Verificando esquema .sdd/estado.json...");
@@ -740,45 +852,83 @@ export async function cmdDoctor(args = []) {
     }
   }
 
+  // ── El servidor MCP de Fragua: que su orden se resuelva (en Windows, también como .cmd) ─────
+  if (existsSync(localSdd)) {
+    for (const s of servidoresMcpDeFragua(process.cwd(), perfilesDelProyecto())) {
+      if (s.resuelve) {
+        const cmd = process.platform === "win32" && /\.(cmd|bat)$/i.test(String(s.como));
+        info(`MCP: la orden «${s.orden}» del servidor declarado en ${s.archivo} se encuentra (${s.como})${cmd ? ". Es un .cmd: sin probar que tu herramienta lo lance" : ""} ✓`);
+      } else if (s.orden !== "fragua") {
+        // «fragua» a secas ya lo dice el apartado de la orden, más arriba
+        aviso(`MCP: la orden «${s.orden}» del servidor declarado en ${s.archivo} no se encuentra`, "instálala o corrige la declaración (fragua init --con-mcp la escribe de nuevo) y repite fragua doctor.");
+        problemas++;
+      }
+    }
+  }
+
   // ── MCPs disponibles ───────────────────────────────────────────────────────
-  titulo("Verificando MCPs integrados...");
+  titulo("Verificando servidores integrados...");
+  // Servidor MCP propio: perfil y límites efectivos (solo del entorno del usuario; carga perezosa, sin integraciones)
+  try {
+    const { resolverPerfil } = await import("../../core/mcp/perfiles.js");
+    const { leerLimites, estadoInterruptor } = await import("../../core/mcp/limites.js");
+    const p = resolverPerfil({ env: process.env });
+    const l = leerLimites(process.env);
+    const apagado = estadoInterruptor(process.env);
+    if (p.ok) {
+      info(`MCP: perfil ${p.perfil} (${p.herramientas.join(", ")}) · ciclo ${apagado.apagado ? "apagado" : "activo"} · ${l.timeout_s} s por llamada, ${l.salida_max_bytes} bytes de salida, ${l.por_hora}/hora, ${l.por_dia}/día ✓`);
+    } else {
+      aviso(`MCP: perfil no válido en FRAGUA_MCP_PERFIL; ${p.error}`, "corrige o quita FRAGUA_MCP_PERFIL en tu entorno.");
+      problemas++;
+    }
+  } catch (e) {
+    aviso(`MCP: no se pudo leer el perfil (${e instanceof Error ? e.message : e})`, "revisa las variables FRAGUA_MCP_* de tu entorno.");
+  }
+
   comprobarMcpOpcionales(perfilesDelProyecto());
 
   // ── Dashboard UI ────────────────────────────────────────────────────────────
   titulo("Verificando dashboard UI...");
-  const localUiServer  = join(process.cwd(), ".forge-ui", "server.js");
-  const bundleUiServer = join(PLUGIN_DIR, "ui", "server.js");
-  if (existsSync(localUiServer)) {
-    info("Dashboard instalado en .forge-ui/ ✓  →  fragua ui");
-  } else if (existsSync(bundleUiServer)) {
-    info("Dashboard disponible en el paquete ✓  →  fragua ui");
-  } else {
-    aviso("Dashboard no disponible — instala con: fragua init --ui", "ejecuta fragua init --ui.");
-  }
+  // `fragua ui` abre siempre el del paquete: una copia dentro del proyecto no cuenta como panel instalado
+  if (existsSync(join(PLUGIN_DIR, "ui", "server.js"))) info("Dashboard disponible en el paquete ✓  →  fragua ui");
+  else aviso("Esta instalación de Fragua no trae el dashboard.", "reinstala el paquete.");
+  if (existsSync(join(process.cwd(), ".forge-ui"))) info("La carpeta .forge-ui/ de este proyecto no se usa; si no guardaste nada tuyo en ella, puedes borrarla.");
 
   // ── Aislamiento del ciclo verificado ─────────────────────────────────────────
   titulo("Verificando el aislamiento del ciclo verificado...");
   try {
     // Docker hace falta para las especificaciones que piden aislamiento: se comprueba siempre
     const { diagnosticarDocker } = await import("../../core/sandbox/diagnostico.js");
-    const diag = await diagnosticarDocker();
+    const pide = await quienPideAislamiento(process.cwd());
+    sinEquipo = pide !== null && !pide.admiteEquipo ? pide.motivo : null;
+    const diag = await diagnosticarDocker({ admiteEquipo: sinEquipo === null });
     dockerOk = diag.ok;
-    // Si la spec aprobada eligió el equipo, que falte Docker no es un problema de este proyecto (ADR-65)
-    let noHaceFalta = false;
-    if (!diag.ok) {
+    // Si la spec aprobada eligió el equipo, se dice así (ADR-65)
+    let eligioEquipo = false;
+    if (!diag.ok && pide === null) {
       try {
         const { nivelDePruebas } = await import("../../core/ciclo/entorno-pruebas.js");
-        noHaceFalta = nivelDePruebas(process.cwd(), JSON.parse(readFileSync(join(process.cwd(), ".sdd", "estado.json"), "utf8"))).nivel === "local";
-      } catch { /* sin estado o sin elección aplicable: Docker sigue haciendo falta */ }
+        eligioEquipo = nivelDePruebas(process.cwd(), JSON.parse(readFileSync(join(process.cwd(), ".sdd", "estado.json"), "utf8"))).nivel === "local";
+      } catch { /* sin estado o sin elección aprobada */ }
     }
-    if (noHaceFalta) {
+    if (eligioEquipo) {
       info("Docker no responde y no hace falta: tu especificación aprobada dice pruebas_en: equipo (sin aislamiento)");
       dockerOk = true;
-    }
-    for (const l of noHaceFalta ? [] : diag.lineas) {
-      if (l.nivel === "info") info(l.texto);
-      else aviso(l.texto, "sigue lo que dice el aviso y repite fragua doctor. Docker es opcional: con «pruebas_en: equipo» en tu especificación aprobada, las pruebas corren en tu equipo, sin aislamiento.");
-      if (l.problema) problemas++;
+    } else if (!diag.ok && pide === null) {
+      info("Docker no responde y hoy no hace falta: ni el proyecto ni una especificación activa piden pruebas aisladas. Hará falta si una dice pruebas_en: docker.");
+    } else {
+      if (pide !== null) info(`Docker hace falta aquí porque ${pide.motivo}.`);
+      for (let i = 0; i < diag.lineas.length; i++) {
+        const l = diag.lineas[i];
+        const texto = l.texto.replace(/@sha256:[0-9a-f]+/g, ""); // la huella de la imagen no ayuda a quien lee
+        if (l.nivel === "info") { info(texto); continue; }
+        // El problema y su «Solución» son un solo aviso, no dos
+        const solucion = l.problema ? /^\s*Solución: (.*)$/s.exec(diag.lineas[i + 1]?.texto ?? "")?.[1] : undefined;
+        if (solucion !== undefined) i++;
+        const opcional = sinEquipo === null ? " Docker es opcional: con «pruebas_en: equipo» en tu especificación aprobada, las pruebas corren en tu equipo, sin aislamiento." : "";
+        aviso(texto, `${solucion ?? "sigue lo que dice el aviso y repite fragua doctor"}.${opcional}`);
+        if (l.problema) problemas++;
+      }
     }
     const { leerConfigCiclo } = await import("../../core/ciclo/config.js");
     const runtime = leerConfigCiclo(process.cwd()).sandbox.runtime;
@@ -791,6 +941,11 @@ export async function cmdDoctor(args = []) {
       // El runtime lo escribe el archivo del proyecto: sin autorización del usuario el ciclo no empieza
       aviso(`${permitido.error} — el ciclo verificado no empezará (código de salida 4)`, "quita sandbox.runtime de .sdd/sdd.config.yaml, o autoriza ese mecanismo en tu entorno.");
       problemas++;
+    } else if (runtime === "aislado-so") {
+      // Aislamiento de sistema operativo (spec 2026-12-06, CA-007): bubblewrap en Linux, sandbox-exec en macOS; no usa Docker
+      const so = (await import("../../core/sandbox/aislamiento-so.js")).comprobarAisladoSo();
+      if (so.ok) info(`Mecanismo de aislamiento: aislado-so con ${so.mecanismo} (${so.binario}) ✓ — sin contenedor y sin límites de recursos; las sondas se ejecutan al empezar`);
+      else { aviso(`${so.error} — el ciclo verificado no empezará (código de salida 4)`, "instala el mecanismo o quita sandbox.runtime."); problemas++; }
     } else {
       // Con uno pedido, se pregunta a Docker si lo conoce: es lo que decidirá si el ciclo empieza
       const { DockerCli } = await import("../../core/sandbox/docker-cli.js");
@@ -823,11 +978,12 @@ export async function cmdDoctor(args = []) {
 
   // ── Diagnóstico del LLM ──────────────────────────────────────────────────────
   titulo("Diagnosticando conexión con el LLM...");
-  await cmdDoctorLlm({ problemas: (n) => { problemas += n; } });
+  let faltaProveedor = false;
+  await cmdDoctorLlm({ problemas: (n) => { problemas += n; }, estricto, pendiente: () => { faltaProveedor = true; } });
 
   console.log("");
   if (problemas === 0) {
-    info("Diagnóstico OK — sin problemas críticos.");
+    info(`Diagnóstico OK — sin problemas críticos.${faltaProveedor ? " Para ejecutar tareas falta elegir el proveedor de modelos (arriba)." : ""}`);
   } else {
     aviso(`${problemas} problema(s) detectado(s). Revisa arriba.`, "sigue cada «Qué hacer» de arriba y repite fragua doctor.");
     if (estricto) process.exitCode = 1;
@@ -837,6 +993,6 @@ export async function cmdDoctor(args = []) {
   titulo("Siguiente paso");
   const { textoSiguientePaso } = await import("../../core/sandbox/diagnostico.js");
   const { rutaDeLaGuia } = await import("../../core/instalacion/guia.js");
-  for (const l of textoSiguientePaso({ dockerOk, rutaGuia: rutaDeLaGuia(process.cwd()), herramientas: perfilesDelProyecto() })) console.log(`  ${l}`);
+  for (const l of textoSiguientePaso({ dockerOk, rutaGuia: rutaDeLaGuia(process.cwd()), herramientas: perfilesDelProyecto(), sinEquipo })) console.log(`  ${l}`);
   console.log("");
 }

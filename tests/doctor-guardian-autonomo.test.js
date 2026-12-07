@@ -140,9 +140,9 @@ describe("CA-A08 y CA-A11: sin falsas alarmas", () => {
     assert.doesNotMatch(salida, /\.fragua\/guardian/);
   });
 
-  test("sin hooks registrados, dice que el guardián de la herramienta se copia al proyecto con --con-hooks y solo necesita node (no `fragua` en el PATH)", () => {
+  test("sin hooks instalados (--sin-hooks), dice que el guardián de la herramienta se copia al proyecto con --con-hooks y solo necesita node (no `fragua` en el PATH)", () => {
     const cwd = temporal("fragua-doc-"), home = temporal("fragua-doc-h-");
-    assert.equal(forge(cwd, home, "init", "--integracion", "codex").status, 0);
+    assert.equal(forge(cwd, home, "init", "--integracion", "codex", "--sin-hooks").status, 0);
     const { salida } = doctor(cwd, home);
     assert.match(salida, /--con-hooks/);
     assert.match(salida, /node/i);

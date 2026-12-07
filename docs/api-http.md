@@ -11,7 +11,7 @@ Una API para que un programa de tu equipo lance el ciclo verificado, consulte su
 fragua api [--port 3002] [--cwd <proyecto>]
 ```
 
-`fragua` es el binario del paquete, que no está publicado en npm (no verificado): instálalo desde el repositorio (`npm install -g .`) o ejecuta `node <ruta-al-clon>/cli/index.js api`.
+`fragua` es el binario del paquete, que puede no estar publicado en npm (`npm view fragua version` responde `E404` si no está): instálalo desde el repositorio (`npm install -g .`) o ejecuta `node <ruta-al-clon>/cli/index.js api`.
 
 Escribe **una línea JSON** por la salida estándar con la dirección y el secreto, y el resto por la de errores:
 
@@ -30,7 +30,8 @@ El secreto es aleatorio, se genera en cada arranque y no se guarda en disco. Par
 - Los cuerpos están limitados a 64 KB y deben ser JSON de tipo `application/json`; se rechaza todo campo desconocido. Se rechazan (400) una cabecera `Host` repetida y una URL absoluta.
 - Una ejecución que tarda más de 2 horas se mata, y al cerrar la API también se mata la que esté en curso. El proceso hijo no recibe el secreto. Se guardan las últimas 50 ejecuciones terminadas.
 - Si fijas el secreto con `FORGE_API_TOKEN`, debe tener al menos 16 caracteres y ningún espacio.
-- **Siempre ejecuta el ciclo verificado**: el modo no se puede elegir, así que lo que genere un modelo solo se ejecuta en el contenedor. Sin Docker, la ejecución termina con el código 4.
+- **Siempre ejecuta el ciclo verificado**: el modo no se puede elegir. Dónde corren las pruebas lo dice la especificación aprobada: en el contenedor (sin Docker, la ejecución termina con el código 4) o, con `pruebas_en: equipo`, en tu equipo y sin aislamiento.
+- **No lanza trabajo que nadie leyó en tu equipo** (ADR-66, en propuesta): si las pruebas correrían en el equipo, o no se puede saber dónde correrían (por ejemplo, la especificación cambió después de aprobarse), `POST /v1/ejecuciones` con `tareas` responde 403 sin escribir ni arrancar nada. Sin `tareas` se usan las del proyecto, que solo corren si coinciden con las que aprobaste.
 - Una ejecución a la vez.
 
 ## Rutas
@@ -48,7 +49,7 @@ En `POST /v1/decisiones`, `tarea` es un identificador válido; `iteracionesExtra
 
 **Techo del presupuesto extra.** `presupuestoExtra` amplía el gasto de una tarea (queda firmado en el libro de gasto). Para que quien tenga el secreto no pueda gastar sin límite, la API aplica dos techos que fija el USUARIO en el entorno con el que arranca la API (no la petición ni el proyecto): `FRAGUA_API_PRESUPUESTO_EXTRA_MAX` por llamada (por defecto 5 USD) y `FRAGUA_API_PRESUPUESTO_EXTRA_TOTAL` acumulado en la sesión de la API (por defecto 20 USD; se reinicia al reiniciar la API). Superarlos devuelve 400 con el nombre de la variable; un valor vacío, no numérico o negativo vuelve al defecto. Solo cuentan las decisiones que llegaron a lanzarse.
 
-Errores: 400 validación, 401 sin secreto o incorrecto, 403 origen o host, 404, 405, 409 ya hay una ejecución (el mensaje dice cuál), 413 cuerpo grande, 415 tipo de contenido.
+Errores: 400 validación, 401 sin secreto o incorrecto, 403 origen, host o tareas en la petición con las pruebas en tu equipo, 404, 405, 409 ya hay una ejecución (el mensaje dice cuál), 413 cuerpo grande, 415 tipo de contenido.
 
 El código de salida de una ejecución es el de la terminal: 0 completadas (o abortada por decisión), 1 fallo, 3 hay tareas esperando decisión, 4 sin Docker. Ver `docs/ciclo-verificado.md`.
 
@@ -67,7 +68,7 @@ curl -s -H "Authorization: Bearer $T" http://127.0.0.1:3002/v1/ejecuciones/<id>
 
 - **Solo local y de un usuario.** Sin TLS, sin usuarios ni roles, sin caducidad del secreto, sin límite de intentos fallidos.
 - **Sondeo, no streaming**: la salida se consulta con `GET /v1/ejecuciones/<id>`.
-- **El panel de solo lectura (`ui/server.js`) no cambia** y sigue respondiendo a cualquier origen; no lo uses para operar.
+- **El panel de solo lectura (`ui/server.js`) es otro servidor**: solo admite `GET`, no abre CORS y rechaza un `Host` o un `Origin` ajenos, pero no pide secreto: lo puede leer cualquier proceso del equipo que llegue a `127.0.0.1`. No sirve para operar.
 - Probado con Node y con el ciclo real en Docker (Windows). No probado con clientes externos ni en Linux.
 - Hereda todos los límites del ciclo (ver `docs/ciclo-verificado.md`).
 - **El modo y el modelo no se eligen por la API**: siempre `run --motor ciclo` o `resume --motor ciclo`.

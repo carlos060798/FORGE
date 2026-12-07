@@ -13,6 +13,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
+import { leerEjecucion } from '../core/aprobacion-ejecucion.js';
 import { hashDeArchivo, registrarAprobacion, specDeEstado } from '../core/aprobaciones-identidad.js';
 
 const QUIEN = { email: 'dueno@ejemplo.test', nombre: 'Dueño', usuarioSO: 'dueno' };
@@ -32,10 +33,13 @@ export function usarHomeDePrueba() {
 
 /**
  * Deja la spec del proyecto aprobada con el registro firmado. Si estado.json no nombra spec, usa `s1` y la crea.
+ * Como la aprobación real, lleva la huella de lo que se ejecutaría; si el proyecto tiene `tareas.json`, la persona lo
+ * aprobó con `--tasks tareas.json`.
  * @param {string} dir  raíz del proyecto (con `.sdd/estado.json`)
  * @param {NodeJS.ProcessEnv} [env]  el mismo entorno (FORGE_HOME) con el que se lanzará la CLI
+ * @param {{ archivoTareas?: string|null }} [o]  `null`: sin archivo de tareas
  */
-export function aprobarSpecDePrueba(dir, env = process.env) {
+export function aprobarSpecDePrueba(dir, env = process.env, o = {}) {
   const rutaEstado = join(dir, '.sdd', 'estado.json');
   const estado = existsSync(rutaEstado) ? JSON.parse(readFileSync(rutaEstado, 'utf8')) : {};
   if (!estado.spec_activa && !estado.spec_draft_path) {
@@ -46,5 +50,9 @@ export function aprobarSpecDePrueba(dir, env = process.env) {
   const { ruta, id } = specDeEstado(dir, estado);
   if (!existsSync(ruta)) { mkdirSync(dirname(ruta), { recursive: true }); writeFileSync(ruta, '# spec de prueba\n'); }
   const artefacto = relative(dir, ruta).split(sep).join('/');
-  return registrarAprobacion(dir, { tipo: 'spec', id, artefacto, sha256: hashDeArchivo(dir, ruta) ?? '', quien: QUIEN }, { env });
+  const archivoTareas = o.archivoTareas === undefined ? (existsSync(join(dir, 'tareas.json')) ? 'tareas.json' : null) : o.archivoTareas;
+  let ejecucion;
+  // Algunas pruebas dejan a propósito algo ilegible: la aprobación queda sin huella, como la de una versión anterior
+  try { ejecucion = leerEjecucion(dir, archivoTareas === null ? {} : { archivoTareas }).huella; } catch { ejecucion = undefined; }
+  return registrarAprobacion(dir, { tipo: 'spec', id, artefacto, sha256: hashDeArchivo(dir, ruta) ?? '', quien: QUIEN, ...(ejecucion ? { ejecucion } : {}) }, { env });
 }

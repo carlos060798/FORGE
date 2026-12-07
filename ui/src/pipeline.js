@@ -1,5 +1,6 @@
 // @ts-check
 import { onEstado } from "/src/sse.js";
+import { aTexto, esc } from "/src/texto.js";
 
 // Vista 1 — Pipeline: grafo SVG de nodos conectados. Actualización via SSE.
 
@@ -58,7 +59,7 @@ function buildSVG(currentStep, estado) {
   // Nombre del proyecto y badge del paso actual
   const specActiva = estado?.spec_activa ?? estado?.especificacion_activa;
   const projectName = specActiva
-    ? specActiva.replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/-/g, " ")
+    ? aTexto(specActiva).replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/-/g, " ")
     : "Tu proyecto";
   const step = PIPELINE_STEPS[idx];
   const progress = Math.round(((idx + 1) / PIPELINE_STEPS.length) * 100);
@@ -76,7 +77,7 @@ function buildSVG(currentStep, estado) {
     viewBox="0 0 ${W} ${H}"
     xmlns="http://www.w3.org/2000/svg"
     role="img"
-    aria-label="Flujo del pipeline FORGE"
+    aria-label="Flujo del pipeline de Fragua"
     style="width:100%;height:auto;min-width:${Math.min(W, 340)}px">`;
 
   // Aristas (flechas entre nodos)
@@ -128,7 +129,7 @@ function buildSVG(currentStep, estado) {
 
   // Última actualización
   if (estado?.ultima_actualizacion) {
-    html += `<p class="last-update">Último cambio: ${formatDate(estado.ultima_actualizacion)}</p>`;
+    html += `<p class="last-update">Último cambio: ${esc(formatDate(estado.ultima_actualizacion))}</p>`;
   }
 
   return html;
@@ -142,7 +143,7 @@ function buildActiveDetail(idx, estado) {
   let detalles = "";
 
   if (artefactos.ir_confidence !== undefined && artefactos.ir_confidence !== null) {
-    const conf = Number(artefactos.ir_confidence);
+    const conf = Number(aTexto(artefactos.ir_confidence));
     const color = conf >= 0.85 ? "#4ade80" : conf >= 0.7 ? "#facc15" : "#f87171";
     detalles += `<span class="detail-chip" style="background:${color}22;border-color:${color};color:${color}">
       IR confidence: ${(conf * 100).toFixed(0)}%</span>`;
@@ -167,17 +168,29 @@ function buildActiveDetail(idx, estado) {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function esc(str) {
-  return String(str ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-}
-
 function titleCase(str) {
   return str.replace(/\b\w/g, c => c.toUpperCase());
 }
 
 function formatDate(iso) {
   try { return new Date(iso).toLocaleString("es", { dateStyle: "short", timeStyle: "short" }); }
-  catch { return iso; }
+  catch { return aTexto(iso); }
+}
+
+function render(estado) {
+  const container = document.getElementById("view-pipeline");
+  if (!container) return;
+
+  if (!estado || Object.keys(estado).length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <p>No hay ningún proyecto activo todavía.</p>
+        <p>El flujo aparecerá cuando el proyecto registre su primer paso.</p>
+      </div>`;
+    return;
+  }
+
+  container.innerHTML = buildSVG(estado.pipeline_step ?? "idea", estado);
 }
 
 // ─── SSE + Carga inicial ─────────────────────────────────────────────────────
@@ -199,7 +212,7 @@ export function init() {
     .then(handleEstado)
     .catch(() => {
       const c = document.getElementById("view-pipeline");
-      if (c) c.innerHTML = `<p class="error">No se puede conectar con el servidor FORGE.</p>`;
+      if (c) c.innerHTML = `<p class="error">No se puede conectar con el servidor de Fragua.</p>`;
     });
 
   // Actualizaciones en tiempo real via SSE (fallback polling gestionado en sse.js)

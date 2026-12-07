@@ -43,6 +43,20 @@ npm run evals -- --tope 5 --comparar evals/lineas-base/<archivo>.json
 
 Informa las tareas que empeoran o mejoran más que `--margen` (0,34 por defecto) y sale con 1 si alguna empeora. Una tarea cuya definición cambió desde la línea base sale como no comparable.
 
+## 4. Medir pass@1 y pass^k (`medir.mjs`)
+
+```
+node evals/medir.mjs --proveedor stub --k 2 --tope 1      prueba del arnés: sin red, sin claves, no mide ningún modelo
+node evals/medir.mjs --k 3 --tope 5                       con el proveedor de tu entorno (gasta dinero; necesita Docker)
+node evals/medir.mjs --ciclo --proveedor stub --k 1 --tope 1   el ciclo verificado completo con el proveedor de pruebas: sin red, sin claves, sin Docker
+node evals/medir.mjs --ciclo --k 3 --tope 5                con el proveedor de tu entorno, ejecutando el ciclo (gasta dinero; necesita Docker; aún no se ha ejecutado así)
+node evals/informe.mjs evals/resultados/<archivo>.json    tabla markdown con arnés, proveedor y modelo
+```
+
+Ejecuta cada tarea k veces con el mismo arnés y el mismo tope **total** y escribe `evals/resultados/<fecha>-<proveedor>.json` con pass@1, pass^k (las k pasan), tokens por intento resuelto, coste del libro de gasto y acierto de caché si el proveedor lo informa (si no, «sin datos»). Sin `--ciclo`, bytes de historial y compactaciones no existen en este arnés (una llamada por intento): salen «no medido» salvo que se pase `--eventos <registro.jsonl>` de un ciclo ya ejecutado (eventos `ciclo:historial`, `ciclo:compactacion` y `ciclo:compactacion_omitida` de su registro de eventos). Imprime el gasto total para compararlo con la factura del proveedor. **Ningún modelo real se ha medido todavía.**
+
+**Modo `--ciclo`** (`evals/arnes/ciclo.js`, cuya cabecera dice qué mide y qué no). Cada intento lanza `CicloVerificado` sobre un proyecto desechable con los archivos de partida de la tarea: planificador, pruebas, implementador por turnos (con compactación y memoria), ejecución de las pruebas y reintentos. El historial máximo y las compactaciones salen de los eventos del propio ciclo (`ciclo:historial`, uno por turno; `ciclo:compactacion`; `ciclo:compactacion_omitida`): valen 0 si el ciclo no compactó, y «sin datos» solo si ningún turno midió el historial. El intento pasa si el ciclo termina con éxito **y** el calificador de la tarea (el mismo de arriba) acepta lo que dejó. Límites: solo se ejecutan las tareas de rol `coder` (las de rol `qa` se listan como omitidas en el JSON y en la tabla); con el proveedor de pruebas (`--proveedor stub`) corre sin claves ni Docker, pero **no mide ningún modelo** y las pruebas del ciclo las comprueba un corredor de referencia en proceso, no un entorno aislado; con un proveedor real el ciclo verifica en el entorno aislado de siempre (Docker o aislado-so) y **esa ruta no se ha ejecutado todavía** (se probó solo hasta la comprobación previa del entorno). El tope de gasto se aplica por intento sobre lo que queda del total; el ciclo, a diferencia del arnés de una llamada, no estima el peor caso de cada llamada.
+
 ## Códigos de salida
 
 | Código | Significado |

@@ -280,13 +280,14 @@ describe("memoria: eventos posteriores a la herramienta", () => {
     assert.ok(!("tool_response" in traducirEvento("gemini", { tool_name: "write_file", tool_input: {} })[0]));
   });
   test("las plantillas registran la memoria con su propia orden y sin bloquear", () => {
-    for (const a of ANFITRIONES_CON_MEMORIA) {
+    for (const a of ANFITRIONES_CON_MEMORIA.filter((h) => h !== "opencode")) {
       const t = PLANTILLAS_HOOKS[a].contenido(ordenDeGuardian(a));
       assert.ok(t.includes(`fragua memoria registrar --anfitrion ${a}`), a);
     }
-    // opencode: el evento posterior no está documentado, no registra memoria
-    assert.ok(!PLANTILLAS_HOOKS.opencode.contenido(ordenDeGuardian("opencode")).includes("memoria registrar"));
-    assert.ok(!ANFITRIONES_CON_MEMORIA.includes("opencode"));
+    // opencode registra después con su extensión autónoma (spec 2026-12-06-agnosticismo-y-contexto-medible, CA-002-01); la forma
+    // con orden de intérprete sigue siendo solo el guardián
+    assert.ok(!PLANTILLAS_HOOKS.opencode.contenido(ordenDeGuardian("opencode")).includes("execute.after"));
+    assert.ok(ANFITRIONES_CON_MEMORIA.includes("opencode"));
     // Windsurf/Devin: PostToolUse solo tras escribir o editar
     const ws = JSON.parse(PLANTILLAS_HOOKS.windsurf.contenido(ordenDeGuardian("windsurf")));
     assert.equal(ws.PostToolUse[0].matcher, "write|edit|apply_patch");
@@ -375,13 +376,14 @@ describe("Windsurf (Devin) y opencode", () => {
     const archivo = join(dir, "plugin.mjs");
     writeFileSync(archivo, src.replace('"fragua guardian evaluar --anfitrion opencode"', JSON.stringify(`${process.execPath} -e "process.exit(2)"`)));
     const m = await import(pathToFileURL(archivo).href);
-    const hooks = await m.FraguaGuardian();
+    const hooks = await m.default.server({ directory: dir });
     await assert.rejects(() => hooks["tool.execute.before"]({ tool: "read" }, { args: { filePath: "x" } }), /Fragua detuvo esta acción/);
     writeFileSync(archivo, src.replace('"fragua guardian evaluar --anfitrion opencode"', JSON.stringify(`${process.execPath} -e "process.exit(0)"`)) + "\n// ok");
-    const ok = await (await import(pathToFileURL(archivo).href + "?ok")).FraguaGuardian();
+    const ok = await (await import(pathToFileURL(archivo).href + "?ok")).default.server({ directory: dir });
     await assert.doesNotReject(() => ok["tool.execute.before"]({ tool: "read" }, { args: { filePath: "x" } }));
     assert.match(PLANTILLAS_HOOKS.opencode.nota, /CERRADO/);
-    assert.match(PLANTILLAS_HOOKS.opencode.nota, /NO CONFIRMADO/);
+    assert.match(PLANTILLAS_HOOKS.opencode.nota, /NO PROBADO/);
+    assert.match(PLANTILLAS_HOOKS.opencode.nota, /SIN guardián/);
   });
   test("Kiro no tiene adaptador y --con-hooks lo avisa", () => {
     assert.ok(SIN_ADAPTADOR_POR_AHORA.includes("kiro"));

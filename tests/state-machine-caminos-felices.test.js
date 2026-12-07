@@ -27,12 +27,13 @@ describe("caminos felices: cada guard deja pasar cuando se cumple la condición"
   const CASOS = [
     { desde: "ir", hacia: "design", cumple: { ir_path: ".sdd/ir.json" }, noCumple: {}, error: /ir_path/ },
     { desde: "design", hacia: "spec", cumple: { product_design_aprobado: true }, noCumple: { product_design_aprobado: false }, error: /product design/ },
-    { desde: "plan", hacia: "tasks", cumple: { plan_activo: "2026-12-01-algo" }, noCumple: {}, error: /plan activo/ },
+    // El plan lo comprueba quien llama sobre el archivo; lo que diga el estado no basta
+    { desde: "plan", hacia: "tasks", cumple: {}, noCumple: { plan_activo: "2026-12-01-algo" }, error: /Falta el plan/, opciones: { localizarPlan: (/** @type {Record<string, any>} */ e) => (e.plan_activo ? { ok: false, motivo: "Falta el plan" } : { ok: true, ruta: "plan.md" }) } },
   ];
   for (const c of CASOS) {
     test(`${c.desde} → ${c.hacia}: con la condición avanza, la deja anotada y no devuelve error`, () => {
       const { fsm, store } = construir({ pipeline_step: c.desde, ...c.cumple });
-      const r = fsm.advance(/** @type {any} */ (c.hacia));
+      const r = fsm.advance(/** @type {any} */ (c.hacia), false, c.opciones ?? {});
       assert.equal(r.ok, true, String(r.error));
       assert.equal(r.error, undefined);
       assert.equal(r.from, c.desde);
@@ -41,7 +42,7 @@ describe("caminos felices: cada guard deja pasar cuando se cumple la condición"
     });
     test(`${c.desde} → ${c.hacia}: sin la condición se rechaza con su motivo y el paso no cambia`, () => {
       const { fsm, store } = construir({ pipeline_step: c.desde, ...c.noCumple });
-      const r = fsm.advance(/** @type {any} */ (c.hacia));
+      const r = fsm.advance(/** @type {any} */ (c.hacia), false, c.opciones ?? {});
       assert.equal(r.ok, false);
       assert.match(String(r.error), c.error);
       assert.equal(store.read().pipeline_step, c.desde);
@@ -49,11 +50,23 @@ describe("caminos felices: cada guard deja pasar cuando se cumple la condición"
   }
 
   test("el guard solo se evalúa en su propio paso: un paso sin guard avanza con el estado vacío", () => {
-    for (const [desde, hacia] of [["idea", "discovery"], ["tasks", "code"], ["code", "done"]]) {
-      const { fsm } = construir({ pipeline_step: desde });
-      assert.equal(fsm.advance(/** @type {any} */ (hacia)).ok, true, `${desde} → ${hacia}`);
-    }
+    const { fsm } = construir({ pipeline_step: "idea" });
+    assert.equal(fsm.advance("discovery").ok, true);
   });
+
+  // Spec 2026-12-04-pasos-con-guardas-y-ejecutor-local: la evidencia la comprueba quien llama y sin ella no se pasa
+  for (const [desde, hacia] of [["tasks", "code"], ["code", "done"]]) {
+    test(`${desde} → ${hacia}: solo con la evidencia comprobada; sin verificador falla cerrada`, () => {
+      const { fsm, store } = construir({ pipeline_step: desde });
+      const sin = fsm.advance(/** @type {any} */ (hacia));
+      assert.equal(sin.ok, false);
+      assert.match(String(sin.error), /verificarEvidencia/);
+      assert.match(String(fsm.advance(/** @type {any} */ (hacia), false, { verificarEvidencia: () => "falta el verde" }).error), /falta el verde/);
+      assert.equal(store.read().pipeline_step, desde);
+      assert.equal(fsm.advance(/** @type {any} */ (hacia), false, { verificarEvidencia: () => null }).ok, true);
+      assert.equal(store.read().pipeline_step, hacia);
+    });
+  }
 });
 
 describe("transiciones disponibles desde cada paso (CA-002-02)", () => {

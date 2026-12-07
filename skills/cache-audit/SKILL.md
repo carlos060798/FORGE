@@ -9,6 +9,8 @@ metadata:
 
 # Skill: Cache Audit
 
+> **Es una guía para el modelo, no un control.** La caché de las llamadas del ciclo la marca el proveedor del motor; esta skill solo revisa texto y sus resultados no la cambian.
+
 Resumen: los proveedores que ofrecen caché de prompts cobran menos por la parte del prompt que no cambia entre invocaciones (el prefijo estable). Esta skill busca en los archivos de los agentes tres patrones que rompen ese prefijo sin que nadie se dé cuenta y propone cómo arreglarlos. Solo audita: no modifica nada. La semántica concreta de la caché que se asume, y dónde están los agentes en la herramienta para la que se diseñó, están en [`references/en-claude-code.md`](references/en-claude-code.md). No hay un equivalente confirmado en otras herramientas.
 
 ## Propósito

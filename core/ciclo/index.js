@@ -14,6 +14,8 @@ import { GuardadorArchivos } from './checkpoint-archivos.js';
 import { leerConfigCiclo } from './config.js';
 import { nivelDePruebas } from './entorno-pruebas.js';
 import { Diario, claveDe, LibroDeGasto } from './diario.js';
+import { registrarMemoriaDeTarea } from './memoria-tarea.js';
+import { podarIndice } from '../../guardian/shared/memoria-consulta.js';
 import { selloValido, sesionSellada } from './sello.js';
 import { estadoInicial } from './estado.js';
 import { INICIO, REVISION } from './grafo.js';
@@ -22,6 +24,7 @@ import { costoDe, estadoDe, MAX_TOKENS_ESTIMADOS, sinPrecioConocido } from './pr
 import { esRecuentoValido, esSinCosto } from '../session-budget.js';
 import { Respaldo } from './respaldo.js';
 import { calcularMetricas, lineasMetricas } from './metricas.js';
+import { textoDeRevision } from '../revision/texto.js';
 import { leerEventosDe } from '../mantenimiento.js';
 
 const ARCHIVO_SESION = 'sesion.json';
@@ -192,9 +195,10 @@ export function lineasEstadoCiclo(cwd) {
     const turnos = t.implementador === 'turnos'
       ? ` · ${t.turnos ?? 0} turno${t.turnos === 1 ? '' : 's'} · $${(porTarea[t.taskId]?.usd ?? 0).toFixed(4)}`
       : '';
-    lineas.push(`  ${t.taskId}: iteración ${t.iteracion}/${t.maxIteraciones} · ${situacion}${turnos}${textoMutacion(t.mutacion)}`);
+    lineas.push(`  ${t.taskId}: iteración ${t.iteracion}/${t.maxIteraciones} · ${situacion}${turnos}${textoMutacion(t.mutacion)}${textoDeRevision(t.revisionAutomatica)}`);
   }
   // Indicadores del flujo (spec 2026-10-27-flujo-nativo-de-ia): un registro ilegible no debe romper `status`
+  /** @type {any[]} */
   let eventos = [];
   try { eventos = leerEventosDe(cwd); } catch { /* sin tiempos medidos */ }
   lineas.push(...lineasMetricas(calcularMetricas({ tareas, eventos, gasto })));
@@ -269,12 +273,15 @@ export class CicloVerificado {
    *   vetadas?: string[],
    *   recuperar?: Function,
    *   conversar?: Function,
+   *   memoriaDeCiclo?: boolean,
    *   admiteHerramientas?: (peticion: { agente: string, proveedorLocal?: boolean }) => boolean,
    *   destino?: (peticion: { modeloAlias: string, proveedorLocal?: boolean }) => { proveedor: string, modelo: string },
+   *   observar?: (llamada: object) => void,
    * }} opciones
    *   `destino`: proveedor y modelo de una petición, para estimar una llamada cortada en vuelo (sin él no se supone ningún
    *   proveedor: se anota como desconocido y se valora al precio más caro conocido).
    *   `conversar` y `admiteHerramientas`: solo para el implementador por turnos (ADR-21); sin ellos, modo de bloque.
+   *   `memoriaDeCiclo`: al cerrar con éxito, deja memoria por archivo en .sdd/memoria/indice.jsonl (memoria-tarea.js, determinista: no llama a un modelo); la activa `fragua run`.
    */
   constructor(opciones) {
     if (typeof opciones.runId !== 'string' || !ID_VALIDO.test(opciones.runId)) {
@@ -313,7 +320,9 @@ export class CicloVerificado {
       const rechazo = this._rechazoSinPrecio(peticion);
       if (rechazo) return rechazo;
       const abierta = this._abrirIntencion(threadId, taskId, clave, peticion, estimarTokens(peticion.userPrompt, peticion.extraContext));
+      const desde = Date.now();
       const r = await this.o.llamar(peticion);
+      this._observar(taskId, peticion, r, desde);
       this.diario.anotarIntencion(threadId, clave, abierta, { cerrada: true, ok: Boolean(r?.ok) });
       if (r.ok) {
         this._anotarCanceladasPrevias(taskId, r);
@@ -324,6 +333,23 @@ export class CicloVerificado {
       }
       return r;
     };
+  }
+
+  /**
+   * Avisa a quien observe (la telemetría, ADR-76) de una llamada hecha de verdad; las recuperadas del diario no lo son.
+   * Observar nunca interrumpe ni cambia la ejecución.
+   * @param {string} taskId @param {any} peticion @param {any} r @param {number} inicio
+   */
+  _observar(taskId, peticion, r, inicio) {
+    if (typeof this.o.observar !== 'function') return;
+    try {
+      const fin = Date.now();
+      let destino;
+      let usd;
+      try { destino = this.o.destino?.(peticion); } catch { /* sin destino conocido */ }
+      try { if (r?.ok && esRecuentoValido(r.inputTokens) && esRecuentoValido(r.outputTokens)) usd = costoDe(r, { precios: this.o.config?.precios }); } catch { /* sin precio válido */ }
+      this.o.observar({ taskId, peticion, destino, r, inicio, fin, usd });
+    } catch { /* un observador roto no detiene el trabajo */ }
   }
 
   /**
@@ -446,7 +472,7 @@ export class CicloVerificado {
    * La respuesta se anota antes de devolverla, es decir, antes de ejecutar ninguna herramienta.
    */
   _conversador(threadId, taskId) {
-    return async ({ clave, ...peticion }) => {
+    return async (/** @type {any} */ { clave, ...peticion }) => {
       const previa = this.diario.obtener(threadId, clave);
       if (previa) return { ...previa, delDiario: true };
       if (typeof this.o.conversar !== 'function') return { ok: false, error: 'No hay un proveedor de modelos con herramientas configurado.' };
@@ -455,7 +481,9 @@ export class CicloVerificado {
       const rechazo = this._rechazoSinPrecio(peticion);
       if (rechazo) return rechazo;
       const abierta = this._abrirIntencion(threadId, taskId, clave, peticion, entrada);
+      const desde = Date.now();
       const r = await this.o.conversar(peticion);
+      this._observar(taskId, peticion, r, desde);
       this.diario.anotarIntencion(threadId, clave, abierta, { cerrada: true, ok: Boolean(r?.ok) });
       if (r.ok) {
         this._anotarCanceladasPrevias(taskId, r);
@@ -559,6 +587,15 @@ export class CicloVerificado {
 
       const motor = await elegirMotor(config.motor.grafo, (aviso) => log.append('custom', { message: aviso }, { taskId: tarea.id }));
       estado = await motor.ejecutar({ estado, desde, deps, guardador: this.guardador, decision });
+      // Memoria del ciclo (CA-005, ADR-77): determinista, sin llamar a un modelo; no lanza ni cambia el resultado
+      if (estado.resultado === 'exito' && this.o.memoriaDeCiclo === true) {
+        const m = await registrarMemoriaDeTarea(estado, deps);
+        // Techo del índice (CA-005-04): se poda aquí, dentro del propio ciclo, tras escribir; nunca lanza ni cambia el resultado
+        if (m.escritas > 0) {
+          const p = podarIndice(estado.cwd);
+          if (p.podada) log.append('ciclo:memoria_podada', { antes: p.antes, despues: p.despues, caducadas: p.caducadas, futuras: p.futuras, por_tope: p.porTope, ilegibles: p.ilegibles }, { taskId: estado.taskId });
+        }
+      }
 
       // Una ampliación del tope vale para el resto de la sesión, no solo para esta tarea
       if (estado.presupuesto.tope_usd > (this.libro.tope() ?? 0)) this.libro.guardarTope(estado.presupuesto.tope_usd);
@@ -570,7 +607,7 @@ export class CicloVerificado {
 
   /**
    * Resumen de cada tarea de la sesión, para `fragua status`.
-   * @returns {{ taskId: string, nodo: string, siguiente: string|null, iteracion: number, maxIteraciones: number, resultado: string, revision: any, presupuesto: any, implementador?: string, turnos?: number, mutacion: import('./estado.js').Mutacion|null, exentaDelRojo: boolean }[]}
+   * @returns {{ taskId: string, nodo: string, siguiente: string|null, iteracion: number, maxIteraciones: number, resultado: string, revision: any, presupuesto: any, implementador?: string, turnos?: number, mutacion: import('./estado.js').Mutacion|null, revisionAutomatica?: import('./estado.js').RevisionAutomatica, exentaDelRojo: boolean }[]}
    */
   resumen() {
     if (!fs.existsSync(this.guardador.dir)) return [];
@@ -584,6 +621,7 @@ export class CicloVerificado {
         // ADR-21: modo del implementador en este hilo y turnos respondidos
         ...(p.estado.implementador ? { implementador: String(p.estado.implementador), turnos: Number(p.estado.turnos ?? 0) } : {}),
         mutacion: p.estado.mutacion ?? null,
+        ...(p.estado.revisionAutomatica ? { revisionAutomatica: p.estado.revisionAutomatica } : {}),
         // H-07: la exención del rojo obligatorio la declara quien define la tarea; se muestra para que se vea
         exentaDelRojo: p.estado.tarea?.parte_de_codigo_existente === true,
       }));

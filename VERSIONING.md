@@ -1,12 +1,12 @@
-# Versionamiento de FORGE
+# Versionamiento de Fragua
 
-Este documento describe la estrategia de versionamiento semántico (SemVer) para FORGE y cómo mantener versiones consistentes entre el plugin y npm.
+Este documento describe la estrategia de versionamiento semántico (SemVer) para Fragua y cómo mantener versiones consistentes entre el plugin y npm.
 
 > **Nombre del paquete:** el paquete de npm se llama **`fragua`** (campo `name` de `package.json`). `fragua` es la única orden que instala (`bin`); el paquete anterior, `forja-mvp`, conserva las 4.x. Los números de versión de los ejemplos de abajo (2.5.0, 2.6.0…) son ilustrativos; la versión vigente está en `package.json` y `CHANGELOG.md`. Para una beta, los pasos concretos están en `RELEASE-CHECKLIST.md`, sección «Beta».
 
 ## Semantic Versioning (SemVer)
 
-FORGE sigue el formato: **MAJOR.MINOR.PATCH**
+Fragua sigue el formato: **MAJOR.MINOR.PATCH**
 
 ```
 v2.6.0
@@ -97,7 +97,7 @@ Usa **exactamente** el formato `X.Y.Z` (sin `v` prefijo en package.json).
 2. Revisa que todos los cambios desde el release anterior estén documentados
 3. Agrupa por categoría: Agregado, Cambiado, Deprecado, Removido, Fixed, Seguridad
 
-Ejemplo:
+Ejemplo ficticio de formato (no describe cambios de Fragua; los números y los nombres de funciones no son reales):
 
 ```markdown
 ## [2.6.0] - 2026-06-13
@@ -200,8 +200,8 @@ Para versiones inestables, usa estos formatos:
 
 ```
 2.6.0-alpha.1      # Versión alpha (alpha testing phase)
-2.6.0-beta.1       # Versión beta (feature complete)
-2.6.0-rc.1         # Release candidate (ready for production)
+2.6.0-beta.1       # Versión beta: preliminar, puede cambiar
+2.6.0-rc.1         # Release candidate: candidata a versión final, aún por validar
 ```
 
 En `package.json`:
@@ -227,8 +227,10 @@ Usuarios instalan así:
 
 ```bash
 npm install fragua@rc      # última RC
-npm install fragua@latest  # estable
+npm install fragua@latest  # la versión que lleve la etiqueta latest en ese momento
 ```
+
+La etiqueta `latest` no dice que la versión sea estable: dice cuál es la que npm entrega a quien instala `fragua` sin más. En la primera publicación del paquete, npm marca `latest` aunque se publique con `--tag beta`, así que `latest` apuntará a la beta `5.0.0-beta.1` hasta que se publique una versión con la etiqueta `latest` (según la documentación de npm, que `RELEASE-CHECKLIST.md` resume en «Qué pasa con `latest`»; no verificado en una publicación real).
 
 ---
 

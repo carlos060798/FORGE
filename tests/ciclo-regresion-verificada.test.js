@@ -13,7 +13,7 @@
  * edita directamente, y otro que lee una ruta fuera de las pruebas.
  */
 
-import { test, describe, afterEach } from "node:test";
+import { test, describe, afterEach, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -131,6 +131,13 @@ function observar(e, r) {
 
 afterEach(() => { ids = 0; });
 
+// `leer_skill` (y la lista de skills del primer mensaje) se añadió a propósito después de esta referencia: la capa de
+// usuario fija las cinco herramientas de entonces para que todo lo demás se siga comparando byte a byte
+const HERRAMIENTAS_DE_REFERENCIA = "leer_archivo,listar,buscar,editar,ejecutar_pruebas";
+let previaHerramientas;
+before(() => { previaHerramientas = process.env.FRAGUA_PERFIL_CODER_HERRAMIENTAS; process.env.FRAGUA_PERFIL_CODER_HERRAMIENTAS = HERRAMIENTAS_DE_REFERENCIA; });
+after(() => { if (previaHerramientas === undefined) delete process.env.FRAGUA_PERFIL_CODER_HERRAMIENTAS; else process.env.FRAGUA_PERFIL_CODER_HERRAMIENTAS = previaHerramientas; });
+
 describe("Regresión del ciclo verificado: mismo resultado antes y después de los perfiles", () => {
   test("implementador por turnos: lee, edita y las pruebas pasan a la segunda", async () => {
     const e = entorno({
@@ -172,7 +179,7 @@ const ESPERADO = {
     llamadas: ["arquitecto","tester"],
     prompts: ["f8809ff07efac3fd1eddeec1731a74cb356c65fe50e8e1421d5c769d0378b807","18dec58219a0005fe275366c1468269d632f61ec5e5fea27aa51efe4d90a90d7"],
     herramientasOfrecidas: [["leer_archivo","listar","buscar","editar","ejecutar_pruebas"],["leer_archivo","listar","buscar","editar","ejecutar_pruebas"],["leer_archivo","listar","buscar","editar","ejecutar_pruebas"]],
-    eventos: ["ciclo:nodo_completado","ciclo:nodo_completado","ciclo:rojo","ciclo:nodo_completado","ciclo:turno","ciclo:herramienta","ciclo:turno","ciclo:herramienta","ciclo:turno","ciclo:nodo_completado","ciclo:ejecucion","ciclo:nodo_completado"],
+    eventos: ["ciclo:nodo_completado","ciclo:nodo_completado","ciclo:rojo","ciclo:nodo_completado","ciclo:historial","ciclo:turno","ciclo:herramienta","ciclo:historial","ciclo:turno","ciclo:herramienta","ciclo:historial","ciclo:turno","ciclo:nodo_completado","ciclo:ejecucion","ciclo:nodo_completado"],
   },
   bloque: {
     veredicto: {"resultado":"exito","revision":null,"iteracion":1},
@@ -192,6 +199,6 @@ const ESPERADO = {
     llamadas: ["arquitecto","tester"],
     prompts: ["f8809ff07efac3fd1eddeec1731a74cb356c65fe50e8e1421d5c769d0378b807","18dec58219a0005fe275366c1468269d632f61ec5e5fea27aa51efe4d90a90d7"],
     herramientasOfrecidas: [["leer_archivo","listar","buscar","editar","ejecutar_pruebas"],["leer_archivo","listar","buscar","editar","ejecutar_pruebas"],["leer_archivo","listar","buscar","editar","ejecutar_pruebas"]],
-    eventos: ["ciclo:nodo_completado","ciclo:nodo_completado","ciclo:rojo","ciclo:nodo_completado","ciclo:turno","ciclo:herramienta","ciclo:herramienta","ciclo:turno","ciclo:herramienta","ciclo:turno","ciclo:nodo_completado","ciclo:ejecucion","ciclo:nodo_completado"],
+    eventos: ["ciclo:nodo_completado","ciclo:nodo_completado","ciclo:rojo","ciclo:nodo_completado","ciclo:historial","ciclo:turno","ciclo:herramienta","ciclo:herramienta","ciclo:historial","ciclo:turno","ciclo:herramienta","ciclo:historial","ciclo:turno","ciclo:nodo_completado","ciclo:ejecucion","ciclo:nodo_completado"],
   },
 };

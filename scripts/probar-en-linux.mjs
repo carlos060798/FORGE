@@ -10,11 +10,14 @@
  * árbol de trabajo en vivo: así no se mezcla node_modules de Windows con Linux.
  * Eso implica que NO prueba cambios sin commitear. Sin dependencias.
  *
+ * En el contenedor las pruebas corren con el usuario sin privilegios de la imagen, como en la integración continua; con
+ * `--con-docker-real` corren como administrador, que es quien alcanza el motor del equipo.
+ *
  * Códigos de salida: 0 pasó; el de la prueba si falló; 2 prerrequisito ausente
  * (Docker apagado, sin distro de WSL); 64 opciones inválidas; 70 error propio.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { createWriteStream, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, createWriteStream, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,9 +78,14 @@ function ordenDePrueba(archivo) {
  * @param {{node:string,archivo:string|null,rutaTar:string,conDockerReal:boolean}} p
  */
 export function construirOrdenDocker({ node, archivo, rutaTar, conDockerReal }) {
-  const args = ["run", "--rm", "-v", `${rutaTar}:/repo.tar:ro`, "-w", "/work", "-e", "CI=true"];
+  const args = ["run", "--rm", "-v", `${rutaTar}:/repo.tar:ro`, "-w", conDockerReal ? "/work" : "/home/node", "-e", "CI=true"];
   if (conDockerReal) args.push("-v", "/var/run/docker.sock:/var/run/docker.sock", "-e", "FORGE_TEST_DOCKER=1");
-  args.push(`node:${node}`, "sh", "-c", `tar -xf /repo.tar -C /work || exit 70; ${ordenDePrueba(archivo)}`);
+  else args.push("--user", "node");
+  // Sin privilegios la copia va a la carpeta del usuario: las carpetas que crea el motor para `-w` son del administrador
+  const preparar = conDockerReal
+    ? "tar -xf /repo.tar -C /work"
+    : "mkdir -p /home/node/work && tar -xf /repo.tar -C /home/node/work && cd /home/node/work";
+  args.push(`node:${node}`, "sh", "-c", `${preparar} || exit 70; ${ordenDePrueba(archivo)}`);
   return { cmd: "docker", args };
 }
 
@@ -199,6 +207,8 @@ export function prepararCopia(raiz = RAIZ) {
     rmSync(base, { recursive: true, force: true });
     throw new Error(`git archive falló: ${a.stderr || a.error?.message}`);
   }
+  // El contenedor la lee con otro usuario: con un anfitrión Linux de permisos estrictos no podría
+  chmodSync(tar, 0o644);
   return { base, tar, limpiar: () => rmSync(tar, { force: true }) };
 }
 

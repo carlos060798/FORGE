@@ -46,14 +46,8 @@ export class ErrorSdkAusente extends Error {
 export class ErrorProveedorNoConfigurado extends Error {
   constructor() {
     super(
-      'No hay ningún proveedor de modelos configurado y no se encontró ninguna credencial, así que no se llamó a ningún modelo. ' +
-      'Elige uno de estas tres formas: FRAGUA_LLM_PROVIDER=anthropic|openai|ollama|gemini en tu entorno; llm.provider en .sdd/sdd.config.yaml; ' +
-      'o define la credencial del que quieras (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY u OLLAMA_BASE_URL) y se detecta sola. ' +
-      'Fragua no elige un proveedor por ti. ' +
-      '/ No model provider is configured and no credential was found, so no model was called. ' +
-      'Pick one: FRAGUA_LLM_PROVIDER=anthropic|openai|ollama|gemini in your environment; llm.provider in .sdd/sdd.config.yaml; ' +
-      'or set the credential of the one you want (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY or OLLAMA_BASE_URL) and it is detected. ' +
-      'Fragua does not pick a provider for you.',
+      'No hay proveedor de modelos configurado ni credencial, así que no se llamó a ningún modelo. Fragua no elige uno por ti.\n' +
+      'Qué hacer: fragua config set llm.provider <anthropic|openai|ollama|gemini> (o FRAGUA_LLM_PROVIDER en tu entorno), o define ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY u OLLAMA_BASE_URL.',
     );
     this.name = 'ErrorProveedorNoConfigurado';
     this.code = 'proveedor_no_configurado';

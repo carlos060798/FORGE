@@ -1,0 +1,100 @@
+# Veredicto de Fragua en una solicitud de fusión de GitLab: las pruebas del proyecto, en un contenedor sin red, sin
+# modelo y sin variables del trabajo. Otro proyecto lo incluye con `include:` y fija `fragua-ref`.
+# Uso, límites y qué está sin comprobar: docs/verificar-en-ci.md. Esta plantilla no se ha ejecutado en GitLab.
+# Spec 2026-12-05-integraciones-gitlab-jira-historias (ADR-72).
+spec:
+  inputs:
+    fragua-ref:
+      description: "Commit completo (40 caracteres) de Fragua que juzga: el mismo de la dirección con la que se incluye esta plantilla"
+      type: string
+      regex: ^[0-9a-f]{40}$
+    fragua-repositorio:
+      description: "Repositorio de Fragua, por HTTPS"
+      type: string
+      default: https://github.com/carlos060798/FORGE.git
+      regex: ^https://
+    directorio:
+      description: "Carpeta del proyecto a verificar, relativa a la raíz"
+      type: string
+      default: "."
+    comando:
+      description: "Orden de pruebas, si no vale la que se detecta"
+      type: string
+      default: ""
+    mutacion-minima:
+      description: "Entre 0 y 1: exige detectar esa proporción de cambios deliberados en lo que la solicitud cambia"
+      type: string
+      default: ""
+    minutos:
+      description: "Tiempo máximo del trabajo"
+      type: number
+      default: 20
+    etapa:
+      description: "Etapa del trabajo"
+      type: string
+      default: test
+    imagen:
+      description: "Imagen del trabajo: Alpine con Node.js 20 o posterior"
+      type: string
+      default: node:22-alpine
+    imagen-docker:
+      description: "Imagen del servicio de contenedores (Docker dentro de Docker)"
+      type: string
+      default: docker:27-dind
+---
+fragua-veredicto:
+  stage: $[[ inputs.etapa ]]
+  image: $[[ inputs.imagen ]]
+  services:
+    - name: $[[ inputs.imagen-docker ]]
+      alias: docker
+  # Nada del proyecto que incluye la plantilla se hereda: ni guiones previos, ni caché, ni artefactos anteriores
+  inherit:
+    default: false
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  dependencies: []
+  timeout: $[[ inputs.minutos ]] minutes
+  variables:
+    # La historia completa hace falta para saber qué cambió respecto a la base
+    GIT_DEPTH: "0"
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: /certs/client
+    # Lo que viene de las entradas viaja solo como variables, sin expandir
+    FRAGUA_REF:
+      value: "$[[ inputs.fragua-ref ]]"
+      expand: false
+    FRAGUA_REPOSITORIO:
+      value: "$[[ inputs.fragua-repositorio ]]"
+      expand: false
+    VEREDICTO_DIRECTORIO:
+      value: "$[[ inputs.directorio ]]"
+      expand: false
+    VEREDICTO_COMANDO:
+      value: "$[[ inputs.comando ]]"
+      expand: false
+    VEREDICTO_MUTACION_MINIMA:
+      value: "$[[ inputs.mutacion-minima ]]"
+      expand: false
+    VEREDICTO_PROYECTO: $CI_PROJECT_DIR
+    VEREDICTO_BASE: $CI_MERGE_REQUEST_DIFF_BASE_SHA
+  before_script:
+    - apk add --no-cache git docker-cli
+    # Solo un commit completo fija qué código juzga: se copia ese y se comprueba
+    - git init -q /tmp/fragua
+    - git -C /tmp/fragua fetch -q --depth 1 "$FRAGUA_REPOSITORIO" "$FRAGUA_REF"
+    - git -C /tmp/fragua -c advice.detachedHead=false checkout -q FETCH_HEAD
+    - test "$(git -C /tmp/fragua rev-parse HEAD)" = "$FRAGUA_REF"
+    # Solo las dependencias de Fragua. Las del proyecto se instalan dentro de la imagen aislada, nunca aquí
+    - (cd /tmp/fragua && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
+    - for intento in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 2; done
+  script:
+    - node /tmp/fragua/scripts/verificar-en-gitlab.mjs
+  artifacts:
+    when: always
+    paths:
+      - fragua-veredicto/
+    reports:
+      dotenv: fragua-veredicto/veredicto.env

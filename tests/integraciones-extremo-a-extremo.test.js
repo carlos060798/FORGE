@@ -466,8 +466,8 @@ describe('F5.2 ningún camino lleva del modelo a una operación de red (RF-001, 
     assert.deepEqual(infracciones, []);
   });
 
-  test('(a) las herramientas del implementador son exactamente las cinco locales, ninguna de red', () => {
-    assert.deepEqual(ESQUEMAS_HERRAMIENTAS.map((e) => e.nombre).sort(), ['buscar', 'editar', 'ejecutar_pruebas', 'leer_archivo', 'listar']);
+  test('(a) las herramientas del implementador son exactamente las seis locales (la sexta, leer_skill, solo lee una skill del proyecto), ninguna de red', () => {
+    assert.deepEqual(ESQUEMAS_HERRAMIENTAS.map((e) => e.nombre).sort(), ['buscar', 'editar', 'ejecutar_pruebas', 'leer_archivo', 'leer_skill', 'listar']);
     for (const e of ESQUEMAS_HERRAMIENTAS) {
       assert.doesNotMatch(JSON.stringify(e.esquema), /url|https?:|host|endpoint/i, `${e.nombre} acepta algo con forma de dirección`);
     }

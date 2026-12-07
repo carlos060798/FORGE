@@ -49,6 +49,8 @@ async function registry() {
 import { leerSddConfig, leerMaxMBConsumo } from "./shared/config.js";
 import { agenteActivo, leerVariableRestrictiva } from "./shared/entorno.js";
 import { eventoDelContrato } from "./shared/contrato.js";
+import { anadirAlIndice, podarIndice } from "./shared/memoria-consulta.js";
+import { anadirConfinado, avisarEscrituraOmitida, comprobarRutaConfinada, crearCarpetaConfinada, escribirConfinado } from "./shared/escritura-confinada.js";
 
 const CONFIG = leerSddConfig(process.cwd());
 
@@ -99,7 +101,9 @@ function registrarADRs(cwd, agente, archivo, adrs) {
   const adrDir = join(cwd, ".sdd", "arquitectura");
   const ledgerFile = join(adrDir, "ADRs.jsonl");
   try {
-    if (!existsSync(adrDir)) mkdirSync(adrDir, { recursive: true });
+    // Todo lo que se escribe en `.sdd/` pasa por escritura-confinada.js: sin uniones ni enlaces en el camino (tanda 3, V2-4)
+    const carpeta = crearCarpetaConfinada(cwd, adrDir);
+    if (!carpeta.ok) { avisarEscrituraOmitida("agent-memory", "los ADR en .sdd/arquitectura", carpeta.motivo); return; }
     for (const adr of adrs) {
       const entrada = {
         ts: new Date().toISOString(),
@@ -111,18 +115,18 @@ function registrarADRs(cwd, agente, archivo, adrs) {
         agente: agente || "main",
       };
       // JSONL — siempre (compatibilidad + respaldo)
-      appendFileSync(ledgerFile, JSON.stringify(entrada) + "\n", "utf8");
+      const escrito = anadirConfinado(cwd, ledgerFile, JSON.stringify(entrada) + "\n");
+      if (!escrito.ok) { avisarEscrituraOmitida("agent-memory", "los ADR en .sdd/arquitectura/ADRs.jsonl", escrito.motivo); return; }
 
       // Memoria compartida — cualquier agente puede leer las decisiones de otros
       try {
-        const compartidaDir = join(cwd, ".sdd", "memoria", "compartida");
-        if (!existsSync(compartidaDir)) mkdirSync(compartidaDir, { recursive: true });
-        const compartidaFile = join(compartidaDir, "decisiones-clave.md");
+        const compartidaFile = join(cwd, ".sdd", "memoria", "compartida", "decisiones-clave.md");
         const ts = entrada.ts.slice(0, 10);
         const linea = `\n## [${ts}] ${agente}: ${entrada.decision}\n` +
           (entrada.context ? `> ${entrada.context}\n` : '') +
           `> Estado: ${entrada.status}\n`;
-        appendFileSync(compartidaFile, linea, "utf8");
+        const compartida = anadirConfinado(cwd, compartidaFile, linea);
+        if (!compartida.ok) avisarEscrituraOmitida("agent-memory", "la memoria compartida de decisiones", compartida.motivo);
       } catch { /* Silencioso */ }
     }
     // SQLite — dual-write asíncrono y defensivo (no bloquea ni falla si el store no carga)
@@ -161,7 +165,9 @@ async function registrarLedger(cwd, agente, toolName, archivoModificado, conteni
   const obsDir = join(cwd, ".sdd", "observabilidad");
   const ledgerFile = join(obsDir, "consumo.jsonl");
   try {
-    if (!existsSync(obsDir)) mkdirSync(obsDir, { recursive: true });
+    const carpeta = crearCarpetaConfinada(cwd, obsDir);
+    const archivo = comprobarRutaConfinada(cwd, ledgerFile);
+    if (!carpeta.ok || !archivo.ok) { avisarEscrituraOmitida("agent-memory", "el ledger de consumo", carpeta.ok ? archivo.motivo : carpeta.motivo); return; }
     rotarJSONL(ledgerFile, leerMaxMBConsumo(cwd));
     const reg = await registry();
     const { provider, tier } = reg.resolveForAgent(agente);
@@ -175,7 +181,8 @@ async function registrarLedger(cwd, agente, toolName, archivoModificado, conteni
       provider,
       effort_level: tier ?? null,
     });
-    appendFileSync(ledgerFile, linea + "\n", "utf8");
+    const escrito = anadirConfinado(cwd, ledgerFile, linea + "\n");
+    if (!escrito.ok) avisarEscrituraOmitida("agent-memory", "el ledger de consumo", escrito.motivo);
   } catch (err) {
     // Fallo operativo: alertar pero nunca bloquear la ejecución
     process.stderr.write(`⚠️  [agent-memory] Error registrando ledger: ${err?.message ?? err}\n`);
@@ -186,7 +193,6 @@ function registrarMutacion(cwd, agente, archivoModificado, toolName) {
   const mutDir = join(cwd, ".sdd", "observabilidad");
   const mutFile = join(mutDir, "mutaciones.jsonl");
   try {
-    if (!existsSync(mutDir)) mkdirSync(mutDir, { recursive: true });
     const linea = JSON.stringify({
       ts: new Date().toISOString(),
       agente: agente || "main",
@@ -194,7 +200,8 @@ function registrarMutacion(cwd, agente, archivoModificado, toolName) {
       tool: toolName,
       tipo: toolName === "Edit" ? "partial" : "full",
     });
-    appendFileSync(mutFile, linea + "\n", "utf8");
+    const escrito = anadirConfinado(cwd, mutFile, linea + "\n");
+    if (!escrito.ok) avisarEscrituraOmitida("agent-memory", "el registro de mutaciones", escrito.motivo);
   } catch (err) {
     process.stderr.write(`⚠️  [agent-memory] Error registrando mutación: ${err?.message ?? err}\n`);
   }
@@ -205,11 +212,7 @@ function registrarMutacion(cwd, agente, archivoModificado, toolName) {
 function actualizarIndice(cwd, agente, archivo, resumen, bytes) {
   // Índice ligero append-only para grep rápido: los agentes usan query-memory.js
   // en lugar de cat del archivo .md completo — ahorro ~90% de tokens en sesiones largas
-  const memoriaDir = join(cwd, ".sdd", "memoria");
-  const indiceFile = join(memoriaDir, "indice.jsonl");
   try {
-    if (!existsSync(memoriaDir)) mkdirSync(memoriaDir, { recursive: true });
-    rotarJSONL(indiceFile, leerMaxMBConsumo(cwd));
     const linea = JSON.stringify({
       ts: new Date().toISOString(),
       fecha: new Date().toISOString().slice(0, 10),
@@ -218,7 +221,16 @@ function actualizarIndice(cwd, agente, archivo, resumen, bytes) {
       resumen,
       bytes,
     });
-    appendFileSync(indiceFile, linea + "\n", "utf8");
+    // Sin seguir enlaces (verificación 2026-12-05, V2-4): una unión o un enlace en `.sdd`, `.sdd/memoria` o el índice, o un índice con más
+    // de un enlace, no se escribe. Se salta dejando constancia y el hook sigue: nada de lo demás que registra depende del índice.
+    const r = anadirAlIndice(cwd, linea);
+    if (!r.ok) {
+      process.stderr.write(`⚠️  [agent-memory] Índice no actualizado (${r.motivo}): hay un enlace o una unión en .sdd, .sdd/memoria o el índice, o no es un archivo normal; no se escribe.\n`);
+      return;
+    }
+    // Techo del índice (spec 2026-12-06, CA-005-04): caducidad a 90 días, tope de entradas y de bytes, conservando la última de cada archivo.
+    // Corre aquí, dentro del hook de memoria, como la escritura: el agente no tiene ninguna orden para podar. Sustituye a la rotación a .1/.2/.3.
+    podarIndice(cwd);
   } catch { /* Silencioso */ }
 }
 
@@ -279,6 +291,11 @@ function cargarSQLite() {
 
 function escribirMemoriaSQLite(memoriaDir, agente, archivo, resumen, bytes) {
   try {
+    // La base y sus auxiliares también se abren a través de la ruta: ni uniones ni enlaces ni archivos con más de un enlace
+    const raiz = join(memoriaDir, "..", "..");
+    const carpeta = crearCarpetaConfinada(raiz, memoriaDir);
+    const motivo = carpeta.ok ? ["memoria.db", "memoria.db-wal", "memoria.db-shm", "memoria.db-journal"].map((n) => comprobarRutaConfinada(raiz, join(memoriaDir, n))).find((c) => !c.ok)?.motivo : carpeta.motivo;
+    if (motivo) { avisarEscrituraOmitida("agent-memory", "la base de memoria .sdd/memoria/memoria.db", motivo); return false; }
     const db = abrirDB(memoriaDir);
     if (!db) return false;
 
@@ -330,17 +347,20 @@ function escribirMemoriaMarkdown(cwd, agente, archivo, resumen) {
   const memoriaDir = join(cwd, ".sdd", "memoria");
   const memoriaFile = join(memoriaDir, `agente-${agente}.md`);
   try {
-    if (!existsSync(memoriaDir)) mkdirSync(memoriaDir, { recursive: true });
+    const carpeta = crearCarpetaConfinada(cwd, memoriaDir);
+    const archivo0 = comprobarRutaConfinada(cwd, memoriaFile);
+    if (!carpeta.ok || !archivo0.ok) { avisarEscrituraOmitida("agent-memory", `la memoria de ${agente}`, carpeta.ok ? archivo0.motivo : carpeta.motivo); return false; }
     if (!existsSync(memoriaFile)) {
       const header =
         `# Memoria del agente: ${agente}\n\n` +
         `Este archivo registra automáticamente las decisiones y cambios del agente.\n` +
         `Léelo al inicio de cada sesión para mantener continuidad entre conversaciones.\n\n` +
         `---\n\n`;
-      appendFileSync(memoriaFile, header, "utf8");
+      if (!anadirConfinado(cwd, memoriaFile, header).ok) return false;
     }
     const fecha = new Date().toISOString().slice(0, 10);
-    appendFileSync(memoriaFile, `## ${fecha} — ${archivo}\n> ${resumen}\n\n`, "utf8");
+    const anadida = anadirConfinado(cwd, memoriaFile, `## ${fecha} — ${archivo}\n> ${resumen}\n\n`);
+    if (!anadida.ok) { avisarEscrituraOmitida("agent-memory", `la memoria de ${agente}`, anadida.motivo); return false; }
 
     // Auto-compresión si supera umbral
     try {
@@ -375,8 +395,10 @@ function triggerAutoCompresion(cwd, agente, memoriaFile) {
       comprimido += `## ${fecha} — ${filepath}\n> ${resumen}\n\n`;
     }
 
-    writeFileSync(memoriaFile.replace(".md", ".original.md"), contenido, "utf8");
-    writeFileSync(memoriaFile, comprimido, "utf8");
+    const original = escribirConfinado(cwd, memoriaFile.replace(".md", ".original.md"), contenido);
+    if (!original.ok) { avisarEscrituraOmitida("agent-memory", "la copia .original.md de la memoria", original.motivo); return; }
+    const nueva = escribirConfinado(cwd, memoriaFile, comprimido);
+    if (!nueva.ok) { avisarEscrituraOmitida("agent-memory", "la memoria comprimida", nueva.motivo); return; }
 
     const orig = Buffer.byteLength(contenido, "utf8");
     const comp = Buffer.byteLength(comprimido, "utf8");

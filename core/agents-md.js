@@ -1,7 +1,7 @@
 /**
  * agents-md.js — Genera `AGENTS.md`, el archivo de instrucciones que leen los agentes de código
  *
- * Spec 2026-10-09-puesta-al-dia, HU-003. Los agentes de código que no conocen FORGE buscan
+ * Spec 2026-10-09-puesta-al-dia, HU-003. Los agentes de código que no conocen Fragua buscan
  * las reglas del proyecto en `AGENTS.md`, en la raíz. Aquí se compone a partir de la
  * constitución del proyecto (`.sdd/memoria/constitucion.md`) o, si aún no existe, de una
  * plantilla mínima.
@@ -13,8 +13,8 @@
 
 import { redactar } from './ciclo/redactar.js';
 
-/** Marca de la primera línea útil: permite reconocer un AGENTS.md que generó FORGE. */
-export const MARCA = '<!-- Generado por FORGE';
+/** Marca de la primera línea útil: dice quién generó el AGENTS.md. La instalación no la usa para reconocerlo: compara el contenido. */
+export const MARCA = '<!-- Generado por Fragua';
 
 /** Secciones de la constitución que se copian, con el título que llevan en AGENTS.md. */
 const SECCIONES = [

@@ -1,24 +1,28 @@
 # Guía de Fragua desde cero
 
 > Tipo: Guía
+> **Estado (2026-12-06): guía histórica del 2026-11-28, conservada en el paquete como referencia. No es el punto de entrada y, por ahora, no se recomienda a quien llega** (decisión provisional, pendiente de la persona titular: T-18). Para empezar, lee [QUE-ES-FRAGUA.md](../QUE-ES-FRAGUA.md) y el [índice de la documentación](../0-INDICE.md). Las cifras, salidas y estados de esta guía son de su fecha; lo vigente está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) y [GARANTIAS-Y-LIMITES.md](../GARANTIAS-Y-LIMITES.md). Fragua es una beta experimental, no apta para producción: las herramientas objetivo son Claude Code y Codex CLI, las demás son experimentales o no se han probado en una sesión real, y Windows es la referencia.
+> Las menciones de esta guía a la rama local `tmp/unificar`, a `origin/desarrollo` y a otra sesión de trabajo son ramas y commits de aquellos días (2026-11-28 a 2026-12-01): no son referencias vigentes. El estado actual está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) y [PROBLEMAS-CONOCIDOS.md](../PROBLEMAS-CONOCIDOS.md).
 > Fecha: 2026-11-28. Base: la rama `desarrollo` en `5e83456` y el análisis de `docs/analisis/` (análisis interno, no publicado).
 
-**Escrito para:** una persona que no conoce el proyecto y quiere entender qué es, cómo está hecho, cómo se usa y qué puede esperar de él, sin que nadie le venda nada. Tampoco hace falta saber programar a fondo para seguir los primeros capítulos.
+**Escrito el 2026-11-28 para:** una persona que no conoce el proyecto y quiere entender qué es, cómo está hecho, cómo se usa y qué puede esperar de él. Hoy se recomienda a quien ya usa una herramienta de código en terminal, sabe leer una salida de pruebas y acepta que es una beta.
 
-Fragua (antes FORGE) es un marco de trabajo en español que convierte una idea en software especificado, construido y verificado. Esta guía lo explica con diagramas y ejemplos, y dice con la misma claridad lo que hace bien y lo que todavía no hace.
+Fragua (antes FORGE) es un marco de trabajo en español que propone llevar una idea a código con una especificación aprobada por una persona, pruebas escritas antes y un veredicto por código de salida. No garantiza que el código resultante sea correcto. Esta guía lo explica con diagramas y ejemplos, y dice lo que hace y lo que todavía no hace.
+
+## Requisitos para seguir los ejemplos
+
+Node >= 20; una herramienta objetivo (Claude Code o Codex CLI) usada en terminal; una clave de API de un proveedor de modelos, que se paga aparte con tu clave; Docker, opcional según dónde corran las pruebas. Windows 10/11 es la referencia; Linux es experimental y macOS está sin probar. Cada capítulo marca qué se ejecutó de verdad y qué no.
 
 ## Orden de lectura
 
 | # | Capítulo | Responde a | Cuándo leerlo |
 |---|---|---|---|
-| 1 | [La idea](01-la-idea.md) | ¿Qué problema resuelve y qué promete de verdad? | Siempre primero |
-| 2 | [La estructura](02-estructura.md) | ¿Qué hay en el repositorio y qué instala en mi proyecto? | Antes de tocar nada |
-| 3 | [El primer recorrido](03-primer-recorrido.md) | ¿Qué hago paso a paso, y dónde se atasca una persona nueva? | Antes de instalarlo |
-| 4 | [El ciclo verificado y la seguridad](04-ciclo-y-seguridad.md) | ¿Cómo comprueba lo que genera el modelo y qué protege de verdad? | Si te importa la seguridad |
-| 5 | [Fortalezas, debilidades y competencia](05-fortalezas-debilidades-y-competencia.md) | ¿Me conviene usarlo frente a las alternativas? | Para decidir |
+| 1 | [La idea](01-la-idea.md) | ¿Qué problema intenta resolver y qué no promete? | Primero |
+| 2 | [La estructura](02-estructura.md) | ¿Qué hay en el repositorio y qué instala en mi proyecto? | Antes de instalar |
+| 3 | [El primer recorrido](03-primer-recorrido.md) | ¿Qué hago paso a paso, y dónde se atasca una persona nueva? | Para ver el recorrido completo |
+| 4 | [El ciclo verificado y la seguridad](04-ciclo-y-seguridad.md) | ¿Cómo comprueba lo que genera el modelo y qué cubre y qué no? | Si te importa la seguridad |
+| 5 | [Fortalezas y debilidades](05-fortalezas-debilidades-y-competencia.md) | ¿Qué hace bien, qué no y para quién es hoy? | Para decidir |
 | 6 | [Ejemplos](06-ejemplos.md) | ¿Cómo se ve en doce casos concretos? | Como referencia |
-
-Si solo tienes diez minutos: el capítulo 1 y la sección de recomendaciones del 5.
 
 ## Cómo leer las etiquetas
 
@@ -77,7 +81,7 @@ La guía se escribió sobre `5e83456`. En ese commit la integración continua de
 | **Agente** | Un rol de trabajo definido en un archivo de texto (por ejemplo, el arquitecto o el revisor) |
 | **Skill** | Una instrucción empaquetada que una herramienta de código puede cargar cuando la necesita |
 | **Hook** | Un programa que la herramienta de código ejecuta antes o después de usar una herramienta |
-| **Guardián** | El hook de Fragua que bloquea comandos peligrosos; es una red de seguridad, no un límite |
+| **Guardián** | El hook de Fragua que intenta bloquear comandos peligrosos; es una red de seguridad, no un límite, y ninguna herramienta se ha visto bloquear dentro de una sesión real |
 | **Ciclo verificado** | El bucle que genera pruebas y código, los ejecuta en un contenedor aislado y decide por códigos de salida |
 | **Contenedor / sandbox** | Un entorno aislado (Docker) donde corre el código generado, sin red y con límites |
 | **Mutación** | Alterar el código a propósito para comprobar si las pruebas lo notan |
@@ -92,5 +96,4 @@ La guía se escribió sobre `5e83456`. En ese commit la integración continua de
 - Informe general de estado (análisis interno, no publicado): el estado, el análisis crítico punto a punto y los hallazgos de los ocho barridos.
 - DOFA de Fragua (análisis interno, no publicado): el análisis completo con su nivel de evidencia.
 - Las cifras y salidas de esta guía son de su fecha. El 2026-12-04 se retiraron una skill (`compresion-tokens`) y una orden (`/sdd.optimizar-memoria`): hoy son 30 skills y 38 comandos.
-- Alternativas a Fragua (análisis interno, no publicado): el informe de mercado y sus reservas.
 - [Garantías y límites](../GARANTIAS-Y-LIMITES.md) y [Estado actual](../ESTADO-ACTUAL.md): la documentación del propio proyecto.

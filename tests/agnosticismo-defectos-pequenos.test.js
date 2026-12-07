@@ -189,6 +189,6 @@ describe("CA-005: plantillas de incidencias neutrales (P-05)", () => {
       assert.doesNotMatch(t, /Claude Code versi[oó]n/, n);
       assert.doesNotMatch(t, /tools de Claude Code/, n);
     }
-    assert.match(readFileSync(join(dir, "bug_report.md"), "utf8"), /[Hh]erramienta de código/);
+    assert.match(readFileSync(join(dir, "fallo.md"), "utf8"), /[Hh]erramienta de código/);
   });
 });

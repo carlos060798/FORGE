@@ -11,7 +11,7 @@
 
 ## Contexto
 
-El sitio publicado en `carlos060798.github.io/FORGE/` es una aplicación escrita a mano que pinta todo con JavaScript desde un archivo de datos de 112 KB (`docs-site/assets/data.js`). Ese archivo duplica el contenido de los 50 documentos de `docs/` y se desincroniza: tras la 5.0 describía un producto anterior y no mencionaba Docker ni el ciclo verificado. Sin JavaScript no muestra nada, no tiene página de error, ni mapa del sitio, ni enlace para editar, y el despliegue sube la carpeta sin construir ni comprobar nada ([plan de documentación pública](../../docs/informes/PLAN-DOCUMENTACION-PUBLICA.md)).
+El sitio publicado en `carlos060798.github.io/FORGE/` es una aplicación escrita a mano que pinta todo con JavaScript desde un archivo de datos de 112 KB (`docs-site/assets/data.js`). Ese archivo duplica el contenido de los 50 documentos de `docs/` y se desincroniza: tras la 5.0 describía un producto anterior y no mencionaba Docker ni el ciclo verificado. Sin JavaScript no muestra nada, no tiene página de error, ni mapa del sitio, ni enlace para editar, y el despliegue sube la carpeta sin construir ni comprobar nada (plan de documentación pública, informe interno no publicado).
 
 La regla del repositorio prohíbe añadir dependencias sin un ADR. Las de construcción del sitio no viajan en el paquete de npm (la lista `files` de `package.json` excluye `docs-site/`), pero igualmente se decide aquí.
 

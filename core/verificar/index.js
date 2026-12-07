@@ -37,6 +37,13 @@ import { crearCopia } from '../sandbox/staging.js';
 const ROJO_COMPROBADO = new WeakSet();
 
 /**
+ * Con `--registrar`, la foto del proyecto tomada antes de correr las pruebas: con ella se anota la constancia que usa
+ * `fragua step` (core/evidencia/constancias.js). Como el rojo→verde, solo la aporta este módulo.
+ * @type {WeakMap<object, any>}
+ */
+const FOTOS = new WeakMap();
+
+/**
  * ¿La salida de un comando que terminó con 0 dice que no ejecutó ninguna prueba?
  * Solo sirve para DEGRADAR un «pasa» a «sin pruebas»: nunca convierte un fallo en éxito, así que un
  * texto manipulado no puede mejorar el veredicto. Reconoce el resumen de node:test (`tests 0`) y el
@@ -118,8 +125,9 @@ export async function verificar(opciones = {}) {
     r.registro = { error: 'no se registra: no hubo verificación (proyecto sin lenguaje cubierto)' };
   } else if (opciones.registrar === true) {
     const { registrarVerificacion } = await import('./registro.js');
-    const reg = registrarVerificacion(cwd, r, { rojoVerde: ROJO_COMPROBADO.has(r) });
-    r.registro = reg.ok === true ? { id: reg.id, archivo: reg.archivo, garantia: reg.garantia, ...(reg.sinModeloReal ? { sinModeloReal: true } : {}) } : { error: reg.error };
+    const reg = registrarVerificacion(cwd, r, { rojoVerde: ROJO_COMPROBADO.has(r), antes: FOTOS.get(r) });
+    if (reg.ok === true && reg.sinConstancia) r.avisos.push(redactar(reg.sinConstancia));
+    r.registro =reg.ok === true ? { id: reg.id, archivo: reg.archivo, garantia: reg.garantia, ...(reg.sinModeloReal ? { sinModeloReal: true } : {}) } : { error: reg.error };
     // Pidió evidencia y no quedó: un éxito sin su registro no es lo que se pidió
     if (!reg.ok && r.codigoSalida === 0) r.codigoSalida = 1;
   }
@@ -217,7 +225,7 @@ async function ejecutar(opciones) {
     throw e;
   }
 
-  const sandbox = construirSandbox({ runId, dirMotor, cli: entorno.cli, lenguaje, testCmd: comando, sandbox: config.sandbox });
+  const sandbox = construirSandbox({ runId, dirMotor, cli: /** @type {any} */ (entorno.cli), lenguaje, testCmd: comando, sandbox: config.sandbox });
   try {
     const barridos = await sandbox.barrerHuerfanos();
     if (barridos > 0) avisos.push(`Se eliminaron ${barridos} contenedor(es) de una verificación anterior.`);
@@ -227,6 +235,7 @@ async function ejecutar(opciones) {
     barrerMutacionesDeProcesosMuertos();
     if (sinBorrar.length > 0) avisos.push(`No se pudieron borrar ${sinBorrar.length} copia(s) de trabajo anteriores: ${sinBorrar.join(', ')}`);
 
+    const foto = opciones.registrar === true ? (await import('../evidencia/constancias.js')).fotografiar(cwd) : null;
     const r = await sandbox.test(cwd);
     const pruebas = { hayPruebas: true, pruebasIntactas: true };
     const categoria = clasificar(r, pruebas);
@@ -321,6 +330,7 @@ async function ejecutar(opciones) {
       avisos, mutacion, puertas, rojoVerde,
     });
     if (rojoVerde?.comprobado === true) ROJO_COMPROBADO.add(res);
+    if (foto) FOTOS.set(res, { ...foto, nivel: (await import('../evidencia/constancias.js')).nivelDeEjecutor(sandbox) });
     return res;
   } finally {
     liberar();

@@ -109,7 +109,8 @@ describe("asistente guiado: la CLI con la entrada por una tubería", () => {
     assert.equal(leerModoDeYaml(yaml).riesgo, "personal");
     assert.equal(leerModoDeYaml(yaml).declarado, true);
     assert.match(yaml, /^perfil: "?guiado"?$/m);
-    assert.match(seccion(yaml, "sesion"), /^\s+modo: "rapido"$/m);
+    // El comentario de la línea se conserva (spec 2026-12-05-recorrido-de-usuario-nuevo, CA-004-03)
+    assert.match(seccion(yaml, "sesion"), /^\s+modo: "rapido"(?:\s+#.*)?$/m);
     assert.doesNotMatch(seccion(yaml, "agentes"), /modelo:\s*(alto|opus)\b/);
     assert.equal(JSON.parse(readFileSync(join(r.home, "persona.json"), "utf8")).persona, "guiado");
     const registro = JSON.parse(readFileSync(join(cwd, ".sdd", "selector-modo.json"), "utf8"));

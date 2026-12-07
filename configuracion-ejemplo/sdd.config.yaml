@@ -22,7 +22,10 @@ idioma: español
 #   gemini      GEMINI_API_KEY
 #   stub        sin modelo: solo para pruebas y CI, y solo si lo pides desde tu entorno
 #
-# Ejemplos:
+# Para fijarlo: «fragua config set llm.provider ollama». Si editas a mano, escribe la clave en la sección «llm:» de
+# abajo; no añadas otra: con dos, la ejecución se detiene.
+#
+# Ejemplos de cómo puede quedar esa sección:
 #
 #   # Un modelo en tu equipo (una dirección de tu propia máquina se acepta sin más)
 #   llm:

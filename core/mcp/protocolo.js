@@ -53,10 +53,12 @@ export const META = {
 const SIN_RESPUESTA = Symbol('sin respuesta');
 
 /**
- * Códigos de error de JSON-RPC 2.0 y, de los que reserva el protocolo (-32020 a -32099),
- * el único que este servidor emite: versión no admitida.
+ * Códigos de error de JSON-RPC 2.0 y, de los que reserva el protocolo (-32020 a -32099), los dos que este servidor emite:
+ * cabeceras que no coinciden con el cuerpo (solo por red) y versión no admitida. El tercero, -32021 (falta una capacidad
+ * del cliente), no se emite porque ninguna herramienta pide capacidades.
+ * https://modelcontextprotocol.io/specification/2026-07-28/basic/index#error-codes
  */
-export const ERR = { PARSE: -32700, PETICION: -32600, METODO: -32601, PARAMS: -32602, INTERNO: -32603, VERSION: -32022 };
+export const ERR = { PARSE: -32700, PETICION: -32600, METODO: -32601, PARAMS: -32602, INTERNO: -32603, CABECERA: -32020, VERSION: -32022 };
 
 /**
  * Cuánto puede dar por buena un cliente la lista de herramientas (revisiones sin estado).
@@ -258,21 +260,8 @@ export class ServidorMcp {
    * apoyarse en ninguna anterior. No existen `initialize` ni `ping`.
    */
   async _despacharSinEstado(metodo, params, id) {
-    const meta = params && typeof params === 'object' && params._meta && typeof params._meta === 'object' ? params._meta : {};
-    const pedida = meta[META.VERSION];
-    const capacidades = meta[META.CAPACIDADES];
-    // Faltar un campo obligatorio de _meta es una petición mal formada: -32602
-    if (typeof pedida !== 'string' || capacidades === null || typeof capacidades !== 'object' || Array.isArray(capacidades)) {
-      throw new ErrorProtocolo(ERR.PARAMS, `Faltan campos obligatorios en params._meta: "${META.VERSION}" (texto) y "${META.CAPACIDADES}" (objeto)`);
-    }
-    if (!VERSIONES_SIN_ESTADO.includes(pedida)) {
-      // `supported` trae solo las que sirven para reintentar tal cual; las de saludo se nombran en el mensaje
-      throw new ErrorProtocolo(
-        ERR.VERSION,
-        `Versión del protocolo no admitida: "${pedida}". Sin saludo se admite: ${VERSIONES_SIN_ESTADO.join(', ')}. Abriendo con "initialize" se admiten además: ${VERSIONES.join(', ')}`,
-        { supported: [...VERSIONES_SIN_ESTADO], requested: pedida },
-      );
-    }
+    const mal = problemaDeSobre(params);
+    if (mal) throw mal;
 
     const identidad = { _meta: { [META.SERVIDOR]: { name: this.o.nombre, version: this.o.version } } };
     switch (metodo) {
@@ -327,10 +316,7 @@ export class ServidorMcp {
       case 'notifications/initialized':
         return undefined;
       case 'notifications/cancelled':
-        // Solo tiene efecto sobre peticiones sin estado en curso: su respuesta ya no se envía.
-        // Con saludo se conserva el comportamiento de siempre (la respuesta llega igual).
-        if (this.suscripciones.delete(params?.requestId)) return undefined;
-        if (this.enCurso.has(params?.requestId)) { this.canceladas.add(params.requestId); this.abortos.get(params.requestId)?.abort(); }
+        this.cancelar(params?.requestId);
         return undefined;
       case 'ping':
         return {};
@@ -344,6 +330,28 @@ export class ServidorMcp {
         if (esNotificacion) return undefined;   // una notificación desconocida se ignora
         throw new ErrorProtocolo(ERR.METODO, `Método no encontrado: ${metodo}`);
     }
+  }
+
+  /**
+   * Cancela una petición sin estado en curso o una suscripción: de ella no sale ningún mensaje más y la herramienta recibe
+   * la señal. Con saludo no hace nada (la respuesta llega igual). Por stdio la dispara `notifications/cancelled`; por red,
+   * la desconexión del cliente.
+   * @param {string|number} id
+   */
+  cancelar(id) {
+    if (this.suscripciones.delete(id)) return;
+    if (this.enCurso.has(id)) { this.canceladas.add(id); this.abortos.get(id)?.abort(); }
+  }
+
+  /**
+   * Cierre ordenado por decisión del servidor: cada suscripción abierta recibe su respuesta final.
+   * https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/subscriptions
+   */
+  cerrarSuscripciones() {
+    for (const id of this.suscripciones) {
+      this._responder(id, { resultType: 'complete', _meta: { [META.SUSCRIPCION]: id, [META.SERVIDOR]: { name: this.o.nombre, version: this.o.version } } });
+    }
+    this.suscripciones.clear();
   }
 
   async _llamar(params, senal) {
@@ -369,17 +377,41 @@ export class ServidorMcp {
 /**
  * ¿Es una petición de las revisiones sin estado? Lo es si declara su versión en
  * `params._meta`, o si es `server/discover`, que no existe en las revisiones con saludo.
- * `initialize` siempre es de las de saludo, lleve lo que lleve.
+ * `initialize` abre el saludo, salvo que declare en `_meta` una revisión sin estado: entonces
+ * es una petición de esa revisión, donde el método no existe.
  * @param {string} metodo
  * @param {any} params
  */
-function esSinEstado(metodo, params) {
-  if (metodo === 'initialize') return false;
+export function esSinEstado(metodo, params) {
+  const meta = params && typeof params === 'object' ? params._meta : undefined;
+  const declara = Boolean(meta) && typeof meta === 'object' && META.VERSION in meta;
+  if (metodo === 'initialize') return declara && VERSIONES_SIN_ESTADO.includes(meta[META.VERSION]);
   // Ambos existen solo en las revisiones sin estado: sin _meta es una petición mal formada (-32602),
   // no un método desconocido. El resto de métodos sin _meta se atienden como siempre (H-08)
-  if (metodo === 'server/discover' || metodo === 'subscriptions/listen') return true;
-  const meta = params && typeof params === 'object' ? params._meta : undefined;
-  return Boolean(meta) && typeof meta === 'object' && META.VERSION in meta;
+  return declara || metodo === 'server/discover' || metodo === 'subscriptions/listen';
+}
+
+/**
+ * Lo que toda petición sin estado debe traer en `params._meta`, y su versión. La comparten el servidor (stdio) y el
+ * transporte por red, que además tiene que traducirlo a un 400.
+ * @param {any} params
+ * @returns {ErrorProtocolo|null}
+ */
+export function problemaDeSobre(params) {
+  const meta = params && typeof params === 'object' && params._meta && typeof params._meta === 'object' ? params._meta : {};
+  const pedida = meta[META.VERSION];
+  const capacidades = meta[META.CAPACIDADES];
+  // Faltar un campo obligatorio de _meta es una petición mal formada: -32602
+  if (typeof pedida !== 'string' || capacidades === null || typeof capacidades !== 'object' || Array.isArray(capacidades)) {
+    return new ErrorProtocolo(ERR.PARAMS, `Faltan campos obligatorios en params._meta: "${META.VERSION}" (texto) y "${META.CAPACIDADES}" (objeto)`);
+  }
+  if (VERSIONES_SIN_ESTADO.includes(pedida)) return null;
+  // `supported` trae solo las que sirven para reintentar tal cual; las de saludo se nombran en el mensaje
+  return new ErrorProtocolo(
+    ERR.VERSION,
+    `Versión del protocolo no admitida: "${pedida}". Sin saludo se admite: ${VERSIONES_SIN_ESTADO.join(', ')}. Abriendo con "initialize" se admiten además: ${VERSIONES.join(', ')}`,
+    { supported: [...VERSIONES_SIN_ESTADO], requested: pedida },
+  );
 }
 
 export class ErrorProtocolo extends Error {

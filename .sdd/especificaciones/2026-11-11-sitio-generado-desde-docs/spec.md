@@ -12,7 +12,7 @@ etiquetas: [documentacion, sitio, ci, fase-1]
 
 # Especificación: sitio generado desde `docs/`
 
-> **Estado (2026-11-11): borrador, solo especificación; no hay código en el repositorio.** Fase 1 del [plan de documentación pública](../../../docs/informes/PLAN-DOCUMENTACION-PUBLICA.md). Se apoya en la prueba de viabilidad [SPIKE-SITIO-STARLIGHT.md](../../../docs/informes/SPIKE-SITIO-STARLIGHT.md) y en [ADR-25](../../arquitectura/ADR-25-sitio-de-documentacion-generado-con-starlight.md), ambos pendientes de aprobación. Necesita las decisiones de la sección 6.
+> **Estado (2026-11-11): borrador, solo especificación; no hay código en el repositorio.** Fase 1 del plan de documentación pública (informe interno no publicado). Se apoya en la prueba de viabilidad `SPIKE-SITIO-STARLIGHT` (informe interno no publicado) y en [ADR-25](../../arquitectura/ADR-25-sitio-de-documentacion-generado-con-starlight.md), ambos pendientes de aprobación. Necesita las decisiones de la sección 6.
 
 ## 1. Contexto y Motivación
 

@@ -10,17 +10,23 @@
  *
  * Comandos:
  *   fragua status          → estado actual + transiciones disponibles
- *   fragua step <paso>     → avanzar al paso indicado (con guards)
- *   fragua step <paso> --force --motivo "por qué" → forzar sin guards (recuperación); el motivo es
- *                           obligatorio y queda un evento firmado `pipeline_step_forzado` en el EventLog
+ *   fragua step <paso>     → avanzar al paso indicado (con guards; `code` y `done` exigen evidencia,
+ *                           core/evidencia/etapas.js)
+ *   fragua step <paso> --force --motivo "escribe aquí el motivo" → forzar sin guards ni evidencia; el motivo es
+ *                           obligatorio, queda un evento firmado `pipeline_step_forzado` en el EventLog
+ *                           y `status` lo muestra
  *   fragua state           → volcar estado.json formateado
  *   fragua validate        → validar que el paso actual cumple precondiciones
- *   fragua reset           → resetear pipeline a 'idea'
+ *   fragua reset --force [--motivo "por qué"] → resetear pipeline a 'idea'; queda como paso forzado, firmado y en `status`
+ *
+ * `--force` no exige un terminal ni una persona: lo puede pedir un script o un agente en una herramienta sin hooks (donde el
+ * guardián actúa, lo detiene). No registra ninguna aprobación ni habilita las pruebas en el equipo; lo que da a cambio es
+ * constancia (límite declarado en docs/GARANTIAS-Y-LIMITES.md).
  */
 
 import { hayColor } from '../core/color.js';
 import {
-  existsSync, readFileSync,
+  existsSync, readFileSync, readdirSync, statSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -127,7 +133,8 @@ async function cmdStatus(cwd) {
   const hayEstado = existsSync(join(cwd, '.sdd', 'estado.json'));
   const step  = fsm.currentStep();
   const next  = fsm.availableTransitions();
-  const warns = fsm.validateCurrentStep();
+  const { localizarPlan } = await import('../core/plan-activo.js');
+  const warns = fsm.validateCurrentStep({ localizarPlan: (/** @type {Record<string, any>} */ estado) => localizarPlan(cwd, estado) });
   const estado = store.read();
 
   console.log('');
@@ -146,14 +153,29 @@ async function cmdStatus(cwd) {
   } else if (next.length > 0) {
     console.log(`Siguiente paso: ${next.map(s => COLORES.verde(s)).join(' | ')}`);
     console.log(`  → fragua step ${next[0]}`);
+    if (fsm.cicloAjeno()) console.log(COLORES.gris('  (la especificación activa no es la de esta etapa: con su aprobación, fragua step plan empieza su ciclo)'));
   } else {
     console.log(COLORES.verde('Pipeline completado ✓'));
+    console.log('Para empezar otra especificación: escríbela con /sdd.especificar, apruébala con fragua aprobar spec (en tu terminal) y sigue con fragua step plan.');
   }
 
   if (warns.length > 0) {
     console.log('');
     console.log(COLORES.amarillo('⚠️  Precondiciones pendientes:'));
     warns.forEach(w => console.log(`   • ${w}`));
+  }
+
+  if (fsm.sinConfirmar()) {
+    console.log('');
+    console.log(COLORES.amarillo(`⚠️  La etapa "${step}" solo la anotó una orden del asistente, sin evidencia comprobada: confírmala con fragua step ${step}`));
+  }
+  const forzados = Array.isArray(estado.avances_forzados) ? estado.avances_forzados : [];
+  if (forzados.length > 0) {
+    // El texto sale de un archivo del proyecto: sin caracteres de control hacia la terminal
+    const visible = (/** @type {unknown} */ t) => String(t ?? '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ');
+    console.log('');
+    console.log(COLORES.amarillo('⚠️  Avances forzados, sin evidencia ni comprobaciones:'));
+    forzados.forEach(f => console.log(`   • ${visible(f?.from)} → ${visible(f?.to)} (${visible(f?.cuando)}): ${visible(f?.motivo)}`));
   }
 
   // Resumen de artefactos presentes
@@ -163,7 +185,11 @@ async function cmdStatus(cwd) {
     ['.sdd/arquitectura',     'Plan/ADRs'],
     ['.sdd/observabilidad',   'Observabilidad'],
   ];
-  const presentes = artefactos.filter(([p]) => existsSync(join(cwd, p)));
+  // Una carpeta sin nada dentro no es un artefacto: `init` deja algunas vacías
+  const hayAlgo = (/** @type {string} */ r) => {
+    try { return statSync(r).isDirectory() ? readdirSync(r).length > 0 : true; } catch { return false; }
+  };
+  const presentes = artefactos.filter(([p]) => hayAlgo(join(cwd, p)));
   if (presentes.length > 0) {
     console.log('');
     console.log('Artefactos: ' + presentes.map(([, l]) => COLORES.verde(l)).join(' · '));
@@ -218,7 +244,7 @@ async function cmdStep(args, cwd) {
   const force  = args.includes('--force');
 
   if (!paso) {
-    console.error('✗ Uso: fragua step <paso> [--force --motivo "por qué"]');
+    console.error('✗ Uso: fragua step <paso> [--force --motivo "escribe aquí el motivo"]');
     console.error('  Pasos válidos: ' + STEPS_PIPELINE.join(', '));
     process.exit(1);
   }
@@ -235,17 +261,33 @@ async function cmdStep(args, cwd) {
 
   const desde = fsm.currentStep();
 
-  if (desde === paso) {
+  // Una etapa que solo anotó una orden del asistente no está confirmada: pedirla exige su evidencia
+  const confirma = desde === paso && fsm.sinConfirmar();
+  // Con otra especificación activa, pedir la etapa en la que se está no es «no hay cambio»: la máquina dice qué falta
+  if (desde === paso && !confirma && !fsm.cicloAjeno()) {
     console.log(COLORES.amarillo(`Ya estás en el paso "${paso}". No hay cambio.`));
     return;
   }
 
   const idm = await import('../core/aprobaciones-identidad.js');
-  let opcionesForce = { verificarSpec: (/** @type {Record<string, any>} */ estado) => idm.verificarAprobacionDeSpec(cwd, estado) };
+  const etapas = await import('../core/evidencia/etapas.js');
+  const { localizarPlan } = await import('../core/plan-activo.js');
+  /** @type {Record<string, any>|null} */
+  let usada = null;
+  let opcionesForce = {
+    verificarSpec: (/** @type {Record<string, any>} */ estado) => idm.verificarAprobacionDeSpec(cwd, estado),
+    localizarPlan: (/** @type {Record<string, any>} */ estado) => localizarPlan(cwd, estado),
+    verificarEvidencia: (/** @type {Record<string, any>} */ estado, /** @type {string} */ to) => {
+      const r = etapas.evidenciaPara(cwd, estado, to);
+      if (r.ok === false) return r.motivo;
+      usada = r.constancia;
+      return null;
+    },
+  };
   if (force) {
     const motivo = idm.motivoDeArgs(args);
     if (!motivo || motivo.length < idm.MIN_MOTIVO) {
-      console.error(`✗ --force exige un motivo de al menos ${idm.MIN_MOTIVO} caracteres: fragua step ${paso} --force --motivo "por qué"`);
+      console.error(`✗ --force exige un motivo de al menos ${idm.MIN_MOTIVO} caracteres: fragua step ${paso} --force --motivo "escribe aquí el motivo"`);
       process.exit(1);
     }
     opcionesForce = { ...opcionesForce, motivo, quien: idm.identidadDelAprobador(cwd), firmar: (payload) => idm.firmarEvento(cwd, payload) };
@@ -254,15 +296,25 @@ async function cmdStep(args, cwd) {
 
   if (!resultado.ok) {
     console.error(`✗ ${resultado.error}`);
-    if (!force) {
-      console.error(`  Para forzar la transición: fragua step ${paso} --force --motivo "por qué"`);
+    // Solo se propone forzar lo que forzar puede saltar: una guarda. Una transición que no existe o una etapa de otra
+    // especificación no se arreglan así
+    if (!force && /^Guard bloqueó/.test(resultado.error ?? '') && !resultado.error?.includes('--force --motivo')) {
+      console.error(`  Para forzar la transición: fragua step ${paso} --force --motivo "escribe aquí el motivo"`);
     }
     process.exit(1);
   }
 
-  console.log(`${COLORES.verde('✓')} Pipeline avanzado: ${COLORES.cyan(desde)} → ${COLORES.verde(paso)}`);
+  console.log(confirma
+    ? `${COLORES.verde('✓')} Etapa confirmada: ${COLORES.verde(paso)}`
+    : `${COLORES.verde('✓')} Pipeline avanzado: ${COLORES.cyan(desde)} → ${COLORES.verde(paso)}`);
   console.log(`  ${STEP_LABELS[paso]}`);
-  if (force) console.log(COLORES.amarillo('  (modo --force: guards omitidos)'));
+  if (resultado.cicloNuevo) {
+    const { anterior, activa } = resultado.cicloNuevo;
+    console.log(COLORES.amarillo(`  Empieza el ciclo de «${activa}»${anterior ? ` tras el de «${anterior}»` : ''}: su plan, su aprobación en la conversación, las tareas generadas y lo que anotó el motor no cuentan para esta.`));
+    if (existsSync(join(cwd, '.sdd', 'estado-tareas.json'))) console.log(COLORES.amarillo('  Ojo: .sdd/estado-tareas.json es una lista común del proyecto y no distingue especificaciones. Sustitúyela por la de esta o usa la de su carpeta.'));
+  }
+  if (force) console.log(COLORES.amarillo('  (modo --force: guards omitidos; queda firmado en el registro y a la vista en fragua status)'));
+  if (usada) console.log(`  ${etapas.describirEvidencia(usada)}`);
 
   const next = fsm.availableTransitions();
   if (next.length > 0) {
@@ -290,7 +342,12 @@ async function cmdValidate(cwd) {
   const fsm   = new PipelineStateMachine(store, log);
 
   const step  = fsm.currentStep();
-  const warns = fsm.validateCurrentStep();
+  const { evidenciaPara } = await import('../core/evidencia/etapas.js');
+  const { localizarPlan } = await import('../core/plan-activo.js');
+  const warns = fsm.validateCurrentStep({
+    verificarEvidencia: (estado, to) => { const r = evidenciaPara(cwd, estado, to); return r.ok === false ? r.motivo : null; },
+    localizarPlan: (estado) => localizarPlan(cwd, estado),
+  });
 
   if (warns.length === 0) {
     console.log(COLORES.verde(`✓ Paso "${step}" cumple todas las precondiciones`));
@@ -315,9 +372,20 @@ async function cmdReset(args, cwd) {
   const log   = new EventLog(join(cwd, '.sdd', 'observabilidad'));
   const fsm   = new PipelineStateMachine(store, log);
 
+  const idm = await import('../core/aprobaciones-identidad.js');
   const desde = fsm.currentStep();
-  fsm.forceStep('idea');
+  let sinFirma = null;
+  fsm.forceStep('idea', {
+    motivo: idm.motivoDeArgs(args),
+    quien: desde === 'idea' ? null : idm.identidadDelAprobador(cwd),
+    // Reiniciar sirve para recuperarse: si no se puede firmar se reinicia igual, pero se dice
+    firmar: (payload) => { try { return idm.firmarEvento(cwd, payload); } catch (e) { sinFirma = e.message; return null; } },
+  });
   console.log(COLORES.amarillo(`Pipeline reseteado: ${desde} → idea`));
+  if (desde !== 'idea') console.log('Queda anotado como paso forzado (fragua status lo muestra).');
+  if (['plan', 'tasks', 'code', 'done'].includes(desde)) console.log('Reiniciar no hace falta para empezar otra especificación: escríbela con /sdd.especificar, apruébala (fragua aprobar spec) y usa fragua step plan.');
+  console.log('Tras reiniciar, /sdd.especificar deja la etapa en «spec»; desde ahí se recorre como la primera vez (aprobación firmada incluida).');
+  if (sinFirma !== null) console.log(COLORES.amarillo(`⚠️  El registro del reinicio quedó SIN firma: ${sinFirma}`));
   console.log('Los artefactos .sdd/ se conservan. Usa fragua status para verificar.');
 }
 

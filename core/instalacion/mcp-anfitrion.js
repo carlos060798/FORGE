@@ -31,6 +31,18 @@ export const PERFILES_SERVIDOR = Object.freeze(['completo', 'verificacion', 'gua
 const CLAVES_TRANSPORTE = Object.freeze(['type', 'command', 'args', 'url', 'httpUrl', 'serverUrl']);
 
 /**
+ * Lo que hay en `obj` siguiendo una raíz con puntos (`mcp.servers`); undefined si no está.
+ * @param {any} obj @param {string} raiz @returns {any}
+ */
+export const valorEnRaiz = (obj, raiz) => raiz.split('.').reduce((o, k) => (o !== null && typeof o === 'object' && Object.hasOwn(o, k) ? o[k] : undefined), obj);
+
+/** `{ a: { b: valor } }` a partir de la raíz `a.b`, conservando lo que `obj` ya tuviera en el camino. @returns {any} */
+function conRaiz(/** @type {any} */ obj, /** @type {string[]} */ partes, /** @type {any} */ valor) {
+  const [k, ...resto] = partes;
+  return { ...obj, [k]: resto.length ? conRaiz(esObjeto(obj?.[k]) ? obj[k] : {}, resto, valor) : valor };
+}
+
+/**
  * @typedef {Object} ResultadoFusion
  * @property {string} texto      Texto resultante (el original, intacto, si `cambiado` es false o hay `error`).
  * @property {boolean} cambiado
@@ -147,8 +159,12 @@ export function planMcp(clave, opciones = {}) {
   }
 
   if (m === null) {
-    const base = JSON.stringify({ mcpServers: { [NOMBRE_SERVIDOR]: { command: lanzador.command, args } } }, null, 2) + '\n';
-    const fragmento = `# sin confirmar: la documentación oficial leída no confirma el archivo ni el formato de ${perfil.nombre}; adapta este fragmento a su configuración\n${base}`;
+    // Donde la forma está documentada pero va en un archivo de la persona, se muestra esa forma; donde no, la más extendida
+    const manual = perfil.mcpManual;
+    const base = manual ? manual.fragmento(lanzador.command, args) : JSON.stringify({ mcpServers: { [NOMBRE_SERVIDOR]: { command: lanzador.command, args } } }, null, 2) + '\n';
+    const fragmento = manual
+      ? `# sin confirmar: Fragua no confirma un archivo de proyecto para ${perfil.nombre}; la forma documentada va en ${manual.donde}\n${base}`
+      : `# sin confirmar: la documentación oficial leída no confirma el archivo ni el formato de ${perfil.nombre}; adapta este fragmento a su configuración\n${base}`;
     return {
       clave, confirmado: false, ruta: null, formato: null, transporte, transporteSolicitado, fragmento,
       fusionar: (previo) => falla(`${perfil.nombre}: sin dialecto MCP confirmado; no se escribe nada (pega el fragmento a mano)`, previo),
@@ -168,16 +184,17 @@ export function planMcp(clave, opciones = {}) {
   /** @type {Record<string, any>} */
   let entrada;
   if (transporte === 'stdio') {
-    entrada = { ...(m.tipoStdio ? { type: m.tipoStdio } : {}), command: lanzador.command, args };
+    entrada = { ...(m.tipoStdio ? { type: m.tipoStdio } : {}), ...(m.ordenEnLista ? { command: [lanzador.command, ...args] } : { command: lanzador.command, args }) };
   } else {
     const tk = /** @type {NonNullable<typeof m.tokenHttp>} */ (m.tokenHttp);
     entrada = {
       ...(m.tipoHttp ? { type: m.tipoHttp } : {}),
       [/** @type {string} */ (m.urlHttp)]: url,
       ...(tk.modo === 'cabecera' ? { headers: { Authorization: cabeceraToken(tk.sintaxis) } } : { [tk.clave]: VARIABLE_TOKEN }),
+      ...(m.extraHttp ?? {}),
     };
   }
-  const fragmento = JSON.stringify({ [m.raiz]: { [NOMBRE_SERVIDOR]: entrada } }, null, 2) + '\n';
+  const fragmento = JSON.stringify(conRaiz({}, m.raiz.split('.'), { [NOMBRE_SERVIDOR]: entrada }), null, 2) + '\n';
   return {
     clave, confirmado: true, ruta: m.archivo, formato: 'json', transporte, transporteSolicitado, fragmento,
     fusionar: (previo) => fusionarJson(previo, m.raiz, NOMBRE_SERVIDOR, entrada), aprobacion: m.aprobacion, variableEntorno, avisos,
@@ -206,6 +223,8 @@ function avisosAprobacion(existente) {
 function combinarEntrada(existente, entrada) {
   const base = esObjeto(existente) ? { ...existente } : {};
   for (const k of CLAVES_TRANSPORTE) delete base[k];
+  // `oauth: false` solo lo pone Fragua en la entrada remota; una configuración de OAuth de la persona se conserva
+  if (base.oauth === false) delete base.oauth;
   const previas = esObjeto(base.headers) ? base.headers : null;
   delete base.headers;
   /** @type {Record<string, any>} */
@@ -222,8 +241,9 @@ function combinarEntrada(existente, entrada) {
   return resultado;
 }
 
-/** Sangrado del archivo: el de la primera línea sangrada, o dos espacios. @param {string} cuerpo @returns {string|number} */
+/** Sangrado del archivo: el de la primera línea sangrada; sin saltos de línea (un archivo compacto en una línea), ninguno; si no, dos espacios. @param {string} cuerpo @returns {string|number} */
 function detectarSangrado(cuerpo) {
+  if (!cuerpo.trim().includes('\n')) return 0;
   const m = /^([ \t]+)\S/m.exec(cuerpo);
   if (!m) return 2;
   return m[1].startsWith('\t') ? '\t' : m[1].length;
@@ -245,8 +265,9 @@ export function serializarComo(obj, cuerpo) {
  * @returns {ResultadoFusion}
  */
 function fusionarJson(previo, raiz, nombre, entrada) {
+  const partes = raiz.split('.');
   if (previo === null || previo === undefined || previo.trim() === '') {
-    return { texto: JSON.stringify({ [raiz]: { [nombre]: entrada } }, null, 2) + '\n', cambiado: true, avisos: [] };
+    return { texto: JSON.stringify(conRaiz({}, partes, { [nombre]: entrada }), null, 2) + '\n', cambiado: true, avisos: [] };
   }
   const bom = previo.startsWith('﻿');
   const cuerpo = bom ? previo.slice(1) : previo;
@@ -255,8 +276,17 @@ function fusionarJson(previo, raiz, nombre, entrada) {
     return falla(`no es un JSON estricto (${/** @type {Error} */ (e).message}); si lleva comentarios, añade el fragmento a mano`, previo);
   }
   if (!esObjeto(obj)) return falla('no es un objeto JSON', previo);
-  if (obj[raiz] !== undefined && !esObjeto(obj[raiz])) return falla(`«${raiz}» no es un objeto`, previo);
-  const servidores = obj[raiz] ?? {};
+  // Cada tramo de la raíz tiene que ser un objeto o no estar
+  for (let i = 1; i <= partes.length; i++) {
+    const tramo = partes.slice(0, i).join('.');
+    const v = valorEnRaiz(obj, tramo);
+    if (v !== undefined && !esObjeto(v)) return falla(`«${tramo}» no es un objeto (los servidores van en «${raiz}»)`, previo);
+  }
+  // Una entrada del mismo nombre un nivel más arriba es la forma anterior: con las dos, la herramienta tendría dos definiciones
+  if (partes.length > 1 && valorEnRaiz(obj, `${partes.slice(0, -1).join('.')}.${nombre}`) !== undefined) {
+    return falla(`ya hay «${partes.slice(0, -1).join('.')}.${nombre}» en la forma anterior: muévela a «${raiz}.${nombre}» o bórrala y repite`, previo);
+  }
+  const servidores = valorEnRaiz(obj, raiz) ?? {};
   const existente = servidores[nombre];
   if (existente !== undefined && !esObjeto(existente)) return falla(`«${raiz}.${nombre}» no es un objeto`, previo);
 
@@ -264,7 +294,7 @@ function fusionarJson(previo, raiz, nombre, entrada) {
   const avisos = avisosAprobacion(existente);
   if (existente !== undefined && canon(existente) === canon(nueva)) return { texto: previo, cambiado: false, avisos };
 
-  const texto = serializarComo({ ...obj, [raiz]: { ...servidores, [nombre]: nueva } }, cuerpo);
+  const texto = serializarComo(conRaiz(obj, partes, { ...servidores, [nombre]: nueva }), cuerpo);
   if (existente !== undefined) avisos.push(`se actualizó la entrada «${nombre}» que ya existía (las claves que no son del transporte se conservaron)`);
   return { texto: (bom ? '﻿' : '') + texto, cambiado: true, avisos };
 }

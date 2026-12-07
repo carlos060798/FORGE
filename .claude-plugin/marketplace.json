@@ -5,18 +5,17 @@
     "url": "https://github.com/carlos060798/FORGE"
   },
   "metadata": {
-    "description": "Experimental. Fragua (antes FORGE): desarrollo guiado por especificaciones en español, independiente de la herramienta de código. Plugin para Claude Code; skills, roles y guardián para otras herramientas.",
+    "description": "Experimental. Beta pública. Fragua (antes FORGE). Fragua es un framework de desarrollo guiado por especificaciones en español: una persona aprueba la especificación, otro rol escribe las pruebas, el veredicto lo da el código de salida y un tope de gasto limita las llamadas al modelo. Referencia: Claude Code en Windows; las demás herramientas son experimentales.",
     "version": "5.0.0-beta.1"
   },
   "plugins": [
     {
       "name": "fragua",
       "source": "./",
-      "description": "Experimental. Desarrollo guiado por especificaciones en español, de la idea al código verificado: aprobación humana antes de planificar, pruebas en tu equipo o en Docker y 38 comandos, 14 agentes y 30 skills. Motor con proveedores Anthropic, OpenAI y Ollama. En otras herramientas de código recibe skills y roles; el guardián por hooks es opcional y está sin probar.",
+      "description": "Experimental. Beta pública. Fragua es un framework de desarrollo guiado por especificaciones en español: una persona aprueba la especificación, otro rol escribe las pruebas, el veredicto lo da el código de salida y un tope de gasto limita las llamadas al modelo. Referencia: Claude Code en Windows; las demás herramientas son experimentales. 14 agentes, 38 comandos y 30 skills. Motor con proveedores Anthropic, OpenAI y compatibles, Ollama y Gemini. Qué recibe cada herramienta y cómo queda en ella el guardián: docs/ANFITRIONES.md.",
       "version": "5.0.0-beta.1",
       "author": {
-        "name": "Carlos Danilo Angarita",
-        "email": "daniloangaritagarcia@gmail.com"
+        "name": "Carlos Danilo Angarita"
       },
       "homepage": "https://github.com/carlos060798/FORGE",
       "license": "MIT",

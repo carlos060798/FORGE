@@ -1,0 +1,45 @@
+Fragua (FORGE)
+Este proyecto se distribuye bajo la licencia MIT (ver LICENSE).
+
+Este paquete incluye contenido adaptado de un proyecto con otra licencia. Este archivo
+recoge su origen y los cambios hechos, como pide la licencia Apache-2.0 para las obras
+derivadas.
+
+--------------------------------------------------------------------------------
+open-design (repositorio nexu-io/open-design)
+--------------------------------------------------------------------------------
+
+Licencia del proyecto de origen: Apache License, Version 2.0.
+Texto de la licencia: https://www.apache.org/licenses/LICENSE-2.0
+Repositorio de origen: https://github.com/nexu-io/open-design
+(comprobado el 2026-12-06 en su archivo LICENSE: texto estándar de Apache License, Version 2.0, con la
+línea «Copyright 2026 Open Design contributors». El repositorio de origen no tiene un archivo NOTICE en su raíz.)
+
+Archivos de este paquete adoptados o adaptados de ese proyecto:
+
+  craft/anti-ai-slop.md
+  craft/accessibility-baseline.md
+  craft/color.md
+  craft/typography.md
+
+Qué se hizo: los cuatro archivos son reglas de diseño para agentes. En este paquete están escritos en español
+(los títulos, en parte, en inglés) y tres de ellos llevan «FORGE Craft» en el título. El 2026-12-06 un asistente de IA los comparó, por lectura, con el
+texto público del origen (commit de4359c6 de ese repositorio): le parecieron reescrituras con otra estructura y otros ejemplos, y no
+encontró texto copiado literalmente; ninguna persona ha revisado esa comparación. Lo que sí coincide son ideas y listas: la idea de «siete reglas cardinales» y la lista
+de colores índigo de Tailwind en anti-ai-slop.md, y la exigencia de contraste mínimo, de teclado y de texto alternativo en el
+resto. La comparación fue por lectura, hecha por un asistente de IA, sin herramienta de similitud y sin revisión de una persona: no se da ningún porcentaje y el grado de copia no está verificado. Esta comprobación (X-01) sigue pendiente de un tercero. Mantener estos archivos en el paquete (T-09) lo decidió por omisión un asistente: es provisional y está pendiente de confirmación de la persona titular.
+
+Los archivos del origen declaran a su vez que están adaptados de refero_skill (licencia MIT, de Refero Design). Esa
+procedencia se menciona aquí por transparencia; este paquete no ha comparado sus archivos con refero_skill.
+
+Referencia sin copia comprobada:
+
+  skills/critica-diseno/SKILL.md dice estar inspirada en la skill «critique-theater» de
+  ese mismo proyecto. No se ha comprobado si contiene texto suyo: no verificado.
+
+Si una revisión posterior, con una herramienta de similitud, encontrara una copia sustancial de alguna parte, la licencia
+Apache-2.0 exige conservar los avisos de derechos de autor, de patentes, de marcas y de atribución del original y marcar los
+cambios. El único aviso de derechos de autor del origen es «Copyright 2026 Open Design contributors» (en su LICENSE); su
+repositorio no trae NOTICE.
+
+Este archivo es solo informativo y no modifica la licencia de ninguna parte del paquete.

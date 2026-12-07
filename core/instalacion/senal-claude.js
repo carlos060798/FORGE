@@ -9,11 +9,13 @@
  * `process.env`.
  */
 
+import { PERFILES } from '../enrutador/perfiles.js';
+import { hayOtraSenal } from './senal-entorno.js';
+
 /**
  * @param {Record<string, string | undefined>} env
  * @returns {boolean}
  */
 export function hayOtraSenalDeClaude(env) {
-  const hay = (/** @type {string} */ k) => typeof env[k] === 'string' && env[k] !== '';
-  return hay('CLAUDECODE') || hay('CLAUDE_CODE_ENTRYPOINT');
+  return hayOtraSenal(PERFILES.claude, env);
 }

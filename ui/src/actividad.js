@@ -1,24 +1,11 @@
 // @ts-check
 /**
- * Vista Actividad — feed en tiempo real del consumo de agentes FORGE
+ * Vista Actividad — feed en tiempo real del consumo de agentes de Fragua
  * Polling cada 3 segundos contra /actividad
  */
 
 import { onConsumo } from "/src/sse.js";
-
-function esc(str) {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function formatBytes(bytes) {
-  if (!bytes || bytes === 0) return "–";
-  if (bytes < 1024) return `${bytes} B`;
-  return `${(bytes / 1024).toFixed(1)} KB`;
-}
+import { esc, formatBytes, objetos, propio } from "/src/texto.js";
 
 const AGENTE_EMOJI = {
   arquitecto: "🏗️",
@@ -37,18 +24,19 @@ const AGENTE_EMOJI = {
 };
 
 function agenteEmoji(agente) {
-  return AGENTE_EMOJI[agente] || "🤖";
+  return propio(AGENTE_EMOJI, agente) ?? "🤖";
 }
 
 let ultimoTs = null;
 let hayNuevo = false;
 
-function renderFeed(actividad) {
+function renderFeed(datos) {
   const container = document.getElementById("actividad-feed");
   const indicador = document.getElementById("actividad-indicador");
   if (!container) return;
 
-  if (!actividad || actividad.length === 0) {
+  const actividad = objetos(datos);
+  if (actividad.length === 0) {
     container.innerHTML = `
       <div class="empty-state">
         <p>Aún no hay actividad registrada.</p>
@@ -94,7 +82,7 @@ async function actualizarActividad() {
   } catch {
     const container = document.getElementById("actividad-feed");
     if (container && container.innerHTML === "") {
-      container.innerHTML = '<p class="error-state">No se pudo conectar con el servidor FORGE.</p>';
+      container.innerHTML = '<p class="error-state">No se pudo conectar con el servidor de Fragua.</p>';
     }
   }
 }

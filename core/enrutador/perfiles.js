@@ -69,11 +69,18 @@
  *   orden registrada empieza a buscar la copia del guardián por ella (null: solo desde la carpeta de la sesión).
  * @property {boolean} bloqueoPorSalida  true: la orden registrada entrega el bloqueo por la salida estructurada de la herramienta (con
  *   código 0), porque la herramienta puede perder el código 2 (Codex en Windows lanza el hook con PowerShell, que lo convierte en 1).
+ * @property {string|null} [plantillaPaquete]  Solo con `registro: 'plantilla'`: ruta, dentro del paquete, de la plantilla de configuración
+ *   de hooks que el instalador copia a `archivo` (relativa, con `/`). Ausente o null: el registro es por fusión y no hay plantilla.
+ * @property {{ comando: readonly string[], conArgs: string, anteFallos: string }|null} [versionMinima]  Versiones de la herramienta que
+ *   importan para el guardián (`x.y.z`): `conArgs` es desde la que entiende el registro que escribe Fragua y `anteFallos` desde la que
+ *   detiene la acción ante cualquier fallo del hook; `comando` es la orden (la del `ejecutable`, con sus argumentos) que dice la versión.
+ *   Ausente o null: Fragua no exige ninguna.
  *
  * @typedef {Object} PerfilMcp
  * @property {string} archivo         Archivo del proyecto donde se declara el servidor.
  * @property {'json'|'toml'} formato
- * @property {string} raiz            Clave (o tabla) donde viven los servidores: `mcpServers`, `mcp_servers`.
+ * @property {string} raiz            Clave (o tabla) donde viven los servidores: `mcpServers`, `mcp_servers`; en JSON admite puntos
+ *   (`mcp.servers`).
  * @property {string|null} urlHttp    Clave de la URL del transporte Streamable HTTP (`url`, `httpUrl`, `serverUrl`); null: no confirmado.
  * @property {string|null} tipoHttp   Valor de `type` para HTTP donde la herramienta lo pide (`http`); null: no lleva `type`.
  * @property {{ modo: 'variable', clave: string } | { modo: 'cabecera', sintaxis: string } | null} tokenHttp
@@ -83,6 +90,10 @@
  *   documentación no confirma ninguna forma, así que solo se ofrece stdio.
  * @property {string|null} tipoStdio  Valor de `type` para stdio donde la herramienta lo escribe (Claude Code: `stdio`); null: sin `type`.
  * @property {string} aprobacion      Qué aprobación humana exige la herramienta (texto para `doctor`).
+ * @property {boolean} [ordenEnLista] true: `command` es una lista que lleva la orden y sus argumentos (no hay `args`).
+ * @property {Readonly<Record<string, unknown>>} [extraHttp]  Claves fijas de la entrada HTTP (`oauth: false` donde, si no, intentaría OAuth).
+ * @property {readonly string[]} [rutasAntiguas]  Otros archivos donde una versión anterior de la herramienta declaraba servidores MCP
+ *   (relativos al proyecto, o con `~/`): `fragua doctor` también los revisa. Ausente o vacío: no hay ninguno.
  *
  * @typedef {Object} PerfilGlobal
  * @property {boolean} admitido
@@ -128,6 +139,8 @@ const CAMPOS_CON_PERMISOS = Object.freeze([...CAMPOS_ESTANDAR, 'allowed-tools'])
 
 const SIN_PUENTE = null;
 const NO_GLOBAL_CONFIRMADO = (/** @type {string} */ nombre) => ({ admitido: false, base: null, motivo: `la carpeta personal de ${nombre} para skills no está confirmada en su documentación; instala por proyecto` });
+/** La documentación admite una carpeta personal, pero Fragua todavía no instala en ella. */
+const SIN_INSTALADOR_GLOBAL = (/** @type {string} */ nombre, /** @type {string} */ carpetas) => ({ admitido: false, base: null, motivo: `Fragua todavía no instala en la carpeta personal de ${nombre} (su documentación admite ${carpetas}); instala por proyecto` });
 
 /**
  * Lo que el instalador y el diagnóstico necesitan saber de cada herramienta además de su formato. Es dato, no rama: una
@@ -146,8 +159,23 @@ const NO_GLOBAL_CONFIRMADO = (/** @type {string} */ nombre) => ({ admitido: fals
  * @property {readonly { origen: string, destino: string, nota: string }[]} archivosExtra  Archivos propios que se copian si no existen.
  * @property {boolean} seccionEnInstrucciones Además del puente, recibe la sección de Fragua en su archivo de instrucciones.
  * @property {string|null} ejecutable         Orden de la herramienta que se busca en el PATH para avisar si falta; null: no se avisa.
+ * @property {readonly string[]} senalesDeEntorno  Variables de entorno que define la propia herramienta AL ARRANCAR (no el terminal de un
+ *   editor): si alguna está puesta, se está trabajando desde ella aunque su orden no esté en el PATH. Vacío: ninguna conocida.
+ * @property {readonly string[]} senalesEnHooks  Variables que la herramienta define solo dentro de un hook o de un agente suyo: dicen que
+ *   un hook corre en ella, pero no que se esté instalando desde ella. Vacío: ninguna conocida.
+ * @property {string|null} identidadAgente    Variable con la que la herramienta dice qué agente actúa (una de `senalesDeEntorno` o de
+ *   `senalesEnHooks`); null: no la tiene (Fragua usa `FRAGUA_AGENTE`).
  * @property {readonly { proyecto: string, usuario: string|null }[]} leeTambien  Otras carpetas de skills que la herramienta lee
  *   además de la suya: si ya se instalan para otra, no recibe una segunda copia (que sería un duplicado).
+ * @property {readonly string[]} leeSinCompartir  Carpetas de skills que además lee pero que Fragua no comparte con ella (la de Claude
+ *   Code lleva comandos en vez de sus skills; otras solo las lee una de sus interfaces): si se instalan, se avisa de la repetición.
+ * @property {string|null} precedenciaDeSkills  Lo que la documentación dice que pasa con una skill repetida, cuando resuelve cuál
+ *   usa (entonces no hay nada que avisar); null: no lo documenta.
+ * @property {string|null} noActiva         Qué no activa Fragua en esta herramienta (aviso al instalar); null: nada que avisar.
+ * @property {readonly string[]} instruccionesAntes  Archivos que la herramienta prefiere a `AGENTS.md`: con uno presente no lo lee.
+ * @property {{ clave: string, archivo: string }|null} cargaHooksDe  Hooks de otra herramienta que esta carga además de los suyos.
+ * @property {{ donde: string, fragmento: (comando: string, args: string[]) => string }|null} mcpManual  Forma documentada del servidor
+ *   MCP cuando va en un archivo que Fragua no escribe (el de la persona): solo se muestra.
  */
 
 /** @typedef {FormatoDeHerramienta & PerfilInstalacion} Perfil */
@@ -156,8 +184,12 @@ const NO_GLOBAL_CONFIRMADO = (/** @type {string} */ nombre) => ({ admitido: fals
 const INSTALACION_COMUN = Object.freeze({
   senales: [], instalada: [], cubreRoles: false, rutasGlobales: null, guardianPorDefecto: false, copiaDelGuardian: '.fragua/guardian',
   registrarEnUpdate: true, guardianGlobal: false, registro: /** @type {'fusion'} */ ('fusion'), archivosExtra: [], seccionEnInstrucciones: false, ejecutable: null,
-  leeTambien: [],
+  senalesDeEntorno: [], senalesEnHooks: [], identidadAgente: null,
+  leeTambien: [], leeSinCompartir: [], precedenciaDeSkills: null, noActiva: null, instruccionesAntes: [], cargaHooksDe: null, mcpManual: null,
 });
+
+/** La carpeta común como carpeta ajena que también se lee (y con la que se comparte si ya se instala) */
+const COMUN = Object.freeze([{ proyecto: '.agents/skills', usuario: '~/.agents/skills' }]);
 
 /** @type {Readonly<Record<string, Partial<PerfilInstalacion>>>} */
 const INSTALACION = Object.freeze({
@@ -168,6 +200,8 @@ const INSTALACION = Object.freeze({
     guardianPorDefecto: true, copiaDelGuardian: '.claude/hooks', registrarEnUpdate: false, guardianGlobal: true, registro: 'plantilla',
     archivosExtra: [{ origen: 'configuracion-ejemplo/.claudeignore', destino: '.claudeignore', nota: 'excluye node_modules, dist y la observabilidad del contexto' }],
     seccionEnInstrucciones: true, ejecutable: 'claude',
+    // Las dos primeras las define Claude Code al arrancar; las otras dos, solo en un hook o un agente suyo
+    senalesDeEntorno: ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'], senalesEnHooks: ['CLAUDE_AGENT_NAME', 'CLAUDE_SESSION_ID'], identidadAgente: 'CLAUDE_AGENT_NAME',
   },
   codex: { senales: ['.codex'], rutasGlobales: { skills: '~/.agents/skills', comandos: null, agentes: '~/.codex/agents' } },
   gemini: {
@@ -179,13 +213,37 @@ const INSTALACION = Object.freeze({
     senales: ['.agents/hooks.json', '.agents/mcp_config.json', '.agents/rules', '.agents/agents'],
     rutasGlobales: { skills: '~/.gemini/config/skills', comandos: null, agentes: '~/.gemini/config/agents' },
   },
-  copilot: { senales: ['.github/copilot-instructions.md', '.github/skills', '.github/agents'] },
-  cursor: { senales: ['.cursor'] },
-  windsurf: { senales: ['.devin', '.windsurf'] },
-  opencode: { senales: ['.opencode', 'opencode.json'] },
+  // Carpetas leídas según la documentación de cada una el 2026-12-05 (docs/COMPATIBILIDAD.md)
+  copilot: { senales: ['.github/copilot-instructions.md', '.github/skills', '.github/agents'], leeTambien: COMUN, leeSinCompartir: ['.claude/skills'] },
+  cursor: { senales: ['.cursor'], leeTambien: COMUN, leeSinCompartir: ['.claude/skills'] },
+  windsurf: {
+    senales: ['.devin', '.windsurf'], leeTambien: COMUN,
+    // Las tres últimas las documenta su CLI, no su escritorio: no se comparten
+    leeSinCompartir: ['.claude/skills', '.github/skills', '.kiro/skills'],
+    cargaHooksDe: { clave: 'claude', archivo: '.claude/settings.json' },
+  },
+  opencode: {
+    senales: ['.opencode', 'opencode.json'], leeTambien: COMUN, leeSinCompartir: ['.claude/skills'],
+    precedenciaDeSkills: 'con dos skills del mismo nombre usa la de `.opencode/skills`',
+  },
   kiro: { senales: ['.kiro'] },
-  zed: { senales: ['.zed'] },
-  goose: { senales: ['.goosehints'] },
+  zed: {
+    senales: ['.zed'],
+    noActiva: 'Fragua no registra guardián ni servidor MCP en Zed: las reglas de AGENTS.md se piden, no se imponen. Zed solo carga las skills de un proyecto que hayas marcado de confianza.',
+    // zed.dev/docs/ai/instructions: usa solo el primer archivo que exista de esta lista, en este orden, antes de AGENTS.md
+    instruccionesAntes: ['.rules', '.cursorrules', '.windsurfrules', '.clinerules', '.github/copilot-instructions.md', 'AGENT.md'],
+    mcpManual: {
+      donde: 'tu archivo de ajustes de Zed (zed: open settings file)',
+      fragmento: (comando, args) => JSON.stringify({ context_servers: { fragua: { command: comando, args, env: {} } } }, null, 2) + '\n',
+    },
+  },
+  goose: {
+    senales: ['.goosehints'], leeSinCompartir: ['.claude/skills'],
+    mcpManual: {
+      donde: 'tu ~/.config/goose/config.yaml',
+      fragmento: (comando, args) => ['extensions:', '  fragua:', '    name: Fragua', '    type: stdio', `    cmd: ${JSON.stringify(comando)}`, `    args: [${args.map((a) => JSON.stringify(a)).join(', ')}]`, '    enabled: true', '    timeout: 300', ''].join('\n'),
+    },
+  },
   agents: { senales: ['.agents/skills'] },
 });
 
@@ -208,10 +266,14 @@ const FORMATOS = Object.freeze({
       desactivan: Object.freeze(['.claude/settings.local.json']), variableRaiz: 'CLAUDE_PROJECT_DIR', bloqueoPorSalida: false,
       archivo: '.claude/settings.json', tipo: 'orden', eventoAntes: 'PreToolUse', eventoDespues: 'PostToolUse', posteriores: ['memoria', 'contexto', 'convenciones'],
       bloqueo: 'codigo-2-o-json', fallaAbierto: false, aprobacionHumana: false, aprobacion: null,
+      // Versiones citadas en ADR-67 (documentación leída el 2026-12-04): no comprobadas en una sesión real
+      plantillaPaquete: '.claude-plugin/.claude/settings.json',
+      versionMinima: { comando: ['claude', '--version'], conArgs: '2.1.139', anteFallos: '2.1.295' },
     },
     mcp: {
       archivo: '.mcp.json', formato: 'json', raiz: 'mcpServers', urlHttp: 'url', tipoHttp: 'http',
       tokenHttp: { modo: 'cabecera', sintaxis: '${VAR}' }, tipoStdio: 'stdio',
+      rutasAntiguas: ['mcp.json', '~/.claude/mcp.json'],
       aprobacion: 'Claude Code deja el servidor de `.mcp.json` «pendiente de aprobación» hasta que una persona lo aprueba en una sesión interactiva (`/mcp`).',
     },
     global: { admitido: true, base: '~/.claude', motivo: null },
@@ -312,7 +374,7 @@ const FORMATOS = Object.freeze({
   },
   copilot: {
     clave: 'copilot', nombre: 'GitHub Copilot',
-    fuente: 'https://code.visualstudio.com/docs/copilot/customization/agent-skills', consultado: '2026-10-13',
+    fuente: 'https://docs.github.com/en/copilot/concepts/agents/about-agent-skills', consultado: '2026-12-05',
     invocacion: 'automática por descripción; /<nombre> en el chat', ejemplo: '/forge', prefijo: '/',
     skills: { proyecto: '.github/skills', usuario: null, descripcionMax: null, cuerpoMaxBytes: null, campos: CAMPOS_ESTANDAR },
     comandos: { formato: 'skills', carpeta: null, extension: null, argumentos: null },
@@ -323,16 +385,23 @@ const FORMATOS = Object.freeze({
       archivo: '.github/hooks/fragua-guardian.json', tipo: 'orden', eventoAntes: 'preToolUse', eventoDespues: 'postToolUse', posteriores: ['memoria', 'contexto', 'convenciones'],
       bloqueo: 'codigo-distinto-de-0', fallaAbierto: false, aprobacionHumana: false, aprobacion: null,
     },
-    mcp: null,
-    global: NO_GLOBAL_CONFIRMADO('GitHub Copilot'),
+    // Copilot CLI (cli-command-reference) y VS Code (reference/mcp-configuration), 2026-12-05: `.mcp.json` en la raíz, `mcpServers`.
+    // Es el archivo de Claude Code y sigue editable por la misma decisión del dueño. Sin probar en la herramienta
+    mcp: {
+      archivo: '.mcp.json', formato: 'json', raiz: 'mcpServers', urlHttp: 'url', tipoHttp: 'http',
+      tokenHttp: { modo: 'cabecera', sintaxis: '${VAR}' }, tipoStdio: 'stdio',
+      aprobacion: 'Según su documentación, Copilot CLI carga los servidores del proyecto solo en una carpeta de confianza (sin sesión interactiva hace falta `--trust-folder`). Es el mismo `.mcp.json` que lee Claude Code.',
+    },
+    global: SIN_INSTALADOR_GLOBAL('GitHub Copilot', '~/.copilot/skills y ~/.agents/skills'),
     sustituciones: { rutaPaquete: null, rutaProyecto: null, argumentosEnSkill: null, textoNativo: false },
     contexto: { nota: 'Sin presupuesto documentado en lo leído.' },
     carpetaPropia: true,
-    sinConfirmar: ['nombres de herramienta del hook de la CLI', 'ubicación y formato del servidor MCP (la documentación de VS Code marca .vscode/mcp.json con raíz servers como formato obsoleto y recomienda mcpServers; 2026-12-03)'],
+    sinConfirmar: ['claves de toolArgs de cada herramienta del hook', 'directorio e intérprete con que se lanza el hook', 'sintaxis de las variables en las cabeceras del servidor HTTP en la CLI (se usa la que documenta VS Code para `.mcp.json`)'],
   },
   cursor: {
     clave: 'cursor', nombre: 'Cursor',
-    fuente: 'https://cursor.com/docs/context/skills', consultado: '2026-12-01',
+    // El 2026-12-05 cursor.com redirige su documentación a docs.grok.com, que la titula «Grok Build»; las rutas siguen en `.cursor/`
+    fuente: 'https://docs.grok.com/build/agents-window/skills', consultado: '2026-12-05',
     invocacion: '/<nombre> en el chat del agente; automática', ejemplo: '/forge', prefijo: '/',
     skills: { proyecto: '.cursor/skills', usuario: null, descripcionMax: null, cuerpoMaxBytes: null, campos: CAMPOS_ESTANDAR },
     comandos: { formato: 'skills', carpeta: null, extension: null, argumentos: null },
@@ -345,17 +414,22 @@ const FORMATOS = Object.freeze({
       posteriores: ['memoria', 'convenciones'],
       bloqueo: 'codigo-2-o-json', fallaAbierto: false, aprobacionHumana: false, aprobacion: null,
     },
-    mcp: null,
-    global: NO_GLOBAL_CONFIRMADO('Cursor'),
+    // docs.grok.com/build/agents-window/mcp, 2026-12-05: `.cursor/mcp.json`, `mcpServers`, `${env:NOMBRE}` en cabeceras. Sin probar
+    mcp: {
+      archivo: '.cursor/mcp.json', formato: 'json', raiz: 'mcpServers', urlHttp: 'url', tipoHttp: null,
+      tokenHttp: { modo: 'cabecera', sintaxis: '${env:VAR}' }, tipoStdio: null,
+      aprobacion: 'Según su documentación, pide aprobación antes de usar las herramientas de un servidor MCP, salvo las que tú hayas permitido.',
+    },
+    global: SIN_INSTALADOR_GLOBAL('Cursor', '~/.cursor/skills y ~/.agents/skills'),
     sustituciones: { rutaPaquete: null, rutaProyecto: null, argumentosEnSkill: null, textoNativo: false },
     contexto: { nota: 'Sin presupuesto documentado en lo leído.' },
     carpetaPropia: true,
-    sinConfirmar: ['ubicación y formato del servidor MCP (la página oficial de MCP no se pudo leer el 2026-12-03: redirige a otro dominio)'],
+    sinConfirmar: ['que las versiones instaladas como «Cursor» sigan lo que ahora se documenta como «Grok Build»', 'la interfaz de terminal de Grok Build usa `.grok/` para sus hooks: Fragua no la cubre', 'si `postToolUse` trae la salida de la herramienta'],
   },
   windsurf: {
     clave: 'windsurf', nombre: 'Windsurf',
-    fuente: 'https://docs.devin.ai/desktop/cascade/skills', consultado: '2026-11-24',
-    invocacion: '@<nombre> en Cascade (sin confirmar: la documentación vigente muestra /<nombre>); automática', ejemplo: '@forge', prefijo: '@',
+    fuente: 'https://docs.devin.ai/desktop/cascade/skills', consultado: '2026-12-05',
+    invocacion: '/<nombre> en el chat; automática por descripción', ejemplo: '/forge', prefijo: '/',
     skills: { proyecto: '.devin/skills', usuario: null, descripcionMax: null, cuerpoMaxBytes: null, campos: CAMPOS_ESTANDAR },
     comandos: { formato: 'skills', carpeta: null, extension: null, argumentos: null },
     agentes: { formato: null, carpeta: null },
@@ -366,84 +440,96 @@ const FORMATOS = Object.freeze({
       bloqueo: 'codigo-2', fallaAbierto: true, aprobacionHumana: false,
       aprobacion: 'Los hooks no corren con el espacio de trabajo en Restricted Mode.',
     },
-    mcp: null,
-    global: NO_GLOBAL_CONFIRMADO('Windsurf'),
+    // docs.devin.ai/cli/extensibility/mcp/configuration y desktop/devin-local/customizations, 2026-12-05: `.devin/mcp_config.json`.
+    // La expansión `${env:…}` solo consta en los campos de OAuth: sin referencia confirmada en cabeceras, solo stdio. Sin probar
+    mcp: {
+      archivo: '.devin/mcp_config.json', formato: 'json', raiz: 'mcpServers', urlHttp: 'url', tipoHttp: null,
+      tokenHttp: null, tipoStdio: null,
+      aprobacion: 'Según su documentación, las herramientas MCP piden aprobación salvo las que tú permitas (`permissions.allow`). Su CLI anterior a la 3000.3 los leía en `.devin/config.json`.',
+    },
+    global: SIN_INSTALADOR_GLOBAL('Windsurf', '~/.config/devin/skills y ~/.agents/skills'),
     sustituciones: { rutaPaquete: null, rutaProyecto: null, argumentosEnSkill: null, textoNativo: false },
     contexto: { nota: 'Sin presupuesto documentado en lo leído.' },
     carpetaPropia: true,
-    sinConfirmar: ['invocación @nombre', 'claves de tool_input de las herramientas de archivo', 'ubicación y formato del servidor MCP (la documentación vigente solo describe el de Devin)'],
+    sinConfirmar: ['claves de tool_input de las herramientas de archivo', 'si el agente Cascade anterior ejecuta los mismos hooks que Devin Local', 'expansión de variables en las cabeceras del servidor MCP'],
   },
   opencode: {
     clave: 'opencode', nombre: 'opencode',
-    fuente: 'https://opencode.ai/docs/skills/', consultado: '2026-11-11',
-    invocacion: 'herramienta skill({name}); /<nombre> solo con opencode/slash', ejemplo: 'skill({ name: "forge" })', prefijo: '',
+    fuente: 'https://opencode.ai/docs/skills/', consultado: '2026-12-05',
+    invocacion: 'automática por descripción (herramienta skill) o @<nombre> en el mensaje', ejemplo: '@forge', prefijo: '',
     skills: { proyecto: '.opencode/skills', usuario: null, descripcionMax: null, cuerpoMaxBytes: null, campos: CAMPOS_ESTANDAR },
     comandos: { formato: 'skills', carpeta: null, extension: null, argumentos: null },
     agentes: { formato: 'opencode', carpeta: '.opencode/agents' },
     instrucciones: { archivo: 'AGENTS.md', leeAgentsMd: true, puente: SIN_PUENTE, limiteBytes: null },
     hooks: {
       desactivan: Object.freeze([]), variableRaiz: null, bloqueoPorSalida: false,
-      archivo: '.opencode/plugins/fragua-guardian.js', tipo: 'plugin', eventoAntes: 'tool.execute.before', eventoDespues: null, posteriores: [],
+      archivo: '.opencode/plugins/fragua-guardian.js', tipo: 'plugin', eventoAntes: 'execute.before', eventoDespues: 'execute.after', posteriores: ['memoria', 'contexto', 'convenciones'],
       bloqueo: 'excepcion', fallaAbierto: false, aprobacionHumana: false, aprobacion: null,
     },
-    mcp: null,
-    global: NO_GLOBAL_CONFIRMADO('opencode'),
+    // opencode.ai/docs/mcp-servers y packages/schema/src/mcp.ts (v2.4.5), 2026-12-05: `mcp.servers.<nombre>`; la versión 1.19.6 admite
+    // la misma envoltura (config/v2-compat.ts). Local: la orden con sus argumentos en una lista. Sin probar en la herramienta
+    mcp: {
+      archivo: 'opencode.json', formato: 'json', raiz: 'mcp.servers', urlHttp: 'url', tipoHttp: 'remote', ordenEnLista: true,
+      tokenHttp: { modo: 'cabecera', sintaxis: '{env:VAR}' }, tipoStdio: 'local', extraHttp: Object.freeze({ oauth: false }),
+      aprobacion: 'La documentación leída no describe una aprobación antes de arrancar un servidor declarado en el proyecto: revisa los cambios de `opencode.json` y compruébalo en la propia herramienta.',
+    },
+    global: SIN_INSTALADOR_GLOBAL('opencode', '~/.config/opencode/skills, ~/.claude/skills y ~/.agents/skills'),
     sustituciones: { rutaPaquete: null, rutaProyecto: null, argumentosEnSkill: null, textoNativo: false },
     contexto: { nota: 'Sin presupuesto documentado en lo leído.' },
     carpetaPropia: true,
-    sinConfirmar: ['forma del evento del plugin', 'evento posterior', 'ubicación y formato del servidor MCP (la documentación vigente describe mcp.servers; versiones anteriores, mcp.<nombre>)'],
+    sinConfirmar: ['la extensión y el servidor MCP dentro de la herramienta instalada (probados solo con dobles de su código publicado)', 'confianza o aprobación de las extensiones del proyecto', 'cuánto tiempo concede la herramienta a un hook', 'el hook posterior y el agente que informa opencode 2, dentro de la herramienta instalada', 'si las llamadas de los subagentes pasan por los hooks (anomalyco/opencode#5894, cerrada por inactividad sin corrección identificada)'],
   },
   kiro: {
     clave: 'kiro', nombre: 'Kiro',
-    fuente: 'https://kiro.dev/docs/skills/', consultado: '2026-11-11',
+    fuente: 'https://kiro.dev/docs/skills/', consultado: '2026-12-05',
     invocacion: '/<nombre>; automática', ejemplo: '/forge', prefijo: '/',
     skills: { proyecto: '.kiro/skills', usuario: null, descripcionMax: null, cuerpoMaxBytes: null, campos: CAMPOS_ESTANDAR },
     comandos: { formato: 'skills', carpeta: null, extension: null, argumentos: null },
     agentes: { formato: 'kiro', carpeta: '.kiro/agents' },
     instrucciones: { archivo: 'AGENTS.md', leeAgentsMd: true, puente: SIN_PUENTE, limiteBytes: null },
     hooks: null,
-    // Documentación de Kiro (kiro.dev/docs/mcp/configuration, leída el 2026-12-03; sin probar en la herramienta): `.kiro/settings/mcp.json`
+    // Documentación de Kiro (kiro.dev/docs/mcp/configuration, leída el 2026-12-05; sin probar en la herramienta): `.kiro/settings/mcp.json`
     // en el espacio de trabajo, raíz `mcpServers`; remoto con `url` y `headers`; `${VAR}` solo se expande si la persona aprueba la variable
     mcp: {
       archivo: '.kiro/settings/mcp.json', formato: 'json', raiz: 'mcpServers', urlHttp: 'url', tipoHttp: null,
       tokenHttp: { modo: 'cabecera', sintaxis: '${VAR}' }, tipoStdio: null,
       aprobacion: 'En el IDE de Kiro, `${VAR}` solo se expande si la variable está aprobada: añade FRAGUA_MCP_TOKEN a «Mcp Approved Env Vars» (solo hace falta con el transporte HTTP). Fragua no escribe `autoApprove`: cada herramienta del servidor pide permiso.',
     },
-    global: NO_GLOBAL_CONFIRMADO('Kiro'),
+    global: SIN_INSTALADOR_GLOBAL('Kiro', '~/.kiro/skills'),
     sustituciones: { rutaPaquete: null, rutaProyecto: null, argumentosEnSkill: null, textoNativo: false },
     contexto: { nota: 'Sin presupuesto documentado en lo leído.' },
     carpetaPropia: true,
-    sinConfirmar: ['nombres de las herramientas integradas', 'código de salida que bloquea en PreToolUse', 'forma del evento de PostToolUse', 'expansión de variables del MCP en la CLI de Kiro (la documentación leída habla del IDE)'],
+    sinConfirmar: ['nombres de las herramientas integradas', 'formato del archivo de hooks y evento que recibe (documenta que en PreToolUse cualquier salida distinta de 0 bloquea; Fragua no tiene adaptador)', 'expansión de variables del MCP en la CLI de Kiro (la documentación leída habla del IDE)'],
   },
   zed: {
     clave: 'zed', nombre: 'Zed',
-    fuente: 'https://zed.dev/docs/ai/skills', consultado: '2026-11-11',
+    fuente: 'https://zed.dev/docs/ai/skills', consultado: '2026-12-05',
     invocacion: '/<nombre> o @skill en el editor del mensaje; automática por descripción', ejemplo: '/forge', prefijo: '/',
     skills: { proyecto: '.agents/skills', usuario: null, descripcionMax: null, cuerpoMaxBytes: null, campos: CAMPOS_ESTANDAR },
     comandos: { formato: 'skills', carpeta: null, extension: null, argumentos: null },
     agentes: { formato: null, carpeta: null },
     instrucciones: { archivo: 'AGENTS.md', leeAgentsMd: true, puente: SIN_PUENTE, limiteBytes: null },
     hooks: null, mcp: null,
-    global: NO_GLOBAL_CONFIRMADO('Zed'),
+    global: SIN_INSTALADOR_GLOBAL('Zed', '~/.agents/skills'),
     sustituciones: { rutaPaquete: null, rutaProyecto: null, argumentosEnSkill: null, textoNativo: false },
     contexto: { nota: 'Sin presupuesto documentado en lo leído.' },
     carpetaPropia: false,
-    sinConfirmar: ['archivo de instrucciones', 'ubicación y formato del servidor MCP (context_servers solo en el settings.json de usuario según lo leído)'],
+    sinConfirmar: ['archivo de proyecto para los servidores MCP (la documentación pone `context_servers` en «tu archivo de ajustes» sin nombrar uno del proyecto)'],
   },
   goose: {
     clave: 'goose', nombre: 'Goose',
-    fuente: 'https://goose-docs.ai/docs/guides/context-engineering/using-skills', consultado: '2026-11-11',
+    fuente: 'https://goose-docs.ai/docs/guides/context-engineering/using-skills', consultado: '2026-12-05',
     invocacion: 'por descripción o pidiendo «usa la skill <nombre>»; /skills <nombre> en la CLI', ejemplo: 'pide "usa la skill forge"', prefijo: '',
     skills: { proyecto: '.agents/skills', usuario: null, descripcionMax: null, cuerpoMaxBytes: null, campos: CAMPOS_ESTANDAR },
     comandos: { formato: 'skills', carpeta: null, extension: null, argumentos: null },
     agentes: { formato: null, carpeta: null },
     instrucciones: { archivo: 'AGENTS.md', leeAgentsMd: true, puente: SIN_PUENTE, limiteBytes: null },
     hooks: null, mcp: null,
-    global: NO_GLOBAL_CONFIRMADO('Goose'),
+    global: SIN_INSTALADOR_GLOBAL('Goose', '~/.agents/skills'),
     sustituciones: { rutaPaquete: null, rutaProyecto: null, argumentosEnSkill: null, textoNativo: false },
     contexto: { nota: 'Sin presupuesto documentado en lo leído.' },
     carpetaPropia: false,
-    sinConfirmar: ['archivo de instrucciones', 'ubicación y formato del servidor MCP (extensions en el config.yaml de usuario según lo leído; sin archivo de proyecto)'],
+    sinConfirmar: ['archivo de proyecto para los servidores MCP (las extensiones van en el config.yaml de la persona)', 'hooks: los documenta como extensiones en `.agents/plugins/`; Fragua no tiene adaptador ni protege esa carpeta'],
   },
   agents: {
     clave: 'agents', nombre: 'Carpeta común .agents/skills',

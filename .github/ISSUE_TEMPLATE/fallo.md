@@ -20,8 +20,9 @@ Antes de enviar:
 
 | | |
 |---|---|
-| Versión de FORGE | <!-- fragua --version --> |
-| Cómo lo instalaste | <!-- npm install -g fragua · npx -p fragua@beta · clon del repositorio (indica el commit) --> |
+| Versión de Fragua | <!-- fragua --version --> |
+| Cómo lo instalaste | <!-- clon del repositorio (indica el commit: git -C ruta/a/FORGE rev-parse --short HEAD) · npm install -g fragua@beta · npx -p fragua@beta --> |
+| Herramienta de código y versión | <!-- la que usas con Fragua: Claude Code (claude --version), Cursor, Codex, Gemini CLI, otra o ninguna --> |
 | Sistema operativo | <!-- Windows 11 23H2 · Ubuntu 24.04 · macOS 15.1… --> |
 | Versión de Node | <!-- node --version --> |
 | Versión de Docker | <!-- docker --version; indica si es Docker Desktop, Docker Engine, Podman u otro. Si no usas Docker, dilo --> |
@@ -60,7 +61,7 @@ Suelen bastar las últimas 30 a 50 líneas:
   PowerShell:   Get-Content .sdd/events.jsonl -Tail 50
 
 ⚠️ REVISA EL FRAGMENTO ANTES DE PEGARLO. Este reporte es público.
-FORGE limpia los secretos con formatos conocidos, pero no todos. El registro puede llevar:
+Fragua limpia los secretos con formatos conocidos, pero no todos. El registro puede llevar:
   - líneas de tu código, antes y después de un cambio (eventos ciclo:mutante);
   - el detalle de una pausa, con el final de la salida de tus pruebas o de un comando (eventos task_paused);
   - rutas de tu equipo, con tu nombre de usuario;

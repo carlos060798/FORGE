@@ -143,6 +143,9 @@ describe('F3.2 prueba estática: ninguna lectura directa fuera de core/entorno.j
       readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
         if (/^\s*(\/\/|\*)/.test(l)) return;
         if (rel === EXCEPCION_GUARDIAN.archivo && EXCEPCION_GUARDIAN.variable.test(l)) return;
+        // El envoltorio que se escribe en la configuración de Codex y Antigravity es un script de una línea que no puede importar
+        // nada: lee FRAGUA_GUARDIAN_LIMITE_MS (que solo puede bajar el límite de 20 s) directamente.
+        if (rel === 'core/instalacion/hooks-anfitrion.js' && /process\.env\.FRAGUA_GUARDIAN_LIMITE_MS\b/.test(l)) return;
         if (DIRECTA.test(l)) malas.push(`${rel}:${i + 1}: ${l.trim().slice(0, 100)}`);
       });
     }

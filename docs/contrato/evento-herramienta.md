@@ -1,6 +1,6 @@
 # Contrato de evento de herramienta (guardián y memoria)
 
-> Versión del contrato: 2 (spec `2026-12-02-contrato-guardian-v2`, borrador; la versión 1 sigue aceptándose) · Plan: [PLAN-AGNOSTICO.md](../PLAN-AGNOSTICO.md), F3 · Estado: implementado para la CLI y para Cursor, GitHub Copilot, Gemini CLI, Codex, Antigravity, Windsurf y opencode (`--anfitrion`); esquemas leídos de la documentación oficial el 2026-11-10, el 2026-12-01 y el 2026-12-03 (Antigravity); **ninguno se ha probado dentro de una sesión de su herramienta**.
+> Versión del contrato: 2 (spec `2026-12-02-contrato-guardian-v2`, borrador; la versión 1 sigue aceptándose) · Plan: `PLAN-AGNOSTICO.md` (documento interno, no publicado), F3 · Estado: implementado para la CLI y para Cursor, GitHub Copilot, Gemini CLI, Codex, Antigravity, Windsurf y opencode (`--anfitrion`); esquemas leídos de la documentación oficial el 2026-11-10, el 2026-12-01 y el 2026-12-03 (Antigravity); **ninguno se ha probado dentro de una sesión de su herramienta**.
 
 Una herramienta de código que quiera usar el guardián o la memoria de Fragua traduce su evento a este JSON y lo pasa por la entrada estándar.
 
@@ -87,7 +87,7 @@ Una herramienta cuyo nombre no está en la tabla de su anfitrión no se deja pas
 | solo una ruta | `leer` |
 | nada de lo anterior (búsquedas, `mcp_*`) | la palabra de la tabla de Claude Code si el nombre está en ella; si no, pasa tal cual: no hay regla que aplicar |
 
-Con `url` y ruta sin contenido se evalúa como `web`; con `url` y ruta con contenido, como `escribir` (la más estricta). El propio guardián hace una clasificación más corta con el evento que le llega sin traducir (orden → `terminal`; ruta con contenido o `edits[]` → `escribir`; solo ruta → `leer`), salvo para `mcp__*`. Es lo que el código hace hoy; **no está probado con las herramientas reales**: no se sabe si cada una envía esos nombres de campo.
+Con `url` y ruta sin contenido se evalúa como `web`; con `url` y ruta con contenido, como `escribir` (la más estricta). El propio guardián hace una clasificación más corta con el evento que le llega sin traducir (orden → `terminal`; ruta con contenido o `edits[]` → `escribir`; solo ruta → `leer`). Las `mcp__*` no cambian de palabra: sus órdenes y rutas, reconocidas por el nombre del campo, se juzgan con las reglas de órdenes, secretos y archivos (spec `2026-12-04-guardian-escapes-y-otras-ordenes`, borrador). Es lo que el código hace hoy; **no está probado con las herramientas reales**: no se sabe si cada una envía esos nombres de campo.
 
 ## Raíz del proyecto
 
@@ -116,7 +116,7 @@ Con `init --con-hooks`, el hook de cada herramienta ejecuta una copia del guardi
 
 ## Archivos protegidos
 
-El guardián bloquea cualquier escritura, movimiento o borrado del agente sobre lo que decide qué se ejecuta: el registro del guardián y lo que puede apagarlo (`.claude/settings*`, `.claude/hooks/`, `.codex/hooks.json`, `.agents/hooks.json`, `.cursor/hooks.json`, `.gemini/settings*`, `.devin/hooks*` y `.devin/config*.json`, `.github/copilot/settings*.json`, `.opencode/plugins/`; `.codex/config.toml` y la copia `.fragua/guardian*` a cualquier profundidad), las declaraciones MCP `.agents/mcp_config.json` y `.kiro/settings/mcp.json`, las carpetas de agentes, comandos, skills y hooks de cada perfil, los archivos del guardián del paquete, `.git/`, `.sdd/execution-level.json` y `.sdd/aprobaciones.jsonl`, y las carpetas que contienen todo ello cuando se borran o mueven (también tras un `cd`). Se comparan sin distinguir mayúsculas, con cualquier tipo de barra, sin `./`, resolviendo `..` y sin flujos NTFS (`:flujo`) ni puntos o espacios finales. Siguen editables `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.mcp.json` y lo que la tabla de perfiles no describe (`opencode.json`, `.cursor/mcp.json`, `.vscode/mcp.json`). `FRAGUA_EDITAR_GUARDIAN=1` (o `FORGE_EDITAR_GUARDIAN=1`), fijada por el dueño y no por el agente, lo permite. Una prueba compara la lista con la tabla de perfiles (`tests/guardian-rutas-de-herramientas.test.js`).
+El guardián bloquea cualquier escritura, movimiento o borrado del agente sobre lo que decide qué se ejecuta: el registro del guardián y lo que puede apagarlo (`.claude/settings*`, `.claude/hooks/`, `.codex/hooks.json`, `.agents/hooks.json`, `.cursor/hooks.json`, `.gemini/settings*`, `.devin/hooks*` y `.devin/config*.json`, `.github/copilot/settings*.json`, `.opencode/plugins/`, `.opencode/plugin/`; `.codex/config.toml` y la copia `.fragua/guardian*` a cualquier profundidad), las declaraciones MCP `.agents/mcp_config.json`, `.kiro/settings/mcp.json`, `.cursor/mcp.json` y `.devin/mcp_config*.json`, las carpetas de agentes, comandos, skills y hooks de cada perfil, los archivos del guardián del paquete, `.git/`, `.sdd/execution-level.json` y `.sdd/aprobaciones.jsonl`, y las carpetas que contienen todo ello cuando se borran o mueven (también tras un `cd`). Se comparan sin distinguir mayúsculas, con cualquier tipo de barra, sin `./`, resolviendo `..` y sin flujos NTFS (`:flujo`) ni puntos o espacios finales. Siguen editables `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.mcp.json`, `opencode.json` (el archivo general de opencode; protegerlo está pendiente de decisión) y lo que la tabla de perfiles no describe (`.vscode/mcp.json`). `FRAGUA_EDITAR_GUARDIAN=1` (o `FORGE_EDITAR_GUARDIAN=1`), fijada por el dueño y no por el agente, lo permite. Una prueba compara la lista con la tabla de perfiles (`tests/guardian-rutas-de-herramientas.test.js`).
 
 ## Memoria y MCP
 
@@ -124,7 +124,7 @@ El guardián bloquea cualquier escritura, movimiento o borrado del agente sobre 
 
 ## Alcance honesto
 
-- Es **la misma lógica** que los hooks de Claude Code: la orden ejecuta `guardian/pre-tool-guard.js` y `agent-memory.js`. No hay reglas duplicadas.
+- Es **la misma lógica** que los hooks que registra `fragua init`: la orden ejecuta `guardian/pre-tool-guard.js` y `agent-memory.js`. No hay reglas duplicadas.
 - Solo es **impuesto** si la herramienta llama a la orden en un hook que pueda bloquear. Llamada a mano o desde un modelo, es **consultivo**.
 - Requiere Node 20 o superior.
 - La herramienta MCP `guardian_evaluar` vive en un perfil aparte (`guardian`): el perfil `verificacion` expone únicamente `verificar` y se mantiene así.

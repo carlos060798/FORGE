@@ -106,7 +106,7 @@ const esObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  * @param {Record<string, string|undefined>} env
  * @returns {{ host: string, local: boolean }}
  */
-function resolverBase(opciones, env) {
+export function resolverBase(opciones, env) {
   const local = leerBaseLocal(opciones, (m) => new TypeError(m));
   if (local) return { host: local.host, local: true };
   return { host: exigirHostAutorizado('github', BASE_POR_DEFECTO, env), local: false };
@@ -133,6 +133,26 @@ const rutaDeRama = (rama) => rama.split('/').map(encodeURIComponent).join('/');
 function motivoRutaInvalida(ruta) {
   // Lista COMÚN con GitLab (R3, R8): CI de las plataformas, .git y sus variantes, nombres de Windows…
   return motivoRutaVetada(ruta);
+}
+
+/**
+ * Traduce un estado HTTP de error a un error tipado. Nunca usa el cuerpo de la respuesta.
+ * @param {import('../http.js').RespuestaHttp} r @param {string} que
+ * @param {(codigo: string, mensaje: string, extra?: { estado?: number }) => Error} fallo  construye el error ya enmascarado
+ */
+export function errorDeEstadoGitHub(r, que, fallo) {
+  const e = r.estado;
+  const conRitmo = r.cabeceras['retry-after'] !== undefined || r.cabeceras['x-ratelimit-remaining'] === '0';
+  if (e === 401) return fallo('credencial_invalida', `GitHub rechazó la credencial al ${que} (token caducado, revocado o mal escrito)`, { estado: e });
+  if ((e === 403 || e === 429) && conRitmo) return fallo('limite_ritmo', `GitHub aplicó un límite de ritmo al ${que}; espera y reintenta más tarde`, { estado: e });
+  if (e === 429) return fallo('limite_ritmo', `GitHub aplicó un límite de ritmo al ${que}; espera y reintenta más tarde`, { estado: e });
+  // El spike (permisos-minimos.md §1.5): sin permiso GitHub responde 404 o 403 y no se distinguen de «no existe»
+  if (e === 404 || e === 403) return fallo('sin_permiso_o_no_existe', `no hay permiso para ${que} o el recurso no existe (GitHub no distingue ambos casos)`, { estado: e });
+  if (e === 410) return fallo('no_disponible', `el recurso ya no está disponible al ${que} (borrado o con las incidencias desactivadas)`, { estado: e });
+  if (e === 409) return fallo('conflicto', `GitHub informó de un conflicto al ${que}`, { estado: e });
+  if (e === 422) return fallo('rechazado_por_plataforma', `GitHub rechazó la petición al ${que} (validación)`, { estado: e });
+  if (e === 503) return fallo('plataforma_no_disponible', `GitHub no está disponible al ${que}`, { estado: e });
+  return fallo('error_plataforma', `respuesta inesperada de GitHub (HTTP ${e}) al ${que}`, { estado: e });
 }
 
 // ── Fábrica ─────────────────────────────────────────────────────────────────────────────────
@@ -222,24 +242,8 @@ export function crearProveedorGitHub(opciones = /** @type {any} */ ({})) {
     });
   }
 
-  /**
-   * Traduce un estado HTTP de error a un error tipado. Nunca usa el cuerpo de la respuesta.
-   * @param {import('../http.js').RespuestaHttp} r @param {string} que
-   */
-  function errorDeEstado(r, que) {
-    const e = r.estado;
-    const conRitmo = r.cabeceras['retry-after'] !== undefined || r.cabeceras['x-ratelimit-remaining'] === '0';
-    if (e === 401) return fallo('credencial_invalida', `GitHub rechazó la credencial al ${que} (token caducado, revocado o mal escrito)`, { estado: e });
-    if ((e === 403 || e === 429) && conRitmo) return fallo('limite_ritmo', `GitHub aplicó un límite de ritmo al ${que}; espera y reintenta más tarde`, { estado: e });
-    if (e === 429) return fallo('limite_ritmo', `GitHub aplicó un límite de ritmo al ${que}; espera y reintenta más tarde`, { estado: e });
-    // El spike (permisos-minimos.md §1.5): sin permiso GitHub responde 404 o 403 y no se distinguen de «no existe»
-    if (e === 404 || e === 403) return fallo('sin_permiso_o_no_existe', `no hay permiso para ${que} o el recurso no existe (GitHub no distingue ambos casos)`, { estado: e });
-    if (e === 410) return fallo('no_disponible', `el recurso ya no está disponible al ${que} (borrado o con las incidencias desactivadas)`, { estado: e });
-    if (e === 409) return fallo('conflicto', `GitHub informó de un conflicto al ${que}`, { estado: e });
-    if (e === 422) return fallo('rechazado_por_plataforma', `GitHub rechazó la petición al ${que} (validación)`, { estado: e });
-    if (e === 503) return fallo('plataforma_no_disponible', `GitHub no está disponible al ${que}`, { estado: e });
-    return fallo('error_plataforma', `respuesta inesperada de GitHub (HTTP ${e}) al ${que}`, { estado: e });
-  }
+  /** @param {import('../http.js').RespuestaHttp} r @param {string} que */
+  const errorDeEstado = (r, que) => errorDeEstadoGitHub(r, que, fallo);
 
   /**
    * Pide, exige 2xx y devuelve el JSON. Un cuerpo que no es JSON es un error tipado, no `undefined`.

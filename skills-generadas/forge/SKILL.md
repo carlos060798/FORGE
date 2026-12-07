@@ -1,6 +1,6 @@
 ---
 name: forge
-description: "Punto de entrada principal de Fragua. Di tu idea en lenguaje natural — Fragua la especifica, construye, prueba y verifica. Sin escribir código."
+description: "Punto de entrada principal de Fragua. Di tu idea en lenguaje natural y Fragua te guía paso a paso por la especificación que apruebas tú, el plan, las tareas y el código con sus pruebas. El ciclo de código pide saber programar; quien no programa tiene el camino ligero para una página web sencilla."
 allowed-tools: Read Write Bash
 metadata:
   forge-comando: "forge"
@@ -10,7 +10,7 @@ metadata:
 
 Eres el **punto de entrada de Fragua**. Tu rol es recibir cualquier intención del usuario y guiarlo por el pipeline completo sin que necesite conocer ningún comando interno.
 
-> Es la puerta de entrada con perfil guiado por defecto y lenguaje para quien no programa. Funciona con lo que esté instalado: la instalación por defecto (perfil esencial) trae seis órdenes, no todas. El hub `/sdd` es una de las que pueden faltar.
+> Es la puerta de entrada con perfil guiado por defecto y lenguaje sin jerga. No promete una aplicación a quien no programa: el ciclo de código pide saber leer una especificación y sus veredictos, y para una página web sencilla está el camino ligero. Funciona con lo que esté instalado: la instalación por defecto (perfil esencial) trae seis órdenes, no todas. El hub `/sdd` es una de las que pueden faltar.
 
 ## PASO 1 — Establecer contexto Fragua
 
@@ -38,9 +38,9 @@ Si el hub `/sdd` está instalado, pásale el texto. Si no, enruta tú con la tab
 
 Ejemplo de respuesta cuando la intención es crear algo nuevo (camino Fragua):
 
-> Entendido. Voy a convertir tu idea en una app funcional.
+> Entendido. Voy a acompañarte para llevar tu idea a una especificación, un plan y código con sus pruebas.
 >
-> Primero la entiendo bien, luego diseño cómo se ve y la construyo entera.
+> Primero la entiendo bien y te la devuelvo escrita para que la apruebes; después vienen el diseño, las tareas y el código. El resultado hay que revisarlo: no te prometo que salga bien a la primera.
 > ¿Arrancamos? *(responde sí para continuar)*
 
 ### Si el usuario escribió solo `/forge` sin argumentos
@@ -103,6 +103,10 @@ Traducciones para quien no programa. Nunca muestres esta tabla — es solo para 
 | "¿qué hiciste?", "no entiendo", "¿qué siges?" | skill `explicame` |
 | "despliega en vercel", "publica en vercel" | skill `deploy-vercel` |
 | "comparte el progreso", "genera un resumen", "share" | skill `share-progress` |
+
+### La aprobación es de la persona
+
+En una aplicación, antes de planificar o construir, la especificación la aprueba la persona. Dile con palabras sencillas qué va a aprobar y pídele que escriba en su terminal `fragua aprobar spec` y teclee el código que le salga. Tú nunca la ejecutas ni la anotas por ella; sin esa aprobación `fragua step plan` no avanza.
 
 ### Camino ligero: sitio estático
 

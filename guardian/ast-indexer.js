@@ -23,6 +23,7 @@ import {
 } from "node:fs";
 import { join, extname, relative, basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { avisarEscrituraOmitida, escribirConfinado } from "./shared/escritura-confinada.js";
 
 const EXTENSIONES_SOPORTADAS = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"]);
 
@@ -262,7 +263,6 @@ function main() {
   }
 
   const adrDir = join(cwd, ".sdd", "arquitectura");
-  if (!existsSync(adrDir)) mkdirSync(adrDir, { recursive: true });
 
   const indiceFile = join(adrDir, "ast-index.jsonl");
   const simbolosTotales = [];
@@ -292,7 +292,9 @@ function main() {
 
   // Escribir índice (sobrescribe — el índice es regenerable)
   const lineas = simbolosTotales.map((s) => JSON.stringify(s)).join("\n");
-  writeFileSync(indiceFile, lineas + (lineas ? "\n" : ""), "utf8");
+  // Sin salir del proyecto por una unión o un enlace (tanda 3, V2-4)
+  const escrito = escribirConfinado(cwd, indiceFile, lineas + (lineas ? "\n" : ""));
+  if (!escrito.ok) { avisarEscrituraOmitida("ast-indexer", ".sdd/arquitectura/ast-index.jsonl", escrito.motivo); process.exit(0); }
 
   process.stdout.write(
     `✅ ast-indexer: ${indexados} archivos indexados, ${simbolosTotales.length} símbolos → .sdd/arquitectura/ast-index.jsonl\n`

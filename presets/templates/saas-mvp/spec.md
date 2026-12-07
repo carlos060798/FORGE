@@ -3,6 +3,7 @@ id: template-saas-mvp
 titulo: "SaaS MVP — Autenticación, dashboard y gestión de recurso principal"
 tamano: grande
 estado: borrador
+pruebas_en: equipo
 creada: TEMPLATE
 actualizada: TEMPLATE
 autor: forge-template

@@ -1,9 +1,13 @@
 # Resolución de problemas
 
 > Tipo: Guía
-> Última revisión: 2026-11-10 contra el commit 55a9dd9 (obsoleta: revisada y corregida en la fase 4B, 2026-11-29; no verificada contra un commit publicado)
+> Última revisión: 2026-12-06. Ese día se buscaron de nuevo en el código (`cli/`, `core/`, `guardian/`) los mensajes entre comillas, y los de la tabla rápida y del apartado «Instalar, actualizar y quitar» se vieron además en la terminal (Windows 11, Node 24.20, carpetas temporales nuevas). Lo que exige Docker, un modelo o una sesión de la herramienta **no se ejecutó** en esta revisión.
 
-Organizada por síntoma, causa y qué hacer. Los mensajes entre comillas se buscaron en el código (`core/`, `cli/`, `guardian/`); cada uno indica su origen. Lo que depende del comportamiento del modelo no se cita como mensaje fijo.
+> **Fragua es experimental**: una beta pública experimental. Herramientas objetivo: Claude Code y Codex CLI en Windows; las demás son experimentales o no se han probado en una sesión real.
+
+Organizada por síntoma, causa y arreglo. Los mensajes entre comillas se buscaron en el código; cada uno indica su origen. Lo que depende del comportamiento del modelo no se cita como mensaje fijo.
+
+**Dónde se ejecuta cada cosa:** las órdenes `fragua …` van en la **TERMINAL**; las órdenes `/sdd.*` y `/forge` (en Codex CLI, `$sdd-*` y `$forge`) van en el **CHAT de la herramienta**.
 
 Otras guías, para no duplicar:
 
@@ -12,7 +16,41 @@ Otras guías, para no duplicar:
 - Opciones y códigos de salida de cada subcomando: [referencia-cli.md](referencia-cli.md).
 - Qué está probado y qué no: [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
 
-**Primer paso ante cualquier duda:** `fragua doctor` (diagnostica Node, Docker, hooks, configuración y proveedor; sale con 0 aunque encuentre problemas) y `fragua status` (paso del pipeline).
+**Primer paso ante cualquier duda:** en la TERMINAL, `fragua doctor` (diagnostica Node, Docker, hooks, configuración y proveedor; sale con 0 aunque encuentre problemas, y con 1 si añades `--estricto`; si hay una clave en tu entorno hace una llamada mínima real al modelo) y `fragua status` (paso del pipeline). Tu salida variará.
+
+## Tabla rápida por código de salida
+
+Códigos de `fragua run` y `fragua resume` salvo que se diga otra cosa. La lista completa está en [referencia-cli.md](referencia-cli.md).
+
+| Síntoma | Causa | Arreglo |
+|---|---|---|
+| Código **1** y «✗ Comando desconocido: '<x>'. Usa 'fragua --help'.» | Subcomando mal escrito | `fragua --help` |
+| Código **2** en `fragua guardian evaluar` y «Fragua evitó esta acción (…)» | El guardián bloquea el evento que le pasaste. No es un error de la orden | Nada: es el resultado |
+| Código **2** en `fragua comprobar-sitio` | No se pudo ejecutar o se usó mal (por ejemplo «No existe la carpeta del sitio: <carpeta>») | Corrige la carpeta o la opción |
+| Código **3** y «N tarea(s) esperan tu decisión:» | El ciclo pide revisión humana | Apartado «El ciclo se pausa» |
+| Código **4** y «El ciclo verificado no ejecuta código generado fuera del entorno aislado.» | Docker no responde y la especificación lo pide | Apartado «Docker» |
+| Código **6** y «Falta la clave del proveedor de modelos "<proveedor>": <VARIABLE> no está definida. No se llamó a ningún modelo.» | Proveedor elegido, sin su clave | Apartado «Sin clave del proveedor» |
+| Código **7** y «✗ fragua init no conoce «<opción>». No se ha escrito nada.» | Opción de `init` mal escrita | `fragua init --help` |
+| Código **12** y «No hay proveedor de modelos configurado ni credencial, así que no se llamó a ningún modelo. Fragua no elige uno por ti.» | Ni clave ni `llm.provider` | `fragua config set llm.provider <nombre>`, o define la clave en tu entorno |
+
+---
+
+## Instalar, actualizar y quitar
+
+Páginas completas: [INSTALAR.md](INSTALAR.md), [ACTUALIZAR.md](ACTUALIZAR.md) y [DESINSTALAR.md](DESINSTALAR.md).
+
+| Síntoma | Causa | Arreglo |
+|---|---|---|
+| PowerShell: «la ejecución de scripts está deshabilitada en este sistema» | PowerShell intenta el guion `.ps1` de npm | Escribe `fragua.cmd` y `npm.cmd`, o usa el Símbolo del sistema. No hace falta cambiar la seguridad de tu equipo |
+| `fragua` no se reconoce en la terminal | La terminal es anterior a la instalación, o la carpeta global de npm no está en su PATH | Abre otra terminal; si sigue, `node <ruta de FORGE>/cli/index.js <orden>` |
+| `doctor`: «La orden «fragua» no se encuentra: ninguna carpeta de tu PATH (…) la tiene. N órdenes y skills instaladas la llaman por ese nombre y fallarán; tampoco arrancará el servidor MCP declarado en <archivo>.» | La orden no está en el PATH. El guardián no la necesita | Instálala; el propio aviso da las órdenes con la ruta de tu paquete |
+| `doctor`: «MCP: la orden «fragua» (…) se encuentra (…). Es un .cmd: sin probar que tu herramienta lo lance» | En Windows la orden global es un `.cmd`. No es un fallo: es un límite no verificado | Si el servidor MCP no arranca en tu herramienta, decláralo con `node` y la ruta de `cli/index.js` |
+| «✗ Integración desconocida: "<x>". Las válidas son: claude, codex, …» | Clave de `--integracion` mal escrita | Usa una de la lista |
+| «⚠ Ya existe y no es de Fragua, no se pisa: <ruta>» | Había un archivo tuyo con ese nombre | Muévelo y repite, si quieres la versión de Fragua |
+| «✗ No existe <carpeta>. Ejecuta 'fragua init' primero.» en `update` | El proyecto no tiene instalación, o no estás en su raíz | Ve a la raíz, o `fragua init` |
+| Tras `fragua update` desapareció un cambio tuyo en un comando, agente o skill de Fragua | `update` sobrescribe sin avisar lo que Fragua instaló (observado el 2026-12-06) | Recupéralo de Git; guarda tus cambios con otro nombre de archivo |
+| `desinstalar`: un archivo aparece en «Dejaría» con «distinto de lo que escribe esta versión de Fragua: lo cambiaste o es de otra versión» | Lo cambiaste, o lo instaló otra versión | `fragua update` y repite, o bórralo a mano |
+| «✗ fragua desinstalar no conoce «<opción>». No se ha cambiado nada.» | Una opción distinta de `--confirmar` | La única opción es `--confirmar` |
 
 ---
 
@@ -21,7 +59,7 @@ Otras guías, para no duplicar:
 ### `run`, `resume` o `verificar` terminan con código de salida 4
 
 - **Causa:** la especificación pide aislamiento (o no declara `pruebas_en`) y no se encuentra Docker, o `sandbox.runtime` pide un mecanismo de aislamiento que Docker no tiene (`core/engine-cli.js`, tras `comprobarEntorno`). Imprime «El ciclo verificado no ejecuta código generado fuera del entorno aislado.» y «Arranca Docker y vuelve a intentarlo.». Salida sin Docker: `pruebas_en: equipo` en la cabecera de la especificación y `fragua aprobar spec` (sin aislamiento).
-- **Qué hacer:** ejecuta `fragua doctor`; distingue tres casos (`core/sandbox/diagnostico.js`):
+- **Arreglo:** ejecuta `fragua doctor`; distingue tres casos (`core/sandbox/diagnostico.js`):
   - **No instalado:** instala Docker Desktop (Windows/macOS) o Docker Engine (Linux).
   - **Instalado, no arrancado:** abre Docker Desktop y espera a «Engine running», o en Linux arranca el demonio (por ejemplo `sudo systemctl start docker`).
   - **Sin permisos:** en Windows, añade tu usuario al grupo «docker-users» (como administrador) y reinicia sesión; en Linux, `sudo usermod -aG docker $USER` y reinicia sesión.
@@ -52,21 +90,30 @@ Otras guías, para no duplicar:
 | `dependencias` | el implementador propone cambiar dependencias | decidir a mano |
 | `salida_invalida` | un agente no devolvió una salida utilizable | leer el detalle |
 | `perfil`, `puerta`, `regresion` | perfil de rol no resoluble, puerta de calidad o pruebas `no_cambiar` fallan | leer el detalle impreso |
+| `revision_incompleta` | la revisión automática exigida (`revision.modo: exigir`) no se completó | leer la causa; `continuar` la repite, `aceptar` la omite |
 
-- **Qué hacer:** mientras no decidas, no se gasta nada. Elige con `fragua resume --decision continuar|aceptar|abortar` (`continuar` admite `--iteraciones-extra N` y `--presupuesto-extra USD`; `abortar` restaura los archivos). Aviso: `aceptar` antes de implementar cierra la tarea sin código (C-8 en [PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md)).
+- **Arreglo:** mientras no decidas, no se gasta nada. Elige con `fragua resume --decision continuar|aceptar|abortar` (`continuar` admite `--iteraciones-extra N` y `--presupuesto-extra USD`; `abortar` restaura los archivos). Aviso: `aceptar` antes de implementar cierra la tarea sin código (C-8 en [PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md)).
 - **No verificado:** la columna «Sugerencia» es una recomendación de esta guía; el código solo fija el texto de la causa.
 
 ### Tope de gasto
 
 - **Síntoma:** motivo `presupuesto`: «se alcanzó el tope de gasto de la sesión».
 - **Causa:** se superó el tope de la sesión: 2,00 USD por defecto, o el valor de `FRAGUA_BUDGET_USD` si lo definiste en tu entorno ([referencia-cli.md](referencia-cli.md#run)). El archivo del proyecto (`presupuesto.tope_usd`) solo puede **bajar** el tope; si pide más de 2,00 USD, el motor lo ignora y avisa (`core/ciclo/config.js`).
-- **Qué hacer:** `fragua resume --decision continuar --presupuesto-extra <USD>` para ampliar esa decisión, o define `FRAGUA_BUDGET_USD` en tu entorno para subir el tope de las sesiones nuevas. Cambiar `presupuesto.tope_usd` con `fragua config set` no sube el tope por encima de 2,00 USD. Si el proveedor no devuelve datos de consumo, se anota una estimación por lo alto (`core/ciclo/index.js`), así que el tope puede cortar antes del gasto real.
+- **Arreglo:** `fragua resume --decision continuar --presupuesto-extra <USD>` para ampliar esa decisión, o define `FRAGUA_BUDGET_USD` en tu entorno para subir el tope de las sesiones nuevas. Cambiar `presupuesto.tope_usd` con `fragua config set` no sube el tope por encima de 2,00 USD. Si el proveedor no devuelve datos de consumo, se anota una estimación por lo alto (`core/ciclo/index.js`), así que el tope puede cortar antes del gasto real.
 
 ### Sin clave del proveedor
 
 - **Síntoma:** `fragua run` y `fragua resume` terminan con el código **6** y el mensaje «Falta la clave del proveedor de modelos "anthropic": ANTHROPIC_API_KEY no está definida. No se llamó a ningún modelo.» (`ErrorClaveAusente`, `core/llm-providers/errores.js`; la puerta es `exigirProveedor` en `core/engine-cli.js`). Ya no hay un «modo stub» silencioso: el stub solo se usa si lo pides con `--proveedor stub` o `FRAGUA_LLM_PROVIDER=stub`, y entonces avisa con un banner.
-- **Qué hacer:** define la clave en el entorno y revisa con `fragua doctor`. En PowerShell, solo para esa ventana: `$env:ANTHROPIC_API_KEY = "..."`; de forma persistente en Windows: `setx ANTHROPIC_API_KEY "..."` (solo lo ven las terminales que abras **después**; cierra y abre otra). La clave no va en archivos del proyecto. Pon además un tope de gasto en la consola del proveedor: el tope de Fragua es una estimación propia, no la factura.
+- **Arreglo:** define la clave en el entorno y revisa con `fragua doctor`. En PowerShell, solo para esa ventana: `$env:ANTHROPIC_API_KEY = "..."`; de forma persistente en Windows: `setx ANTHROPIC_API_KEY "..."` (solo lo ven las terminales que abras **después**; cierra y abre otra). La clave no va en archivos del proyecto. Pon además un tope de gasto en la consola del proveedor: el tope de Fragua es una estimación propia, no la factura.
 - **Alcance:** el código 6 es de `run` y `resume`. Comprobado en el código; no se ha ejecutado de extremo a extremo contra el proveedor real en esta revisión.
+
+---
+
+## No deja pasar a `code` o a `done`
+
+- **Síntoma:** «Guard bloqueó la transición: No hay ninguna prueba en rojo registrada…», «…El contenido del proyecto cambió después de la verificación en verde…» o «…Quedan N tarea(s) abiertas…» (`core/evidencia/etapas.js`).
+- **Causa:** falta la evidencia de lo ejecutado, o dejó de valer porque cambiaron los archivos, la especificación, la orden de pruebas o las puertas.
+- **Arreglo:** lo que diga el mensaje: `fragua verificar --registrar` (exige Docker) o completar las tareas con `fragua run`. Sin Docker, después de tocar archivos a mano solo queda `fragua step <paso> --force --motivo "escribe aquí el motivo"`, que queda firmado y visible en `fragua status`.
 
 ---
 
@@ -74,7 +121,15 @@ Otras guías, para no duplicar:
 
 - **Síntoma:** «La spec debe aprobarse antes de planificar — ejecuta: fragua aprobar spec» (`core/state-machine.js`), o «La spec no tiene una aprobación registrada y vigente en .sdd/aprobaciones.jsonl…» (`core/aprobaciones-identidad.js`).
 - **Causa:** falta la aprobación humana, o la spec cambió después de aprobarse (la aprobación guarda el hash del archivo).
-- **Qué hacer:** ejecuta `fragua aprobar spec` en una **terminal interactiva real** y teclea el código de un solo uso que muestra. No tiene opciones para saltarlo (con una opción desconocida responde «“forge aprobar” no tiene opciones», `cli/comandos/aprobar.js`). Desde un script o desde el chat de Claude Code no funciona, por diseño. `fragua step <paso> --force --motivo ".."` existe en la CLI pero sortea la comprobación: úsalo solo si sabes por qué.
+- **Arreglo:** ejecuta `fragua aprobar spec` en una **terminal interactiva real** y teclea el código de un solo uso que muestra. No tiene opciones para saltarlo: `spec` solo admite `--tasks <archivo>` (`cli/comandos/aprobar.js`). Desde un script o desde el chat de Claude Code no funciona, por diseño. `fragua step <paso> --force --motivo "escribe aquí el motivo"` existe en la CLI pero sortea la comprobación: úsalo solo si sabes por qué.
+
+---
+
+## Con las pruebas en tu equipo: «no se ejecuta nada. Cambió desde que aprobaste»
+
+- **Síntoma:** `fragua run` o `fragua resume` terminan con «pruebas_en: equipo: no se ejecuta nada…» y una lista de lo que cambió, o con «Tu aprobación es del formato anterior».
+- **Causa:** la aprobación cubre también la configuración que lee el motor, la orden y los guiones de prueba y las tareas (`core/aprobacion-ejecucion.js`; ADR-66, en propuesta). Cambió algo de eso, las tareas se crearon después de aprobar, vienen de un archivo que no aprobaste, o la aprobación es de una versión anterior.
+- **Arreglo:** revisa lo que lista el mensaje y, si lo quieres así, ejecuta `fragua aprobar spec` (con `--tasks <archivo>` si las tareas vienen de un archivo aparte) en tu terminal.
 
 ---
 
@@ -83,32 +138,32 @@ Otras guías, para no duplicar:
 ### Node menor que 20
 
 - **Síntoma de `doctor`:** «Node X es < 20. Actualiza Node.» (`cli/comandos/doctor.js`). `package.json` exige `>=20.0.0`.
-- **Guardián de hooks:** si no hay Node >= 20, `guardian/pre-tool-guard.sh` **bloquea** la acción en vez de dejarla pasar (falla cerrado): «[pre-tool-guard] BLOQUEADO: no hay Node >= 20 (o falta pre-tool-guard.js junto a este script).».
-- **Qué hacer:** instala Node 20 o superior. Con Node < 22.5 la memoria usa archivos markdown en vez de SQLite y el almacén de decisiones pierde la búsqueda semántica (aviso de `doctor`).
+- **Guardián de hooks:** si no hay Node >= 20, `guardian/pre-tool-guard.sh` **bloquea** la acción en vez de dejarla pasar: «[pre-tool-guard] BLOQUEADO: no hay Node >= 20 (o falta pre-tool-guard.js junto a este script).».
+- **Arreglo:** instala Node 20 o superior. Con Node < 22.5 la memoria usa archivos markdown en vez de SQLite y el almacén de decisiones pierde la búsqueda semántica (aviso de `doctor`).
 
 ### Nombre del paquete y del comando
 
-El binario se llama `fragua` (`package.json`, `bin`). El paquete **no está publicado** en npm (ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)): `npx fragua` no funciona hoy. Instálalo desde el clon con `npm install -g .` o ejecuta `node <ruta-al-clon>/cli/index.js <orden>`; las guías escriben `fragua`. Detalle de nombres: [referencia-cli.md](referencia-cli.md#órdenes-y-nombres). Un subcomando mal escrito da «Comando desconocido: '<x>'. Usa '<orden> --help'.» y sale con 1.
+El binario se llama `fragua` (`package.json`, `bin`). Publicar el paquete en npm es un paso aparte que puede no haberse dado (`npm view fragua version` responde `E404` si no está; ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)). Estas guías no dependen de `npx`: instálalo desde el clon con `npm install -g .` o ejecuta `node <ruta-al-clon>/cli/index.js <orden>`; las guías escriben `fragua`. Detalle de nombres: [referencia-cli.md](referencia-cli.md#órdenes-y-nombres). Un subcomando mal escrito da «Comando desconocido: '<x>'. Usa '<orden> --help'.» y sale con 1.
 
 ### Los comandos `/sdd.*` no hacen nada en la terminal
 
-Son instrucciones para Claude Code (archivos de `commands/`), no comandos de shell. Escríbelos en el chat de Claude Code. Para la terminal, usa los subcomandos de `fragua` ([referencia-cli.md](referencia-cli.md)).
+Son instrucciones para la herramienta de código (archivos de `commands/`; en Claude Code, comandos; en las demás, su variante), no comandos de shell. Escríbelos en el chat de la herramienta. Para la terminal, usa los subcomandos de `fragua` ([referencia-cli.md](referencia-cli.md)).
 
 ### Los hooks no bloquean nada
 
-- **Causa posible:** los hooks no están registrados en `.claude/settings.json` (los registra `init`/`update`) o Claude Code no recargó la configuración.
-- **Qué hacer:** `fragua update` re-copia el núcleo sin tocar `.sdd/` ni tus ajustes; comprueba con `doctor` y reinicia la sesión de Claude Code.
-- **No verificado:** que cada versión de Claude Code ejecute los hooks igual en todas las plataformas.
+- **Causa posible:** los hooks no están registrados en el archivo de configuración de la herramienta (en Claude Code, `.claude/settings.json`; los registra `init`/`update`) o la herramienta no recargó la configuración.
+- **Arreglo:** `fragua update` re-copia el núcleo sin tocar `.sdd/` ni tus ajustes; comprueba con `doctor` y reinicia la sesión de la herramienta.
+- **No verificado:** que cada versión de la herramienta ejecute los hooks igual en todas las plataformas.
 
 ---
 
 ## Bloqueos del guardián (`pre-tool-guard`)
 
-Mensajes que produce `guardian/pre-tool-guard.js`. Un bloqueo sale con código 2 y Claude Code muestra el texto.
+Mensajes que produce `guardian/pre-tool-guard.js`. Un bloqueo sale con código 2 y la herramienta muestra el texto. El guardián es una red de seguridad, no un límite: reconoce unas formas de pedir algo peligroso y otras no, y **ninguna herramienta se ha visto bloquear dentro de una sesión real**; lo comprobado son eventos simulados (`fragua guardian probar --anfitrion <claude|codex|antigravity|opencode>`).
 
-| Mensaje (extracto) | Causa | Qué hacer |
+| Síntoma (extracto del mensaje) | Causa | Arreglo |
 |---|---|---|
-| «FORGE evitó esta acción (…)» + «Comando bloqueado» | comando de la lista prohibida (análisis por argv) | si estás seguro, ejecútalo tú en tu terminal |
+| «Fragua evitó esta acción (…)» + «Comando bloqueado» | comando de la lista prohibida (análisis por argv) | si estás seguro, ejecútalo tú en tu terminal |
 | «el agente "X" solo puede leer…» | un agente de solo lectura intentó escribir, con la herramienta o por la shell | usa un agente con permiso de escritura; el rol se cambia en la configuración |
 | «contiene secretos y un agente no lo lee» | lectura de `.env` u otro archivo de secretos | usa `.env.example` |
 | «es parte del guardián (hooks, registro de hooks, nivel de ejecución o .git)» | un agente intentó modificar los controles | edítalo a mano si es intencional |
@@ -116,7 +171,7 @@ Mensajes que produce `guardian/pre-tool-guard.js`. Un bloqueo sale con código 2
 | «Violación de ADR: …» | el contenido contiene un patrón que un ADR prohíbe | revisa `.sdd/arquitectura/` |
 | «el archivo "…" no existe» (Edit) | edición de un archivo inexistente | usa Write para crearlo |
 | «incluye una contraseña o clave secreta» | el contenido a escribir parece una credencial | usa variables de entorno |
-| «el guardián no pudo leer el evento…» | JSON ilegible: falla cerrado | reintenta; si persiste, ejecuta `doctor` |
+| «el guardián no pudo leer el evento…» | JSON ilegible: el guardián bloquea | reintenta; si persiste, ejecuta `doctor` |
 
 Las advertencias (por ejemplo `git push`, `DROP TABLE`) no bloquean: avisan.
 
@@ -133,14 +188,23 @@ Las advertencias (por ejemplo `git push`, `DROP TABLE`) no bloquean: avisan.
 ## Memoria y contexto
 
 - **La memoria de un agente crece mucho:** se guarda en `.sdd/memoria/agente-<nombre>.md` (formato markdown) y el hook comprime al superar `umbral_bytes` (`guardian/agent-memory.js`, valor por defecto en `guardian/shared/config.js`). Existe `/sdd.comprimir` (`commands/sdd.comprimir.md`). La clave exacta de `sdd.config.yaml` para el umbral: no verificada en esta revisión.
-- **Claude no tiene contexto del proyecto:** comprueba que la sesión se abrió en la raíz del proyecto y que existe `.sdd/estado.json` (`fragua state`). Si no existe, el proyecto no está inicializado (`fragua init`).
+- **La herramienta no tiene contexto del proyecto:** comprueba que la sesión se abrió en la raíz del proyecto y que existe `.sdd/estado.json` (`fragua state`). Si no existe, el proyecto no está inicializado (`fragua init`).
 
 ---
 
 ## Si nada de esto explica el problema
 
-Reúne la salida de `fragua doctor` y `fragua status`, el mensaje exacto y el comando que lo provocó, y compáralo con [PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md) antes de abrir una incidencia.
+Reúne la salida de `fragua doctor` y `fragua status`, el mensaje exacto y el comando que lo provocó, y compáralo con [PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md) antes de abrir una incidencia. No pegues claves ni datos privados: [SUPPORT.md](../SUPPORT.md).
 
-## Qué se quitó respecto a la versión de junio
+## Próximos pasos
+
+1. Recuperar un proyecto tras un cambio mal hecho: [QUE-PASA-SI-FALLA.md](QUE-PASA-SI-FALLA.md).
+2. Códigos de salida y opciones de cada orden: [referencia-cli.md](referencia-cli.md).
+3. Defectos abiertos: [PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md).
+4. Qué comprueba el ciclo y qué no: [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
+
+## Histórico: qué se quitó respecto a la versión de junio
+
+> Estado: nota histórica, sin revisar el 2026-12-06. Lo vigente es todo lo de arriba.
 
 Mensajes que no existen en el código: `IR validation failed: missing required field 'product.name'`, `Error: spec.md not found for spec ID`, `ConstitutionViolation`, `Task bloqueada: decisión arquitectónica…`, `Verificación fallida: CA-[N] no cubierto`, `Hook bloqueó la operación…`, `Hook bloqueó Write…`. También las entradas sobre `npx forge-sdd` (nombre de paquete incorrecto), `fragua ui` solo con `--ui` y «Cannot find module 'sdd-es'», y la ruta `.sdd/observabilidad/hooks.log`, no comprobadas.

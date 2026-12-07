@@ -1,8 +1,8 @@
 # AGENTS.md — {{NOMBRE}}
 
-<!-- Generado por FORGE a partir de su plantilla mínima: el proyecto aún no tiene constitución.
-     Cuando la tenga (/sdd.constitucion), vuelve a ejecutar `fragua init`: dejará una propuesta
-     con sus reglas en .sdd/AGENTS.propuesto.md, sin tocar este archivo. -->
+<!-- Generado por Fragua a partir de su plantilla mínima: el proyecto aún no tiene constitución.
+     Escríbela en .sdd/memoria/constitucion.md (/sdd.constitucion, que viene con el perfil completo, la redacta contigo)
+     y vuelve a ejecutar `fragua init`: dejará una propuesta con sus reglas en .sdd/AGENTS.propuesto.md, sin tocar este archivo. -->
 
 Instrucciones para agentes de código que trabajan en este repositorio. Léelas antes de cambiar nada.
 

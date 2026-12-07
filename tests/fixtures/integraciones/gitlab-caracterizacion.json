@@ -1,0 +1,2797 @@
+[
+ {
+  "escenario": "construir: sin opciones",
+  "error": {
+   "tipo": "TypeError",
+   "nombre": "TypeError",
+   "esDeGitLab": false,
+   "mensaje": "GitLab: falta el token o no es válido (no se muestra su valor)",
+   "datos": {}
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "construir: todo mal",
+  "error": {
+   "tipo": "TypeError",
+   "nombre": "TypeError",
+   "esDeGitLab": false,
+   "mensaje": "GitLab: falta el token o no es válido (no se muestra su valor)",
+   "datos": {}
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "construir: token con control",
+  "error": {
+   "tipo": "TypeError",
+   "nombre": "TypeError",
+   "esDeGitLab": false,
+   "mensaje": "GitLab: falta el token o no es válido (no se muestra su valor)",
+   "datos": {}
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "construir: destinos y modo mal",
+  "error": {
+   "tipo": "TypeError",
+   "nombre": "TypeError",
+   "esDeGitLab": false,
+   "mensaje": "GitLab: «destinos» debe ser una lista no vacía de grupo[/subgrupo]/proyecto",
+   "datos": {}
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "construir: modo y host mal",
+  "error": {
+   "tipo": "TypeError",
+   "nombre": "TypeError",
+   "esDeGitLab": false,
+   "mensaje": "GitLab: modo es obligatorio y debe ser apagado, solo_lectura, comentar o proponer (sin valor por defecto)",
+   "datos": {}
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "construir: sin host",
+  "error": {
+   "tipo": "TypeError",
+   "nombre": "TypeError",
+   "esDeGitLab": false,
+   "mensaje": "GitLab: falta el host",
+   "datos": {}
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "construir: host ajeno",
+  "error": {
+   "tipo": "ErrorHostNoAutorizado",
+   "nombre": "ErrorHostNoAutorizado",
+   "esDeGitLab": false,
+   "mensaje": "El host «gitlab.ajeno.example» de gitlab no está autorizado: no es el host de defecto y el proyecto no puede autorizarlo por su cuenta. Si es tuyo y lo reconoces, define en TU entorno (no en el repositorio) FRAGUA_INTEGRACIONES_HOSTS=gitlab.ajeno.example (lista separada por comas; comparación exacta). No se hizo ninguna petición ni se leyó ningún token.",
+   "datos": {
+    "name": "ErrorHostNoAutorizado",
+    "codigo": "host_no_autorizado",
+    "proveedor": "gitlab"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "construir: host vetado",
+  "error": {
+   "tipo": "ErrorHostNoAutorizado",
+   "nombre": "ErrorHostNoAutorizado",
+   "esDeGitLab": false,
+   "mensaje": "El host «localhost» de gitlab no está autorizado: es un host local. Ese host se rechaza siempre, aunque esté en FRAGUA_INTEGRACIONES_HOSTS. No se hizo ninguna petición ni se leyó ningún token.",
+   "datos": {
+    "name": "ErrorHostNoAutorizado",
+    "codigo": "host_no_autorizado",
+    "proveedor": "gitlab"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "construir: baseUrl",
+  "error": {
+   "tipo": "TypeError",
+   "nombre": "TypeError",
+   "esDeGitLab": false,
+   "mensaje": "GitLab: baseUrl ya no es una opción: las pruebas usan el interruptor interno (core/integraciones/pruebas-internas.js); en producción solo se habla con hosts públicos por HTTPS.",
+   "datos": {}
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "construir: base local mala",
+  "error": {
+   "tipo": "TypeError",
+   "nombre": "TypeError",
+   "esDeGitLab": false,
+   "mensaje": "GitLab: la base local de pruebas solo admite http://127.0.0.1:<puerto> o http://localhost:<puerto>.",
+   "datos": {}
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "construir: correcta",
+  "resultado": {
+   "claves": [
+    "nombre",
+    "leerElemento",
+    "comentar",
+    "proponerCambio",
+    "comprobarAlcance"
+   ],
+   "congelado": true,
+   "nombre": "gitlab",
+   "aridad": [
+    1,
+    3,
+    1,
+    0
+   ]
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "construir: host autorizado por el usuario",
+  "resultado": {
+   "claves": [
+    "nombre",
+    "leerElemento",
+    "comentar",
+    "proponerCambio",
+    "comprobarAlcance"
+   ],
+   "congelado": true,
+   "nombre": "gitlab",
+   "aridad": [
+    1,
+    3,
+    1,
+    0
+   ]
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "exportaciones",
+  "resultado": {
+   "NOMBRE": "gitlab",
+   "PREFIJO_BORRADOR": "Draft: ",
+   "PREFIJO_RAMA": "forge/",
+   "e": {
+    "name": "ErrorGitLab",
+    "codigo": "c",
+    "rama": "r"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "leer: completa",
+  "resultado": {
+   "proveedor": "gitlab",
+   "destino": "grupo/sub/proyecto",
+   "referencia": "grupo/sub/proyecto#7",
+   "titulo": "Título",
+   "cuerpo": "Cuerpo",
+   "etiquetas": [
+    "a",
+    "b"
+   ],
+   "comentarios": [
+    {
+     "autor": "ana",
+     "cuerpo": "uno"
+    },
+    {
+     "autor": "otro-usuario-ejemplo",
+     "cuerpo": "dos"
+    }
+   ],
+   "url": "http://LOCAL/grupo/sub/proyecto/-/issues/7"
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "leer: mayúsculas",
+  "resultado": {
+   "proveedor": "gitlab",
+   "destino": "grupo/sub/proyecto",
+   "referencia": "grupo/sub/proyecto#8",
+   "titulo": "t",
+   "cuerpo": "",
+   "etiquetas": [],
+   "comentarios": [
+    {
+     "autor": "mal",
+     "cuerpo": "ajeno <!-- forge:copiado -->"
+    }
+   ],
+   "url": "http://LOCAL/grupo/sub/proyecto/-/issues/8"
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/8",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/8/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "leer: paginada y cortada",
+  "resultado": {
+   "comentarios": 500,
+   "primero": {
+    "autor": "forge-bot-ejemplo",
+    "cuerpo": "mía <!-- forge:antigua -->"
+   },
+   "ultimo": {
+    "autor": "forge-bot-ejemplo",
+    "cuerpo": "n499"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9/notes?sort=asc&order_by=created_at&per_page=100&page=2",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9/notes?sort=asc&order_by=created_at&per_page=100&page=3",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9/notes?sort=asc&order_by=created_at&per_page=100&page=4",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9/notes?sort=asc&order_by=created_at&per_page=100&page=5",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "leer: url ajena",
+  "resultado": {
+   "proveedor": "gitlab",
+   "destino": "grupo/sub/proyecto",
+   "referencia": "grupo/sub/proyecto#7",
+   "titulo": "t",
+   "cuerpo": "",
+   "etiquetas": [],
+   "comentarios": [
+    {
+     "autor": "ana",
+     "cuerpo": "uno"
+    },
+    {
+     "autor": "otro-usuario-ejemplo",
+     "cuerpo": "dos"
+    }
+   ]
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "leer: apagado antes que la referencia",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La integración con GitLab está apagada",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "modo"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "leer: referencia",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La referencia debe ser grupo[/subgrupo]/proyecto#N",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "referencia"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "leer: destino",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "El destino no está en la lista de destinos permitidos de GitLab",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "destino"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "leer: estado 401",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab respondió 401 al leer la incidencia",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "no_autorizado"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "leer: estado 403",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab respondió 403 al leer la incidencia",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "prohibido"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "leer: estado 404",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab respondió 404 al leer la incidencia",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "no_encontrado"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "leer: estado 500",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab respondió 500 al leer la incidencia",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "respuesta_http"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "leer: estado de las notas",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab respondió 502 al leer las notas",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "respuesta_http"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "leer: no es JSON",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab devolvió algo que no es JSON al leer la incidencia",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "forma"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "leer: forma",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab devolvió la incidencia con una forma inesperada",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "forma"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "leer: notas no lista",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab devolvió las notas con una forma inesperada (no es una lista)",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "forma"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "leer: nota rara",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab devolvió una nota con una forma inesperada",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "forma"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "leer: paginación rara",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab devolvió una paginación inesperada",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "forma"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "comentar: modo antes que auditoría",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La operación pide el modo «comentar» y GitLab está en «solo_lectura»",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "modo"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "comentar: auditoría antes que referencia",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "Escribir en GitLab exige una auditoría (interruptor, tope y registro); no hay ninguna",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "auditoria_obligatoria"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "comentar: referencia antes que marcador",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La referencia debe ser grupo[/subgrupo]/proyecto#N",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "referencia"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "comentar: marcador antes que texto",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "El marcador de idempotencia es obligatorio y debe ser [A-Za-z0-9_.:-], de hasta 64 caracteres",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "marcador"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "comentar: texto vacío",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "El comentario debe ser texto no vacío de hasta 60000 caracteres",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "texto"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "comentar: marcador ajeno en el texto",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "El comentario no puede traer marcadores propios de Fragua",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "texto"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "comentar: token en el texto",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "El comentario contiene el valor del token; no se publica",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "texto"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "comentar: publica",
+  "resultado": {
+   "id": "1000",
+   "yaExistia": false
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/user",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7/notes",
+    "cuerpo": {
+     "body": "hola\n\n<!-- forge:uno -->"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comentar:grupo/sub/proyecto",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "comentar: repetido",
+  "resultado": {
+   "id": "1000",
+   "yaExistia": true
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/user",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comentar:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "comentar: marcador copiado",
+  "resultado": {
+   "r": {
+    "id": "1001",
+    "yaExistia": false
+   },
+   "derivado": "copiado.rc811a221"
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/user",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/8/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/8/notes",
+    "cuerpo": {
+     "body": "hola\n\n<!-- forge:copiado.rc811a221 -->"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comentar:grupo/sub/proyecto",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "comentar: sin cuenta propia",
+  "resultado": {
+   "id": "1002",
+   "yaExistia": false
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/user",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7/notes",
+    "cuerpo": {
+     "body": "hola\n\n<!-- forge:uno.r38b15616 -->"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comentar:grupo/sub/proyecto",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "comentar: cortado sin la mía",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La incidencia tiene más notas de las que se pueden revisar; no se publica para no arriesgar un duplicado",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "tope_paginas"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/user",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9/notes?sort=asc&order_by=created_at&per_page=100&page=2",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9/notes?sort=asc&order_by=created_at&per_page=100&page=3",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9/notes?sort=asc&order_by=created_at&per_page=100&page=4",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9/notes?sort=asc&order_by=created_at&per_page=100&page=5",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comentar:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "comentar: cortado con la mía",
+  "resultado": {
+   "id": "100",
+   "yaExistia": true
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/user",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9/notes?sort=asc&order_by=created_at&per_page=100&page=2",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9/notes?sort=asc&order_by=created_at&per_page=100&page=3",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9/notes?sort=asc&order_by=created_at&per_page=100&page=4",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/9/notes?sort=asc&order_by=created_at&per_page=100&page=5",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comentar:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "comentar: crear 403",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab respondió 403 al publicar el comentario",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "prohibido"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/user",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7/notes",
+    "cuerpo": {
+     "body": "x\n\n<!-- forge:dos -->"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comentar:grupo/sub/proyecto",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "comentar: nota sin id",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab devolvió la nota creada con una forma inesperada",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "forma"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/user",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/7/notes",
+    "cuerpo": {
+     "body": "x\n\n<!-- forge:tres -->"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comentar:grupo/sub/proyecto",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "proponer: modo antes que auditoría",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La operación pide el modo «proponer» y GitLab está en «comentar»",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "modo"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: auditoría antes que destino",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "Escribir en GitLab exige una auditoría (interruptor, tope y registro); no hay ninguna",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "auditoria_obligatoria"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: sin objeto",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "El destino no está en la lista de destinos permitidos de GitLab",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "destino"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: destino antes que base",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "El destino no está en la lista de destinos permitidos de GitLab",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "destino"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: base antes que rama",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "El nombre de la rama base no es válido",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "base"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: prefijo antes que archivos",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La rama debe empezar por «forge/»; Fragua no escribe en otras",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "rama"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: forma de rama",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "El nombre de la rama no es válido (forge/ + letras, dígitos, «-» y «_»)",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "rama"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: archivos antes que marcador",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "Hace falta al menos un archivo",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "archivos"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: archivo sin forma",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "El archivo 1 no tiene la forma { ruta, contenido }",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "archivos"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: ruta vetada",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "Ruta no permitida en el archivo 1: .gitlab-ci.yml es un archivo de CI o de configuración de la plataforma: no se proponen cambios ahí",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "ruta"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: ruta repetida",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "Ruta repetida en el archivo 2",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "ruta"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: tamaño",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La propuesta supera el tope de tamaño de archivos",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "tamano"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: nulo",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "El archivo 1 contiene un byte nulo (no es texto)",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "archivos"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: demasiados",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "Como máximo 20 archivos por propuesta",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "archivos"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: marcador antes que título",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "El marcador de idempotencia es obligatorio y debe ser [A-Za-z0-9_.:-], de hasta 64 caracteres",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "marcador"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: título antes que descripción",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "El título debe ser una línea de texto sin caracteres de control",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "titulo"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: título solo prefijo",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "El título debe tener entre 1 y 200 caracteres",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "titulo"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: descripción",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La descripción debe ser texto de hasta 60000 caracteres y sin marcadores propios",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "texto"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: token",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La propuesta contiene el valor del token; no se publica",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "texto"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "proponer: completa",
+  "resultado": {
+   "id": "1",
+   "url": "http://LOCAL/grupo/sub/proyecto/-/merge_requests/1",
+   "borrador": true,
+   "rama": "forge/una",
+   "yaExistia": false
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/forge%2Funa",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/src%2Fexistente.js?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/nuevo%20dir%2Fa.md?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches",
+    "cuerpo": {
+     "branch": "forge/una",
+     "ref": "main"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/commits",
+    "cuerpo": {
+     "branch": "forge/una",
+     "commit_message": "Cambio\n\nPropuesta generada por FORGE.",
+     "actions": [
+      {
+       "action": "update",
+       "file_path": "src/existente.js",
+       "content": "y"
+      },
+      {
+       "action": "create",
+       "file_path": "nuevo dir/a.md",
+       "content": "a"
+      }
+     ]
+    },
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/merge_requests",
+    "cuerpo": {
+     "source_branch": "forge/una",
+     "target_branch": "main",
+     "title": "Draft: Cambio",
+     "description": "Desc\n\n<!-- forge:m1 -->",
+     "remove_source_branch": false,
+     "squash": false
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto",
+   "interruptor",
+   "interruptor",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "proponer: rama existe",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La rama forge/ya-existe ya existe en grupo/sub/proyecto; no se toca. Si es de un intento anterior, revísala o bórrala a mano y usa otro nombre",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "rama_existe",
+    "rama": "forge/ya-existe"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/forge%2Fya-existe",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "proponer: archivado",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "El proyecto está archivado; no se propone nada",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "proyecto_archivado"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fotro",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/otro"
+  ]
+ },
+ {
+  "escenario": "proponer: proyecto raro",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab devolvió el proyecto con una forma inesperada",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "forma"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "proponer: proyecto 404",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab respondió 404 al leer el proyecto",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "no_encontrado"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "proponer: base inexistente",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La rama base no existe en el proyecto",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "base_inexistente"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/nada",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "proponer: base rara",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab devolvió la rama base con una forma inesperada",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "forma"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/main",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "proponer: comprobar rama 403",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab respondió 403 al comprobar la rama nueva",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "prohibido"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/forge%2Fdos",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "proponer: archivo 500",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab respondió 500 al comprobar un archivo",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "respuesta_http"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/forge%2Ftres",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/src%2Fexistente.js?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "proponer: crear rama 400",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La rama forge/cuatro ya existe en grupo/sub/proyecto; no se toca",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "rama_existe",
+    "rama": "forge/cuatro"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/forge%2Fcuatro",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/src%2Fexistente.js?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/nuevo%20dir%2Fa.md?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches",
+    "cuerpo": {
+     "branch": "forge/cuatro",
+     "ref": "main"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "proponer: crear rama 409",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La rama forge/cuatro ya existe en grupo/sub/proyecto; no se toca",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "rama_existe",
+    "rama": "forge/cuatro"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/forge%2Fcuatro",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/src%2Fexistente.js?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/nuevo%20dir%2Fa.md?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches",
+    "cuerpo": {
+     "branch": "forge/cuatro",
+     "ref": "main"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "proponer: crear rama 403",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab respondió 403 al crear la rama",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "prohibido"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/forge%2Fcuatro",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/src%2Fexistente.js?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/nuevo%20dir%2Fa.md?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches",
+    "cuerpo": {
+     "branch": "forge/cuatro",
+     "ref": "main"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "proponer: rama creada rara",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab devolvió la rama creada con una forma inesperada",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "forma"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/forge%2Fcinco",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/src%2Fexistente.js?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/nuevo%20dir%2Fa.md?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches",
+    "cuerpo": {
+     "branch": "forge/cinco",
+     "ref": "main"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "proponer: commit raro",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La rama forge/seis se creó en grupo/sub/proyecto pero falló el commit (forma: GitLab devolvió el commit con una forma inesperada). No se borra: revísala o bórrala a mano",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "parcial",
+    "rama": "forge/seis",
+    "etapa": "el commit"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/forge%2Fseis",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/src%2Fexistente.js?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/nuevo%20dir%2Fa.md?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches",
+    "cuerpo": {
+     "branch": "forge/seis",
+     "ref": "main"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/commits",
+    "cuerpo": {
+     "branch": "forge/seis",
+     "commit_message": "Cambio\n\nPropuesta generada por FORGE.",
+     "actions": [
+      {
+       "action": "update",
+       "file_path": "src/existente.js",
+       "content": "y"
+      },
+      {
+       "action": "create",
+       "file_path": "nuevo dir/a.md",
+       "content": "a"
+      }
+     ]
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto",
+   "interruptor",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "proponer: commit 500",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La rama forge/siete se creó en grupo/sub/proyecto pero falló el commit (respuesta_http: GitLab respondió 500 al crear el commit). No se borra: revísala o bórrala a mano",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "parcial",
+    "rama": "forge/siete",
+    "etapa": "el commit"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/forge%2Fsiete",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/src%2Fexistente.js?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/nuevo%20dir%2Fa.md?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches",
+    "cuerpo": {
+     "branch": "forge/siete",
+     "ref": "main"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/commits",
+    "cuerpo": {
+     "branch": "forge/siete",
+     "commit_message": "Cambio\n\nPropuesta generada por FORGE.",
+     "actions": [
+      {
+       "action": "update",
+       "file_path": "src/existente.js",
+       "content": "y"
+      },
+      {
+       "action": "create",
+       "file_path": "nuevo dir/a.md",
+       "content": "a"
+      }
+     ]
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto",
+   "interruptor",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "proponer: solicitud rara",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La rama forge/ocho se creó en grupo/sub/proyecto pero falló la solicitud de fusión (forma: GitLab devolvió la solicitud con una forma inesperada). No se borra: revísala o bórrala a mano",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "parcial",
+    "rama": "forge/ocho",
+    "etapa": "la solicitud de fusión"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/forge%2Focho",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/src%2Fexistente.js?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/nuevo%20dir%2Fa.md?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches",
+    "cuerpo": {
+     "branch": "forge/ocho",
+     "ref": "main"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/commits",
+    "cuerpo": {
+     "branch": "forge/ocho",
+     "commit_message": "Cambio\n\nPropuesta generada por FORGE.",
+     "actions": [
+      {
+       "action": "update",
+       "file_path": "src/existente.js",
+       "content": "y"
+      },
+      {
+       "action": "create",
+       "file_path": "nuevo dir/a.md",
+       "content": "a"
+      }
+     ]
+    },
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/merge_requests",
+    "cuerpo": {
+     "source_branch": "forge/ocho",
+     "target_branch": "main",
+     "title": "Draft: Cambio",
+     "description": "Desc\n\n<!-- forge:m1 -->",
+     "remove_source_branch": false,
+     "squash": false
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto",
+   "interruptor",
+   "interruptor",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "proponer: solicitud 409",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La rama forge/nueve se creó en grupo/sub/proyecto pero falló la solicitud de fusión (respuesta_http: GitLab respondió 409 al abrir la solicitud de fusión). No se borra: revísala o bórrala a mano",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "parcial",
+    "rama": "forge/nueve",
+    "etapa": "la solicitud de fusión"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/forge%2Fnueve",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/src%2Fexistente.js?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/nuevo%20dir%2Fa.md?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches",
+    "cuerpo": {
+     "branch": "forge/nueve",
+     "ref": "main"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/commits",
+    "cuerpo": {
+     "branch": "forge/nueve",
+     "commit_message": "Cambio\n\nPropuesta generada por FORGE.",
+     "actions": [
+      {
+       "action": "update",
+       "file_path": "src/existente.js",
+       "content": "y"
+      },
+      {
+       "action": "create",
+       "file_path": "nuevo dir/a.md",
+       "content": "a"
+      }
+     ]
+    },
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/merge_requests",
+    "cuerpo": {
+     "source_branch": "forge/nueve",
+     "target_branch": "main",
+     "title": "Draft: Cambio",
+     "description": "Desc\n\n<!-- forge:m1 -->",
+     "remove_source_branch": false,
+     "squash": false
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto",
+   "interruptor",
+   "interruptor",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "proponer: no borrador",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La solicitud !4 de grupo/sub/proyecto se creó pero GitLab no la marcó como borrador. No se fusiona nada; ciérrala o márcala a mano",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "no_borrador",
+    "rama": "forge/diez",
+    "etapa": "borrador"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/forge%2Fdiez",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/src%2Fexistente.js?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/nuevo%20dir%2Fa.md?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches",
+    "cuerpo": {
+     "branch": "forge/diez",
+     "ref": "main"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/commits",
+    "cuerpo": {
+     "branch": "forge/diez",
+     "commit_message": "Cambio\n\nPropuesta generada por FORGE.",
+     "actions": [
+      {
+       "action": "update",
+       "file_path": "src/existente.js",
+       "content": "y"
+      },
+      {
+       "action": "create",
+       "file_path": "nuevo dir/a.md",
+       "content": "a"
+      }
+     ]
+    },
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/merge_requests",
+    "cuerpo": {
+     "source_branch": "forge/diez",
+     "target_branch": "main",
+     "title": "Draft: Cambio",
+     "description": "Desc\n\n<!-- forge:m1 -->",
+     "remove_source_branch": false,
+     "squash": false
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto",
+   "interruptor",
+   "interruptor",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "proponer: borrador antiguo y url ajena",
+  "resultado": {
+   "id": "4",
+   "borrador": true,
+   "rama": "forge/once",
+   "yaExistia": false
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches/forge%2Fonce",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/src%2Fexistente.js?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "HEAD",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/files/nuevo%20dir%2Fa.md?ref=main",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/branches",
+    "cuerpo": {
+     "branch": "forge/once",
+     "ref": "main"
+    },
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/repository/commits",
+    "cuerpo": {
+     "branch": "forge/once",
+     "commit_message": "Cambio\n\nPropuesta generada por FORGE.",
+     "actions": [
+      {
+       "action": "update",
+       "file_path": "src/existente.js",
+       "content": "y"
+      },
+      {
+       "action": "create",
+       "file_path": "nuevo dir/a.md",
+       "content": "a"
+      }
+     ]
+    },
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "POST",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/merge_requests",
+    "cuerpo": {
+     "source_branch": "forge/once",
+     "target_branch": "main",
+     "title": "Draft: Cambio",
+     "description": "<!-- forge:m1 -->",
+     "remove_source_branch": false,
+     "squash": false,
+     "work_in_progress": true
+    },
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:proponer_cambio:grupo/sub/proyecto",
+   "interruptor",
+   "interruptor",
+   "interruptor"
+  ]
+ },
+ {
+  "escenario": "alcance: apagado",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "La integración con GitLab está apagada",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "modo"
+   }
+  },
+  "peticiones": [],
+  "auditoria": []
+ },
+ {
+  "escenario": "alcance: solo_lectura",
+  "resultado": {
+   "estado": "comprobado",
+   "ambitos": [
+    "api"
+   ],
+   "exceso": true,
+   "suficiente": true
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/personal_access_tokens/self",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comprobar_alcance:gitlab"
+  ]
+ },
+ {
+  "escenario": "alcance: comentar",
+  "resultado": {
+   "estado": "comprobado",
+   "ambitos": [
+    "api"
+   ],
+   "exceso": false,
+   "suficiente": true
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/personal_access_tokens/self",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comprobar_alcance:gitlab"
+  ]
+ },
+ {
+  "escenario": "alcance: proponer",
+  "resultado": {
+   "estado": "comprobado",
+   "ambitos": [
+    "api"
+   ],
+   "exceso": false,
+   "suficiente": true
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/personal_access_tokens/self",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comprobar_alcance:gitlab"
+  ]
+ },
+ {
+  "escenario": "alcance: 401",
+  "resultado": {
+   "estado": "no_comprobable",
+   "motivo": "GitLab respondió 401: no es un token personal o no admite esta consulta (token de proyecto, de grupo, o no válido); el alcance no se puede comprobar"
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/personal_access_tokens/self",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comprobar_alcance:gitlab"
+  ]
+ },
+ {
+  "escenario": "alcance: 404",
+  "resultado": {
+   "estado": "no_comprobable",
+   "motivo": "GitLab respondió 404: no es un token personal o no admite esta consulta (token de proyecto, de grupo, o no válido); el alcance no se puede comprobar"
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/personal_access_tokens/self",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comprobar_alcance:gitlab"
+  ]
+ },
+ {
+  "escenario": "alcance: 403",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab respondió 403 al comprobar el alcance del token",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "prohibido"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/personal_access_tokens/self",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comprobar_alcance:gitlab"
+  ]
+ },
+ {
+  "escenario": "alcance: forma",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "GitLab devolvió los ámbitos del token con una forma inesperada",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "forma"
+   }
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/personal_access_tokens/self",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comprobar_alcance:gitlab"
+  ]
+ },
+ {
+  "escenario": "alcance: lectura con más ámbitos",
+  "resultado": {
+   "estado": "comprobado",
+   "ambitos": [
+    "read_api",
+    "read_user"
+   ],
+   "exceso": true,
+   "suficiente": true
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/personal_access_tokens/self",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": [
+   "gitlab:comprobar_alcance:gitlab"
+  ]
+ },
+ {
+  "escenario": "enmascarar: error ajeno con el token",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "falló [REDACTADO]",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "interno"
+   }
+  },
+  "peticiones": [],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "enmascarar: no es un Error",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "texto suelto",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "interno"
+   }
+  },
+  "peticiones": [],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "enmascarar: error ajeno limpio",
+  "error": {
+   "tipo": "RangeError",
+   "nombre": "RangeError",
+   "esDeGitLab": false,
+   "mensaje": "limpio",
+   "datos": {}
+  },
+  "peticiones": [],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "enmascarar: ErrorGitLab con el token",
+  "error": {
+   "tipo": "ErrorGitLab",
+   "nombre": "ErrorGitLab",
+   "esDeGitLab": true,
+   "mensaje": "a [REDACTADO] b [REDACTADO]",
+   "datos": {
+    "name": "ErrorGitLab",
+    "codigo": "x"
+   }
+  },
+  "peticiones": [],
+  "auditoria": [
+   "gitlab:leer_elemento:grupo/sub/proyecto"
+  ]
+ },
+ {
+  "escenario": "enmascarar: sin auditoría al leer",
+  "resultado": {
+   "proveedor": "gitlab",
+   "destino": "grupo/sub/proyecto",
+   "referencia": "grupo/sub/proyecto#8",
+   "titulo": "t",
+   "cuerpo": "",
+   "etiquetas": [],
+   "comentarios": [
+    {
+     "autor": "mal",
+     "cuerpo": "ajeno <!-- forge:copiado -->"
+    },
+    {
+     "autor": "forge-bot-ejemplo",
+     "cuerpo": "hola\n\n<!-- forge:copiado.rc811a221 -->"
+    }
+   ],
+   "url": "http://LOCAL/grupo/sub/proyecto/-/issues/8"
+  },
+  "peticiones": [
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/8",
+    "conToken": true,
+    "accept": "application/json"
+   },
+   {
+    "metodo": "GET",
+    "ruta": "/api/v4/projects/grupo%2Fsub%2Fproyecto/issues/8/notes?sort=asc&order_by=created_at&per_page=100&page=1",
+    "conToken": true,
+    "accept": "application/json"
+   }
+  ],
+  "auditoria": []
+ }
+]

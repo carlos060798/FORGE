@@ -12,13 +12,16 @@
 import { hayColor } from '../core/color.js';
 import { join, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { agenteActivo } from '../guardian/shared/entorno.js';
 
 function toFileURL(p) {
   return new URL('file:///' + p.replace(/\\/g, '/')).href;
 }
 
 async function cargarStore(cwd) {
-  const selfDir = resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1'), '..', '..', 'core', 'decisions');
+  // fileURLToPath y no el `pathname` a mano: con la letra de unidad en minúscula (c:) la regex antigua no la reconocía
+  const selfDir = resolve(fileURLToPath(import.meta.url), '..', '..', 'core', 'decisions');
   const localDir = join(cwd, 'core', 'decisions');
   const base = existsSync(localDir) ? localDir : existsSync(selfDir) ? selfDir : null;
   if (!base) throw new Error('core/decisions/ no encontrado. Verifica la instalación de Fragua.');
@@ -96,7 +99,8 @@ export async function cmdDecisions(args, cwd = process.cwd()) {
         console.error('✗ Uso: fragua decisions add "<texto de la decisión>"');
         process.exit(1);
       }
-      const agente = process.env.CLAUDE_AGENT_NAME ?? 'main';
+      // Identidad neutral (FRAGUA_AGENTE / FORGE_AGENTE) y, de respaldo, CLAUDE_AGENT_NAME
+      const agente = agenteActivo() || 'main';
       const id = store.registrar({ decision: texto, agente });
       console.log(`${COLORES.verde('✓')} Decisión registrada${id !== null ? ` (ID: ${id})` : ''}: ${texto.slice(0, 60)}`);
       break;

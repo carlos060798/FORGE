@@ -114,6 +114,40 @@ describe("escenario 1 — caso feliz", () => {
     assert.ok(segunda.userPrompt.includes("AssertionError: 3 !== 4"));
   });
 
+  test("al cerrar con éxito, el ciclo deja memoria por archivo con origen ciclo, determinista (ninguna llamada a un modelo, sin repetirla)", async () => {
+    const e = entorno({ salidas: { "desarrollador-backend": [impl(1)] }, ejecuciones: [FALLA, PASA], config: { motor: { memoria_en_prompt: "si" } } });
+    /** @type {any} */ (e.opciones).memoriaDeCiclo = true;
+    const c = e.ciclo();
+    const r = await c.ejecutar(TAREA);
+    assert.equal(r.status, "completada");
+    const indice = readFileSync(join(e.cwd, ".sdd", "memoria", "indice.jsonl"), "utf8").trim().split(String.fromCharCode(10)).map((l) => JSON.parse(l));
+    assert.deepEqual(indice.map((x) => [x.archivo, x.origen]), [["src/suma.js", "ciclo"]]);
+    assert.match(indice[0].resumen, /tocado por la tarea T1: Implementa suma\(a, b\)/);
+    // Arquitecto, tester e implementador: la memoria no añade ninguna llamada ni gasto
+    assert.equal(e.llamadas.length, 3);
+    await c.ejecutar(TAREA);
+    assert.equal(e.llamadas.length, 3);
+  });
+
+  // C2-05 (CA-005-04): tras escribir su memoria, el ciclo deja el índice dentro del tope (la poda no la hace ninguna orden del agente)
+  test("al cerrar con éxito, el ciclo poda el índice al tope y conserva lo reciente y la entrada nueva", async () => {
+    const e = entorno({ salidas: { "desarrollador-backend": [impl(1)] }, ejecuciones: [FALLA, PASA], config: { motor: { memoria_en_prompt: "si" } } });
+    /** @type {any} */ (e.opciones).memoriaDeCiclo = true;
+    mkdirSync(join(e.cwd, ".sdd", "memoria"), { recursive: true });
+    const ahora = Date.now();
+    const previas = Array.from({ length: 2300 }, (_, i) => JSON.stringify({ ts: ahora - (3000 - i) * 1000, fecha: "2026-12-06", agente: "tester", archivo: `src/f${i % 40}.js`, resumen: `n${i}`, bytes: 1 }));
+    writeFileSync(join(e.cwd, ".sdd", "memoria", "indice.jsonl"), previas.join(String.fromCharCode(10)) + String.fromCharCode(10));
+    const r = await e.ciclo().ejecutar(TAREA);
+    assert.equal(r.status, "completada");
+    const indice = readFileSync(join(e.cwd, ".sdd", "memoria", "indice.jsonl"), "utf8").trim().split(String.fromCharCode(10)).map((l) => JSON.parse(l));
+    assert.ok(indice.length <= 2000, `entradas: ${indice.length}`);
+    assert.ok(indice.some((x) => x.archivo === "src/suma.js" && x.origen === "ciclo"), "la entrada nueva está");
+    assert.ok(indice.some((x) => x.resumen === "n2299"));
+    assert.ok(!indice.some((x) => x.resumen === "n0"));
+    const ev = e.eventos.find((x) => x.type === "ciclo:memoria_podada");
+    assert.ok(ev && ev.payload.despues.entradas === indice.length);
+  });
+
   test("CA-008-03: cada paso queda en el registro de eventos", async () => {
     const e = entorno({ salidas: { "desarrollador-backend": [impl(1)] }, ejecuciones: [FALLA, PASA] });
     await e.ciclo().ejecutar(TAREA);

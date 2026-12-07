@@ -1,11 +1,9 @@
 # Problemas conocidos
 
-> **Nota (2026-11-06):** cerrados desde la última revisión de este documento: guardián que se esquivaba con `rm -r -f`, `git push +ref` o `sed -i .env`, hook que fallaba abierto, aprobaciones sin identidad (mitigado, ver `SECURITY.md`). Siguen abiertos: Docker real fuera de Windows, proveedores OpenAI y Ollama sin llamadas reales, gasto sin contrastar con una factura. El resto de la lista no se ha revisado.
->
-> **Resuelto (2026-11-07):** el caso «TypeScript con vitest» de `tests/mutacion-docker-lenguajes.test.js` fallaba con Docker real porque `npm install` (npm 10.9.9) moría con «Cannot read properties of null (reading 'edgesOut')» al resolver `vitest 5.0.3` con `vite 8.3.4`. La imagen del sandbox ahora reintenta con `--legacy-peer-deps` solo si la instalación normal falla (sin lockfile); con Docker real el caso pasa.
-
-> Fecha: **2026-10-12**. Describe la rama `feature/motor-agentico` en el commit `82815b4`. La versión 5.0.0 **no está publicada**.
-> Reúne los límites que estaban repartidos por las verificaciones y revisiones del 2026-10-09, los que se comprobaron el 2026-10-10 (marcados «comprobado el 2026-10-10»), lo que dejó la tercera revisión independiente (2026-10-11) y las integraciones externas (sección 9). **Lo corregido desde el 2026-10-10 se quitó de las secciones 1 a 7**; la sección 10 dice qué se quitó y por qué commit.
+> Fecha: **2026-12-06**. Describe la **5.0.0-beta.1**, la beta pública experimental. El paquete **no estaba publicado en npm** el 2026-12-05 (el registro respondía `E404` a `npm view fragua version`); el 2026-12-06 no se volvió a consultar.
+> Revisada el 2026-12-05 contra el árbol que parte del commit `c99422e`. Donde dice «comprobado» o «leído» el 2026-12-05 se miró de nuevo en el código; lo demás conserva su evidencia y su fecha y **no se ha repetido**. Una corrección que entre después puede dejar atrás alguna entrada.
+> El 2026-12-06 se añadieron límites que ya estaban en el código y no constaban aquí; cada uno dice qué archivo se leyó ese día. No cambió ningún comportamiento.
+> Las cifras de pruebas, con su commit, están en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Lo corregido se marca como corregido o pasa a la sección 10.
 > Solo hay límites documentados o comprobados. Si algo no aparece aquí, no quiere decir que funcione: quiere decir que nadie lo ha mirado.
 
 Cada entrada dice **qué pasa**, **a quién afecta**, **cómo evitarlo hoy** y **dónde está la evidencia**. El estado va en el título: *abierto* (sin corregir), *mitigado* (reducido, no cerrado) o *sin comprobar* (nadie lo ha ejecutado).
@@ -26,32 +24,125 @@ Abreviaturas de la evidencia (rutas del repositorio; el paquete de npm no incluy
 
 ## Antes de nada
 
-1. **El aislamiento solo se ha probado en Windows con Docker Desktop.** En Linux con Docker real no se ha ejecutado nunca (A-1).
-2. **El gasto que muestra FORGE nunca se ha comparado con una factura** (G-1).
+1. **Docker real solo está medido en Windows 11** (Docker Desktop). En Linux la beta solo se ha medido dentro de un contenedor sin Docker dentro, y en macOS no se ha ejecutado nada (A-1, PL-1).
+2. **El gasto que muestra Fragua nunca se ha comparado con una factura** (G-1).
 3. **Las pruebas que pasan no demuestran que el código sea correcto.** Con el valor por defecto, unas pruebas que no comprueban resultados terminan en éxito (P-1), y un implementador puede falsear un pase (C-2). Revisa el diff y ejecuta las pruebas tú.
-4. **Toda la evidencia con un modelo real son 24 ejecuciones de tareas pequeñas en dos días** (2026-10-09 y 2026-10-10), con un solo proveedor, Anthropic (EVID, rondas 1 a 8; PLAN, estado de C1).
-5. **Las correcciones posteriores a la tercera revisión independiente no tienen una cuarta** (`1aaf169`, `f70e641`, `27ea407`; PLAN, «Verificación»), y **las integraciones externas (sección 9) no tienen ninguna revisión independiente ni se han ejecutado contra una plataforma real**.
+4. **Ningún modelo real se ha medido con la beta.** La evidencia con un modelo real es anterior: ejecuciones sueltas en tareas pequeñas, casi todas con Anthropic (24 en dos días, 2026-10-09 y 10; EVID, rondas 1 a 8) y dos con Gemini por la vía compatible con OpenAI, transcritas a mano ([PRUEBAS-INDEPENDIENTES.md](PRUEBAS-INDEPENDIENTES.md)).
+5. **No hay revisión humana independiente de la beta.** Lo añadido el 2026-12-04 y 05 tiene especificaciones en borrador, autoevaluaciones y revisiones por agentes. Las integraciones externas (sección 9) no se han ejecutado contra ninguna plataforma real.
 
 ---
 
-## Fuera de Claude Code (anfitriones, revisado el 2026-12-02)
+## Fuera de Claude Code (anfitriones, revisado el 2026-12-05)
 
-Problemática vigente de usar Fragua desde otra herramienta de código. El detalle, con su evidencia, está en [limitations.md](limitations.md) («Fuera de Claude Code») y en [ANFITRIONES.md](ANFITRIONES.md). Todo está *abierto*:
+Problemática vigente de usar Fragua desde otra herramienta de código. El detalle, con su evidencia, está en [limitations.md](limitations.md) («Fuera de Claude Code»), [ANFITRIONES.md](ANFITRIONES.md) y [COMPATIBILIDAD.md](COMPATIBILIDAD.md). Todo está *abierto*:
 
-- **Sin probar con un modelo:** ninguna herramienta se ha probado de extremo a extremo. Con Codex CLI 0.172.0 y Gemini CLI 0.71.1 se comprobó sin modelo que descubren lo instalado; con Antigravity, Cursor, GitHub Copilot, Windsurf, opencode, Kiro, Zed y Goose, nada en la herramienta. Los esquemas de hooks y agentes salen de resúmenes de la documentación oficial.
+- **Sin probar con un modelo:** ninguna herramienta se ha probado de extremo a extremo. Con Codex CLI 0.172.0 y Gemini CLI 0.71.1 se comprobó sin modelo que descubren lo instalado; con Antigravity, Cursor, GitHub Copilot, Windsurf, opencode, Kiro, Zed y Goose, nada en la herramienta. Lo de opencode, Copilot, Cursor, Windsurf (hoy Devin), Kiro, Zed y Goose sigue su documentación leída el 2026-12-05; parte de los formatos de las demás sale de resúmenes de su documentación.
 - **Hooks que fallan abiertos:** Codex, Gemini CLI, Antigravity y Windsurf dejan pasar la acción si `node` no arranca, el hook agota su tiempo o la herramienta lo apaga.
-- **Cobertura parcial:** el guardián evalúa terminal, lectura y escritura cuando reconoce el evento. En Windsurf solo la terminal tiene claves de entrada documentadas (en las herramientas de archivo la ruta se busca por heurística, probada con eventos construidos) y no se sabe con qué intérprete lanza el hook en Windows: si fuera PowerShell, el bloqueo se perdería. En opencode no están confirmadas la forma del evento ni que un plugin pueda lanzar un proceso.
-- **Kiro sin guardián:** la documentación no da los nombres de herramienta. Zed y Goose tampoco tienen.
+- **Cobertura parcial:** el guardián evalúa terminal, lectura y escritura cuando reconoce el evento. En Windsurf solo la terminal tiene claves de entrada documentadas (en las herramientas de archivo la ruta se busca por heurística, probada con eventos construidos) y no se sabe con qué intérprete lanza el hook en Windows: si fuera PowerShell, el bloqueo se perdería. La extensión de opencode se comprobó contra un doble de sus cargadores publicados, no con la herramienta: si no carga o se desactiva, la sesión sigue sin guardián.
+- **Sin guardián en Kiro, Zed y Goose:** Kiro y Goose documentan hooks, pero Fragua no tiene adaptador; en Zed no se registra ninguno.
 - **`Bash` en agentes de solo lectura:** los agentes nativos lo conservan; fuera de Claude Code nada impide escribir por la terminal sin hook.
 - **Requisitos:** Node ≥ 20 en el `PATH` de la herramienta para cualquier hook. La orden `fragua` no la necesita el hook, pero sí algunas skills y la declaración MCP.
 - **Sin subagentes** (Windsurf, Zed, Goose, carpeta común y genérica): un rol se ejecuta en la misma conversación y lo paralelo pasa a secuencial.
+
+### AN-1 · Qué pasa si el hook falla es un dato de sí o no en el perfil (abierto)
+
+- **Qué pasa.** El perfil de cada herramienta guarda en `fallaAbierto` solo si un error del hook deja pasar la acción (sí, no o sin confirmar). No puede decir el caso intermedio de Codex y Antigravity, donde la herramienta deja pasar si el hook falla y es la orden de Fragua la que convierte el fallo en bloqueo: su perfil dice «sí» y `fragua doctor` escribe para ellas «falla abierto (la acción continúa)», sin ese matiz. Pasar ese dato a tres estados queda para después de la beta.1.
+- **A quién afecta.** A quien lea esa línea de `fragua doctor` en Codex o Antigravity.
+- **Cómo evitarlo hoy.** Para Codex y Antigravity (de ellas, solo Codex CLI es herramienta objetivo de esta beta; Antigravity es experimental) vale lo que dice [ANFITRIONES.md](ANFITRIONES.md#herramientas-con-guardián-y-mcp-por-defecto) en «Herramientas con guardián y MCP por defecto», no esa línea.
+- **Evidencia.** `core/enrutador/perfiles.js` (campo `fallaAbierto`, líneas 63, 296 y 359) y `core/instalacion/diagnostico-anfitrion.js` (línea 127), leídos el 2026-12-06.
+
+### AN-2 · El guardián se registra por defecto en Codex, Antigravity y opencode y nadie lo ha visto bloquear en una sesión real (sin comprobar)
+
+- **Qué pasa.** `fragua init` registra el guardián sin pedirlo en esas tres herramientas (y en Claude Code). Lo comprobado es la orden registrada, con eventos construidos (`fragua guardian probar` y las pruebas); nadie ha visto, dentro de una sesión de la herramienta con un modelo, que cargue el hook, lo ejecute y respete su respuesta. Antigravity y opencode ni siquiera estaban instaladas en la máquina de pruebas.
+- **A quién afecta.** A quien use Codex, Antigravity u opencode y cuente con el guardián.
+- **Cómo evitarlo hoy.** Trátalo como una ayuda sin confirmar: comprueba tú, en tu herramienta, que una acción prohibida de prueba se detiene, y usa los permisos propios de la herramienta.
+- **Evidencia.** `core/instalacion/herramientas-destino.js` (`CON_HOOKS_Y_MCP_POR_DEFECTO`, línea 52), leído el 2026-12-06; [ANFITRIONES.md](ANFITRIONES.md), «Qué está verificado, por herramienta».
+
+### AN-3 · `fragua doctor` no da por problema un guardián que falta en la instalación por defecto de esas herramientas (abierto)
+
+- **Qué pasa.** Para decidir si el guardián «se pidió», el diagnóstico de cada herramienta solo mira `--con-hooks` y el dato `guardianPorDefecto` del perfil, que solo es verdadero en Claude Code; no mira la lista de las que lo reciben por defecto. `fragua doctor` lo compensa mirando el disco: si queda la copia `.fragua/guardian/`, un registro ausente sale como problema. Si en una instalación por defecto de Codex, Antigravity u opencode faltan a la vez el registro y la copia, sale como información («guardián: no registrado») y `doctor` no cuenta ningún problema.
+- **A quién afecta.** A quien use `fragua doctor` para saber si el guardián sigue puesto en esas herramientas.
+- **Cómo evitarlo hoy.** Lee la línea «guardián:» de cada herramienta en la salida de `fragua doctor`, no solo el recuento final; `fragua guardian probar` dice que no hay hook instalado o que falta el registro cuando no los encuentra (`core/instalacion/prueba-guardian.js`).
+- **Evidencia.** `core/instalacion/diagnostico-anfitrion.js` (líneas 119, 125 y 126), `core/instalacion/herramientas-destino.js` (línea 52), `core/enrutador/perfiles.js` (líneas 185 y 200) y `cli/comandos/doctor.js` (`guardianInstalado`), leídos el 2026-12-06. Por lectura del código; no se ejecutó el caso.
+
+### AN-4 · El plugin de Claude Code no pone la orden `fragua` en el `PATH` (abierto)
+
+- **Qué pasa.** Instalar solo el plugin trae comandos, skills, agentes, hooks y el servidor MCP, que se lanzan con `node`. La orden `fragua` de la terminal solo la instala el paquete: los pasos que la piden (`fragua aprobar`, `fragua run`, `fragua doctor`, `fragua ruta-paquete`) no funcionan hasta instalarlo.
+- **A quién afecta.** A quien instale Fragua solo como plugin de Claude Code.
+- **Cómo evitarlo hoy.** Instala además el paquete desde el repositorio (PL-5).
+- **Evidencia.** `.claude-plugin/plugin.json`, `.mcp.json` y `hooks/hooks.json` (lanzan `node`, no `fragua`) y `package.json` (`bin`), leídos el 2026-12-06; [ANFITRIONES.md](ANFITRIONES.md), «Instalar».
+
+## El guardián (revisado el 2026-12-05)
+
+El guardián lee el texto de una acción antes de que ocurra; no la ejecuta ni la interpreta. Es una red de seguridad, no una barrera (spec `2026-12-04-guardian-escapes-y-otras-ordenes`, borrador).
+
+### GU-1 · Parte de una orden no se puede leer en su texto (abierto)
+
+- **Qué pasa.** No se resuelve el valor de una variable o de una sustitución metida en un nombre sobre el que se escribe, ni una variable que sea toda la ruta o el nombre de la orden; ni las cadenas que la terminal une al ejecutarse (dentro de un intérprete solo se reconocen textos pegados uno junto a otro); ni las llamadas de .NET que reciben la ruta en una variable; ni una carpeta de arranque pedida al sistema en vez de escrita; ni lo que se programa con el planificador de tareas del sistema; ni el contenido de un archivo de registro que se importa; ni el código que se decodifica al ejecutarse; ni los alias o funciones definidos en la misma orden; ni lo que llega a una terminal o a un intérprete cuando no es un texto literal escrito en la orden (un archivo, una descarga). Del texto literal se juzga el de `echo` o `printf` (por una tubería, como última orden de un grupo aunque redirija sus errores, por una sustitución de proceso que recibe la terminal, también como entrada o detrás de `sudo` o `then`, o evaluado) y el de un documento en línea que `cat` o `tee` pasan por una tubería; no se juzga el transformado por el camino (un filtro de texto), las órdenes de un grupo anteriores a la última, un grupo con otras redirecciones, una sustitución de proceso con otras palabras u opciones delante de la terminal, un documento en línea dentro de una sustitución ni lo guardado antes en una variable o un archivo. Tampoco se resuelve un bloque de PowerShell construido desde una cadena, ni el elemento de un bucle sobre el que se llama a un método de borrado, ni una asignación metida en la cabecera de un recorrido.
+- **Cómo evitarlo hoy.** No des al agente secretos ni permisos que no quieras que use, y usa el aislamiento del ciclo para código que no hayas leído.
+
+### GU-2 · Herramientas externas y desconocidas (abierto)
+
+- **Qué pasa.** De las herramientas externas (`mcp__*`) y de las desconocidas no se evalúa lo que no llega en un campo con nombre reconocido de orden o de ruta, ni las direcciones de red que reciben. Un agente de solo lectura no tiene para ellas la lista de órdenes permitidas: se le detiene lo que cambia archivos por una ruta, no una orden que escriba.
+- **Cómo evitarlo hoy.** Conecta solo los servidores que necesites y limita sus permisos en la herramienta de código.
+
+### GU-3 · La declaración de servidores de algunas herramientas sigue editable (abierto; decisión del dueño)
+
+- **Qué pasa.** El archivo `.mcp.json` sigue siendo editable por el agente (decisión del 2026-11-29), y también la declaración de servidores de otras herramientas. Otras sí están protegidas.
+- **Editables por el agente:** `.mcp.json`, `.vscode/mcp.json`, `opencode.json` y `.zed/settings.json`.
+- **Protegidos:** `.cursor/mcp.json`, `.devin/mcp_config.json`, `.agents/mcp_config.json` y `.kiro/settings/mcp.json`.
+- **Qué se detecta en los editables.** En `.mcp.json` y `.vscode/mcp.json` se rechaza escribir el archivo entero si declara como servidor una orden que el guardián no dejaría ejecutar; los otros dos no tienen esa comprobación. Editarlos por partes, escribirlos desde la terminal o declarar un programa corriente que haga daño no se detecta.
+- **Cómo evitarlo hoy.** Revisa los cambios de esos archivos antes de abrir una sesión nueva.
+- **Evidencia.** `core/evidencia/guardian-reglas.js`; comprobado el 2026-12-05 pasando las acciones al guardián como texto (`tests/documentos-al-dia-beta.test.js`, CA-001-03).
+
+### GU-4 · Algunas órdenes legítimas se detienen (abierto)
+
+- **Qué pasa.** Al leer una orden de varias formas puede detenerse una que era legítima: por ejemplo, cuando la herramienta no dice qué terminal usa, una ruta de Windows como `.\env` se lee también como `.env`. Cambiar la configuración global de git (incluida la lista de carpetas de confianza) se detiene a propósito: la ejecuta la persona en su terminal. Una herramienta externa que trabaje sobre un repositorio remoto y nombre una ruta protegida o de secretos también se detiene: el guardián no distingue lo remoto de lo local. Y un campo llamado como una orden que en realidad no vaya a una terminal se lee como si fuera a ir. Conocidas desde la segunda ronda (2026-12-05): escribir con un here-doc un archivo cuyo texto contiene una orden de borrado como las que se detienen; crear `.env` copiando una plantilla (escribir `.env` está protegido a propósito); y, posiblemente, usar `--force` con `step`, `reset`, `run` o `resume` en una orden de otro proyecto llamada `forge` o con su programa en `cli/index.js`. La revisión de la tercera ronda anotó además, sin cerrar: buscar o mostrar un texto que contiene un envío forzado de git, un mensaje de commit que contiene entre llaves una orden de borrado, y borrar desde PowerShell lo que sale de un listado filtrado (registros, dependencias instaladas, cachés). Desde la cuarta ronda, borrar desde PowerShell lo que entrega un grupo entre paréntesis se detiene también cuando es un solo recorrido acotado (escríbelo sin paréntesis), y añadir a la fuerza «todo» con comodines o variables se detiene aunque solo abarquen una carpeta (nómbrala).
+- **Cómo evitarlo hoy.** Escribe la ruta completa o con barra normal, o ejecuta la orden tú.
+
+### GU-5 · Parches, tareas programadas y el registro de paquetes no se juzgan (abierto)
+
+- **Qué pasa.** Aplicar un parche (`patch`, `git apply`), guardar o recuperar cambios (`git stash`), cambiar de rama o fusionar pueden cambiar archivos protegidos sin nombrarlos y no se detienen; tampoco programar una tarea en el sistema (`schtasks`, `Register-ScheduledTask`, `crontab`) ni escribir el archivo de configuración del registro de paquetes (`.npmrc`).
+- **Cómo evitarlo hoy.** Mira esas órdenes antes de aprobarlas en tu herramienta de código y revisa los cambios con git.
+- **Evidencia.** Spec `2026-12-05-guardian-segunda-ronda` (borrador), sección «Fuera de alcance».
+
+### GU-6 · Algunas formas de ejecutar, enviar o quitar un permiso no se reconocen (abierto)
+
+- **Qué pasa.** No se detiene: la orden que otros gestores de paquetes distintos de `npx` y `npm exec` ejecutan a partir de un texto; un archivo de secretos guardado antes en una variable, o leído como elemento de un recorrido, y enviado después; las órdenes que se escriben dentro de un cliente de transferencia interactivo; ni vaciar el entorno entero para lanzar una orden, que deja sin efecto el apagado de las integraciones puesto en el entorno (el archivo de apagado del proyecto sigue valiendo). Tampoco se detiene: borrar cada elemento de un grupo de recorridos con un bloque cuando la última orden del grupo está acotada; mover lo que entrega un recorrido; leer un secreto desde un bloque que recibe cada elemento; ni la orden que `npx` recibe como texto detrás de opciones con valor distintas de las de paquete, carpeta o espacio de trabajo.
+- **Cómo evitarlo hoy.** No dejes secretos al alcance del agente; para apagar las integraciones usa `fragua integraciones apagar`, que no depende del entorno.
+- **Evidencia.** Specs `2026-12-05-guardian-tercera-ronda` y `2026-12-05-guardian-cuarta-ronda` (borradores), sección «Fuera de alcance» de sus `verificacion.md`. Hallado probando las órdenes como texto, sin ejecutarlas.
+
+
+### GU-7 · Parte del estado del flujo sigue siendo editable (abierto)
+
+- **Qué pasa.** El guardián protege en `.sdd/estado.json` `spec_aprobado`, `pipeline_step`, `spec_del_ciclo`, `ciclo_desde` y `avances_forzados`, y frente a la edición directa `plan_aprobado` y `product_design_aprobado`. No detiene: un programa en línea que escriba `plan_aprobado` o `product_design_aprobado` (lo escriben así `/sdd.planificar` y `/sdd.diseñar confirmar`, y el guardián no los distingue); la escritura de `ir_generado`, `ir_path`, la especificación activa, `fase_actual`, `plan_activo` o `tareas_generadas`; los archivos de tareas; ni una edición que no nombre el campo (un `old_string` como `false,`). No hay registro firmado de la aprobación del plan ni de la confirmación del diseño.
+- **Cómo evitarlo hoy.** La aprobación de la especificación y la evidencia de las etapas sí se comprueban con el registro firmado y no se fían de estos campos; revisa el estado con `fragua status` antes de dar por bueno un avance.
+- **Evidencia.** Spec `2026-12-05-guardian-campos-del-estado` (borrador), sección «Fuera de alcance» de su `verificacion.md`.
+
+### GU-8 · Una subcarpeta puede traer su propio guardián y la sesión usa ese (abierto, sin corregir)
+
+- **Qué pasa.** En Codex, Antigravity y Gemini CLI la orden registrada busca `.fragua/guardian/entrada.js` subiendo desde la carpeta de la sesión y usa la copia más cercana. Si una subcarpeta trae su propia copia (un clon, un submódulo, un archivo descomprimido) y la sesión trabaja desde ahí, esa copia sustituye a la del proyecto y es la que se ejecuta. En cada llamada la copia solo se compara con su propio sello (`SELLO.json`), que vive junto a ella y que quien la trae puede rehacer: una copia con otras reglas y el sello rehecho pasa esa comprobación. La comparación con el paquete instalado solo la hacen `fragua guardian probar` y `fragua doctor`, cuando alguien los ejecuta. Nada lo detecta durante la sesión. No está corregido.
+- **A quién afecta.** A quien use Codex, Antigravity o Gemini CLI y abra la sesión, o trabaje, dentro de una carpeta que no escribió (un repositorio clonado dentro del proyecto, un submódulo, un archivo descomprimido). Claude Code no está afectado: su registro va anclado a `${CLAUDE_PROJECT_DIR}` y no busca la copia. En Cursor y Windsurf la búsqueda empieza por la variable de raíz que documenta la herramienta y solo después por la carpeta de la sesión; qué vale esa variable no está verificado en una sesión.
+- **Cómo evitarlo hoy.** Abre la sesión en la raíz del proyecto. Antes de trabajar en una subcarpeta que no escribiste, mira si trae una carpeta `.fragua/guardian/` y ejecuta `fragua doctor` desde la carpeta de trabajo: compara con el paquete la copia de la carpeta donde se ejecuta.
+- **Evidencia.** `core/instalacion/hooks-anfitrion.js` (`programaLocalizador`, `VARIABLE_DE_RAIZ_POR_ANFITRION`), `guardian/guardian-entrada.js` (`verificarCopia`, el sello) y `core/instalacion/integridad-guardian.js` (`guardianEsElDelPaquete`), leídos el 2026-12-06. No se ha reproducido dentro de ninguna herramienta.
+
+### GU-9 · Cuatro límites del guardián que hasta ahora solo decía el código (abierto)
+
+- **Qué pasa.**
+  - **Dos listas de secretos.** El guardián y el ciclo reconocen secretos con listas distintas y ninguna prueba las compara: la del guardián no reconoce, entre otros, los tokens personales de GitLab (`glpat-…`), que la del ciclo sí redacta. Evidencia: `core/evidencia/guardian-reglas.js` (`PATRONES_DE_SECRETO`, línea 1276) y `core/ciclo/redactar.js` (línea 42).
+  - **El nivel de ejecución vuelve a `local`.** Si `.sdd/execution-level.json` falta, está roto o trae un valor desconocido, el nivel es `local`: eso desactiva el cortacircuitos (el nivel `sandbox`, que detiene las órdenes tras fallos seguidos) y no las demás reglas del guardián. Al revés, un repositorio puede traer ese archivo ya puesto en `sandbox`, el nivel que bloquea, y la sesión empieza con las órdenes detenidas. Evidencia: `guardian/shared/config.js` (`leerNivelEjecucion`, línea 133) y `guardian/pre-tool-guard.js` (líneas 487, 604 y 842).
+  - **Patrones prohibidos de arquitectura.** Si los ADR de `.sdd/arquitectura/` no se pueden leer, la lista de patrones prohibidos queda vacía y no se rechaza nada por ese motivo; solo cuentan los ADR en estado «aceptada» y lo que declaran en su sección «Patrones prohibidos». Evidencia: `guardian/pre-tool-guard.js` (`cargarPatronesDeArquitectura`, línea 417).
+  - **El confinamiento de lo que escriben los hooks es una comprobación previa.** Mira cada tramo de la ruta antes de escribir y no cubre a quien la cambie entre la comprobación y la escritura; en Windows no existe la apertura que no sigue enlaces, así que esa ventana queda abierta. La rotación de los registros (renombrar y borrar) y la memoria global de Claude Code (fuera del proyecto, solo en Claude Code y solo en la carpeta que la herramienta ya creó) no pasan por él. Evidencia: `guardian/shared/escritura-confinada.js` (cabecera, líneas 6 a 12) y `guardian/agent-memory.js` (`rotarJSONL`, línea 148; `propagarAMemoriaGlobal`, línea 460).
+- **A quién afecta.** A quien cuente con el guardián para detener un secreto de un formato que su lista no conoce, a quien use el cortacircuitos o los patrones de los ADR como control, y a quien abra un repositorio ajeno con hooks.
+- **Cómo evitarlo hoy.** No dejes secretos al alcance del agente; mira `.sdd/execution-level.json` y `.sdd/arquitectura/` al traer cambios ajenos; no abras con hooks un repositorio que no conoces.
+- **Evidencia.** Los archivos citados en cada punto, leídos el 2026-12-06. Ninguno de estos casos se ha ejecutado para esta entrada: constan por lectura del código.
 
 ## 1. Ciclo
 
 ### C-1 · Con el nivel de modelo económico, el agente de pruebas escribe a veces valores esperados erróneos (abierto)
 
 - **Qué pasa.** Las pruebas piden un resultado equivocado y ninguna implementación correcta puede pasarlas. El ciclo no distingue eso de una implementación que falla. La detección de «sin progreso» corta el gasto, pero la tarea acaba en revisión.
-- **A quién afecta.** A quien limite el nivel con `motor.nivel_maximo: haiku` o `FORGE_NIVEL_MAXIMO=haiku`.
+- **A quién afecta.** A quien limite el nivel con `motor.nivel_maximo: haiku` o `FRAGUA_NIVEL_MAXIMO=haiku`.
 - **Cómo evitarlo hoy.** No limites al nivel económico: con el nivel medio la misma tarea pasó a la primera. Si la tarea se pausa por `sin_progreso`, lee las pruebas antes de pulsar `continuar`.
 - **Evidencia.** EVID, hallazgo H10, ejecuciones 10, 11 y 16. PLAN, «Abierto, sin asignar».
 
@@ -64,17 +155,19 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 
 ### C-3 · «Sin progreso» solo ve salidas idénticas (abierto)
 
-- **Qué pasa.** La tarea se pausa si tres ejecuciones seguidas fallan con la misma salida. No se detecta si la salida cambia cada vez (valores aleatorios, rutas temporales, orden no determinista), si las ejecuciones no imprimen nada, ni si lo que se repite es un tiempo agotado. En esos casos se gastan las cinco iteraciones. Las dos primeras repeticiones se pagan siempre.
-- **A quién afecta.** Proyectos con pruebas de salida no determinista o que se cuelgan.
+- **Qué pasa.** La tarea se pausa si tres ejecuciones seguidas fallan con la misma salida (descontadas duraciones, marcas de tiempo y direcciones de memoria) o agotan el tiempo de la misma forma. No se detecta si la salida cambia en otra cosa cada vez (valores aleatorios, rutas temporales, orden no determinista), si fallan sin imprimir nada y no es por tiempo, ni si se alternan fallos y tiempos agotados. En esos casos se gastan las cinco iteraciones. Las dos primeras repeticiones se pagan siempre.
+- **A quién afecta.** Proyectos con pruebas de salida no determinista.
 - **Cómo evitarlo hoy.** Baja `motor.max_iteraciones` o el tope de gasto en esos proyectos.
-- **Evidencia.** GUÍA («Unas pruebas rotas por sí mismas…»). PLAN, «Abierto» («Los tiempos de espera repetidos no cuentan»).
+- **Evidencia.** `core/ciclo/router.js` (`sinProgreso`) y `core/ciclo/huella.js`, leídos el 2026-12-05; `tests/ciclo-sin-progreso.test.js`.
 
 ### C-4 · La lista de archivos de configuración que exigen revisión es una lista (abierto)
 
-- **Qué pasa.** Se pausa la tarea si un agente quiere tocar los archivos conocidos (`package.json`, `.github/`, `conftest.py`, `*.config.js`, `jest.setup.*`, `__mocks__/`…). Uno que no esté en la lista (`tsconfig.json`, `scripts/*.sh`, `Procfile`, un archivo de preparación de jest con otro nombre) **se escribe sin preguntar**. El contenido de un archivo permitido no se inspecciona.
+- **Qué pasa.** Se pausa la tarea si un agente quiere tocar los archivos conocidos como dependencias o configuración. Uno que no esté en la lista **se escribe sin preguntar**, y el contenido de un archivo permitido no se inspecciona.
+- **Pausan la tarea:** `package.json`, `.github/workflows/ci.yml`, `conftest.py`, `tsconfig.json`, `biome.json`, `jest.setup.js` y `__mocks__/a.js`.
+- **Se escriben sin preguntar:** `scripts/build.sh` y `Procfile`.
 - **A quién afecta.** A todos.
 - **Cómo evitarlo hoy.** Protege lo tuyo con `protecciones.no_tocar_archivos` y revisa el diff.
-- **Evidencia.** GUÍA («Lista de archivos de configuración incompleta»). PC-V, CA-004-01. Comprobado el 2026-10-10: `validarRuta` acepta `tsconfig.json`, `scripts/build.sh` y `Procfile`.
+- **Evidencia.** `core/ciclo/protocolo-archivos.js` (`validarRuta`), comprobado el 2026-12-05 (`tests/documentos-al-dia-beta.test.js`, CA-001-04). GUÍA («Lista de archivos de configuración incompleta»).
 
 ### C-5 · Los secretos se vetan por nombre (mitigado)
 
@@ -88,7 +181,7 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 - **Qué pasa.** Para cerrar trucos de Windows y secretos se rechazan los archivos de datos (`.json`, `.yml`, `.txt`…) con `secret`, `credentials`, `token` o `password` en el nombre, los que terminan en `key.json`, y las rutas con punto o espacio final, `~1` o `:`. Un agente no puede escribir `data/secret-santa.json`, `tokens.json`, `src/key.json` ni `config/database.yml`. El código con esos nombres (`src/secret-santa.js`, `src/tokenizer.js`) sí se acepta.
 - **A quién afecta.** Proyectos con archivos de datos con esos nombres.
 - **Cómo evitarlo hoy.** Renombra el archivo o quítalo de la tarea.
-- **Evidencia.** GUÍA («Las credenciales se vetan por nombre»). Comprobado el 2026-10-10 llamando a `validarRuta` (`core/ciclo/protocolo-archivos.js`) con esas rutas.
+- **Evidencia.** GUÍA («Las credenciales se vetan por nombre»). Comprobado el 2026-10-10 y el 2026-12-05 llamando a `validarRuta` (`core/ciclo/protocolo-archivos.js`) con esas rutas.
 
 ### C-7 · Reanudar puede pagar una llamada de más o servir una respuesta antigua (abierto)
 
@@ -106,11 +199,10 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 
 ### C-9 · El mapa del proyecto que reciben los agentes es parcial (abierto)
 
-- **Qué pasa.** La lista de archivos se corta en 200 entradas y, con más de 3000 archivos, deja carpetas enteras fuera sin avisar. Ya no descarta los nombres con acentos u otros alfabetos (`señal.py`, `módulo.py`; corregido, ver la sección 10); sí deja fuera los que llevan caracteres de control, invisibles o de cambio de dirección. El texto del repositorio (nombres de archivo, nombres de dependencia, `scripts.test`) entra en el prompt sin separar datos de instrucciones. `package.json` y `go.mod` se leen enteros, sin tope de tamaño.
-- **A quién afecta.** Proyectos grandes, proyectos con nombres en español, y quien ejecute el ciclo sobre un repositorio ajeno.
+- **Qué pasa.** La lista de archivos se corta en 200 entradas (dice cuántas más hay) y solo mira los primeros 3000 archivos: lo que queda después falta sin aviso. Los nombres con acentos u otros alfabetos entran; los que llevan caracteres de control, invisibles o de cambio de dirección, no. El texto del repositorio (nombres de archivo y de dependencia, `scripts.test`) entra en el prompt **delimitado como dato no confiable**, lo que no garantiza que un modelo lo trate así. De `package.json` y `go.mod` solo se resumen algunos campos, y uno de más de 256 KiB no se lee.
+- **A quién afecta.** Proyectos grandes, y quien ejecute el ciclo sobre un repositorio ajeno.
 - **Cómo evitarlo hoy.** Nombra en la tarea los archivos que importan. No ejecutes el ciclo sobre un repositorio que no conoces.
-- **Actualización (2026-10-17).** El texto del repositorio ya entra en el prompt **delimitado como dato no confiable**, y `listar`, `buscar` y la cabecera semántica filtran los nombres no listables. Lo que **no** cambia: el mapa sigue siendo parcial, y nada de esto se ha probado con un modelo real. Ver `docs/GARANTIAS-Y-LIMITES.md`.
-- **Evidencia.** REV-2, N9, N6 y tabla ASI01/ASI07. PLAN, «Abierto». `nombreListable` y `seccionMapa` en `core/ciclo/nodos.js`, comprobado el 2026-10-12. Ningún efecto de esto se ha probado con un modelo real.
+- **Evidencia.** `core/ciclo/nodos.js` (`seccionProyecto`, `seccionMapa`), `core/ciclo/dato-no-confiable.js` (`nombreListable`) y `core/recuperacion/indice-vectorial.js`, leídos el 2026-12-05. [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md). Ningún efecto de esto se ha probado con un modelo real.
 
 ### C-10 · Una clave de `sdd.config.yaml` mal sangrada se ignora sin aviso (corregido el 2026-10-12)
 
@@ -118,21 +210,19 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 - **A quién afecta.** A quien edite el archivo a mano con otra sangría. Es más grave en los controles de gasto: `nivel_maximo` o `tope_usd` mal sangrados dejan el valor más caro.
 - **Cómo evitarlo hoy.** Dos espacios. Comprueba el efecto con `fragua status` tras una ejecución pequeña.
 - **Evidencia.** `core/ciclo/config.js` (`leerSeccion`). REV-1, R10, observación 1. Reproducido llamando a `leerConfigCiclo` con cada sangría.
+- **Actualización (2026-12-05).** Lo mismo vale ahora para otras formas del archivo que escondían una sección o una clave (spec `2026-12-04-configuracion-que-no-se-ignora`, borrador; `core/config-proyecto.js`). Una sección con el nombre mal escrito de otra manera sigue sin avisar.
 
-### C-11 · `fragua doctor` no comprueba que Docker esté en marcha (corregido el 2026-10-12)
+### C-11 · `fragua doctor` no comprobaba que Docker estuviera en marcha (corregido el 2026-10-12)
 
-- **Corregido.** `fragua doctor` comprueba Docker siempre (versión, tiempo de respuesta con tope de 5 s por consulta, imágenes base presentes o por descargar) mediante `core/sandbox/diagnostico.js`. Antes: Docker es obligatorio para el modo por defecto, pero `fragua doctor` solo lo consultaba si hay un `sandbox.runtime` configurado. Puede salir sin problemas y `fragua run` terminar después con el código 4.
-- **A quién afecta.** A quien instale FORGE y se fíe del diagnóstico.
-- **Cómo evitarlo hoy.** `docker info` antes de `fragua run`.
-- **Evidencia.** `cli/index.js:1174-1183`. PD-V, «Pruebas inestables», cuenta que antes lo consultaba siempre y se quitó porque una prueba del diagnóstico agotó su tiempo.
+- **Corregido.** `fragua doctor` pregunta siempre a Docker (si responde, su versión y las imágenes base, con tiempo máximo por consulta) y dice si en ese proyecto hace falta.
+- **Qué pasaba.** Solo lo consultaba con un `sandbox.runtime` configurado: podía salir sin problemas y `fragua run` terminar después con el código 4.
+- **Evidencia.** `cli/comandos/doctor.js` y `core/sandbox/diagnostico.js`, leídos el 2026-12-05.
 
-### C-12 · Sin clave, el proveedor de Anthropic no da error (corregido; comprobado el 2026-12-02)
+### C-12 · Sin clave, el proveedor de Anthropic no daba error (corregido; comprobado el 2026-12-02)
 
-- **Corregido.** Antes de cualquier efecto, `fragua run` y `fragua resume` exigen un proveedor utilizable: sin la clave del elegido salen con 6 y sin ningún proveedor, con 12 (`core/engine-cli.js`; comprobado con la CLI el 2026-12-02). Lo que sigue describe el comportamiento anterior.
-- **Qué pasa.** Sin `ANTHROPIC_API_KEY`, `complete` devuelve el texto `[stub-anthropic] sin SDK o API key…` en lugar de fallar, sin datos de consumo. En el ciclo, una respuesta sin datos de consumo de un proveedor de pago se trata como error y la tarea va a revisión. No se comprobó para este documento qué hace el modo clásico con ese texto.
-- **A quién afecta.** A quien lance `fragua run` sin clave.
-- **Cómo evitarlo hoy.** `fragua doctor` valida la clave y la conexión.
-- **Evidencia.** `core/llm-providers/anthropic-provider.js:192`; lo fija `tests/cache-prompts.test.js:154`. GUÍA, «Presupuesto».
+- **Corregido.** Antes de cualquier efecto, `fragua run` y `fragua resume` exigen un proveedor utilizable: sin la clave del elegido salen con 6 y sin ningún proveedor configurado, con 12.
+- **Qué pasaba.** Sin `ANTHROPIC_API_KEY`, la llamada devolvía un texto de relleno en lugar de fallar.
+- **Evidencia.** `core/engine-cli.js` (`exigirProveedorUsable`) y `core/llm-providers/anthropic-provider.js`, leídos el 2026-12-05.
 
 ### C-13 · Qué proyectos no cubre (abierto)
 
@@ -146,14 +236,14 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 - **Qué pasa.** El límite de nivel de modelo no se aplica en modo clásico, aunque el CHANGELOG dice que limita «todos los agentes».
 - **A quién afecta.** A quien use `--motor clasico` creyendo haber limitado el nivel.
 - **Cómo evitarlo hoy.** En modo clásico, fija el modelo en la definición de cada agente.
-- **Evidencia.** REV-1, R10, observación 6 (por lectura del código; no se ejecutó). EVID, R10 «Abierto».
+- **Evidencia.** REV-1, R10, observación 6 (por lectura del código; no se ejecutó). EVID, R10 «Abierto». Leído de nuevo el 2026-12-05: el límite se aplica en `core/ciclo/nodos.js` y `core/ciclo/turnos.js`, y al instalar.
 
 ### C-15 · Lo que no se ha probado del ciclo (sin comprobar)
 
-- **Qué pasa.** No hay evidencia con proyectos grandes (todo fueron proyectos de pocos archivos), ni de una tarea resuelta con el nivel alto en más de una iteración. `fragua config set` y `fragua aprobar` escriben en `.sdd/` sin comprobar enlaces simbólicos.
+- **Qué pasa.** No hay evidencia con proyectos grandes (todo fueron proyectos de pocos archivos), ni de una tarea resuelta con el nivel alto en más de una iteración.
 - **A quién afecta.** A quien lo use en un proyecto real.
 - **Cómo evitarlo hoy.** Empieza con una tarea pequeña y un tope de gasto bajo.
-- **Evidencia.** EVID, «Lo que sigue sin demostrarse». PLAN, «Abierto». PD-V, «Fuera de lo pedido que se tocó».
+- **Evidencia.** EVID, «Lo que sigue sin demostrarse». PLAN, «Abierto».
 
 ### C-16 · El planificador a veces no nombra ningún archivo objetivo (abierto)
 
@@ -168,6 +258,23 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 
 - **Qué pasaba.** Sobre un proyecto recién creado avisaba «modelo desconocido» porque solo admitía `opus`, `sonnet` y `haiku` y leía comentarios.
 - **Hoy.** Usa la misma comprobación que `fragua doctor` (`core/instalacion/modelos-config.js`). Prueba: `tests/restos-de-la-auditoria.test.js`.
+
+### C-18 · Forzar y reiniciar no exigen una persona delante (corregido en parte el 2026-12-05; el resto abierto, decisión del dueño)
+
+- **Qué pasaba.** Un agente podía pedir `fragua step <paso> --force --motivo`, `fragua reset --force` o `fragua run|resume --force` desde su terminal sin que nada lo detuviera.
+- **Hoy.** En una herramienta con hooks, el guardián detiene esas órdenes, llamadas por su nombre, con `npx`, `npm exec` y similares (también cuando el paquete se nombra aparte) o por sus archivos, y dice que forzar lo pide la persona en su terminal. Las órdenes de Fragua siguen sin exigir un terminal ni una persona, a diferencia de `fragua aprobar`: pueden forzar un script, la integración continua o un agente en una herramienta sin hooks, y también una forma indirecta (desde dentro de la carpeta de Fragua, con el nombre en una variable, desde un programa guardado en un archivo). `fragua verificar --registrar` no se detiene. Lo forzado queda firmado (con la clave de tu usuario) y a la vista, no impedido; no registra ninguna aprobación ni habilita las pruebas en el equipo.
+- **A quién afecta.** A quien dé a un agente acceso a la terminal.
+- **Cómo evitarlo hoy.** Usa una herramienta con hooks y actualiza el guardián de tus proyectos (`fragua update`); mira los avances forzados en `fragua status` antes de dar algo por hecho.
+- **Evidencia.** Specs `2026-12-05-segunda-ronda-configuracion-y-forzados`, `2026-12-05-guardian-segunda-ronda` y `2026-12-05-guardian-tercera-ronda` (borradores). `core/evidencia/guardian-reglas.js` (`motivoForzado`), `cli/runner.js`; `tests/guardian-segunda-ronda.test.js` «CA-008-01: forzar un paso, reiniciar o ejecutar a la fuerza no sale del agente»; `tests/guardian-tercera-ronda.test.js` «CA-003-01: forzar a través de un ejecutor que nombra el paquete aparte».
+
+### C-19 · El registro de eventos y el libro de gasto solo se añaden por convención, y la escritura del ciclo no mira enlaces duros (abierto)
+
+- **Qué pasa.**
+  - **Solo adición por convención.** El registro de eventos (`.sdd/events.jsonl`) y el libro de gasto del ciclo (`gasto.jsonl`) se escriben añadiendo líneas, sin firma ni encadenado: quien pueda escribir en el proyecto puede cambiar, quitar o añadir líneas sin que se note, y el registro tiene además una función que lo borra entero (sin llamadores hoy). Lo que sí va firmado o encadenado es el estado del ciclo, la ampliación del tope, las aprobaciones y la evidencia. Evidencia: `core/event-log.js` (líneas 69 y 134) y `core/ciclo/diario.js` (`LibroDeGasto.anotar`, línea 142).
+  - **Enlaces duros y ventana.** La escritura del ciclo rechaza los enlaces simbólicos y lo que sale del proyecto, pero no comprueba enlaces duros (el número de enlaces de un archivo, ni al leer ni al escribir) ni cierra la ventana entre comprobar la ruta y escribir; escribe en un temporal y lo renombra, que sustituye la entrada en vez de escribir a través del enlace. Hay tres implementaciones de confinamiento, con reglas distintas y sin unificar. Evidencia: `core/ciclo/protocolo-archivos.js` (`validarRuta`, línea 224; `escribirAtomico`, línea 279), `core/escritura-segura.js` y `guardian/shared/escritura-confinada.js`.
+- **A quién afecta.** A quien use el registro de eventos o el libro de gasto como prueba de lo ocurrido, y a quien ejecute el ciclo sobre un repositorio ajeno.
+- **Cómo evitarlo hoy.** Para saber qué pasó, fíate de la evidencia y las aprobaciones firmadas ([cadena-de-evidencia.md](cadena-de-evidencia.md)) y no del registro de eventos; no ejecutes el ciclo sobre un repositorio que no conoces.
+- **Evidencia.** Los archivos citados en cada punto, leídos el 2026-12-06; por lectura del código, sin ejecutar ningún caso.
 
 ---
 
@@ -201,12 +308,12 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 - **Cómo evitarlo hoy.** Con `exigir` en esos proyectos, espera pausas; `aceptar` las desbloquea, o baja `motor.mutacion_min_concluyentes`.
 - **Evidencia.** GUÍA. PC-R, H-03, H-04 y H-10.
 
-### P-5 · La medición no se ha ejecutado con Docker real en Python ni en TypeScript (sin comprobar)
+### P-5 · En Python y TypeScript la medición solo se ha visto con Docker en proyectos mínimos (sin comprobar en proyectos reales)
 
-- **Qué pasa.** Con Docker real solo se midió en JavaScript y en Go. Los formatos de salida de pytest, unittest, jest y vitest se reconocen ya con salidas reales capturadas de esas herramientas (`tests/fixtures/salidas-ejecutores/`), no con patrones escritos de memoria, pero esa captura no es una medición con Docker real. `tests/mutacion-docker-lenguajes.test.js` está escrito y **sin resultado confirmado**. Si un formato no se reconoce, el cambio queda como «no concluyente» (se pierde señal; no se infla).
+- **Qué pasa.** `tests/mutacion-docker-lenguajes.test.js` (pytest, pytest con coverage, vitest, `node --test` con TypeScript y jest con ts-jest) entró en la pasada con Docker real del 2026-12-05 en Windows 11, sobre `4b8d66c`: el grupo de tres archivos de mutación sumó 136 pruebas, sin fallos y con una saltada. Son proyectos de prueba de pocos archivos; no consta en Linux, en un proyecto real ni con un modelo. Si un formato de salida no se reconoce, el cambio queda como «no concluyente» (se pierde señal; no se infla).
 - **A quién afecta.** Proyectos en Python y TypeScript.
-- **Cómo evitarlo hoy.** No uses `exigir` en esos lenguajes hasta que se mida.
-- **Evidencia.** PC-V, «Lo que no se ha hecho… en esta pasada». PLAN, estado de C6 y «Verificación», «Pendiente».
+- **Cómo evitarlo hoy.** Antes de usar `exigir` en esos lenguajes, prueba con una tarea pequeña.
+- **Evidencia.** [PRUEBAS-EN-LINUX.md](PRUEBAS-EN-LINUX.md), «Pruebas con Docker real en Windows».
 
 ### P-6 · Un implementador puede sesgar la puntuación (abierto)
 
@@ -282,15 +389,15 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 - **Qué pasa.** El respaldo no reconoce dos rutas distintas que llevan al mismo archivo. Si se edita por las dos, la segunda copia de respaldo es la ya modificada y es la que se restaura.
 - **A quién afecta.** Proyectos con uniones o enlaces de directorio internos (el modelo no puede crearlos).
 - **Cómo evitarlo hoy.** Usa `git` para volver atrás en esos proyectos.
-- **Evidencia.** IH-R, H-05. Sigue en `core/ciclo/respaldo.js` (comprobado el 2026-10-10).
+- **Evidencia.** IH-R, H-05. El respaldo sigue comparando la ruta escrita, no la real (`core/ciclo/respaldo.js`, leído el 2026-12-05).
 
 ### T-6 · Otros límites del modo por turnos (abierto)
 
 | Qué pasa | A quién afecta | Cómo evitarlo hoy | Evidencia |
 |---|---|---|---|
-| Si una acción del turno pide revisión (dependencias o configuración), las siguientes acciones **del mismo turno** se ejecutan igual antes de pausar | Tareas que tocan configuración | `abortar` restaura lo escrito | IH-R, H-11; `core/ciclo/turnos.js:271-276` (comprobado el 2026-10-10) |
-| Nombres de archivo que Windows trata como dispositivos (`COM¹`, `CONIN$`) o con caracteres invisibles se aceptan | Windows | Revisa los nombres nuevos en el diff | IH-R, H-06 |
-| Un proceso matado en mitad de una escritura deja un `*.forge-tmp-<pid>` que nadie borra | Tras un corte | Bórralo a mano | IH-R, H-09 |
+| Si una acción del turno pide revisión (dependencias o configuración), las siguientes acciones **del mismo turno** se ejecutan igual antes de pausar | Tareas que tocan configuración | `abortar` restaura lo escrito | IH-R, H-11; bucle de herramientas de `core/ciclo/turnos.js` (leído el 2026-12-05) |
+| Se aceptan nombres que Windows trata como dispositivos (`CONIN$`) y nombres con caracteres invisibles | Windows | Revisa los nombres nuevos en el diff | IH-R, H-06; probado el 2026-12-05 con `validarRuta` (`COM¹` ya se rechaza) |
+| Un proceso matado en mitad de una escritura del modo por turnos deja un `*.forge-tmp-<pid>` que nadie borra | Tras un corte | Bórralo a mano | IH-R, H-09; `escribirAtomico` en `core/ciclo/protocolo-archivos.js` (leído el 2026-12-05: el barrido de temporales no reconoce ese nombre) |
 | `buscar` cuenta apariciones sin solapar: puede sustituir un fragmento que no es único | Ediciones sobre texto repetitivo | Fragmentos más largos | IH-R, H-13 |
 | Un fallo del proveedor a mitad de un intento empieza una conversación nueva al continuar; no hay tiempo máximo para el intento completo | Tareas largas | Tope de turnos y de gasto | IH-V, «Límites conocidos» |
 
@@ -312,16 +419,16 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 - **Cómo evitarlo hoy.** No las uses como referencia de costo.
 - **Evidencia.** EVID, H5 y totales de las rondas 5 a 7.
 
-### G-3 · OpenAI: sin ninguna prueba automática de su llamada (abierto; precios contrastados el 2026-10-12)
+### G-3 · OpenAI y Ollama: solo probados contra servidores falsos (sin comprobar)
 
-- **Qué pasa.** Los precios de OpenAI (gpt-4o, gpt-4o-mini) se contrastaron el 2026-10-12 con https://developers.openai.com/api/docs/pricing (nivel Standard) y coinciden. Ninguna prueba ejecuta la llamada del proveedor de OpenAI, ni contra un servidor simulado. Y todas las ejecuciones registradas con un modelo real son con Anthropic: no hay ninguna con OpenAI ni con Ollama.
+- **Qué pasa.** La llamada de los proveedores de OpenAI y Ollama pasa la batería común contra un servidor falso local; **no consta ninguna ejecución contra OpenAI ni contra Ollama**. Las dos ejecuciones anotadas con Gemini usaron el proveedor de OpenAI apuntado a su servicio compatible, transcritas a mano y no repetidas. Los precios de OpenAI se contrastaron el 2026-10-17 con la tarifa publicada, no con una factura.
 - **A quién afecta.** A quien use OpenAI, un compatible u Ollama.
 - **Cómo evitarlo hoy.** Fija sus precios en `precios:` y prueba primero con una tarea trivial y un tope bajo.
-- **Evidencia.** `CHANGELOG.md`, 5.0.0; PLAN, «Abierto». `docs/COBERTURA.md` (61,36 % de líneas en `openai-provider.js`; todo `complete` sin cubrir). EVID, cabecera («Proveedor: Anthropic por API»).
+- **Evidencia.** `tests/proveedores-conformidad.test.js` (ejecutado el 2026-12-05) y `tests/openai-conversar.test.js`; `core/precios.js` (`REVISADA_OPENAI`); [PRUEBAS-INDEPENDIENTES.md](PRUEBAS-INDEPENDIENTES.md). La cifra de [COBERTURA.md](COBERTURA.md) sobre ese archivo es anterior a estas pruebas.
 
 ### G-4 · Tramos de precio que no se contemplan (abierto)
 
-- **Qué pasa.** Claude Haiku 5.5 cuesta cinco veces más en peticiones de más de 100 000 tokens de entrada, y FORGE cobra siempre el tramo bajo. Las escrituras de caché de 1 hora se cobrarían como las de 5 minutos (hoy FORGE no las pide).
+- **Qué pasa.** Claude Haiku 5.5 cuesta cinco veces más en peticiones de más de 100 000 tokens de entrada, y Fragua cobra siempre el tramo bajo; tampoco aplica el tramo alto de los modelos Pro de Gemini (más de 200 000) ni el de OpenAI (más de 272 000). Las escrituras de caché de 1 hora se cobrarían como las de 5 minutos (hoy Fragua no las pide).
 - **A quién afecta.** Quien fije Haiku 5.5 y suba `motor.contexto_max_bytes`, o use el modo por turnos con conversaciones largas.
 - **Cómo evitarlo hoy.** Con Haiku 5.5, no subas el contexto.
 - **Evidencia.** `core/precios.js` (comentario de `claude-haiku-5-5`). PD-R, H-13. GUÍA, «Modelos y precios».
@@ -333,58 +440,55 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 - **Cómo evitarlo hoy.** `llm.cache: false` si tus tareas suelen resolverse en una llamada. Para medirlo: GUÍA, «Caché de prompts».
 - **Evidencia.** EVID, ronda 7 y hallazgo H14 (en modo de bloque cada agente tiene su propio prompt de sistema, así que solo hay lecturas cuando el mismo agente repite en menos de cinco minutos; con el nivel económico por defecto no se guarda nada). PD-V, «Pendiente: medir el ahorro real». PLAN, 9.1.
 
-### G-9 · Una llamada cortada o sin consumo informado se cuenta por estimación (abierto)
+### G-9 · Una llamada cancelada, cortada o sin consumo informado se cuenta por estimación (abierto, H12, H13, N-11)
 
-- **Qué pasa.** (a) Una llamada cancelada por tiempo, o con el proceso cortado mientras estaba en vuelo, pudo cobrarse sin que FORGE sepa cuánto: se anota una estimación por lo alto de la **entrada** (`estimado: true` en `gasto.jsonl`; eventos `ciclo:llamada_abortada` y `ciclo:llamada_huerfana`); la salida no se conoce. Tras un corte la petición se repite y se paga otra vez (inherente: el proveedor no permite saber si la primera se procesó). (b) Una respuesta sin datos de consumo válidos se anota con una estimación de entrada y salida (`ciclo:consumo_estimado`) para que el tope siga mordiendo. (c) Cada intento cancelado por tiempo se estima aparte; solo se reintenta una vez. (d) Se desconoce por qué algunas llamadas no responden en 120 s (H13).
-- **A quién afecta.** A quien tenga proveedores lentos o corte el proceso a mitad de una llamada.
-- **Cómo evitarlo hoy.** Ajusta `llm.timeout_s` si tu proveedor es lento y compara el gasto con la consola del proveedor. El texto no ASCII se estima por bytes; es una cota, no una medida.
-- **Evidencia.** Hallazgos H13, N-06, N-11 y H-10 de la fase 8. `tests/gasto-robustez.test.js`.
+- **Qué pasa.** (a) Una llamada cancelada por tiempo (120 s por intento, más en peticiones grandes) o cortada con el proceso en vuelo pudo cobrarse: se anota una estimación de la **entrada** (`estimado: true` en `gasto.jsonl`; eventos `ciclo:llamada_abortada` y `ciclo:llamada_huerfana`). La **salida no se estima**: el gasto real puede superar al calculado. Tras un corte la petición se repite y se paga otra vez. (b) Una respuesta de un proveedor de pago sin datos de consumo válidos se anota con una estimación de entrada y salida (`ciclo:consumo_estimado`). (c) Cada intento cancelado se estima aparte; tras un tiempo agotado hay un solo reintento. (d) La estimación (un token por cada tres caracteres ASCII y por cada dos bytes de lo demás) no es una medida ni descuenta lecturas de caché. Se desconoce por qué algunas llamadas no responden a tiempo (H13).
+- **A quién afecta.** A quien tenga un proveedor lento, la máquina cargada o corte el proceso a mitad de una llamada.
+- **Cómo evitarlo hoy.** Ajusta `llm.timeout_s`, compara el gasto con la consola del proveedor y pon allí un límite.
+- **Evidencia.** `core/ciclo/index.js` y `core/agent-registry.js` (`estimarTokens`), leídos el 2026-12-05; `tests/gasto-robustez.test.js`. EVID, H12 (corregido en parte) y H13 (abierto); REV-3, N-11.
 
 ### G-6 · El tope se puede superar en una llamada, y un precio mal puesto lo falsea (abierto)
 
-- **Qué pasa.** Al llegar al tope no se inicia otra llamada: el exceso máximo es el costo de la última. Un modelo sin precio se cobra al más caro conocido (el tope llega antes de lo real). Un precio configurado por debajo del real hace que se gaste más de lo que FORGE cree.
+- **Qué pasa.** Al llegar al tope no se inicia otra llamada: el exceso máximo es el costo de la última. Un modelo sin precio se cobra al más caro conocido (el tope llega antes de lo real). Un precio configurado por debajo del real hace que se gaste más de lo que Fragua cree.
 - **A quién afecta.** A todos.
 - **Cómo evitarlo hoy.** Deja margen y revisa el evento `ciclo:precio_desconocido`.
 - **Evidencia.** GUÍA, «Presupuesto» y «Modelos y precios».
 
-### G-7 · En modo clásico no hay parada dura de gasto (abierto)
+### G-7 · En modo clásico no había parada dura de gasto (corregido el 2026-11-27, con límites)
 
-- **Qué pasa.** El acumulador del modo clásico es una alerta, no un tope, y no recibe los `precios:` del proyecto.
-- **A quién afecta.** A quien use `--motor clasico`.
-- **Cómo evitarlo hoy.** Límite de gasto en el proveedor.
-- **Evidencia.** PD-R, H-06 («Solo es alerta, no el tope»). PD-V, H-06 («No hay cableado»).
+- **Corregido.** El modo clásico usa el mismo libro de gasto que el ciclo, con el mismo tope (2 USD por defecto) y los `precios:` del proyecto, y guarda lo gastado con un sello en `.sdd/gasto-clasico.json`.
+- **Lo que queda.** La parada se comprueba antes de cada tarea; quien use el orquestador como biblioteca sin ese libro no tiene parada; un gasto guardado sin sello válido se ignora y se empieza de cero. Con el ciclo, las tareas que no son de código tampoco tienen parada (G-11).
+- **Evidencia.** Spec `2026-11-27-tope-duro-comun` (su verificación la deja en parcial: nada se midió contra una factura); `core/libro-clasico.js`; `tests/tope-duro-comun.test.js`.
 
 ### G-8 · Sin comprobar
 
 | Qué pasa | A quién afecta | Cómo evitarlo hoy | Evidencia |
 |---|---|---|---|
-| Los reintentos de red (tres por llamada) podrían cobrar respuestas perdidas que el libro de gasto no ve | Redes inestables | Límite en el proveedor | IH-R, respuesta (g): «no comprobado» |
+| Una llamada puede intentarse hasta tres veces; una respuesta perdida por la red podría haberse cobrado sin que el libro la vea | Redes inestables | Límite en el proveedor | IH-R, respuesta (g): «no comprobado» |
 | `degradar_a: local` no se ha probado contra un Ollama en marcha | Quien lo configure | Pruébalo con un tope bajo | GUÍA |
 
-### G-9 · Una llamada cancelada por tiempo se cobra y solo se estima su entrada (abierto, H12, H13, N-11)
+### G-10 · Con un consumo inválido, cada `continuar` pagaba una llamada con el libro en cero (corregido, N-06)
 
-- **Qué pasa.** Si el proveedor no responde en el tiempo máximo del agente (120 s), el ciclo cancela la espera, pero el proveedor puede haber procesado y cobrado la petición. Desde `39d86e6` se anota una estimación de la **entrada** (tres caracteres por token), marcada `estimado` en el libro, con el evento `ciclo:llamada_abortada`. La **salida no se estima**: el gasto real puede superar al calculado. La estimación subcuenta el texto no ASCII (un carácter CJK es más de un token), sobrecuenta un tercio el ASCII y no descuenta lecturas de caché. Se desconoce por qué ocurren esas cancelaciones (con la máquina cargada; llamadas directas en el mismo momento respondieron en un segundo), y los reintentos del adaptador no sirven tras una cancelación por tiempo.
-- **A quién afecta.** A todos, sobre todo con la máquina cargada.
-- **Cómo evitarlo hoy.** Si ves ese aviso varias veces, compara con la factura y fija un límite de gasto en el proveedor.
-- **Evidencia.** EVID, H12 (corregido en parte) y H13 (abierto). REV-3, N-11 (`core/agent-registry.js`, `estimarTokens`).
+- **Corregido.** Una respuesta de un proveedor de pago sin consumo válido se anota con una estimación (G-9, b), así que el tope termina saltando.
+- **Evidencia.** `core/ciclo/index.js`; `tests/gasto-robustez.test.js` («N-06: 7 `continuar` seguidos…»).
 
-### G-10 · Con un consumo inválido, cada `continuar` paga una llamada con el libro en cero (abierto, N-06)
+### G-11 · Con el ciclo, el tope de gasto no cubre las tareas que no son de código (abierto)
 
-- **Qué pasa.** Con un proveedor que nunca informa un consumo válido (NaN, negativo, decimal o ausente) cada llamada se paga y el libro anota 0 USD. El ciclo lo lleva a revisión (`infraestructura`), pero no hay contador de reintentos ni gasto estimado: cada `continuar` humano paga otra llamada y el tope no salta nunca. Requiere una persona en cada vuelta. No es el caso del proveedor real de Anthropic, que informa enteros.
-- **A quién afecta.** A quien use un proveedor compatible poco común.
-- **Cómo evitarlo hoy.** Límite de gasto en el proveedor; no pulses `continuar` repetidamente ante `infraestructura`.
-- **Evidencia.** REV-3, N-06 (`core/ciclo/index.js`, `core/ciclo/presupuesto.js`). PLAN, «Abierto, sin asignar».
+- **Qué pasa.** Con `fragua run` y `fragua resume` usando el ciclo, el tope duro cubre las tareas que entran al ciclo: las de los tres agentes de código (`desarrollador-backend`, `desarrollador-frontend` y `tester`) o las de un agente declarado como de código. Una tarea de cualquier otro agente hace su llamada al modelo aunque el tope esté agotado, y esa llamada no se anota en el libro del ciclo: en ese modo el orquestador no recibe ningún libro, y sin libro la parada previa no se evalúa. Cuántas llamadas son lo acota el número de tareas aprobadas: una ejecución del agente por tarea, con hasta tres intentos (G-8). En el motor clásico el tope sí cubre esas tareas.
+- **A quién afecta.** A quien apruebe un plan con tareas de agentes que no escriben código y confíe en el tope para todo el gasto de la ejecución.
+- **Cómo evitarlo hoy.** Pon un límite de gasto en el proveedor del modelo y mira qué agente lleva cada tarea antes de aprobar el plan.
+- **Evidencia.** `core/engine-cli.js` (líneas 641 y 729: con el ciclo, `libro` es `undefined`) y `core/orchestrator.js` (líneas 12, 126, 148, 178 y 243: `CODE_AGENTS`, `_puedeLlamar`, la parada previa, el desvío al ciclo y `_anotarGasto`), leídos el 2026-12-06. Por lectura del código; no se ejecutó con un modelo.
 
 ---
 
 ## 5. Aislamiento
 
-### A-1 · El aislamiento no se ha ejecutado nunca en Linux con Docker real (sin comprobar)
+### A-1 · El aislamiento no se ha comprobado en Linux sobre la beta (sin comprobar)
 
-- **Qué pasa.** Todo lo probado con Docker real es en Windows 11 con Docker Desktop. Los jobs `aislamiento` (solo `tests/sandbox-real.test.js`) y `pruebas-docker` (todos los archivos de `tests/` que mencionan `FORGE_TEST_DOCKER`, descubiertos por `grep`: Go, `sandbox.runtime`, medición por mutación, recorrido completo, API, MCP, enlaces en Linux) de la integración continua, que lo probarían en Linux, **no han corrido nunca**: el segundo se añadió el 2026-10-12 y, como el primero, no se puede ejecutar fuera de GitHub Actions.
+- **Qué pasa.** Sobre la beta, Docker real solo se midió en Windows 11 con Docker Desktop: 21 archivos de pruebas, uno cada vez, 625 pruebas, 622 pasan, 0 fallan y 3 saltadas, sobre `4b8d66c` (2026-12-05); no se repitió sobre los commits posteriores. La pasada en Linux fue dentro de un contenedor sin Docker dentro. Consta que el 2026-11-28 la integración continua pasó entera, con los trabajos `aislamiento` y `pruebas-docker` en Linux, sobre `9689619`: es anterior a la beta pública, no se ha vuelto a leer, y el commit publicado siguiente quedó en rojo.
 - **A quién afecta.** Usuarios de Linux, que son el destino habitual de un contenedor.
 - **Cómo evitarlo hoy.** En Linux, ejecuta antes `FORGE_TEST_DOCKER=1 npm test` en una copia del repositorio.
-- **Evidencia.** PLAN, estado de C2. GUÍA («Linux solo probado sin Docker dentro de Docker»). `.github/workflows/ci.yml` (comprobado el 2026-10-12).
+- **Evidencia.** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md), [PRUEBAS-EN-LINUX.md](PRUEBAS-EN-LINUX.md) y `.github/workflows/ci.yml`.
 
 ### A-2 · Un contenedor reduce el riesgo; no lo elimina (abierto)
 
@@ -409,7 +513,7 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 
 ### A-5 · El modo clásico no aísla nada (abierto)
 
-- **Qué pasa.** `--motor clasico` ejecuta las pruebas, y con ellas el código que escribió un modelo, en tu equipo. Es además la salida que el propio FORGE sugiere cuando no hay Docker.
+- **Qué pasa.** `--motor clasico` ejecuta las pruebas, y con ellas el código que escribió un modelo, en tu equipo. Es además una de las salidas que el propio Fragua sugiere cuando no hay Docker; la otra, `pruebas_en: equipo` en una especificación que tú apruebas, tampoco aísla. Con `sandbox.requerido: true` se detiene (código 7) y no se sugiere (spec `2026-12-05-segunda-ronda-configuracion-y-forzados`, borrador).
 - **A quién afecta.** A quien no tenga Docker.
 - **Cómo evitarlo hoy.** Instala Docker, o usa el modo clásico en una máquina desechable.
 - **Evidencia.** `CHANGELOG.md`, guía de migración. Constitución, Principio V.
@@ -420,7 +524,7 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 |---|---|---|---|
 | Rutas de proyecto con espacios o en una unidad distinta de `C:` no se han probado con el montaje de Docker | Windows | Proyecto en `C:` y sin espacios | GUÍA |
 | Go: sin cgo; un proyecto grande puede quedarse sin sitio en `/tmp` (128 MB); probado solo en Windows | Proyectos Go | — | GUÍA |
-| Una copia de trabajo que Windows no puede borrar queda en `.sdd/motor/<sesión>/staging/` | Windows | Bórrala a mano cuando FORGE avise | GUÍA, «Aislamiento» |
+| Una copia de trabajo que Windows no puede borrar queda en `.sdd/motor/<sesión>/staging/` | Windows | Bórrala a mano cuando Fragua avise | GUÍA, «Aislamiento» |
 | La redacción de secretos de la salida de las pruebas cubre formatos comunes, no todos | A todos | No imprimas secretos en las pruebas | GUÍA; PD-V, H-02 |
 | Un candado de más de 6 horas se da por abandonado aunque su proceso siga vivo | Ciclos de más de 6 horas | No lances otro mientras dure | GUÍA, «Reanudación» |
 | `fragua init` no escribe a través de enlaces, pero los enlaces simbólicos **de archivo** no se pudieron crear en Windows para probarlo: se probaron en Linux dentro de Docker | Windows | — | PD-V, H-01 |
@@ -431,55 +535,55 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 
 | Id | Qué pasa | A quién afecta | Cómo evitarlo hoy | Evidencia |
 |---|---|---|---|---|
-| M-1 | La revisión `2026-07-28` del protocolo solo se ha probado con un cliente escrito por quien escribió el servidor. Un malentendido común de la especificación pasaría las pruebas (sin comprobar) | Clientes que hablen esa revisión | Las revisiones con saludo son las probadas con el cliente oficial | PD-V, CA-002-02; `docs/servidor-mcp.md` |
-| M-2 | La prueba con el cliente oficial de las revisiones con saludo no se repitió después de los últimos cambios: se omite si el paquete oficial no está instalado. El 2026-10-10 se omitió | Todos los clientes | — | PD-V, CA-002-03; `docs/COBERTURA.md` |
-| M-3 | Cancelar una petición no detiene la herramienta en marcha: `ejecutar_pruebas` y `escribir_archivo` terminan y sus efectos se aplican (abierto; desde 2026-10-12 la herramienta recibe una señal abortada y una cancelación previa al inicio no la ejecuta, pero ninguna herramienta la usa aún) | Clientes que cancelan | No des por deshecho lo cancelado | PD-R, H-09 |
-| M-4 | El error `-32022` lista como admitida solo `2026-07-28`; el ejemplo oficial lista más (abierto) | Clientes que negocian por ese campo | — | PD-R, H-12 |
+| M-1 | La revisión `2026-07-28` del protocolo se comprobó a mano el 2026-12-05 con el cliente oficial 2.4.0 y con la suite oficial de conformidad 0.2.0-alpha.12 (preliminar; no se pasan todos sus escenarios). Esa pasada no forma parte de la suite del repositorio, así que un cambio posterior no la repite solo (abierto) | Clientes que hablen esa revisión | Mira en `docs/servidor-mcp.md` qué se cubre y qué no | `.sdd/especificaciones/2026-12-05-mcp-http-conforme/verificacion.md`; `docs/servidor-mcp.md` |
+| M-2 | La prueba de la suite con el cliente oficial por stdio (revisiones con saludo) se omite si el paquete oficial no está instalado, así que una ejecución normal no la cubre. El 2026-12-05 se ejecutó a mano con `@modelcontextprotocol/sdk` 1.32.2 y pasó | Todos los clientes | Ejecutarla con `FORGE_MCP_SDK` apuntando a una carpeta con el paquete | `tests/mcp-e2e.test.js`, CA-004-06; `docs/COBERTURA.md` |
+| M-3 | Cancelar una petición no detiene cualquier herramienta: `ejecutar_pruebas` y `escribir_archivo` terminan y sus efectos se aplican. La señal llega a todas en la revisión sin estado (`notifications/cancelled` por stdio, desconexión por HTTP), pero solo `verificar` la usa para detener su trabajo; con saludo no se propaga (abierto) | Clientes que cancelan | No des por deshecho lo cancelado | PD-R, H-09; `docs/servidor-mcp.md`, «Límites conocidos» |
+| M-4 | El error `-32022` de la revisión sin estado lista como admitida solo `2026-07-28`; el ejemplo oficial lista también una con saludo. Es deliberado, como en el SDK oficial 2.4.0: el mensaje nombra las de saludo (ADR-71, propuesta) | Clientes que negocian solo por ese campo | Abrir con `initialize` | PD-R, H-12; ADR-71 |
 | M-5 | Por stdio no hay autenticación: el servidor confía en el proceso que lo lanza. Por HTTP (solo el perfil `verificacion`) hay secreto, `Origin` y `Host`, pero no TLS propio, OAuth ni límite de intentos fallidos, y el secreto es único y compartido (abierto) | Quien lo exponga fuera de su equipo | Solo detrás de un proxy TLS y para quien ya tiene tu confianza: [DESPLIEGUE.md](DESPLIEGUE.md) | `docs/servidor-mcp.md`, `core/mcp/acceso-http.js` |
 | M-6 | Guarda respaldos de lo que escribe, pero no hay herramienta para restaurarlos | Quien quiera deshacer | Están en `.sdd/motor/mcp-<n>/respaldo/mcp/archivos/` | `docs/servidor-mcp.md` |
-| M-7 | Probado sin modelo con Gemini CLI 0.71.1 (conecta por stdio y por HTTP) y Codex 0.172.0 (arranca el servidor, lista y llama a `verificar`). No probado: una llamada desde una sesión con modelo, Claude Code y los demás clientes, ni Linux con Docker (sin comprobar) | Todos los clientes | Prueba el tuyo antes de depender de él | `.sdd/especificaciones/2026-12-02-mcp-desplegable/verificacion.md`, `.sdd/especificaciones/2026-12-03-pruebas-por-anfitrion/verificacion.md` |
+| M-7 | Probado sin modelo con Gemini CLI 0.71.1 (conecta por stdio y por HTTP) y Codex 0.172.0 (arranca el servidor, lista y llama a `verificar`). Son pruebas anteriores a los cambios del transporte HTTP del 2026-12-05 y no se repitieron. No probado: una llamada desde una sesión con modelo, Claude Code y los demás clientes, ni Linux con Docker (sin comprobar) | Todos los clientes | Prueba el tuyo antes de depender de él | `.sdd/especificaciones/2026-12-02-mcp-desplegable/verificacion.md`, `.sdd/especificaciones/2026-12-03-pruebas-por-anfitrion/verificacion.md` |
 | M-8 | El ciclo no usa servidores MCP ajenos (GitHub, GitLab): no hay cliente MCP en los nodos. Las integraciones externas usan REST directo con adaptadores propios (ADR-22), no un cliente MCP | Quien lo espere | — | PLAN, «Abierto»; ADR-12, ADR-15 y ADR-22 |
 | M-10 | (corregido) `initialize` con una versión desconocida o superior a las admitidas se contesta con la revisión con saludo más reciente que el servidor soporta (`2025-11-25`). Los lotes JSON-RPC que pide aceptar la revisión 2025-03-26 no se admiten (abierto) | Clientes que envíen lotes | No envíes lotes | `core/mcp/protocolo.js` (`VERSION_POR_DEFECTO`); `.sdd/especificaciones/2026-12-02-mcp-desplegable/verificacion.md` |
 | M-9 | API HTTP: solo local y de un usuario; sin TLS, sin caducidad del secreto, sin límite de intentos fallidos. No probada con clientes externos ni en Linux | Quien la use desde otro programa | No la expongas fuera de `127.0.0.1` | `docs/api-http.md`, «Límites» |
 
 ---
 
-## 7. Plataformas y suite de pruebas de FORGE
+## 7. Plataformas y suite de pruebas de Fragua
 
-### PL-1 · Solo se ha probado en Windows 11 (sin comprobar en lo demás)
+### PL-1 · Fuera de Windows 11, experimental o sin probar (sin comprobar)
 
-- **Qué pasa.** Todo el desarrollo, las ejecuciones reales y las mediciones son de un equipo con Windows 11, Docker Desktop y Node 24.20. Lo único ejecutado en Linux fue dentro de contenedores lanzados desde ese equipo: la suite sin Docker en una imagen Alpine (en 4.3.0, antes de los cambios de 5.0.0) y las pruebas de enlaces de `fragua init`. En macOS no se ha ejecutado nada. La matriz de integración continua (Node 20 y 22, en Linux) y los jobs `tipos`, `aislamiento` y `pruebas-docker` no han corrido sobre esta rama.
-- **A quién afecta.** Linux, macOS, y Node 20 y 22.
+- **Qué pasa.** Las mediciones de la beta son de Windows 11 (Node 24) y de un contenedor Linux lanzado desde ese equipo. Sobre `f6e56c4` (2026-12-05): en Windows, `npm test`, 7598 pruebas, 7552 pasan, 0 fallan, 40 saltadas y 6 por hacer; en Linux (`npm run probar:linux`, imagen `node:22`, usuario sin privilegios, sin Docker dentro), 7594, 7559, 0, 29 y 6. Eso **no es la integración continua**, que no se ha comprobado sobre la beta. Windows 10 está admitido, pero no consta ninguna medición en él. **En macOS no se ha ejecutado nada**: hay un trabajo `test-macos`, que no bloquea, y no ha corrido nunca.
+- **A quién afecta.** Linux, macOS y Windows 10.
 - **Cómo evitarlo hoy.** Ejecuta `npm test` en tu equipo antes de usarlo.
-- **Evidencia.** PLAN, estado de C2. Cabeceras de EVID, PC-V, IH-V y PD-V. GUÍA («Linux solo probado sin Docker dentro de Docker»). PD-V, H-01.
+- **Evidencia.** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md), [PRUEBAS-EN-LINUX.md](PRUEBAS-EN-LINUX.md) y `.github/workflows/ci.yml`.
 
-### PL-2 · En Windows se omiten pruebas que sí importan (abierto, comprobado el 2026-10-10)
+### PL-2 · En Windows se omiten pruebas que sí importan (abierto, revisado el 2026-12-05)
 
-- **Qué pasa.** Con `npm test` en Windows sin Docker se omiten pruebas (10 el 2026-10-10; 12 en la pasada del 2026-10-11, PLAN) y varios bloques enteros. De las 17 omisiones de `tests/*.test.js` contadas el 2026-10-10, 11 piden Docker, 4 piden enlaces simbólicos de archivo (Windows no deja crearlos sin privilegios), 1 comprueba permisos POSIX y 1 pide el cliente oficial de MCP. Las pruebas opt-in de las integraciones con cuentas reales (`FORGE_TEST_INTEGRACIONES`, `FORGE_PRUEBA_GITHUB_REAL`) se omiten siempre.
+- **Qué pasa.** En la pasada de `npm test` sin Docker en Windows sobre `f6e56c4` se saltaron 40 pruebas y 6 quedaron por hacer. Entre las que se saltan están las que piden Docker real, enlaces simbólicos de archivo (Windows no deja crearlos sin privilegios), permisos de Unix, el cliente oficial de MCP o cuentas reales de las integraciones.
 - **A quién afecta.** A quien lea «0 fallos» como «todo probado».
 - **Cómo evitarlo hoy.** `FORGE_TEST_DOCKER=1 npm test` con Docker, y otra pasada en Linux.
-- **Evidencia.** `docs/COBERTURA.md`.
+- **Evidencia.** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y [PRUEBAS-EN-LINUX.md](PRUEBAS-EN-LINUX.md).
 
-### PL-3 · La suite entera con Docker no se ha visto en verde en una sola pasada (abierto)
+### PL-3 · No hay una pasada completa de la suite con Docker sobre la beta pública (abierto)
 
-- **Qué pasa.** La única pasada completa registrada con `FORGE_TEST_DOCKER=1` tuvo un fallo por tiempo (construcción de una imagen de Go con red). Bajo carga han fallado alguna vez pruebas con umbrales de tiempo fijos (`tests/performance.test.js`, tres de ocho pasadas el 2026-10-09) y dos pruebas que esperan a un proceso (`tests/pre-tool-guard.test.js`, `tests/cli-config.test.js`). Ejecutadas solas, pasan. El 2026-10-10, las pasadas sin Docker anotadas en el registro de `RELEASE-CHECKLIST.md` (tres de ellas seguidas) dieron 0 fallos. La tercera revisión (REV-3) vio tres fallos por tiempo y por un reloj saltado con el equipo cargado en `9180814`; no los repitió aislados. Después se estabilizaron pruebas frágiles (`139d59c`) y la pasada del 2026-10-11 anotada en PLAN dio 2202 de 2214 con 0 fallos y 12 omitidas. INT-V (§8.5) anota 2468 pruebas, 2456 pasan, 0 fallan y 12 omitidas, con las pruebas de Jira y antes de las de GitHub y del contrato común. **No hay una pasada completa registrada sobre `82815b4`.**
+- **Qué pasa.** La última pasada de la suite completa con Docker real que consta es del 2026-12-03, sobre `ed1a3ba`: 6826 pruebas, 6786 pasan, 1 se cortó porque el equipo se suspendió (ese archivo, repetido solo, pasa), 33 saltadas y 6 por hacer. El 2026-12-05 se ejecutaron con Docker 21 archivos, uno cada vez, sobre `4b8d66c`; no la suite entera. Bajo carga han fallado alguna vez pruebas con umbrales de tiempo; ejecutadas solas, pasan.
 - **A quién afecta.** A quien contribuya, y a la integración continua.
 - **Cómo evitarlo hoy.** Repite la pasada con el equipo sin carga antes de buscar un fallo.
-- **Evidencia.** PD-V, «Ejecución de las pruebas». PC-V, «Pruebas ejecutadas». IH-V. PLAN, «Verificación», primer punto.
+- **Evidencia.** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y [PRUEBAS-EN-LINUX.md](PRUEBAS-EN-LINUX.md).
 
-### PL-4 · El job de tipos de la integración continua no ha corrido (sin comprobar)
+### PL-4 · La comprobación de tipos de la integración continua no se ha visto sobre la beta (sin comprobar)
 
-- **Qué pasa.** `npm run typecheck` termina con **0 errores** (TypeScript 6.0.3; comprobado el 2026-10-12 en `82815b4`; eran 36 el 2026-10-10). El job `tipos` de `ci.yml`, que lo ejecuta en Node 22, se añadió el 2026-10-12 y no ha corrido. `npm run build` sigue siendo un `echo` y no comprueba nada.
-- **A quién afecta.** A quien contribuya: sin ese job, una regresión de tipos no la detectaría nadie.
-- **Cómo evitarlo hoy.** Ejecuta `npm run typecheck` antes de proponer un cambio.
-- **Evidencia.** `.github/workflows/ci.yml`. `package.json`. PLAN, «Cerrado en esta tanda».
+- **Qué pasa.** En local, `npm run typecheck` terminó sin errores sobre `f6e56c4`. El tipado estricto de `core/` sigue con errores: el trinquete admite 891 (`tipos-estrictos.base.json`, commit `52fa5232` del 2026-12-06) y solo impide que suban. El trabajo `tipos` consta entre los que pasaron el 2026-11-28 sobre `9689619`; no se ha comprobado sobre la beta. `npm run build` es un `echo` y no comprueba nada.
+- **A quién afecta.** A quien contribuya.
+- **Cómo evitarlo hoy.** Ejecuta `npm run typecheck` y `npm run typecheck:estricto` antes de proponer un cambio.
+- **Evidencia.** `.github/workflows/ci.yml`, `package.json` y `tipos-estrictos.base.json`.
 
-### PL-5 · `npx forge` sin instalar descarga otro paquete (abierto)
+### PL-5 · `npx forge` o el paquete antiguo no instalan esta versión (abierto)
 
-- **Qué pasa.** El paquete se llama `forja-mvp` y el comando, `forge`. En npm existe otro paquete llamado `forge`.
-- **A quién afecta.** A quien copie `npx forge …` sin haber instalado antes.
-- **Cómo evitarlo hoy.** `npm install -g forja-mvp`, o `npx -p forja-mvp forge <comando>`.
-- **Evidencia.** `README.md`, «Inicio rápido». `tests/empaquetado.test.js`.
+- **Qué pasa.** El paquete de esta versión se llama `fragua`, igual que la única orden que instala, y **no estaba publicado en npm** el 2026-12-05. En npm hay otro paquete llamado `forge`, que no es este, y `forja-mvp` es el paquete antiguo, con las versiones 4.x y **sin las correcciones de la beta**.
+- **A quién afecta.** A quien copie instrucciones antiguas.
+- **Cómo evitarlo hoy.** Instala desde el repositorio: clónalo y ejecuta `npm install` y después `npm install -g .` (el README, «Instalación»). No instales `forja-mvp` ni uses `npx forge`. Cuando `npm view fragua version` responda, mira también `npm view fragua repository.url` antes de instalar.
+- **Evidencia.** `package.json` (`name`, `bin`); `npm view fragua version` el 2026-12-05.
 
 ---
 
@@ -492,18 +596,43 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 - **Cómo evitarlo hoy.** Con Fragua instalada dentro de un proyecto: `npm audit fix` (deja `standardwebhooks` 1.3.0 y 0 vulnerabilidades), o añadir en su `package.json` `"overrides": { "standardwebhooks": "1.3.0" }` (también 0). Si no usas el proveedor `anthropic`: instalar con `--omit=optional` (0). En una instalación global no se probó ninguna de las tres.
 - **Evidencia.** `npm pack` de este árbol instalado en una carpeta temporal con npm 11.19.0. Depende de lo que hubiera en el registro ese día; conviene repetirlo antes de publicar.
 
+## Gobierno y decisiones de arquitectura (añadido el 2026-12-06)
+
+Leído el 2026-12-06 sobre el commit `e11b5509`. Qué reglas hay y qué falta por decidir: [GOVERNANCE.md](../GOVERNANCE.md).
+
+### GOB-1 · `/sdd.adr` describe un libro de decisiones que el proyecto no usa (abierto; decisión del dueño)
+
+- **Qué pasa.** La orden `/sdd.adr` dice que guarda cada decisión en `.sdd/arquitectura/ADRs.jsonl`. Las 72 decisiones de este repositorio son archivos `ADR-NN-slug.md` y ese `ADRs.jsonl` no existe aquí. Hay más de una convención escrita: `/sdd.planificar` y `GOVERNANCE.md` nombran `ADR-NN-slug.md`; `/sdd.adr` nombra el libro; y el agente `documentador` todavía indica `YYYY-MM-DD-titulo.md`. La orden no se ha reescrito.
+- **A quién afecta.** A quien use `/sdd.adr` en su proyecto y espere encontrar las decisiones en el mismo sitio que las de Fragua.
+- **Cómo evitarlo hoy.** Escribe la decisión a mano con `plantillas/decision-arquitectura.md`, como `.sdd/arquitectura/ADR-NN-slug.md`, en estado `propuesta`.
+- **Evidencia.** `commands/sdd.adr.md`, `agents/documentador.md`, `plantillas/decision-arquitectura.md` y la carpeta `.sdd/arquitectura/`.
+
+### GOB-2 · El comprobador de delegaciones no reconoce la marca que usan las especificaciones (abierto; decisión del dueño)
+
+- **Qué pasa.** `fragua verificar --comprobar-aprobaciones` solo mira los archivos cuya cabecera dice `estado: aprobado_por_delegacion` (`comprobarDelegaciones`, en `core/aprobaciones-identidad.js`). Las once especificaciones que el índice da como «aprobadas por delegación» llevan `estado: aprobada` con un comentario al lado, así que el comprobador no las ve: ni las acepta ni las rechaza. Solo dos archivos del repositorio llevan la marca que sí reconoce (los `plan.md` de `2026-10-03-api-http` y `2026-10-03-saneamiento`). La delegación no está definida en las reglas del proyecto y ninguna está ratificada.
+- **A quién afecta.** A quien lea «aprobada por delegación» como una aprobación del dueño, o un resultado limpio del comprobador como prueba de que no hay delegaciones.
+- **Cómo evitarlo hoy.** Trata esas especificaciones como no aprobadas. El recuento está en `.sdd/INDICE.md`.
+- **Evidencia.** `core/aprobaciones-identidad.js`, `cli/verificar.js`, `.sdd/INDICE.md` y la spec `2026-11-27-gobierno-delegacion` (borrador, aplazada).
+
+### GOB-3 · Hay código en el repositorio cuya decisión de arquitectura sigue en propuesta (abierto; decisión del dueño)
+
+- **Qué pasa.** De 72 decisiones, 27 están aceptadas, 44 en propuesta y 1 reemplazada. Entre las que siguen en propuesta hay ocho cuyo código ya está en el repositorio y lo cita: el guardián fuera de Claude Code (ADR-39), la orden que lo localiza y los hooks del plugin (ADR-49), el registro del guardián sin intérprete de órdenes (ADR-67), el aislamiento elegido en la especificación (ADR-65), la protección que no se baja sin una persona (ADR-66), la revisión dentro del ciclo (ADR-74, apagada de serie), la compactación de turnos y la memoria en el primer mensaje (ADR-77) y `aislado-so` (ADR-78). Ninguna la ha aceptado el dueño.
+- **A quién afecta.** A quien dé por decidido lo que solo está propuesto: esos mecanismos pueden cambiar si la decisión se rechaza.
+- **Cómo evitarlo hoy.** Mira la línea `> Estado:` de cada archivo de `.sdd/arquitectura/` antes de apoyarte en él.
+- **Evidencia.** `.sdd/arquitectura/` (línea `> Estado:`) y las menciones de cada ADR en `core/` y `guardian/`.
+
 ## 8. Documentos que se contradicen
 
 Encontrados al reunir este documento. **El 2026-10-12 se corrigieron en su sitio todos los puramente documentales** (la lista, en la sección 10); aquí quedan los que no lo son. Se listan para que nadie se apoye en la frase desfasada.
 
 | Dónde | Qué dice | Qué es cierto hoy | Evidencia |
 |---|---|---|---|
-| `.sdd/memoria/constitucion.md`, razón del Principio IV | «El paquete tiene dos dependencias» | Tiene **tres** desde que `@anthropic-ai/sdk` pasó a `dependencies` (`@anthropic-ai/sdk`, `@sqlite.org/sqlite-wasm` y `acorn`). **Superado (2026-12-02):** `@sqlite.org/sqlite-wasm` se retiró por orden del dueño (ADR-33, en propuesta); son dos otra vez y la razón de la constitución vuelve a ser cierta. **No se ha editado: la constitución es decisión del dueño (Principio II)**; la corrección es una enmienda PATCH de la razón, sin tocar el principio | `package.json`, `dependencies` |
-| `.sdd/especificaciones/2026-10-03-herramientas-mcp/verificacion.md` | Cabecera: «sin verificación independiente todavía» | `CHANGELOG.md` (4.3.0, «Corregido tras la tercera ronda») dice que el MCP tuvo verificación independiente, aprobada con observaciones. No se ha podido comprobar cuál de las dos describe la carpeta, porque no guarda ese informe | `CHANGELOG.md`; esa cabecera |
+| `.sdd/memoria/constitucion.md`, razón del Principio IV | «El paquete tiene dos dependencias» | Tiene **tres** desde que `@anthropic-ai/sdk` pasó a `dependencies` (`@anthropic-ai/sdk`, `@sqlite.org/sqlite-wasm` y `acorn`). **Superado (2026-12-02):** `@sqlite.org/sqlite-wasm` se retiró por orden del dueño (ADR-33, en propuesta). **Resuelto (2026-12-03):** la enmienda 1.2.0 de la constitución (ADR-61, aceptada por el dueño) quitó la cifra. Desde el 2026-12-04, además, el cliente de Anthropic es una dependencia opcional | `package.json`, `dependencies` |
+| `.sdd/especificaciones/2026-10-03-herramientas-mcp/verificacion.md` | Cabecera: «sin verificación independiente todavía» | El mismo archivo recoge más abajo una verificación de criterios hecha por un agente independiente (2026-10-03: 18 cumplidos y 4 con reservas) y conserva la autoevaluación original. La cabecera no se actualizó | Ese archivo, leído el 2026-12-05 |
 
 ## 9. Integraciones externas (en construcción)
 
-Guía completa: [integraciones-externas.md](integraciones-externas.md). Spec `2026-10-11-integraciones-externas` (en implementación por instrucción del dueño, **pendiente de ratificación**) y ADR-22. Todo es opcional y está **apagado por defecto**.
+Guía completa: [integraciones-externas.md](integraciones-externas.md). Spec `2026-10-11-integraciones-externas` (en implementación por instrucción del dueño, **pendiente de ratificación**) y ADR-22. Todo es opcional y está **apagado por defecto**. Lo que añade la beta (plantilla de veredicto para GitLab, tokens de Jira limitados por permisos e incidencias de GitHub a partir de las historias) **solo se ha probado contra dobles**, y la plantilla no se ha ejecutado en GitLab.
 
 ### I-1 · Ninguna integración se ha ejecutado contra una plataforma real (sin comprobar)
 
@@ -514,14 +643,14 @@ Guía completa: [integraciones-externas.md](integraciones-externas.md). Spec `20
 
 ### I-2 · La publicación con aprobación y la línea de comandos de integraciones (cerrado, sin cuenta real)
 
-- **Qué pasa.** Están hechos el núcleo, los tres adaptadores, la cola de pendientes con vista previa y aprobación autenticada, el comando `fragua integraciones` y las comprobaciones de `fragua doctor`; pasaron cinco revisiones independientes. **Sigue sin probarse contra GitHub, GitLab ni Jira reales**: solo con servidores falsos locales.
+- **Qué pasa.** Están hechos el núcleo, los tres adaptadores, la cola de pendientes con vista previa y aprobación autenticada, el comando `fragua integraciones` y las comprobaciones de `fragua doctor`. La carpeta de la especificación guarda tres revisiones de agentes independientes (2026-10-12 y 13); la segunda las rechazó y la tercera aprobó con observaciones. **Sigue sin probarse contra GitHub, GitLab ni Jira reales**: solo con servidores falsos locales.
 - **A quién afecta.** A quien active las integraciones esperando comportamiento ya validado contra la plataforma.
 - **Cómo evitarlo hoy.** Déjalas apagadas (es el valor por defecto) o pruébalas primero con una cuenta y un repositorio de prueba.
-- **Evidencia.** `.sdd/especificaciones/2026-10-11-integraciones-externas/revision-independiente-3.md`.
+- **Evidencia.** `.sdd/especificaciones/2026-10-11-integraciones-externas/`, `revision-independiente-1.md` a `revision-independiente-3.md`.
 
 ### I-3 · El alcance del token no se puede comprobar en GitHub ni en Jira (abierto)
 
-- **Qué pasa.** Ninguna de las dos APIs documentadas informa de lo que un token puede hacer; `comprobarAlcance` devuelve `no_comprobable`. Solo GitLab con token personal lo informa. El control real es el modo y la lista cerrada de destinos. En Jira, `write:jira-work` es mucho más amplio que «comentar» y la API no tiene un permiso más estrecho que «Add comments» a nivel de proyecto. Solo se admite token sin ámbitos contra `<sitio>.atlassian.net`.
+- **Qué pasa.** Ninguna de las dos APIs documentadas informa de lo que un token puede hacer; `comprobarAlcance` devuelve `no_comprobable`. Solo GitLab con token personal lo informa. El control real es el modo y la lista cerrada de destinos. En Jira, `write:jira-work` es mucho más amplio que «comentar» y la API no tiene un permiso más estrecho que «Add comments» a nivel de proyecto. Jira admite un token sin ámbitos (por defecto) o limitado por permisos (`jira_token_tipo: con_ambitos`, ADR-72 en propuesta); ninguno de los dos se ha probado contra una cuenta real.
 - **A quién afecta.** A quien use GitHub o Jira.
 - **Cómo evitarlo hoy.** Token de grano fino por repositorio (GitHub) o usuario de servicio con acceso solo a los proyectos permitidos (Jira, GitLab Free).
 - **Evidencia.** INT-S, `permisos-minimos.md` secciones 1.5, 2.6 y 3.5.
@@ -531,12 +660,12 @@ Guía completa: [integraciones-externas.md](integraciones-externas.md). Spec `20
 | Qué pasa | A quién afecta | Cómo evitarlo hoy | Evidencia |
 |---|---|---|---|
 | El cliente valida el nombre del host, no la dirección a la que resuelve: un nombre de la lista que apunte a una IP interna llegaría a ella | Redes con DNS no confiable | Lista de hosts mínima | INT-V, §5 |
-| El apagado (`FORGE_INTEGRACIONES=apagado`) detiene lo que venga después, no una petición ya enviada | Contención de un incidente | Revoca el token | INT-V, §5 |
-| El contador de operaciones no tiene candado: dos procesos a la vez pueden pasarse del tope por una unidad; y vale por sesión solo si quien llama pasa el identificador de sesión (nadie lo pasa todavía) | Uso concurrente | Tope bajo | INT-V, §5 |
-| El texto de la plataforma se neutraliza, no se «detecta»: puede seguir pidiendo cosas; no puede parecer una instrucción de FORGE ni traer enlaces activos. Se pierden los caracteres de formato y las cabeceras markdown se reescriben | Quien espere un filtro | Revisa lo que el ciclo hace con una incidencia ajena | INT-V, §5 |
-| Quien pueda comentar puede pegar el marcador de idempotencia y hacer que FORGE **omita** una publicación (no puede falsearla ni duplicarla) | Repositorios con colaboradores no confiables | — | INT-V, §7, §8.4, §9 |
+| El apagado (`FRAGUA_INTEGRACIONES=apagado`) detiene lo que venga después, no una petición ya enviada | Contención de un incidente | Revoca el token | INT-V, §5 |
+| El tope de operaciones se cuenta entre procesos sin pasarse (probado en Windows), pero la sesión sale de un archivo del proyecto: quien lo fabrique la reinicia, hasta el tope diario | Proyectos ajenos | Tope bajo | `core/integraciones/auditoria.js`, leído el 2026-12-05 |
+| El texto de la plataforma se neutraliza, no se «detecta»: puede seguir pidiendo cosas; no puede parecer una instrucción de Fragua ni traer enlaces activos. Se pierden los caracteres de formato y las cabeceras markdown se reescriben | Quien espere un filtro | Revisa lo que el ciclo hace con una incidencia ajena | INT-V, §5 |
+| Quien pueda comentar puede pegar el marcador de idempotencia y hacer que Fragua **omita** una publicación (no puede falsearla ni duplicarla) | Repositorios con colaboradores no confiables | — | INT-V, §7, §8.4, §9 |
 | Con más de 1000 comentarios (GitHub, Jira) o 500 notas (GitLab) la lectura devuelve los primeros sin avisar en el elemento, y publicar se niega | Incidencias enormes | — | INT-V, §7 a §9 |
-| GitHub: máximo 20 archivos y 1 MiB por propuesta, todos con modo `100644`; `.github/workflows/` rechazado. GitLab: no distingue `.gitlab-ci.yml`, y una solicitud en borrador que lo cambie ejecuta pipelines en la rama (filtro pendiente en F3.2) | Quien use `proponer` | Revisa la rama antes de que corra CI | INT-V, §7 y §9 |
+| GitHub: máximo 20 archivos y 1 MiB por propuesta, todos con modo `100644`. En GitHub y GitLab no se proponen cambios a la configuración de integración continua (`.github/`, `.gitlab/`, `.gitlab-ci.yml` y otros) | Quien use `proponer` | Haz tú esos cambios | `core/integraciones/rutas.js`, leído el 2026-12-05; INT-V, §7 y §9 |
 | Jira: las marcas del formato (negrita, código…) se pierden salvo el enlace; un 403 por falta de permiso solo se descubre al publicar | Quien use Jira | — | INT-V, §8.4 |
 | Un revisor que apruebe sin leer anula la barrera de aprobación | A todos | Leer la vista previa; el borrador de la plataforma es la segunda barrera | `plan.md`, «Riesgos del plan» |
 
@@ -572,7 +701,7 @@ Estas entradas estaban en la versión del 2026-10-10 de este documento, o eran h
 | N4-08 | `import`, `export` y `runner` escribían directo, a través de enlaces | **Corregido**: pasan por `escritura-segura`; prueba estática que impide volver a escribir directo en `cli/` | `tests/revision4-correcciones.test.js` |
 | N4-09 | `editar` rechazaba cualquier texto con `[REDACTADO`, aunque fuera contenido del archivo | **Corregido**: se permite lo que el archivo ya contiene; los marcadores nuevos siguen rechazados | `tests/revision4-correcciones.test.js` |
 
-**Siguen abiertos de esa revisión:** N-02 (P-10, mitigado: queda el adversario deliberado), N-06 (G-10), N-10 (M-10) y N-11 (G-9).
+**De esa revisión siguen abiertos** N-02 (P-10, mitigado: queda el adversario deliberado) y la parte sin estimar de N-11 (G-9). N-06 (G-10) y N-10 (M-10) se corrigieron después.
 
 **Hallazgos de las ejecuciones con un modelo real (EVID, H1 a H14)**
 
@@ -590,6 +719,7 @@ Estas entradas estaban en la versión del 2026-10-10 de este documento, o eran h
 - La lista de archivos del mapa descartaba los nombres con acentos u otros alfabetos (REV-2, N8): corregido (`nombreListable`).
 - Las contradicciones puramente documentales de la sección 8 de la versión del 2026-10-10: `docs/ciclo-verificado.md` (pasos 3 y 4 repetidos, tres entradas duplicadas de «Límites conocidos», el límite de pytest, la frase «todavía no se ha ejecutado con un modelo de pago» y la medición del ahorro de caché), `docs/servidor-mcp.md` (decía que no cubría Go), `CHANGELOG.md` 4.3.0 (dos afirmaciones opuestas sobre la revisión de la API), `docs/roadmap.md`, `docs/archivo/ESTADO-IMPLEMENTACION.md`, `docs/0-INDICE.md` (enlaces a archivos que no existen o con otra capitalización: rotos en Linux), `VERSIONING.md` (nombre antiguo del paquete, `sdd-es`) y `docs-site/assets/data.js` (decía que 6 agentes son de solo lectura y 8 escriben; son 7 y 7).
 - La comprobación de tipos: de 36 errores a 0 (PL-4).
+- El caso «TypeScript con vitest» fallaba con Docker real porque `npm install` moría al resolver dos versiones (2026-11-07): la imagen reintenta con `--legacy-peer-deps` solo si la instalación normal falla y no hay archivo de bloqueo.
 - `fragua config set` y `fragua aprobar` escriben por el módulo de escritura segura.
 - Pruebas frágiles estabilizadas (`docker info`, rendimiento, doctor).
 
@@ -597,7 +727,7 @@ Estas entradas estaban en la versión del 2026-10-10 de este documento, o eran h
 ## Integraciones externas: revisión de seguridad 1 (2026-10-12)
 
 - **Corregido**: R1 a R15 (ver `verificacion.md` de la especificación de integraciones). Para usar un GitLab autoalojado o Jira hay que definir `FORGE_INTEGRACIONES_HOSTS` en tu entorno; las variables de token deben llamarse `FORGE_*`.
-- **Sigue abierto**: no hay segunda revisión independiente; HTTPS real, DNS y proxies no se han probado (solo servidores falsos); el recuento atómico se probó en Windows; la lista de rutas vetadas puede dar falsos positivos (`docs/.github/`).
+- **Sigue abierto** (la segunda y la tercera revisión se hicieron después, el 2026-10-13; las variables se llaman hoy `FRAGUA_*` y las `FORGE_*` siguen valiendo): HTTPS real, DNS y proxies no se han probado (solo servidores falsos); el recuento atómico se probó en Windows; la lista de rutas vetadas puede dar falsos positivos (`docs/.github/`).
 
 
 ## Integraciones externas: revisión de seguridad 2 (2026-10-13)
@@ -605,7 +735,7 @@ Estas entradas estaban en la versión del 2026-10-10 de este documento, o eran h
 - **Corregido**: H1 a H12 (ver `verificacion.md` de la especificación de integraciones). La cola de aprobaciones, el bloqueo por alcance y los contadores ya no viven en `.sdd/` del proyecto sino en el estado del usuario (`~/.forge/integraciones/<hash>/`; en Windows `%LOCALAPPDATA%\forge\integraciones\<hash>\`), con HMAC-SHA256. `aprobar` exige `--huella` y muestra siempre lo que publica. Para escribir en una plataforma hay que definir `FORGE_INTEGRACIONES_ESCRITURA` en tu entorno (el modo del proyecto solo es una petición); `FORGE_INTEGRACIONES_DESTINOS` acota los destinos.
 - **Migración**: un pendiente antiguo de `.sdd/integraciones/pendientes/` no se aprueba nunca; se lista «no autenticado». Recréalo con `fragua integraciones publicar`.
 - **Mitigado, no cerrado**: el tope de operaciones por sesión se puede reiniciar fabricando `sesion.json` hasta el tope diario (5 veces el de sesión, máximo 200). El estado del ciclo (`.sdd/motor/`) que `publicar` lee sigue en el árbol: lo contienen la vista previa y la huella obligatorias.
-- **Sigue abierto**: no hay tercera revisión independiente; solo servidores falsos; en Windows la protección de la clave es la ACL del perfil (no se aplica 0600); `fragua doctor` pasa el entorno completo (incluido `FORGE_GITHUB_TOKEN`) a `where claude` y a las consultas de Docker, como cualquier proceso hijo.
+- **Sigue abierto** (la tercera revisión se hizo después, el mismo día, y aprobó con observaciones): solo servidores falsos; en Windows la protección de la clave es la ACL del perfil (no se aplica 0600); `fragua doctor` pasa el entorno completo (incluido `FORGE_GITHUB_TOKEN`) a `where claude` y a las consultas de Docker, como cualquier proceso hijo.
 
 ## Corregido el 2026-10-13: el proyecto podía dirigir la clave del modelo a otro servidor
 

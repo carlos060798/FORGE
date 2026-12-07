@@ -26,6 +26,7 @@ node -e "
   console.log(JSON.stringify({
     tiene_ir: !!estado.ir_generado && fs.existsSync('.sdd/ir.json'),
     tiene_design: !!estado.product_design_aprobado && fs.existsSync('.sdd/product-design.json'),
+    design_pendiente: !estado.product_design_aprobado && fs.existsSync('.sdd/product-design.json'),
     tiene_spec: !!(estado.spec_activa ?? estado.especificacion_activa),
     pipeline_step: estado.pipeline_step || 'inicio'
   }));
@@ -40,9 +41,10 @@ node -e "
        [esperar input del usuario]
        [volver a /sdd.construir después]
 
-  SÍ → ¿Tiene ProductDesign aprobado?
-         NO → invocar /sdd.diseñar
-              [después continúa automáticamente]
+  SÍ → ¿Tiene ProductDesign confirmado por la persona?
+         NO → si no hay diseño: invocar /sdd.diseñar
+              si está pendiente: preguntar a la persona si lo da por bueno
+              [solo con su sí: /sdd.diseñar confirmar; sin él no se sigue]
 
          SÍ → PASO 1: Mapear IR + Design → Spec draft
               PASO 2: /sdd.especificar (con spec draft como base)
@@ -114,6 +116,8 @@ Después de especificar, la spec queda en `.sdd/` en el formato de sdd-lite.
 
 ## PASO 3 — Planificar
 
+Antes, la persona aprueba la especificación en su terminal (`fragua aprobar spec`); tú no la ejecutas. Sin esa aprobación no se planifica.
+
 ```bash
 /sdd.planificar
 ```
@@ -163,6 +167,8 @@ Avanzar la etapa después de cada paso **con el motor**, no escribiendo `.sdd/es
 ```bash
 fragua step <spec|plan|tasks|code|done>
 ```
+
+A `code` solo se pasa con una prueba en rojo registrada, y a `done` con las tareas cerradas y una verificación en verde de lo que hay: la dejan `fragua run` (abre la construcción él mismo) y `fragua verificar --registrar`. Si `fragua step` lo rechaza, di a la persona qué falta. No añadas `--force` por tu cuenta: avanzar sin evidencia lo decide ella.
 
 ---
 

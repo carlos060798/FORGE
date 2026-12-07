@@ -216,3 +216,79 @@ export function validarVariante(archivo, perfil, ctx = {}) {
   revisarTexto(contenido, perfil, ctx, tipo, r);
   return r;
 }
+
+const NOMBRE_DE_VARIABLE = /^[A-Z][A-Z0-9_]*$/;
+const VERSION_X_Y_Z = /^\d+\.\d+\.\d+$/;
+
+/** Una ruta que cabe dentro de una carpeta: relativa con `/` (o con `~/` si `conCasa`), sin salir de ella. @param {unknown} ruta @param {boolean} [conCasa] */
+function rutaInterna(ruta, conCasa = false) {
+  if (typeof ruta !== 'string' || ruta === '' || ruta.includes('\\') || /^[A-Za-z]:/.test(ruta)) return false;
+  const sinCasa = conCasa && ruta.startsWith('~/') ? ruta.slice(2) : ruta;
+  return sinCasa !== '' && !sinCasa.startsWith('/') && !sinCasa.split('/').includes('..');
+}
+
+/** Compara dos versiones `x.y.z`: negativo si `a` es anterior a `b`. @param {string} a @param {string} b */
+function compararVersiones(a, b) {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i];
+  return 0;
+}
+
+/**
+ * Valida los datos opcionales del perfil que sustituyen a lo que antes se escribía a mano para una herramienta
+ * (spec 2026-12-06-herramienta-solo-como-dato): `hooks.plantillaPaquete`, `hooks.versionMinima`, `senalesDeEntorno`,
+ * `senalesEnHooks`, `identidadAgente` y `mcp.rutasAntiguas`. Ausente o null es válido en todos (la herramienta no lo tiene). Función pura.
+ * @param {Perfil} perfil
+ * @returns {Resultado}
+ */
+export function validarPerfil(perfil) {
+  /** @type {Resultado} */ const r = { errores: [], avisos: [] };
+  const p = /** @type {any} */ (perfil);
+  const clave = String(p?.clave ?? '?');
+  const mal = (/** @type {string} */ campo, /** @type {string} */ motivo) => r.errores.push(`${clave}: ${campo} ${motivo}`);
+
+  // hooks.plantillaPaquete: la plantilla del paquete que se copia; solo tiene sentido con registro por plantilla
+  const plantilla = p.hooks?.plantillaPaquete;
+  if (plantilla != null) {
+    if (!rutaInterna(plantilla)) mal('hooks.plantillaPaquete', 'debe ser una ruta relativa con «/» que no salga del paquete');
+    if (p.registro !== 'plantilla') mal('hooks.plantillaPaquete', `sobra: el registro de este perfil es «${p.registro}», no «plantilla»`);
+  } else if (p.registro === 'plantilla') {
+    mal('registro', "es «plantilla» y falta hooks.plantillaPaquete: no se sabe de dónde copiar la plantilla");
+  }
+
+  // hooks.versionMinima
+  const v = p.hooks?.versionMinima;
+  if (v != null) {
+    if (typeof v !== 'object' || Array.isArray(v)) mal('hooks.versionMinima', 'debe ser un objeto { comando, conArgs, anteFallos }');
+    else {
+      if (!Array.isArray(v.comando) || v.comando.length === 0 || v.comando.some((/** @type {unknown} */ x) => typeof x !== 'string' || x === '')) mal('hooks.versionMinima.comando', 'debe ser una lista no vacía de cadenas');
+      else if (v.comando[0] !== p.ejecutable) mal('hooks.versionMinima.comando', `empieza por «${v.comando[0]}» y el ejecutable del perfil es «${p.ejecutable}»`);
+      for (const k of ['conArgs', 'anteFallos']) if (typeof v[k] !== 'string' || !VERSION_X_Y_Z.test(v[k])) mal(`hooks.versionMinima.${k}`, 'debe ser una versión x.y.z');
+      if (VERSION_X_Y_Z.test(String(v.conArgs)) && VERSION_X_Y_Z.test(String(v.anteFallos)) && compararVersiones(v.conArgs, v.anteFallos) > 0) mal('hooks.versionMinima', 'conArgs no puede ser posterior a anteFallos');
+    }
+  }
+
+  // senalesDeEntorno, senalesEnHooks e identidadAgente
+  /** @type {string[]} */ const conocidas = [];
+  for (const campo of ['senalesDeEntorno', 'senalesEnHooks']) {
+    const lista = p[campo];
+    if (lista == null) continue;
+    if (!Array.isArray(lista) || lista.some((/** @type {unknown} */ x) => typeof x !== 'string' || !NOMBRE_DE_VARIABLE.test(x))) mal(campo, 'debe ser una lista de nombres de variable de entorno en mayúsculas');
+    else conocidas.push(...lista);
+  }
+  for (const x of (Array.isArray(p.senalesDeEntorno) ? p.senalesDeEntorno : [])) if (Array.isArray(p.senalesEnHooks) && p.senalesEnHooks.includes(x)) mal('senalesEnHooks', `repite ${x}, que ya es una señal al arrancar`);
+  const identidad = p.identidadAgente;
+  if (identidad != null) {
+    if (typeof identidad !== 'string' || !NOMBRE_DE_VARIABLE.test(identidad)) mal('identidadAgente', 'debe ser el nombre de una variable de entorno en mayúsculas');
+    else if (!conocidas.includes(identidad)) mal('identidadAgente', 'tiene que estar también en senalesDeEntorno o en senalesEnHooks');
+  }
+
+  // mcp.rutasAntiguas
+  const antiguas = p.mcp?.rutasAntiguas;
+  if (antiguas != null) {
+    if (!Array.isArray(antiguas) || antiguas.some((/** @type {unknown} */ x) => !rutaInterna(x, true))) mal('mcp.rutasAntiguas', 'debe ser una lista de rutas relativas (o con «~/») que no salgan de su carpeta');
+    else if (antiguas.includes(p.mcp.archivo)) mal('mcp.rutasAntiguas', 'no puede repetir el archivo actual');
+  }
+  return r;
+}

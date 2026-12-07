@@ -34,9 +34,9 @@ export const HOOKS = Object.freeze({ guardian: "pre-tool-guard.js", memoria: "ag
  */
 export function ejecutarHook(cual, entrada, { dirScripts, cwd = process.cwd(), env = process.env, argumentos = [] }) {
   // Falla cerrado: un evento que no se puede leer no se deja pasar (CA-001-03). Los hooks posteriores no son una barrera: 1.
-  try { JSON.parse(entrada); } catch { return { codigo: cual === "guardian" ? 2 : 1, stderr: "FORGE detuvo esta acción: el evento no es un JSON válido (se espera el contrato de docs/contrato/evento-herramienta.md).\n" }; }
+  try { JSON.parse(entrada); } catch { return { codigo: cual === "guardian" ? 2 : 1, stderr: "Fragua detuvo esta acción: el evento no es un JSON válido (se espera el contrato de docs/contrato/evento-herramienta.md).\n" }; }
   const script = join(dirScripts, HOOKS[cual]);
-  if (!existsSync(script)) return { codigo: 2, stderr: `FORGE detuvo esta acción: falta ${HOOKS[cual]} (instalación incompleta).\n` };
+  if (!existsSync(script)) return { codigo: 2, stderr: `Fragua detuvo esta acción: falta ${HOOKS[cual]} (instalación incompleta).\n` };
   const agente = agenteActivo(env);
   // `CLAUDE_AGENT_NAME` solo se rellena si venía vacía: el guardián compara TODAS las identidades (T10, la más restrictiva) y
   // pisarla con la de FRAGUA_AGENTE borraría la de `--agente` o la de Claude Code.

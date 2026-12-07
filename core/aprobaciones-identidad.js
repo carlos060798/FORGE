@@ -40,8 +40,12 @@ import { join, isAbsolute } from 'node:path';
 import { createInterface } from 'node:readline';
 import { leerArchivo } from './escritura-segura.js';
 import { claveLocal, directorioDeEstado, existeEstado, firmar, firmaValida } from './estado-usuario.js';
+import { leerEjecucion } from './aprobacion-ejecucion.js';
 
-export const VERSION_REGISTRO = 1;
+/** La versión 2 añade a la aprobación de una spec la huella de lo que se ejecutaría (ADR-66). */
+export const VERSION_REGISTRO = 2;
+/** Las anteriores se siguen leyendo: valen para el flujo, no para ejecutar en el equipo (core/ciclo/entorno-pruebas.js). */
+const VERSIONES_LEGIBLES = new Set([1, VERSION_REGISTRO]);
 export const ARCHIVO_REGISTRO = '.sdd/aprobaciones.jsonl';
 export const TIPOS = Object.freeze(['spec', 'delegacion', 'modo']); // «modo»: bajada de modo de riesgo (core/modos/aprobacion.js)
 export const MIN_MOTIVO = 10;
@@ -70,6 +74,7 @@ export class ErrorIdentidad extends Error {
  * @property {Quien} quien
  * @property {string} [motivo]    solo en las bajadas de modo (tipo «modo»)
  * @property {string} cuando       ISO 8601
+ * @property {import('./aprobacion-ejecucion.js').Huella} [ejecucion]  solo tipo «spec» desde la versión 2: lo que se ejecutaría
  * @property {string|null} anterior HMAC de la línea previa (null en la primera)
  * @property {string} hmac
  */
@@ -190,7 +195,7 @@ export function leerRegistro(cwd, env = process.env) {
     if (!firmaValida(clave, sin, hmac)) { errores.push(`línea ${i + 1}: la firma no vale (editada o creada sin la clave de este usuario)`); return; }
     if ((sin.anterior ?? null) !== previo) { errores.push(`línea ${i + 1}: la cadena no encaja (falta o sobra una línea anterior)`); }
     previo = hmac;
-    if (sin.version !== VERSION_REGISTRO || !TIPOS.includes(sin.tipo) || typeof sin.id !== 'string' || !/^[0-9a-f]{64}$/.test(String(sin.sha256))) {
+    if (!VERSIONES_LEGIBLES.has(sin.version) || !TIPOS.includes(sin.tipo) || typeof sin.id !== 'string' || !/^[0-9a-f]{64}$/.test(String(sin.sha256))) {
       errores.push(`línea ${i + 1}: campos no válidos`); return;
     }
     registros.push(/** @type {Registro} */ (v));
@@ -201,7 +206,7 @@ export function leerRegistro(cwd, env = process.env) {
 /**
  * Añade una aprobación al registro (solo adición). Quien llama ya comprobó TTY y código.
  * @param {string} cwd
- * @param {{ tipo: 'spec'|'delegacion'|'modo', id: string, artefacto: string, sha256: string, quien: Quien, motivo?: string }} d
+ * @param {{ tipo: 'spec'|'delegacion'|'modo', id: string, artefacto: string, sha256: string, quien: Quien, motivo?: string, ejecucion?: import('./aprobacion-ejecucion.js').Huella }} d
  * @param {{ env?: Entorno, ahora?: Date }} [o]
  * @returns {Registro}
  */
@@ -224,6 +229,7 @@ export function registrarAprobacion(cwd, d, o = {}) {
   const sin = {
     version: VERSION_REGISTRO, tipo: d.tipo, id: d.id, artefacto: d.artefacto, sha256: d.sha256, quien: d.quien,
     ...(typeof d.motivo === 'string' ? { motivo: d.motivo } : {}),
+    ...(d.tipo === 'spec' && d.ejecucion !== undefined ? { ejecucion: d.ejecucion } : {}),
     cuando: (o.ahora ?? new Date()).toISOString(), anterior: ultimo?.hmac ?? null,
   };
   const registro = /** @type {Registro} */ ({ ...sin, hmac: firmar(clave, sin) });
@@ -311,6 +317,7 @@ export function motivoSinAprobacionParaEjecutar(cwd, estado, etapa, env = proces
  * @param {string} o.artefacto        ruta relativa al proyecto
  * @param {string} o.sha256
  * @param {string} [o.motivo]        solo bajadas de modo
+ * @param {string} [o.archivoTareas] solo specs: archivo aparte cuyas tareas se aprueban también
  * @param {{ isTTY?: boolean }} o.stdin
  * @param {{ isTTY?: boolean }} o.stdout
  * @param {(pregunta: string) => Promise<string>} o.leerLinea
@@ -326,8 +333,19 @@ export async function aprobarConIdentidad(o) {
   const quien = (o.identidad ?? identidadDelAprobador)(o.cwd);
   o.escribir(`\nVas a aprobar (${o.tipo}): ${o.id}\n  Archivo: ${o.artefacto}\n  SHA-256: ${o.sha256}\n  Como:    ${quien.nombre ?? '(sin user.name)'} <${quien.email ?? 'sin user.email'}> · usuario del SO: ${quien.usuarioSO}\n`);
   if (typeof o.motivo === 'string') o.escribir(`  Motivo:  ${o.motivo}\n`);
+  // Se registra exactamente lo que la persona acaba de leer: si cambia mientras teclea, la huella queda atrás y no se ejecuta
+  let ejecucion;
+  if (o.tipo === 'spec') {
+    try {
+      const leida = leerEjecucion(o.cwd, o.archivoTareas === undefined ? {} : { archivoTareas: o.archivoTareas });
+      o.escribir(`\n${leida.resumen}\n`);
+      ejecucion = leida.huella;
+    } catch (e) {
+      throw new ErrorIdentidad('ejecucion_ilegible', `No se puede leer lo que se ejecutaría, así que no se aprueba nada: ${e instanceof Error ? e.message : e}`);
+    }
+  }
   await confirmarConCodigo({ escribir: o.escribir, leerLinea: o.leerLinea, codigo: o.codigo });
-  return registrarAprobacion(o.cwd, { tipo: o.tipo, id: o.id, artefacto: o.artefacto, sha256: o.sha256, quien, ...(typeof o.motivo === 'string' ? { motivo: o.motivo } : {}) }, { env: o.env, ahora: o.ahora });
+  return registrarAprobacion(o.cwd, { tipo: o.tipo, id: o.id, artefacto: o.artefacto, sha256: o.sha256, quien, ...(typeof o.motivo === 'string' ? { motivo: o.motivo } : {}), ...(ejecucion ? { ejecucion } : {}) }, { env: o.env, ahora: o.ahora });
 }
 
 // ── aprobado_por_delegacion ─────────────────────────────────────────────────────────────────

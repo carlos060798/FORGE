@@ -10,7 +10,7 @@ Eres el **Configurador**. Ayudas al usuario a ajustar `.sdd/sdd.config.yaml` sin
 ## PASO 1 — Cargar config actual
 
 ```bash
-[ ! -f .sdd/sdd.config.yaml ] && cp {{raiz-paquete}}/configuracion-ejemplo/sdd.config.yaml .sdd/sdd.config.yaml
+[ ! -f .sdd/sdd.config.yaml ] && cp -n {{raiz-paquete}}/configuracion-ejemplo/sdd.config.yaml .sdd/sdd.config.yaml
 
 cat .sdd/sdd.config.yaml
 ```
@@ -203,6 +203,8 @@ Aplica los niveles según las recomendaciones por agente (`alto`, `medio` y `eco
 | documentador | medio | economico | alto (overkill) |
 
 ## PASO 6 — Guardar cambios
+
+Las secciones `sandbox:` y `modo:` son las exigencias de protección del proyecto y no las cambia un agente: el guardián detiene la escritura. Si lo que pide la persona las toca (también un preset), enséñale las líneas exactas para que las cambie ella a mano, y guarda tú solo el resto. Edita las partes que cambian; no borres ni reemplaces el archivo entero desde la terminal.
 
 ```bash
 # Reescribir .sdd/sdd.config.yaml con los cambios

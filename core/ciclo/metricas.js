@@ -19,6 +19,10 @@
  * @property {number|null} tiempoMedioMs de task_started a task_completed; null si no hay ninguna tarea medida
  * @property {number} tareasConTiempo
  * @property {{ usd: number, llamadas: number }|null} gasto
+ * @property {number} compactaciones historiales de turnos resumidos (ciclo:compactacion)
+ * @property {number} compactacionesOmitidas se quiso compactar y no se pudo (ciclo:compactacion_omitida)
+ * @property {number|null} tasaCache tokens de entrada leídos de la caché sobre toda la entrada (normal + escrita + leída); null sin datos de caché
+ * @property {number|null} historialMaxBytes mayor historial de turnos visto al compactar o intentarlo; null sin datos
  */
 
 /**
@@ -27,10 +31,10 @@
  */
 export function calcularMetricas({ tareas, eventos, gasto }) {
   const lista = Array.isArray(tareas) ? tareas : [];
-  const porResultado = (r) => lista.filter((t) => t && t.resultado === r);
+  const porResultado = (/** @type {string} */ r) => lista.filter((t) => t && t.resultado === r);
 
   const exitos = porResultado('exito');
-  const iteracionDe = (t) => (Number.isFinite(Number(t?.iteracion)) ? Number(t.iteracion) : null);
+  const iteracionDe = (/** @type {any} */ t) => (Number.isFinite(Number(t?.iteracion)) ? Number(t.iteracion) : null);
   const exitoPrimerIntento = exitos.filter((t) => { const i = iteracionDe(t); return i !== null && i <= 1; }).length;
   const aceptadas = porResultado('aceptada_por_humano').length;
   const abortadas = porResultado('abortada').length;
@@ -54,7 +58,23 @@ export function calcularMetricas({ tareas, eventos, gasto }) {
     }
   }
 
+  let compactaciones = 0, compactacionesOmitidas = 0;
+  /** @type {number|null} */
+  let historialMaxBytes = null;
+  for (const e of Array.isArray(eventos) ? eventos : []) {
+    if (e?.type !== 'ciclo:compactacion' && e?.type !== 'ciclo:compactacion_omitida') continue;
+    if (e.type === 'ciclo:compactacion') compactaciones++; else compactacionesOmitidas++;
+    const b = Number(e.payload?.bytes_antes ?? e.payload?.bytes);
+    if (Number.isFinite(b) && b >= 0) historialMaxBytes = Math.max(historialMaxBytes ?? 0, b);
+  }
+
+  // Los proveedores informan la entrada normal sin la de caché (input_tokens de Anthropic no incluye las de caché)
+  const n = (/** @type {any} */ v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+  const entradaTotal = gasto && typeof gasto === 'object' && 'tokens_cache_lectura' in gasto ? n(gasto.tokens_in) + n(gasto.tokens_cache_escritura) + n(gasto.tokens_cache_lectura) : 0;
+  const tasaCache = entradaTotal > 0 ? n(gasto.tokens_cache_lectura) / entradaTotal : null;
+
   return {
+    compactaciones, tasaCache, compactacionesOmitidas, historialMaxBytes,
     total: lista.length,
     terminadas,
     exito: exitos.length + aceptadas,
@@ -91,5 +111,9 @@ export function lineasMetricas(m) {
     `    éxito al primer intento: ${tasa}`,
     `    reintentos: ${m.reintentos} · en revisión: ${m.enRevision} · abortadas: ${m.abortadas}`,
     `    tiempo medio por tarea: ${textoDuracion(m.tiempoMedioMs)}${m.tareasConTiempo > 0 ? ` (${m.tareasConTiempo} medidas)` : ''}`,
+    ...(m.tasaCache !== null && m.tasaCache !== undefined ? [`    acierto de caché: ${Math.round(m.tasaCache * 100)} % de la entrada`] : []),
+    ...(m.compactaciones > 0 || m.compactacionesOmitidas > 0
+      ? [`    compactaciones: ${m.compactaciones}${m.compactacionesOmitidas > 0 ? ` (${m.compactacionesOmitidas} omitidas)` : ''} · historial máximo: ${Math.round((m.historialMaxBytes ?? 0) / 1024)} KB`]
+      : []),
   ];
 }

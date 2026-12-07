@@ -45,7 +45,7 @@ describe("la ayuda no manda a abrir Claude Code a todo el mundo", () => {
   test("explica el flujo para Claude Code y para otras herramientas", () => {
     const s = ayuda();
     assert.doesNotMatch(s, /Tras instalar, abre Claude Code y escribe/);
-    assert.match(s, /\/forge "describe tu idea aquí"/);
+    assert.match(s, /\/sdd\.especificar "describe tu idea aquí"/);
     assert.match(s, /Codex/);
     assert.match(s, /USO-EN-OTRAS-HERRAMIENTAS/);
   });

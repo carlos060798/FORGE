@@ -18,6 +18,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, mdFiles, readFile } from "./helpers.js";
+import { motivoDeOmision } from "../scripts/copia-publica.mjs";
+import { PERFILES } from "../core/enrutador/perfiles.js";
 
 // ─── 1. Plantilla settings.json donde el CLI la busca ────────────────────────
 
@@ -26,17 +28,14 @@ describe("release-safety — plantilla settings.json del CLI", () => {
   const cli = readFile(join(ROOT, "cli", "comandos", "instalar.js"));
 
   test("el CLI (cli/comandos/instalar.js) busca settings.json en una ruta que existe", () => {
-    // Reconstruye la ruta del join(...) de copiarSettings()
-    const m = cli.match(/join\(PLUGIN_DIR,\s*([^)]+),\s*"settings\.json"\)/);
-    assert.ok(m, "No se encontró el join() de la plantilla settings.json en el CLI");
-    const segmentos = m[1]
-      .split(",")
-      .map((s) => s.trim().replace(/^["']|["']$/g, ""));
-    const ruta = join(ROOT, ...segmentos, "settings.json");
-    assert.ok(
-      existsSync(ruta),
-      `El CLI copia settings.json desde ${ruta} pero ese archivo no existe`
-    );
+    // El CLI ya no lleva la ruta escrita: la toma de `hooks.plantillaPaquete` del perfil de cada herramienta
+    assert.match(cli, /p\.hooks\?\.plantillaPaquete/, "copiarSettings() debe leer la plantilla del perfil");
+    const plantillas = Object.values(PERFILES).map((p) => p.hooks?.plantillaPaquete).filter(Boolean);
+    assert.ok(plantillas.length > 0, "ningún perfil declara una plantilla de configuración del paquete");
+    for (const plantilla of plantillas) {
+      const ruta = join(ROOT, ...String(plantilla).split("/"));
+      assert.ok(existsSync(ruta), `El CLI copia la plantilla desde ${ruta} pero ese archivo no existe`);
+    }
   });
 });
 
@@ -94,9 +93,11 @@ describe("release-safety — clave del MCP coherente", () => {
 
 describe("release-safety — package.json files[] existen", () => {
   const pkg = JSON.parse(readFile(join(ROOT, "package.json")));
-  // Las entradas con "!" excluyen un archivo: lo que importa es que exista el archivo que excluyen
+  // Las entradas con "!" excluyen un archivo: lo que importa es que exista el archivo que excluyen. Si la copia pública no lo
+  // lleva (docs/no-publicables.txt), no hay nada que excluir y se omite diciéndolo; fuera de una copia marcada se exige.
   for (const entry of pkg.files || []) {
-    test(`files[] incluye '${entry}' y existe`, () => {
+    const omitir = entry.startsWith("!") ? motivoDeOmision(ROOT, entry.slice(1)) : null;
+    test(`files[] incluye '${entry}' y existe`, { skip: omitir ?? false }, () => {
       const ruta = join(ROOT, entry.replace(/^!/, "").replace(/\/$/, ""));
       assert.ok(existsSync(ruta), `package.json files[] lista '${entry}' pero no existe`);
     });

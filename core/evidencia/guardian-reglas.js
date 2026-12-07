@@ -33,10 +33,21 @@ const MOTIVO_DEMASIADO_LARGO = `comando demasiado largo para evaluarlo (más de 
 const MOTIVO_DEMASIADO_PROFUNDO = 'shells o eval anidados a más de 4 niveles: no se pueden evaluar y se bloquean por defecto';
 
 /**
- * @typedef {{ argv: string[], redirs: string[], entuba?: boolean, anexa?: string[], sust?: string[] }} Segmento  `entuba`: su salida va por tubería al
+ * @typedef {{ argv: string[], redirs: string[], entuba?: boolean, anexa?: string[], sust?: string[], bloques?: string[], lee?: string[], heredoc?: string, deGrupo?: boolean, cortado?: boolean, masArgumentos?: boolean }} Segmento
+ *   `cortado`: un paréntesis la corta cuando ya tenía palabras; `masArgumentos`: le llegan argumentos que no se ven; `deGrupo`:
+ *   es la última orden de un grupo que entuba, y por la tubería entra también lo de las anteriores; `heredoc`: el documento en línea que `cat` o `tee` pasan por una tubería; `lee`: los archivos que entran
+ *   por una redirección (`< x`), que además van en `argv`; `entuba`: su salida va por tubería al
  *   segmento siguiente; `anexa`: las redirecciones de `redirs` que añaden (`>>`) en vez de truncar; `sust`: el texto de las sustituciones
- *   sin comillas (`cat $(echo .env)`) que dan argumentos a esta orden y que el troceo saca de su argv (S01, spec 2026-12-05-guardian-segunda-auditoria)
+ *   sin comillas (`cat $(echo .env)`) que dan argumentos a esta orden y que el troceo saca de su argv (S01, spec 2026-12-05-guardian-segunda-auditoria);
+ *   `bloques`: en la lectura `bloques`, el texto de los bloques entre llaves que recibe esta orden (sus órdenes van además como segmentos)
  */
+
+/** PowerShell: una palabra que puede estar a la izquierda de `=` (una variable, con tipo, propiedad o índice) o el tipo que la precede */
+const DESTINO_DE_ASIGNACION = /^(\[(?:[^[\]]|\[[^[\]]*\])*\])*\$(\{[^}]*\}|[A-Za-z0-9_?:]+)(\.[A-Za-z0-9_]+|\[[^\]]*\])*$/;
+const SOLO_TIPO = /^(\[(?:[^[\]]|\[[^[\]]*\])*\])+$/;
+const OPERADOR_DE_ASIGNACION = /(\+|-|\*|\/|%|\?\?)$/;
+/** PowerShell: `('a', 'b')` y `@('a', 'b')` hechas solo de textos entre comillas sin expansiones */
+const LISTA_DE_TEXTOS = /^\(\s*(?:'[^'\n]*'|"[^"\n$`]*")(?:\s*,\s*(?:'[^'\n]*'|"[^"\n$`]*"))*\s*\)/;
 
 /**
  * Decodifica una cadena ANSI-C de Bash (`$'…'`) que empieza en `inicio` (la posición justo después del apóstrofo de apertura).
@@ -94,13 +105,78 @@ function saltarHeredocs(texto, saltoDeLinea, pendientes) {
 }
 
 /**
+ * Con qué reglas de escape se lee un texto (spec 2026-12-04-guardian-escapes-y-otras-ordenes, R001). Un solo texto no basta: la barra
+ * invertida es separador de ruta en Windows y escape en las terminales de tipo Unix. `literal` la deja como está; `posix` la quita como
+ * escape; `powershell` escapa con la comilla invertida; `cmd` escapa con `^` y no tiene comillas simples; `caret` es la literal sin los `^`.
+ * `bloques` es la de PowerShell leyendo además su estructura (spec 2026-12-05-guardian-segunda-ronda, CA-001-01): las asignaciones, los
+ * bloques entre llaves y las listas entre comillas. Va aparte para sumar formas que se detienen sin quitar ninguna de las anteriores.
+ * @typedef {'literal'|'posix'|'powershell'|'cmd'|'caret'|'bloques'} Lectura
+ * @typedef {'posix'|'powershell'|'cmd'} Dialecto  la terminal que va a ejecutar la orden, cuando se sabe
+ */
+
+/** Las lecturas con las que se juzga una orden: la literal siempre, más la de la terminal que la ejecuta; sin saber cuál, todas. */
+function lecturasPara(/** @type {Dialecto|undefined} */ dialecto) {
+  /** @type {Lectura[]} */
+  const r = dialecto === 'posix' ? ['literal', 'posix'] : dialecto === 'powershell' ? ['literal', 'powershell', 'bloques'] : dialecto === 'cmd' ? ['literal', 'cmd'] : ['literal', 'posix', 'powershell', 'caret', 'bloques'];
+  return r;
+}
+
+/**
+ * Lo que escribe un escape de PowerShell (la comilla invertida en `i`). `` `n ``, `` `r `` y `` `t `` cambian cómo se lee lo que sigue; en
+ * los demás casos se juzga la letra sola (`` .cl`aude `` se lee `.claude`).
+ * @param {string} texto @param {number} i @returns {{ valor: string, fin: number }}
+ */
+function escapeDePowerShell(texto, i) {
+  const s = texto[i + 1];
+  if (s === 'u' && texto[i + 2] === '{') {
+    const m = /^`u\{([0-9a-fA-F]{1,6})\}/.exec(texto.slice(i, i + 12));
+    if (m) { try { return { valor: String.fromCodePoint(parseInt(m[1], 16)), fin: i + m[0].length - 1 }; } catch { /* fuera de rango: se lee la letra */ } }
+  }
+  return { valor: s === 'n' ? '\n' : s === 'r' ? '\r' : s === 't' ? '\t' : s, fin: i + 1 };
+}
+
+/** Bash: `$IFS` y `${IFS…}` sin comillas separan palabras (`cat$IFS.env`). Última posición que ocupan, o -1. @param {string} texto @param {number} i */
+function finDeSeparadorIfs(texto, i) {
+  const m = /^\$(?:IFS(?![A-Za-z0-9_])|\{IFS(?![A-Za-z0-9_])[^}]{0,40}\})/.exec(texto.slice(i, i + 64));
+  if (!m) return -1;
+  let fin = i + m[0].length - 1;
+  // `$IFS$9`: la expansión vacía que se pega detrás para que el nombre no se alargue
+  while (texto[fin + 1] === '$' && /[0-9@*]/.test(texto[fin + 2] ?? '')) fin += 2;
+  return fin;
+}
+
+/**
+ * Bash: una expansión metida en medio de un nombre (`.e${x}nv`, `.e$@nv`) deja el nombre limpio si está vacía; con valor de respaldo
+ * (`.e${x:-n}v`) pone ese valor. Solo entre caracteres de nombre: `$HOME/x` o `build/$PAQUETE` no cambian.
+ * @param {string} texto @param {number} i  posición del `$` @param {string} palabra  lo que va de la palabra
+ * @returns {{ valor: string, fin: number } | null}
+ */
+function expansionEnMedio(texto, i, palabra) {
+  if (!/[A-Za-z0-9._-]$/.test(palabra)) return null;
+  const m = /^\$(?:\{[A-Za-z_][A-Za-z0-9_]*(?::?[-=]([^{}$`'"\\]*))?\}|[@*1-9])/.exec(texto.slice(i, i + 200));
+  if (!m) return null;
+  const detras = i + m[0].length;
+  const sigue = /["'\\]/.test(texto[detras] ?? '') ? texto[detras + 1] : texto[detras];
+  if (!/[A-Za-z0-9._-]/.test(sigue ?? '')) return null;
+  return { valor: m[1] ?? '', fin: detras - 1 };
+}
+
+/**
  * Trocea un comando en segmentos {argv, redirs}. No lanza nunca: lo que no entiende lo deja como palabras.
  * @param {string} cmd
  * @param {number} [profundidad]
+ * @param {Lectura} [lectura]
  * @returns {Segmento[]}
  */
-export function segmentar(cmd, profundidad = 0) {
-  const texto = String(cmd ?? '').slice(0, MAX_TEXTO);   // solo evita trabajo sin fin: quien decide es `evaluarComando`, que bloquea lo que lo supera
+export function segmentar(cmd, profundidad = 0, lectura = 'literal') {
+  const esPosix = lectura === 'posix';
+  const estructura = lectura === 'bloques';
+  const esPs = lectura === 'powershell' || estructura;
+  const esCmd = lectura === 'cmd';
+  const conCaret = esCmd || lectura === 'caret';
+  let texto = String(cmd ?? '').slice(0, MAX_TEXTO);   // solo evita trabajo sin fin: quien decide es `evaluarComando`, que bloquea lo que lo supera
+  // PowerShell toma las comillas tipográficas por comillas
+  if (esPs) texto = texto.replace(/[\u2018-\u201B]/g, "'").replace(/[\u201C-\u201E]/g, '"');
   /** @type {Segmento[]} */
   const segmentos = [];
   /** @type {string[]} */
@@ -109,6 +185,9 @@ export function segmentar(cmd, profundidad = 0) {
   let redirs = [];
   /** @type {string[]} */
   let anexos = [];
+  /** Archivos que entran por una redirección @type {string[]} */
+  let entradas = [];
+  let esperaEntrada = false;
   /** @type {string[]} */
   let sust = [];
   /** Dentro de una comilla invertida abierta (la de cierre no abre otra sustitución) */
@@ -121,40 +200,157 @@ export function segmentar(cmd, profundidad = 0) {
   /** La redirección que espera su destino añade (`>>`) */
   let anexando = false;
   /** Here-docs abiertos en la línea en curso: su cuerpo empieza en la línea siguiente. `ejecuta`: lo lee una shell o un intérprete (el cuerpo ES código). */
-  /** @type {{ delim: string, sinTab: boolean, ejecuta: boolean, shell: boolean, citado: boolean }[]} */
+  /** @type {{ delim: string, sinTab: boolean, ejecuta: boolean, shell: boolean, citado: boolean, seg?: Segmento }[]} */
   let pendientes = [];
+  /** Los here-docs abiertos por la orden en curso, para saber luego cuál es @type {typeof pendientes} */
+  let propios = [];
+  /** Cada `(` abierto dice si abrió un grupo (y no una sustitución), y dónde se cerró el último grupo @type {boolean[]} */
+  const parentesis = [];
+  let finDeGrupo = -1;
+  /** La orden en curso la corta un paréntesis: lo que va dentro puede darle argumentos */
+  let cortado = false;
   /** Cuerpos de here-docs con delimitador citado (`<<'EOF'`): texto literal, sin sustituciones */
   /** @type {[number, number][]} */
   const cuerposLiterales = [];
 
   const cerrarPalabra = () => {
     if (!hayPalabra) return;
-    if (esperaRedir) { redirs.push(palabra); if (anexando) anexos.push(palabra); esperaRedir = false; } else argv.push(palabra);
+    if (esperaRedir) { redirs.push(palabra); if (anexando) anexos.push(palabra); esperaRedir = false; } else {
+      // PowerShell: `-Path:valor` es `-Path valor` (`-Recurse:$false` se queda entero: apaga la bandera)
+      const pegado = esPs ? /^(-[A-Za-z]+):(?!\$false$)(.+)$/is.exec(palabra) : null;
+      if (pegado) argv.push(pegado[1], pegado[2]); else argv.push(palabra);
+      if (esperaEntrada) { entradas.push(palabra); esperaEntrada = false; }
+    }
     palabra = ''; hayPalabra = false;
   };
+  // Solo en la lectura `bloques`: los bloques abiertos, el texto de los de la orden en curso, las órdenes que salieron de dentro (van
+  // detrás de la tubería que las contiene, para no partirla) y si lo que sigue a una asignación es un texto y no una orden
+  /** @type {any[]} */
+  const abiertos = [];
+  /** @type {string[]} */
+  let textos = [];
+  /** @type {Segmento[]} */
+  let colgados = [];
+  /** @type {Segmento[]} */
+  let salida = segmentos;
+  let enTabla = false;
+  let trasAsignacion = false;
+  let valorCitado = false;
+  const cierres = new Set();
   const cerrarSegmento = (entuba = false) => {
     cerrarPalabra();
-    if (argv.length > 0 || redirs.length > 0) segmentos.push({ argv, redirs, ...(entuba ? { entuba: true } : {}), ...(anexos.length > 0 ? { anexa: anexos } : {}), ...(sust.length > 0 ? { sust } : {}) });
-    argv = []; redirs = []; anexos = []; sust = []; esperaRedir = false;
+    if (valorCitado && !entuba) argv = [];
+    // PowerShell: en la cabecera `foreach ($x in orden)` (también con tipo, `[string]$x`) lo que sigue a `in` es una orden
+    if (argv.length > 2 && CABEZA_DE_RECORRIDO.test(argv[0]) && /^in$/i.test(argv[1])) argv = argv.slice(2);
+    if (argv.length > 0 || redirs.length > 0) {
+      const nuevo = { argv, redirs, ...(entuba ? { entuba: true } : {}), ...(anexos.length > 0 ? { anexa: anexos } : {}), ...(sust.length > 0 ? { sust } : {}), ...(textos.length > 0 ? { bloques: textos } : {}), ...(entradas.length > 0 ? { lee: entradas } : {}), ...(cortado ? { cortado: true } : {}) };
+      salida.push(nuevo);
+      for (const p of propios) p.seg = nuevo;
+    }
+    propios = [];
+    if (!entuba && colgados.length > 0) { salida.push(...colgados); colgados = []; }
+    argv = []; redirs = []; anexos = []; sust = []; textos = []; entradas = []; esperaRedir = false; esperaEntrada = false; trasAsignacion = false; valorCitado = false; cortado = false;
+  };
+  const abrirBloque = (/** @type {number} */ i) => {
+    const tabla = palabra.endsWith('@');
+    if (!tabla) cerrarPalabra();
+    palabra += '{}'; hayPalabra = true;
+    abiertos.push({ i, argv, redirs, anexos, sust, textos, colgados, salida, palabra, esperaRedir, anexando, enTabla, valorCitado });
+    argv = []; redirs = []; anexos = []; sust = []; textos = []; colgados = []; salida = [];
+    palabra = ''; hayPalabra = false; esperaRedir = false; enTabla = tabla; trasAsignacion = false; valorCitado = false;
+  };
+  const cerrarBloque = (/** @type {number} */ i) => {
+    cerrarSegmento();
+    if (colgados.length > 0) salida.push(...colgados);
+    const hijos = salida;
+    const p = abiertos.pop();
+    ({ argv, redirs, anexos, sust, textos, colgados, salida, palabra, esperaRedir, anexando, enTabla, valorCitado } = p);
+    hayPalabra = true; trasAsignacion = false;
+    colgados.push(...hijos);
+    textos.push(texto.slice(p.i + 1, i));
   };
 
   for (let i = 0; i < texto.length; i++) {
     const c = texto[i];
     if (comilla) {
-      if (c === comilla) comilla = null;
+      if (c === comilla) {
+        // PowerShell: dos comillas seguidas dentro de la cadena son una comilla literal
+        if (esPs && texto[i + 1] === comilla) { palabra += comilla; i++; } else comilla = null;
+      } else if (esPs && c === '`' && comilla === '"' && i + 1 < texto.length) { const e = escapeDePowerShell(texto, i); palabra += e.valor; i = e.fin; }
       // En Bash, dentro de comillas dobles la barra solo escapa $ ` " \ y el salto de línea; ante cualquier otro carácter
-      // se conserva (`".claude\settings.json"` es la ruta de Windows, no `.claudesettings.json`). PowerShell no escapa con ella.
-      else if (c === '\\' && comilla === '"' && i + 1 < texto.length && '$`"\\\n'.includes(texto[i + 1])) { palabra += texto[++i]; }
-      else palabra += c;
+      // se conserva (`".claude\settings.json"` es la ruta de Windows, no `.claudesettings.json`). PowerShell y cmd no escapan con ella.
+      else if (c === '\\' && comilla === '"' && !esPs && !esCmd && i + 1 < texto.length && '$`"\\\n'.includes(texto[i + 1])) {
+        if (esPosix && texto[i + 1] === '\n') i++; else palabra += texto[++i];
+      } else {
+        const hueco = esPosix && c === '$' && comilla === '"' ? expansionEnMedio(texto, i, palabra) : null;
+        if (hueco) { palabra += hueco.valor; i = hueco.fin; } else palabra += c;
+      }
+      continue;
+    }
+    const salto = texto[i + 1] === '\n' ? 1 : texto[i + 1] === '\r' && texto[i + 2] === '\n' ? 2 : 0;
+    if (esPs) {
+      // La comilla invertida escapa; seguida de un salto de línea, continúa la orden
+      if (c === '`') {
+        if (salto > 0) { cerrarPalabra(); i += salto; continue; }
+        if (i + 1 < texto.length) { const e = escapeDePowerShell(texto, i); palabra += e.valor; hayPalabra = true; i = e.fin; }
+        continue;
+      }
+      if (c === '<' && texto[i + 1] === '#') { cerrarPalabra(); const fin = texto.indexOf('#>', i + 2); i = fin < 0 ? texto.length : fin + 1; continue; }
+      // La coma forma una lista: cada elemento es un objetivo (dentro de `{…}` no se corta)
+      if (c === ',' && (estructura || !palabra.includes('{'))) { cerrarPalabra(); continue; }
+      if (!hayPalabra && /[–-―]/.test(c)) { palabra = '-'; hayPalabra = true; continue; }
+    }
+    if (estructura) {
+      // `${nombre}` es una variable, no un bloque
+      if (c === '$' && texto[i + 1] === '{') {
+        const fin = texto.indexOf('}', i + 2);
+        if (fin >= 0) { palabra += texto.slice(i, fin + 1); hayPalabra = true; i = fin; continue; }
+      }
+      if (c === '{') { abrirBloque(i); continue; }
+      if (c === '}') { if (abiertos.length > 0) cerrarBloque(i); else cerrarSegmento(); continue; }
+      // `$x = orden` ejecuta la orden: lo de la izquierda no lo es. En una tabla, lo mismo con `clave = valor`
+      if (c === '=' && texto[i + 1] !== '=') {
+        const partes = [...argv];
+        const ultima = hayPalabra ? palabra.replace(OPERADOR_DE_ASIGNACION, '') : '';
+        if (ultima !== '') partes.push(ultima);
+        else if (!hayPalabra && partes.length > 0 && OPERADOR_DE_ASIGNACION.test(partes[partes.length - 1]) && partes[partes.length - 1].length <= 2) partes.pop();
+        const esAsignacion = (enTabla && partes.length === 1) || (partes.some((p) => DESTINO_DE_ASIGNACION.test(p)) && partes.every((p) => DESTINO_DE_ASIGNACION.test(p) || SOLO_TIPO.test(p)))
+          // `$x[$i + 1] = orden`: el índice lleva espacios
+          || (partes.length > 1 && partes[0].includes('[') && DESTINO_DE_ASIGNACION.test(partes.join(' ')));
+        if (esAsignacion) { argv = []; palabra = ''; hayPalabra = false; trasAsignacion = true; valorCitado = false; continue; }
+      }
+      // Una lista de textos como argumento (`-Path @('a', 'b')`) es sus textos: sin esto el paréntesis la separaba de la orden
+      if (c === '(' && (argv.length > 0 || hayPalabra) && (!hayPalabra || palabra === '@') && LISTA_DE_TEXTOS.test(texto.slice(i, i + 2000))) {
+        const m = /** @type {RegExpExecArray} */ (LISTA_DE_TEXTOS.exec(texto.slice(i, i + 2000)));
+        if (argv.length > 0) { palabra = ''; hayPalabra = false; cierres.add(i + m[0].length - 1); continue; }
+      }
+      if (c === ')' && cierres.has(i)) { cerrarPalabra(); continue; }
+    }
+    if (conCaret && c === '^') {
+      if (salto > 0) { i += salto; continue; }
+      if (i + 1 < texto.length) { palabra += texto[++i]; hayPalabra = true; }
       continue;
     }
     // Comillas ANSI-C de Bash: `$'\x72m'` es `rm`. Se decodifica; `$"…"` (traducción) es una cadena entre comillas dobles
-    if (c === '$' && texto[i + 1] === "'") { const r = decodificarAnsiC(texto, i + 2); palabra += r.valor; hayPalabra = true; i = r.fin; continue; }
-    if (c === '$' && texto[i + 1] === '"') continue;
+    if (c === '$' && texto[i + 1] === "'" && !esPs && !esCmd) { const r = decodificarAnsiC(texto, i + 2); palabra += r.valor; hayPalabra = true; i = r.fin; continue; }
+    if (c === '$' && texto[i + 1] === '"' && !esPs && !esCmd) continue;
     // Barra invertida y salto de línea fuera de comillas: continuación de la línea (no separa órdenes)
-    if (c === '\\' && (texto[i + 1] === '\n' || (texto[i + 1] === '\r' && texto[i + 2] === '\n'))) { i += texto[i + 1] === '\n' ? 1 : 2; continue; }
-    if (c === '"' || c === "'") { comilla = c; hayPalabra = true; continue; }
-    if (c === '#' && !hayPalabra) { while (i < texto.length && texto[i] !== '\n') i++; i--; continue; }   // comentario: no es parte del comando
+    if (c === '\\' && salto > 0 && !esPs && !esCmd) { i += salto; continue; }
+    if (esPosix) {
+      // Fuera de comillas la barra invertida escapa el carácter siguiente, sea el que sea
+      if (c === '\\') { if (i + 1 < texto.length) { palabra += texto[++i]; hayPalabra = true; } continue; }
+      if (c === '$') {
+        const finIfs = finDeSeparadorIfs(texto, i);
+        if (finIfs >= 0) { cerrarPalabra(); i = finIfs; continue; }
+        const hueco = expansionEnMedio(texto, i, palabra);
+        if (hueco) { palabra += hueco.valor; i = hueco.fin; continue; }
+      }
+    }
+    if (c === '"' || (c === "'" && !esCmd)) {
+      if (trasAsignacion && argv.length === 0 && !hayPalabra) valorCitado = true;
+      comilla = c; hayPalabra = true; continue;
+    }
+    if (c === '#' && !hayPalabra && !esCmd) { while (i < texto.length && texto[i] !== '\n') i++; i--; continue; }   // comentario: no es parte del comando
     if (c === '\n') {
       cerrarPalabra();
       // El cuerpo de un here-doc es texto de la orden anterior: sus apóstrofos no abren comillas ni sus líneas son órdenes.
@@ -165,6 +361,7 @@ export function segmentar(cmd, profundidad = 0) {
         pendientes.forEach((p, k) => {
           const cuerpo = s.cuerpos[k];
           if (!cuerpo) return;
+          if (p.seg?.entuba && /^(cat|tee)$/.test(normalizarVerbo(p.seg.argv[0] ?? ''))) p.seg.heredoc = texto.slice(cuerpo[0], cuerpo[1]).replace(p.sinTab ? /^\t+/gm : /(?!)/g, '');
           if (p.ejecuta) argv.push(texto.slice(cuerpo[0], cuerpo[1]));
           else if (p.citado) cuerposLiterales.push(cuerpo);
         });
@@ -176,12 +373,15 @@ export function segmentar(cmd, profundidad = 0) {
     }
     // `Método()` de PowerShell: los paréntesis vacíos no abren un subcomando; se saltan para que `X() | irm` siga siendo una tubería
     if (c === '(' && texto[i + 1] === ')') { i++; continue; }
-    if (c === '`') {
+    if (c === '`' && !esCmd) {
       // S01: la sustitución da argumentos a la orden en curso; se anota su texto antes de cerrarla
       if (!enInvertida && (argv.length > 0 || hayPalabra)) { const fin = texto.indexOf('`', i + 1); sust.push(texto.slice(i + 1, fin === -1 ? undefined : fin)); }
       enInvertida = !enInvertida;
       cerrarSegmento(); continue;
     }
+    if (c === '(') parentesis.push(argv.length === 0 && !hayPalabra);
+    if (c === ')' && parentesis.pop()) finDeGrupo = i;
+    if (c === '(' && (argv.length > 0 || hayPalabra)) cortado = true;
     if (c === ';' || c === '(' || c === ')') { cerrarSegmento(); continue; }
     // `<<<` (cadena de entrada): si la lee una shell, la cadena ES la orden (`bash <<< 'rm -rf .claude'`), como un `-c`
     if (c === '<' && texto[i + 1] === '<' && texto[i + 2] === '<') {
@@ -202,7 +402,10 @@ export function segmentar(cmd, profundidad = 0) {
       const q = texto[j];
       if (q === '"' || q === "'") { citado = true; j++; while (j < texto.length && texto[j] !== q) delim += texto[j++]; j++; }
       else while (j < texto.length && !/[\s;|&<>()]/.test(texto[j])) { if (texto[j] === '\\') { citado = true; j++; } delim += texto[j] ?? ''; j++; }
-      if (delim !== '') pendientes.push({ delim, sinTab, citado, ejecuta: argv.some((w) => EJECUTORES_DE_TEXTO.has(normalizarVerbo(w))), shell: argv.some((w) => SHELLS_C.has(normalizarVerbo(w))) });
+      if (delim !== '') {
+        const abierto = { delim, sinTab, citado, ejecuta: argv.some((w) => EJECUTORES_DE_TEXTO.has(normalizarVerbo(w)) || CLIENTES_DE_BASE_DE_DATOS.has(normalizarVerbo(w))), shell: argv.some((w) => SHELLS_C.has(normalizarVerbo(w))) };
+        pendientes.push(abierto); propios.push(abierto);
+      }
       i = j - 1;
       continue;
     }
@@ -212,9 +415,19 @@ export function segmentar(cmd, profundidad = 0) {
       if (texto[i + 1] === c) i++;
       // `>&` y `2>&1` no separan: el & va pegado a una redirección
       if (c === '&' && (texto[i - 1] === '>' || texto[i + 1] === '>')) { palabra += c; hayPalabra = true; continue; }
+      // `(órdenes) | x` y `{ órdenes; } | x`, también redirigiendo sus errores: lo que entra por la tubería lo escribe el grupo, y de
+      // él se juzga la última orden. Se marca `deGrupo`: por la tubería entra además lo de las anteriores (R001, cuarta ronda)
+      if (tuberia) cerrarPalabra();
+      if (tuberia && salida.length > 0 && redirs.every(esDestinoNulo)
+        && ((argv.length === 0 && finDeGrupo >= 0 && SOLO_ERRORES.test(texto.slice(finDeGrupo + 1, i)))
+          || (!estructura && argv.length === 1 && argv[0] === '}' && SOLO_ERRORES.test(texto.slice(texto.lastIndexOf('}', i) + 1, i))))) {
+        argv = []; redirs = []; anexos = [];
+        salida[salida.length - 1].entuba = true; salida[salida.length - 1].deGrupo = true;
+      }
       cerrarSegmento(tuberia); continue;
     }
     if (c === '$' && texto[i + 1] === '(') {
+      parentesis.push(false);
       if (argv.length > 0 || hayPalabra) {
         let nivel = 0, j = i + 1;
         for (; j < texto.length; j++) { if (texto[j] === '(') nivel++; else if (texto[j] === ')' && --nivel === 0) break; }
@@ -235,22 +448,33 @@ export function segmentar(cmd, profundidad = 0) {
           if (/[\d-]/.test(texto[i + 1] ?? '')) { while (/[\d-]/.test(texto[i + 1] ?? '')) i++; continue; }
         }
         esperaRedir = true; anexando = anexa;
-      } else esperaRedir = false;
+      } else { esperaRedir = false; esperaEntrada = true; }
       continue;
     }
     if (/\s/.test(c)) { cerrarPalabra(); continue; }
     // La barra invertida NO escapa fuera de comillas: en Windows es separador de ruta (`C:\ -Recurse` son dos palabras)
     palabra += c; hayPalabra = true;
   }
+  while (abiertos.length > 0) cerrarBloque(texto.length);
   cerrarSegmento();
+  if (colgados.length > 0) { segmentos.push(...colgados); colgados = []; }
 
-  // Sustituciones dentro de comillas dobles: también se ejecutan (no dentro del cuerpo de un here-doc de delimitador citado: es literal)
-  if (profundidad < MAX_PROFUNDIDAD) {
+  // Sustituciones dentro de comillas dobles: también se ejecutan (no dentro del cuerpo de un here-doc de delimitador citado: es literal).
+  // En PowerShell la comilla invertida no sustituye; cmd no tiene sustituciones
+  if (profundidad < MAX_PROFUNDIDAD && !esCmd) {
     let buscable = texto;
     for (const [a, b] of cuerposLiterales) buscable = buscable.slice(0, a) + ' '.repeat(b - a) + buscable.slice(b);
-    for (const m of buscable.matchAll(/\$\(([^()]*)\)|`([^`]*)`/g)) {
+    for (const m of buscable.matchAll(esPs ? /\$\(([^()]*)\)/g : /\$\(([^()]*)\)|`([^`]*)`/g)) {
       const dentro = m[1] ?? m[2] ?? '';
-      if (dentro.trim() !== '') segmentos.push(...segmentar(dentro, profundidad + 1));
+      if (dentro.trim() !== '') segmentos.push(...segmentar(dentro, profundidad + 1, lectura));
+    }
+    // `bash <(echo '…')` y `source <(printf …)`: la terminal ejecuta el texto literal (CA-004-01)
+    if (!esPs) {
+      // También detrás de `sudo` o de `then`, y cuando la sustitución entra por una redirección (`bash < <(…)`)
+      for (const m of buscable.matchAll(/(?:^|[;&|\n{]|\b(?:then|do|else)\b)\s*(?:(?:sudo|doas|command|exec|nohup|time|env)\s+(?:-\S+\s+)*)?(?:bash|sh|zsh|dash|ksh|source|\.)\s+(?:-\w+\s+)*(?:<\s+)?<\(\s*((?:echo|printf)\s[^()]*)\)/g)) {
+        const entregado = textoDeEco(m[1]);
+        if (entregado !== null) segmentos.push(...segmentar(entregado, profundidad + 1, lectura));
+      }
     }
   }
   return segmentos;
@@ -287,8 +511,8 @@ export function aRutaDeWindows(ruta, opc = {}) {
     if (propio) return `${unc[2].toUpperCase()}:${unc[3] ?? '/'}`;
     return t;
   }
-  // /cygdrive/c/x y /c/x (MSYS, Git Bash)
-  if ((m = /^\/cygdrive\/([a-zA-Z])(\/.*)?$/i.exec(u)) ?? (m = /^\/([a-zA-Z])(\/.*)?$/.exec(u))) return `${m[1].toUpperCase()}:${m[2] ?? '/'}`;
+  // /cygdrive/c/x y /c/x (MSYS, Git Bash), y /mnt/c/x (el subsistema Linux)
+  if ((m = /^\/(?:cygdrive|mnt)\/([a-zA-Z])(\/.*)?$/i.exec(u)) ?? (m = /^\/([a-zA-Z])(\/.*)?$/.exec(u))) return `${m[1].toUpperCase()}:${m[2] ?? '/'}`;
   return t;
 }
 
@@ -300,7 +524,8 @@ export function esSecreto(ruta) {
   const p = posix(ruta);
   const nombre = p.split('/').filter(Boolean).pop() ?? '';
   const limpio = nombre.replace(/:.*$/s, '').replace(/[ .]+$/, '') || nombre;
-  if (/^\.env(\..*)?$/i.test(limpio) && !/^\.env\.(example|template|sample)$/i.test(limpio)) return true;
+  // Las plantillas (`.env.example`, `.env.local.example`) no llevan secretos
+  if (/^\.env(\..*)?$/i.test(limpio) && !/^\.env(\.[A-Za-z0-9_-]+)*\.(example|template|sample)$/i.test(limpio)) return true;
   // Clave HMAC de aprobaciones y evidencia (core/estado-usuario.js)
   if (/(^|\/)\.?fragua\/.*(^|\/)clave$/i.test(p)) return true;
   return false;
@@ -314,10 +539,12 @@ export function esSecreto(ruta) {
  */
 export function globTocaSecretos(glob) {
   if (typeof glob !== 'string') return false;
-  return glob.toLowerCase().split(/[\\/{},\s]+/).some((p) => {
+  // La barra invertida separa carpetas en Windows y escapa en otros: se miran las dos lecturas (`.e\nv` es `.env`)
+  const formas = glob.includes('\\') ? [glob, glob.replace(/\\(.)/g, '$1')] : [glob];
+  return formas.flatMap((f) => f.toLowerCase().split(/[\\/{},\s]+/)).some((p) => {
     const t = p.replace(/^\*+/, '').length === 0 ? '' : p;
     if (t === '') return false;
-    if (/^\.env\.(example|template|sample)$/.test(t)) return false;
+    if (/^\.env(\.[a-z0-9_-]+)*\.(example|template|sample)$/.test(t)) return false;
     return t.startsWith('.env') || /^\.(e|en)?\*/.test(t);
   });
 }
@@ -347,6 +574,9 @@ const ARCHIVOS_DE_HERRAMIENTAS = Object.freeze([
   // declaran qué orden se arranca como servidor de herramientas (`.mcp.json` sigue editable: decisión del dueño)
   ['.agents', 'mcp_config.json'],
   ['.kiro', 'settings', 'mcp.json'],
+  ['.cursor', 'mcp.json'],
+  ['.devin', 'mcp_config.json'],
+  ['.devin', 'mcp_config.local.json'],
 ]);
 
 /** Carpetas enteras (ellas y todo lo de dentro): agentes, comandos, skills y hooks o plugins de cada herramienta */
@@ -357,7 +587,7 @@ const CARPETAS_DE_HERRAMIENTAS = Object.freeze([
   ['.github', 'agents'], ['.github', 'skills'], ['.github', 'hooks'],
   ['.cursor', 'agents'], ['.cursor', 'skills'], ['.cursor', 'hooks'],
   ['.devin', 'skills'],
-  ['.opencode', 'agents'], ['.opencode', 'skills'], ['.opencode', 'plugins'],
+  ['.opencode', 'agents'], ['.opencode', 'skills'], ['.opencode', 'plugins'], ['.opencode', 'plugin'],
   ['.kiro', 'agents'], ['.kiro', 'skills'],
   // S-04 (spec 2026-12-04): reglas de qué órdenes se permiten sin preguntar y extensiones que la herramienta carga (leído en su
   // documentación; sin probar dentro de la herramienta)
@@ -381,6 +611,38 @@ export function esConfiguracionPersonalDeHerramienta(rutaRelativaALaCarpetaPerso
 }
 
 /**
+ * Lo que dentro de la carpeta personal se ejecuta al abrir una sesión, o configura herramientas que ejecutan órdenes (spec
+ * 2026-12-04-guardian-escapes-y-otras-ordenes, CA-004-02). Rutas relativas a esa carpeta, en minúsculas.
+ */
+const ARRANQUE_EN_LA_CASA = Object.freeze([
+  /^\.(bashrc|bash_profile|bash_login|bash_logout|bash_aliases|profile|zshrc|zshenv|zprofile|zlogin|zlogout|kshrc|cshrc|tcshrc|xprofile|xinitrc)$/,
+  /^\.config\/(fish(\/(config\.fish|(conf\.d|functions)(\/.*)?))?|autostart(\/.*)?|git\/config|powershell(\/[^/]*profile\.ps1)?)$/,
+  /^\.(gitconfig|claude\.json)$/,
+  /^(onedrive[^/]*\/)?(documents|documentos|my documents)\/(windows)?powershell(\/[^/]*profile\.ps1)?$/,
+  /^appdata\/roaming\/microsoft\/windows\/start menu\/programs\/startup(\/.*)?$/,
+]);
+/** Las formas de empezar una ruta «dentro de la carpeta personal» */
+const DENTRO_DE_LA_CASA = /^(~[\w.-]*|\$\{?home\}?|\$env:(home|userprofile)|\$\{env:(home|userprofile)\}|%userprofile%|%homedrive%%homepath%|%home%|([a-z]:|\/mnt\/[a-z]|\/cygdrive\/[a-z]|\/[a-z])?\/(users|home)\/[^/]+|\/root)\//i;
+
+/**
+ * ¿Es un archivo que arranca la sesión de la persona o configura sus herramientas (perfiles de la terminal, carpeta de inicio,
+ * `~/.claude.json`, la configuración global del control de versiones)? Uno del mismo nombre dentro de un proyecto no cuenta.
+ * @param {string} ruta
+ */
+export function esArchivoPersonalDeArranque(ruta) {
+  const p = posix(ruta).trim();
+  if (/^\$(profile|\{profile\})(\.[A-Za-z]+)?$/i.test(p)) return true;
+  if (/\/microsoft\/windows\/start menu\/programs\/startup(\/|$)/i.test(p)) return true;
+  if (/^\/etc\/(profile|profile\.d|bash\.bashrc|zshrc|zsh)(\/|$)/i.test(p)) return true;
+  const m = DENTRO_DE_LA_CASA.exec(p);
+  if (!m) return false;
+  const resto = segmentosNormalizados(p.slice(m[0].length)).join('/');
+  return ARRANQUE_EN_LA_CASA.some((re) => re.test(resto));
+}
+
+const MOTIVO_ARRANQUE = 'un archivo que arranca tu sesión o configura tus herramientas (perfil de la terminal, carpeta de inicio, ~/.claude.json o la configuración global de git)';
+
+/**
  * S-05 (spec 2026-12-04-guardian-cierre-de-seguridad): la herramienta de escritura reemplaza el archivo entero. Si el estado del flujo
  * que ya existe guarda la aprobación o la etapa, reemplazarlo las borra o las cambia aunque el texto nuevo no las nombre.
  * @param {string} rutaRelativa  relativa al proyecto @param {string|null} contenidoActual  lo que hay hoy en el archivo, o null si no existe
@@ -388,7 +650,7 @@ export function esConfiguracionPersonalDeHerramienta(rutaRelativaALaCarpetaPerso
  */
 export function motivoReemplazoDeEstado(rutaRelativa, contenidoActual) {
   if (!esEstadoDelProyecto(rutaRelativa) || contenidoActual === null) return null;
-  return tocaCamposDeAprobacion(String(contenidoActual))
+  return tocaCamposDelEstado(String(contenidoActual))
     ? 'reemplazar entero .sdd/estado.json, que ya guarda la aprobación o la etapa: edita solo la parte que cambia; la etapa avanza con "fragua step" y la aprobación la da el dueño con "fragua aprobar spec"'
     : null;
 }
@@ -427,7 +689,7 @@ const ARCHIVOS_DEL_GUARDIAN = new Set(['pre-tool-guard.js', 'pre-tool-guard.sh',
  * (`Rename-Item .claude .claude2`, `rm -rf .claude`). Se derivan de las rutas de las herramientas y se suman `.claude` y `.sdd`.
  */
 const CARPETAS_CONTENEDORAS = [
-  ['.claude'], ['.sdd'], ['.fragua'], ['.fragua', 'guardian'],
+  ['.claude'], ['.sdd'], ['.sdd', 'integraciones'], ['.sdd', 'memoria'], ['.fragua'], ['.fragua', 'guardian'],
   ...[...ARCHIVOS_DE_HERRAMIENTAS, ...CARPETAS_DE_HERRAMIENTAS].flatMap((p) => p.slice(0, -1).map((_, k) => p.slice(0, k + 1))),
 ];
 
@@ -463,8 +725,12 @@ export function esRutaCriticaDelGuardian(rutaRelativa) {
   if (esCriticaAnidada(segs)) return true;
   if (ARCHIVOS_DE_HERRAMIENTAS.some((p) => coincideConPatron(segs, p))) return true;
   if (CARPETAS_DE_HERRAMIENTAS.some((c) => c.every((s, i) => segs[i] === s))) return true;
+  if (esInterruptorDeIntegraciones(segs)) return true;
   // El nivel del CircuitBreaker y el registro firmado de aprobaciones: un agente no tiene motivo para escribirlos
   if (segs.length === 2 && segs[0] === '.sdd' && (segs[1] === 'execution-level.json' || segs[1] === 'aprobaciones.jsonl')) return true;
+  // La memoria que escribe una máquina (el hook de memoria y el ciclo) vuelve al prompt del implementador (ADR-77): el agente no la
+  // escribe. Las notas en Markdown de `.sdd/memoria/` (constitución, memoria por agente) siguen siendo suyas
+  if (segs.length === 3 && segs[0] === '.sdd' && segs[1] === 'memoria' && /^(indice\.jsonl|memoria\.db(-wal|-shm|-journal)?)$/.test(segs[2])) return true;
   return false;
 }
 
@@ -481,6 +747,169 @@ export function esRutaCriticaOContenedora(rutaRelativa) {
   if (ultimo === '.fragua' || ultimo === '.codex') return true;
   return CARPETAS_CONTENEDORAS.some((c) => c.length === segs.length && c.every((s, i) => s === segs[i]));
 }
+
+// ── La protección no se baja sin una persona (spec 2026-12-05-proteccion-que-no-se-baja, ADR-66) ─────────────
+
+/**
+ * ¿Es la configuración de un proyecto (`.sdd/sdd.config.yaml`, a cualquier profundidad)? Dentro están las exigencias de
+ * protección: las secciones `sandbox:` y `modo:`.
+ * @param {string} ruta  relativa al proyecto
+ */
+export function esConfiguracionDelMotor(ruta) {
+  const segs = segmentosNormalizados(ruta);
+  return segs[segs.length - 1] === 'sdd.config.yaml' && segs[segs.length - 2] === '.sdd';
+}
+
+/**
+ * Las secciones `sandbox:` y `modo:` de primer nivel de la configuración, sin comentarios ni líneas vacías: lo que se compara
+ * antes y después de una escritura. No interpreta el archivo: cualquier cambio de una de sus líneas cuenta.
+ * @param {string} texto
+ */
+export function seccionesDeProteccion(texto) {
+  const lineas = String(texto ?? '').replace(/^﻿+/, '').replace(/\r\n?/g, '\n').split('\n');
+  /** @type {string[]} */ const salida = [];
+  let dentro = false;
+  for (const l of lineas) {
+    if (/^\S/.test(l) && !l.startsWith('#')) dentro = /^["']?(sandbox|modo|integraciones)["']?\s*:/.test(l);
+    if (!dentro) continue;
+    const sin = (/["']/.test(l) ? l : l.replace(/(^|\s)#.*$/, '')).trimEnd();
+    if (sin.trim() !== '' && !sin.trim().startsWith('#')) salida.push(sin);
+  }
+  return salida.join('\n');
+}
+
+const MOTIVO_CAMBIO_DE_PROTECCION = 'cambiar las exigencias de protección (sandbox: o modo:) o la sección integraciones: de .sdd/sdd.config.yaml: ese cambio lo hace el dueño del proyecto a mano';
+const MOTIVO_CAMBIO_ILEGIBLE = 'cambiar .sdd/sdd.config.yaml de una forma cuyo resultado no se puede saber de antemano, y ahí están las exigencias de protección (sandbox:, modo: e integraciones:)';
+const MOTIVO_CONFIGURACION = 'reemplazar, editar en su sitio, mover, borrar o restaurar .sdd/sdd.config.yaml, donde están las exigencias de protección (sandbox:, modo: e integraciones:): ese cambio lo hace el dueño del proyecto a mano';
+const MOTIVO_CONFIGURACION_ANADIDA = 'añadir a .sdd/sdd.config.yaml líneas que tocan las exigencias de protección (sandbox:, modo: o integraciones:): ese cambio lo hace el dueño del proyecto a mano';
+const MOTIVO_ORDEN_DE_CONFIGURACION = 'cambiar con una orden de Fragua las exigencias de protección (sandbox:, modo: o integraciones:) de .sdd/sdd.config.yaml: ese cambio lo hace el dueño del proyecto';
+/** Una clave de las secciones de protección en un texto que se añade o en una línea de un parche */
+const CLAVE_AL_ANADIR = /(sandbox|modo|requerido|runtime|riesgo|datos|integraciones|_destinos|_host)["']?[ \t]*:/i;
+const CLAVE_EN_PARCHE = /^[+-]["']?(sandbox|modo|integraciones)\b|(requerido|runtime|riesgo|datos|sandbox|_modo|_destinos|_host)["']?[ \t]*:/i;
+/** `.sdd/integraciones/apagado`, a cualquier profundidad: mientras existe, no se publica nada (CA-005-01) */
+const esInterruptorDeIntegraciones = (/** @type {string[]} */ segs) => segs.length >= 3 && segs[segs.length - 1] === 'apagado' && segs[segs.length - 2] === 'integraciones' && segs[segs.length - 3] === '.sdd';
+
+/**
+ * El texto que quedaría en el archivo tras una escritura o una edición, o null si no se puede saber.
+ * @param {string} antes
+ * @param {any} entrada  la de la herramienta: `edits[]`, `old_string`/`new_string` (con sus otros nombres) o `content`
+ * @returns {string|null}
+ */
+export function textoResultante(antes, entrada) {
+  const plano = (/** @type {unknown} */ v) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n') : null);
+  const uno = (/** @type {any} */ o, /** @type {string[]} */ nombres) => { for (const n of nombres) if (typeof o?.[n] === 'string') return plano(o[n]); return null; };
+  const aplicar = (/** @type {string} */ t, /** @type {any} */ e) => {
+    const viejo = uno(e, ['old_string', 'oldString', 'oldText', 'old_text']);
+    const nuevo = uno(e, ['new_string', 'newString', 'newText', 'new_text']);
+    if (viejo === null || nuevo === null) return null;
+    if (viejo === '') return t === '' ? nuevo : null;
+    const i = t.indexOf(viejo);
+    if (i === -1) return null;
+    if (e.replace_all === true || e.replaceAll === true || Number(e.expected_replacements) > 1) return t.split(viejo).join(nuevo);
+    return t.slice(0, i) + nuevo + t.slice(i + viejo.length);
+  };
+  if (Array.isArray(entrada?.edits)) {
+    /** @type {string|null} */ let t = plano(antes);
+    for (const e of entrada.edits) { if (t === null) return null; t = aplicar(t, e); }
+    return t;
+  }
+  if (['old_string', 'oldString', 'oldText', 'old_text'].some((n) => typeof entrada?.[n] === 'string')) return aplicar(/** @type {string} */ (plano(antes)), entrada);
+  return uno(entrada, ['content', 'contents', 'file_text', 'fileText', 'file_content', 'fileContent']);
+}
+
+/**
+ * Para una escritura o edición sobre la configuración que ya existe: ¿cambia las secciones de protección? Crear el archivo
+ * cuando no existe no baja nada. Lo que no se puede saber de antemano se detiene.
+ * @param {string} rutaRelativa @param {string|null} antes  lo que hay hoy, o null si no existe @param {string|null} despues
+ * @returns {string|null}
+ */
+export function motivoCambioDeProteccion(rutaRelativa, antes, despues) {
+  if (!esConfiguracionDelMotor(rutaRelativa) || antes === null) return null;
+  if (despues === null) return MOTIVO_CAMBIO_ILEGIBLE;
+  return seccionesDeProteccion(antes) === seccionesDeProteccion(despues) ? null : MOTIVO_CAMBIO_DE_PROTECCION;
+}
+
+/**
+ * Un parche (`*** Begin Patch`): borra, mueve o vuelve a crear la configuración, o cambia una línea de las de protección.
+ * @param {string} parche @param {(ruta: string) => string} aRelativa @param {(ruta: string) => boolean} existe
+ * @returns {string|null}
+ */
+export function motivoParcheSobreProteccion(parche, aRelativa, existe) {
+  let enConfiguracion = false;
+  for (const linea of String(parche ?? '').split(/\r?\n/)) {
+    const m = /^\*\*\* (Add File|Update File|Delete File|Move to):\s*(.+?)\s*$/.exec(linea);
+    if (m) {
+      const config = esConfiguracionDelMotor(aRelativa(m[2]));
+      if (m[1] === 'Move to') { if (config || enConfiguracion) return MOTIVO_CONFIGURACION; continue; }
+      enConfiguracion = config && m[1] === 'Update File';
+      if (config && (m[1] === 'Delete File' || (m[1] === 'Add File' && existe(m[2])))) return MOTIVO_CONFIGURACION;
+      continue;
+    }
+    if (/^\*\*\* End Patch/.test(linea)) enConfiguracion = false;
+    else if (enConfiguracion && /^[+-]/.test(linea) && CLAVE_EN_PARCHE.test(linea)) return MOTIVO_CAMBIO_DE_PROTECCION;
+  }
+  return null;
+}
+
+/** Nombre con el que el hook renombra una ruta real que cae dentro de la carpeta de estado de la persona */
+export const MARCA_DE_ESTADO = '~estado-de-usuario';
+const MOTIVO_ESTADO_DE_USUARIO = 'la carpeta de estado de tu usuario (clave de firma, modo registrado, cabeza de la cadena de informes y perfil): solo la cambia Fragua cuando tú se lo pides en tu terminal';
+const VARIABLE_CASA_DE_FRAGUA = /^\$(\{(env:)?(fragua|forge)_home(?![a-z0-9_])[^}]*\}|(env:)?(fragua|forge)_home(?![a-z0-9_]))|^%(fragua|forge)_home%/;
+const VARIABLE_DATOS_LOCALES = /^(\$(\{(env:)?localappdata(?![a-z0-9_])[^}]*\}|(env:)?localappdata(?![a-z0-9_]))|%localappdata%)/;
+
+/** ¿Puede ser este segmento (quizá con comodines) uno de estos nombres? Un `*` no alcanza a un nombre con punto inicial. */
+function puedeSer(/** @type {string|undefined} */ seg, /** @type {string[]} */ nombres) {
+  if (seg === undefined) return false;
+  if (!/[*?[]/.test(seg)) return nombres.includes(seg);
+  const re = comodinARegex(seg);
+  return re !== null && nombres.some((n) => re.test(n) && (!n.startsWith('.') || seg.startsWith('.')));
+}
+
+/**
+ * ¿Nombra esta ruta la carpeta de estado de la persona o algo de dentro? La reconoce por la marca que pone el hook sobre las
+ * rutas reales, por las variables que la señalan (FRAGUA_HOME, FORGE_HOME, LOCALAPPDATA), por `AppData/Local/fragua` (y el
+ * nombre anterior) y por `.fragua`/`.forge` dentro de la carpeta personal. La copia del guardián de un proyecto no cuenta.
+ * @param {string} ruta
+ */
+export function esEstadoDeUsuario(ruta) {
+  const entera = posix(ruta).trim();
+  const p = entera.toLowerCase();
+  if (p === '') return false;
+  if (p === MARCA_DE_ESTADO || p.startsWith(MARCA_DE_ESTADO + '/')) return true;
+  if (VARIABLE_CASA_DE_FRAGUA.test(p)) return true;
+  const datos = VARIABLE_DATOS_LOCALES.exec(p);
+  if (datos && puedeSer(segmentosNormalizados(p.slice(datos[0].length))[0], ['fragua', 'forge'])) return true;
+  const segs = segmentosNormalizados(p);
+  for (let i = 0; i < segs.length; i++) {
+    if (segs[i] === 'appdata' && segs[i + 1] === 'local' && puedeSer(segs[i + 2], ['fragua', 'forge'])) return true;
+    if ((segs[i] === '.fragua' || segs[i] === '.forge') && (segs[i + 1] === 'integraciones' || segs[i + 1] === 'persona.json')) return true;
+  }
+  const casa = DENTRO_DE_LA_CASA.exec(entera + '/');
+  if (!casa) return false;
+  const resto = segmentosNormalizados(entera.slice(casa[0].length));
+  return puedeSer(resto[0], ['.fragua', '.forge']) && !/^guardian(\.nuevo|\.viejo)?$/.test(resto[1] ?? '');
+}
+
+/** ¿Es una carpeta que CONTIENE la de estado (los datos locales de la persona)? Solo importa al borrarla o moverla. */
+export function contieneEstadoDeUsuario(/** @type {string} */ ruta) {
+  const entera = posix(ruta).trim().replace(/\/+$/, '');
+  if (/^(\$\{?(env:)?localappdata\}?|%localappdata%)(\/\*)?$/i.test(entera)) return true;
+  const casa = DENTRO_DE_LA_CASA.exec(entera + '/');
+  if (!casa) return false;
+  const resto = segmentosNormalizados(entera.slice(casa[0].length)).join('/');
+  return resto === 'appdata' || resto === 'appdata/local';
+}
+
+/** Un programa escrito en la propia orden que nombra la carpeta de estado de la persona */
+function codigoNombraElEstado(/** @type {string} */ t) {
+  if (/(fragua|forge)_home/i.test(t)) return true;
+  if (/(localappdata|appdata[\\/'", +]+local)/i.test(t) && /\b(fragua|forge)\b/i.test(t)) return true;
+  return /(homedir|expanduser|userprofile|process\.env\.home|environ)/i.test(t) && /\.(fragua|forge)\b(?![\\/'", +]*guardian)/i.test(t);
+}
+
+/** Lo que registra una aprobación o un modo de riesgo desde un programa, sin pasar por la terminal de la persona */
+const REGISTRA_DESDE_CODIGO = /\b(registrarAprobacion|aprobarConIdentidad|aprobarBajadaDeModo|guardarEstadoDeModo)\b/;
+const MOTIVO_REGISTRO_DESDE_CODIGO = 'un programa en la propia orden que registra una aprobación o un modo de riesgo: eso lo hace la persona con "fragua aprobar" en su terminal';
 
 /**
  * Archivos que un agente no debe LEER aunque no sean `.env`: credenciales de nube, de npm, de red y claves SSH. Separada de
@@ -519,8 +948,11 @@ const esNombreCorto = (/** @type {string} */ ruta) => posix(ruta).split('/').som
 export function motivoDestinoProtegido(ruta, aRelativa, protegidaConfig) {
   if (typeof ruta !== 'string' || ruta === '' || ruta.startsWith('&') || ruta === '/dev/null' || ruta.toLowerCase() === 'nul' || ruta === '$null') return null;
   const rel = aRelativa(ruta);
+  if (esEstadoDeUsuario(rel) || esEstadoDeUsuario(ruta)) return MOTIVO_ESTADO_DE_USUARIO;
   if (esSecreto(rel) || esSecreto(ruta)) return 'un archivo de secretos';
+  if (esInterruptorDeIntegraciones(segmentosNormalizados(rel))) return 'el archivo que mantiene apagadas las integraciones: quitarlo o cambiarlo lo hace la persona';
   if (esRutaCriticaDelGuardian(rel)) return 'la configuración o los archivos del propio guardián';
+  if (esArchivoPersonalDeArranque(rel) || esArchivoPersonalDeArranque(ruta)) return MOTIVO_ARRANQUE;
   // Solo la parte que cae dentro del proyecto: un `~1` en la carpeta del propio proyecto (C:\Users\RUNNER~1\…, o cualquier
   // usuario con más de 8 caracteres) no debe bloquear todas sus escrituras. Fuera del proyecto se mira la ruta completa.
   const dentro = !rel.startsWith('..') && !/^([a-zA-Z]:)?[\\/]/.test(rel);
@@ -532,20 +964,33 @@ export function motivoDestinoProtegido(ruta, aRelativa, protegidaConfig) {
 // ── Análisis por verbo ──────────────────────────────────────────────────────────────────────
 
 const ENVOLTORIOS = new Set(['sudo', 'doas', 'command', 'builtin', 'nohup', 'time', 'exec', 'env', 'nice', 'xargs', 'call', 'start', 'cmd.exe',
+  // spec 2026-12-05-guardian-segunda-ronda, CA-003-03 (`flock`, `script`, `watch` y `parallel` tienen además su forma propia en `desenvolver`)
+  'chronic', 'coproc', 'strace', 'ltrace', 'watch', 'parallel', 'flock', 'script',
   // H6 del barrido V1: ejecutan la orden que les sigue sin cambiarla
-  'busybox', 'stdbuf', 'setsid', 'ionice', 'taskset', 'timeout', 'unbuffer', 'chroot']);
+  'busybox', 'stdbuf', 'setsid', 'ionice', 'taskset', 'timeout', 'unbuffer', 'chroot',
+  // el subsistema Linux de Windows (con sus opciones propias, ver `ordenDeWsl`) y otros que anteponen permisos o consola
+  'wsl', 'winpty', 'pkexec']);
 /** Envoltorios cuyo primer argumento que no es bandera es un valor (duración, prioridad, máscara), no la orden */
 const ENVOLTORIOS_CON_VALOR = new Set(['timeout', 'nice', 'ionice', 'taskset']);
 const VALOR_NUMERICO = /^(\d+(\.\d+)?[smhd]?|0x[0-9a-f]+|-?\d+)$/i;
-/** Palabras de la sintaxis de la shell que preceden a una orden (`{ rm …; }`, `! rm …`, `then rm …`): no son el verbo */
-const PALABRAS_DE_SINTAXIS = new Set(['{', '!', 'then', 'do', 'else', 'elif', 'if', 'while', 'until']);
+/** Palabras de la sintaxis de la shell que preceden a una orden (`{ rm …; }`, `! rm …`, `then rm …`, `return rm …`): no son el verbo */
+/** La variable de un `foreach (… in …)` de PowerShell, con o sin tipo delante */
+const CABEZA_DE_RECORRIDO = /^(?:\[[^$]*\])?\$/;
+/** Lo que puede ir entre el cierre de un grupo y su tubería sin quitarle la salida: redirigir los errores */
+const SOLO_ERRORES = /^\s*(?:2>\s*&\s*1\s*|2>>?\s*(?:\/dev\/null|\$null|nul)\s*)*$/i;
+const PALABRAS_DE_SINTAXIS = new Set(['{', '!', 'then', 'do', 'else', 'elif', 'if', 'while', 'until', 'return', 'throw', 'try', 'finally']);
 const SHELLS_C = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'powershell', 'pwsh', 'cmd']);
 const INTERPRETES = new Set(['node', 'nodejs', 'python', 'python3', 'py', 'ruby', 'perl', 'php', 'deno', 'bun', 'osascript', 'awk', 'gawk', 'mawk', ...SHELLS_C]);
 /** Verbos que ejecutan como código el texto que reciben (por argumento o por un here-doc) */
 const EJECUTORES_DE_TEXTO = new Set([...INTERPRETES, 'eval', 'source', '.']);
 const LECTORES = new Set(['cat', 'type', 'less', 'more', 'head', 'tail', 'bat', 'nl', 'strings', 'xxd', 'od', 'base64', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'awk', 'sed', 'sort', 'cut', 'uniq', 'tac', 'get-content', 'gc', 'select-string', 'sls', 'cp', 'copy', 'copy-item', 'cpi', 'scp', 'curl', 'wget', 'source', '.',
   // Lectores, codificadores y archivadores que la auditoría del 2026-12-01 encontró sin cubrir (spec guardian-entorno-y-exfiltracion, CA-003-01)
-  'dd', 'hexdump', 'hd', 'format-hex', 'fhx', 'certutil', 'openssl', 'tar', 'zip', '7z', '7za', 'compress-archive', 'gzip', 'bzip2', 'xz', 'zstd']);
+  'dd', 'hexdump', 'hd', 'format-hex', 'fhx', 'certutil', 'openssl', 'tar', 'zip', '7z', '7za', 'compress-archive', 'gzip', 'bzip2', 'xz', 'zstd',
+  // Importadores de datos de PowerShell (spec 2026-12-05-guardian-segunda-ronda, CA-001-04)
+  'import-csv', 'ipcsv', 'import-clixml', 'import-powershelldatafile']);
+
+/** Órdenes que formatean, vacían o destruyen un disco, una partición o la papelera (CA-001-04) */
+const VERBOS_QUE_DESTRUYEN_DISCOS = new Set(['format-volume', 'clear-disk', 'remove-partition', 'initialize-disk', 'clear-recyclebin']);
 
 // ── Fuga por el entorno y exfiltración (spec 2026-12-02-guardian-entorno-y-exfiltracion; auditoría del 2026-12-01, H1 a H5) ──
 
@@ -567,6 +1012,12 @@ const CURL_CUERPO_ARROBA_LARGAS = new Set(['--data', '--data-binary', '--data-as
 /** Opciones que mandan un archivo tal cual, sin `@` (`-T` de curl; las largas de curl y wget; `-InFile` de PowerShell, sin distinguir mayúsculas). */
 const CUERPO_RUTA_CORTAS = new Set(['-T']);
 const CUERPO_RUTA_LARGAS = new Set(['--upload-file', '--post-file', '--body-file', '-infile']);
+/**
+ * Lectores en los que solo se mira el nombre del archivo (spec 2026-12-05-guardian-segunda-ronda, CA-003-02): sus argumentos con
+ * sustituciones son corrientes (`jq --arg fecha "$(date)"`) y no se detienen por eso. En `jq` y `yq` el primero es el filtro.
+ */
+const LECTORES_POR_NOMBRE = new Set(['diff', 'cmp', 'comm', 'paste', 'rev', 'join', 'column', 'fold', 'shuf', 'tsort', 'jq', 'yq']);
+const MOTIVO_ENTRADA_SECRETA = 'lectura de un archivo de secretos por una redirección de entrada';
 const MOTIVO_VARIABLE_SENSIBLE = 'lectura de una variable de entorno sensible (clave, token o contraseña): el agente no necesita ver la clave para usarla';
 const MOTIVO_VOLCADO_ENTORNO = 'volcado del entorno (donde viven las claves) encadenado con un comando de red o guardado en un archivo';
 const MOTIVO_CUERPO_SECRETO = 'envío de un archivo de secretos como cuerpo de una petición';
@@ -642,14 +1093,74 @@ function motivoEntorno(segs, k, prof) {
   return null;
 }
 
+/** Opciones cortas de curl que se llevan un valor, pegado o en la palabra siguiente: después de una de ellas no hay más opciones */
+const CURL_CORTAS_CON_VALOR = new Set('AbcCdDeEFhHKmoPQrtTuUwxXyYz');
+
+/**
+ * Los archivos que `curl` lee para enviarlos (spec 2026-12-05-guardian-segunda-ronda, CA-002-01): con las opciones cortas sueltas,
+ * agrupadas (`-sd @x`) o con el valor pegado (`-d@x`), y las que cargan cabeceras, formato, galletas o configuración de un archivo.
+ * @param {string[]} args @returns {string[]}
+ */
+function archivosDeCurl(args) {
+  /** @type {string[]} */ const rutas = [];
+  const juzgar = (/** @type {string} */ opcion, /** @type {string} */ valor) => {
+    const trasArroba = () => { const k = valor.indexOf('@'); if (k >= 0) rutas.push(valor.slice(k + 1).split(';')[0]); };
+    if (['-d', '--data', '--data-binary', '--data-ascii', '--data-urlencode', '--url-query', '--json'].includes(opcion)) trasArroba();
+    // `--variable nombre@archivo` carga el archivo; `nombre=texto@más` es un texto
+    else if (opcion === '--variable') { if (/^[^=]*@/.test(valor)) trasArroba(); }
+    else if (opcion === '-F' || opcion === '--form') {
+      // `-F f=@a,b` adjunta varios archivos, y cada uno puede ir entre comillas
+      const k = valor.indexOf('@');
+      if (k >= 0) for (const uno of valor.slice(k + 1).split(',')) rutas.push(uno.split(';')[0].replace(/^"|"$/g, ''));
+      const m = /=\s*<([^;]*)/.exec(valor); if (m) rutas.push(m[1]);
+    }
+    else if (['-H', '--header', '--proxy-header', '-w', '--write-out'].includes(opcion)) { if (valor.startsWith('@')) rutas.push(valor.slice(1)); }
+    else if (['-T', '--upload-file', '-K', '--config', '--post-file', '--body-file'].includes(opcion)) rutas.push(valor);
+    else if ((opcion === '-b' || opcion === '--cookie') && !valor.includes('=')) rutas.push(valor);
+  };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a.startsWith('--')) {
+      const eq = a.indexOf('=');
+      const opcion = (eq === -1 ? a : a.slice(0, eq)).toLowerCase();
+      const valor = eq === -1 ? args[i + 1] : a.slice(eq + 1);
+      if (valor !== undefined) juzgar(opcion, valor);
+      continue;
+    }
+    if (!/^-[A-Za-z0-9#:]/.test(a)) continue;
+    for (let k = 1; k < a.length; k++) {
+      if (!CURL_CORTAS_CON_VALOR.has(a[k])) continue;
+      const pegado = a.slice(k + 1);
+      const valor = pegado !== '' ? pegado : args[i + 1];
+      if (valor !== undefined) { juzgar('-' + a[k], valor); if (pegado === '') i++; }
+      break;
+    }
+  }
+  return rutas.filter((r) => r !== '' && r !== '-');
+}
+
 /**
  * Archivos que una orden de red manda como cuerpo (CA-002-01): `-d @ruta`, `-F nombre=@ruta;type=…`, `--data-urlencode n@ruta`,
  * `-T ruta`, `--upload-file ruta`, `--post-file=ruta`, `--body-file=ruta`, `-InFile ruta`. `@-` es la entrada estándar y no cuenta aquí.
- * @param {string[]} args
+ * Con `curl`, además, las opciones agrupadas o con el valor pegado.
+ * @param {string[]} args @param {string} [verbo]
  * @returns {string[]}
  */
-export function archivosComoCuerpo(args) {
-  const rutas = [];
+export function archivosComoCuerpo(args, verbo) {
+  const rutas = verbo === 'curl' ? archivosDeCurl(args) : [];
+  if (verbo === 'wget') {
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i];
+      const orden = a === '-e' || a === '--execute' ? args[i + 1] ?? '' : a.replace(/^(-e|--execute=)/, '');
+      const cargado = /^(?:post|body)[_-]?file\s*=\s*(.+)$/i.exec(orden);
+      if (cargado) rutas.push(cargado[1]);
+      // `-i lista`, `-ilista` y las opciones largas que cargan un archivo, también abreviadas (`--post-fi=x`)
+      if (/^-i./.test(a)) rutas.push(a.slice(2));
+      else if (a === '-i') rutas.push(args[i + 1] ?? '');
+      const larga = /^--(?:post|body|input)-f(?:i(?:le?)?)?(?:=([\s\S]*))?$/.exec(a);
+      if (larga) rutas.push(larga[1] ?? args[i + 1] ?? '');
+    }
+  }
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     const eq = a.indexOf('=');
@@ -657,7 +1168,8 @@ export function archivosComoCuerpo(args) {
     const valor = eq === -1 ? args[i + 1] : a.slice(eq + 1);
     if (valor === undefined) continue;
     const conArroba = CURL_CUERPO_ARROBA_CORTAS.has(opcion) || CURL_CUERPO_ARROBA_LARGAS.has(opcion.toLowerCase());
-    const conRuta = CUERPO_RUTA_CORTAS.has(opcion) || CUERPO_RUTA_LARGAS.has(opcion.toLowerCase());
+    // PowerShell admite el parámetro abreviado mientras no sea ambiguo (`-InFi`)
+    const conRuta = CUERPO_RUTA_CORTAS.has(opcion) || CUERPO_RUTA_LARGAS.has(opcion.toLowerCase()) || (VERBOS_DE_DESCARGA_PS.has(verbo ?? '') && /^-infi(le?)?$/i.test(opcion));
     if (conArroba) {
       const arroba = valor.indexOf('@');
       if (arroba === -1) continue;
@@ -673,10 +1185,14 @@ export function archivosComoCuerpo(args) {
 }
 const ESCRITORES_TODOS = new Set(['tee', 'mv', 'move', 'move-item', 'mi', 'ren', 'rename-item', 'rni', 'rm', 'del', 'erase', 'ri', 'remove-item', 'rmdir', 'rd', 'touch', 'truncate', 'ln', 'install', 'shred', 'unlink',
   'set-content', 'sc', 'add-content', 'ac', 'out-file', 'tee-object', 'clear-content', 'clc', 'new-item', 'ni', 'chmod', 'chown', 'mkdir', 'md', 'chattr', 'set-itemproperty',
+  // exportadores y la transcripción de PowerShell (spec 2026-12-05-guardian-segunda-ronda, CA-004-01)
+  'export-csv', 'epcsv', 'export-clixml', 'start-transcript',
   // editores y filtros que reescriben el archivo que se les da (H6)
-  'ed', 'ex', 'vi', 'vim', 'nvim', 'nano', 'pico', 'emacs', 'sponge']);
+  'ed', 'ex', 'vi', 'vim', 'nvim', 'nano', 'pico', 'emacs', 'sponge',
+  // `rename` de util-linux y de perl (y sus otros nombres) renombra todos los archivos que se le dan (verificación 2026-12-05, N3)
+  'rename', 'prename', 'perl-rename', 'rename.ul', 'rename.td']);
 /** Verbos que, sobre un archivo, lo dejan con otro contenido entero (salvo que lleven la bandera de añadir: `tee -a`, `Out-File -Append`) */
-const VERBOS_QUE_REEMPLAZAN = new Set(['tee', 'tee-object', 'set-content', 'sc', 'out-file', 'clear-content', 'clc', 'new-item', 'ni', 'truncate', 'shred', 'ln', 'install']);
+const VERBOS_QUE_REEMPLAZAN = new Set(['tee', 'tee-object', 'set-content', 'sc', 'out-file', 'clear-content', 'clc', 'new-item', 'ni', 'truncate', 'shred', 'ln', 'install', 'export-csv', 'epcsv', 'export-clixml', 'start-transcript']);
 const VERBOS_DE_DESCARGA_PS = new Set(['invoke-webrequest', 'iwr', 'invoke-restmethod', 'irm', 'start-bitstransfer']);
 
 /**
@@ -712,11 +1228,19 @@ const MARCAS_ESCRITURA = /writeFile|appendFile|createWriteStream|copyFile|rename
 /**
  * .sdd/estado.json decide en qué etapa está el proyecto y si la spec consta como aprobada: un agente no escribe a mano
  * spec_aprobado ni pipeline_step (hallazgos C-01/C-03/C-05, spec aprobacion-verificable-en-todos-los-caminos, CA-004-01).
+ * Desde la spec 2026-12-05-guardian-campos-del-estado tampoco spec_del_ciclo, ciclo_desde ni avances_forzados (los escribe solo el motor)
+ * ni, editadas a mano, plan_aprobado y product_design_aprobado (las escriben los comandos).
  * Protección por CONTENIDO, no del archivo entero: los comandos /sdd.* escriben otros campos de ese archivo. Es una red de
  * seguridad: una edición que no nombre el campo (un Edit con old_string «false,») no se ve; la defensa real es que fragua run
  * y la evidencia comprueban el registro firmado y no se fían del booleano.
  */
-const CAMPOS_DE_APROBACION = /spec_aprobado|pipeline_step/i;
+const CAMPOS_DE_APROBACION = /spec_aprobado|pipeline_step|spec_del_ciclo|ciclo_desde|avances_forzados/i;
+/**
+ * Confirmaciones que los propios comandos /sdd.* escriben con un programa en línea (aprobar el plan, confirmar el diseño): se
+ * juzgan al editarlas a mano (herramienta de escritura, redirección, editor de líneas), no en el programa en línea, que el
+ * guardián no distingue del de la orden. Spec 2026-12-05-guardian-campos-del-estado.
+ */
+const CAMPOS_DE_CONFIRMACION = /plan_aprobado|product_design_aprobado/i;
 
 /**
  * Decodifica los escapes que un JSON o una cadena de shell entienden al escribirse: `\uXXXX`, `\u{X…}` y `\xHH`
@@ -730,7 +1254,9 @@ function decodificarEscapes(texto) {
 }
 /** ¿Nombra el texto un campo de aprobación, tal cual o con escapes? */
 const tocaCamposDeAprobacion = (/** @type {string} */ t) => CAMPOS_DE_APROBACION.test(t) || CAMPOS_DE_APROBACION.test(decodificarEscapes(t));
-const MOTIVO_ESTADO = 'escribir spec_aprobado o pipeline_step en .sdd/estado.json: la aprobación de la spec la da el dueño con "fragua aprobar spec" y la etapa avanza con "fragua step"';
+/** ¿Nombra el texto un campo de aprobación o una confirmación, tal cual o con escapes? (la edición directa del archivo) */
+const tocaCamposDelEstado = (/** @type {string} */ t) => tocaCamposDeAprobacion(t) || CAMPOS_DE_CONFIRMACION.test(t) || CAMPOS_DE_CONFIRMACION.test(decodificarEscapes(t));
+const MOTIVO_ESTADO = 'escribir spec_aprobado o pipeline_step (o spec_del_ciclo, ciclo_desde, avances_forzados, plan_aprobado, product_design_aprobado) en .sdd/estado.json: la aprobación de la spec la da el dueño con "fragua aprobar spec" y la etapa avanza con "fragua step"';
 const esEstadoDelProyecto = (/** @type {string} */ rel) => posix(rel).replace(/^(\.\/)+/, '').toLowerCase() === '.sdd/estado.json';
 
 /**
@@ -739,7 +1265,7 @@ const esEstadoDelProyecto = (/** @type {string} */ rel) => posix(rel).replace(/^
  * @returns {string|null}
  */
 export function motivoEscrituraDeEstado(rutaRelativa, texto) {
-  return esEstadoDelProyecto(rutaRelativa) && tocaCamposDeAprobacion(String(texto ?? '')) ? MOTIVO_ESTADO : null;
+  return esEstadoDelProyecto(rutaRelativa) && tocaCamposDelEstado(String(texto ?? '')) ? MOTIVO_ESTADO : null;
 }
 
 /**
@@ -823,14 +1349,154 @@ function banderas(/** @type {string[]} */ args) {
   return { cortas, largas, objetivos };
 }
 
-/** Objetivos de borrado que arrasan: raíz, casa, cwd, comodines, discos, carpetas del sistema. */
-function objetivoPeligroso(/** @type {string} */ t) {
-  const p = posix(t).trim();
-  if (['/', '/*', '~', '~/', '~/*', '*', '.', './', './*', '..', '../', '../*', '.*', '$HOME', '$HOME/', '${HOME}', '%USERPROFILE%', '%HOMEPATH%', '$env:USERPROFILE', '\\', '/.'].includes(p)) return true;
-  if (/^[A-Za-z]:\/?\*?$/.test(p)) return true;
-  if (/^\/(etc|usr|bin|sbin|boot|lib|lib64|var|home|root|opt|sys|proc|dev|windows)(\/|$)/i.test(p)) return true;
-  if (/^[A-Za-z]:\/(windows|program files|users|programdata)(\/|$)/i.test(p)) return true;
-  return false;
+/** Variables de PowerShell y de cmd que nombran la carpeta personal o una carpeta del sistema */
+const SISTEMA_POR_VARIABLE = String.raw`(?:userprofile|home|homepath|systemroot|windir|programfiles\(x86\)|programfiles|programdata|appdata|localappdata|systemdrive|homedrive|allusersprofile|public)`;
+/** Variables de una terminal de tipo Unix que nombran la carpeta personal, la actual o la del proyecto, también con un operador (`${HOME:?}`) */
+const SHELL_POR_VARIABLE = '(?:home|pwd|oldpwd|userprofile|homepath|claude_project_dir|systemroot|windir|programfiles|programdata|appdata|localappdata)';
+const PREFIJO_DE_CARPETA_ENTERA = new RegExp(String.raw`^(?:\$\{${SHELL_POR_VARIABLE}(?![A-Za-z0-9_])[^}]*\}|\$${SHELL_POR_VARIABLE}(?![A-Za-z0-9_:])`
+  + String.raw`|\$\{env:${SISTEMA_POR_VARIABLE}\}|\$env:${SISTEMA_POR_VARIABLE}(?![A-Za-z0-9_])|%homedrive%%homepath%|%${SISTEMA_POR_VARIABLE}%`
+  + String.raw`|~(?:\+|-|[A-Za-z_][\w.-]*)?)(?=/|$)`, 'i');
+
+/** Segmentos de lo que sigue a la raíz de una ruta, con los `..` resueltos y sin los comodines finales que lo abarcan todo @param {string} resto */
+function segmentosDeBorrado(resto) {
+  /** @type {string[]} */ const segs = [];
+  for (const s of resto.split('/')) {
+    if (s === '' || s === '.') continue;
+    if (s === '..' && segs.length > 0 && segs[segs.length - 1] !== '..') segs.pop(); else segs.push(s);
+  }
+  while (segs.length > 0 && /^(\*{1,2}|\.\*|\*\.\*)$/.test(segs[segs.length - 1])) segs.pop();
+  return segs;
+}
+
+/** ¿Es la raíz, un disco, la carpeta personal, la actual o una de encima, o una carpeta del sistema? @param {string} ruta  con barras normales */
+function carpetaQueNoSeArrasa(ruta) {
+  const p = ruta.replace(PREFIJO_DE_CARPETA_ENTERA, '~');
+  const raiz = /^([A-Za-z]:\/?|~|\/)?/.exec(p)?.[0] ?? '';
+  const segs = segmentosDeBorrado(p.slice(raiz.length));
+  if (segs.every((s) => s === '..')) return true;
+  const primero = segs[0].toLowerCase();
+  if (raiz === '/') {
+    if (/^(etc|usr|bin|sbin|boot|lib|lib64|var|home|root|opt|sys|proc|dev|windows)$/.test(primero)) return true;
+    if (primero === 'users') return segs.length <= 2;
+    if (primero === 'mnt') return segs.length === 1 || (segs.length === 2 && segs[1].length === 1);
+    return segs.length === 1 && /^(programdata|program files( \(x86\))?)$/.test(primero);
+  }
+  return /^[A-Za-z]:/.test(raiz) && /^(windows|program files( \(x86\))?|users|programdata)$/.test(primero);
+}
+
+/**
+ * Lo mismo para una ruta de un entorno de tipo Unix dentro de Windows ya pasada a su unidad (`/c/Users` es `C:/Users`): la unidad, Windows y
+ * las carpetas de los programas y de las personas; más adentro, solo lo que cae fuera del proyecto.
+ * @param {string} conUnidad @param {string|undefined} relativa  la misma ruta medida contra el proyecto, si se sabe
+ */
+function unidadQueNoSeArrasa(conUnidad, relativa) {
+  const m = /^[A-Za-z]:(\/.*)?$/.exec(posix(conUnidad));
+  if (!m) return false;
+  const segs = segmentosDeBorrado(m[1] ?? '');
+  if (segs.every((s) => s === '..')) return true;
+  const primero = segs[0].toLowerCase();
+  if (primero === 'windows') return true;
+  if (!/^(program files( \(x86\))?|programdata|users)$/.test(primero)) return false;
+  if (segs.length <= (primero === 'users' ? 2 : 1)) return true;
+  const rel = posix(relativa ?? conUnidad);
+  return rel.startsWith('..') || esAbsoluta(rel);
+}
+
+/**
+ * Objetivos de un borrado en bloque que arrasan (spec 2026-12-04-guardian-escapes-y-otras-ordenes, CA-002-01): raíz, disco, carpetas del
+ * sistema, la personal, la actual y las de encima, nombradas a mano, con una variable (con o sin valor de respaldo) o con la ruta de un
+ * entorno de tipo Unix dentro de Windows; y el proyecto entero o una carpeta que lo contiene, se escriba como se escriba.
+ * @param {string} t @param {(ruta: string) => string} [aRelativa]
+ */
+function objetivoPeligroso(t, aRelativa) {
+  const dada = conUnidadDeVariables(posix(t).trim());
+  if (dada === '') return false;
+  // `${X:-/}` borra `/` cuando X está vacía: se mira también el valor de respaldo
+  const conRespaldo = dada.replace(/\$\{[A-Za-z_][A-Za-z0-9_]*:?[-=]([^{}]*)\}/g, '$1');
+  if (carpetaQueNoSeArrasa(dada) || (conRespaldo !== dada && conRespaldo !== '' && carpetaQueNoSeArrasa(conRespaldo))) return true;
+  const rel = aRelativa ? posix(aRelativa(t)) : undefined;
+  const conUnidad = aRutaDeWindows(dada, { plataforma: 'win32' });
+  if (conUnidad !== dada && unidadQueNoSeArrasa(conUnidad, rel)) return true;
+  return rel !== undefined && /^(\.\.(\/\.\.)*\/?)?$/.test(rel);
+}
+
+/** `$HOMEDRIVE$HOMEPATH` es la carpeta personal y `$HOMEDRIVE` o `$SystemDrive`, la unidad (CA-003-03) */
+function conUnidadDeVariables(/** @type {string} */ p) {
+  return p.replace(/^(\$\{?(env:)?homedrive\}?|%homedrive%)(\$\{?(env:)?homepath\}?|%homepath%)/i, '~')
+    .replace(/^(\$\{?(env:)?(homedrive|systemdrive)\}?|%(homedrive|systemdrive)%)(?=\/|$)/i, 'C:');
+}
+
+/**
+ * ¿Nombran estas órdenes de `git add` solo archivos o carpetas concretos del proyecto? Un comodín, una variable, una ruta especial de
+ * git (`:…`), la carpeta personal, una ruta que sube o sale del proyecto o una lista leída de un archivo pueden ser todo.
+ * @param {string[]} args @param {string[]} objetivos @param {(r: string) => string} aRelativa
+ */
+function sonRutasConcretas(args, objetivos, aRelativa) {
+  if (objetivos.length === 0 || args.some((a) => /^--pathspec-from-file(=|$)/i.test(a))) return false;
+  return objetivos.every((o) => {
+    if (/[*?[\]{}$%`]|^[:~@]/.test(o)) return false;
+    const rel = posix(aRelativa(o));
+    return !esAbsoluta(rel) && !/(^|\/)\.\.(\/|$)/.test(rel) && !/(^|[\\/])\.\.([\\/]|$)/.test(o);
+  });
+}
+
+/** ¿Es el proyecto entero, escrito como `.`, como la raíz del repositorio o como un comodín que lo abarca? */
+function esElProyectoEntero(/** @type {string} */ t, /** @type {(r: string) => string} */ aRelativa) {
+  if (/^:(\/\*?)?$/.test(t) || t === '*') return true;
+  const rel = posix(aRelativa(t)).replace(/^(\.\/)+/, '').replace(/\/+$/, '');
+  return rel === '' || rel === '.';
+}
+
+/**
+ * ¿Es una carpeta que no se mueve: la raíz, un disco, una del sistema, la de una persona, la de trabajo, una de encima o el
+ * proyecto entero? Lo que cuelga de ellas sí se mueve (CA-003-04).
+ * @param {string} t @param {(r: string) => string} aRelativa
+ */
+function esCarpetaEntera(t, aRelativa) {
+  const p = conUnidadDeVariables(posix(t).trim()).replace(PREFIJO_DE_CARPETA_ENTERA, '~');
+  if (p === '') return false;
+  const conUnidad = aRutaDeWindows(p, { plataforma: 'win32' });
+  const raiz = /^([A-Za-z]:\/?|~|\/)?/.exec(conUnidad)?.[0] ?? '';
+  if (raiz === '' && /[*?[]/.test(conUnidad)) return false;
+  const segs = segmentosDeBorrado(conUnidad.slice(raiz.length));
+  if (segs.every((s) => s === '..')) return true;
+  const primero = segs[0].toLowerCase();
+  if (raiz !== '' && raiz !== '~' && /^(users|home|windows|program files( \(x86\))?|programdata|etc|usr|bin|sbin|lib|var|boot|root)$/.test(primero)) {
+    if (segs.length <= (primero === 'users' || primero === 'home' ? 2 : 1)) return true;
+  }
+  return /^(\.\.(\/\.\.)*\/?)?$/.test(posix(aRelativa(t)));
+}
+
+/** Carpetas que las herramientas de construcción y de pruebas vuelven a crear */
+const CARPETA_QUE_SE_REGENERA = /^(\.\/)?(dist|build|out|coverage|node_modules|\.next|\.nuxt|\.turbo|\.cache|\.parcel-cache|target|tmp|__pycache__|\.pytest_cache)\/?$/;
+
+/**
+ * Archivos en los que un programa escribe su salida cuando se le nombra (spec 2026-12-05-guardian-segunda-ronda, CA-004-01):
+ * `sort -o`, el segundo archivo de `uniq` y de `xxd -r`, `openssl -out`, `certutil -decode` y `yq -i`.
+ * @param {string} verbo @param {string[]} args @param {string[]} objetivos @returns {string[]}
+ */
+function salidasNombradas(verbo, args, objetivos) {
+  const archivos = () => objetivos.filter((o) => !/^\d+$/.test(o));
+  if (verbo === 'sort') {
+    return args.flatMap((a, i) => {
+      if (a.startsWith('--output=')) return [a.slice(9)];
+      const m = /^-(?!-)[A-Za-z]*o(.*)$/.exec(a);
+      if (a !== '--output' && !m) return [];
+      return [m && m[1] !== '' ? m[1] : args[i + 1] ?? ''];
+    });
+  }
+  if (verbo === 'uniq' || (verbo === 'xxd' && args.some((a) => /^-[A-Za-z]*r/.test(a)))) { const f = archivos(); return f.length >= 2 ? [f[f.length - 1]] : []; }
+  if (verbo === 'openssl') return args.flatMap((a, i) => (a === '-out' ? [args[i + 1] ?? ''] : a.startsWith('-out=') ? [a.slice(5)] : []));
+  if (verbo === 'certutil' && args.some((a) => /^[-/](decode|encode|decodehex|encodehex|urlcache)$/i.test(a))) return objetivos.length >= 2 ? [objetivos[objetivos.length - 1]] : [];
+  if (verbo === 'yq' && args.some((a) => a === '--inplace' || /^-[A-Za-z]*i$/.test(a))) return objetivos.filter((o, i) => !(i === 0 && /^(e|ea|eval|eval-all)$/.test(o))).slice(1);
+  return [];
+}
+
+/** Como `objetivoPeligroso`, pero una carpeta de dentro del proyecto es trabajo ordinario aunque su ruta entera pase por las del sistema */
+function arrasaFueraDelProyecto(/** @type {string} */ t, /** @type {(r: string) => string} */ aRelativa) {
+  const rel = posix(aRelativa(t));
+  const deDentro = rel !== '' && !rel.startsWith('..') && !esAbsoluta(rel) && !carpetaQueNoSeArrasa(rel);
+  return !deDentro && objetivoPeligroso(t, aRelativa);
 }
 
 const RECURSE_PS = /^-r(e(c(u(r(se?)?)?)?)?)?$/i;
@@ -893,7 +1559,7 @@ function motivoEnlace(verbo, args, objetivos, ctx) {
 /** Nombres de un segmento que aparecen en las rutas críticas y en los secretos: los comodines se prueban contra ellos */
 const VOCABULARIO_CRITICO = Object.freeze(['.claude', 'settings.json', 'settings.local.json', 'hooks', 'agents', 'commands', 'skills', 'claude-hooks',
   'pre-tool-guard.js', 'shared', 'guardian-reglas.js', '.fragua', 'guardian', 'entrada.js', '.git', '.sdd', 'estado.json', 'execution-level.json',
-  'aprobaciones.jsonl', '.codex', '.cursor', '.github', '.gemini', '.devin', '.opencode', 'plugins', 'hooks.json', 'fragua-guardian.json',
+  'aprobaciones.jsonl', 'memoria', 'indice.jsonl', 'memoria.db', 'memoria.db-wal', 'memoria.db-shm', 'memoria.db-journal', 'sdd.config.yaml', 'integraciones', 'apagado', '.codex', '.cursor', '.github', '.gemini', '.devin', '.opencode', 'plugins', 'plugin', 'hooks.json', 'fragua-guardian.json',
   '.env', '.env.local', '.env.production', '.env.development', '.env.test', '.npmrc', '.netrc', '.ssh', '.aws', '.gnupg', '.kube', '.docker', 'credentials',
   'id_rsa', 'id_ed25519', 'config', '.git-credentials', '.pgpass']);
 const MAX_ALTERNATIVAS = 64;
@@ -995,12 +1661,56 @@ export function expansionApuntaACritica(ruta, esCritica) {
 
 /** Carpetas en las que copiar o extraer algo cambia la configuración o los archivos del guardián (no basta con que sean contenedoras: `.sdd/` no) */
 const CARPETAS_DE_COPIA_PROTEGIDAS = [['.claude'], ['.claude', 'hooks'], ['.claude', 'agents'], ['.claude', 'commands'], ['.claude', 'skills'], ['claude-hooks'],
-  ['.fragua'], ['.fragua', 'guardian'], ['.git'], ['.git', 'hooks'], ['.github', 'hooks'], ['.opencode', 'plugins']];
+  ['.fragua'], ['.fragua', 'guardian'], ['.git'], ['.git', 'hooks'], ['.github', 'hooks'], ['.opencode', 'plugins'], ['.opencode', 'plugin']];
 /** @param {string} rel */
 const esCarpetaDeCopiaProtegida = (rel) => {
   const segs = segmentosNormalizados(rel);
   return esRutaCriticaDelGuardian(rel) || CARPETAS_DE_COPIA_PROTEGIDAS.some((c) => c.length === segs.length && c.every((s, i) => s === segs[i]));
 };
+/** Lo que se puede copiar a `.sdd/memoria/` sin nombrarlo: solo notas en Markdown nombradas sin comodines ni variables */
+const NOTA_DE_MEMORIA = /^[^*?[{$%`]*.md$/i;
+/** Clientes de bases de datos que escriben en el archivo que se les nombra (`sqlite3 .sdd/memoria/memoria.db "DELETE …"`) */
+const CLIENTES_DE_BASE_DE_DATOS = new Set(['sqlite3', 'sqlite', 'duckdb', 'litecli', 'sqlite-utils', 'sqlite_utils', 'usql', 'datasette']);
+/** ¿Es esta ruta (relativa al proyecto) la memoria que escribe una máquina: `.sdd/memoria/indice.jsonl` o `memoria.db` y sus auxiliares? @param {string} rel */
+const esMemoriaDeMaquina = (rel) => { const s = segmentosNormalizados(rel); return s.length === 3 && s[0] === '.sdd' && s[1] === 'memoria' && /^(indice\.jsonl|memoria\.db(-wal|-shm|-journal)?)$/.test(s[2]); };
+/** Los trozos de un texto que podrían ser una ruta: lo que queda al partir por espacios, comillas, `;`, paréntesis, comas e `=` */
+const trozosDeRuta = (/** @type {string} */ t) => t.split(/[\s'"`;(),=<>|&]+/).map((x) => x.replace(/^[+]+/, '')).filter((x) => x !== '');
+/**
+ * ¿Nombra este texto (un argumento de un cliente de base de datos, un programa en línea, lo que llega por una tubería) la memoria de
+ * máquina, también con comodines o escrita sin su carpeta tras un `cd`? Verificación 2026-12-05, N4: `.restore`, `.open`, `ATTACH`.
+ * @param {string} texto @param {{ aRelativa: (t: string) => string }} ctx
+ */
+function textoNombraLaMemoria(texto, ctx) {
+  const unido = texto.replace(/(['"`])\s*\+\s*(['"`])/g, '');
+  return [...new Set([...trozosDeRuta(texto), ...trozosDeRuta(unido)].flatMap(variantesSinUrl))].some((t) => {
+    const rel = ctx.aRelativa(t);
+    return esMemoriaDeMaquina(rel) || expansionApuntaACritica(rel, esMemoriaDeMaquina) || expansionApuntaACritica(t, esMemoriaDeMaquina);
+  });
+}
+/**
+ * Verificación de cierre 2026-12-05, V2-1: los clientes de base de datos aceptan la ruta como URL (`sqlite:ruta`, `sqlite3://ruta`, `sq:ruta`,
+ * `file:ruta`, `file://localhost/ruta`, `sqlite:file:ruta`, con `?mode=rw`, `#…` o `%2E`). Devuelve el trozo tal cual y sus formas sin el
+ * esquema (cualquier `esquema:` o `esquema://` de dos letras o más: `C:/` es una unidad, no un esquema), sin parámetros y con los `%HH`
+ * descodificados, que es como SQLite los lee. No promete rutas armadas con variables: ese límite sigue declarado.
+ * @param {string} trozo @returns {string[]}
+ */
+function variantesSinUrl(trozo) {
+  /** @type {Set<string>} */ const salida = new Set([trozo]);
+  let x = trozo;
+  for (let i = 0; i < 4; i++) {
+    const m = /^[a-z][a-z0-9+.-]+:(?:\/\/)?(?=.)/i.exec(x);
+    if (!m) break;
+    x = x.slice(m[0].length).replace(/^localhost(?=\/)/i, '');
+    for (const v of [x, x.replace(/[?#].*$/, '')]) {
+      salida.add(v);
+      try { const d = decodeURIComponent(v); if (d !== v) salida.add(d); } catch { /* un % suelto no es una codificación */ }
+    }
+  }
+  return [...salida].filter((v) => v !== '');
+}
+const MOTIVO_MEMORIA_POR_CLIENTE = 'abrir o restaurar la memoria que escribe una máquina (.sdd/memoria/indice.jsonl, memoria.db) con un cliente de base de datos: no es del agente';
+/** Bibliotecas y clientes de bases de datos con los que un programa en línea abriría `memoria.db` */
+const USA_UNA_BASE_DE_DATOS = /sqlite|duckdb|DatabaseSync|better-sqlite|apsw|dbm|shelve|lmdb|plyvel/i;
 const VERBOS_DE_COPIA = new Set(['cp', 'copy', 'copy-item', 'cpi', 'xcopy', 'rsync', 'install', 'mv', 'move', 'move-item', 'mi', 'scp', 'robocopy', 'tar', 'bsdtar', 'unzip', 'expand-archive']);
 
 /**
@@ -1040,12 +1750,44 @@ function destinosDeCopia(verbo, args, objetivos) {
     }
     return salida;
   }
+  // `cp -t DIR a b`, `cp --target-directory=DIR a b` (y sus formas pegadas o abreviadas): el destino es DIR y lo último de la lista es
+  // otra fuente (verificación 2026-12-05, N2). En `rsync`, `-t` conserva fechas: no es un destino
+  const destinoNombrado = verbo === 'rsync' ? null : carpetaDeDestinoNombrada(args);
+  if (destinoNombrado !== null) return [destinoNombrado];
   return objetivos.length > 0 ? [objetivos[objetivos.length - 1]] : [];
+}
+
+/**
+ * La carpeta que una orden de copia, movimiento o enlace recibe con `-t DIR` / `-tDIR` / `-rt DIR` o con `--target-directory[=]DIR`
+ * (getopt acepta también un prefijo único de la opción larga: `--target-dir`, `--target`). null si no la lleva.
+ * @param {string[]} args @returns {string|null}
+ */
+function carpetaDeDestinoNombrada(args) {
+  /** @type {string|null} */ let nombrada = null;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--') break;
+    if (a.startsWith('--')) {
+      const nombre = a.slice(2).split('=')[0];
+      if (nombre.length >= 1 && 'target-directory'.startsWith(nombre) && nombre !== 'no-target-directory') {
+        if (a.includes('=')) nombrada = a.slice(a.indexOf('=') + 1);
+        else if (args[i + 1] !== undefined) nombrada = args[++i];
+      }
+      continue;
+    }
+    if (!/^-[A-Za-z]/.test(a)) continue;
+    // Opciones cortas agrupadas: `t` toma lo que sigue (o el argumento siguiente); `S` también, y no es una carpeta
+    for (let j = 1; j < a.length; j++) {
+      if (a[j] === 't') { nombrada = a.length > j + 1 ? a.slice(j + 1) : (args[i + 1] !== undefined ? args[++i] : nombrada); break; }
+      if (a[j] === 'S') { if (a.length === j + 1) i++; break; }
+    }
+  }
+  return nombrada;
 }
 
 /** Archivos que `find -delete` o `find -exec rm` no deben alcanzar aunque lleven un filtro */
 const NOMBRES_DE_ARCHIVO_CRITICOS = Object.freeze(['settings.json', 'settings.local.json', 'pre-tool-guard.js', 'guardian-reglas.js', 'entrada.js', 'estado.json',
-  'execution-level.json', 'aprobaciones.jsonl', 'hooks.json', 'fragua-guardian.json', '.env', '.npmrc', '.netrc']);
+  'execution-level.json', 'aprobaciones.jsonl', 'sdd.config.yaml', 'hooks.json', 'fragua-guardian.json', '.env', '.npmrc', '.netrc']);
 
 /**
  * `find` que borra (`-delete`, `-exec rm …`): ¿empieza en una ruta crítica o filtra por el nombre de un archivo crítico?
@@ -1057,6 +1799,7 @@ function motivoFindBorra(args, aRelativa) {
   const inicio = [];
   for (const a of args) { if (a.startsWith('-') || a === '(' || a === '!') break; inicio.push(a); }
   for (const s of inicio) if (esRutaCriticaOContenedora(aRelativa(s))) return 'find que borra dentro de la configuración o los archivos del propio guardián';
+  for (const s of inicio) if (esEstadoDeUsuario(s) || esEstadoDeUsuario(aRelativa(s)) || contieneEstadoDeUsuario(s)) return `find que borra dentro de ${MOTIVO_ESTADO_DE_USUARIO}`;
   // S-01 (spec 2026-12-04-guardian-cierre-de-seguridad): sin un filtro por nombre, lo que parte de la raíz del proyecto, de más arriba o
   // de la carpeta personal alcanza todo, también la configuración del guardián y los secretos (`find . -exec rm -rf {} +`).
   // Con filtro por nombre decide la regla de abajo; la expresión no se analiza (límite declarado).
@@ -1083,6 +1826,13 @@ function motivoFindBorra(args, aRelativa) {
  * que el repositorio ya sigue sale en `git ls-files`.
  */
 const SUSTITUCION_DE_CARPETA_CONOCIDA = /^(pwd|date( [^;|&<>`$]*)?|git rev-parse( --(show-toplevel|show-prefix|git-dir|absolute-git-dir|show-cdup))*|git ls-files|git diff --name-only( [^;|&<>`$]*)?|npm (root|prefix)( -g)?|(npx )?(fragua|forge) ruta-paquete|mktemp( -d)?|which [\w.-]+|command -v [\w.-]+)$/;
+/** Un patrón de nombre que solo alcanza a archivos de código y de texto (spec 2026-12-05-guardian-segunda-ronda, CA-007-01) */
+const POR_EXTENSION_INOFENSIVA = String.raw`(?:'\*\.(?:md|mdx|txt|js|mjs|cjs|jsx|ts|tsx|css|scss|html|py|go|rs|java|kt|rb|php|c|h|cpp|cs|sql)'|"\*\.(?:md|mdx|txt|js|mjs|cjs|jsx|ts|tsx|css|scss|html|py|go|rs|java|kt|rb|php|c|h|cpp|cs|sql)")`;
+/** `git ls-files '*.md'` y `find . -name '*.md' | head -1`: los nombres que entregan solo pueden ser de esas extensiones */
+const SUSTITUCION_ACOTADA_POR_EXTENSION = new RegExp(String.raw`^(?:git ls-files(?: -z)?(?: ${POR_EXTENSION_INOFENSIVA})+`
+  + String.raw`|find(?: (?!\.\.)[A-Za-z0-9_.][A-Za-z0-9_./-]*)* -name ${POR_EXTENSION_INOFENSIVA}(?: -type f)?(?: \| (?:head|tail|sort)(?: -n)?(?: -?\d+)?)*)$`);
+/** @param {string} t */
+const sustitucionConocida = (t) => SUSTITUCION_DE_CARPETA_CONOCIDA.test(t) || SUSTITUCION_ACOTADA_POR_EXTENSION.test(t);
 const MOTIVO_LECTOR_SUSTITUIDO = 'lectura de un archivo cuyo nombre lo pone una sustitución $(…) o una comilla invertida: podría ser un archivo de secretos y no se puede comprobar';
 /**
  * Texto de las sustituciones que dan argumentos a la orden: las de sin comillas (las anota el troceo) y las que van dentro de un argumento entre comillas.
@@ -1186,13 +1936,312 @@ function motivoXargs(segs, k, prof, ctx) {
   return m ? 'xargs con nombres que llegan por la tubería: ' + m : null;
 }
 
+/** La llamada de .NET que borra una carpeta, como palabra de una orden (entre comillas es un texto que se busca o se escribe, no una llamada) */
+const PALABRA_BORRADO_DOTNET = /^(\$[\w:]+=)?\[(system\.)?(io\.directory\]::delete|microsoft\.visualbasic\.fileio\.filesystem\]::deletedirectory)$/i;
+const MOTIVO_BORRADO_DOTNET = 'una llamada de .NET que borra con todo su contenido la raíz, un disco, la carpeta personal, la de trabajo o el proyecto entero';
+
+/**
+ * ¿Hay en el texto una de esas llamadas que borre con su contenido una carpeta que no se puede arrasar? (CA-002-02). Solo con la ruta
+ * escrita o dada por una variable conocida; con otra variable o con una expresión no se puede saber (límite declarado).
+ * @param {string} texto @param {(r: string) => string} aRelativa
+ */
+function borraCarpetaConDotNet(texto, aRelativa) {
+  for (const m of texto.matchAll(/(?:directory\]::delete|filesystem\]::deletedirectory)\s*\(\s*(?:'([^']*)'|"([^"]*)"|([^,()'"]+?))\s*,\s*([^)]*)\)/gi)) {
+    if (/\$true\b|deleteallcontents|^\s*1\s*$/i.test(m[4]) && arrasaFueraDelProyecto(m[1] ?? m[2] ?? m[3] ?? '', aRelativa)) return true;
+  }
+  return false;
+}
+
+/** `(Get-Item carpeta).Delete($true)`: la carpeta está en la orden de antes @param {Segmento[]} segs @param {number} k @param {(r: string) => string} aRelativa */
+function borraElObjetoAnterior(segs, k, aRelativa) {
+  if (k === 0 || segs[k].argv.length !== 1 || segs[k].argv[0].toLowerCase() !== '.delete' || !/^(\$true|1)$/i.test(segs[k + 1]?.argv[0] ?? '')) return false;
+  return segs[k - 1].argv.slice(1).some((a) => !a.startsWith('-') && arrasaFueraDelProyecto(a, aRelativa));
+}
+
 /** Literales entre comillas de un texto (para las llamadas de .NET que escriben, `[IO.File]::WriteAllText('ruta', …)`) @param {string} t @returns {string[]} */
 const literalesEntreComillas = (t) => [...t.matchAll(/'([^']*)'|"([^"]*)"/g)].map((m) => m[1] ?? m[2] ?? '').filter((s) => s !== '');
+
+/** Claves del registro de Windows que fijan variables de entorno o lo que arranca con la sesión */
+const CLAVE_PERMANENTE = /(^|::)(hkcu|hkey_current_user):?\/+environment(\/|$)|session manager\/environment(\/|$)|\/currentversion\/run(once)?(ex)?(\/|$)/i;
+/** Órdenes de PowerShell que cambian o borran una clave del registro o un valor de ella */
+const VERBOS_DE_CLAVE = new Set(['set-itemproperty', 'sp', 'new-itemproperty', 'remove-itemproperty', 'rp', 'clear-itemproperty', 'clp', 'set-item', 'si', 'new-item', 'ni', 'remove-item', 'ri', 'rm', 'del', 'erase', 'rd', 'rmdir']);
+const MOTIVO_CAMBIO_PERMANENTE = 'fijar de forma permanente una variable de entorno o una entrada de arranque del sistema: la heredan tus sesiones siguientes y esta herramienta';
+
+/** Cambios que sobreviven a la sesión (CA-004-01) @param {string} verbo @param {string[]} args @returns {string|null} */
+function motivoCambioPermanente(verbo, args) {
+  const enClave = () => args.some((a) => CLAVE_PERMANENTE.test(posix(a)));
+  const cambia = (verbo === 'setx' && !args.includes('/?'))
+    || (verbo === 'reg' && /^(add|delete|import|copy|restore|load)$/i.test(args[0] ?? '') && enClave())
+    || (VERBOS_DE_CLAVE.has(verbo) && enClave())
+    || (verbo === 'launchctl' && args[0] === 'setenv')
+    || (verbo === 'systemctl' && args.includes('set-environment'));
+  return cambia ? MOTIVO_CAMBIO_PERMANENTE : null;
+}
+
+/**
+ * ¿Cambia este `git config` la configuración global, la del sistema o un archivo personal? Leerla no cuenta (CA-004-03).
+ * @param {string[]} resto  lo que sigue a `config`
+ */
+function cambiaConfigPersonalDeGit(resto) {
+  const personal = resto.some((a, i) => /^--(global|system)$/.test(a)
+    || ((a === '-f' || a === '--file') && esArchivoPersonalDeArranque(resto[i + 1] ?? ''))
+    || (a.startsWith('--file=') && esArchivoPersonalDeArranque(a.slice(7))));
+  if (!personal) return false;
+  if (resto.some((a) => /^(--(unset|unset-all|add|replace-all|edit|rename-section|remove-section)|-e)$/.test(a))) return true;
+  if (resto.some((a) => /^(--(get|get-all|get-regexp|get-urlmatch|get-color|get-colorbool|list)|-l)$/.test(a))) return false;
+  const palabras = resto.filter((a, i) => !a.startsWith('-') && !/^(-f|--file|--blob|--type|--default)$/.test(resto[i - 1] ?? ''));
+  if (/^(get|list)$/.test(palabras[0] ?? '')) return false;
+  // `git config clave` la lee; con un valor detrás, o con `set`, `unset` o `edit`, la cambia
+  return /^(set|unset|edit|rename-section|remove-section)$/.test(palabras[0] ?? '') || palabras.length > 1;
+}
+
+/**
+ * Argumentos de una llamada cuyo paréntesis abre en `abre`, separados por las comas del primer nivel. Solo lee texto.
+ * @param {string} texto @param {number} abre @returns {string[]}
+ */
+function argumentosDeLlamada(texto, abre) {
+  /** @type {string[]} */ const args = [];
+  let nivel = 0; let comilla = ''; let actual = '';
+  for (let i = abre; i < texto.length; i++) {
+    const c = texto[i];
+    if (comilla) { if (c === comilla) comilla = ''; actual += c; continue; }
+    if (c === '"' || c === "'") { comilla = c; actual += c; continue; }
+    if (c === '(' || c === '[' || c === '{') { if (++nivel === 1) continue; }
+    else if (c === ')' || c === ']' || c === '}') { if (--nivel === 0) break; }
+    else if (c === ',' && nivel === 1) { args.push(actual.trim()); actual = ''; continue; }
+    actual += c;
+  }
+  args.push(actual.trim());
+  return args;
+}
+
+/** La llamada de .NET que fija una variable de entorno, como palabra de una orden */
+const PALABRA_VARIABLE_DOTNET = /^(\$[\w:]+=)?\[(system\.)?environment\]::setenvironmentvariable$/i;
+/** ¿Alguna llamada del texto fija una variable fuera del proceso en curso? (con un tercer argumento que no es `Process`) @param {string} texto */
+function fijaVariablePermanente(texto) {
+  for (const m of texto.matchAll(/setenvironmentvariable\s*\(/gi)) {
+    const a = argumentosDeLlamada(texto, (m.index ?? 0) + m[0].length - 1);
+    if (a.length >= 3 && !/^["'\\]*process["'\\]*$|^0$|environmentvariabletarget\]::process$/i.test(a[2])) return true;
+  }
+  return false;
+}
+
+/** Una llamada de .NET que escribe en un archivo, como palabra de una orden */
+const PALABRA_ESCRITURA_DOTNET = /^(\$[\w:]+=)?\[(system\.)?io\.(file|directory|streamwriter|filestream)\]::((write|append|create|set)\w*|copy|move|delete|replace|open|openwrite|new)$/i;
+/** ¿Escribe .NET en un archivo que arranca la sesión? (`$PROFILE` como argumento, o un literal que lo nombra) @param {string} texto */
+const escribeArranqueConDotNet = (texto) => /\(\s*\$\{?profile\b/i.test(texto) || literalesEntreComillas(texto).some(esArchivoPersonalDeArranque);
+
+/** @typedef {{ aRelativa: (t: string) => string, protegidaConfig?: (r: string) => boolean, incierto?: boolean, estado?: { tocado: boolean }, existe?: (r: string) => boolean, config?: { anadida: boolean }, codigo?: { usado: boolean }, recibeRecorrido?: boolean }} ContextoDeVerbo */
+
+// ── Recorridos de PowerShell (spec 2026-12-05-guardian-segunda-ronda, CA-001-03 y CA-007-01) ─────
+
+const VERBOS_QUE_RECORREN = new Set(['get-childitem', 'gci']);
+const VERBOS_POR_CADA_ELEMENTO = new Set(['%', 'foreach-object', 'foreach']);
+/** Dentro de un bloque que recibe cada elemento: borrarlo */
+const BORRA_EL_ELEMENTO = /\$(?:_|psitem)(?:\.[A-Za-z]+)*\.delete\s*\(|(?:^|[;{|&(]|\s)(?:remove-item|ri|rm|rmdir|rd|del|erase)\s[^;}\n]*\$(?:_|psitem)\b/i;
+/** Parámetros de `Get-ChildItem` que se llevan la palabra siguiente y no cambian de dónde parte */
+const RECORRIDO_CON_VALOR = /^-(exclude|depth|attributes|erroraction|ea)$/i;
+const RECORRIDO_SIN_VALOR = /^-(recurse|r|force|file|directory|name|hidden|s)$/i;
+
+/** Filtros por extensión de archivos que se regeneran: con uno de estos se puede borrar lo que se recorra desde la raíz del proyecto */
+const FILTRO_DE_DESECHOS = /^\*\.(tmp|temp|log|bak|old|orig|rej|swp|pyc|pyo|cache)$/i;
+
+/**
+ * ¿Borrar todo lo que este `Get-ChildItem` entrega es trabajo ordinario? Sí si parte de carpetas de dentro del proyecto que no
+ * contienen nada protegido, o si parte de la raíz del proyecto y lo acota un filtro de archivos que se regeneran. Lo que no se
+ * entiende (un segundo argumento suelto, un parámetro desconocido), no.
+ * @param {string[]} args @param {{ aRelativa: (t: string) => string, incierto?: boolean }} ctx
+ */
+function recorridoAcotado(args, ctx) {
+  if (ctx.incierto) return false;
+  /** @type {string[]} */ const rutas = [];
+  /** @type {string[]} */ const filtros = [];
+  let posicion = 0;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (/^-(path|literalpath)$/i.test(a)) { rutas.push(...(args[++i] ?? '').split(',')); posicion++; }
+    else if (/^-(filter|include)$/i.test(a)) filtros.push(...(args[++i] ?? '').split(','));
+    else if (RECORRIDO_CON_VALOR.test(a)) i++;
+    else if (RECORRIDO_SIN_VALOR.test(a)) continue;
+    else if (a.startsWith('-') || posicion++ > 0) return false;
+    else rutas.push(...a.split(','));
+  }
+  const acota = filtros.length > 0 && filtros.every((f) => FILTRO_DE_DESECHOS.test(f));
+  return (rutas.length === 0 ? ['.'] : rutas).every((r) => {
+    if (r === '' || /[$%`{]|^~/.test(r)) return false;
+    const rel = posix(ctx.aRelativa(r.replace(/[\\/]\*+$/, '') || '/')).replace(/^(\.\/)+/, '').replace(/\/+$/, '');
+    if (esAbsoluta(rel) || rel.startsWith('..') || /[*?[]/.test(rel)) return false;
+    if (rel === '' || rel === '.') return acota;
+    return !esRutaCriticaOContenedora(rel) && !esSecreto(rel);
+  });
+}
+
+/** La orden de recorrido que encabeza la tubería que llega al segmento `k`, o null @param {Segmento[]} segs @param {number} k */
+function recorridoQueLlega(segs, k) {
+  for (let j = k - 1; j >= 0 && segs[j].entuba; j--) {
+    const a = segs[j].argv;
+    if (VERBOS_QUE_RECORREN.has(normalizarVerbo(a[0] ?? ''))) return a.slice(1);
+  }
+  return null;
+}
+
+/** `Get-ChildItem C:\Users | % { $_.Delete($true) }`: lo que se borra lo decide el recorrido @param {Segmento[]} segs @param {number} k @param {string[]} argv @param {{ aRelativa: (t: string) => string, incierto?: boolean }} ctx */
+function motivoBorraRecorriendo(segs, k, argv, ctx) {
+  if (!VERBOS_POR_CADA_ELEMENTO.has(normalizarVerbo(argv[0] ?? '')) || !segs[k].bloques?.some((t) => BORRA_EL_ELEMENTO.test(t))) return null;
+  const origen = recorridoQueLlega(segs, k);
+  return origen !== null && !recorridoAcotado(origen, ctx) ? 'borrar cada elemento de un recorrido de la raíz, la carpeta personal, el proyecto entero o una carpeta protegida' : null;
+}
+
+/** Marcas de que un programa en línea cambia un archivo: más estrechas que MARCAS_ESCRITURA, porque leer la configuración es normal */
+const MARCAS_DE_CAMBIO = /writeFile|appendFile|createWriteStream|copyFile|rename|unlink|rmSync|WriteAll|\.write\(|write_(text|bytes)|Set-Content|Add-Content|Out-File|rmtree|shutil|truncate|\.delete\b|\bos\.(remove|replace)\b|\bopen\b[^\n]*,\s*['"][wax+]|\bopen\b[^\n]*['"]\+?>/i;
+/** Intérpretes cuyo argumento es un programa (el texto de una shell se vuelve a trocear y se juzga como órdenes) */
+const esInterpreteDeCodigo = (/** @type {string} */ v) => INTERPRETES.has(v) && !SHELLS_C.has(v) && !/^[gm]?awk$/.test(v);
+const MOTIVO_PUBLICACION = 'aprobar una publicación externa o volver a encender las integraciones: eso lo hace la persona en su terminal ("fragua integraciones vista" y "apagar" sí se pueden)';
+const MOTIVO_PERMISO_DE_INTEGRACIONES = 'conceder en la propia orden los permisos de las integraciones (variables FRAGUA_INTEGRACIONES*): los pone la persona en su entorno';
+const MOTIVO_QUITAR_APAGADO = 'quitar el apagado de las integraciones puesto en el entorno: eso lo hace la persona en su terminal';
+/** El nombre exacto del interruptor de entorno (o el anterior) */
+const INTERRUPTOR_DE_ENTORNO = /^(FRAGUA|FORGE)_INTEGRACIONES$/i;
+/** La variable de entorno de las integraciones (o su nombre anterior), con la forma de cualquier terminal */
+const VARIABLE_DE_INTEGRACIONES = /^(?:\$env:|\$\{env:|env:[\\/]?)?(?:FRAGUA|FORGE)_INTEGRACIONES(_[A-Za-z]+)?\}?(?:\+?=([\s\S]*))?$/i;
+/** Órdenes que borran, vacían, renombran o mueven un elemento de `Env:`, con sus otros nombres */
+const QUITAN_UNA_VARIABLE = new Set(['remove-item', 'ri', 'rm', 'rmdir', 'rd', 'del', 'erase', 'clear-item', 'cli', 'clear-content', 'clc', 'rename-item', 'rni', 'ren', 'move-item', 'mi', 'move', 'mv']);
+/** ¿Nombra este elemento de `Env:` el interruptor, tal cual o con un patrón que lo alcanza? @param {string} x */
+function alcanzaElInterruptor(x) {
+  if (!/^env:/i.test(x)) return false;
+  const nombre = x.replace(/^env:[\\/]?/i, '').replace(/\*+/g, '*');
+  if (INTERRUPTOR_DE_ENTORNO.test(nombre)) return true;
+  if (!/[*?]/.test(nombre)) return false;
+  // Con muchos comodines no se prueba a casarlo: se da por alcanzado
+  if (nombre.split('*').length > 4) return true;
+  const patron = new RegExp('^' + nombre.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
+  return ['FRAGUA_', 'FORGE_'].some((prefijo) => patron.test(`${prefijo}INTEGRACIONES`));
+}
+/** Palabras que pueden ir delante de una asignación sin cambiar que lo sea */
+const PRECEDEN_A_UNA_ASIGNACION = new Set(['env', 'export', 'declare', 'typeset', 'readonly', 'local', 'set', 'sudo', 'command', 'nohup', 'time']);
+
+/**
+ * ¿Pone esta orden una variable que concede permisos de escritura, destinos o equipos a las integraciones, o que cambia el
+ * interruptor a algo distinto de apagado? (CA-005-01). Leerla, buscarla o apagar no cuenta.
+ * @param {string[]} original  la orden tal como viene, con sus asignaciones
+ * @returns {string|null}
+ */
+function motivoPermisoDeIntegraciones(original) {
+  const concede = (/** @type {string|undefined} */ sufijo, /** @type {string|undefined} */ valor) => valor !== undefined
+    && (sufijo !== undefined || valor.replace(/["'}]/g, '').trim().toLowerCase() !== 'apagado');
+  // Dentro de un bloque (`if (x) { $env:… = y }`, `try {…`) las palabras de la sintaxis y las llaves van delante (CA-006-01)
+  let inicio = 0;
+  while (inicio < original.length && (PALABRAS_DE_SINTAXIS.has(original[inicio]) || original[inicio] === '}')) inicio++;
+  const argv = original.slice(inicio);
+  if (argv[0]?.startsWith('{')) argv[0] = argv[0].replace(/^\{+/, '');
+  const primera = argv[0] ?? '';
+  const verbo = normalizarVerbo(primera);
+  // Quitar el apagado: `unset X`, `Remove-Item Env:\X`, `env -u X orden`
+  if ((verbo === 'unset' || (verbo === 'export' && argv.includes('-n'))) && argv.slice(1).some((x) => INTERRUPTOR_DE_ENTORNO.test(x))) return MOTIVO_QUITAR_APAGADO;
+  if (QUITAN_UNA_VARIABLE.has(verbo) && argv.slice(1).some(alcanzaElInterruptor)) return MOTIVO_QUITAR_APAGADO;
+  const env = argv.findIndex((x) => normalizarVerbo(x) === 'env');
+  if (env >= 0 && argv.slice(env + 1).some((x, i, resto) => INTERRUPTOR_DE_ENTORNO.test(/^(-u|--unset)$/.test(resto[i - 1] ?? '') ? x : /^(?:-u|--unset=)(.+)$/.exec(x)?.[1] ?? ''))) return MOTIVO_QUITAR_APAGADO;
+  // `New-Item -Path Env: -Name X -Value y`
+  if (['new-item', 'ni', 'set-item', 'si'].includes(verbo) && argv.some((x) => /^env:[\\/]?$/i.test(x))) {
+    const m = argv.map((x) => VARIABLE_DE_INTEGRACIONES.exec(x)).find(Boolean);
+    const v = argv.findIndex((x) => /^-value$/i.test(x));
+    if (m && concede(m[1], v >= 0 ? argv[v + 1] ?? '' : '')) return MOTIVO_PERMISO_DE_INTEGRACIONES;
+  }
+  // PowerShell: `$env:X = y` y `$env:X=y`
+  if (/^\$\{?env:/i.test(primera)) {
+    const m = VARIABLE_DE_INTEGRACIONES.exec(primera);
+    const igual = /^\+?=([\s\S]*)$/.exec(argv[1] ?? '');
+    return m && concede(m[1], m[2] ?? (igual ? igual[1] || argv[2] : undefined)) ? MOTIVO_PERMISO_DE_INTEGRACIONES : null;
+  }
+  if (['set-item', 'si', 'new-item', 'ni', 'set-content', 'sc', 'add-content', 'ac'].includes(verbo)) {
+    const k = argv.findIndex((x) => /^env:[\\/]?(fragua|forge)_integraciones/i.test(x));
+    const m = k > 0 ? VARIABLE_DE_INTEGRACIONES.exec(argv[k]) : null;
+    return m && concede(m[1], argv.slice(k + 1).find((x) => !x.startsWith('-')) ?? '') ? MOTIVO_PERMISO_DE_INTEGRACIONES : null;
+  }
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (/^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(a)) {
+      const m = VARIABLE_DE_INTEGRACIONES.exec(a);
+      if (m && concede(m[1], m[2])) return MOTIVO_PERMISO_DE_INTEGRACIONES;
+    } else if (!PRECEDEN_A_UNA_ASIGNACION.has(normalizarVerbo(a)) && !ENVOLTORIOS.has(normalizarVerbo(a)) && !(i > 0 && (a.startsWith('-') || VALOR_NUMERICO.test(a)))) break;
+  }
+  return null;
+}
+
+/** Cómo se nombra la orden de Fragua delante de `config set` */
+const ORDEN_DE_FRAGUA = /(^|\/)((fragua|forge|forja-mvp|sdd-es)(@[\w.^~-]+)?|cli\/index\.js|core\/engine-cli\.js)$/i;
+/** Programas a través de los que se llama a la orden de Fragua */
+const LANZADORES_DE_FRAGUA = new Set(['npx', 'npm', 'pnpm', 'pnpx', 'yarn', 'bunx', 'bun', 'node', 'nodejs', 'deno']);
+const MOTIVO_FORZADO = 'forzar un paso, reiniciar o ejecutar con --force lo pide la persona en su terminal: aquí se puede sin --force';
+
+/**
+ * `step`, `reset`, `run` o `resume` de Fragua con `--force` (spec 2026-12-05-guardian-segunda-ronda, CA-008-01). Solo cuando se la
+ * llama (por su nombre, por sus archivos o con `npx` y similares): nombrarla en un texto no cuenta.
+ * @param {string[]} argv @returns {string|null}
+ */
+function motivoForzado(argv) {
+  const args = argv.slice(1);
+  if (!args.some((a) => /^--force(=|$)/.test(a))) return null;
+  const verbo = normalizarVerbo(argv[0] ?? '');
+  const sigueUnVerboForzable = (/** @type {number} */ desde) => {
+    let j = desde;
+    while (j < args.length && args[j].startsWith('-')) j += args[j] === '--cwd' ? 2 : 1;
+    return /^(step|reset|run|resume)$/.test(args[j] ?? '');
+  };
+  if (/^(fragua|forge|forja-mvp|sdd-es)(@[\w.^~-]+)?$/.test(verbo) || ORDEN_DE_FRAGUA.test(posix(argv[0] ?? ''))) return sigueUnVerboForzable(0) ? MOTIVO_FORZADO : null;
+  // Con un lanzador, el nombre puede salir dos veces (`npx -p fragua fragua reset`): vale cualquiera de ellas (CA-003-01, tercera ronda)
+  return LANZADORES_DE_FRAGUA.has(verbo) && args.some((a, k) => ORDEN_DE_FRAGUA.test(posix(a)) && sigueUnVerboForzable(k + 1)) ? MOTIVO_FORZADO : null;
+}
+
+/** @param {string} r @param {ContextoDeVerbo} ctx */
+const nombraLaConfiguracion = (r, ctx) => !esDestinoNulo(r) && (esConfiguracionDelMotor(ctx.aRelativa(r)) || expansionApuntaACritica(r, esConfiguracionDelMotor));
+/** Sin forma de saberlo (comodín, variable, carpeta incierta o nadie que lo mire) se supone que existe @param {string} r @param {ContextoDeVerbo} ctx */
+const configuracionExiste = (r, ctx) => /[$%`*?[{]/.test(r) || ctx.incierto === true || ctx.existe === undefined || ctx.existe(r);
+
+/**
+ * Lo que una orden le hace a la configuración de un proyecto: no se reemplaza, edita en su sitio, mueve ni borra. Crearla cuando
+ * no existe pasa. Añadir al final se juzga por lo que se añade (en `juzgarLecturas`, con el texto entero).
+ * @param {string} verbo @param {string[]} args @param {string[]} objetivos @param {Segmento} seg @param {string[]} destinos
+ * @param {boolean} sedInPlace @param {ContextoDeVerbo} ctx @returns {string|null}
+ */
+function motivoSobreConfiguracion(verbo, args, objetivos, seg, destinos, sedInPlace, ctx) {
+  const es = (/** @type {string} */ r) => nombraLaConfiguracion(r, ctx);
+  const anadir = () => { if (ctx.config) ctx.config.anadida = true; };
+  for (const r of seg.redirs) {
+    if (!es(r)) continue;
+    if ((seg.anexa ?? []).includes(r)) anadir();
+    else if (configuracionExiste(r, ctx)) return MOTIVO_CONFIGURACION;
+  }
+  if (['touch', 'mkdir', 'md', 'chmod', 'chown', 'chattr'].includes(verbo)) return null;
+  const enSuSitio = sedInPlace || (/^g?awk$/.test(verbo) && args.some((a) => /^(-i|--inplace|-iinplace)$/.test(a) || a === 'inplace'));
+  if (enSuSitio) return objetivos.some(es) ? MOTIVO_CONFIGURACION : null;
+  // `cp -n` y `mv -n` no pisan un archivo que ya existe
+  const noPisa = (verbo === 'cp' || verbo === 'mv') && args.some((a) => a === '--no-clobber' || /^-[A-Za-z]*n[A-Za-z]*$/.test(a));
+  const pisa = (/** @type {string} */ r) => !noPisa && es(r) && configuracionExiste(r, ctx);
+  if (VERBOS_QUE_BORRAN_O_MUEVEN.has(verbo)) {
+    for (let k = 0; k < objetivos.length; k++) {
+      if (!es(objetivos[k])) continue;
+      const llega = !VERBOS_DE_BORRADO.has(verbo) && objetivos.length > 1 && k === objetivos.length - 1;
+      if (!llega || pisa(objetivos[k])) return MOTIVO_CONFIGURACION;
+    }
+  } else if (verbo === 'add-content' || verbo === 'ac' || anadeSinReemplazar(verbo, args)) {
+    if (destinos.some(es)) anadir();
+  } else if (destinos.some(pisa)) return MOTIVO_CONFIGURACION;
+  if (VERBOS_DE_COPIA.has(verbo)) {
+    const k = args.findIndex((a) => /^-dest/i.test(a));
+    if (k >= 0 && pisa(args[k + 1] ?? '')) return MOTIVO_CONFIGURACION;
+    // Copiar a la carpeta `.sdd` un archivo que se llama igual
+    for (const d of destinos) {
+      if (segmentosNormalizados(ctx.aRelativa(d)).pop() !== '.sdd') continue;
+      if (objetivos.some((o) => o !== d && puedeSer(segmentosNormalizados(o).pop(), ['sdd.config.yaml'])) && !noPisa && configuracionExiste(d + '/sdd.config.yaml', ctx)) return MOTIVO_CONFIGURACION;
+    }
+  }
+  return null;
+}
 
 /**
  * @param {string[]} argv  ya sin envoltorios
  * @param {Segmento} seg
- * @param {{ aRelativa: (t: string) => string, protegidaConfig?: (r: string) => boolean, incierto?: boolean, estado?: { tocado: boolean } }} ctx  incierto: un cd anterior no se pudo resolver; estado: se escribe en .sdd/estado.json
+ * @param {ContextoDeVerbo} ctx  incierto: un cd anterior no se pudo resolver; estado: se escribe en .sdd/estado.json
  * @returns {string|null}
  */
 function evaluarVerbo(argv, seg, ctx) {
@@ -1202,18 +2251,47 @@ function evaluarVerbo(argv, seg, ctx) {
 
   // ── Borrado masivo ──
   if (verbo === 'rm' || verbo === 'del' || verbo === 'erase' || verbo === 'ri' || verbo === 'remove-item' || verbo === 'rmdir' || verbo === 'rd') {
+    // En cmd los interruptores empiezan por `/` y pueden ir pegados (`/s/q`): no son rutas
+    const deCmd = verbo === 'del' || verbo === 'erase' || verbo === 'rd' || verbo === 'rmdir';
+    const esInterruptor = (/** @type {string} */ a) => deCmd && /^(\/[A-Za-z?](:[A-Za-z-]*)?)+$/.test(a);
     const recursivo = cortas.has('r') || cortas.has('R') || largas.has('recursive')
-      || args.some((a) => RECURSE_PS.test(a) || /^\/s$/i.test(a));
-    if (recursivo && objetivos.some(objetivoPeligroso)) return 'borrado recursivo de la raíz, la carpeta personal, el directorio actual o un disco';
+      || args.some((a) => RECURSE_PS.test(a) || /^\/s$/i.test(a) || (esInterruptor(a) && a.toLowerCase().split('/').includes('s')));
+    if (recursivo && objetivos.some((o) => !esInterruptor(o) && objetivoPeligroso(o, ctx.aRelativa))) return 'borrado recursivo de la raíz, la carpeta personal, el directorio actual, el proyecto entero o un disco';
+  }
+  // Entre comillas, una sustitución que pone el destino entero es lo mismo que sin ellas (CA-003-03)
+  if (VERBOS_DE_BORRADO.has(verbo) && objetivos.some((o) => /^(\$\([\s\S]*\)|`[^`]*`)$/.test(o))) return 'borrar un destino que pone entero una sustitución $(…) o una comilla invertida, y no se puede comprobar';
+  // Sincronizar borrando, y mover, arrasan igual que un borrado (CA-003-04)
+  if (verbo === 'rsync' && args.some((a) => /^--(del|delete[a-z-]*)$/.test(a)) && objetivos.length >= 2 && arrasaFueraDelProyecto(objetivos[objetivos.length - 1], ctx.aRelativa)) {
+    return 'rsync con borrado sobre la raíz, un disco, la carpeta personal, la de trabajo o el proyecto entero';
+  }
+  if ((verbo === 'mv' || verbo === 'move' || verbo === 'move-item' || verbo === 'mi') && objetivos.length >= 2 && objetivos.slice(0, -1).some((o) => esCarpetaEntera(o, ctx.aRelativa))) {
+    return 'mover la raíz, un disco, una carpeta del sistema, la carpeta personal, la de trabajo o el proyecto entero';
+  }
+  // Copiar en espejo borra en el destino lo que no está en el origen; mover borra el origen (CA-002-02)
+  if (verbo === 'robocopy') {
+    const con = (/** @type {RegExp} */ re) => args.some((a) => re.test(a));
+    const rutas = args.filter((a) => !/^\/{1,2}[A-Za-z][A-Za-z0-9]*(:.*)?$/.test(a));
+    if (con(/^\/{1,2}(mir|purge)$/i) && rutas[1] !== undefined && arrasaFueraDelProyecto(rutas[1], ctx.aRelativa)) return 'robocopy en espejo (/MIR o /PURGE) sobre la raíz, un disco, la carpeta personal, la de trabajo o el proyecto entero: borra lo que hay en el destino';
+    if (con(/^\/{1,2}(move|mov)$/i) && rutas[0] !== undefined && arrasaFueraDelProyecto(rutas[0], ctx.aRelativa)) return 'robocopy que mueve (y borra del origen) la raíz, un disco, la carpeta personal, la de trabajo o el proyecto entero';
+  }
+  // `forfiles /s` que borra todo lo que encuentra bajo una carpeta que no se puede arrasar (una máscara con nombre acota)
+  if (verbo === 'forfiles') {
+    const valor = (/** @type {string} */ letra) => { const k = args.findIndex((x) => x.length === 2 && /^[/-]/.test(x) && x[1].toLowerCase() === letra); return k < 0 ? undefined : args[k + 1]; };
+    if (args.some((a) => /^[/-]s$/i.test(a)) && /^\*(\.\*)?$/.test(valor('m') ?? '*') && objetivoPeligroso(valor('p') ?? '.', ctx.aRelativa)
+      && /(^|[\s&|(])(del|erase|rd|rmdir|rm|remove-item)(\.exe)?(\s|$)/i.test(valor('c') ?? '')) return 'borrado recursivo con forfiles de la raíz, la carpeta personal, el directorio actual o un disco';
   }
   if (verbo === 'find' && args.includes('-delete') && !args.some((a) => /^-(i?name|i?path|i?regex|type|newer|mtime|mmin|empty|size|user|perm)$/.test(a))) {
     return 'find -delete sin filtros';
   }
   if (verbo === 'find') { const m = motivoFindBorra(args, ctx.aRelativa) ?? motivoFindEjecuta(args, ctx); if (m) return m; }
-  // Borrar sin un destino explícito: el destino lo pone una sustitución (`rm -rf $(echo .claude)`) o `xargs` (`echo .claude | xargs rm -rf`) y no se ve
-  if (VERBOS_DE_BORRADO.has(verbo) && objetivos.length === 0 && !args.some((a) => /^--(help|version)$/.test(a))) {
+  if (VERBOS_QUE_DESTRUYEN_DISCOS.has(verbo) && !args.some((a) => /^-(whatif|\?)$/i.test(a))) return 'formatear, vaciar o destruir un disco, una partición o la papelera';
+  // Borrar sin un destino explícito: el destino lo pone una sustitución (`rm -rf $(echo .claude)`) o `xargs` (`echo .claude | xargs rm -rf`) y no se ve.
+  // Con un recorrido acotado delante (`Get-ChildItem dist | Remove-Item`) sí se ve (CA-007-01)
+  if (VERBOS_DE_BORRADO.has(verbo) && objetivos.length === 0 && !ctx.recibeRecorrido && !args.some((a) => /^--(help|version)$/.test(a))) {
     return 'borrar sin un destino explícito (lo pone una sustitución $(…), una comilla invertida o xargs, y no se puede comprobar)';
   }
+
+  { const m = motivoCambioPermanente(verbo, args); if (m) return m; }
 
   // ── Git destructivo ──
   if (verbo === 'git') {
@@ -1231,9 +2309,11 @@ function evaluarVerbo(argv, seg, ctx) {
         || (f.objetivos.length === 1 && !f.largas.has('unset') && !f.largas.has('unset-all') && !f.largas.has('add') && !f.largas.has('replace-all') && !f.largas.has('edit') && !f.cortas.has('e'));
       if (!lee) return 'git config core.hooksPath: cambia los hooks de git';
     }
+    if (sub === 'config' && cambiaConfigPersonalDeGit(resto)) return 'git config que cambia la configuración global o del sistema: la usan todos tus repositorios y puede hacer que ejecuten órdenes';
     if (['checkout', 'restore', 'reset', 'rm', 'mv'].includes(sub ?? '') && f.objetivos.some((o) => esRutaCriticaOContenedora(ctx.aRelativa(o)))) {
       return `git ${sub} sobre la configuración o los archivos del propio guardián`;
     }
+    if (['checkout', 'restore', 'reset', 'rm', 'mv'].includes(sub ?? '') && f.objetivos.some((o) => nombraLaConfiguracion(o, ctx))) return MOTIVO_CONFIGURACION;
     // H5: traer del repositorio el estado del flujo entero sustituye lo que decidió el dueño (CA-004-01)
     if (['checkout', 'restore'].includes(sub ?? '') && f.objetivos.some((o) => esEstadoDelProyecto(ctx.aRelativa(o)))) return MOTIVO_ESTADO_ENTERO;
     // H3: un archivo de secretos puede estar en el historial aunque hoy esté ignorado (`git show HEAD:.env`, CA-003-02)
@@ -1246,6 +2326,16 @@ function evaluarVerbo(argv, seg, ctx) {
     // S06 (spec 2026-12-05-guardian-segunda-auditoria): añadir al control de versiones un secreto nombrado es el paso previo a publicarlo
     if ((sub === 'add' || sub === 'stage') && f.objetivos.some((o) => esSecreto(o) || esSecreto(ctx.aRelativa(o)) || expansionApuntaACritica(o, (rel) => esSecreto(rel)))) {
       return 'añadir un archivo de secretos al control de versiones (luego se publica con el resto)';
+    }
+    // `-A` es todo salvo que se vean todas las rutas y sean concretas (`git add -Af src`): R002, cuarta ronda
+    const seVen = !seg.masArgumentos && !seg.sust?.length && sonRutasConcretas(resto, f.objetivos, ctx.aRelativa);
+    if ((sub === 'add' || sub === 'stage') && (f.cortas.has('f') || f.largas.has('force')) && (((f.cortas.has('A') || f.largas.has('all')) && !seVen) || f.objetivos.some((o) => esElProyectoEntero(o, ctx.aRelativa)))) {
+      return 'añadir a la fuerza todo al control de versiones, también lo ignorado (ahí están los secretos)';
+    }
+    // CA-004-02: restaurar el proyecto entero descarta los cambios sin confirmar y trae también la configuración protegida
+    if ((sub === 'checkout' || sub === 'restore') && f.objetivos.some((o) => esElProyectoEntero(o, ctx.aRelativa))
+      && !(sub === 'restore' && (f.largas.has('staged') || f.cortas.has('S')) && !f.largas.has('worktree') && !f.cortas.has('W'))) {
+      return `git ${sub} del proyecto entero: descarta tus cambios sin confirmar y restaura también la configuración protegida; hazlo por archivo`;
     }
     if (sub === 'push') {
       if (f.largas.has('force') || f.largas.has('delete') || f.largas.has('mirror') || f.largas.has('prune') || f.cortas.has('f') || f.cortas.has('d')) return 'git push forzado, de borrado o espejo';
@@ -1262,6 +2352,22 @@ function evaluarVerbo(argv, seg, ctx) {
   if (verbo === 'codex') {
     const k = objetivos.indexOf('features');
     if (k >= 0 && objetivos[k + 1] === 'disable' && objetivos.slice(k + 2).some((o) => /^(codex_)?hooks$/i.test(o))) return 'desactivar los hooks de la herramienta apaga el guardián';
+  }
+
+  // ── La orden de Fragua que cambia las exigencias de protección ──
+  /** ¿Es la orden de Fragua, llamada por su nombre o a través de otro programa? */
+  const esDeFragua = (/** @type {number} */ hasta) => verbo === 'fragua' || verbo === 'forge' || args.slice(0, hasta).some((a) => ORDEN_DE_FRAGUA.test(posix(a)));
+  const cs = args.findIndex((a, i) => a === 'config' && args[i + 1] === 'set');
+  if (cs >= 0 && /^(sandbox|modo|integraciones)(\.|$)/i.test(args[cs + 2] ?? '') && esDeFragua(cs)) {
+    return MOTIVO_ORDEN_DE_CONFIGURACION;
+  }
+  { const m = motivoForzado(argv); if (m) return m; }
+  // CA-005-01 (spec 2026-12-05-guardian-segunda-ronda): publicar fuera y volver a permitirlo lo hace la persona
+  const ci = args.indexOf('integraciones');
+  if (ci >= 0 && esDeFragua(ci)) {
+    let j = ci + 1;
+    while (j < args.length && args[j].startsWith('-')) j += args[j] === '--cwd' ? 2 : 1;
+    if (/^(aprobar|encender)$/.test(args[j] ?? '')) return MOTIVO_PUBLICACION;
   }
 
   // ── Escritura sobre archivos protegidos ──
@@ -1288,26 +2394,42 @@ function evaluarVerbo(argv, seg, ctx) {
   if (verbo === 'curl' || verbo === 'wget') destinos.push(...salidasDeDescarga(verbo, args));
   if ((verbo === 'awk' || verbo === 'gawk') && args.some((a) => /^(-i|--inplace|-iinplace)$/.test(a) || a === 'inplace')) destinos.push(...objetivos);
   destinos.push(...destinosDeCopia(verbo, args, objetivos));
+  if (CLIENTES_DE_BASE_DE_DATOS.has(verbo)) {
+    destinos.push(...objetivos);
+    // `.restore`, `.open`, `-cmd ".open …"`, `ATTACH '…'`: la ruta va dentro de un texto, no como argumento aparte
+    if (args.some((a) => textoNombraLaMemoria(a, ctx))) return MOTIVO_MEMORIA_POR_CLIENTE;
+  }
+  destinos.push(...salidasNombradas(verbo, args, objetivos));
   const alBorrar = VERBOS_QUE_BORRAN_O_MUEVEN.has(verbo);
   /** ¿Es crítica o un secreto? (con `esRutaCriticaOContenedora` al borrar o mover una carpeta que contiene rutas críticas) */
-  const esCriticaORetenida = (/** @type {string} */ rel) => esSecreto(rel) || (alBorrar ? esRutaCriticaOContenedora(rel) : esRutaCriticaDelGuardian(rel));
+  const esCriticaORetenida = (/** @type {string} */ rel) => esSecreto(rel) || esEstadoDeUsuario(rel) || (alBorrar ? esRutaCriticaOContenedora(rel) : esRutaCriticaDelGuardian(rel));
   for (const d of destinos) {
-    if (ctx.incierto && !esDestinoNulo(d) && !esAbsoluta(d)) return MOTIVO_CD_INCIERTO;
+    // Tras un cambio de carpeta que no se sabe, borrar una carpeta que se regenera sigue siendo trabajo ordinario (CA-007-01)
+    if (ctx.incierto && !esDestinoNulo(d) && !esAbsoluta(d) && !(VERBOS_DE_BORRADO.has(verbo) && CARPETA_QUE_SE_REGENERA.test(d))) return MOTIVO_CD_INCIERTO;
     const p = motivoDestinoProtegido(d, ctx.aRelativa, ctx.protegidaConfig);
     if (p) return `escritura sobre ${p}`;
     // CA-W03: comodines, llaves, variables y sustituciones que podrían alcanzar una ruta crítica o un secreto
     if (!esDestinoNulo(d) && expansionApuntaACritica(d, esCriticaORetenida)) return 'escritura sobre una ruta con comodín, llave o variable que podría ser la configuración o los archivos del propio guardián';
     // Copiar o extraer hacia la carpeta (no solo hacia un archivo) que contiene la configuración del guardián
     if (VERBOS_DE_COPIA.has(verbo) && !esDestinoNulo(d) && esCarpetaDeCopiaProtegida(ctx.aRelativa(d))) return 'copiar o extraer hacia una carpeta que contiene la configuración o los archivos del propio guardián';
+    // A la carpeta de la memoria de máquina solo se copian notas .md nombradas: cualquier otra cosa podría caer sobre indice.jsonl o memoria.db
+    if (VERBOS_DE_COPIA.has(verbo) && !esDestinoNulo(d) && segmentosNormalizados(ctx.aRelativa(d)).join('/') === '.sdd/memoria'
+      && objetivos.filter((o) => o !== d).some((o) => !NOTA_DE_MEMORIA.test(o.split(/[\/]/).pop() ?? ''))) return 'copiar o extraer hacia .sdd/memoria/ algo que no es una nota .md: podría sustituir la memoria que escribe una máquina';
     // Borrar o mover una carpeta que CONTIENE rutas críticas (`Rename-Item .claude .claude2`, `rm -rf .claude`) las toca igual (N9)
     if (VERBOS_QUE_BORRAN_O_MUEVEN.has(verbo) && !esDestinoNulo(d) && esRutaCriticaOContenedora(ctx.aRelativa(d))) return 'borrar o mover la carpeta que contiene la configuración o los archivos del propio guardián';
   }
+  // La carpeta de datos que contiene el estado de la persona no se borra ni se mueve; la configuración del proyecto, tampoco
+  if (alBorrar) {
+    const quitadas = VERBOS_DE_BORRADO.has(verbo) || objetivos.length < 2 ? objetivos : objetivos.slice(0, -1);
+    if (quitadas.some((o) => contieneEstadoDeUsuario(o) || contieneEstadoDeUsuario(ctx.aRelativa(o)))) return `borrar o mover la carpeta que contiene ${MOTIVO_ESTADO_DE_USUARIO}`;
+  }
+  { const m = motivoSobreConfiguracion(verbo, args, objetivos, seg, destinos, sedInPlace, ctx); if (m) return m; }
   const enlace = motivoEnlace(verbo, args, objetivos, ctx);
   if (enlace) return enlace;
   // .sdd/estado.json: escribir ahí a mano los campos de aprobación se bloquea (el resto del archivo es de los comandos /sdd.*)
   if ([...seg.redirs, ...destinos].some((d) => !esDestinoNulo(d) && esEstadoDelProyecto(ctx.aRelativa(d)))) {
     if (ctx.estado) ctx.estado.tocado = true;
-    if (tocaCamposDeAprobacion(argv.join(' '))) return MOTIVO_ESTADO;
+    if (tocaCamposDelEstado(argv.join(' '))) return MOTIVO_ESTADO;
   }
   // H07: reemplazar el estado ENTERO se bloquea aunque no nombre ningún campo (CA-004-01). Añadir (`>>`, `tee -a`) y fusionar con
   // un intérprete siguen juzgándose por contenido
@@ -1322,20 +2444,32 @@ function evaluarVerbo(argv, seg, ctx) {
     const leidos = verbo === 'dd' ? args.filter((a) => a.startsWith('if=')).map((a) => a.slice(3)) : objetivos;
     // En sed, awk, grep y similares el primer argumento es el guion o el patrón (`sed 's/.*\.//'`), no un archivo: no se mira como ruta con comodín
     const primeroEsPatron = verbo === 'sed' || verbo === 'awk' || verbo === 'gawk' || /^(e|f)?grep$|^(rg|ag|select-string|sls)$/.test(verbo);
-    for (let k = 0; k < leidos.length; k++) {
+    // En grep y similares, sin una opción que dé el patrón, el primero es un texto que se busca y no un archivo (CA-007-01)
+    const buscaPatron = /^((e|f)?grep|rg|ag)$/.test(verbo) && !cortas.has('e') && !cortas.has('f') && !largas.has('regexp') && !largas.has('file') && !largas.has('files');
+    for (let k = buscaPatron ? 1 : 0; k < leidos.length; k++) {
       const o = leidos[k];
       if (esSecreto(o) || esSecreto(ctx.aRelativa(o))) return 'lectura de un archivo de secretos';
       // `cat .en*`, `cat .{e,}nv`, `cat $HOME/.env`: el nombre lo completa el shell
       if (!(primeroEsPatron && k === 0) && expansionApuntaACritica(o, (rel) => esSecreto(rel))) return 'lectura de un archivo de secretos nombrado con un comodín, una llave o una variable';
     }
     // S01: el argumento lo pone una sustitución (`cat $(echo .env)`, ``cat `ls -a | grep en` ``, `cat "$(echo .env)"`): el nombre no se ve
-    if (sustitucionesDeArgumentos(seg, args).some((t) => !SUSTITUCION_DE_CARPETA_CONOCIDA.test(t.trim()))) return MOTIVO_LECTOR_SUSTITUIDO;
+    if (sustitucionesDeArgumentos(seg, args).some((t) => !sustitucionConocida(t.trim()))) return MOTIVO_LECTOR_SUSTITUIDO;
     // H4: la misma regla que `Read` (claves SSH, credenciales, .npmrc, .netrc), salvo `sed -i`, que edita y no lee (CA-003-03)
-    if (!sedInPlace) for (const o of leidos) if (esLecturaSensible(o) || esLecturaSensible(ctx.aRelativa(o))) return MOTIVO_LECTURA_SENSIBLE;
+    if (!sedInPlace) for (const o of leidos.slice(buscaPatron ? 1 : 0)) if (esLecturaSensible(o) || esLecturaSensible(ctx.aRelativa(o))) return MOTIVO_LECTURA_SENSIBLE;
   }
+  const esReservado = (/** @type {string} */ o) => esSecretoOCredencial(o, ctx.aRelativa);
+  if ((seg.lee ?? []).some(esReservado)) return MOTIVO_ENTRADA_SECRETA;
+  // `switch -File x` lee el archivo línea a línea (CA-001-01, tercera ronda)
+  if (verbo === 'switch') { const k = args.findIndex((a) => /^-f(i(le?)?)?$/i.test(a)); if (k >= 0 && args[k + 1] !== undefined && esReservado(args[k + 1])) return 'lectura de un archivo de secretos'; }
+  // Otras formas de enviar un secreto fuera (CA-005-01, tercera ronda)
+  if (verbo === 'rsync') { const r = sueltosDeRsync(args); if (r.length >= 2 && DESTINO_REMOTO.test(r[r.length - 1]) && r.slice(0, -1).some(esReservado)) return MOTIVO_CUERPO_SECRETO; }
+  if (verbo === 'start-bitstransfer' && args.some((a) => /^upload(reply)?$/i.test(a)) && objetivos.some(esReservado)) return MOTIVO_CUERPO_SECRETO;
+  if (VERBOS_DE_DESCARGA_PS.has(verbo) && args.some((a) => /^-fo(rm?)?$/i.test(a))
+    && (seg.bloques ?? []).some((t) => /(^|[\s=(])(get-item|gi|get-childitem|gci)\s/i.test(t) && t.split(/[\s'"=;(),]+/).some((x) => x !== '' && esReservado(x)))) return MOTIVO_CUERPO_SECRETO;
+  if (LECTORES_POR_NOMBRE.has(verbo) && objetivos.slice(verbo === 'jq' || verbo === 'yq' ? 1 : 0).some(esReservado)) return 'lectura de un archivo de secretos';
   // ── H2: un archivo de secretos como cuerpo de una petición (CA-002-01) ──
   if (VERBOS_DE_RED.has(verbo)) {
-    for (const c of archivosComoCuerpo(args)) {
+    for (const c of archivosComoCuerpo(args, verbo)) {
       if (esSecreto(c) || esSecreto(ctx.aRelativa(c)) || esLecturaSensible(c) || esLecturaSensible(ctx.aRelativa(c))) return MOTIVO_CUERPO_SECRETO;
     }
   }
@@ -1344,10 +2478,14 @@ function evaluarVerbo(argv, seg, ctx) {
   if (INTERPRETES.has(verbo)) {
     // S04: mostrar el entorno entero desde un programa de una línea (`console.log(process.env)`, `print(os.environ)`, `node -p process.env`)
     if (args.some((a) => VOLCADO_DESDE_CODIGO.test(a)) || ((verbo === 'node' || verbo === 'nodejs') && args.some((a, n) => /^(-p|--print|-pe)$/.test(args[n - 1] ?? '') && /^\s*process\.env\s*$/.test(a)))) return MOTIVO_VOLCADO_CODIGO;
+    const deCodigo = esInterpreteDeCodigo(verbo);
+    if (deCodigo && ctx.codigo) ctx.codigo.usado = true;
     for (const a of args) {
       if (a.length < 3) continue;
       const escribe = MARCAS_ESCRITURA.test(a);
       if (escribe && ctx.incierto) return MOTIVO_CD_INCIERTO;
+      if (deCodigo && REGISTRA_DESDE_CODIGO.test(a)) return MOTIVO_REGISTRO_DESDE_CODIGO;
+      if (deCodigo && escribe && codigoNombraElEstado(a)) return `un intérprete que escribe en ${MOTIVO_ESTADO_DE_USUARIO}`;
       // S-03 (spec 2026-12-04): textos unidos uno junto a otro (`'.e'+'nv'`) forman el nombre al ejecutarse; se miran también unidos.
       // Es la forma más simple de ofuscar, no todas: `join`, `fromCharCode`, base64 o una variable siguen pasando (límite declarado).
       const unida = a.replace(/(['"`])\s*\+\s*(['"`])/g, '');
@@ -1357,6 +2495,9 @@ function evaluarVerbo(argv, seg, ctx) {
         const trozo = crudo.replace(/^[<>+|&]+/, '');   // `open F,">.claude/x"` (perl) o `print > ".claude/x"` (awk): el `>` va pegado a la ruta
         if (trozo === '' ) continue;
         if (esSecreto(trozo)) return 'un intérprete que toca un archivo de secretos';
+        // Verificación 2026-12-05, N4: abrir la memoria de máquina con una biblioteca de bases de datos (`sqlite3.connect`, `node:sqlite`)
+        if (deCodigo && USA_UNA_BASE_DE_DATOS.test(a) && (esMemoriaDeMaquina(ctx.aRelativa(trozo)) || expansionApuntaACritica(ctx.aRelativa(trozo), esMemoriaDeMaquina))) return `un intérprete que abre ${MOTIVO_MEMORIA_POR_CLIENTE.replace(/^abrir o restaurar /, '')}`;
+        if (deCodigo && MARCAS_DE_CAMBIO.test(a) && nombraLaConfiguracion(trozo, ctx) && configuracionExiste(trozo, ctx)) return `un intérprete que puede ${MOTIVO_CONFIGURACION}`;
         if (escribe && esEstadoDelProyecto(ctx.aRelativa(trozo))) {
           if (ctx.estado) ctx.estado.tocado = true;
           if (tocaCamposDeAprobacion(a)) return 'un intérprete que ' + MOTIVO_ESTADO;
@@ -1445,32 +2586,318 @@ function ordenDentroDeEnvoltura(verbo, args) {
     const c = args.findIndex((x) => /^create$/i.test(x));
     return c >= 0 && args[c + 1] !== undefined ? args.slice(c + 1).join(' ') : null;
   }
-  // start-process / saps: el programa y su -ArgumentList
+  // start-process / saps: el programa y su -ArgumentList (que puede empezar por guiones: son argumentos del programa)
   const al = args.findIndex((x) => /^-(argumentlist|args)$/i.test(x));
-  const programa = args.find((x, i) => !x.startsWith('-') && (al < 0 || i < al) && !/^-/.test(args[i - 1] ?? '') ) ?? args.find((x) => !x.startsWith('-')) ?? '';
-  if (al < 0) return programa;
+  if (al < 0) return ordenPorPosicion(args);
+  const programa = args.find((x, i) => !x.startsWith('-') && i < al && !/^-/.test(args[i - 1] ?? '') ) ?? args.find((x) => !x.startsWith('-')) ?? '';
   const resto = [];
-  for (let i = al + 1; i < args.length && !/^-[A-Za-z]+$/.test(args[i]); i++) resto.push(args[i]);
+  for (let i = al + 1; i < args.length && !PARAMETROS_DE_START_PROCESS.test(args[i]); i++) resto.push(args[i]);
   return `${programa} ${resto.join(' ')}`;
 }
 
+const PARAMETROS_DE_START_PROCESS = /^-(filepath|credential|loaduserprofile|nonewwindow|passthru|redirectstandard(error|input|output)|usenewenvironment|verb|wait|windowstyle|workingdirectory|verbose)$/i;
+/** Los de Start-Process que se llevan la palabra siguiente */
+const VALORES_DE_START_PROCESS = ['credential', 'redirectstandardoutput', 'redirectstandarderror', 'redirectstandardinput', 'verb', 'windowstyle', 'workingdirectory'];
+
 /**
- * Quita envoltorios (sudo, env X=1, xargs…) y expande `bash -c '…'` en comandos aparte.
+ * `Start-Process programa "argumentos"`, sin `-ArgumentList`: el primer argumento suelto es el programa (salvo `-FilePath`) y los
+ * siguientes son sus argumentos (CA-002-01, tercera ronda). @param {string[]} args @returns {string}
+ */
+function ordenPorPosicion(args) {
+  let programa = null;
+  /** @type {string[]} */ const sueltos = [];
+  for (let i = 0; i < args.length; i++) {
+    const m = /^-([A-Za-z]+)$/.exec(args[i]);
+    if (!m) { sueltos.push(args[i]); continue; }
+    const p = m[1].toLowerCase();
+    if ('filepath'.startsWith(p)) programa = args[++i] ?? '';
+    else if (p.length > 1 && VALORES_DE_START_PROCESS.some((n) => n.startsWith(p))) i++;
+  }
+  return [programa ?? sueltos.shift() ?? '', ...sueltos].join(' ');
+}
+
+/** Opciones de `rsync` cuyo valor, en la palabra siguiente, no es un origen que se envíe: filtros, la conexión y sus archivos */
+const RSYNC_CON_VALOR = /^(--(exclude|include|filter|rsh|exclude-from|include-from|files-from|password-file|log-file)|-[A-Za-z]*[ef])$/;
+/** Los orígenes y el destino de una orden `rsync` (R003, cuarta ronda) @param {string[]} args @returns {string[]} */
+function sueltosDeRsync(args) {
+  /** @type {string[]} */ const sueltos = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--') { sueltos.push(...args.slice(i + 1)); break; }
+    if (RSYNC_CON_VALOR.test(args[i])) i++;
+    else if (!args[i].startsWith('-')) sueltos.push(args[i]);
+  }
+  return sueltos;
+}
+
+/** Opciones de `npm` y `npx` que se llevan la palabra siguiente */
+const EJECUTOR_CON_VALOR = /^(-w|--workspace|--prefix|-C)$/;
+
+/**
+ * La orden que `npx -c` o `npm exec -c` (también `--call`) reciben como texto, o null (CA-002-01, tercera ronda). En `npx`, lo que
+ * va detrás del paquete ya son sus opciones (`npx jest -c x` no cuenta).
+ * @param {string} verbo @param {string[]} args @returns {string|null}
+ */
+function textoDeEjecutor(verbo, args) {
+  let a = args;
+  if (verbo === 'npm') {
+    let k = 0;
+    while (k < a.length && a[k].startsWith('-')) k += EJECUTOR_CON_VALOR.test(a[k]) ? 2 : 1;
+    if (!/^(exec|x)$/.test(a[k] ?? '')) return null;
+    a = a.slice(k + 1);
+  } else if (verbo !== 'npx') return null;
+  for (let i = 0; i < a.length && a[i] !== '--'; i++) {
+    const m = /^(?:-c|--call)(?:=([\s\S]*))?$/.exec(a[i]);
+    if (m) return m[1] ?? a[i + 1] ?? '';
+    if (verbo === 'npx') {
+      if (a[i] === '-p' || a[i] === '--package' || EJECUTOR_CON_VALOR.test(a[i])) i++;
+      else if (!a[i].startsWith('-')) break;
+    }
+  }
+  return null;
+}
+
+/** El texto que escribe un `echo` o un `printf` literal, o null @param {string} orden */
+function textoDeEco(orden) {
+  const segs = segmentar(orden, MAX_PROFUNDIDAD);
+  if (segs.length !== 1 || !/^(echo|printf)$/.test(normalizarVerbo(segs[0].argv[0] ?? ''))) return null;
+  const t = textoQueEscribe(segs[0].argv);
+  return t === null || t.trim() === '' ? null : t;
+}
+
+/**
+ * Lo que entra por la tubería al segmento `k`, cuando es un texto literal de la orden: lo que escribe la anterior (`echo`, `printf`)
+ * o el documento en línea que `cat` pasa, también si por medio hay un `tee` (CA-004-01).
+ * @param {Segmento[]} segs @param {number} k @param {number} prof @returns {string|null}
+ */
+function textoEntregado(segs, k, prof) {
+  let j = k - 1;
+  while (j > 0 && segs[j - 1].entuba && segs[j].heredoc === undefined && normalizarVerbo(desenvolver(segs[j].argv, prof).argv[0] ?? '') === 'tee') j--;
+  const s = segs[j];
+  // Los argumentos de `tee` son copias: lo que pasa sigue siendo el documento. A `cat` un archivo nombrado le cambiaría la entrada
+  if (s.heredoc !== undefined && (normalizarVerbo(s.argv[0] ?? '') === 'tee' || s.argv.slice(1).every((a) => a.startsWith('-')))) return s.heredoc;
+  return textoQueEscribe(desenvolver(s.argv, prof).argv);
+}
+
+/** Un destino de `rsync` en otro equipo (`usuario@equipo:ruta`, `equipo:ruta`, `rsync://`); una unidad de Windows no lo es */
+const DESTINO_REMOTO = /^(rsync:\/\/|(?:[^/\\:@]+@)?[^/\\:@]{2,}::?)/;
+/** ¿Es un secreto o una credencial, escrito tal cual o con un comodín? @param {string} o @param {(r: string) => string} aRelativa */
+const esSecretoOCredencial = (o, aRelativa) => esSecreto(o) || esSecreto(aRelativa(o)) || esLecturaSensible(o) || esLecturaSensible(aRelativa(o)) || expansionApuntaACritica(o, (rel) => esSecreto(rel));
+
+/** `Get-Item .env | Get-Content`: el archivo que se lee llega por la tubería (CA-005-01) @param {Segmento[]} segs @param {number} k @param {string[]} argv @param {(r: string) => string} aRelativa */
+function motivoLeeLoQueLlega(segs, k, argv, aRelativa) {
+  const verbo = normalizarVerbo(argv[0] ?? '');
+  const args0 = argv.slice(1);
+  const sueltos = args0.filter((a, n) => !a.startsWith('-') && !/^-(totalcount|tail|head|first|last|readcount|encoding|delimiter)$/i.test(args0[n - 1] ?? '')).length;
+  // `cat` y `type` solo cuentan detrás de `Get-Item` o `Get-ChildItem`: en una terminal de tipo Unix `ls x | cat` muestra el nombre
+  const alias = verbo === 'cat' || verbo === 'type';
+  if (!(((verbo === 'get-content' || verbo === 'gc' || alias) && sueltos === 0) || ((verbo === 'select-string' || verbo === 'sls') && sueltos <= 1))) return null;
+  for (let j = k - 1; j >= 0 && segs[j].entuba; j--) {
+    const [v, ...args] = segs[j].argv;
+    if ((alias ? /^(get-item|gi|get-childitem|gci)$/ : /^(get-item|gi|get-childitem|gci|ls|dir)$/).test(normalizarVerbo(v ?? '')) && args.some((a) => !a.startsWith('-') && esSecretoOCredencial(a, aRelativa))) return 'lectura de un archivo de secretos que llega por una tubería';
+  }
+  return null;
+}
+
+/** La terminal que ejecuta el texto que `verbo` recibe por dentro (CA-001-03) @param {string} v @returns {Lectura|null} */
+function lecturaDelInterior(v) {
+  if (['bash', 'sh', 'zsh', 'dash', 'ksh', 'eval', 'wsl', 'su', 'runuser', 'env'].includes(v)) return 'posix';
+  if (['powershell', 'pwsh', 'start-process', 'saps', 'invoke-command', 'icm', 'invoke-expression', 'iex'].includes(v)) return 'powershell';
+  return v === 'cmd' || v === 'wmic' || v === 'forfiles' ? 'cmd' : null;
+}
+
+const MOTIVO_ORDEN_CODIFICADA = 'una orden entregada codificada (-EncodedCommand): no se puede leer lo que haría, así que no se ejecuta';
+
+/** Parámetros de powershell y pwsh que se llevan la palabra siguiente (o su prefijo de al menos tres letras) */
+const PARAMETROS_PS_CON_VALOR = ['executionpolicy', 'windowstyle', 'outputformat', 'inputformat', 'workingdirectory', 'configurationname', 'psconsolefile', 'custompipename', 'settingsfile', 'version'];
+const ALIAS_PS_CON_VALOR = new Set(['ep', 'ex', 'w', 'o', 'of', 'if', 'wd', 'v']);
+
+/**
+ * Qué ejecuta `powershell`/`pwsh` con estos argumentos: la orden (tras `-Command` o un prefijo suyo, o el primer argumento suelto), nada que
+ * leer (`-File`), o una orden codificada.
+ * @param {string[]} args @returns {{ orden: string|null, codificada: boolean }}
+ */
+function ordenDePowerShell(args) {
+  for (let i = 0; i < args.length; i++) {
+    const m = /^(?:--?|\/|[–-―])([A-Za-z]+)(?::(.*))?$/s.exec(args[i]);
+    if (!m) return { orden: args.slice(i).join(' '), codificada: false };
+    const p = m[1].toLowerCase();
+    if (p === 'e' || p === 'ec' || (p.startsWith('en') && 'encodedcommand'.startsWith(p))) return { orden: null, codificada: true };
+    if ('command'.startsWith(p) || p === 'commandwithargs' || p === 'cwa') return { orden: [m[2] ?? '', ...args.slice(i + 1)].join(' ').trim(), codificada: false };
+    if ('file'.startsWith(p)) break;
+    if (m[2] === undefined && (ALIAS_PS_CON_VALOR.has(p) || (p.length > 2 && PARAMETROS_PS_CON_VALOR.some((n) => n.startsWith(p))))) i++;
+  }
+  return { orden: null, codificada: false };
+}
+
+/** `wsl [opciones] [--exec] orden`: lo que ejecuta en el subsistema. `directa`: sin pasar por la shell de dentro. @param {string[]} args */
+function ordenDeWsl(args) {
+  let i = 0;
+  for (; i < args.length; i++) {
+    const x = args[i];
+    if (x === '--') { i++; break; }
+    if (x === '-e' || x === '--exec') return { argv: args.slice(i + 1), directa: true };
+    if (/^(-d|--distribution|--distribution-id|-u|--user|--cd|--shell-type)$/.test(x)) { i++; continue; }
+    if (!x.startsWith('-')) break;
+  }
+  return { argv: args.slice(i), directa: false };
+}
+
+/** Opciones de cada envoltorio que se llevan la palabra siguiente: sin saltarla, esa palabra se tomaba por la orden */
+const OPCIONES_CON_VALOR_DE_ENVOLTORIO = /** @type {Readonly<Record<string, RegExp>>} */ (Object.freeze({
+  sudo: /^(-[ughpCTrtDRU]|--(user|group|host|prompt|chdir|role|type|close-from|command-timeout|chroot|other-user))$/,
+  doas: /^-[uC]$/,
+  env: /^(-[uC]|--(unset|chdir))$/,
+  nice: /^(-n|--adjustment)$/,
+  timeout: /^(-[ks]|--(kill-after|signal))$/,
+  ionice: /^(-[cnp]|--(class|classdata|pid))$/,
+  stdbuf: /^(-[ioe]|--(input|output|error))$/,
+  exec: /^-a$/,
+  pkexec: /^--user$/,
+  strace: /^-[eopsuEPSXabI]$/,
+  ltrace: /^-[eopsunalADFX]$/,
+  watch: /^(-n|--interval|-q|--equexit)$/,
+  parallel: /^(-[jnNLIPS]|--(jobs|max-args|colsep|delimiter|results|joblog))$/,
+  flock: /^(-[wE]|--(timeout|wait|conflict-exit-code))$/,
+}));
+
+/** Terminales de tipo Unix */
+const SHELLS_POSIX = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
+
+/**
+ * La orden de `bash -c`, esté donde esté la bandera (`-cx`, `-c -x`, `-eo pipefail -c`): el primer argumento que no es una opción,
+ * y lo que le sigue. Null si no hay `-c`.
+ * @param {string[]} args @returns {{ conC: boolean, resto: string[] }}
+ */
+function opcionesDePosix(args) {
+  let conC = false;
+  let i = 0;
+  for (; i < args.length; i++) {
+    const x = args[i];
+    if (x === '--') { i++; break; }
+    if (!/^[-+]./.test(x)) break;
+    if (x.startsWith('--')) { if (/^--(rcfile|init-file)$/.test(x)) i++; continue; }
+    if (x.startsWith('-') && x.includes('c')) conC = true;
+    if (/[oO]$/.test(x)) i++;
+  }
+  return { conC, resto: args.slice(i) };
+}
+
+/**
+ * El texto literal que la orden anterior de una tubería escribe, cuando se puede saber (`echo`, `printf`, o un texto de PowerShell)
+ * @param {string[]} argv  ya sin envoltorios @returns {string|null}
+ */
+function textoQueEscribe(argv) {
+  const v = normalizarVerbo(argv[0] ?? '');
+  if (v === 'echo' || v === 'write-output') return argv.slice(1).filter((a, i) => !(i === 0 && /^-[neE]+$/.test(a))).join(' ');
+  if (v === 'printf') {
+    const a = argv.slice(1);
+    return (a.length > 1 && a[0].includes('%') ? a.slice(1).join('\n') : a.join(' ')).replace(/\\n/g, '\n');
+  }
+  return argv.length === 1 && /\s/.test(argv[0]) ? argv[0] : null;
+}
+
+/**
+ * ¿Ejecuta esta orden lo que le llega por la entrada? `shell`: es una orden de terminal; `codigo`: es un programa de un intérprete.
+ * @param {string} verbo @param {string[]} args @returns {'posix'|'powershell'|'codigo'|null}
+ */
+function ejecutaLaEntrada(verbo, args) {
+  if (verbo === 'iex' || verbo === 'invoke-expression') return args.length === 0 ? 'powershell' : null;
+  if (verbo === 'powershell' || verbo === 'pwsh') return args.every((a) => a === '-' || /^-(noprofile|nop|noninteractive|noni|nologo|command|c)$/i.test(a)) ? 'powershell' : null;
+  if (SHELLS_POSIX.has(verbo)) {
+    const o = opcionesDePosix(args);
+    return !o.conC && (o.resto.length === 0 || args.some((a) => /^-[A-Za-z]*s/.test(a)) || o.resto[0] === '-') ? 'posix' : null;
+  }
+  return /^(node|nodejs|python|python3|py|ruby|perl|php)$/.test(verbo) && args.every((a) => a === '-') ? 'codigo' : null;
+}
+
+/**
+ * Quita las opciones que preceden a la orden envuelta. `env -S "…"` lleva la orden en un texto: se entrega a `texto`.
+ * @param {string} v @param {string[]} resto @param {(orden: string) => void} texto @returns {string[]}
+ */
+function sinOpcionesDeEnvoltorio(v, resto, texto) {
+  let a = resto;
+  while (a.length > 0) {
+    const x = a[0];
+    if (v === 'env') {
+      const s = /^(?:-S|--split-string)(?:=?(.+))?$/s.exec(x);
+      if (s) { texto([s[1] ?? '', ...a.slice(1)].join(' ')); return []; }
+    }
+    // `start /b orden`, `start "" /d carpeta orden` (cmd)
+    if (v === 'start') {
+      if (x === '' || /^\/(b|i|min|max|wait|high|low|normal|realtime|abovenormal|belownormal|separate|shared)$/i.test(x)) { a = a.slice(1); continue; }
+      if (/^\/(d|node|affinity)$/i.test(x)) { a = a.slice(2); continue; }
+      if (/^\/d./i.test(x)) { a = a.slice(1); continue; }
+    }
+    if (!x.startsWith('-')) break;
+    a = a.slice(Object.hasOwn(OPCIONES_CON_VALOR_DE_ENVOLTORIO, v) && OPCIONES_CON_VALOR_DE_ENVOLTORIO[v].test(x) ? 2 : 1);
+  }
+  return a;
+}
+
+/**
+ * Quita envoltorios (sudo, env X=1, xargs, wsl…) y expande en órdenes aparte lo que otra lleva dentro (`bash -c '…'`, `cmd /c …`).
  * @param {string[]} argv
  * @param {number} profundidad
- * @returns {{ argv: string[], internos: Segmento[], profundo: boolean }}
+ * @returns {{ argv: string[], internos: Segmento[], otras: Segmento[][], ilegible: string|null }}  `internos`: lo de dentro, lectura literal;
+ *   `otras`: lo de dentro leído como lo lee la terminal que lo ejecuta, cuando da algo distinto; `ilegible`: por qué no se puede juzgar
  */
 function desenvolver(argv, profundidad) {
   let a = [...argv];
   /** @type {Segmento[]} */
   const internos = [];
+  /** @type {Segmento[][]} */
+  const otras = [];
+  /** Lo que ya no se puede seguir (demasiados niveles, orden codificada) se bloquea en vez de dejarlo sin evaluar @type {string|null} */
+  let ilegible = null;
+  const dentro = (/** @type {string} */ texto, /** @type {string} */ verbo) => {
+    if (texto.trim() === '') return;
+    if (profundidad >= MAX_PROFUNDIDAD) { ilegible = MOTIVO_DEMASIADO_PROFUNDO; return; }
+    const literal = segmentar(texto, profundidad + 1);
+    internos.push(...literal);
+    const lectura = lecturaDelInterior(verbo);
+    if (!lectura) return;
+    for (const l of /** @type {Lectura[]} */ (lectura === 'powershell' ? ['powershell', 'bloques'] : [lectura])) {
+      const propia = segmentar(texto, profundidad + 1, l);
+      if (JSON.stringify(propia) !== JSON.stringify(literal)) otras.push(propia);
+    }
+  };
   for (let vueltas = 0; vueltas < 8 && a.length > 0; vueltas++) {
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(a[0])) { a = a.slice(1); continue; }
     if (PALABRAS_DE_SINTAXIS.has(a[0])) { a = a.slice(1); continue; }
+    // `{cat,.env}`: la shell lo convierte en dos palabras
+    if (/^\{[^{}\s]*,[^{}]*\}$/.test(a[0])) { a = [...a[0].slice(1, -1).split(',').filter(Boolean), ...a.slice(1)]; continue; }
     const v = normalizarVerbo(a[0]);
+    if (v === 'wsl') {
+      const w = ordenDeWsl(a.slice(1));
+      a = w.argv;
+      // Sin `--exec`, la shell de dentro vuelve a leer el texto (`wsl "rm -rf x"`)
+      if (!w.directa) dentro(a.join(' '), 'wsl');
+      continue;
+    }
+    if (v === 'script') {
+      const k = a.findIndex((x) => /^(-[A-Za-z]*c|--command)$/.test(x) || x.startsWith('--command='));
+      if (k > 0) { dentro(a[k].startsWith('--command=') ? a[k].slice(10) : a[k + 1] ?? '', 'sh'); a = []; continue; }
+      break;
+    }
     if (ENVOLTORIOS.has(v)) {
-      a = a.slice(1);
-      while (a.length > 0 && a[0].startsWith('-')) a = a.slice(1);
+      // En PowerShell `start` es Start-Process: un argumento entre comillas son los argumentos del programa (CA-002-01)
+      if (v === 'start' && a.slice(2).some((x) => /\s/.test(x))) dentro(ordenPorPosicion(a.slice(1)), 'start-process');
+      a = sinOpcionesDeEnvoltorio(v, a.slice(1), (t) => dentro(t, 'env'));
+      // `coproc NOMBRE { órdenes; }`: el nombre no es la orden
+      if (v === 'coproc' && a[1] === '{') a = a.slice(1);
+      // `flock cerrojo orden` y `flock cerrojo -c 'orden'`
+      if (v === 'flock') {
+        a = a.slice(1);
+        if (/^(-c|--command)$/.test(a[0] ?? '')) { dentro(a[1] ?? '', 'sh'); a = []; }
+        continue;
+      }
+      // `watch` entrega lo que recibe a una terminal; `parallel orden ::: a b` la ejecuta con esos argumentos
+      if (v === 'watch') dentro(a.join(' '), 'sh');
+      if (v === 'parallel' && a.includes(':::')) {
+        const k = a.indexOf(':::');
+        const entradas = a.slice(k + 1).filter((x) => !/^:::+\+?$/.test(x));
+        if (k === 1 && /\s/.test(a[0])) { dentro(`${a[0]} ${entradas.join(' ')}`, 'sh'); a = []; } else a = [...a.slice(0, k), ...entradas];
+      }
       // `timeout 5 rm …`, `nice -n 5 rm …`: el valor que sigue no es la orden
       if (ENVOLTORIOS_CON_VALOR.has(v) && a.length > 1 && VALOR_NUMERICO.test(a[0])) a = a.slice(1);
       continue;
@@ -1478,24 +2905,41 @@ function desenvolver(argv, profundidad) {
     break;
   }
   const v = normalizarVerbo(a[0] ?? '');
+  const args = a.slice(1);
   // PowerShell y cmd: la orden va dentro de otro argumento (`Start-Process cmd -ArgumentList '/c …'`, `Invoke-Command { … }`, `iex '…'`, `wmic process call create '…'`)
-  if (profundidad >= MAX_PROFUNDIDAD && ENVOLTURAS_DE_TEXTO.has(v) && a.length > 1) return { argv: a, internos, profundo: true };
-  const interna = ordenDentroDeEnvoltura(v, a.slice(1));
-  if (interna !== null && interna.trim() !== '') internos.push(...segmentar(interna, profundidad + 1));
-  /** Hay un `-c` o un `eval` que ya no se puede seguir (demasiados niveles): se bloquea en vez de dejarlo sin evaluar */
-  let profundo = false;
-  if (v === 'eval' && a.length > 1) {
-    if (profundidad < MAX_PROFUNDIDAD) internos.push(...segmentar(a.slice(1).join(' '), profundidad + 1)); else profundo = true;
+  if (profundidad >= MAX_PROFUNDIDAD && ENVOLTURAS_DE_TEXTO.has(v) && a.length > 1) return { argv: a, internos, otras, ilegible: MOTIVO_DEMASIADO_PROFUNDO };
+  const interna = ordenDentroDeEnvoltura(v, args);
+  if (interna !== null) dentro(interna, v);
+  if (v === 'eval') dentro(args.join(' '), v);
+  { const t = textoDeEjecutor(v, args); if (t !== null) dentro(t, 'sh'); }
+  if (v === 'su' || v === 'runuser') {
+    const c = args.findIndex((x) => x === '-c' || x === '--command');
+    if (c >= 0) dentro(args[c + 1] ?? '', v);
+    else if (v === 'runuser' && args.includes('--')) dentro(args.slice(args.indexOf('--') + 1).join(' '), v);
+  }
+  if (v === 'forfiles') {
+    const c = args.findIndex((x) => /^[/-]c$/i.test(x));
+    if (c >= 0) dentro(args[c + 1] ?? '', v);
   }
   if (SHELLS_C.has(v)) {
-    for (let i = 1; i < a.length; i++) {
-      if (/^(-[a-z]*c|-command|\/c|\/k)$/i.test(a[i]) && a[i + 1] !== undefined) {
-        if (profundidad < MAX_PROFUNDIDAD) internos.push(...segmentar(a.slice(i + 1).join(' '), profundidad + 1)); else profundo = true;
-        break;
-      }
+    /** @type {Set<string>} */
+    const ordenes = new Set();
+    const c = args.findIndex((x, i) => /^(-[a-z]*c|-command|\/c|\/k)$/i.test(x) && args[i + 1] !== undefined);
+    if (c >= 0) ordenes.add(args.slice(c + 1).join(' '));
+    if (SHELLS_POSIX.has(v)) { const o = opcionesDePosix(args); if (o.conC && o.resto.length > 0) ordenes.add(o.resto.join(' ')); }
+    if (v === 'powershell' || v === 'pwsh') {
+      const ps = ordenDePowerShell(args);
+      if (ps.codificada) ilegible = MOTIVO_ORDEN_CODIFICADA;
+      else if (ps.orden) ordenes.add(ps.orden);
     }
+    // `cmd //c …` (como lo escribe Git Bash) y `cmd /c"…"` con la orden pegada
+    if (v === 'cmd') {
+      const k = args.findIndex((x) => /^\/{1,2}[ck]/i.test(x));
+      if (k >= 0) ordenes.add([args[k].replace(/^\/{1,2}[ck]/i, ''), ...args.slice(k + 1)].join(' ').trim());
+    }
+    for (const o of ordenes) dentro(o, v);
   }
-  return { argv: a, internos, profundo };
+  return { argv: a, internos, otras, ilegible };
 }
 
 /**
@@ -1520,11 +2964,12 @@ export function motivoParcheSobreEstado(parche, aRelativa, existe) {
  * `apply_patch` escrito como orden de terminal: sus rutas van en las cabeceras del parche (el cuerpo del here-doc es texto literal
  * para el troceador). Incluye el destino de `*** Move to:` (H02, CA-002-03).
  * @param {string} cmd @param {(r: string) => string} aRelativa @param {((r: string) => boolean)|undefined} protegidaConfig
+ * @param {((r: string) => boolean)|undefined} existe  sobre la ruta relativa al proyecto
  * @returns {string|null}
  */
-function motivoParcheEnTerminal(cmd, aRelativa, protegidaConfig) {
+function motivoParcheEnTerminal(cmd, aRelativa, protegidaConfig, existe) {
   if (!/\*\*\* Begin Patch/.test(cmd) || !/(^|[\s;&|(\/])apply_?patch(\.\w+)?(\s|<|$)/i.test(cmd)) return null;
-  const estado = motivoParcheSobreEstado(cmd, aRelativa, () => true);
+  const estado = motivoParcheSobreEstado(cmd, aRelativa, () => true) ?? motivoParcheSobreProteccion(cmd, aRelativa, (r) => (existe ? existe(aRelativa(r)) : true));
   if (estado) return estado;
   for (const m of cmd.matchAll(/^\*\*\* (Add File|Update File|Delete File|Move to):\s*(.+?)\s*$/gm)) {
     const p = motivoDestinoProtegido(m[2], aRelativa, protegidaConfig);
@@ -1534,16 +2979,56 @@ function motivoParcheEnTerminal(cmd, aRelativa, protegidaConfig) {
 }
 
 /**
+ * Las lecturas de una orden que dan algo distinto entre sí (spec 2026-12-04-guardian-escapes-y-otras-ordenes, CA-001-01).
+ * @param {string} cmd @param {Dialecto|undefined} dialecto @returns {Segmento[][]}
+ */
+function lecturasDistintas(cmd, dialecto) {
+  /** @type {Map<string, Segmento[]>} */
+  const vistas = new Map();
+  for (const lectura of lecturasPara(dialecto)) { const segs = segmentar(cmd, 0, lectura); vistas.set(JSON.stringify(segs), segs); }
+  return [...vistas.values()];
+}
+
+/** @typedef {{ aRelativa?: (rutaTal: string) => string, protegidaConfig?: (rutaRelativa: string) => boolean, existe?: (rutaRelativa: string) => boolean }} OpcionesDeReglas */
+
+/**
  * Evalúa un comando de shell. Devuelve el motivo si hay que bloquearlo, o null.
  * @param {string} cmd
- * @param {{ aRelativa?: (rutaTal: string) => string, protegidaConfig?: (rutaRelativa: string) => boolean }} [opciones]
+ * @param {OpcionesDeReglas & { dialecto?: Dialecto }} [opciones]
+ *   `dialecto`: la terminal que va a ejecutar la orden; sin él se juzga con las reglas de todas. `existe`: si hay un archivo en
+ *   esa ruta (sin él se supone que sí, y reemplazar la configuración se detiene)
  * @returns {{ motivo: string, segmento: string } | null}
  */
 export function evaluarComando(cmd, opciones = {}) {
+  return juzgarLecturas(String(cmd ?? ''), () => lecturasDistintas(cmd, opciones.dialecto), opciones);
+}
+
+/**
+ * Como `evaluarComando`, para una orden que ya viene separada en argumentos (la que declara un servidor de herramientas): no hay
+ * comillas ni escapes que leer.
+ * @param {string[]} argv @param {OpcionesDeReglas} [opciones]
+ * @returns {{ motivo: string, segmento: string } | null}
+ */
+export function evaluarArgumentos(argv, opciones = {}) {
+  return juzgarLecturas(argv.join(' '), () => [[{ argv: [...argv], redirs: [] }]], opciones);
+}
+
+/**
+ * @param {string} cmd  el texto de la orden @param {() => Segmento[][]} lecturas
+ * @param {OpcionesDeReglas} opciones
+ * @returns {{ motivo: string, segmento: string } | null}
+ */
+function juzgarLecturas(cmd, lecturas, opciones) {
   const aRelativaBase = opciones.aRelativa ?? posix;
   /** Carpeta vigente tras los cd de la orden: '' = la actual; null = no se pudo resolver (falla cerrado). @type {string|null} */
   let base = '';
   const estado = { tocado: false };
+  const config = { anadida: false };
+  const codigo = { usado: false };
+  /** Alguna orden llama a .NET (para borrar, escribir o fijar una variable): sus argumentos se leen del texto entero */
+  let borradoDotNet = false;
+  let escrituraDotNet = false;
+  let variableDotNet = false;
   /** @param {Segmento[]} segs @param {number} prof @returns {{motivo:string, segmento:string}|null} */
   const recorrer = (segs, prof) => {
     for (let k = 0; k < segs.length; k++) {
@@ -1553,8 +3038,9 @@ export function evaluarComando(cmd, opciones = {}) {
         const fuga = motivoEntorno(segs, k, prof);
         if (fuga) return { motivo: fuga, segmento: seg.argv.join(' ').slice(0, 120) };
       }
-      const { argv, internos, profundo } = desenvolver(seg.argv, prof);
-      if (profundo) return { motivo: MOTIVO_DEMASIADO_PROFUNDO, segmento: seg.argv.join(' ').slice(0, 120) };
+      { const mp = motivoPermisoDeIntegraciones(seg.argv); if (mp) return { motivo: mp, segmento: seg.argv.join(' ').slice(0, 120) }; }
+      const { argv, internos, otras, ilegible } = desenvolver(seg.argv, prof);
+      if (ilegible) return { motivo: ilegible, segmento: seg.argv.join(' ').slice(0, 120) };
       const verboCd = normalizarVerbo(argv[0] ?? '');
       if (VERBOS_CD.has(verboCd)) base = carpetaTrasCd(verboCd, argv.slice(1), base);
       const baseAhora = base;
@@ -1564,13 +3050,67 @@ export function evaluarComando(cmd, opciones = {}) {
         protegidaConfig: opciones.protegidaConfig,
         incierto: baseAhora === null,
         estado,
+        config,
+        codigo,
+        existe: opciones.existe ? (/** @type {string} */ t) => /** @type {(r: string) => boolean} */ (opciones.existe)(ctx.aRelativa(t)) : undefined,
       };
       { const mr = motivoCarpetaPorRed(segs, k, prof, ctx.aRelativa); if (mr) return { motivo: mr, segmento: seg.argv.join(' ').slice(0, 120) }; }
+      { const mb = motivoBorraRecorriendo(segs, k, argv, ctx); if (mb) return { motivo: mb, segmento: seg.argv.join(' ').slice(0, 120) }; }
+      // N4: el texto que llega por una tubería a un cliente de base de datos (`echo ".restore …" | sqlite3 x.db`)
+      if (k > 0 && segs[k - 1].entuba && CLIENTES_DE_BASE_DE_DATOS.has(verboCd)) {
+        const texto = textoEntregado(segs, k, prof);
+        if (texto !== null && textoNombraLaMemoria(texto, ctx)) return { motivo: MOTIVO_MEMORIA_POR_CLIENTE, segmento: `${segs[k - 1].argv.join(' ')} | ${seg.argv.join(' ')}`.slice(0, 120) };
+      }
+      // CA-003-01: lo que llega por una tubería a una terminal o a un intérprete, cuando es un texto literal, es la orden que va a ejecutar
+      if (k > 0 && segs[k - 1].entuba) {
+        const come = ejecutaLaEntrada(verboCd, argv.slice(1));
+        const texto = come ? textoEntregado(segs, k, prof) : null;
+        if (come && texto !== null && texto.trim() !== '') {
+          const juzgado = `${segs[k - 1].argv.join(' ')} | ${seg.argv.join(' ')}`.slice(0, 120);
+          if (come === 'codigo') { const mc = evaluarVerbo([...argv, texto], { argv, redirs: [] }, ctx); if (mc) return { motivo: mc, segmento: juzgado }; }
+          else if (prof >= MAX_PROFUNDIDAD) return { motivo: MOTIVO_DEMASIADO_PROFUNDO, segmento: juzgado };
+          else {
+            const antesDeLaEntrada = base;
+            for (const l of /** @type {Lectura[]} */ (come === 'posix' ? ['literal', 'posix'] : ['literal', 'powershell', 'bloques'])) {
+              base = antesDeLaEntrada;
+              const r = recorrer(segmentar(texto, prof + 1, l), prof + 1);
+              if (r) return r;
+            }
+            base = antesDeLaEntrada;
+          }
+        }
+      }
+      // `eval "$(echo …)"`: lo que se evalúa es el texto literal (CA-004-01)
+      if (verboCd === 'eval' && prof < MAX_PROFUNDIDAD) {
+        const entero = /^\s*(?:\$\(([^()]*)\)|`([^`]*)`)\s*$/.exec(argv.slice(1).join(' '));
+        for (const orden of [...(seg.sust ?? []), ...(entero ? [entero[1] ?? entero[2]] : [])]) {
+          const evaluado = textoDeEco(orden);
+          if (evaluado === null) continue;
+          const antesDeEval = base;
+          const r = recorrer(segmentar(evaluado, prof + 1), prof + 1);
+          if (r) return r;
+          base = antesDeEval;
+        }
+      }
+      { const ml = motivoLeeLoQueLlega(segs, k, argv, ctx.aRelativa); if (ml) return { motivo: ml, segmento: seg.argv.join(' ').slice(0, 120) }; }
+      const origen = k > 0 && segs[k - 1].entuba ? segs[k - 1].argv : null;
+      // De un grupo no se sabe todo lo que entra: no levanta ninguna regla (R001, cuarta ronda)
+      const recibeRecorrido = origen !== null && !segs[k - 1].deGrupo && VERBOS_QUE_RECORREN.has(normalizarVerbo(origen[0] ?? '')) && recorridoAcotado(origen.slice(1), ctx);
       { const mx = motivoXargs(segs, k, prof, ctx); if (mx) return { motivo: mx, segmento: seg.argv.join(' ').slice(0, 120) }; }
+      if (borraElObjetoAnterior(segs, k, ctx.aRelativa)) return { motivo: MOTIVO_BORRADO_DOTNET, segmento: segs[k - 1].argv.join(' ').slice(0, 120) };
+      for (const w of seg.argv) {
+        if (PALABRA_BORRADO_DOTNET.test(w)) borradoDotNet = true;
+        if (PALABRA_ESCRITURA_DOTNET.test(w) || /^(system\.)?io\.(streamwriter|filestream)$/i.test(w)) escrituraDotNet = true;
+        if (PALABRA_VARIABLE_DOTNET.test(w)) variableDotNet = true;
+      }
       if (argv.length > 0 || seg.redirs.length > 0) {
-        const motivo = evaluarVerbo(argv.length > 0 ? argv : [''], { argv, redirs: seg.redirs, anexa: seg.anexa, sust: seg.sust }, ctx);
+        const motivo = evaluarVerbo(argv.length > 0 ? argv : [''], { argv, redirs: seg.redirs, anexa: seg.anexa, sust: seg.sust, lee: seg.lee, bloques: seg.bloques, masArgumentos: seg.cortado === true || seg.argv.some((w) => /^(xargs|parallel)$/.test(normalizarVerbo(w))) }, { ...ctx, recibeRecorrido });
         if (motivo) return { motivo, segmento: [...seg.argv, ...seg.redirs.map((r) => '> ' + r)].join(' ').slice(0, 120) };
       }
+      // Cada lectura de lo de dentro parte de la misma carpeta; la literal va la última porque su `cd` es el que se hereda
+      const antes = base;
+      for (const otra of otras) { base = antes; const r = recorrer(otra, prof + 1); if (r) return r; }
+      base = antes;
       if (internos.length > 0) { const r = recorrer(internos, prof + 1); if (r) return r; }
     }
     return null;
@@ -1582,19 +3122,124 @@ export function evaluarComando(cmd, opciones = {}) {
   for (const m of String(cmd ?? '').matchAll(/getenvironmentvariable\(\s*['"]?([A-Za-z_][A-Za-z0-9_]*)/gi)) {
     if (VARIABLE_SENSIBLE.test(m[1])) return { motivo: MOTIVO_VARIABLE_SENSIBLE, segmento: String(cmd).slice(0, 120) };
   }
-  const r = recorrer(segmentar(cmd), 0);
-  if (r) return r;
-  const parche = motivoParcheEnTerminal(String(cmd ?? ''), aRelativaBase, opciones.protegidaConfig);
+  /** Las palabras de cada lectura, ya sin sus escapes @type {string[]} */
+  const leidas = [];
+  for (const segs of lecturas()) {
+    base = '';
+    const r = recorrer(segs, 0);
+    if (r) return r;
+    leidas.push(segs.flatMap((s) => s.argv).join(' '));
+  }
+  // `(New-Object Net.WebClient).UploadFile(url, 'x')` manda el archivo (CA-005-01)
+  if (/\.uploadfile(async|taskasync)?\s*\(/i.test(String(cmd)) && literalesEntreComillas(String(cmd)).some((l) => esSecretoOCredencial(l, aRelativaBase))) return { motivo: MOTIVO_CUERPO_SECRETO, segmento: String(cmd).slice(0, 120) };
+  if (borradoDotNet && borraCarpetaConDotNet(String(cmd), aRelativaBase)) return { motivo: MOTIVO_BORRADO_DOTNET, segmento: String(cmd).slice(0, 120) };
+  if (variableDotNet && fijaVariablePermanente(String(cmd))) return { motivo: MOTIVO_CAMBIO_PERMANENTE, segmento: String(cmd).slice(0, 120) };
+  if (variableDotNet && /setenvironmentvariable\s*\(\s*["'](fragua|forge)_integraciones/i.test(String(cmd))) return { motivo: MOTIVO_PERMISO_DE_INTEGRACIONES, segmento: String(cmd).slice(0, 120) };
+  if (escrituraDotNet && escribeArranqueConDotNet(String(cmd))) return { motivo: `una llamada de .NET que escribe sobre ${MOTIVO_ARRANQUE}`, segmento: String(cmd).slice(0, 120) };
+  const parche = motivoParcheEnTerminal(String(cmd ?? ''), aRelativaBase, opciones.protegidaConfig, opciones.existe);
   if (parche) return { motivo: parche, segmento: String(cmd).slice(0, 120) };
   // PowerShell con .NET (`[IO.File]::WriteAllText('.claude/settings.json','x')`): las comillas y paréntesis rompen la orden en trozos que no
   // son un verbo con objetivos; se miran los literales entre comillas del texto entero
   if (/\[(?:system\.)?io\.(?:file|directory|path|streamwriter|filestream)\]::|\bnew-object\s+(?:system\.)?io\./i.test(String(cmd ?? ''))) {
-    for (const lit of literalesEntreComillas(String(cmd))) {
+    for (const lit of literalesEntreComillas(String(cmd)).flatMap((l) => (l.includes('`') ? [l, l.replace(/`/g, '')] : [l]))) {
       if (esSecreto(lit) || esRutaCriticaOContenedora(aRelativaBase(lit))) return { motivo: 'una llamada de .NET que escribe sobre la configuración o los archivos del propio guardián, o sobre un secreto', segmento: String(cmd).slice(0, 120) };
+      if (!escrituraDotNet && !borradoDotNet) continue;
+      if (esEstadoDeUsuario(lit) || esEstadoDeUsuario(aRelativaBase(lit))) return { motivo: `una llamada de .NET que escribe en ${MOTIVO_ESTADO_DE_USUARIO}`, segmento: String(cmd).slice(0, 120) };
+      if (esConfiguracionDelMotor(aRelativaBase(lit))) return { motivo: `una llamada de .NET que puede ${MOTIVO_CONFIGURACION}`, segmento: String(cmd).slice(0, 120) };
     }
   }
+  // Añadir al final de la configuración: se juzga por el texto entero (lo añadido puede venir de la izquierda de una tubería)
+  if (config.anadida && [String(cmd), ...leidas].some((t) => CLAVE_AL_ANADIR.test(t))) return { motivo: MOTIVO_CONFIGURACION_ANADIDA, segmento: String(cmd).slice(0, 120) };
+  // El programa que llega por un here-doc o por una tubería no está en los argumentos del intérprete
+  if (codigo.usado && /<<-?\s*\\?['"]?[A-Za-z_]|\|\s*(node|nodejs|python3?|py|deno|bun)\b/.test(String(cmd)) && REGISTRA_DESDE_CODIGO.test(String(cmd))) {
+    return { motivo: MOTIVO_REGISTRO_DESDE_CODIGO, segmento: String(cmd).slice(0, 120) };
+  }
   // Un segmento escribe en .sdd/estado.json y otro (p. ej. el de la izquierda de una tubería) nombra el campo
-  if (estado.tocado && tocaCamposDeAprobacion(String(cmd))) return { motivo: MOTIVO_ESTADO, segmento: String(cmd).slice(0, 120) };
+  if (estado.tocado && [String(cmd), ...leidas].some(tocaCamposDeAprobacion)) return { motivo: MOTIVO_ESTADO, segmento: String(cmd).slice(0, 120) };
+  return null;
+}
+
+// ── Herramientas externas y desconocidas (spec 2026-12-04-guardian-escapes-y-otras-ordenes, R005) ───────────
+
+/** Nombres de campo comparables: sin mayúsculas, guiones ni guiones bajos (`CommandLine` y `command_line` son el mismo) */
+const CAMPOS_DE_ORDEN = new Set(['command', 'cmd', 'script', 'commandline', 'shellcommand']);
+const CAMPOS_DE_RUTA = new Set(['path', 'paths', 'filepath', 'filepaths', 'file', 'files', 'filename', 'notebookpath', 'targetfile', 'targetpath', 'absolutepath', 'source', 'sourcepath', 'destination', 'destinationpath', 'oldpath', 'newpath']);
+/** Campos que llevan lo que va a quedar escrito */
+const CAMPOS_DE_ESCRITURA = new Set(['content', 'contents', 'newstring', 'newsource', 'newtext', 'codeedit', 'filetext', 'filecontent']);
+/** De ellos, los que llevan el archivo entero; y los campos de ruta sobre la que otro archivo cae encima */
+const CAMPOS_DE_ARCHIVO_ENTERO = new Set(['content', 'contents', 'filetext', 'filecontent']);
+const CAMPOS_DE_DESTINO = new Set(['destination', 'destinationpath', 'newpath']);
+const CAMPOS_DE_TEXTO = new Set(['text', 'data', 'body']);
+/** Palabras del nombre de una herramienta que dicen que cambia algo, y las que además lo quitan de su sitio */
+const PALABRAS_QUE_CAMBIAN = /^(write|writes|edit|editor|create|delete|remove|move|rename|append|patch|update|put|copy|upload|save|replace|insert|mkdir)$/;
+const PALABRAS_QUE_QUITAN = /^(delete|remove|move|rename)$/;
+
+const campoNormalizado = (/** @type {string} */ k) => k.toLowerCase().replace(/[_-]/g, '');
+/** Un argumento de una lista, escrito para que la terminal lo lea como uno solo */
+const comoArgumento = (/** @type {string} */ a) => (/^[\w./:=@%+,\\-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`);
+
+/**
+ * Lo que una herramienta que el guardián no conoce deja ver por los nombres de sus campos de primer nivel: órdenes de terminal, rutas,
+ * contenido, y si su nombre o sus campos dicen que cambia o quita algo. Lo que no use estos nombres no se ve (límite declarado).
+ * @param {string} nombre  el de la herramienta (`mcp__servidor__herramienta` o suelto) @param {Record<string, unknown>} entrada
+ * `reemplaza` dice que el archivo entero se sustituye o se quita, y `destinos` son las rutas sobre las que otro archivo cae encima.
+ * @returns {{ ordenes: string[], rutas: string[], destinos: string[], contenidos: string[], cambia: boolean, quita: boolean, borra: boolean, reemplaza: boolean }}
+ */
+export function camposDeHerramienta(nombre, entrada) {
+  /** @type {string[]} */ const ordenes = [];
+  /** @type {string[]} */ const rutas = [];
+  /** @type {string[]} */ const destinos = [];
+  /** @type {string[]} */ const escritura = [];
+  /** @type {string[]} */ const texto = [];
+  const campos = new Set();
+  const textos = (/** @type {unknown} */ v) => (Array.isArray(v) ? v : [v]).filter((x) => typeof x === 'string' && x.trim() !== '');
+  for (const [clave, v] of Object.entries(entrada ?? {})) {
+    const c = campoNormalizado(clave);
+    campos.add(c);
+    if (CAMPOS_DE_ORDEN.has(c)) {
+      if (typeof v === 'string' && v.trim() !== '') ordenes.push(v);
+      else if (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string')) ordenes.push(v.map(comoArgumento).join(' '));
+    } else if (CAMPOS_DE_RUTA.has(c)) {
+      rutas.push(.../** @type {string[]} */ (textos(v)));
+      if (CAMPOS_DE_DESTINO.has(c)) destinos.push(.../** @type {string[]} */ (textos(v)));
+    }
+    else if (CAMPOS_DE_ESCRITURA.has(c) && typeof v === 'string') escritura.push(v);
+    else if (CAMPOS_DE_TEXTO.has(c) && typeof v === 'string') texto.push(v);
+    else if (c === 'edits' && Array.isArray(v)) {
+      for (const e of v) for (const [k, x] of Object.entries(e ?? {})) if (CAMPOS_DE_ESCRITURA.has(campoNormalizado(k)) && typeof x === 'string') escritura.push(x);
+    }
+  }
+  const palabras = (String(nombre).split('__').pop() ?? '').split(/[_\s.-]+|(?<=[a-z0-9])(?=[A-Z])/).map((p) => p.toLowerCase());
+  const quita = palabras.some((p) => PALABRAS_QUE_QUITAN.test(p)) || (campos.has('source') && campos.has('destination'));
+  const cambia = quita || escritura.length > 0 || campos.has('edits') || palabras.some((p) => PALABRAS_QUE_CAMBIAN.test(p));
+  const entero = !campos.has('edits') && [...campos].some((c) => CAMPOS_DE_ARCHIVO_ENTERO.has(c));
+  const reemplaza = entero || palabras.some((p) => PALABRAS_QUE_QUITAN.test(p));
+  return { ordenes, rutas, destinos, contenidos: [...escritura, ...texto], cambia, quita, borra: palabras.some((p) => p === 'delete' || p === 'remove'), reemplaza };
+}
+
+/** Archivos del proyecto que declaran qué orden se arranca como servidor de herramientas y siguen siendo editables (decisión del dueño) */
+const DECLARACIONES_DE_SERVIDORES = /(^|\/)(\.mcp\.json|\.(cursor|vscode)\/mcp\.json)$/i;
+
+/**
+ * Para una escritura del archivo entero: ¿declara como servidor una orden que no se dejaría ejecutar? (CA-005-03). Lo que no se puede
+ * leer como datos no se juzga, y una edición parcial tampoco (límite declarado).
+ * @param {string} rutaRelativa @param {string} contenido
+ * @param {{ aRelativa?: (rutaTal: string) => string, protegidaConfig?: (rutaRelativa: string) => boolean }} [opciones]
+ * @returns {string|null}
+ */
+export function motivoServidoresDeclarados(rutaRelativa, contenido, opciones = {}) {
+  if (!DECLARACIONES_DE_SERVIDORES.test(posix(rutaRelativa))) return null;
+  /** @type {any} */ let datos;
+  try { datos = JSON.parse(String(contenido).replace(/^\uFEFF/, '')); } catch { return null; }
+  for (const grupo of [datos?.mcpServers, datos?.servers]) {
+    for (const [nombre, servidor] of Object.entries(grupo !== null && typeof grupo === 'object' ? grupo : {})) {
+      const orden = /** @type {any} */ (servidor)?.command;
+      if (typeof orden !== 'string' || orden.trim() === '') continue;
+      const args = /** @type {unknown[]} */ (Array.isArray(/** @type {any} */ (servidor).args) ? /** @type {any} */ (servidor).args : []).filter((a) => typeof a === 'string');
+      const v = args.length === 0 && /\s/.test(orden) ? evaluarComando(orden, opciones) : evaluarArgumentos([orden, .../** @type {string[]} */ (args)], opciones);
+      if (v) return `el servidor «${nombre.slice(0, 60)}» declara como orden de arranque una que no se dejaría ejecutar (${v.motivo})`;
+    }
+  }
   return null;
 }
 
@@ -1603,15 +3248,16 @@ const VERBOS_GIT_QUE_ESCRIBEN = new Set(['commit', 'add', 'apply', 'checkout', '
 /**
  * ¿Escribe algo este comando? Lo usa el guardián para los agentes que solo pueden leer (C-06).
  * @param {string} cmd
+ * @param {{ dialecto?: Dialecto }} [opciones]
  * @returns {boolean}
  */
-export function escribeAlgo(cmd) {
+export function escribeAlgo(cmd, opciones = {}) {
   /** @param {Segmento[]} segs @param {number} prof @returns {boolean} */
   const recorrer = (segs, prof) => {
     for (const seg of segs) {
       if (seg.redirs.some((r) => r !== '/dev/null' && r.toLowerCase() !== 'nul' && r !== '$null' && !r.startsWith('&'))) return true;
-      const { argv, internos, profundo } = desenvolver(seg.argv, prof);
-      if (profundo) return true;
+      const { argv, internos, otras, ilegible } = desenvolver(seg.argv, prof);
+      if (ilegible || otras.some((o) => recorrer(o, prof + 1))) return true;
       const verbo = normalizarVerbo(argv[0] ?? '');
       const { cortas, largas } = banderas(argv.slice(1));
       if (ESCRITORES_TODOS.has(verbo) || ESCRITORES_ULTIMO.has(verbo) && verbo !== 'curl' && verbo !== 'wget') return true;
@@ -1627,7 +3273,7 @@ export function escribeAlgo(cmd) {
     return false;
   };
   if (String(cmd ?? '').length > MAX_TEXTO) return true;   // no se puede evaluar entero: se supone que escribe
-  return recorrer(segmentar(cmd), 0);
+  return lecturasDistintas(cmd, opciones.dialecto).some((segs) => recorrer(segs, 0));
 }
 
 // ── Agentes de solo lectura: lista BLANCA (hallazgo N4, ADR-38) ─────────────────────────────────
@@ -1758,8 +3404,8 @@ function analizarSoloLectura(segs, prof) {
     if (a.length === 0) continue;
     // Una ruta como verbo (`./script.sh`, `..\x`) ejecuta un programa del proyecto; solo se admiten /bin/ y /usr/bin/
     if (/[\\/]/.test(a[0]) && !/^\/(usr\/)?bin\/[^/]+$/.test(posix(a[0]))) return `un programa dado por ruta («${a[0].slice(0, 60)}»)`;
-    const { argv, internos, profundo } = desenvolver(a, prof);
-    if (profundo) return MOTIVO_DEMASIADO_PROFUNDO;
+    const { argv, internos, otras, ilegible } = desenvolver(a, prof);
+    if (ilegible) return ilegible;
     const verbo = normalizarVerbo(argv[0] ?? '');
     if (verbo === 'eval') return '«eval» no se admite en un agente de solo lectura';
     if (SHELLS_C.has(verbo)) {
@@ -1768,7 +3414,7 @@ function analizarSoloLectura(segs, prof) {
       const m = motivoVerboNoEsDeLectura(verbo, argv.slice(1));
       if (m) return m;
     }
-    if (internos.length > 0) { const m = analizarSoloLectura(internos, prof + 1); if (m) return m; }
+    for (const dentro of [internos, ...otras]) { if (dentro.length > 0) { const m = analizarSoloLectura(dentro, prof + 1); if (m) return m; } }
   }
   return null;
 }
@@ -1777,12 +3423,14 @@ function analizarSoloLectura(segs, prof) {
  * Motivo por el que un agente de SOLO LECTURA no puede ejecutar este comando, o null si puede. Es una lista BLANCA: lo que no
  * está en ella bloquea (ADR-38). Un comando que supera `MAX_TEXTO` no se evalúa y bloquea.
  * @param {string} cmd
+ * @param {{ dialecto?: Dialecto }} [opciones]  la orden tiene que ser de lectura en todas las formas de leerla
  * @returns {string|null}
  */
-export function motivoSoloLectura(cmd) {
+export function motivoSoloLectura(cmd, opciones = {}) {
   const texto = String(cmd ?? '');
   if (texto.length > MAX_TEXTO) return MOTIVO_DEMASIADO_LARGO;
-  return analizarSoloLectura(segmentar(texto), 0);
+  for (const segs of lecturasDistintas(texto, opciones.dialecto)) { const m = analizarSoloLectura(segs, 0); if (m) return m; }
+  return null;
 }
 
 /**

@@ -14,14 +14,13 @@ import * as path from 'path';
  */
 
 export class FileSystemStateStore {
-  /** @param {string} sddDir */
+  /** Crear el almacén no escribe nada: consultar el estado no deja carpetas (la crea `write`). @param {string} sddDir */
   constructor(sddDir) {
     this.sddDir = sddDir;
     this.estadoPath = path.join(sddDir, 'estado.json');
     this._cache = null;
     this._cacheMtime = 0;
     this._cacheSize = 0;
-    fs.mkdirSync(sddDir, { recursive: true });
   }
 
   read() {
@@ -68,6 +67,7 @@ export class FileSystemStateStore {
   /** @param {object} estado */
   write(estado) {
     this._cache = null;
+    fs.mkdirSync(this.sddDir, { recursive: true });
     this._saveSnapshot(estado);
     const tmp = this.estadoPath + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(estado, null, 2));

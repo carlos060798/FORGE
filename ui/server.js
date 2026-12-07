@@ -1,32 +1,35 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * FORGE UI — servidor local del dashboard (zero-deps, solo loopback).
+ * Fragua UI — servidor local del dashboard (zero-deps, solo loopback).
  *
  * Endpoints:
  *   GET /estado       → .sdd/estado.json
- *   GET /tareas       → .sdd/estado-tareas.json (o vacío si no existe)
- *   GET /verificar    → .sdd/verificacion.json  (o vacío si no existe)
+ *   GET /tareas       → las tareas de la sesión actual del ciclo; sin ciclo, .sdd/estado-tareas.json (o vacío)
+ *   GET /verificar    → en qué quedó esa sesión; sin ciclo, .sdd/verificacion.json (o vacío)
  *   GET /consumo      → últimas 50 líneas de .sdd/observabilidad/consumo.jsonl
  *   GET /eventlog     → últimas 50 entradas de .sdd/events.jsonl (EventLog del engine)
  *   GET /actividad    → últimas 50 entradas de consumo.jsonl en formato legible
  *   GET /agentes      → agentes activos en los últimos 60s (de consumo.jsonl)
  *   GET /agente/:n    → frontmatter + memoria + actividad reciente del agente n
  *   GET /             → sirve ui/index.html
- *   GET /assets/*     → sirve archivos estáticos de ui/assets/
+ *   GET /src/*        → sirve los módulos de ui/src/
  *
  * Seguridad:
  *   - Solo escucha en 127.0.0.1 (loopback)
- *   - Valida la cabecera Host y rechaza peticiones con otro Origin; no abre CORS
- *   - Valida path traversal en rutas estáticas
+ *   - Valida la cabecera Host y rechaza peticiones con otro Origin; no abre CORS; solo admite GET
+ *   - Un estático solo sale de su carpeta publicada, también si hay un enlace de por medio
+ *   - Toda respuesta lleva política de carga propia y no deja adivinar el tipo
+ *   - Ni una petición ni un archivo del proyecto detienen el servidor
  *   - Se cierra automáticamente tras 30 minutos sin peticiones
  */
 
 import { createServer } from "node:http";
-import { existsSync, readFileSync, watch } from "node:fs";
-import { join, resolve, normalize } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync, watch } from "node:fs";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { leerVariable } from "../core/entorno.js";
+import { leerCiclo, verificacionDelCiclo } from "./motor.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 const UI_DIR    = __dirname;           // directorio ui/
@@ -38,8 +41,20 @@ let   idleTimer;
 // ─── SSE — clientes suscritos ─────────────────────────────────────────────────
 const sseClients = new Set();
 
+/** Un fallo se anota y el panel sigue. */
+function avisar(que, err) {
+  process.stderr.write(`[fragua ui] ${que}: ${String(err?.message ?? err).slice(0, 200)}\n`);
+}
+
+/** Mensaje SSE, o null si el dato no se puede volver a escribir. */
+function mensajeSse(event, data) {
+  try { return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`; }
+  catch (err) { avisar(`no se puede enviar «${event}»`, err); return null; }
+}
+
 function sseEmit(event, data) {
-  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  const payload = mensajeSse(event, data);
+  if (payload === null) return;
   for (const res of sseClients) {
     try { res.write(payload); } catch { sseClients.delete(res); }
   }
@@ -53,12 +68,16 @@ function iniciarWatchers() {
   ];
   for (const { ruta, tipo } of archivosVigilados) {
     try {
-      watch(ruta, { persistent: false }, (_evt) => {
-        const datos = tipo === "estado"
-          ? (readJson(ruta) ?? {})
-          : readLastJsonlLines(ruta, tipo === "eventlog" ? 20 : 1);
-        sseEmit(tipo, datos);
+      const vigia = watch(ruta, { persistent: false }, (_evt) => {
+        try {
+          const datos = tipo === "estado"
+            ? (readJson(ruta) ?? {})
+            : readLastJsonlLines(ruta, tipo === "eventlog" ? 20 : 1);
+          sseEmit(tipo, datos);
+        } catch (err) { avisar(`no se pudo releer «${tipo}»`, err); }
       });
+      // Sin quien lo escuche, un error del vigilante (archivo sustituido o borrado) cerraría el proceso
+      vigia.on("error", (err) => avisar(`se dejó de vigilar «${tipo}»`, err));
     } catch { /* archivo no existe aún — se ignora */ }
   }
 }
@@ -73,12 +92,23 @@ function resetIdle(server) {
 
 // ─── Validación de path traversal ────────────────────────────────────────────
 
-function safeStaticPath(urlPath, baseDir) {
-  const rel  = urlPath.replace(/^\//, "");
-  const abs  = resolve(join(baseDir, rel));
+/** ¿`ruta` está dentro de `base`, sin ser la propia carpeta? Vale con cualquier separador. */
+function estaDentro(base, ruta) {
+  const r = relative(base, ruta);
+  return r !== "" && r !== ".." && !r.startsWith(".." + sep) && !isAbsolute(r);
+}
+
+/**
+ * Archivo publicado, o null. `rel` es lo que sigue a la carpeta en la dirección. La comprobación se repite sobre
+ * las rutas reales para que un enlace dentro de la carpeta no saque nada de fuera.
+ * @param {string} rel @param {string} baseDir @returns {string | null}
+ */
+export function safeStaticPath(rel, baseDir) {
   const base = resolve(baseDir);
-  if (!abs.startsWith(base + "/") && abs !== base) return null;
-  return abs;
+  const abs  = resolve(base, rel);
+  if (!estaDentro(base, abs)) return null;
+  try { return estaDentro(realpathSync(base), realpathSync(abs)) ? abs : null; }
+  catch { return null; }
 }
 
 // ─── Lectores de datos SDD ────────────────────────────────────────────────────
@@ -97,7 +127,43 @@ function readLastJsonlLines(filePath, n = 50) {
   } catch { return []; }
 }
 
+function leerTexto(filePath) {
+  try { return readFileSync(filePath, "utf8"); }
+  catch { return null; }
+}
+
+/** Entradas del registro de consumo que son objetos: el archivo es del proyecto y puede traer cualquier cosa. */
+function leerConsumo(n) {
+  return readLastJsonlLines(join(SDD_DIR, "observabilidad", "consumo.jsonl"), n).filter(e => typeof e === "object");
+}
+
+/** Milisegundos de una marca de tiempo del registro; NaN si no es un texto o un número con fecha. */
+function instante(ts) {
+  return typeof ts === "string" || typeof ts === "number" ? new Date(ts).getTime() : NaN;
+}
+
+function nombreCorto(ruta) {
+  return typeof ruta === "string" && ruta ? ruta.split(/[\\/]/).pop() : "–";
+}
+
 // ─── Respuestas HTTP ──────────────────────────────────────────────────────────
+
+// La página solo ejecuta y carga lo que entrega este servidor. Los estilos dentro de la página hacen falta: las vistas los usan.
+const CABECERAS_DEFENSIVAS = Object.freeze({
+  "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  "Cross-Origin-Opener-Policy": "same-origin",
+});
+
+const TIPOS = new Map([
+  ["html", "text/html; charset=utf-8"],
+  ["css",  "text/css; charset=utf-8"],
+  ["js",   "text/javascript; charset=utf-8"],
+  ["svg",  "image/svg+xml"],
+]);
 
 function json(res, data, status = 200) {
   const body = JSON.stringify(data);
@@ -113,14 +179,20 @@ function notFound(res, msg = "Not found") {
 }
 
 function staticFile(res, filePath) {
-  if (!existsSync(filePath)) return false;
-  const ext  = filePath.split(".").pop() ?? "";
-  const mime = { html: "text/html", css: "text/css", js: "application/javascript", svg: "image/svg+xml" };
-  const type = mime[ext] ?? "application/octet-stream";
-  const body = readFileSync(filePath);
-  res.writeHead(200, { "Content-Type": type + (type.startsWith("text") ? "; charset=utf-8" : "") });
+  let body;
+  try {
+    if (!statSync(filePath).isFile()) return false;
+    body = readFileSync(filePath);
+  } catch { return false; }
+  res.writeHead(200, { "Content-Type": TIPOS.get(filePath.split(".").pop() ?? "") ?? "application/octet-stream" });
   res.end(body);
   return true;
+}
+
+/** La sesión del ciclo, si se puede leer: un archivo roto no deja al panel sin respuesta. */
+function cicloActual() {
+  try { return leerCiclo(process.cwd()); }
+  catch (err) { avisar("no se pudo leer la sesión del ciclo", err); return null; }
 }
 
 // ─── Router ───────────────────────────────────────────────────────────────────
@@ -128,7 +200,17 @@ function staticFile(res, filePath) {
 // Hosts con los que se atiende (se fijan al conocer el puerto). Vacío = nadie: más vale cerrar que abrir.
 let hostsPermitidos = new Set();
 
+/** Ruta pedida, o null si la dirección no es una ruta de este servidor o no se puede interpretar. */
+function rutaPedida(crudo) {
+  if (!String(crudo).startsWith("/")) return null;
+  // Se antepone el origen en vez de usarlo como base: así «//algo» sigue siendo una ruta y no el nombre de otro equipo
+  try { return new URL("http://localhost" + crudo).pathname; }
+  catch { return null; }
+}
+
 function handleRequest(req, res) {
+  for (const [nombre, valor] of Object.entries(CABECERAS_DEFENSIVAS)) res.setHeader(nombre, valor);
+
   // Una página ajena puede apuntar su dominio a 127.0.0.1 (reasignación de DNS) o pedir con fetch:
   // se atiende solo a quien se dirige a nosotros por loopback y no viene de otro origen.
   const host = String(req.headers.host ?? "").toLowerCase();
@@ -142,11 +224,15 @@ function handleRequest(req, res) {
     return;
   }
 
-  const url = new URL(req.url ?? "/", "http://localhost");
-  const path = url.pathname;
-
   if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
     json(res, { error: "Method not allowed" }, 405);
+    return;
+  }
+
+  const path = rutaPedida(req.url ?? "/");
+  if (path === null) {
+    json(res, { error: "Dirección no válida" }, 400);
     return;
   }
 
@@ -157,13 +243,13 @@ function handleRequest(req, res) {
     return;
   }
   if (path === "/tareas") {
-    const tareas = readJson(join(SDD_DIR, "estado-tareas.json"));
-    json(res, tareas ?? { tareas: [] });
+    const ciclo = cicloActual();
+    json(res, ciclo ? { tareas: ciclo.tareas } : readJson(join(SDD_DIR, "estado-tareas.json")) ?? { tareas: [] });
     return;
   }
   if (path === "/verificar") {
-    const verif = readJson(join(SDD_DIR, "verificacion.json"));
-    json(res, verif ?? null);
+    const ciclo = cicloActual();
+    json(res, ciclo ? verificacionDelCiclo(ciclo) : readJson(join(SDD_DIR, "verificacion.json")) ?? null);
     return;
   }
   if (path === "/consumo") {
@@ -177,32 +263,33 @@ function handleRequest(req, res) {
     return;
   }
   if (path === "/actividad") {
-    const entries = readLastJsonlLines(join(SDD_DIR, "observabilidad", "consumo.jsonl"), 50);
-    const actividad = entries.map(e => ({
-      ts: e.ts,
-      hora: e.ts ? new Date(e.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "--:--:--",
-      agente: e.agente || "main",
-      tool: e.tool || "–",
-      archivo: e.archivo ? e.archivo.split(/[\\/]/).pop() : "–",
-      bytes: e.bytes || 0,
-      provider: e.provider ?? null,
-    }));
+    const actividad = leerConsumo(50).map(e => {
+      const t = instante(e.ts);
+      return {
+        ts: e.ts,
+        hora: Number.isNaN(t) ? "--:--:--" : new Date(t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+        agente: e.agente || "main",
+        tool: e.tool || "–",
+        archivo: nombreCorto(e.archivo),
+        bytes: e.bytes || 0,
+        provider: e.provider ?? null,
+      };
+    });
     json(res, actividad);
     return;
   }
   if (path === "/agentes") {
-    const entries = readLastJsonlLines(join(SDD_DIR, "observabilidad", "consumo.jsonl"), 100);
     const now = Date.now();
-    const recientes = entries.filter(e => e.ts && (now - new Date(e.ts).getTime()) < 60_000);
-    const porAgente = {};
-    recientes.forEach(e => {
-      if (!e.agente) return;
-      if (!porAgente[e.agente] || e.ts > porAgente[e.agente].ts) porAgente[e.agente] = e;
-    });
-    const resultado = Object.values(porAgente).map(e => ({
+    const porAgente = new Map();
+    for (const e of leerConsumo(100)) {
+      if (typeof e.agente !== "string" || !e.agente || !(now - instante(e.ts) < 60_000)) continue;
+      const previa = porAgente.get(e.agente);
+      if (!previa || instante(e.ts) > instante(previa.ts)) porAgente.set(e.agente, e);
+    }
+    const resultado = [...porAgente.values()].map(e => ({
       nombre: e.agente,
       tool: e.tool || "–",
-      archivo: e.archivo ? e.archivo.split(/[\\/]/).pop() : "–",
+      archivo: nombreCorto(e.archivo),
       bytes: e.bytes || 0,
       modelo: e.modelo || "–",
       ts: e.ts,
@@ -211,8 +298,14 @@ function handleRequest(req, res) {
     return;
   }
   if (path.startsWith("/agente/")) {
-    const nombre = decodeURIComponent(path.slice("/agente/".length));
-    if (!nombre || nombre.includes("..") || nombre.includes("/")) {
+    let nombre;
+    try { nombre = decodeURIComponent(path.slice("/agente/".length)); }
+    catch {
+      json(res, { error: "Dirección mal codificada" }, 400);
+      return;
+    }
+    // El nombre acaba dentro de una ruta de archivo: sin separadores, sin «..» y sin caracteres de control
+    if (!nombre || nombre.includes("..") || /[\\/\u0000-\u001f]/.test(nombre)) {
       notFound(res);
       return;
     }
@@ -222,8 +315,7 @@ function handleRequest(req, res) {
     const agentPath = existsSync(localAgentPath) ? localAgentPath : existsSync(globalAgentPath) ? globalAgentPath : null;
     let frontmatter = null;
     if (agentPath) {
-      const md = readFileSync(agentPath, "utf8");
-      const match = md.match(/^---\n([\s\S]*?)\n---/);
+      const match = leerTexto(agentPath)?.match(/^---\n([\s\S]*?)\n---/);
       if (match) {
         frontmatter = {};
         match[1].split("\n").forEach(line => {
@@ -232,13 +324,9 @@ function handleRequest(req, res) {
         });
       }
     }
-    const memoriaPath = join(SDD_DIR, "memoria", `agente-${nombre}.md`);
-    const memoria = existsSync(memoriaPath)
-      ? readFileSync(memoriaPath, "utf8").split("\n").slice(0, 25).join("\n")
-      : null;
+    const memoria = leerTexto(join(SDD_DIR, "memoria", `agente-${nombre}.md`))?.split("\n").slice(0, 25).join("\n") ?? null;
     // Última actividad del agente
-    const entries = readLastJsonlLines(join(SDD_DIR, "observabilidad", "consumo.jsonl"), 100);
-    const ultimaActividad = entries.filter(e => e.agente === nombre).slice(-5);
+    const ultimaActividad = leerConsumo(100).filter(e => e.agente === nombre).slice(-5);
     json(res, { nombre, frontmatter, memoria, ultimaActividad });
     return;
   }
@@ -252,14 +340,12 @@ function handleRequest(req, res) {
     });
     // Enviar estado inicial inmediatamente
     const estadoActual = readJson(join(SDD_DIR, "estado.json"));
-    if (estadoActual) {
-      res.write(`event: estado\ndata: ${JSON.stringify(estadoActual)}\n\n`);
-    }
+    const primero = estadoActual ? mensajeSse("estado", estadoActual) : null;
+    if (primero) res.write(primero);
     // Enviar últimas 20 entradas del event log al conectar
     const eventLogEntries = readLastJsonlLines(join(SDD_DIR, "events.jsonl"), 20);
-    if (eventLogEntries.length) {
-      res.write(`event: eventlog\ndata: ${JSON.stringify(eventLogEntries)}\n\n`);
-    }
+    const segundo = eventLogEntries.length ? mensajeSse("eventlog", eventLogEntries) : null;
+    if (segundo) res.write(segundo);
     res.write(`: conectado\n\n`); // comentario SSE para keep-alive inicial
 
     sseClients.add(res);
@@ -272,22 +358,13 @@ function handleRequest(req, res) {
 
   // Archivos estáticos — solo desde ui/
   if (path === "/" || path === "/index.html") {
-    staticFile(res, join(UI_DIR, "index.html"));
+    if (!staticFile(res, join(UI_DIR, "index.html"))) notFound(res);
     return;
   }
 
-  // Hoja de estilos compartida de docs-site (si existe)
-  if (path === "/assets/styles.css") {
-    const shared = join(UI_DIR, "..", "docs-site", "assets", "styles.css");
-    const local  = join(UI_DIR, "assets", "styles.css");
-    if (!staticFile(res, existsSync(shared) ? shared : local)) {
-      notFound(res);
-    }
-    return;
-  }
-
-  if (path.startsWith("/assets/") || path.startsWith("/src/")) {
-    const safe = safeStaticPath(path, UI_DIR);
+  // La página lleva su estilo dentro: lo único que pide aparte son sus módulos, que viajan en el paquete
+  if (path.startsWith("/src/")) {
+    const safe = safeStaticPath(path.slice("/src/".length), join(UI_DIR, "src"));
     if (!safe || !staticFile(res, safe)) {
       notFound(res);
     }
@@ -302,7 +379,14 @@ function handleRequest(req, res) {
 export function startServer(port = 3001) {
   const server = createServer((req, res) => {
     resetIdle(server);
-    handleRequest(req, res);
+    res.on("error", (err) => avisar("se cortó una respuesta", err));
+    // Ningún fallo al atender una petición detiene el panel: esa respuesta sale con error y se sigue
+    try { handleRequest(req, res); }
+    catch (err) {
+      avisar("no se pudo atender una petición", err);
+      if (res.headersSent) res.destroy();
+      else json(res, { error: "Error interno del panel" }, 500);
+    }
   });
 
   server.listen(port, "127.0.0.1", () => {

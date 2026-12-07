@@ -30,15 +30,18 @@ const HOOKS = {
   convenciones: { script: "post-write-conventions.js", evento: "PostToolUse", filtros: ["", "Write|Edit"] },
 };
 
-/** ¿Es la orden exacta con la que `fragua init` registra este hook? */
-function esOrdenDeFragua(cual, orden) {
+/** ¿Es el registro exacto con el que `fragua init` anota este hook? El del guardián, en su forma actual o en la anterior. */
+async function esRegistroDeFragua(cual, h) {
   const ruta = `.claude/hooks/${HOOKS[cual].script}`;
-  if (cual === GUARDIAN) return orden.startsWith(`node "$CLAUDE_PROJECT_DIR/${ruta}" || {`) && orden.endsWith("exit 2; }");
-  return orden === `node ${ruta}`;
+  if (h.type !== "command" || typeof h.command !== "string") return false;
+  if (cual !== GUARDIAN) return h.args === undefined && h.command === `node ${ruta}`;
+  const { clasificarRegistro } = await import("../core/instalacion/guardian-claude.js");
+  const r = clasificarRegistro(h);
+  return (r.tipo === "actual" || r.tipo === "anterior") && r.ruta === ruta;
 }
 
 /** ¿Registra ya el proyecto este mismo hook? Solo lee los dos archivos de ajustes del proyecto. */
-function loRegistraElProyecto(raiz, cual) {
+async function loRegistraElProyecto(raiz, cual) {
   const { script, evento, filtros } = HOOKS[cual];
   if (!existsSync(join(raiz, ".claude", "hooks", script))) return false;
   for (const nombre of ["settings.json", "settings.local.json"]) {
@@ -46,7 +49,7 @@ function loRegistraElProyecto(raiz, cual) {
       const grupos = JSON.parse(readFileSync(join(raiz, ".claude", nombre), "utf8").replace(/^﻿/, "")).hooks[evento];
       for (const g of grupos) {
         if (!filtros.includes(g.matcher ?? "")) continue;
-        if (g.hooks.some((h) => h.type === "command" && h.args === undefined && typeof h.command === "string" && esOrdenDeFragua(cual, h.command))) return true;
+        for (const h of g.hooks) if (await esRegistroDeFragua(cual, h)) return true;
       }
     } catch { /* sin ajustes, ilegibles o con otra forma: no hay registro que conste */ }
   }
@@ -58,7 +61,7 @@ try {
   if (!Object.hasOwn(HOOKS, cual)) throw new Error(`hook desconocido: "${cual}"`);
   const raiz = String(process.env.CLAUDE_PROJECT_DIR ?? "").trim() || process.cwd();
   const conSdd = existsSync(join(raiz, ".sdd"));
-  const registrado = loRegistraElProyecto(raiz, cual);
+  const registrado = await loRegistraElProyecto(raiz, cual);
   let correr = true;
   if (cual === GUARDIAN) {
     process.argv.push("--plugin", ...(!conSdd || registrado ? ["--sin-registro"] : []));
@@ -71,7 +74,7 @@ try {
 } catch (e) {
   const motivo = String(e?.message ?? e).slice(0, 200);
   if (cual === GUARDIAN || !Object.hasOwn(HOOKS, cual)) {
-    process.stderr.write(`FORGE detuvo esta acción: el guardián del plugin no pudo evaluarla (${motivo}).\n`);
+    process.stderr.write(`Fragua detuvo esta acción: el guardián del plugin no pudo evaluarla (${motivo}).\n`);
     process.exit(2);
   }
   process.stderr.write(`Fragua (${cual}): ${motivo}\n`);

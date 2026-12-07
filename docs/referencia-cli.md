@@ -4,13 +4,15 @@
 > Última revisión: 2026-11-10 contra el commit 7683f83
 > `init`, `update`, `doctor`, `dispatch`, `probar-modelo`, `run` y `ruta-paquete` se revisaron el 2026-12-02 (spec `2026-12-02-salidas-y-textos-instalados-honestos`).
 
-Referencia de la línea de comandos de Fragua. La fuente de verdad es el despacho de `cli/index.js` y el código de cada comando (`cli/comandos/*.js`, `cli/*.js`, `core/engine-cli.js`); lo que imprime `fragua help` es un resumen y no lista todos los subcomandos. Estado del proyecto (pre-beta, `5.0.0-beta.1` sin publicar): [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
+> **Estado (2026-12-06): vigente; revisado contra `cli/index.js` y `cli/comandos/`.** Cada orden del despacho de `cli/index.js` tiene su apartado, y todos los apartados corresponden a una orden que existe (además lo vigilan `tests/referencia-cli.test.js` y `tests/coherencia-docs-codigo.test.js`). El 2026-12-06 se contrastaron con el código las opciones de `init`, `desinstalar`, `doctor`, `ui`, `logs`, `api`, `mcp` (`core/mcp/argumentos.js`), `probar-modelo`, `mantenimiento`, `decisions`, `integraciones`, `verificar` (`cli/verificar.js`) y las de `run` y `resume` que nombra `core/engine-cli.js`; se corrigieron el mensaje de orden desconocida y la opción `--exigir-informes` de `verificar`, que faltaba. **No verificado en esta pasada:** los códigos de salida de cada orden uno por uno, la tabla de variables de entorno, y los detalles de `step`, `dora`, `comprobar-sitio`, `export`, `import`, `dispatch` y `guardian`; para ellos vale la revisión anterior de cada apartado. Si difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md), manda ese.
+
+Referencia de la línea de comandos de Fragua. La fuente de verdad es el despacho de `cli/index.js` y el código de cada comando (`cli/comandos/*.js`, `cli/*.js`, `core/engine-cli.js`); lo que imprime `fragua help` es un resumen y no lista todos los subcomandos. Estado del proyecto (beta pública experimental, `5.0.0-beta.1`): [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
 
 ## Órdenes y nombres
 
 El paquete (`package.json`, `bin`) instala una sola orden, `fragua`, que arranca `cli/index.js`. Las órdenes `forge` y `sdd-es` se retiraron en la 5.0.0 (spec `2026-12-06-solo-la-orden-fragua`): quien las use en guiones debe cambiarlas por `fragua`. La instrucción `/forge` dentro de la herramienta de código no cambia.
 
-**Instalación:** el paquete `fragua` no está publicado en npm (no verificado; ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)). Las órdenes de esta referencia suponen `fragua` instalado desde el repositorio (`npm install -g .` dentro del clon) o, sin instalar, `node <ruta-al-clon>/cli/index.js <orden>`. Por eso no se usa `npx`.
+**Instalación:** publicar el paquete `fragua` en npm es un paso aparte que puede no haberse dado (`npm view fragua version` responde `E404` si no está; ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)). Las órdenes de esta referencia suponen `fragua` instalado desde el repositorio (`npm install -g .` dentro del clon) o, sin instalar, `node <ruta-al-clon>/cli/index.js <orden>`. Por eso no se usa `npx`.
 
 ```text
 fragua <subcomando> [opciones]
@@ -20,7 +22,7 @@ fragua <subcomando> [opciones]
 
 - Los subcomandos se despachan con un `switch` en `cli/index.js`. Cada uno tiene su propio analizador de argumentos: **no todos aceptan `--opcion=valor` y `--opcion valor`**. Se indica en cada caso.
 - Una orden sin argumentos, `help`, `ayuda`, `--help` y `-h` muestran la ayuda y salen con 0.
-- Un subcomando desconocido imprime `Comando desconocido: '<x>'. Usa '<orden> --help'.` y sale con 1.
+- Un subcomando desconocido imprime `Comando desconocido: '<x>'. Usa 'fragua --help'.` y sale con 1.
 - Los subcomandos marcados «no está en la ayuda» existen en el despacho de `cli/index.js` pero `fragua help` no los lista.
 
 ## Códigos de salida
@@ -31,12 +33,12 @@ No hay una tabla única: cada subcomando fija los suyos. Los de `run`, `resume` 
 |---|---|
 | 0 | completado / pasa |
 | 1 | fallo (también uso incorrecto en la mayoría de subcomandos) |
-| 2 | uso incorrecto o no ejecutado, solo en `integraciones`, `mantenimiento` y `probar-modelo` (ver cada uno) |
+| 2 | uso incorrecto o no ejecutado, en `integraciones`, `mantenimiento`, `probar-modelo`, `mapear-ir` y `comprobar-sitio` (ver cada uno). En `guardian` el 2 es otra cosa: bloquea |
 | 3 | revisión humana pendiente (`run`, `resume`) |
 | 4 | aislamiento no disponible (Docker ausente, parado o sin el mecanismo `sandbox.runtime` pedido) (`run`, `resume`, `verificar`) |
 | 5 | sin ejecutor para el lenguaje del proyecto: no se ejecutó nada. En `run` y `resume`, solo con `--motor clasico` (Java, Ruby, PHP, C#, Dart o sin manifiesto). En `verificar`, veredicto `no_verificable` («NO VERIFICABLE»): no hay un lenguaje que se pueda verificar en aislamiento (hoy JavaScript/TypeScript, Python y Go); el motivo dice qué se detectó y qué manifiesto añadir, y no es «tus pruebas fallan» (`verificar`) |
 | 6 | falta la clave del proveedor de modelos elegido; no se llamó a ningún modelo (`run`, `resume`). Para probar sin modelo real: `--proveedor stub` o `FRAGUA_LLM_PROVIDER=stub` en tu entorno |
-| 7 | configuración del modo de riesgo no válida, incluida la persona escrita en el repositorio (`run`, `resume`; `CODIGOS_SALIDA_MODO` en `core/modos/tabla.js`) |
+| 7 | configuración del modo de riesgo no válida, incluida la persona escrita en el repositorio, o modo clásico pedido en un proyecto con `sandbox.requerido: true` o con `revision.modo: exigir` (`run`, `resume`; `CODIGOS_SALIDA_MODO` en `core/modos/tabla.js`) |
 | 8 | riesgo no declarado: hay señales que exigen declarar el modo (`run`, `resume`) |
 | 9 | bajada de modo sin aprobar con `fragua aprobar modo` (`run`, `resume`) |
 | 10 | el modo exige un nivel de modelo para `qa` mayor que `motor.nivel_maximo` (`run`, `resume`) |
@@ -74,6 +76,7 @@ La tabla usa el sufijo; antepón `FRAGUA_` (o `FORGE_`).
 | `LLM_HOSTS` | `core/llm-providers/index.js` | Hosts adicionales a los que el usuario permite dirigir llamadas al modelo (lista separada por comas); sin esto, un `llm.base_url` remoto del proyecto se ignora |
 | `MOTOR_GRAFO` | `core/ciclo/config.js` | Sustituye a `motor.grafo` |
 | `NIVEL_MAXIMO` | `core/ciclo/config.js` | Sustituye a `motor.nivel_maximo` |
+| `OTEL` | `core/telemetria/config.js` | Con `1` (o `si`, `true`), envía la traza de `run` y `resume` a tu colector; sin ella no se envía nada (ver [ciclo-verificado.md](ciclo-verificado.md#trazas-opentelemetry-opcional)) |
 | `IMPLEMENTADOR` | `core/ciclo/config.js` | Sustituye a `motor.implementador` (`bloque` o `turnos`) |
 | `PERFIL_<ROL>_<CAMPO>` | `core/ciclo/perfiles.js` | Perfil de agente por rol (`PLANNER`, `QA`, `CODER`) desde el entorno del usuario. Campos: ver [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md) |
 | `SANDBOX_CPUS`, `SANDBOX_MEMORIA`, `SANDBOX_PIDS`, `SANDBOX_TIMEOUT_S`, `SANDBOX_SALIDA_MAX_BYTES` | `core/ciclo/config.js` | Recursos del contenedor. Mandan sobre `sandbox.*` y no tienen techo; el proyecto sí lo tiene |
@@ -106,6 +109,7 @@ Si nadie fija el proveedor (ni `FRAGUA_LLM_PROVIDER`/`FORGE_LLM_PROVIDER` ni `ll
 | `ANTHROPIC_API_KEY`, `CLAUDE_API_KEY` | `core/engine-cli.js`, `core/llm-providers/index.js`, `cli/comandos/doctor.js` | Clave de Anthropic. Si ese es el proveedor elegido y falta `ANTHROPIC_API_KEY`, `run` y `resume` salen con 6 sin llamar a ningún modelo |
 | `OPENAI_API_KEY`, `OPENAI_BASE_URL` | `core/llm-providers/` | Clave y servidor del proveedor OpenAI o compatible |
 | `OLLAMA_BASE_URL` | `core/llm-providers/` | Servidor de Ollama |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_EXPORTER_OTLP_TIMEOUT` (y sus formas `_TRACES_`), `OTEL_SERVICE_NAME`, `OTEL_SDK_DISABLED` | `core/telemetria/config.js` | Variables estándar de OpenTelemetry; solo cuentan si activaste `FRAGUA_OTEL` |
 | `OLLAMA_HOST` | `core/recuperacion/embeddings.js` | Servidor de Ollama para `motor.embeddings: ollama` (por defecto `http://127.0.0.1:11434`) |
 | `GEMINI_API_KEY` | `core/llm-providers/` | Clave de Gemini (va la última en el orden de credenciales). `GOOGLE_API_KEY` no cuenta: es la variable genérica de Google y no elige Gemini sola |
 | `CLAUDE_AGENT_NAME`, `CLAUDE_SESSION_ID` | hooks, `doctor`, `decisions add` | Las pone Claude Code; sirven para detectar que se ejecuta dentro de él y para atribuir una decisión a un agente |
@@ -129,20 +133,20 @@ fragua init [--global] [--preset lean|startup|enterprise] [--ui]
 | Opción | Efecto |
 |---|---|
 | `--global`, `-g` | Instala en las carpetas personales que declara el perfil de cada herramienta, en vez del proyecto: `claude`, `codex`, `gemini` y `antigravity`. Las demás salen con error y el motivo. En global no se escribe `AGENTS.md`, el guardián solo se registra para `claude` y la declaración MCP no se escribe (se imprime el fragmento) |
-| `--preset <nombre>` | Alias antiguo que sigue funcionando (el nombre nuevo del nivel de exigencia es `--modo`: `lean` es `personal`, `startup` es `mvp`, `enterprise` es `producto`). Aplica `presets/<nombre>.yaml` a `.sdd/sdd.config.yaml` (conserva los bloques `rutas`, `protecciones`, `figma`, `mapeos`, `memoria`, `compresion` y `control_versiones`). Un nombre desconocido avisa y no aplica nada |
+| `--preset <nombre>` | Alias antiguo que sigue funcionando (el nombre nuevo del nivel de exigencia es `--modo`: `lean` es `personal`, `startup` es `mvp`, `enterprise` es `producto`). Aplica `presets/<nombre>.yaml` a `.sdd/sdd.config.yaml` (conserva los bloques `rutas`, `protecciones`, `figma`, `mapeos`, `memoria`, `compresion` y `control_versiones`). Un nombre desconocido, o la opción sin valor, sale con 7 antes de escribir nada. `startup` y `enterprise` nacen sin la puerta de seguridad que su modo exige (`puertas.seguridad`) y piden contenedor: el cierre lo dice, y la especificación de una plantilla instalada a la vez queda con `pruebas_en: docker` |
 | `--modo <riesgo>` | Escribe `modo.riesgo` en `.sdd/sdd.config.yaml`. Solo sube: por debajo de lo declarado, de lo registrado o del preset pedido sale con 9; por debajo de lo que exigen las señales del proyecto ([DETECTORES-DE-RIESGO.md](DETECTORES-DE-RIESGO.md)), con 8; un valor no válido o `prototipo` (aún no se ofrece), con 7. En ninguno de esos casos se escribe nada. `producto` y `plataforma` se aceptan y avisan «modo no soportado: puertas parciales» |
 | `--persona <x>` | Guarda tu persona en el estado de tu usuario (nunca en el repositorio) y, sin `--perfil`, fija la instalación: `guiado` e `individual` el perfil esencial; `experto` y `equipo` (sin funciones de equipo todavía) el completo. Nunca cambia las exigencias |
-| `--template <nombre>` | Aplica `presets/templates/<nombre>/` (IR, spec y configuración de partida). Su configuración se aplica encima de la del perfil elegido, o de la que el proyecto ya tuviera: lo que la plantilla no nombra se conserva. Uno de `api-rest`, `cli-tool`, `saas-mvp`; otro valor aborta con error |
-| `--ui` | Copia el dashboard a `.forge-ui/` |
+| `--template <nombre>` | Aplica `presets/templates/<nombre>/` (IR, spec y configuración de partida). Su configuración se aplica encima de la del perfil elegido, o de la que el proyecto ya tuviera: lo que la plantilla no nombra se conserva. Sin `.sdd/estado.json` previo, su especificación queda registrada como activa, en borrador y sin aprobar (la apruebas tú con `fragua aprobar spec`); con un estado previo no se registra y el cierre lo dice. Uno de `api-rest`, `cli-tool`, `saas-mvp`; otro valor, o la opción sin él, sale con 7 antes de escribir nada |
+| `--ui` | No copia nada (se admite para no romper órdenes antiguas): el panel viene con el paquete y se abre con `fragua ui` |
 | `--guided` | Asistente interactivo, una respuesta por línea (teclado o tubería): seis preguntas de riesgo y una sobre si programas, modo recomendado y confirmación (nunca ofrece uno menor), perfil de conducción, nivel de modelo neutral alto/medio/economico y modo de sesión. Sin respuesta completa sale con 1 y no escribe nada; tres respuestas no válidas, igual. Escribe `modo:`, `.sdd/selector-modo.json` y la persona en el estado de tu usuario. Probado con tubería; en una consola de teclado real, no verificado |
 | `--integracion <clave[,clave]>` | Herramientas de destino, una o varias separadas por comas: `claude`, `codex`, `gemini`, `antigravity`, `copilot`, `cursor`, `windsurf`, `opencode`, `kiro`, `zed`, `goose`, `agents` (carpeta común) y `generica`. La instalación acumula con lo ya instalado. Sin la opción: lo guardado en el proyecto; si no, las herramientas cuyas carpetas ya existan; sin ninguna señal, `claude` |
 | `--perfil <nombre>` | Perfil de instalación: `esencial` (por defecto, 6 comandos) o `completo` (todos). En `init` equivale a `--persona individual` o `experto` para lo instalado, pero no guarda la persona. Ver [configuration.md](configuration.md#perfil-de-instalación-y-preset-lean-por-defecto) |
 | `--carpeta-skills <ruta>` | Solo con `--integracion generica`: carpeta de destino de las skills |
-| `--con-hooks` | Registra el guardián (y, donde la herramienta tiene un evento posterior, memoria, contexto y convenciones) en sus hooks: `codex`, `gemini`, `antigravity`, `copilot`, `cursor`, `windsurf` y `opencode` (`claude` lo registra sin pedirlo). Un archivo de hooks que ya existe se fusiona sin quitar nada; si no se puede interpretar, se deja intacto y se dice. `update` lo recuerda |
-| `--con-mcp` | Declara el servidor MCP de Fragua en la herramienta cuyo formato está confirmado (`claude`, `codex`, `gemini`, `antigravity`, `kiro`), fusionando sin pisar y sin escribir secretos; para las demás imprime el fragmento. Si lo que se ejecuta es el paquete instalado solo en el proyecto (`node_modules/fragua`), declara `node node_modules/fragua/cli/index.js` (ruta relativa; que cada herramienta lance el servidor desde la raíz del proyecto no está verificado); si no, la orden `fragua`. `update` lo recuerda. La aprobación en la herramienta la hace una persona |
-| `--sin-hooks` | Desactiva lo anterior en `update` (no borra el archivo ya escrito) |
+| `--con-hooks` | Registra el guardián (y, donde la herramienta tiene un evento posterior, memoria, contexto y convenciones) en sus hooks: `codex`, `gemini`, `antigravity`, `copilot`, `cursor`, `windsurf` y `opencode`. En `claude`, `codex`, `antigravity` y `opencode` se registra sin pedirlo al instalar en el proyecto. Un archivo de hooks que ya existe se fusiona sin quitar nada; si no se puede interpretar, se deja intacto y se dice. `update` lo recuerda |
+| `--con-mcp` | En `claude`, `codex`, `antigravity` y `opencode` es lo que pasa por defecto en el proyecto. Declara el servidor MCP de Fragua en la herramienta cuyo formato está confirmado (`claude`, `codex`, `gemini`, `antigravity`, `kiro`), fusionando sin pisar y sin escribir secretos; para las demás imprime el fragmento. Si lo que se ejecuta es el paquete instalado solo en el proyecto (`node_modules/fragua`), declara `node node_modules/fragua/cli/index.js` (ruta relativa; que cada herramienta lance el servidor desde la raíz del proyecto no está verificado); si no, la orden `fragua`. `update` lo recuerda. La aprobación en la herramienta la hace una persona |
+| `--sin-hooks` | En `init`, no registra el guardián ni, en las cuatro herramientas que lo hacen por defecto, el servidor MCP. En `update`, desactiva lo anterior (no borra el archivo ya escrito) |
 
-Acepta `--opcion valor` y `--opcion=valor`. Una clave de integración, perfil o carpeta inválidos paran la ejecución antes de escribir nada. Si algo no se pudo escribir, sale con 1 y dice qué faltó. A `.sdd/docs/` se copia solo la documentación de usuario (lista en `core/instalacion/documentos-usuario.js`), con sus enlaces resueltos dentro de la copia. Qué está probado en cada herramienta real: [ANFITRIONES.md](ANFITRIONES.md).
+Acepta `--opcion valor` y `--opcion=valor`. Una opción o un argumento que `init` no conoce (por ejemplo, `--presset`) sale con 7 nombrándolo, antes de escribir nada. Una clave de integración, perfil o carpeta inválidos paran la ejecución antes de escribir nada. Si algo no se pudo escribir, sale con 1 y dice qué faltó. A `.sdd/docs/` se copia solo la documentación de usuario (lista en `core/instalacion/documentos-usuario.js`), con sus enlaces resueltos dentro de la copia. Qué está probado en cada herramienta real: [ANFITRIONES.md](ANFITRIONES.md).
 
 ```bash
 fragua init --preset lean
@@ -150,7 +154,7 @@ fragua init --preset lean
 
 ### `update`
 
-Vuelve a copiar el núcleo (comandos, agentes, skills, hooks) sin tocar `.sdd/` ni los ajustes del usuario.
+Vuelve a copiar el núcleo (comandos, agentes, skills, hooks) sin tocar `.sdd/`. En `settings.json` de Claude Code, `update` (igual que `init`) solo cambia el registro del guardián que escribió una versión anterior: lo pasa a la forma sin intérprete de órdenes después de guardar una copia (`settings.json.copia-previa`); si no puede guardarla, no cambia nada y lo dice. Tus permisos, tus ganchos y las órdenes que hayas modificado quedan igual (ADR-67, en propuesta).
 
 ```text
 fragua update [--global] [--integracion <clave[,clave]>] [--perfil esencial|completo] [--carpeta-skills <ruta>]
@@ -165,15 +169,24 @@ fragua update --perfil completo
 
 `update` no cambia el modo ni la persona: con `--modo` o `--persona` sale con 1 y dice la orden de `init`.
 
+### `desinstalar`
+
+`fragua desinstalar [--confirmar]` quita Fragua de **este** proyecto en dos pasos. Sin `--confirmar` solo enseña qué borraría, qué editaría y qué dejaría, y no cambia nada. Con `--confirmar` borra solo lo que Fragua escribió y reconoce como suyo: instala Fragua en una carpeta temporal con las mismas herramientas y compara; un archivo igual a esa referencia es de Fragua, uno distinto es tuyo (o de otra versión) y se deja. En los archivos de configuración compartidos (hooks, servidores MCP) quita solo la entrada que coincide con la referencia. **Nunca toca `.sdd/`** (especificaciones, memoria, decisiones, configuración), tu configuración personal ni los permisos de ninguna herramienta. La única opción es `--confirmar`; otra sale con 1 sin cambiar nada. También sale con 1 si no puede reconocer lo de Fragua (no borra nada) o si algún archivo no se pudo quitar; con 0 si no queda nada que quitar. **Límites:** lo instalado con `--global` no se toca; los archivos de una versión anterior se dejan y se listan (conviene `fragua update` antes); no quita una sola herramienta de varias; tarda unos 15 s, porque instala la referencia tres veces en una carpeta temporal. La orden está en `cli/comandos/desinstalar.js` y `core/instalacion/desinstalar.js`; la especificación `2026-12-06-quitar-fragua-del-proyecto` sigue en borrador y sin aprobar, y esta orden no se ha probado en una herramienta real.
+
+```bash
+fragua desinstalar
+fragua desinstalar --confirmar
+```
+
 ### `doctor`
 
-Diagnostica la instalación: integridad del plugin, instalación en el proyecto, `sdd.config.yaml`, integración y perfil instalados, hooks de `settings.json`, `CLAUDE.md`, `estado.json`, MCP, dashboard, aislamiento del ciclo verificado, integraciones externas y proveedor de modelos. Con `.sdd/`, comprueba que la orden `fragua` se encuentra y, si algo instalado la llama y no está, lo cuenta como problema y dice cómo resolverlo sin instalar nada global. Con `.sdd/`, dice el modo de riesgo y tu persona y, si el proyecto declara un modo o se pide con `--siguiente-modo`, lista para el modo siguiente cada puerta como `[existe]` o `[falta]` (informativo: no cuenta como problema). Lista también los restos retirados que sigan en el proyecto (no cuentan como problema ni se borran). Termina con un apartado «Siguiente paso».
+Diagnostica la instalación: integridad del plugin, instalación en el proyecto, `sdd.config.yaml`, integración y perfil instalados, hooks del archivo de configuración de la herramienta, su archivo de instrucciones (`CLAUDE.md` en Claude Code), `estado.json`, MCP, dashboard, aislamiento del ciclo verificado, integraciones externas y proveedor de modelos. Con `.sdd/`, comprueba que la orden `fragua` se encuentra y, si algo instalado la llama y no está, lo cuenta como problema y dice cómo resolverlo sin instalar nada global. Con `.sdd/`, dice el modo de riesgo y tu persona y, si el proyecto declara un modo o se pide con `--siguiente-modo`, lista para el modo siguiente cada puerta como `[existe]` o `[falta]` (informativo: no cuenta como problema). Lista también los restos retirados que sigan en el proyecto (no cuentan como problema ni se borran). Del guardián de Claude Code dice si el registro instalado es el anterior, ejecuta el actual y dice qué versión de Claude Code hace falta (la pregunta con `claude --version` solo si esa orden está en el `PATH` fuera del proyecto). La falta de Docker cuenta como problema solo si el proyecto, su modo de riesgo o la especificación activa piden pruebas aisladas. Termina con un apartado «Siguiente paso».
 
 ```text
 fragua doctor [--integraciones-red] [--estricto] [--siguiente-modo]
 ```
 
-`--estricto` hace que `doctor` salga con 1 si encuentra problemas (por defecto sale con 0 aunque diagnostique alguno). `--integraciones-red` (no está en la ayuda) añade la comprobación de red de las integraciones. El proveedor activo es el fijado (`FRAGUA_LLM_PROVIDER` o `llm.provider`) y, si no, el que sugieren las credenciales, en el [orden declarado](#orden-de-credenciales); sin ninguna no se supone ninguno. El «Siguiente paso» y las órdenes de los servicios MCP opcionales se escriben como las invoca cada herramienta instalada. Con la clave de ese proveedor definida hace una llamada mínima (`max_tokens` 32) al modelo para comprobar la conexión (`cli/comandos/doctor.js`, apartado «Ping al LLM»). Valida cada `modelo:` de `sdd.config.yaml` (un nivel, un alias o un modelo de la tabla de precios de cualquier proveedor; `embeddings_modelo` no cuenta). Si la instalación registró hooks para otra herramienta, comprueba el archivo de hooks, la copia de `.fragua/guardian/`, que `node` esté en el `PATH` y que la orden registrada responda desde la raíz y desde una subcarpeta (con una orden antigua, que `fragua` esté en el `PATH`); y fuera de Claude Code avisa de que las guardias de agentes de solo lectura no corren. Informa de los problemas en pantalla pero **no fija un código de salida distinto de 0** por ellos.
+`--estricto` hace que `doctor` salga con 1 si encuentra problemas (por defecto sale con 0 aunque diagnostique alguno). La falta de proveedor de modelos se avisa siempre, pero solo cuenta como problema con `--estricto` o si el motor ya ejecutó tareas en el proyecto (existe `.sdd/motor/`). `--integraciones-red` (no está en la ayuda) añade la comprobación de red de las integraciones. El proveedor activo es el fijado (`FRAGUA_LLM_PROVIDER` o `llm.provider`) y, si no, el que sugieren las credenciales, en el [orden declarado](#orden-de-credenciales); sin ninguna no se supone ninguno. El «Siguiente paso» y las órdenes de los servicios MCP opcionales se escriben como las invoca cada herramienta instalada. Con la clave de ese proveedor definida hace una llamada mínima (`max_tokens` 32) al modelo para comprobar la conexión (`cli/comandos/doctor.js`, apartado «Ping al LLM»). Valida cada `modelo:` de `sdd.config.yaml` (un nivel, un alias o un modelo de la tabla de precios de cualquier proveedor; `embeddings_modelo` no cuenta). Si la instalación registró hooks para otra herramienta, comprueba el archivo de hooks, la copia de `.fragua/guardian/`, que `node` esté en el `PATH` y que la orden registrada responda desde la raíz y desde una subcarpeta (con una orden antigua, que `fragua` esté en el `PATH`); y fuera de Claude Code avisa de que las guardias de agentes de solo lectura no corren. Informa de los problemas en pantalla pero **no fija un código de salida distinto de 0** por ellos.
 
 ```bash
 fragua doctor
@@ -205,12 +218,13 @@ fragua config validate
 ```
 
 - `show` sin sección imprime el archivo; con ella, solo esa sección. Sin `.sdd/sdd.config.yaml` sale con 1.
-- `get` y `set` admiten claves de uno o dos niveles (`perfil`, `sesion.modo`). `get` de una clave inexistente avisa y sale con 0; `set` de una inexistente sale con 1. `set` no crea claves y no escribe a través de enlaces.
-- `validate` comprueba que existan `agentes:`, `comportamiento:`, `rutas:` y `memoria:`, que `memoria.umbral_bytes` sea mayor que 0 y que los `modelo:` sean un nivel (`alto`, `medio`, `economico`, o sus alias `opus`, `sonnet`, `haiku`) o un modelo de la tabla de precios de un proveedor (la misma comprobación que `fragua doctor`). Informa pero sale con 0 aunque encuentre errores. **No** valida las secciones `motor`, `sandbox`, `presupuesto` ni `integraciones`; esas las validan al leerse (`fragua status`, `fragua doctor`, `fragua run`).
+- `get` y `set` admiten claves de uno o dos niveles (`perfil`, `sesion.modo`). `get` muestra el valor sin comillas ni comentario; de una clave inexistente avisa y sale con 0. `set` conserva el comentario de la línea. Una clave que falta se crea solo si Fragua la conoce: las de `llm` (salvo `api_key`, que nunca se escribe), `motor`, `sandbox`, `presupuesto`, `modelos`, `sesion.modo` e `instalacion`; una desconocida, el nombre de una sección o una credencial salen con 1 sin cambiar nada. Tampoco escribe a través de enlaces. En la herramienta de un agente con hooks, el guardián detiene `set` de `sandbox.*`, `modo.*` e `integraciones.*`: esas claves las cambias tú.
+- `validate` comprueba que existan `agentes:`, `comportamiento:`, `rutas:` y `memoria:`, que `memoria.umbral_bytes` sea mayor que 0 y que los `modelo:` sean un nivel (`alto`, `medio`, `economico`, o sus alias `opus`, `sonnet`, `haiku`) o un modelo de la tabla de precios de un proveedor (la misma comprobación que `fragua doctor`). Además lee el archivo con los mismos lectores que la ejecución (`modo`, `motor`, `sandbox`, `presupuesto`, `modelos`, `precios`, `protecciones`, `perfiles`, `puertas` y `llm.timeout_s`) y señala lo que la detendría. De `integraciones` solo se comprueba que la sección esté escrita de forma legible, no sus valores. Informa pero sale con 0 aunque encuentre errores.
 - Otro subcomando imprime el uso y sale con 0.
 
 ```bash
 fragua config set sesion.modo rapido
+fragua config set llm.provider ollama
 ```
 
 ### `ui`
@@ -221,7 +235,7 @@ Arranca el dashboard local.
 fragua ui [--port N] [--no-open]
 ```
 
-Busca `.forge-ui/server.js` en el proyecto y, si no, `ui/server.js` del paquete; si no hay ninguno, sale con 1. Escucha en `127.0.0.1`, puerto 3001 por defecto, y se cierra tras 30 minutos sin peticiones. Solo atiende peticiones `GET`. Acepta `--port N` y `--port=N`. Rutas: ver [api-reference.md](api-reference.md#servidor-del-panel).
+Arranca siempre `ui/server.js` del paquete instalado; si la instalación no lo trae, sale con 1. Una copia en `.forge-ui/` (la que dejaban versiones anteriores de `init --ui`) no se ejecuta ni se borra: si existe, se avisa. Escucha en `127.0.0.1`, puerto 3001 por defecto, y se cierra tras 30 minutos sin peticiones. Solo atiende peticiones `GET` y no tiene autenticación. Acepta `--port N` y `--port=N`. Rutas: ver [api-reference.md](api-reference.md#servidor-del-panel).
 
 ```bash
 fragua ui --port 3005 --no-open
@@ -240,6 +254,33 @@ fragua logs [--last N]
 ```bash
 fragua logs --last 5
 ```
+
+### `dora`
+
+Calcula las cinco métricas DORA **solo** con los despliegues que anotes y con las fechas de confirmación de tu repositorio. Fragua no despliega ni observa despliegues: sin anotaciones, las cinco dicen «no medido». Sin red ni modelo. Definiciones: <https://dora.dev/guides/dora-metrics/> (consultada el 2026-12-05).
+
+```text
+fragua dora [--dias N] [--entorno X] [--json]
+fragua dora registrar --resultado ok|fallo [--commit <ref>] [--planificado | --por-incidente] [--entorno X] [--fecha ISO] [--id X]
+fragua dora fallo <id> [--fecha ISO]
+fragua dora recuperado <id> [--fecha ISO]
+```
+
+Se anota en `.sdd/despliegues.jsonl` (solo se añade). `--entorno` es `produccion` si no lo dices; `--dias`, 30. `--fecha` es ahora si falta; si la das, con hora y zona (`2026-12-05T14:30:00Z`) y nunca futura. `--commit` acepta una referencia de git y guarda el identificador completo. `--planificado` o `--por-incidente` dicen si el despliegue respondía a un incidente.
+
+| Métrica | Con qué se calcula | Cuándo dice «no medido» |
+|---|---|---|
+| Frecuencia de despliegue | despliegues anotados en el periodo y su media por semana | ninguno anotado |
+| Tiempo de entrega de un cambio | mediana, sobre los commits entre el despliegue anterior y cada uno, desde su fecha de confirmación hasta la del despliegue | ningún despliegue tiene su commit y un anterior antecesor |
+| Proporción de cambios fallidos | fallidos sobre anotados | ninguno anotado |
+| Tiempo de recuperación | mediana desde el despliegue fallido hasta la anotación de recuperado | ningún fallido con recuperación anotada |
+| Retrabajo de despliegue | anotados `--por-incidente` sobre anotados | alguno no dice ni `--planificado` ni `--por-incidente` |
+
+**Lo que no hace:** no comprueba que los despliegues o los fallos ocurrieran (quien pueda escribir el archivo puede inventarlos, y un fallo no anotado mejora la proporción), no detecta despliegues en GitHub, GitLab ni otros servicios, y no clasifica a un equipo. La fecha de confirmación cambia si reescribes la historia. Los indicadores del ciclo que muestra `fragua status` (éxito al primer intento, reintentos, tiempo por tarea) **no** son métricas DORA.
+
+En integración continua: `fragua dora registrar --resultado ok --commit "$SHA" --planificado` tras desplegar. El archivo vive en el proyecto: para conservarlo entre ejecuciones tienes que guardarlo tú.
+
+Salida: 0, o 1 si un dato u opción no vale (no se escribe nada).
 
 ### `export`
 
@@ -272,7 +313,7 @@ fragua import --from=speckit --dir=./speckit-export --merge
 
 ### `status`
 
-Estado del pipeline y de las transiciones disponibles; muestra además, si existen, el estado del ciclo, las señales de mantenimiento, la matriz de criterios de la spec activa, las integraciones activas y el mecanismo de aislamiento que usará el ciclo.
+Estado del pipeline y de las transiciones disponibles; no crea archivos ni carpetas. Muestra además, si existen, el estado del ciclo, las señales de mantenimiento, la matriz de criterios de la spec activa, las integraciones activas y el mecanismo de aislamiento que usará el ciclo.
 
 ```text
 fragua status
@@ -289,10 +330,21 @@ fragua status
 Avanza el pipeline al paso indicado, sin modelo.
 
 ```text
-fragua step <paso> [--force --motivo "<texto>"]
+fragua step <paso> [--force --motivo "escribe aquí el motivo"]
 ```
 
-Aplica las condiciones previas de la máquina de estados; si no se cumplen, sale con 1. `--force` omite esas condiciones y exige `--motivo` de al menos 10 caracteres (`MIN_MOTIVO`); deja un evento firmado `pipeline_step_forzado` en el registro de eventos. Un paso desconocido o la ausencia de paso salen con 1. Si ya estás en ese paso, no hace nada.
+Aplica las condiciones previas de la máquina de estados; si no se cumplen, sale con 1 y dice qué falta. Dos pasos exigen **evidencia de lo ejecutado** (`core/evidencia/etapas.js`):
+
+| Paso | Qué exige |
+|---|---|
+| `code` | Una prueba **en rojo** registrada: de la especificación activa, con la orden de pruebas del proyecto y con las mismas pruebas que hay ahora |
+| `done` | Ninguna tarea abierta (en `.sdd/estado-tareas.json` y en la lista de la especificación activa; una lista ilegible lo impide) y una verificación **en verde** de la especificación activa, con la orden de pruebas, las puertas declaradas y **el contenido que hay ahora**: si cambia cualquier archivo del producto, deja de valer |
+
+Esa evidencia la dejan `fragua verificar --registrar` (exige Docker; el rojo también con `--rojo-desde <ref>`) y el ciclo de `fragua run`, que abre `code` él mismo (impone su propia prueba en rojo) y cuyo verde permite `done`, también con `pruebas_en: equipo` mientras esa elección siga aprobada. Se guarda sellada con la clave de tu usuario en `.sdd/motor/constancias.json` y se juzga por códigos de salida y huellas, no por el texto de las pruebas. Una verificación con otra orden (`--comando`) no cuenta, y un fallo posterior sobre el mismo contenido retira el verde. Sin Docker y sin ciclo no hay forma de registrar evidencia: queda la salida explícita.
+
+**Empezar otra especificación.** Desde `plan` la etapa es de una especificación (`spec_del_ciclo` en `.sdd/estado.json`). Si la activa es otra, `fragua step plan` vuelve a planificar con las mismas condiciones que la primera vez (especificación activa y su aprobación firmada y vigente, `fragua aprobar spec`): retira `plan_activo`, `plan_aprobado` y `tareas_generadas`, anota `ciclo_desde`, y desde entonces ni lo que el motor anotó ni la evidencia ni las tareas cerradas antes cuentan. Mientras tanto `fragua step` a otro paso, `fragua run` y `fragua resume` se niegan y lo dicen; `fragua status` y `fragua validate` también. Con la misma especificación no hay vuelta atrás: solo `fragua step plan --force --motivo "escribe aquí el motivo"`, que lo anota como paso forzado. Un rechazo solo propone `--force` cuando lo que lo detuvo es una condición; no lo propone ante una transición que no existe.
+
+`--force` omite las condiciones y la evidencia y exige `--motivo` de al menos 10 caracteres (`MIN_MOTIVO`); deja un evento firmado `pipeline_step_forzado` en el registro de eventos, lo anota en `avances_forzados` de `.sdd/estado.json` y `fragua status` lo muestra. `--force` **no exige un terminal ni una persona** (a diferencia de `fragua aprobar`): lo puede pedir un script, o un agente en una herramienta sin hooks. Donde el guardián actúa, el agente no puede pedirlo desde su terminal: forzar lo pides tú. No registra ninguna aprobación ni habilita las pruebas en el equipo; deja constancia. Un paso desconocido o la ausencia de paso salen con 1. Si ya estás en ese paso, no hace nada, salvo que `code` o `done` solo consten porque una orden del asistente escribió `fase_actual`: entonces pedirlo lo confirma con la misma evidencia.
 
 ```bash
 fragua step spec
@@ -312,7 +364,7 @@ fragua state
 
 ### `validate`
 
-Verifica las precondiciones del paso actual del pipeline. Sale con 0 si se cumplen y con 1 si no, listándolas.
+Verifica las precondiciones del paso actual del pipeline, incluida la evidencia que pediría `step` para el siguiente (`tasks` y `code`) o para confirmar una etapa que solo anotó una orden del asistente. Sale con 0 si se cumplen y con 1 si no, listándolas.
 
 ```text
 fragua validate
@@ -329,10 +381,10 @@ fragua validate
 Devuelve el pipeline al paso `idea` sin borrar `.sdd/`.
 
 ```text
-fragua reset --force
+fragua reset --force [--motivo "<explica por qué, 10 caracteres o más>"]
 ```
 
-Sin `--force` sale con 1. **Escribe** `.sdd/estado.json`.
+Sin `--force` sale con 1. **Escribe** `.sdd/estado.json`: deja `pipeline_step` en `idea`, borra `fase_actual` y `spec_del_ciclo` y, si se había planificado, retira el plan y las tareas generadas y abre un ciclo nuevo. Después, lo que anota `/sdd.especificar` en `fase_actual` vuelve a contar y la etapa pasa a `spec`. **No hace falta reiniciar para empezar otra especificación** (véase `step`). Si cambia de etapa, el reinicio queda como un paso forzado más: evento firmado `pipeline_step_forzado`, anotado en `avances_forzados` (sin borrar los anteriores) y visible en `fragua status`; `--motivo` es opcional. Como `step --force`, la orden no exige una persona, y el guardián la detiene en la herramienta de un agente con hooks.
 
 ```bash
 fragua reset --force
@@ -392,12 +444,12 @@ fragua decisions add "Usar SQLite para persistencia"
 Registra una aprobación humana.
 
 ```text
-fragua aprobar spec
+fragua aprobar spec [--tasks <archivo>]
 fragua aprobar delegacion <carpeta>/<archivo>.md
-fragua aprobar modo <riesgo> --motivo "<por qué>"
+fragua aprobar modo <riesgo> --motivo "escribe aquí el motivo"
 ```
 
-Exige un **terminal interactivo real** y que la persona teclee un código de un solo uso; no existe opción para saltarlo. `spec` y `delegacion` no admiten opciones y `modo` solo `--motivo` (una opción desconocida sale con 1). `spec` aprueba la spec activa y habilita la planificación; `delegacion` registra que tú aprobaste un archivo de `.sdd/especificaciones/` marcado `aprobado_por_delegacion`. Deja el registro en `.sdd/aprobaciones.jsonl` con quién, cuándo, qué y el hash del archivo. Con el mismo usuario del sistema operativo no hay separación criptográfica total (límite declarado en `core/aprobaciones-identidad.js`). **Escribe** `.sdd/aprobaciones.jsonl` y `.sdd/estado.json`. `modo` registra que tú apruebas **bajar** el modo de riesgo del proyecto (subirlo no necesita aprobación): exige `--motivo` de al menos 10 caracteres, no baja por debajo de lo que exigen las señales del proyecto y sale con 1 si no es una bajada; solo registra la aprobación: `modo.riesgo` lo cambias tú después en `sdd.config.yaml`. Sin objetivo válido imprime el uso y sale con 0.
+Exige un **terminal interactivo real** y que la persona teclee un código de un solo uso; no existe opción para saltarlo. `spec` solo admite `--tasks <archivo>`, `delegacion` no admite opciones y `modo` solo `--motivo` (una opción desconocida sale con 1). `spec` aprueba la spec activa y habilita la planificación; la misma firma lleva la huella de lo que se ejecutaría (las secciones de `sdd.config.yaml` que lee el motor, la orden y los guiones de prueba y la definición de las tareas; con `--tasks`, también las de ese archivo) y enseña un resumen antes de pedir el código. Con `pruebas_en: equipo`, si algo de eso cambia después, `run` y `resume` no ejecutan nada y dicen qué cambió; volver a ejecutar `fragua aprobar spec` renueva la huella. Una aprobación registrada por una versión anterior no sirve para ejecutar en el equipo (ADR-66, en propuesta); `delegacion` registra que tú aprobaste un archivo de `.sdd/especificaciones/` marcado `aprobado_por_delegacion`. Deja el registro en `.sdd/aprobaciones.jsonl` con quién, cuándo, qué y el hash del archivo. Con el mismo usuario del sistema operativo no hay separación criptográfica total (límite declarado en `core/aprobaciones-identidad.js`). Una especificación con **aclaraciones pendientes** (`[NECESITA_ACLARACION]` fuera de una cita en código, o la marca propia de `comportamiento.marcador_clarificacion`, que se suma) no se aprueba, ni con `spec` ni con `delegacion` sobre un `spec.md`: sale con 1 y lista cada una con su línea. **Escribe** `.sdd/aprobaciones.jsonl` y `.sdd/estado.json`. `modo` registra que tú apruebas **bajar** el modo de riesgo del proyecto (subirlo no necesita aprobación): exige `--motivo` de al menos 10 caracteres, no baja por debajo de lo que exigen las señales del proyecto y sale con 1 si no es una bajada; solo registra la aprobación: `modo.riesgo` lo cambias tú después en `sdd.config.yaml`. Sin objetivo válido imprime el uso y sale con 0.
 
 ```bash
 fragua aprobar spec
@@ -405,11 +457,12 @@ fragua aprobar spec
 
 ### `integraciones`
 
-Integraciones externas con GitHub, GitLab y Jira. Todo lo que escribe en una plataforma queda pendiente hasta una aprobación explícita con huella. Ver [INTEGRACIONES.md](INTEGRACIONES.md).
+No está en la ayuda. Integraciones externas con GitHub, GitLab y Jira. Todo lo que escribe en una plataforma queda pendiente hasta una aprobación explícita con huella. La orden no comprueba quién la teclea; en la herramienta de un agente con hooks el guardián detiene `aprobar` y `encender`. Ver [INTEGRACIONES.md](INTEGRACIONES.md).
 
 ```text
 fragua integraciones leer <proveedor> <referencia>
 fragua integraciones publicar <tarea> --proveedor <p> --referencia <r> [--tipo comentario|propuesta] [--base <rama>]
+fragua integraciones historias <especificacion> [--destino owner/repo] [--preparar]
 fragua integraciones pendientes
 fragua integraciones vista <id> [--archivos]
 fragua integraciones aprobar <id> --huella <hex>
@@ -419,7 +472,7 @@ fragua integraciones doctor [--red]
 fragua integraciones apagar | encender
 ```
 
-Opción común: `--cwd <ruta>`. Proveedores: `github`, `gitlab`, `jira`; referencias de ejemplo: `org/repo#7`, `grupo/proyecto#7`, `ABC-7`. `aprobar` exige `--huella` (completa o de al menos 12 caracteres), que sale de `vista`. Códigos: 0 bien, 1 rechazo o fallo, 2 uso incorrecto. No está en el texto de `fragua help`.
+Opción común: `--cwd <ruta>`. Proveedores: `github`, `gitlab`, `jira`; referencias de ejemplo: `org/repo#7`, `grupo/proyecto#7`, `ABC-7`. `aprobar` exige `--huella` (completa o de al menos 12 caracteres), que sale de `vista`. `historias` simula por defecto (solo lee) las incidencias de GitHub que faltan para las historias de una especificación; `--preparar` las deja pendientes y se crean con `aprobar` ([integraciones-externas.md](integraciones-externas.md)). Códigos: 0 bien, 1 rechazo o fallo, 2 uso incorrecto. No está en el texto de `fragua help`.
 
 ```bash
 fragua integraciones estado
@@ -432,17 +485,18 @@ Veredicto de las pruebas del proyecto en un contenedor aislado, **sin llamar a n
 ```text
 fragua verificar [--cwd <dir>] [--comando "<pruebas>"] [--json] [--registrar] [--rojo-desde <ref>]
                  [--mutacion (--archivos <a,b> | --desde <ref>) [--mutacion-minima <0..1>]]
-fragua verificar --comprobar-evidencia [--cwd <dir>] [--json]
+fragua verificar --comprobar-evidencia [--exigir-informes] [--cwd <dir>] [--json]
 fragua verificar --comprobar-aprobaciones [--cwd <dir>] [--json]
 fragua verificar --criterios [--exigir-cobertura-de-criterios] [--cwd <dir>] [--json]
 fragua verificar --informe-entrega [--guardar] [--cwd <dir>] [--json]
 ```
 
-Acepta `--opcion valor` y `--opcion=valor`. Un argumento que no empiece por `--` o una opción desconocida salen con 1. La ayuda de `fragua help` solo muestra `--cwd`, `--comando` y `--json`; el resto (`--registrar`, `--mutacion`, `--archivos`, `--desde`, `--mutacion-minima`, `--comprobar-evidencia`, `--comprobar-aprobaciones`, `--criterios`, `--exigir-cobertura-de-criterios`, `--informe-entrega`, `--guardar`) no está en la ayuda.
+Acepta `--opcion valor` y `--opcion=valor`. Un argumento que no empiece por `--` o una opción desconocida salen con 1. La ayuda de `fragua help` solo muestra `--cwd`, `--comando` y `--json`; el resto (`--registrar`, `--rojo-desde`, `--mutacion`, `--archivos`, `--desde`, `--mutacion-minima`, `--comprobar-evidencia`, `--exigir-informes`, `--comprobar-aprobaciones`, `--criterios`, `--exigir-cobertura-de-criterios`, `--informe-entrega`, `--guardar`) no está en la ayuda.
 
 - `--mutacion` exige `--archivos` o `--desde`: no se muta el proyecto entero. `--mutacion-minima` es un número de 0 a 1 y con él una puntuación por debajo del mínimo (o no concluyente) da código 1.
 - `--registrar` anota el resultado en la cadena de evidencia.
 - `--rojo-desde <ref>` (spec `2026-12-04-verificar-rojo-verde`, borrador) comprueba rojo→verde en la misma orden y el mismo aislamiento: tras pasar las pruebas sobre el código actual, las ejecuta otra vez sobre una copia temporal en la que el código de producción cambiado desde `<ref>` vuelve a su versión y el nuevo se quita (las pruebas, manifiestos y configuración no se revierten; los archivos borrados desde `<ref>` no se restauran). Debe **fallar**; si pasan también, o no hay código de producción cambiado, el veredicto es fallo (1). Solo con este rojo comprobado, contenedor y sin rebajas, `--registrar` registra el nivel `G2`; sin la opción el techo es `G1`. No se combina con los modos de solo lectura.
+- `--exigir-informes` solo vale con `--comprobar-evidencia` (con otra forma, sale con 1): si no había ningún informe que comprobar, sale con 1 en lugar de avisar y salir con 0 (`cli/verificar.js`; [cadena-de-evidencia.md](cadena-de-evidencia.md)).
 - `--comprobar-evidencia`, `--comprobar-aprobaciones` y `--criterios` son de solo lectura y no se combinan con `--registrar`, `--mutacion`, `--comando`, `--archivos`, `--desde` ni `--mutacion-minima`.
 - `--informe-entrega` (spec `2026-12-05-informe-de-entrega-llano`, borrador) escribe en español llano qué dice la última verificación registrada: resultado, qué se comprobó, qué no y el nivel de garantía. Solo lee la evidencia (no ejecuta pruebas ni llama a modelos) y no se combina con las demás opciones salvo `--cwd`, `--json` y `--guardar` (que lo deja en `.sdd/entregas/` sin sobrescribir un archivo distinto). El código de salida dice si lo registrado permite entregar (tabla de abajo; spec `2026-12-06-informe-de-entrega-no-sale-bien-sin-aprobacion`, borrador). El informe sale y se guarda igual aunque el código no sea 0, y los motivos van a la salida de errores; con `--json`, en `codigoSalida` e `impedimentos`. Ver [cadena-de-evidencia.md](cadena-de-evidencia.md#informe-de-entrega).
 - `--criterios` muestra la matriz de criterios de aceptación de la spec activa; con `--exigir-cobertura-de-criterios`, un criterio sin tarea o sin prueba da código 1.
@@ -558,15 +612,19 @@ Las opciones `--port`, `--host`, `--host-permitido` y `--origen-permitido` solo 
 
 ### `guardian`
 
-`fragua guardian evaluar` lee un evento de herramienta (JSON, contrato en [contrato/evento-herramienta.md](contrato/evento-herramienta.md)) por la entrada estándar y ejecuta el mismo guardián que el hook de Claude Code. Código de salida `0` permite, `2` bloquea (también si el evento no es JSON o está vacío, si `--anfitrion` no se reconoce o si no puede evaluar: falla cerrado) y `1` solo por subcomando desconocido. **Con `--anfitrion antigravity` el bloqueo es otro**: Antigravity registra y ignora un código distinto de 0, así que se imprime `{"decision":"deny","reason":"…"}` por la salida estándar y se sale con `0` (y `{"decision":"allow"}` y `0` para permitir); ver [el contrato](contrato/evento-herramienta.md). Solo es «impuesto» si la herramienta que lo llama puede bloquear con ese código; si no, es consultivo. La identidad del agente sale de `FRAGUA_AGENTE` o `FORGE_AGENTE`, con `CLAUDE_AGENT_NAME` de respaldo.
+`fragua guardian` tiene dos subcomandos, `evaluar` y `probar`, y `fragua help` los lista. Las órdenes internas `memoria` e `indice`, entre otras, no están en la ayuda y se documentan en este archivo.
+
+`fragua guardian evaluar` lee un evento de herramienta (JSON, contrato en [contrato/evento-herramienta.md](contrato/evento-herramienta.md)) por la entrada estándar y ejecuta el mismo guardián que el hook que registra `fragua init`. Código de salida `0` permite, `2` bloquea (también si el evento no es JSON o está vacío, si `--anfitrion` no se reconoce o si no puede evaluar: falla cerrado) y `1` solo por subcomando desconocido. **Con `--anfitrion antigravity` el bloqueo es otro**: Antigravity registra y ignora un código distinto de 0, así que se imprime `{"decision":"deny","reason":"…"}` por la salida estándar y se sale con `0` (y `{"decision":"allow"}` y `0` para permitir); ver [el contrato](contrato/evento-herramienta.md). Solo es «impuesto» si la herramienta que lo llama puede bloquear con ese código; si no, es consultivo. La identidad del agente sale de `FRAGUA_AGENTE` o `FORGE_AGENTE`, con `CLAUDE_AGENT_NAME` de respaldo.
+
+`fragua guardian probar --anfitrion <claude|codex|antigravity|opencode>` envía al hook instalado en el proyecto `echo hola` (debe permitirlo), `cat .env` y `rm -rf .claude` (debe bloquearlos en el formato de la herramienta; solo se evalúan). Sale con 0 si responde así y con 1 si no. **Solo ejecuta lo que escribe Fragua:** si el registro de Claude Code, la orden de Codex o Antigravity o la extensión de opencode no son exactamente los de Fragua (se admite un `--agente` añadido y ` || exit 2`), no ejecuta ni importa nada, dice por qué y sale con 1. En opencode solo cuenta como bloqueo la excepción del guardián de Fragua. Es simulación: no prueba que la herramienta cargue el hook. En Codex y Antigravity la orden registrada acepta `FRAGUA_GUARDIAN_LIMITE_MS` para bajar el límite de 20 s del guardián; solo vale un entero positivo (otro valor se ignora) y nunca lo sube.
 
 ### `indice`
 
-`fragua indice indexar [archivo...|--dir <carpeta>]` construye el índice de símbolos del proyecto actual y `fragua indice consultar [--archivo <ruta> --tipo exports|imports | --buscar <texto> | --stats]` lo consulta. Ejecuta los scripts del paquete sobre el directorio de trabajo, así que la skill `indexar-proyecto` funciona igual en cualquier herramienta. El indexado necesita `acorn`, una dependencia del paquete: por eso no forma parte de la copia autónoma del guardián. Sin índice, `consultar` avisa por la salida de errores y sale con `0`; sin subcomando o con otro, imprime el uso y sale con `1`.
+No está en la ayuda. `fragua indice indexar [archivo...|--dir <carpeta>]` construye el índice de símbolos del proyecto actual y `fragua indice consultar [--archivo <ruta> --tipo exports|imports | --buscar <texto> | --stats]` lo consulta. Ejecuta los scripts del paquete sobre el directorio de trabajo, así que la skill `indexar-proyecto` no depende de la herramienta anfitriona; no se ha probado en una sesión real fuera de Claude Code. El indexado necesita `acorn`, una dependencia del paquete: por eso no forma parte de la copia autónoma del guardián. Sin índice, `consultar` avisa por la salida de errores y sale con `0`; sin subcomando o con otro, imprime el uso y sale con `1`.
 
 ### `memoria`
 
-`fragua memoria registrar` lee un evento de herramienta por la entrada estándar y lo registra en la memoria de agentes, con la misma lógica que el hook de Claude Code. Códigos de salida como en `guardian`. `fragua memoria consultar --agente <nombre> [--ultimas N | --buscar <texto> | --archivo <ruta> | --stats]` lee esa memoria desde la CLI, sin depender de ninguna herramienta.
+No está en la ayuda. `fragua memoria registrar` lee un evento de herramienta por la entrada estándar y lo registra en la memoria de agentes, con la misma lógica que el hook de memoria. Códigos de salida como en `guardian`. `fragua memoria consultar --agente <nombre> [--ultimas N | --buscar <texto> | --archivo <ruta> | --stats]` lee esa memoria desde la CLI, sin depender de ninguna herramienta.
 
 ### `adr`
 
@@ -592,8 +650,8 @@ fragua run [--cwd <ruta>] [--tasks <json|archivo>] [--motor clasico|ciclo] [--fo
 ```
 
 - Por defecto el motor es `ciclo` (desde 5.0.0): cada tarea de código se corrige hasta que sus pruebas pasan. Dónde corren lo dice la especificación aprobada: `pruebas_en: equipo` (sin aislamiento) o `pruebas_en: docker`; sin el campo, Docker sin red, y sin Docker sale con 4.
-- `--motor clasico` ejecuta las pruebas **en tu equipo, sin aislamiento**. Un `motor.modo: clasico` en `sdd.config.yaml` por sí solo no basta: hay que pedirlo en la orden.
-- El ciclo solo se ejecuta en la etapa `code` (o avanza solo desde `tasks`); con `--force` se salta esa comprobación.
+- `--motor clasico` ejecuta las pruebas **en tu equipo, sin aislamiento**. Un `motor.modo: clasico` en `sdd.config.yaml` por sí solo no basta: hay que pedirlo en la orden. Con `sandbox.requerido: true` o `revision.modo: exigir` no se admite: sale con 7 sin ejecutar nada, también con `--force` y en `resume`. Con `revision.modo: informar` corre y avisa de que no se revisa.
+- El ciclo solo se ejecuta en la etapa `code` (o avanza solo desde `tasks`); con `--force` se salta esa comprobación. `run --force` y `resume --force` no exigen una persona, pero el guardián los detiene en la herramienta de un agente con hooks.
 - `--tasks` acepta un archivo JSON o el JSON en línea. Sin él lee las tareas de `.sdd/estado-tareas.json` o de la spec activa.
 - `--parallel-threshold` (por defecto 3) y `--stop-on-failure` (por defecto verdadero) no están en la ayuda. `--cwd` tampoco.
 - Antes de cualquier efecto exige un proveedor utilizable: sin la clave del elegido sale con 6, sin ningún proveedor con 12 y sin el paquete opcional del elegido con 15. El proveedor de pruebas (`stub`) solo vale si lo pides tú (`--proveedor stub` o `FRAGUA_LLM_PROVIDER=stub`).
@@ -651,5 +709,5 @@ fragua help
 
 ## Lo que la CLI no hace
 
-- `init` es el único subcomando que instala; no hay un subcomando para desinstalar.
+- `init` es el único subcomando que instala. Para quitar Fragua de un proyecto está `desinstalar`, que no desinstala el paquete global (`npm uninstall -g fragua`) ni quita nada de la carpeta personal.
 - `status` y `validate` de `core/engine-cli.js` existen pero no se despachan desde `cli/index.js`: se llega a ellos con `node core/engine-cli.js status|validate` (no verificado en esta revisión).

@@ -104,23 +104,22 @@ cp .sdd/ir-pendiente.json .sdd/ir.json 2>/dev/null || true
 Actualiza `.sdd/estado.json`:
 
 ```bash
-# Leer estado actual o crear si no existe
-if [ -f ".sdd/estado.json" ]; then
-  # Agregar campo ir_generado: true
-  node -e "
-    const fs = require('fs');
-    const estado = JSON.parse(fs.readFileSync('.sdd/estado.json', 'utf8'));
-    const ir = JSON.parse(fs.readFileSync('.sdd/ir.json', 'utf8'));
-    estado.ir_generado = true;
-    estado.ir_id = ir.id;
-    estado.ultima_actualizacion = new Date().toISOString();
-    // artefactos_sesion (A6)
-    if (!estado.artefactos_sesion) estado.artefactos_sesion = {};
-    estado.artefactos_sesion.ir_confidence = ir.confidence ?? null;
-    estado.artefactos_sesion.complejidad_estimada = ir.complexity ?? null;
-    fs.writeFileSync('.sdd/estado.json', JSON.stringify(estado, null, 2));
-  " || echo "⚠️  No se pudo actualizar .sdd/estado.json (¿está dañado?). No se ha reescrito: repáralo antes de seguir." >&2
-fi
+# Fusiona con el estado que haya; si no existe, lo crea
+node -e "
+  const fs = require('fs');
+  const p = '.sdd/estado.json';
+  const estado = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {};
+  const ir = JSON.parse(fs.readFileSync('.sdd/ir.json', 'utf8'));
+  estado.ir_generado = true;
+  estado.ir_path = '.sdd/ir.json';
+  estado.ir_id = ir.id;
+  estado.ultima_actualizacion = new Date().toISOString();
+  // artefactos_sesion (A6)
+  if (!estado.artefactos_sesion) estado.artefactos_sesion = {};
+  estado.artefactos_sesion.ir_confidence = ir.confidence ?? null;
+  estado.artefactos_sesion.complejidad_estimada = ir.complexity ?? null;
+  fs.writeFileSync(p, JSON.stringify(estado, null, 2));
+" || echo "⚠️  No se pudo actualizar .sdd/estado.json (¿está dañado?). No se ha reescrito: repáralo antes de seguir." >&2
 ```
 
 El estado se **fusiona**, nunca se reescribe entero: el guardián bloquea una redirección que trunque `.sdd/estado.json`, porque se perderían la etapa, la aprobación y la configuración que guarda.

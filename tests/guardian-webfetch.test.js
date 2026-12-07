@@ -2,7 +2,7 @@
 /**
  * Spec 2026-11-29-guardian-endurecimiento: CA-G19 (hallazgo N8b).
  * Política mínima para WebFetch: no se piden archivos locales (file://), el propio equipo (localhost, 127.*, [::1], 0.0.0.0)
- * ni los metadatos de la nube (169.254.169.254). WebSearch, Glob y las herramientas MCP NO se evalúan: límite documentado.
+ * ni los metadatos de la nube (169.254.169.254). WebSearch, Glob y las direcciones que reciben las herramientas MCP NO se evalúan: límite documentado.
  */
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -69,7 +69,7 @@ describe("WebFetch: lo que sigue pasando", () => {
       assert.equal(r.codigo, 0, `debía permitir ${u}: ${r.stderr}`);
     }
   });
-  test("WebSearch, Glob y las herramientas MCP no se evalúan (límite documentado, no garantía)", () => {
+  test("WebSearch, Glob y las direcciones que reciben las herramientas MCP no se evalúan (límite documentado, no garantía)", () => {
     assert.equal(correr({ tool_name: "WebSearch", tool_input: { query: "http://localhost:3000 file:///etc/passwd" } }).codigo, 0);
     assert.equal(correr({ tool_name: "mcp__fetch__fetch", tool_input: { url: "http://169.254.169.254/" } }).codigo, 0);
     assert.equal(correr({ tool_name: "Glob", tool_input: { pattern: "**/*.js" } }).codigo, 0);

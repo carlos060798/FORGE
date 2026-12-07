@@ -4,11 +4,11 @@
 
 > Registro de todas las especificaciones del proyecto, ordenado cronológicamente.
 
-## Estadísticas (recontadas el 2026-12-02, en la integración de las ramas de trabajo, sobre las carpetas de `especificaciones/`)
-- Total: 139 (además, `2026-12-03-transversalidad` solo guarda el spike y no cuenta)
+## Estadísticas (recontadas el 2026-12-06, sobre las carpetas de `especificaciones/`)
+- Total: 171 (además, `2026-12-03-transversalidad` solo guarda el spike y no cuenta)
 - Completadas: 0
 - En progreso: 18
-- En borrador: 110
+- En borrador: 142
 - Aprobadas por delegación (pendientes de ratificar): 11
 
 > **Decisiones del dueño (2026-12-03):** 14 especificaciones quedan **aplazadas** hasta después de la beta (siguen en borrador y su código, si lo tienen, no cambia). El alcance a ratificar es el que bloquea la beta, y las aprobadas por delegación se ratifican **una a una**: ninguna se da por ratificada con esta anotación.
@@ -130,11 +130,18 @@
 | 2026-12-04-verificar-rojo-verde | Rojo y verde en la misma verificación | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-04 |
 | 2026-12-04-verificar-sin-lenguaje | Verificar sin lenguaje cubierto | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-04 |
 | 2026-12-04-ci-rama-de-pruebas | La integración continua cubre la rama de pruebas | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-04 |
+| 2026-12-04-configuracion-que-no-se-ignora | Una exigencia escrita en la configuración no se ignora por su formato | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-04 |
 | 2026-12-04-evals-propias | Evals propias del marco | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-04 |
 | 2026-12-04-limpieza-del-repositorio | Limpieza del repositorio: material sin uso, planificación y superficie obsoleta | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-04 |
 | 2026-12-04-pruebas-sin-residuos | Ejecutar las pruebas no deja residuos | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-04 |
 | 2026-12-04-skills-compactas | Instrucciones más cortas y menos atadas entre sí | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-04 |
 | 2026-12-04-veredicto-en-solicitudes-de-cambio | El veredicto de verificación en las solicitudes de cambio | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-04 |
+| 2026-12-04-guardian-escapes-y-otras-ordenes | El guardián juzga lo que la terminal va a ejecutar y cubre otras órdenes que pasaban | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-04 |
+| 2026-12-05-proteccion-que-no-se-baja | La protección no se baja sin una persona | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-guardian-segunda-ronda | El guardián juzga las órdenes tras una asignación o dentro de un bloque y cierra la segunda ronda de formas que pasaban | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-guardian-tercera-ronda | El guardián cierra los huecos pequeños de la tercera revisión y una sección de revisión mal puesta ya no queda callada | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-guardian-cuarta-ronda | El guardián recupera lo que la tercera ronda dejó pasar y deja de detener despliegues corrientes | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-guardian-campos-del-estado | El guardián protege los campos del estado que deciden un avance o una aprobación y no protegía | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
 | 2026-12-05-guardian-falsos-positivos-de-comandos | Los bloques de dos órdenes no chocan con el guardián, sin tocar sus reglas | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-05 |
 | 2026-12-05-informe-de-entrega-llano | Informe de entrega en lenguaje llano, desde la última verificación registrada | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
 | 2026-12-05-copia-fiel-para-probar-en-linux | La copia para probar en el otro sistema es fiel | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-05 |
@@ -149,6 +156,7 @@
 | 2026-12-05-guardian-segunda-auditoria | El guardián cierra los hallazgos de la segunda auditoría | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-05 |
 | 2026-12-05-copia-ilegible-es-infraestructura | Una copia que el entorno aislado no puede leer es un fallo de infraestructura | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ✅ | 2026-12-05 |
 | 2026-12-06-solo-la-orden-fragua | La herramienta se invoca con una sola orden | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-06 |
+| 2026-12-06-agnosticismo-y-contexto-medible | Igual en cuatro herramientas, con contexto acotado, memoria útil y medición | borrador (**sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-06 |
 | 2026-12-06-diagnostico-sin-contradicciones | El diagnóstico no se contradice | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-06 |
 | 2026-12-06-primeros-pasos-sin-tropiezos | Los primeros pasos no despistan | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-06 |
 | 2026-12-06-sitio-sin-archivos-de-la-herramienta | La comprobación del sitio no cuenta los archivos de la herramienta | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-06 |
@@ -158,6 +166,30 @@
 | 2026-12-06-documentacion-experimental-anclada | La documentación dice que Fragua es experimental y solo afirma lo que se demuestra | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-06 |
 | 2026-12-06-docker-opcional-elegido-en-la-spec | Aislar las pruebas es opcional y se elige al escribir la especificación | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-06 |
 | 2026-12-06-publicar-sin-enlaces-rotos | Lo que se publica no depende de lo que no se publica | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-06 |
+| 2026-12-06-mensajes-de-configuracion-claros | Configuración y diagnóstico que dicen qué hacer en una línea | borrador (**sin aprobar**) | sin estimar | ✅ | — | — | — | 2026-12-06 |
+| 2026-12-06-quitar-fragua-del-proyecto | Quitar Fragua de un proyecto sin perder lo propio | borrador (**sin aprobar**) | sin estimar | ✅ | — | — | — | 2026-12-06 |
+| 2026-12-04-panel-que-no-cae-ni-inyecta | El panel no se cae, sirve sus archivos y muestra el proyecto como texto | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-04 |
+| 2026-12-04-publicacion-con-procedencia | Publicar con procedencia, y que la publicación no dependa de la memoria de nadie | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-mcp-http-conforme | El servidor MCP por red cumple la revisión vigente del protocolo | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-04-pasos-con-guardas-y-ejecutor-local | No se avanza de etapa sin evidencia, y probar en el equipo encuentra lo instalado y no deja procesos vivos | borrador (implementada; **sin aprobar**) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-04 |
+| 2026-12-04-recorrido-por-comandos-sin-atascos | De la idea a las tareas siguiendo las órdenes de la metodología, sin editar el estado a mano | borrador (implementada; **sin aprobar**) | pequeño | ✅ | — | — | ⚠️ autoevaluación | 2026-12-04 |
+| 2026-12-04-segunda-especificacion | Después de la primera especificación se puede empezar otra, con las mismas guardas | borrador (implementada; **sin aprobar**; ADR-79 propuesto) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-04 |
+| 2026-12-04-instalacion-que-bloquea-de-verdad | Lo instalado bloquea de verdad y el primer uso no despista | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-textos-de-la-beta-publica | Los textos de la beta pública experimental | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-aclaraciones-pendientes-no-se-aprueban | Una especificación con aclaraciones pendientes no se aprueba | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-revision-y-seguridad-en-el-ciclo | Paso de revisión y de seguridad en el ciclo verificado | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-metricas-dora-con-datos-propios | Métricas DORA calculadas solo con datos registrados | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-exportacion-opentelemetry | Trazas OpenTelemetry (OTLP/JSON) apagadas de serie y sin contenido | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-guia-scrum-y-kanban | Guía breve de uso con Scrum y Kanban | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-integraciones-gitlab-jira-historias | Integraciones de la beta 3: veredicto en GitLab, tokens de Jira con ámbitos e historias como incidencias | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**; ADR-72 y ADR-73 propuestos; sin probar contra cuentas reales) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-herramientas-al-dia | Las herramientas de código al día, con fuente y fecha | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-segunda-ronda-configuracion-y-forzados | Segunda ronda sobre la configuración y lo forzado | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-recorrido-de-usuario-nuevo | Quien llega nuevo termina el recorrido sin quedarse atascado | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-panel-marca-y-guiado | El panel enseña lo que el ciclo hizo y Fragua se llama Fragua donde se lee | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-linux-en-verde | Lo que se prueba en el otro sistema se prueba como lo vería quien descarga el proyecto | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-copia-publica-probada-y-avisos-completos | Lo que se publica se prueba tal como se recibe, y no se calla lo que no actúa | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-05-documentos-al-dia-de-la-beta | Los documentos de la beta dicen lo que la beta hace | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-06-herramienta-solo-como-dato | Lo propio de cada herramienta de código es un dato del perfil, no código | borrador (**sin aprobar**) | sin estimar | ✅ | — | — | — | 2026-12-06 |
 
 ## Previstas (sin especificar todavía)
 

@@ -1,6 +1,6 @@
 ---
 name: Propuesta de agente
-about: Proponer un nuevo agente especializado para FORGE
+about: Proponer un nuevo agente especializado para Fragua
 title: "[AGENTE] "
 labels: enhancement, agent
 assignees: ''

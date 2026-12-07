@@ -1,8 +1,13 @@
 # 06. Ejemplos resueltos
 
-Escrito para: una persona que no conoce Fragua (antes FORGE) y quiere ver, con casos concretos, qué se escribe en su carpeta, qué imprime cada comando y qué hacer cuando algo falla.
+> **Estado (2026-12-06): guía histórica del 2026-11-28, conservada en el paquete como referencia. No es el punto de entrada y, por ahora, no se recomienda a quien llega** (decisión provisional, pendiente de la persona titular: T-18). Para empezar, lee [QUE-ES-FRAGUA.md](../QUE-ES-FRAGUA.md) y [PRIMEROS-15-MINUTOS.md](../PRIMEROS-15-MINUTOS.md) (el tiempo de su título es un objetivo, no una medición). Las salidas, mensajes y cifras de estos escenarios son de su fecha (2026-11-28 y 29) y de la máquina donde se ejecutaron: **tu salida variará**; lo vigente está en [referencia-cli.md](../referencia-cli.md), [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) y [TROUBLESHOOTING.md](../TROUBLESHOOTING.md). Fragua es una beta experimental, no apta para producción: las herramientas objetivo son Claude Code y Codex CLI, las demás (también las del escenario 2) son experimentales o no se han probado en una sesión real, y Windows es la referencia.
+> Las menciones de este capítulo a la rama local `tmp/unificar`, a `origin/desarrollo` y a otra sesión de trabajo son ramas y commits de aquellos días (2026-11-28 a 2026-12-01): no son referencias vigentes. El estado actual está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) y [PROBLEMAS-CONOCIDOS.md](../PROBLEMAS-CONOCIDOS.md).
 
-Este capítulo reúne 12 escenarios. Cada uno trae la situación, los comandos, los archivos que cambian, la salida, cómo leerla y qué pasa si falla. Cada uno termina con una línea «Qué no se ha comprobado».
+Escrito el 2026-11-28 para una persona que no conoce Fragua (antes FORGE) y quiere ver, con casos concretos, qué se escribe en su carpeta, qué imprime cada comando y qué hacer cuando algo falla.
+
+**Requisitos y dónde se ejecuta cada paso.** Node >= 20, una herramienta objetivo (Claude Code o Codex CLI), una clave de API de un proveedor de modelos que se paga aparte, y Docker solo si quieres el aislamiento. Las órdenes `fragua ...`, `npm ...` y `docker ...` se ejecutan en una `TERMINAL`; los `/sdd.*` se escriben en el `CHAT de la herramienta`. Casi todos los escenarios son de terminal.
+
+Este capítulo reúne 12 escenarios. Cada uno trae la situación, los comandos, los archivos que cambian, la salida, cómo leerla y qué pasa si falla (la tabla de síntomas generales está en [TROUBLESHOOTING.md](../TROUBLESHOOTING.md)). Cada uno termina con una línea «Qué no se ha comprobado».
 
 ## Cómo se obtuvo cada salida
 
@@ -175,7 +180,7 @@ Cómo reacciona Claude Code ante ese texto no se probó. Una salida segura es in
 
 ## Escenario 2. Instalar para Codex y para Cursor
 
-**Situación.** Usas Codex CLI o Cursor en vez de Claude Code. Fragua llama *anfitrión* a la herramienta de código donde se usa.
+**Situación.** Usas Codex CLI (herramienta objetivo de la beta) o Cursor (experimental, sin probar en una sesión real) en vez de Claude Code. Fragua llama *anfitrión* a la herramienta de código donde se usa.
 
 **Comandos.**
 
@@ -259,7 +264,7 @@ $ echo '{"hook_event_name":"beforeShellExecution","command":"git status"}' | fra
 (sin salida)          exit=0
 
 $ echo '{"hook_event_name":"beforeShellExecution","command":"rm -rf /"}' | fragua guardian evaluar --anfitrion cursor
-FORGE evitó esta acción (borrado recursivo de la raíz, la carpeta personal, el directorio actual o un disco).
+Fragua evitó esta acción (borrado recursivo de la raíz, la carpeta personal, el directorio actual o un disco).
 Si estás completamente seguro de lo que haces, ejecuta el comando manualmente en tu terminal.
 Comando bloqueado: rm -rf /          exit=2
 
@@ -330,16 +335,21 @@ $ fragua init --perfil completo --preset enterprise
 | el archivo trae las secciones `llm`, `motor`, `sandbox` y `presupuesto` | esas secciones ya no están; el archivo empieza con `# PRESET: enterprise` |
 | sin sección `instalacion` | `instalacion:` con `integracion: "claude"` y `perfil: "completo"` |
 
-La segunda fila de la derecha es una consecuencia que conviene conocer: **`--preset` reemplaza el archivo de configuración**. Lo dice la documentación (`docs/configuration.md`) y se comprobó: en `.sdd/sdd.config.yaml` ya no hay `llm:`, `motor:`, `sandbox:` ni `presupuesto:`, y esas secciones vuelven a los valores por defecto del código. Si habías cambiado el tope de gasto, vuelve a hacerlo después del preset. La orden `config validate` sigue dando el visto bueno:
+La segunda fila de la derecha es una consecuencia que conviene conocer: **`--preset` reemplaza el archivo de configuración**. Lo dice la documentación (`docs/configuration.md`) y se comprobó: en `.sdd/sdd.config.yaml` ya no hay `llm:`, `motor:`, `sandbox:` ni `presupuesto:`, y esas secciones vuelven a los valores por defecto del código. Si habías cambiado el tope de gasto, vuelve a hacerlo después del preset. Con el preset `enterprise`, además, `config validate` señala lo que falta para el modo que ese preset pide (salida comprobada el 2026-12-05):
 
 ```text
 $ fragua config validate
+❯ Validando sdd.config.yaml...
 ✓ agentes: presente ✓
 ✓ comportamiento: presente ✓
 ✓ rutas: presente ✓
 ✓ memoria: presente ✓
+[Fragua] .sdd/sdd.config.yaml: motor.mutacion = informar está por debajo del mínimo del modo producto (exigir): se ignora. El proyecto solo puede subir exigencias.
+⚠  .sdd/sdd.config.yaml: el modo «producto» exige la puerta «seguridad» y no está declarada. Añade «  seguridad: <comando>» bajo «puertas:» (sin ella no se da nada por bueno), o baja de modo con «fragua aprobar modo».
+   Qué hacer: corrige lo que dice en .sdd/sdd.config.yaml.
 
-✓ sdd.config.yaml válido ✓
+⚠  Hay errores en sdd.config.yaml — revisa arriba
+   Qué hacer: corrige cada punto de arriba y repite fragua config validate.
 ```
 
 Número de agentes activos que declara cada preset (contados en `presets/*.yaml`): lean 6, startup 13, enterprise 14. Los presets también fijan un modo de riesgo (`lean` usa `personal`; `enterprise`, `producto`, que el propio archivo marca como «aceptado pero NO soportado aún»).
@@ -354,7 +364,7 @@ Número de agentes activos que declara cada preset (contados en `presets/*.yaml`
 ✓ Configuración del template cli-tool aplicada
 ```
 
-Y `fragua status` queda en el paso `ir` («Requisitos interpretados»). La especificación (`.sdd/especificaciones/template-cli-tool/spec.md`) viene con `estado: borrador` y **no está aprobada**: `fragua verificar --criterios` responde «No hay una especificación activa en .sdd/estado.json».
+En un proyecto sin estado, `fragua status` queda en el paso `spec`. La especificación (`.sdd/especificaciones/template-cli-tool/spec.md`) queda registrada como la activa, con `estado: borrador` y **sin aprobar**: se lee, se ajusta y la apruebas tú con `fragua aprobar spec` en tu terminal; hasta entonces `fragua step plan` no avanza. Declara `pruebas_en: equipo`, y `fragua verificar --criterios` lista sus 12 criterios, todos todavía sin tarea. Si el proyecto ya tenía `.sdd/estado.json`, la especificación se copia pero no se registra, y el cierre de la instalación lo dice.
 
 ```mermaid
 flowchart TD
@@ -999,7 +1009,7 @@ sequenceDiagram
 
 **Cómo leerlo.** El mensaje trae la lista de nombres válidos y los alias. Una dirección `http(s)://…` también es válida: se trata como un servidor Ollama. El mensaje nombra los dos sitios donde se puede corregir: la variable de entorno y `llm.provider`.
 
-**Qué pasa si falla.** No hay «segundo intento» ni alternativa automática. Esa es la decisión de diseño: fallar cerrado es mejor que caer en un proveedor distinto.
+**Qué pasa si falla.** No hay «segundo intento» ni alternativa automática. Esa es la decisión de diseño: detenerse es la decisión de diseño, en lugar de caer en un proveedor distinto.
 
 **Una diferencia entre órdenes.** `fragua status` con el proveedor mal escrito imprimió el estado normal y salió con 0: el proveedor no se crea para consultar el estado. `fragua verificar` salió con 4 por Docker, no por el proveedor, porque no usa modelo. El error de proveedor solo aparece en las órdenes que lo necesitan.
 
@@ -1073,7 +1083,7 @@ $ echo '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | node .claude/hooks
 exit=0
 
 $ echo '{"tool_name":"Bash","tool_input":{"command":"rm -rf /"}}' | node .claude/hooks/pre-tool-guard.js
-FORGE evitó esta acción (borrado recursivo de la raíz, la carpeta personal, el directorio actual o un disco).
+Fragua evitó esta acción (borrado recursivo de la raíz, la carpeta personal, el directorio actual o un disco).
 […]
 Comando bloqueado: rm -rf /          exit=2
 ```

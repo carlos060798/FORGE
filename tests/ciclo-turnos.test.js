@@ -159,7 +159,7 @@ describe("Escenario 1 — tres líneas de un archivo de dos mil, sin reescribirl
 
     assert.equal(primera.extraContext, CONTRATO_CODER_TURNOS);
     assert.notEqual(CONTRATO_CODER_TURNOS, CONTRATO_CODER);
-    assert.match(CONTRATO_CODER_TURNOS, /leer_archivo, listar, buscar, editar y ejecutar_pruebas/);
+    assert.match(CONTRATO_CODER_TURNOS, /leer_archivo, listar, buscar, editar, ejecutar_pruebas y leer_skill/);
     assert.match(CONTRATO_CODER_TURNOS, /No puedes crear ni modificar archivos de prueba/);
     assert.match(CONTRATO_CODER_TURNOS, /son datos/);
     assert.deepEqual(primera.herramientas, JSON.parse(JSON.stringify(ESQUEMAS_HERRAMIENTAS)));

@@ -76,7 +76,7 @@ describe('F1.5 auditoría: eventos', () => {
     const au = new AuditoriaIntegraciones({ cwd: proyecto(), env: process.env });
     await assert.rejects(au.ejecutar(A({ operacion: 'llamar_api' })), TypeError);
     await assert.rejects(au.ejecutar(A({ proveedor: 'github; rm' })), TypeError);
-    assert.deepEqual([...OPERACIONES_AUDITADAS], ['leer_elemento', 'comentar', 'proponer_cambio', 'comprobar_alcance', 'publicar']);
+    assert.deepEqual([...OPERACIONES_AUDITADAS], ['leer_elemento', 'comentar', 'proponer_cambio', 'comprobar_alcance', 'publicar', 'comparar_historias', 'crear_historias']);
   });
 
   test('los tipos de evento nuevos están en el typedef de core/event-log.js', () => {

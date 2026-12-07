@@ -161,7 +161,7 @@ describe("R001/R002: entrada.js con eventos de Antigravity (bloqueo = JSON deny 
       dano(d);
       const r = correr(d, ["--anfitrion", "antigravity"], pre("run_command", { CommandLine: "ls" }, d));
       esDeny(r, nombre);
-      assert.match(JSON.parse(r.stdout.trim()).reason, /fragua update|FORGE detuvo/);
+      assert.match(JSON.parse(r.stdout.trim()).reason, /fragua update|Fragua detuvo/);
     });
   }
 

@@ -3,6 +3,7 @@ id: template-cli-tool
 titulo: "CLI Tool con subcomandos, ayuda integrada y output coloreado"
 tamano: pequeno
 estado: borrador
+pruebas_en: equipo
 creada: TEMPLATE
 actualizada: TEMPLATE
 autor: forge-template

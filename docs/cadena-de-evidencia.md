@@ -31,8 +31,10 @@ El resultado conserva `formato: 1`. El esquema (`docs/contrato/resultado-verific
 ## Comprobarla
 
 ```
-fragua verificar --comprobar-evidencia [--cwd <dir>] [--json]
+fragua verificar --comprobar-evidencia [--exigir-informes] [--cwd <dir>] [--json]
 ```
+
+Sin ningún informe y sin cabeza guardada no hay nada que contradiga la cadena: sale con 0 y lo dice («No se comprobó ningún informe»). Con `--exigir-informes` ese caso es un fallo (código 1, error `sin_informes`); úsalo donde se espere que haya evidencia, por ejemplo en la integración continua de un proyecto que ya registra informes. Que falle por defecto es una decisión sin tomar.
 
 Solo lee: no crea la clave ni escribe nada. Sale con 0 si la cadena es íntegra y con 1 si está rota; dice qué informe falla y por qué (`alterado`, `borrado`, `bifurcada`, `firma`, `sin_firma`, `truncada`...). Si existe clave en esta máquina, todo informe sin firma es un error.
 
@@ -54,7 +56,7 @@ Estado de lo que antes figuraba como «siguiente fase»: las puertas declarables
 
 - No prueba que lo que afirma el informe sea cierto ni que las pruebas sean buenas.
 - No hay firma asimétrica ni verificación por terceros.
-- `aprobador` es siempre `null` (`cadena.js:502`).
+- `aprobador` lleva correo, nombre, usuario del sistema y fecha solo cuando hay un registro de aprobación firmado y vigente de la spec activa (`spec.aprobacion` = `verificada`); en los demás casos es `null` y `omitidos.aprobador` dice por qué. Es una firma local con la clave del usuario de esa máquina: no sirve como prueba de identidad frente a terceros.
 - El resultado de `--comprobar-evidencia` distingue los niveles `firmada`, `encadenada_sin_firma`, `firmas_no_verificables`, `rota` y `vacia`; el esquema público del informe es [`contrato/resultado-verificar.schema.json`](contrato/resultado-verificar.schema.json).
 
 ## Informe de entrega

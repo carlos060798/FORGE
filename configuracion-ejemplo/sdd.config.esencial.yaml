@@ -2,8 +2,8 @@
 # Todas las claves y su explicación: .sdd/docs/configuration.md. La versión completa: fragua init --perfil completo.
 idioma: español
 
-# Proveedor de modelos. Fragua no supone ninguno: fíjalo aquí (llm.provider; valores en .sdd/docs/configuration.md)
-# o en FRAGUA_LLM_PROVIDER, o define la credencial en tu entorno. La clave nunca va en este archivo.
+# Proveedor de modelos. Fragua no supone ninguno: fíjalo aquí con «fragua config set llm.provider <nombre>» (valores en
+# .sdd/docs/configuration.md), en FRAGUA_LLM_PROVIDER, o define la credencial en tu entorno. La clave nunca va en este archivo.
 llm:
   model: medio
   cache: true

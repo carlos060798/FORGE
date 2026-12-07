@@ -115,4 +115,44 @@ describe("la misma regla por el punto de entrada autónomo (--agente)", () => {
       assert.match(r.stderr, /solo puede leer|solo lectura/i);
     } finally { rmSync(p, { recursive: true, force: true }); }
   });
+
+  // Spec 2026-12-06-agnosticismo-y-contexto-medible, Fase 2: identidad neutral sin perder ninguna declarada
+  const correrAutonomo = async (/** @type {string[]} */ extra, /** @type {Record<string,string>} */ identidad, /** @type {string} */ orden) => {
+    const { instalarGuardianAutonomo } = await import("../core/instalacion/guardian-autonomo.js");
+    const p = mkdtempSync(join(tmpdir(), "fragua-id-neutral-"));
+    try {
+      writeFileSync(join(p, "package.json"), "{}");
+      instalarGuardianAutonomo({ proyecto: p, anfitriones: ["codex"], memoria: false, version: "9.9.9" });
+      const entrada = join(p, ".fragua", "guardian", "entrada.js");
+      const env = /** @type {any} */ ({ ...process.env });
+      for (const v of VARIABLES) delete env[v];
+      Object.assign(env, identidad);
+      const r = spawnSync(process.execPath, [entrada, "--anfitrion", "codex", ...extra], { cwd: p, input: JSON.stringify({ tool_name: "Bash", tool_input: { command: orden } }), encoding: "utf8", env, timeout: 60_000 });
+      return { codigo: r.status ?? -1, stderr: r.stderr ?? "" };
+    } finally { rmSync(p, { recursive: true, force: true }); }
+  };
+
+  test("--agente que escribe no pisa un CLAUDE_AGENT_NAME de solo lectura (antes se sobrescribía y la guarda se perdía)", async () => {
+    const r = await correrAutonomo(["--agente", "implementador"], { CLAUDE_AGENT_NAME: "revisor" }, "npm install left-pad");
+    assert.equal(r.codigo, 2, r.stderr);
+  });
+
+  test("--agente que escribe no pisa un FRAGUA_AGENTE de solo lectura", async () => {
+    const r = await correrAutonomo(["--agente", "implementador"], { FRAGUA_AGENTE: "revisor" }, "npm install left-pad");
+    assert.equal(r.codigo, 2, r.stderr);
+  });
+
+  test("--agente de solo lectura sin otra identidad en el entorno bloquea (entra como identidad neutral)", async () => {
+    const r = await correrAutonomo(["--agente", "revisor"], {}, "npm install left-pad");
+    assert.equal(r.codigo, 2, r.stderr);
+    assert.equal((await correrAutonomo(["--agente", "implementador"], {}, "npm install left-pad")).codigo, 0);
+  });
+});
+
+describe("identidad neutral: agenteActivo e identidadesDelAgente", () => {
+  test("FRAGUA_AGENTE manda sobre CLAUDE_AGENT_NAME en agenteActivo, y las dos cuentan para la regla restrictiva", async () => {
+    const { agenteActivo, identidadesDelAgente } = await import("../guardian/shared/entorno.js");
+    assert.equal(agenteActivo({ FRAGUA_AGENTE: "a", CLAUDE_AGENT_NAME: "b" }), "a");
+    assert.deepEqual(identidadesDelAgente({ FRAGUA_AGENTE: "a", CLAUDE_AGENT_NAME: "b", FRAGUA_AGENTE_ARGUMENTO: "c" }), ["a", "b", "c"]);
+  });
 });

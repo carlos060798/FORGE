@@ -33,7 +33,7 @@ function entorno() {
 
 const configDe = (/** @type {string} */ cwd) => readFileSync(join(cwd, ".sdd", "sdd.config.yaml"), "utf8").replace(/\r\n/g, "\n");
 
-/** `config validate` la da por válida y `doctor --estricto` no tiene más problema que, si falta, Docker. */
+/** `config validate` la da por válida y `doctor --estricto` termina bien, haya Docker o no. */
 function comprobarOrdenes(/** @type {ReturnType<typeof entorno>} */ e) {
   const v = e.fragua("config", "validate");
   assert.equal(v.status, 0, v.stdout + v.stderr);
@@ -43,11 +43,10 @@ function comprobarOrdenes(/** @type {ReturnType<typeof entorno>} */ e) {
   const d = e.fragua("doctor", "--estricto");
   const lineas = d.stdout.split("\n");
   assert.deepEqual(lineas.filter((l) => /sdd\.config\.yaml/.test(l) && /[⚠✗]/u.test(l)), [], d.stdout);
-  // Docker es del equipo, no de la plantilla: solo si no está disponible se admite un problema, y que sea ese. (Un Docker lento
-  // se avisa con ⚠ pero no cuenta como problema.)
-  if (/Docker [\d.]+ disponible/.test(d.stdout)) return assert.equal(d.status, 0, d.stdout + d.stderr);
-  assert.ok(lineas.some((l) => /docker/i.test(l) && /[⚠✗]/u.test(l)), d.stdout);
-  assert.match(d.stdout, /\b1 problema\(s\) detectado/, d.stdout);
+  // Docker es del equipo, no de la plantilla, y ninguna plantilla lo exige: que falte no cuenta como problema
+  // (spec 2026-12-04-instalacion-que-bloquea-de-verdad, CA-006-01). Un Docker lento se avisa y tampoco cuenta.
+  assert.match(d.stdout, /Docker/, d.stdout);
+  assert.equal(d.status, 0, d.stdout + d.stderr);
 }
 
 describe("init --template deja una configuración válida", () => {

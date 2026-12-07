@@ -35,6 +35,7 @@ function pedir(cuerpo, o = {}) {
     ...(o.token === null ? {} : { Authorization: `Bearer ${o.token ?? s.token}` }),
     ...("method" in /** @type {any} */ (cuerpo) ? { "Mcp-Method": /** @type {any} */ (cuerpo).method } : {}),
     ...(/** @type {any} */ (cuerpo)?.params?.name ? { "Mcp-Name": /** @type {any} */ (cuerpo).params.name } : {}),
+    ...(/** @type {any} */ (cuerpo)?.params?._meta ? { "MCP-Protocol-Version": /** @type {any} */ (cuerpo).params._meta[META.VERSION] } : {}),
     ...(o.cabeceras ?? {}),
   };
   return new Promise((resolver, rechazar) => {

@@ -230,9 +230,9 @@ export async function demostrar(opciones = {}) {
     decir('Para poder enseñar el resto, fuerza el avance y la ejecución: queda un evento firmado en el registro. En tu proyecto, no lo hagas.');
     run.push('--force');
   }
-  const destinos = interactivo ? ['plan', 'tasks', 'code'] : ['plan --force', 'tasks', 'code'];
+  // La etapa de código no se abre a mano: exige una prueba en rojo registrada, y la abre el propio ciclo
+  const destinos = interactivo ? ['plan', 'tasks'] : ['plan --force', 'tasks'];
   for (const destino of destinos) {
-    if (destino === 'tasks') writeFileSync(rutaEstado, JSON.stringify({ ...leerJson(rutaEstado), plan_activo: `.sdd/especificaciones/${idSpec}/plan.md` }, null, 2));
     const args = destino === 'plan --force' ? ['step', 'plan', '--force', '--motivo', 'demostración: nadie ha aprobado nada'] : ['step', destino];
     if ((p.codigo = orden(args)) !== 0) return fallo(p);
   }

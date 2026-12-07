@@ -38,7 +38,7 @@ fi
 # Extraer campos básicos del JSON sin jq
 FILE_PATH="$(echo "$INPUT" | grep -o '"path"\s*:\s*"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/' || true)"
 TOOL_NAME="$(echo "$INPUT" | grep -o '"tool_name"\s*:\s*"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/' || true)"
-AGENT="${CLAUDE_AGENT_NAME:-desconocido}"
+AGENT="${FRAGUA_AGENTE:-${FORGE_AGENTE:-${CLAUDE_AGENT_NAME:-desconocido}}}"
 FECHA="$(date +%Y-%m-%d)"
 TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 

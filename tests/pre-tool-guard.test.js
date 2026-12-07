@@ -243,7 +243,7 @@ describe("pre-tool-guard — permisos por agente", () => {
       { CLAUDE_AGENT_NAME: "arquitecto" }
     );
     assert.equal(r.exitCode, 2, "arquitecto es read-only, Write debe ser bloqueado");
-    assert.ok(r.stderr.includes("FORGE") || r.stderr.includes("agente"),
+    assert.ok(r.stderr.includes("Fragua") || r.stderr.includes("agente"),
       "stderr debe explicar el motivo del bloqueo");
   });
 
@@ -309,7 +309,7 @@ describe("pre-tool-guard — auditoría de agentes", () => {
     const r = runHook(bashEvent("ls -la src/"));
     assert.equal(r.exitCode, 0);
     // No debe emitir advertencias para comandos normales
-    const lineasSterrr = r.stderr.split("\n").filter(l => l.includes("Atención") || l.includes("FORGE evitó"));
+    const lineasSterrr = r.stderr.split("\n").filter(l => l.includes("Atención") || l.includes("Fragua evitó"));
     assert.equal(lineasSterrr.length, 0, "ls no debe generar advertencias de seguridad");
   });
 
@@ -332,7 +332,7 @@ describe("pre-tool-guard — Edit sobre archivo inexistente", () => {
     });
     assert.equal(r.exitCode, 2, "Edit sobre inexistente debe bloquearse");
     assert.ok(
-      r.stderr.includes("no existe") || r.stderr.includes("FORGE"),
+      r.stderr.includes("no existe") || r.stderr.includes("Fragua"),
       "mensaje debe indicar que el archivo no existe"
     );
   });

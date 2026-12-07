@@ -139,7 +139,7 @@ Qué valida realmente y con qué gravedad:
 
 La cobertura mínima y el estilo de punto y coma se leen pero **no se validan**; tampoco se leen `longitud_archivo_maxima` ni `permitir_codigo_comentado`, que una versión anterior de este documento atribuía al hook.
 
-**El código `2` no revierte la escritura**: el hook corre después de que el archivo se haya escrito. Lo que hace es devolver el mensaje al agente para que lo corrija. Que Claude Code interprete el código `2` de un `PostToolUse` de otra manera: no verificado más allá de lo que fija `tests/hooks-contract.test.js`.
+**El código `2` no revierte la escritura**: el hook corre después de que el archivo se haya escrito. Lo que hace es devolver el mensaje al agente para que lo corrija. Que la herramienta interprete el código `2` de un evento posterior de otra manera: no verificado más allá de lo que fija `tests/hooks-contract.test.js`.
 
 ---
 
@@ -194,21 +194,24 @@ El comando `/sdd.mapear` y las skills de indexación los usan como apoyo; no est
 
 ## El panel (`ui/server.js`)
 
-Panel de observación de solo lectura sobre `.sdd/`. Se abre con `fragua ui` (el puerto es 3001 por defecto; `--port N` lo cambia; `--no-open` evita abrir el navegador). Si el panel no está instalado, `fragua ui` indica `fragua init --ui`.
+Panel de observación de solo lectura sobre `.sdd/`. Se abre con `fragua ui` (el puerto es 3001 por defecto; `--port N` lo cambia; `--no-open` evita abrir el navegador). Se arranca siempre el panel del paquete instalado: una copia en `.forge-ui/` dentro del proyecto (la que dejaban versiones anteriores de `fragua init --ui`) no se ejecuta.
 
-Seguridad, comprobada en [ui/server.js](../ui/server.js):
+Seguridad, comprobada en [ui/server.js](../ui/server.js) y en `tests/ui-panel-seguro.test.js` y `tests/ui-servidor-host.test.js`:
 
-- Solo escucha en `127.0.0.1`.
+- Solo escucha en `127.0.0.1`. **No tiene autenticación:** cualquier proceso o cuenta del mismo equipo que pueda conectarse puede leer lo que muestra.
 - Atiende únicamente si la cabecera `Host` es `127.0.0.1:<puerto>` o `localhost:<puerto>`, y rechaza una cabecera `Origin` que no sea la propia (protección contra páginas ajenas y contra reasignación de DNS). Solo admite `GET`.
+- Los archivos estáticos solo salen de `ui/src/`, también si hay un enlace de por medio. La página lleva su estilo dentro y no pide nada fuera del paquete (`tests/instalacion-panel.test.js`).
+- Cada respuesta declara su tipo (`nosniff`) y lleva una política de carga: la página solo ejecuta y pide lo que entrega el propio panel y no puede incrustarse en otra. No admite programas escritos dentro del HTML; los estilos sí.
+- Lo que se lee del proyecto se escribe en la página como texto, con un escapado compartido (`ui/src/texto.js`).
+- Una dirección que no se entiende recibe un 400 y un fallo propio al responder, un 500; el panel sigue en marcha.
 - Se cierra tras 30 minutos sin peticiones.
-- Valida las rutas de los archivos estáticos para impedir salir de `ui/`.
 
 Una versión anterior de este documento afirmaba «sin autenticación necesaria (solo loopback)» y no mencionaba la comprobación de `Host` y `Origin`.
 
 | Ruta | Contenido |
 |---|---|
 | `GET /` | Panel HTML |
-| `GET /assets/*`, `/src/*` | Archivos estáticos de `ui/` |
+| `GET /src/*` | Los módulos de `ui/src/` |
 | `GET /estado` | `.sdd/estado.json` |
 | `GET /tareas` | `.sdd/estado-tareas.json`, o `{ "tareas": [] }` |
 | `GET /verificar` | `.sdd/verificacion.json`, o `null` |
@@ -223,7 +226,7 @@ Una versión anterior de este documento afirmaba «sin autenticación necesaria 
 
 ## Procesos del motor
 
-Tres procesos que **no son hooks** y no necesitan Claude Code. Se describen en sus documentos; aquí solo lo que los distingue en tiempo de ejecución.
+Tres procesos que **no son hooks** y no necesitan una herramienta de código. Se describen en sus documentos; aquí solo lo que los distingue en tiempo de ejecución.
 
 | Proceso | Qué hace | Documento |
 |---|---|---|
@@ -231,7 +234,7 @@ Tres procesos que **no son hooks** y no necesitan Claude Code. Se describen en s
 | `fragua mcp` | Servidor MCP por entrada y salida estándar (perfiles `completo`, `verificacion` o `guardian`) o, solo `verificacion`, por HTTP | [servidor-mcp.md](servidor-mcp.md), [mcp-verificar.md](mcp-verificar.md) |
 | `fragua api` | API HTTP local en `127.0.0.1` con token; escribe en una línea JSON la URL y el token | [api-http.md](api-http.md) |
 
-**Plataforma:** el motor se prueba en Windows 10 y 11 con Node ≥ 20 y Docker Desktop en modo de contenedores Linux (ADR-43, propuesta). En Linux es experimental y en macOS está sin probar.
+**Plataforma:** el motor con Docker se ha medido solo en Windows 11 con Node ≥ 20 y Docker Desktop en modo de contenedores Linux; Windows 10 está admitido (ADR-43, propuesta), sin ninguna medición en él. En Linux es experimental y en macOS está sin probar.
 
 El aislamiento exige Docker; probar en el equipo (`pruebas_en: equipo`) usa `core/sandbox/runner-local.js` y no aísla. Las imágenes base están fijadas por resumen criptográfico para `javascript`, `typescript` (`node:22-alpine`), `python` (`python:3.12-slim`) y `go` (`golang:1.23-alpine`) en [core/sandbox/preparar-imagen.js](../core/sandbox/preparar-imagen.js). Existe un ejecutor para Rust en `core/runners/` (modo clásico) pero no hay imagen de aislamiento para Rust en esa lista. Docker real está probado solo en Windows con Docker Desktop; en Linux no se ha medido ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
 

@@ -3,6 +3,7 @@ id: template-api-rest
 titulo: "API REST con autenticación JWT y CRUD"
 tamano: mediano
 estado: borrador
+pruebas_en: equipo
 creada: TEMPLATE
 actualizada: TEMPLATE
 autor: forge-template

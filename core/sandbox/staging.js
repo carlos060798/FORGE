@@ -80,14 +80,28 @@ export function crearCopia(cwd, destino, opciones = {}) {
   return { copiados, excluidos };
 }
 
+/** Quita los enlaces y las uniones de una carpeta sin entrar en ellos. @param {string} carpeta */
+function quitarEnlaces(carpeta) {
+  let entradas;
+  try { entradas = fs.readdirSync(carpeta, { withFileTypes: true }); } catch { return; }
+  for (const entrada of entradas) {
+    const ruta = path.join(carpeta, entrada.name);
+    if (entrada.isSymbolicLink()) { try { fs.unlinkSync(ruta); } catch { /* lo intenta el borrado */ } }
+    else if (entrada.isDirectory()) quitarEnlaces(ruta);
+  }
+}
+
 /**
  * Elimina la copia. El código de pruebas pudo crear dentro de ella enlaces o
  * nombres que el anfitrión no consigue borrar: no debe romper la sesión.
+ * Los enlaces se quitan antes: algunos llevan a las dependencias del proyecto y el borrado no debe depender de que el
+ * sistema decida no seguirlos.
  * @param {string} destino
  * @returns {boolean} false si no se pudo borrar del todo
  */
 export function eliminarCopia(destino) {
   try {
+    quitarEnlaces(destino);
     fs.rmSync(destino, { recursive: true, force: true, maxRetries: 2 });
     return !fs.existsSync(destino);
   } catch {

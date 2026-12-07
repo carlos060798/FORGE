@@ -10,7 +10,7 @@ etiquetas: [doctor, instalacion, fase-2d]
 
 # Especificación: Doctor útil en la instalación limpia (Fase 2D)
 
-> **Estado: borrador, sin aprobar.** La aprobación es del dueño del proyecto; ningún agente la marca. Plan: `hidden-conjuring-raven.md`, Fase 2, subtrabajo 2D. Contexto: `docs/analisis/INFORME-GENERAL-2026-11-28.md`, sección 3.4 (fallos 5 y 6).
+> **Estado: borrador, sin aprobar.** La aprobación es del dueño del proyecto; ningún agente la marca. Plan: el plan MVP del dueño (fuera del repositorio), Fase 2, subtrabajo 2D. Contexto: `docs/analisis/INFORME-GENERAL-2026-11-28.md`, sección 3.4 (fallos 5 y 6).
 
 ## 1. Contexto
 

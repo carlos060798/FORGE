@@ -1,7 +1,7 @@
 {
   "name": "fragua",
   "version": "5.0.0-beta.1",
-  "description": "Experimental. Desarrollo guiado por especificaciones en español, de la idea a código probado: una persona aprueba la especificación, las pruebas van primero y corren en tu equipo o en Docker. 14 agentes especializados, 38 comandos, 30 skills, pipeline SDD+TDD. Plugin de Claude Code; skills y roles para otras herramientas de código.",
+  "description": "Experimental. Beta pública. Fragua es un framework de desarrollo guiado por especificaciones en español: una persona aprueba la especificación, otro rol escribe las pruebas, el veredicto lo da el código de salida y un tope de gasto limita las llamadas al modelo. Referencia: Claude Code en Windows; las demás herramientas son experimentales. 14 agentes, 38 comandos y 30 skills. Motor con proveedores Anthropic, OpenAI y compatibles, Ollama y Gemini.",
   "type": "module",
   "bin": {
     "fragua": "cli/index.js"
@@ -9,6 +9,7 @@
   "scripts": {
     "build": "echo 'No build step required — core/ is pure JS'",
     "typecheck": "tsc",
+    "typecheck:estricto": "node scripts/tipos-estrictos.mjs",
     "test": "node scripts/pruebas.mjs todo",
     "test:rapido": "node scripts/pruebas.mjs rapido",
     "test:lento": "node scripts/pruebas.mjs lento",
@@ -25,6 +26,7 @@
     "demostracion": "node scripts/demostracion.mjs",
     "evals": "node evals/ejecutar.mjs",
     "probar:linux": "node scripts/probar-en-linux.mjs",
+    "probar:copia": "node scripts/probar-copia.mjs",
     "generar-anfitriones": "node scripts/generar-anfitriones.mjs",
     "prepublishOnly": "node scripts/generar-skills.mjs && node scripts/generar-anfitriones.mjs && npm test"
   },
@@ -53,6 +55,15 @@
     "!docs/archivo/",
     "!docs/informes/",
     "!docs/analisis/",
+    "!docs/anuncio/",
+    "!docs/investigacion/",
+    "!docs/PRUEBAS-DEL-DUENO.md",
+    "!docs/LISTA-PREVIA-BETA.md",
+    "!docs/PRUEBA-MANUAL-F5.md",
+    "!docs/PLAN-AGNOSTICO.md",
+    "!docs/ADECUACION-DEL-CATALOGO.md",
+    "!docs/PUBLICO-OBJETIVO.md",
+    "!docs/MERCADO-CLASIFICACION.md",
     "ui/",
     ".claude-plugin/",
     "scripts/",
@@ -70,9 +81,11 @@
     "GOVERNANCE.md",
     "SUPPORT.md",
     "CODE_OF_CONDUCT.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE"
   ],
   "keywords": [
+    "fragua",
     "forge",
     "claude-code",
     "spec-driven-development",
@@ -81,15 +94,21 @@
     "español",
     "agentes",
     "mcp",
-    "plugin",
-    "local-first"
+    "plugin"
   ],
   "license": "MIT",
   "author": "Carlos Danilo Angarita",
   "homepage": "https://github.com/carlos060798/FORGE",
   "repository": {
     "type": "git",
-    "url": "https://github.com/carlos060798/FORGE.git"
+    "url": "git+https://github.com/carlos060798/FORGE.git"
+  },
+  "bugs": {
+    "url": "https://github.com/carlos060798/FORGE/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "beta"
   },
   "dependencies": {
     "acorn": "^8.17.0"

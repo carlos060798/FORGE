@@ -1,8 +1,21 @@
 # Lo que no va en la copia pública ni en el paquete. Una ruta por línea desde la raíz; las carpetas acaban en «/».
 # Lo usan scripts/copia-publica.mjs y las comprobaciones. Decisión del dueño del 2026-12-03: los informes internos no se publican.
-docs/informes/plan-maestro-2026-12-02/
-docs/analisis/COMPARATIVA-2026-12-02.md
-docs/analisis/COMPETIDORES-2026-11-28.md
-docs/analisis/DEPENDENCIA-CLAUDE-CODE-2026-12-01.md
-docs/analisis/DOFA-2026-11-28.md
-docs/analisis/INFORME-GENERAL-2026-11-28.md
+# Carpetas enteras, también lo que se añada después. Decisión del dueño del 2026-12-04: los informes que ya estaban en la
+# copia anterior salen en la siguiente; el historial publicado los conserva.
+docs/informes/
+docs/analisis/
+# Decisión D8 del dueño (auditoría del 2026-12-05, C0-10): documentos de trabajo del propio proyecto, que no viajan en el paquete
+# ni en la copia pública. `docs/guia-desde-cero/` sí viaja. Un documento que viaja no enlaza ninguno de estos.
+docs/anuncio/
+docs/investigacion/
+docs/PRUEBAS-DEL-DUENO.md
+docs/LISTA-PREVIA-BETA.md
+docs/PRUEBA-MANUAL-F5.md
+docs/PLAN-AGNOSTICO.md
+docs/ADECUACION-DEL-CATALOGO.md
+docs/PUBLICO-OBJETIVO.md
+docs/MERCADO-CLASIFICACION.md
+# Dos agentes internos de .claude/agents/ no van en la copia pública. Los archivos siguen en el árbol de trabajo; solo se excluyen de la copia.
+.claude/agents/orquestador-documentacion.md
+.claude/agents/simulador-de-perfiles.md
+# docs/archivo/ NO está en esta lista a propósito: va a la copia pública (package.json la deja fuera del paquete npm con «!docs/archivo/», que es otra cosa).

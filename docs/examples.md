@@ -1,19 +1,29 @@
 # Ejemplos de uso
 
 > Tipo: Guía
-> Última revisión: 2026-11-10 contra el commit 55a9dd9
+> Última revisión: 2026-12-06. Estado: vigente en lo que dice de las órdenes; ninguna se ejecutó en esta revisión (ver abajo).
 
-Cada ejemplo indica qué se ejecuta y qué produce. Los comandos de la CLI están descritos en [referencia-cli.md](referencia-cli.md); los comandos `/sdd.*` son instrucciones para Claude Code (archivos de `commands/`), no órdenes de shell. Estado del proyecto (pre-beta, sin publicar): [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
+Cada ejemplo indica **dónde se ejecuta** (`TERMINAL` o `CHAT de la herramienta`), qué se ejecuta y qué produce. Los comandos de la CLI están descritos en [referencia-cli.md](referencia-cli.md); los comandos `/sdd.*` son instrucciones para la herramienta de código (archivos de `commands/`), no órdenes de shell. Estado del proyecto (beta pública experimental, no apta para producción): [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Lo que Fragua no cubre: [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
 
-**Ningún ejemplo de esta página se ejecutó en esta revisión.** Se comprobó que los comandos y subcomandos existen y que los mensajes citados están en el código. Las salidas que dependen de un modelo (preguntas, specs, planes) varían entre ejecuciones y aquí no se reproducen.
+## Requisitos
 
-Para un recorrido largo con salidas de ejemplo de cada agente, ver [EJEMPLO-API-REST.md](EJEMPLO-API-REST.md).
+- Node >= 20 y la orden `fragua` instalada (si el paquete aún no está publicado, se instala desde el repositorio; ver [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md)).
+- Una herramienta objetivo de esta beta: **Claude Code o Codex CLI**. Las demás (Antigravity, Gemini CLI, opencode, Cursor, Windsurf, Kiro, Zed, Goose, genérica) son experimentales o no se han probado en una sesión real. Los ejemplos `/sdd.*` están escritos con la forma de Claude Code; en Codex CLI se invocan de otra manera y eso no se verificó en una sesión real.
+- Una clave de API de un proveedor de modelos, **aparte** de tu suscripción a la herramienta: lo que gasta el ciclo se paga con tu clave.
+- Windows 10/11 es la referencia. Linux es experimental y macOS está sin probar.
+- Docker es opcional: sin él, las pruebas del ciclo solo corren en tu equipo si la especificación lo dice (sección 3).
+
+## Cómo leer esta página
+
+**Ningún ejemplo de esta página se ejecutó en esta revisión.** Se comprobó que los comandos y subcomandos existen y que los mensajes citados están en el código. Las salidas que dependen de un modelo (preguntas, specs, planes) varían entre ejecuciones y aquí no se reproducen: **tu salida variará**. Los textos que se describen como «qué deberías ver» son una descripción, no una captura.
+
+Para un recorrido largo con ilustraciones de lo que podría producir cada agente, ver [EJEMPLO-API-REST.md](EJEMPLO-API-REST.md).
 
 ---
 
 ## 1. Instalar y comprobar el entorno
 
-Qué ejecuta: instalación en el proyecto actual y diagnóstico.
+Dónde: `TERMINAL`, en la carpeta de tu proyecto. Qué ejecuta: instalación en el proyecto actual y diagnóstico.
 
 ```bash
 fragua init --preset lean
@@ -23,36 +33,39 @@ fragua doctor
 - `init` copia el núcleo, comandos, agentes y hooks al proyecto y crea `.sdd/` (ver [referencia-cli.md](referencia-cli.md#init)). `--guided` pregunta antes de escribir nada: seis preguntas sobre qué está en juego (y una opcional sobre si programas), recomienda un modo de riesgo y pide confirmación; después, perfil de conducción, nivel de modelo y modo de sesión (`cli/comandos/asistente.js`); `--ui` instala también el dashboard.
 - `doctor` comprueba Node (>= 20), Docker, hooks, configuración y la clave del proveedor. Si Docker falla, indica si no está instalado, no está arrancado o falta permiso (`core/sandbox/diagnostico.js`).
 
-Resultado esperado: un informe de líneas informativas y avisos. `doctor` sale con 0 aunque detecte problemas. No ejecutado en esta revisión.
+Qué deberías ver: un informe de líneas informativas y avisos; tu salida variará según tu equipo. `doctor` sale con 0 aunque detecte problemas (con `--estricto` sale con 1). `doctor` comprueba que lo instalado está y responde; no prueba que la herramienta de código vaya a usarlo en una sesión real. No ejecutado en esta revisión.
 
 ## 2. Idea a código verificado con un comando
 
-Qué ejecuta: el comando `/forge` en el chat de Claude Code (`commands/forge.md`), que recibe la idea en lenguaje natural y conduce el flujo (descubrimiento, spec, plan, tareas). No es un comando de shell.
+Dónde: `CHAT de la herramienta`. Qué ejecuta: el comando `/forge` (`commands/forge.md`), que recibe la idea en lenguaje natural y conduce el flujo (descubrimiento, spec, plan, tareas). No es un comando de shell.
 
 ```
 /forge una API REST para gestionar tareas de equipos, con autenticación
 ```
 
-La spec generada queda en `.sdd/especificaciones/`. **Para pasar de spec a plan hace falta una aprobación humana** que no puede dar el modelo: en una terminal real, `fragua aprobar spec` muestra lo que se aprueba y pide teclear un código de un solo uso (`cli/comandos/aprobar.js`, `core/aprobaciones-identidad.js`). Queda registrada en `.sdd/aprobaciones.jsonl` con el hash del archivo; si la spec cambia después, hay que aprobarla de nuevo.
+La spec generada queda en `.sdd/especificaciones/`. **Para pasar de spec a plan hace falta una aprobación humana** que no puede dar el modelo: en una `TERMINAL` real, `fragua aprobar spec` muestra lo que se aprueba y pide teclear un código de un solo uso (`cli/comandos/aprobar.js`, `core/aprobaciones-identidad.js`). Queda registrada en `.sdd/aprobaciones.jsonl` con el hash del archivo; si la spec cambia después, hay que aprobarla de nuevo.
 
 Límite: la calidad de la spec y del plan depende del modelo. No ejecutado en esta revisión.
 
 ## 3. Ejecutar las tareas con el ciclo verificado
 
-Qué ejecuta: el motor `ciclo`, por defecto desde 5.0.0 (referencia: [`run`](referencia-cli.md#run)).
+Dónde: `TERMINAL`. Qué ejecuta: el motor `ciclo`, por defecto desde 5.0.0 (referencia: [`run`](referencia-cli.md#run)).
 
 ```bash
 fragua run --tasks tareas.json
 ```
 
-Cada tarea de código se corrige hasta que sus pruebas pasan, en un contenedor Docker sin red. Salidas posibles:
+Cada tarea de código se corrige hasta que sus pruebas pasan o hasta que se agota un tope, y el código de salida de las pruebas decide, no el modelo. Con `pruebas_en: docker` (o sin el campo) corren en un contenedor Docker sin red y hace falta Docker; con `pruebas_en: equipo` en la especificación que apruebas, corren en tu equipo, **sin aislamiento**. Que el ciclo termine con 0 significa que las pruebas pasaron donde la especificación dijo; no prueba que el código sea correcto (unas pruebas pobres dan un verde sin valor). Con modelo real solo consta Anthropic y en tareas pequeñas; esta página no lo ha repetido. Salidas posibles (lista completa en [referencia-cli.md](referencia-cli.md)):
 
 | Código | Qué ha pasado |
 |---|---|
 | 0 | completado |
 | 1 | fallo |
 | 3 | una tarea espera tu decisión |
-| 4 | Docker no disponible |
+| 4 | Docker no disponible (con `pruebas_en: docker`) |
+| 6 | falta la clave del proveedor elegido; no se llamó a ningún modelo |
+| 12 | ningún proveedor de modelos configurado ni credenciales en el entorno |
+| 15 | falta el paquete opcional del proveedor elegido |
 
 Puede gastar dinero: el tope por sesión es de 2,00 USD por defecto. `presupuesto.tope_usd` en `.sdd/sdd.config.yaml` solo puede bajarlo; para subirlo, define `FRAGUA_BUDGET_USD` en tu entorno o amplía al reanudar con `--presupuesto-extra`. Si el ciclo se pausa, no gasta nada hasta que decidas:
 
@@ -60,11 +73,11 @@ Puede gastar dinero: el tope por sesión es de 2,00 USD por defecto. `presupuest
 fragua resume --decision continuar --presupuesto-extra 1
 ```
 
-`--decision` admite `continuar`, `aceptar` (dar la tarea por buena) y `abortar` (restaurar los archivos). Causas de pausa y qué hacer: [TROUBLESHOOTING.md](TROUBLESHOOTING.md#el-ciclo-se-pausa-código-de-salida-3). No ejecutado en esta revisión (requiere Docker y modelo; ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) sobre qué se ha probado con Docker real).
+`--decision` admite `continuar`, `aceptar` (dar la tarea por buena) y `abortar` (restaurar los archivos). El tope de gasto es una estimación propia de Fragua con tarifas de una lista interna; no se ha comparado con una factura. Causas de pausa y qué hacer: [TROUBLESHOOTING.md](TROUBLESHOOTING.md#el-ciclo-se-pausa-código-de-salida-3). No ejecutado en esta revisión (requiere modelo y, según `pruebas_en`, Docker; ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) sobre qué se ha probado con Docker real).
 
 ## 4. Cambiar de modo para prototipar
 
-Qué ejecuta (en el chat de Claude Code):
+Dónde: `CHAT de la herramienta`. Qué ejecuta:
 
 ```
 /sdd.modo prototipo
@@ -75,11 +88,13 @@ Qué ejecuta (en el chat de Claude Code):
 
 ## 5. Consultar el estado y reanudar
 
+En el `CHAT de la herramienta`:
+
 ```
 /sdd.estado
 ```
 
-Muestra la fase, la spec activa y el progreso (`commands/sdd.estado.md`). Desde la CLI, sin modelo:
+Muestra la fase, la spec activa y el progreso (`commands/sdd.estado.md`). Desde la `TERMINAL`, sin modelo:
 
 ```bash
 fragua status     # paso del pipeline y transiciones disponibles
@@ -90,6 +105,8 @@ El formato exacto de la salida de `/sdd.estado` lo decide el modelo; no se repro
 
 ## 6. Auditar consistencia antes de implementar
 
+En el `CHAT de la herramienta` (`/sdd.checklist` y `/sdd.analizar` no vienen con el perfil esencial: hace falta `fragua init --perfil completo`):
+
 ```
 /sdd.checklist
 /sdd.analizar
@@ -99,9 +116,14 @@ El formato exacto de la salida de `/sdd.estado` lo decide el modelo; no se repro
 
 ## 7. Proyecto existente
 
+`TERMINAL`:
+
 ```bash
 fragua init
 ```
+
+Después, en el `CHAT de la herramienta` (`/sdd.mapear` y `/sdd.constitucion` tampoco están en el perfil esencial):
+
 ```
 /sdd.mapear
 /sdd.constitucion
@@ -122,6 +144,8 @@ El contenido depende de lo que haya hecho el agente. No ejecutado en esta revisi
 
 ## 9. Exportar a otro formato
 
+`TERMINAL`:
+
 ```bash
 fragua export --format=speckit --out=export
 ```
@@ -130,7 +154,29 @@ Escribe `spec.md`, `plan.md`, `tasks.md`, `README.md` y, si hay ADR, `decisions.
 
 ---
 
-## Qué se quitó respecto a la versión de junio
+## Si falla
+
+| Síntoma | Causa | Arreglo |
+|---|---|---|
+| `fragua` no se reconoce como orden | La carpeta global de npm no está en el `PATH` (en Windows el ejecutable es `fragua.cmd`) | Abre una terminal nueva; comprueba `npm prefix -g`; o ejecuta `node <ruta del repositorio>/cli/index.js <orden>` |
+| `fragua run` sale con 4 | Docker no está disponible y la especificación pide `pruebas_en: docker` (o no dice nada) | Arranca Docker, o decide tú `pruebas_en: equipo` sabiendo que no hay aislamiento |
+| `fragua run` sale con 6 o 12 | Falta la clave del proveedor elegido (6) o no hay ningún proveedor configurado (12) | Define la clave en tu entorno o fija `FRAGUA_LLM_PROVIDER`; ver [referencia-cli.md](referencia-cli.md) |
+| `fragua run` sale con 3 | Una tarea espera tu decisión | `fragua resume --decision continuar`, `aceptar` o `abortar` |
+| `fragua aprobar spec` rechaza la orden | No hay un terminal interactivo real (agente, script o integración continua) o no hay spec activa | Ejecútalo tú en tu propia terminal después de escribir la spec |
+| Un comando `/sdd.*` no existe en tu herramienta | Instalaste el perfil esencial | `fragua update --perfil completo` |
+
+Más casos: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+## Próximos pasos
+
+- [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md): el recorrido de instalación (el tiempo que da su título es un objetivo, no una medición).
+- [referencia-cli.md](referencia-cli.md): todas las órdenes y códigos de salida.
+- [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md): qué se comprueba y qué no.
+- [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md): qué está probado, con fecha y commit.
+
+---
+
+## Historial: qué se quitó respecto a la versión de junio
 
 - Salidas inventadas (`ir.json` con `confidence: 0.89`, «11/11 criterios», «43 tests», cobertura 84 %, tiempos de «3 minutos»): dependen del modelo y no las produce el código de forma fija.
 - `npx forge-sdd ...` (el paquete se llama `fragua`, sin publicar) y el panel de `fragua ui` en `localhost:3001` (puerto no verificado).

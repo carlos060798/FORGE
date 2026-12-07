@@ -77,16 +77,25 @@ describe("construirOrdenDocker", () => {
     assert.ok(args.includes("node:22"));
     assert.ok(args.includes("C:\\tmp\\r.tar:/repo.tar:ro"));
     assert.ok(!args.some((a) => a.includes("docker.sock")));
-    assert.equal(args.at(-1), "tar -xf /repo.tar -C /work || exit 70; npm ci && npm test");
+    assert.equal(args.at(-1), "mkdir -p /home/node/work && tar -xf /repo.tar -C /home/node/work && cd /home/node/work || exit 70; npm ci && npm test");
     assert.equal(args.at(-3), "sh");
+  });
+  test("spec 2026-12-05-linux-en-verde, CA-001-01: las pruebas corren sin privilegios de administrador", () => {
+    const { args } = construirOrdenDocker({ node: "22", archivo: null, rutaTar: "/t/r.tar", conDockerReal: false });
+    assert.equal(args[args.indexOf("--user") + 1], "node", args.join(" "));
+    assert.equal(args[args.indexOf("-w") + 1], "/home/node");
+    assert.ok(args.indexOf("--user") < args.indexOf("node:22"), "la opción va antes de la imagen");
   });
   test("archivo concreto usa node --test", () => {
     const { args } = construirOrdenDocker({ node: "20", archivo: "tests/a.test.js", rutaTar: "/t/r.tar", conDockerReal: false });
     assert.ok(args.includes("node:20"));
-    assert.equal(args.at(-1), "tar -xf /repo.tar -C /work || exit 70; npm ci && node --test tests/a.test.js");
+    assert.equal(args.at(-1), "mkdir -p /home/node/work && tar -xf /repo.tar -C /home/node/work && cd /home/node/work || exit 70; npm ci && node --test tests/a.test.js");
   });
   test("con docker real monta el socket y activa FORGE_TEST_DOCKER", () => {
     const { args } = construirOrdenDocker({ node: "22", archivo: null, rutaTar: "/t/r.tar", conDockerReal: true });
+    // CA-001-02: solo el administrador del contenedor alcanza el motor del equipo
+    assert.ok(!args.includes("--user"), args.join(" "));
+    assert.equal(args.at(-1), "tar -xf /repo.tar -C /work || exit 70; npm ci && npm test");
     assert.ok(args.includes("/var/run/docker.sock:/var/run/docker.sock"));
     assert.ok(args.includes("FORGE_TEST_DOCKER=1"));
   });

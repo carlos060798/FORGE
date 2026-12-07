@@ -14,12 +14,14 @@ import { randomBytes } from 'crypto';
 import { jsonRedactado } from '../ciclo/redactar.js';
 import { crearArchivo, crearDirectorio, verificarRuta, ErrorEnlace } from '../escritura-segura.js';
 import { registrarEncadenado } from '../evidencia/cadena.js';
+import { anotarComprobacion, marcaDePuerta } from '../evidencia/constancias.js';
 
 /**
  * @param {string} cwd
  * @param {Record<string, any>} resultado  ya redactado
- * @param {{ env?: Record<string, string|undefined>, modelos?: unknown, rojoVerde?: boolean }} [opciones]
- * @returns {{ ok: true, id: string, archivo: string, eventos: string, garantia: string, sinModeloReal?: true } | { ok: false, error: string }}
+ * @param {{ env?: Record<string, string|undefined>, modelos?: unknown, rojoVerde?: boolean, antes?: any }} [opciones]
+ *   `antes`: la foto del proyecto previa a las pruebas; con ella queda además la constancia para `fragua step`
+ * @returns {{ ok: true, id: string, archivo: string, eventos: string, garantia: string, sinModeloReal?: true, sinConstancia?: string } | { ok: false, error: string }}
  */
 export function registrarVerificacion(cwd, resultado, opciones = {}) {
   const raiz = path.resolve(cwd);
@@ -51,7 +53,13 @@ export function registrarVerificacion(cwd, resultado, opciones = {}) {
       },
     };
     fs.appendFileSync(destino, jsonRedactado(evento) + '\n', { encoding: 'utf8', flag: 'a' });
-    return { ok: true, id, archivo, eventos, garantia: String(informe.evidencia.garantia), ...(informe.evidencia.sin_modelo_real === true ? { sinModeloReal: true } : {}) };
+    const sinConstancia = !opciones.antes ? null : anotarComprobacion(raiz, {
+      antes: opciones.antes, origen: 'verificar', nivel: opciones.antes.nivel ?? 'aislado', veredicto: resultado.veredicto, codigoPruebas: resultado.codigoPruebas,
+      comando: String(resultado.comando ?? ''), cortePorTiempo: resultado.cortePorTiempo, cortePorMemoria: resultado.cortePorMemoria,
+      puertas: (resultado.puertas?.resultados ?? []).filter((/** @type {any} */ p) => p.categoria === 'pass').map((/** @type {any} */ p) => marcaDePuerta(p.nombre, p.comando)),
+      rojoComprobado: opciones.rojoVerde === true,
+    });
+    return { ok: true, id, archivo, eventos, garantia: String(informe.evidencia.garantia), ...(informe.evidencia.sin_modelo_real === true ? { sinModeloReal: true } : {}), ...(sinConstancia ? { sinConstancia } : {}) };
   } catch (e) {
     return { ok: false, error: `No se pudo registrar la verificación: ${e instanceof Error ? e.message : String(e)}` };
   }

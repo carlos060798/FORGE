@@ -61,7 +61,7 @@ export function comprobarModo(cwd, o = {}) {
       return {
         ok: false, salida: CODIGOS_SALIDA_MODO.BAJADA_SIN_APROBAR, codigo: 'bajada_sin_aprobar', marcas, avisos: [],
         mensaje: `Bajada de modo sin aprobar: el último modo registrado de este proyecto es «${previo.riesgo}»${previo.invalido ? ' (el registro del modo está dañado o editado a mano: se toma el más alto)' : ''} y .sdd/sdd.config.yaml pide «${r.riesgo}». `
-          + `Bajar exige tu firma en una terminal: fragua aprobar modo ${r.riesgo} --motivo "<por qué>". Subir de modo no necesita aprobación. No se ha ejecutado nada.`,
+          + `Bajar exige tu firma en una terminal: fragua aprobar modo ${r.riesgo} --motivo "escribe aquí el motivo". Subir de modo no necesita aprobación. No se ha ejecutado nada.`,
       };
     }
     rebajado = { de: previo.riesgo, a: r.riesgo, motivo: String(aprobacion.motivo ?? ''), cuando: aprobacion.cuando };

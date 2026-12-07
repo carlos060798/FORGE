@@ -25,11 +25,17 @@ function proyecto(yaml) {
 }
 
 // Instantáneas tomadas con el código ANTERIOR a esta spec (commit base de tmp/modos), sin variables FRAGUA_/FORGE_
-const BASE_MOTOR = { modo: 'ciclo', grafo: 'auto', recuperador: 'archivos', embeddings: 'hash', embeddings_modelo: 'nomic-embed-text', nivel_maximo: 'opus', max_iteraciones: 5, sin_progreso: 3, contexto_max_bytes: 65536, implementador: 'bloque', turnos_max: 30, turnos_pruebas_max: 5, mutacion: 'informar', mutacion_minima: 0.6, mutacion_max: 10, mutacion_max_archivos: 5, mutacion_min_concluyentes: 3, mutacion_timeout_s: 300 };
+const BASE_MOTOR = { modo: 'ciclo', grafo: 'auto', recuperador: 'archivos', embeddings: 'hash', embeddings_modelo: 'nomic-embed-text', nivel_maximo: 'opus', max_iteraciones: 5, sin_progreso: 3, contexto_max_bytes: 65536, implementador: 'bloque', turnos_max: 30, turnos_pruebas_max: 5, mutacion: 'informar', mutacion_minima: 0.6, mutacion_max: 10, mutacion_max_archivos: 5, mutacion_min_concluyentes: 3, mutacion_timeout_s: 300,
+  // Añadidas después por la spec 2026-12-06-agnosticismo-y-contexto-medible (compactación del historial y memoria en el prompt): claves
+  // nuevas con valor de serie; escritas a mano para que cambiar el valor rompa la caracterización.
+  compactacion: 'si', compactacion_umbral_bytes: 196608, compactacion_conservar_turnos: 4, memoria_en_prompt: 'si', memoria_max_bytes: 4096 };
 const BASE_SANDBOX = { cpus: 1, memoria: '512m', pids: 256, timeout_s: 120, salida_max_bytes: 1048576, runtime: '' };
-const ANTES_SIN_CONFIG = { motor: BASE_MOTOR, sandbox: BASE_SANDBOX, presupuesto: { tope_usd: 2, umbral_degradacion_usd: 1.5, degradar_a: 'escalon', sin_precio: 'avisar' }, modelos: {}, precios: {} };
+// Añadida después por la spec 2026-12-05-revision-y-seguridad-en-el-ciclo (ADR-74): sección nueva, apagada sin `revision:`
+// (CA-001-01: el ciclo no cambia). Va escrita a mano para que un cambio del valor de serie rompa la caracterización.
+const BASE_REVISION = { modo: 'no', pasos: ['calidad', 'seguridad'], nivel: '', tope_usd: 0.5, max_bytes: 49152, max_hallazgos: 20 };
+const ANTES_SIN_CONFIG = { motor: BASE_MOTOR, sandbox: BASE_SANDBOX, presupuesto: { tope_usd: 2, umbral_degradacion_usd: 1.5, degradar_a: 'escalon', sin_precio: 'avisar' }, revision: BASE_REVISION, modelos: {}, precios: {} };
 const YAML_TIPICO = 'motor:\n  mutacion: no\n  mutacion_minima: 0.3\npresupuesto:\n  tope_usd: 1\npuertas:\n  tipos: tsc --noEmit\n';
-const ANTES_TIPICO = { motor: { ...BASE_MOTOR, mutacion: 'no', mutacion_minima: 0.3 }, sandbox: BASE_SANDBOX, presupuesto: { tope_usd: 1, umbral_degradacion_usd: 1, degradar_a: 'escalon', sin_precio: 'avisar' }, modelos: {}, precios: {} };
+const ANTES_TIPICO = { motor: { ...BASE_MOTOR, mutacion: 'no', mutacion_minima: 0.3 }, sandbox: BASE_SANDBOX, presupuesto: { tope_usd: 1, umbral_degradacion_usd: 1, degradar_a: 'escalon', sin_precio: 'avisar' }, revision: BASE_REVISION, modelos: {}, precios: {} };
 const PUERTAS_SIN = { ok: true, declarada: false, puertas: [], topes: { timeout_s: 120, timeout_total_s: 300, salida_max_bytes: 262144 }, avisos: [] };
 const PUERTAS_TIPICO = { ...PUERTAS_SIN, declarada: true, puertas: [{ nombre: 'tipos', comando: 'tsc --noEmit' }] };
 

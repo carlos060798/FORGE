@@ -23,6 +23,7 @@ Advertencia: los enlaces dentro de estos archivos apuntan a rutas de cuando se e
 | `forge-v2/` | Los documentos de partida de «FORGE v2», reemplazados ([forge-v2/LEEME.md](forge-v2/LEEME.md)) | La especificación del ciclo verificado y varias decisiones de arquitectura |
 | `INFORME-MEMORIA-OSS.md` | Investigación sobre gestión de memoria en el ecosistema de Claude Code | La decisión de arquitectura sobre el motor |
 | `FABRICA.md` | Visión histórica «sin escribir código», archivada el 2026-11-28; no describe el producto. Su cabecera lo dice | La especificación `2026-11-27-honestidad-documental-2`, que pide conservarla aquí |
+| `FORGE-5.0-GUIA.md` | Guía «para qué sirve y qué trae la 5.0», escrita antes de la beta `5.0.0-beta.1` y archivada el 2026-12-06; su cabecera dice que es histórica. Sustituida por [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) | `docs/MERCADO-CLASIFICACION.md`, `docs/PUBLICO-OBJETIVO.md` y la especificación `2026-10-13-instalacion-agnostica`; en `docs/` queda una redirección de una línea |
 
 ## Lo retirado el 2026-12-04
 

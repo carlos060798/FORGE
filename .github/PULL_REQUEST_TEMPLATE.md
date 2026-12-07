@@ -33,3 +33,7 @@
 - [ ] Si cambié agentes, comandos o skills: registrados en `.claude-plugin/plugin.json`, cifras actualizadas y `npm run generar-skills` ejecutado
 - [ ] Actualicé `verificacion.md` de la spec y, si es visible para quien usa el paquete, `CHANGELOG.md`
 - [ ] Mi PR es en español (artefactos, mensajes y comentarios)
+
+## Licencia
+
+- [ ] Al enviar una contribución aceptas que se publica bajo la licencia del proyecto (la de LICENSE) y que tienes derecho a ofrecerla. <!-- T-10: fórmula de licencia entrante elegida por un asistente; pendiente de confirmación de la persona titular antes de aceptar la primera contribución. -->

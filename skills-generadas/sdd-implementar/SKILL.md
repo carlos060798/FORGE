@@ -42,7 +42,7 @@ El motor lee las tareas de la spec activa (`tareas.md` y su estado); no hace fal
 
 Lo decidió la persona en la cabecera de la especificación aprobada, y el motor lo obedece solo: no añadas opciones ni cambies el campo.
 
-- `pruebas_en: equipo` (lo normal): las pruebas corren en su equipo, **sin aislamiento**. Antes de lanzar, dilo en una línea. Al terminar no digas «aislado» ni «en contenedor»; para comprobar el resultado, la persona ejecuta las pruebas del proyecto como siempre (`/sdd.verificar` con `fragua verificar` sí exige Docker).
+- `pruebas_en: equipo` (lo normal): las pruebas corren en su equipo, **sin aislamiento**. Antes de lanzar, dilo en una línea. Al terminar no digas «aislado» ni «en contenedor»; para comprobar el resultado, la persona ejecuta las pruebas del proyecto como siempre (`/sdd.verificar` con `fragua verificar` sí exige Docker). Su aprobación cubre también las tareas, la configuración y las órdenes de prueba: si se crearon o cambiaron después, es ella quien ejecuta `fragua aprobar spec` en su terminal.
 - `pruebas_en: docker`, o sin el campo: contenedor sin red; sin Docker el motor sale con `4`.
 
 ## PASO 2 — Modalidad
@@ -79,10 +79,10 @@ Lee `$?` en cuanto termine y ramifica solo con esta tabla (es la de `SALIDA` en 
 | `0` | El motor terminó las tareas | Dices «el motor terminó las tareas» y propones `/sdd.verificar`. Nada más: no afirmas «verificado» |
 | `1` | Fallo | Lees el estado que dejó el motor, informas las tareas fallidas, paras y ofreces `fragua resume`. No declaras completada ninguna tarea |
 | `3` | Revisión pendiente | Muestras las tareas que esperan decisión y paras. La persona elige `--decision continuar`, `aceptar` o `abortar`; tú no |
-| `4` | Sin aislamiento (Docker no disponible) | Dices que esta especificación pide aislamiento y cómo resolverlo: arrancar o instalar Docker, o que la persona ponga `pruebas_en: equipo` en la especificación y la apruebe de nuevo (no lo cambies tú). Como única alternativa, muestras aparte la orden expresa del PASO 4, sin elegirla por la persona |
+| `4` | Sin aislamiento (Docker no disponible) | Dices que esta especificación pide aislamiento y cómo resolverlo: arrancar o instalar Docker, o que la persona ponga `pruebas_en: equipo` en la especificación y la apruebe de nuevo (no lo cambies tú). Como única alternativa, muestras aparte la orden expresa del PASO 4, sin elegirla por la persona (no la muestres si la salida dice que el proyecto exige aislamiento, `sandbox.requerido: true`) |
 | `5` | Sin runner para el lenguaje del proyecto (solo con `--motor clasico`); no se ejecutó nada | Se trata como fallo: dices que ese lenguaje no tiene runner y paras. No declaras completada ninguna tarea |
 | `6` | Falta la clave del proveedor de modelos; no se llamó a ningún modelo | Se trata como fallo: dices qué clave falta y paras. No eliges `--proveedor stub` por la persona |
-| `7` | Configuración del modo de riesgo no válida (incluida la persona en el repositorio) | Se trata como fallo: muestras el motivo que imprimió el motor y paras |
+| `7` | Configuración del modo de riesgo no válida (incluida la persona en el repositorio), o se pidió el modo clásico en un proyecto que exige aislamiento (`sandbox.requerido: true`) | Se trata como fallo: muestras el motivo que imprimió el motor y paras |
 | `8` | Riesgo no declarado: el proyecto tiene señales que exigen declarar un modo | Se trata como fallo: muestras el motivo y paras; declarar el modo lo decide la persona |
 | `9` | Bajada de modo sin aprobar | Se trata como fallo: la persona la aprueba con `fragua aprobar modo` si quiere; tú no |
 | `10` | El modo exige un nivel de modelo mayor que `motor.nivel_maximo` | Se trata como fallo: muestras el motivo y paras |
@@ -108,7 +108,7 @@ Si la persona, en esta ejecución, pide el motor clásico, ejecuta `fragua run -
 
 > Nivel de garantía G1 (sin aislamiento): las pruebas se ejecutan en tu equipo, con el código que escribió un modelo. Es de menor garantía que el ciclo verificado.
 
-Marca el resultado como G1 en lo que informes. No lo propongas como solución por defecto ni lo uses si el motor salió con `4` y la persona no lo pidió.
+Si el proyecto exige aislamiento (`sandbox.requerido: true`) el motor no lo ejecuta (código `7`): no cambies esa clave. Marca el resultado como G1 en lo que informes. No lo propongas como solución por defecto ni lo uses si el motor salió con `4` y la persona no lo pidió.
 
 ## PASO 5 — Si tu herramienta no puede ejecutar la orden
 

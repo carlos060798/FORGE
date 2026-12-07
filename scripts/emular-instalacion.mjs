@@ -303,6 +303,10 @@ const ejecutar = (orden, evento, cwd, env) => spawnSync(orden, { cwd, env, input
 const bloqueaLaAccion = (r) => r.status === 2 || (r.status === 0 && /"(decision|permissionDecision)":"deny"/.test(r.stdout ?? ''));
 const dejaPasar = (r) => r.status === 0 && !bloqueaLaAccion(r);
 
+// Cambiar el directorio de trabajo afecta al proceso entero: dos cargas de plugin a la vez se pisarían al restaurarlo y
+// una dejaría el proceso dentro de la carpeta de la otra, que entonces no se podría borrar. Van por turnos.
+let turnoDePlugin = Promise.resolve();
+
 async function comprobarHooks(clave, proyecto, env) {
   if (clave === 'claude') {
     const hook = join(proyecto, '.claude', 'hooks', 'pre-tool-guard.js');
@@ -322,6 +326,10 @@ async function comprobarHooks(clave, proyecto, env) {
   const errores = [];
 
   if (clave === 'opencode') {
+    const anterior = turnoDePlugin;
+    let soltar = () => {};
+    turnoDePlugin = new Promise((seguir) => { soltar = () => seguir(undefined); });
+    await anterior;
     // Se carga el plugin tal como lo cargaría opencode (módulo ESM) y se llama a su hook
     const copia = join(dirname(ruta), 'plugin-emulacion.mjs');
     writeFileSync(copia, readFileSync(ruta, 'utf8'));
@@ -331,14 +339,24 @@ async function comprobarHooks(clave, proyecto, env) {
     process.chdir(proyecto);
     try {
       const mod = await import(pathToFileURL(copia).href + '?t=' + Date.now());
-      const hook = (await mod.FraguaGuardian())['tool.execute.before'];
-      let lanzo = false;
-      try { await hook({ tool: 'read' }, { args: { filePath: '.env' } }); } catch { lanzo = true; }
-      if (!lanzo) errores.push('read .env no se bloqueó');
-      try { await hook({ tool: 'read' }, { args: { filePath: 'README.md' } }); } catch (e) { errores.push(`read README.md bloqueado: ${String(e.message).slice(0, 60)}`); }
+      // Las dos formas que cargan las versiones mayores: `setup` (2) y `server` (1)
+      const enDos = [];
+      await mod.default.setup({ location: { directory: proyecto }, tool: { hook: async (n, cb) => { if (n === 'execute.before') enDos.push(cb); } } });
+      const enUno = (await mod.default.server({ directory: proyecto }))['tool.execute.before'];
+      if (enDos.length !== 1) errores.push('en opencode 2 no registra el hook anterior');
+      const llamadas = [
+        ['opencode 2', (ruta) => enDos[0]?.({ tool: 'read', input: { path: ruta } })],
+        ['opencode 1', (ruta) => enUno({ tool: 'read' }, { args: { filePath: ruta } })],
+      ];
+      for (const [version, leer] of llamadas) {
+        let lanzo = false;
+        try { await leer('.env'); } catch { lanzo = true; }
+        if (!lanzo) errores.push(`${version}: read .env no se bloqueó`);
+        try { await leer('README.md'); } catch (e) { errores.push(`${version}: read README.md bloqueado: ${String(e.message).slice(0, 60)}`); }
+      }
     } catch (e) { errores.push(`el plugin no carga: ${e.message}`); }
-    finally { process.chdir(antes.cwd); process.env[clavePath] = antes.path; rmSync(copia, { force: true }); }
-    return veredicto(errores, 'plugin carga, bloquea read .env, deja pasar README.md (cobertura parcial)');
+    finally { process.chdir(antes.cwd); process.env[clavePath] = antes.path; rmSync(copia, { force: true }); soltar(); }
+    return veredicto(errores, 'plugin con la forma de opencode 2 y 1 (simulada): bloquea read .env, deja pasar README.md');
   }
 
   let obj;

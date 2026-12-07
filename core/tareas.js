@@ -73,11 +73,71 @@ function leerJson(ruta) {
 }
 
 /**
+ * Las tareas que no constan como completadas ni omitidas en ninguna de las dos listas ni en lo que anotó el motor.
+ * Una lista que existe y no se puede leer es un error, no una lista vacía: quien cierra el trabajo debe fallar cerrado.
+ * @param {string} cwd
+ * @param {object} estado  contenido de .sdd/estado.json
+ * @param {Map<string, { estado: string }>} [segunElMotor]  estados de `.sdd/events.jsonl` que valen para el ciclo vigente
+ * @param {Map<string, { estado: string }>} [todoElMotor]  los de todo el historial. Solo se usan después de cambiar de
+ *   especificación (`ciclo_desde`), y solo para tareas de la lista común que la especificación activa no trae en la suya:
+ *   son de lo anterior y no pueden dejar el cierre atascado
+ * @returns {{ ok: true, abiertas: string[] } | { ok: false, motivo: string }}
+ */
+export function tareasAbiertas(cwd, estado, segunElMotor = new Map(), todoElMotor = segunElMotor) {
+  const spec = specActiva(estado);
+  const comun = path.join(cwd, '.sdd', 'estado-tareas.json');
+  const propia = spec ? path.join(cwd, '.sdd', 'especificaciones', String(spec), '.estado-tareas.json') : null;
+  const cerradasPor = (/** @type {Map<string, { estado: string }>} */ m) => new Set([...m].filter(([, t]) => ESTADOS_CERRADOS.has(t.estado)).map(([id]) => id));
+  /** @param {string} ruta @returns {{ ok: true, tareas: Map<string, boolean> } | { ok: false, motivo: string }} id → ¿cerrada en la lista? */
+  const leerLista = (ruta) => {
+    const tareas = leerJson(ruta)?.tareas;
+    const nombre = path.relative(cwd, ruta).split(path.sep).join('/');
+    if (!tareas || typeof tareas !== 'object') return { ok: false, motivo: `La lista de tareas ${nombre} no se puede leer.` };
+    const entradas = Array.isArray(tareas) ? tareas.map((t) => [t?.id, t]) : Object.entries(tareas);
+    const ids = new Map();
+    for (const [id, t] of entradas) {
+      if (typeof id !== 'string' || id === '') return { ok: false, motivo: `La lista de tareas ${nombre} tiene una tarea sin identificador.` };
+      ids.set(id, ids.get(id) === true || ESTADOS_CERRADOS.has(t?.estado));
+    }
+    return { ok: true, tareas: ids };
+  };
+  const delComun = fs.existsSync(comun) ? leerLista(comun) : null;
+  const delaPropia = propia && fs.existsSync(propia) ? leerLista(propia) : null;
+  for (const l of [delComun, delaPropia]) if (l && l.ok === false) return { ok: false, motivo: l.motivo };
+  const lComun = delComun?.ok ? delComun.tareas : new Map();
+  const lPropia = delaPropia?.ok ? delaPropia.tareas : new Map();
+
+  const motorCiclo = cerradasPor(segunElMotor);
+  const abiertas = [];
+  // Después de cambiar de especificación: lo que cerró la anterior no cierra lo de la nueva. Las tareas de su lista mandan;
+  // las de la lista común que no trae son de lo anterior y valen cerradas con todo el historial
+  if (typeof /** @type {{ ciclo_desde?: unknown }} */ (estado)?.ciclo_desde === 'string' && delaPropia) {
+    const motorTodo = cerradasPor(todoElMotor);
+    for (const [id, cerrada] of lPropia) if (!cerrada && !motorCiclo.has(id)) abiertas.push(id);
+    for (const [id, cerrada] of lComun) if (!lPropia.has(id) && !cerrada && !motorTodo.has(id)) abiertas.push(id);
+    return { ok: true, abiertas };
+  }
+  for (const id of new Set([...lComun.keys(), ...lPropia.keys()])) {
+    if (!(lComun.get(id) || lPropia.get(id) || motorCiclo.has(id))) abiertas.push(id);
+  }
+  return { ok: true, abiertas };
+}
+
+/**
  * @param {string} cwd
  * @param {object} estado  contenido de .sdd/estado.json
  * @returns {{ tareas: object[], origen: string|null }}
  */
 export function cargarTareas(cwd, estado) {
+  // Después de cambiar de especificación, si la activa tiene su lista, es la suya y no la común del proyecto
+  const spec0 = specActiva(estado);
+  const suya = spec0 ? path.join(cwd, '.sdd', 'especificaciones', String(spec0), '.estado-tareas.json') : null;
+  if (typeof /** @type {{ ciclo_desde?: unknown }} */ (estado)?.ciclo_desde === 'string' && suya && fs.existsSync(suya)) {
+    const dir = path.dirname(suya);
+    const mdPath = path.join(dir, 'tareas.md');
+    const tareas = normalizarTareas(leerJson(suya), fs.existsSync(mdPath) ? fs.readFileSync(mdPath, 'utf8') : '');
+    return { tareas, origen: tareas.length > 0 ? suya : null };
+  }
   const global = path.join(cwd, '.sdd', 'estado-tareas.json');
   if (fs.existsSync(global)) {
     const tareas = normalizarTareas(leerJson(global));

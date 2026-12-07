@@ -8,9 +8,10 @@
  *   proponerCambio    NO EXISTE en Jira: lanza `OperacionNoSoportada`; el modo `proponer` se trata como `comentar`
  *   comprobarAlcance  `no_comprobable`: Jira no documenta cómo ver los ámbitos de un token (spike S0.4)
  *
- * Autenticación: Basic `usuario:token` sobre HTTPS contra `https://<sitio>.atlassian.net`, solo con
- * token SIN ámbitos. Con ámbitos la base de la API cambia (`api.atlassian.com/ex/jira/{cloudId}`) y
- * el `cloudId` está «sin confirmar»: ese caso no se intenta y devuelve `no_soportado`.
+ * Autenticación: Basic `usuario:token` sobre HTTPS. Con un token sin ámbitos, contra
+ * `https://<sitio>.atlassian.net`. Con un token con ámbitos (`conAmbitos`, ADR-72), contra la entrada que
+ * Atlassian documenta para ellos, `https://api.atlassian.com/ex/jira/{cloudId}`; el `cloudId` se pregunta,
+ * sin credenciales, a `/_edge/tenant_info` del sitio autorizado. Probado solo con servidores falsos.
  *
  * Seguridad:
  *   - el par usuario/token vive solo en la clausura de `crearProveedorJira`: no es propiedad del
@@ -50,6 +51,15 @@ export const MAX_BYTES_COMENTARIO = 16 * 1024;
 const MAX_BYTES_DESCRIPCION = 64 * 1024;
 const MAX_BYTES_COMENTARIO_LEIDO = 16 * 1024;
 const MAX_BYTES_RESPUESTA = 1024 * 1024;
+
+/** Tokens con ámbitos: la única entrada a la que viajan sus credenciales. */
+export const ENTRADA_CON_AMBITOS = 'api.atlassian.com';
+const RUTA_IDENTIFICADOR = '/_edge/tenant_info';
+/** El identificador del sitio entra en la ruta: solo letras, cifras y guiones. */
+const ID_SITIO = /^[A-Za-z0-9-]{8,64}$/;
+const MAX_BYTES_IDENTIFICADOR = 64 * 1024;
+/** Ámbitos clásicos que documenta Atlassian para las operaciones que usa Fragua. */
+export const PERMISOS_POR_MODO = 'solo_lectura: read:jira-work; comentar y proponer: read:jira-work, write:jira-work y read:jira-user';
 
 export class ErrorJira extends Error {
   /**
@@ -93,13 +103,13 @@ export class OperacionNoSoportada extends ErrorJira {
  * @typedef {Object} OpcionesJira
  * @property {string} sitio                 `nombre.atlassian.net`
  * @property {string} usuario               correo del usuario de servicio
- * @property {string} token                 token de API SIN ámbitos
+ * @property {string} token                 token de API (con o sin ámbitos, según `conAmbitos`)
  * @property {string[]} destinos            claves de proyecto permitidas
  * @property {'apagado'|'solo_lectura'|'comentar'|'proponer'} modo  OBLIGATORIO (R4): cada operación exige su modo mínimo
  * @property {Record<string, string|undefined>} [env]  entorno del que sale FORGE_INTEGRACIONES_HOSTS (por defecto process.env)
  * @property {(o: import('../http.js').OpcionesPedir) => Promise<import('../http.js').RespuestaHttp>} [http]  por defecto `pedir`
  * @property {{ ejecutar: (o: { proveedor: string, operacion: string, destino: string, accion: () => Promise<any> }) => Promise<any>, comprobarInterruptor?: () => void }} [auditoria]  OBLIGATORIA para escribir (R5)
- * @property {boolean} [conAmbitos]         la configuración indica un token con ámbitos: no soportado
+ * @property {boolean} [conAmbitos]         el token es de los limitados por ámbitos: cambia la base de la API
  */
 
 // ── Validación de entrada ───────────────────────────────────────────────────────────────────
@@ -139,10 +149,11 @@ export function crearProveedorJira(opciones) {
   if (!esAtlassianNet && !parecenAmbitos) {
     throw new ErrorJira('sitio_no_valido', 'El sitio de Jira debe ser nombre.atlassian.net (Jira Cloud; Data Center no se admite).');
   }
+  const conAmbitos = o.conAmbitos === true;
   /** @type {string|null} motivo por el que no se soporta, o null */
-  const noSoportado = o.conAmbitos === true
-    ? 'Un token de Jira CON ámbitos usa otra base de la API (api.atlassian.com/ex/jira/{cloudId}) y el cloudId está sin confirmar en la documentación: esta entrega solo admite un token sin ámbitos contra <sitio>.atlassian.net.'
-    : (parecenAmbitos ? 'El sitio indica la API con ámbitos (api.atlassian.com): esta entrega solo admite un token sin ámbitos contra <sitio>.atlassian.net.' : null);
+  const noSoportado = parecenAmbitos
+    ? 'El sitio indica la entrada de los tokens con ámbitos (api.atlassian.com): declara el sitio propio (nombre.atlassian.net) y, si el token es con ámbitos, jira_token_tipo: con_ambitos. Fragua llega sola a esa entrada.'
+    : null;
 
   // ── Credenciales (solo en la clausura) ────────────────────────────────────────────────────
   const usuario = o.usuario;
@@ -201,6 +212,42 @@ export function crearProveedorJira(opciones) {
     }
   }
 
+  /** @type {string|null} solo se recuerda una respuesta válida */
+  let identificador = null;
+
+  /**
+   * El identificador del sitio, preguntado SIN credenciales al sitio que el usuario autorizó. Sin él, o con
+   * una forma inesperada, no sale ninguna petición con credenciales.
+   */
+  async function identificadorDelSitio() {
+    if (identificador !== null) return identificador;
+    const sinEl = (/** @type {string} */ detalle) => new ErrorJira('sitio_sin_identificador', `No se obtuvo el identificador del sitio de Jira (${detalle}). Un token con ámbitos lo necesita para formar la dirección de la API; no se envió ninguna credencial.`);
+    /** @type {import('../http.js').RespuestaHttp} */
+    let r;
+    try {
+      r = await http({
+        host, ruta: RUTA_IDENTIFICADOR, metodo: 'GET', cabeceras: { Accept: 'application/json' },
+        permitidos: [host], maxBytes: MAX_BYTES_IDENTIFICADOR,
+        ...(local ? { _permitirLocal: true } : {}),
+      });
+    } catch {
+      throw sinEl('la petición no se completó');
+    }
+    if (!r.ok) throw sinEl(`el sitio respondió ${Number(r.estado) || 0}`);
+    let v = null;
+    try { v = JSON.parse(r.texto); } catch { /* no es JSON */ }
+    if (!esObj(v) || typeof v.cloudId !== 'string' || !ID_SITIO.test(v.cloudId)) throw sinEl('la respuesta no tiene la forma esperada');
+    identificador = v.cloudId;
+    return v.cloudId;
+  }
+
+  /** A dónde van las peticiones con credenciales: el sitio o, con ámbitos, la entrada de Atlassian para ellos. */
+  async function entradaDeLaApi() {
+    if (!conAmbitos) return { servidor: host, prefijo: '' };
+    const prefijo = `/ex/jira/${await identificadorDelSitio()}`;
+    return { servidor: local ? host : ENTRADA_CON_AMBITOS, prefijo };
+  }
+
   /**
    * Una petición a la API. El estado HTTP no OK se convierte en un error tipado SIN cuerpo.
    * @param {string} ruta @param {'GET'|'POST'} metodo @param {object} [cuerpo]
@@ -211,13 +258,14 @@ export function crearProveedorJira(opciones) {
     if (metodo !== 'GET') auditoria?.comprobarInterruptor?.();
     /** @type {Record<string, string>} */
     const cabeceras = { Authorization: autorizacion, Accept: 'application/json' };
+    const { servidor, prefijo } = await entradaDeLaApi();
     /** @type {import('../http.js').RespuestaHttp} */
     let r;
     try {
       r = await http({
-        host, ruta, metodo, cabeceras,
+        host: servidor, ruta: `${prefijo}${ruta}`, metodo, cabeceras,
         ...(cuerpo !== undefined ? { cuerpo } : {}),
-        permitidos: [host], maxBytes: MAX_BYTES_RESPUESTA,
+        permitidos: [servidor], maxBytes: MAX_BYTES_RESPUESTA,
         ...(local ? { _permitirLocal: true } : {}),
       });
     } catch (e) {
@@ -250,8 +298,16 @@ export function crearProveedorJira(opciones) {
   /** @param {number} estado */
   function errorDeEstado(estado) {
     const e = Number.isInteger(estado) ? estado : 0;
-    if (e === 401) return new ErrorJira('no_autenticado', 'Jira rechazó las credenciales (401). Revisa el usuario y el token de servicio.');
-    if (e === 403) return new ErrorJira('sin_permiso', 'Jira respondió 403: el usuario de servicio no tiene permiso para esta operación.');
+    if (e === 401) {
+      return new ErrorJira('no_autenticado', conAmbitos
+        ? 'Jira rechazó las credenciales (401). Revisa el usuario, que el token con ámbitos no haya caducado y que tenga los que pide la operación.'
+        : 'Jira rechazó las credenciales (401). Revisa el usuario y el token de servicio.');
+    }
+    if (e === 403) {
+      return new ErrorJira('sin_permiso', conAmbitos
+        ? 'Jira respondió 403: falta permiso al usuario de servicio o un ámbito al token (leer pide read:jira-work; comentar, además, write:jira-work).'
+        : 'Jira respondió 403: el usuario de servicio no tiene permiso para esta operación.');
+    }
     if (e === 404) return new ErrorJira('no_encontrado', 'Jira respondió 404: el ticket no existe o el usuario de servicio no tiene permiso para verlo.');
     if (e === 400) return new ErrorJira('peticion_invalida', 'Jira respondió 400: petición no válida.');
     if (e === 413) return new ErrorJira('demasiado_grande', 'Jira respondió 413: se superó el límite por ticket.');
@@ -404,6 +460,8 @@ export function crearProveedorJira(opciones) {
     }
 
     return auditar('comentar', proyecto, async () => {
+      // Antes de preguntar de quién es el token: un fallo al llegar a la API no es «no se sabe quién es»
+      await entradaDeLaApi();
       // R7: solo vale el comentario que escribió la cuenta del propio token (GET /myself). Si el marcador
       // está en un comentario AJENO (o no se sabe de quién es), se publica uno propio con un marcador
       // derivado: quien copia el marcador solo puede provocar una publicación adicional, no suprimirla.
@@ -411,7 +469,13 @@ export function crearProveedorJira(opciones) {
       try {
         const me = await llamar('/rest/api/3/myself', 'GET');
         if (esObj(me) && typeof me.accountId === 'string' && me.accountId !== '') yo = me.accountId;
-      } catch { yo = null; }
+      } catch (x) {
+        const codigo = /** @type {any} */ (x)?.codigo;
+        if (conAmbitos && (codigo === 'no_autenticado' || codigo === 'sin_permiso')) {
+          throw new ErrorJira('falta_permiso', 'Jira no deja saber de quién es el token (GET /myself rechazado). Con ámbitos hace falta read:jira-user; sin saberlo, repetir la publicación podría duplicarla: no se publica.');
+        }
+        yo = null;
+      }
       const previos = await leerComentarios(clave);
       let m = marcador;
       for (let i = 0; i <= previos.comentarios.length; i++) {
@@ -447,14 +511,18 @@ export function crearProveedorJira(opciones) {
     throw new OperacionNoSoportada();
   }
 
+  /** Lo que se dice de un token del que no se puede consultar el alcance. */
+  const sinConsulta = () => (conAmbitos
+    ? `Fragua no puede consultar qué ámbitos tiene un token de Jira. Los ámbitos que hacen falta por modo: ${PERMISOS_POR_MODO}. El control real es el modo y la lista de destinos.`
+    : 'Jira no ofrece un endpoint documentado que devuelva los ámbitos de un token de API (GET /mypermissions informa de los permisos del usuario, no del token). El control real es el modo y la lista de destinos; declara el alcance del token en la configuración.');
+
   /**
    * Jira no documenta cómo ver los ámbitos de un token; no hay petición (spike S0.4).
    * @returns {Promise<AlcanceJira>}
    */
   async function comprobarAlcance() {
     const estado = noSoportado ? 'no_soportado' : 'no_comprobable';
-    const motivo = noSoportado
-      ?? 'Jira no ofrece un endpoint documentado que devuelva los ámbitos de un token de API (GET /mypermissions informa de los permisos del usuario, no del token). El control real es el modo y la lista de destinos; declara el alcance del token en la configuración.';
+    const motivo = noSoportado ?? sinConsulta();
     return { estado, motivo, lectura: false, escritura: false, excede: false, verificable: false, detalle: motivo };
   }
 

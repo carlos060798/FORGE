@@ -97,15 +97,15 @@ El comando evalúa cada regulación activa contra el estado actual del proyecto.
 ├────────────────────┬────────┬──────────┬──────────┬─────────────┤
 │ Requerimiento      │ Estado │ Evidencia│ Riesgo   │ Acción      │
 ├────────────────────┼────────┼──────────┼──────────┼─────────────┤
-│ 1. Especificación  │   ✅   │ spec.md  │ BAJO     │ OK          │
+│ 1. Especificación  │ indicio│ spec.md  │ sin dato │ Confirmar   │
 │    clara de datos  │        │ 2.5 KB   │          │             │
 │    personales      │        │          │          │             │
 ├────────────────────┼────────┼──────────┼──────────┼─────────────┤
-│ 2. Protección de   │   ✅   │ Agente   │ BAJO     │ OK          │
+│ 2. Protección de   │ indicio│ Agente   │ sin dato │ Confirmar   │
 │    PII            │        │ detecta  │          │             │
 │                   │        │ en-code  │          │             │
 ├────────────────────┼────────┼──────────┼──────────┼─────────────┤
-│ 3. Auditoría de    │   ✅   │ .sdd/    │ BAJO     │ OK          │
+│ 3. Auditoría de    │ indicio│ .sdd/    │ sin dato │ Confirmar   │
 │    acceso          │        │ cambios/ │          │             │
 │                   │        │ 45 items │          │             │
 ├────────────────────┼────────┼──────────┼──────────┼─────────────┤
@@ -122,11 +122,13 @@ El comando evalúa cada regulación activa contra el estado actual del proyecto.
 └────────────────────┴────────┴──────────┴──────────┴─────────────┘
 ```
 
+> **Tabla ilustrativa: no verifica ninguna norma.** Las cifras, los nombres de archivo y los niveles de riesgo son inventados para el ejemplo. «indicio» significa que el modelo vio algo en un archivo que podría estar relacionado con el requisito; no significa que se cumpla, y el riesgo queda «sin dato» hasta que lo evalúe quien responda de la norma.
+
 ### Leyenda de Estados
 
 | Estado | Significado | Acción |
 |--------|-------------|--------|
-| ✅ | Hay indicios en los archivos leídos | Confírmalo con quien responda de la norma |
+| indicio | Hay indicios en los archivos leídos (no es un resultado) | Confírmalo con quien responda de la norma |
 | ⚠️ | Cumplimiento parcial / Gap menor | Ejecución de comando recomendado |
 | ❌ | No cumple — riesgo alto | Detener cambios, ejecutar acción inmediatamente |
 
@@ -148,14 +150,17 @@ Para cada gap, el comando te da:
 2. **Comando específico** a ejecutar
 3. **Tiempo estimado** para resolverlo
 
+> **Los cuatro ejemplos de abajo son ilustrativos, no verificados contra la norma.** Los identificadores de hueco (`GDPR-H1`, `SOC2-H1`…) son etiquetas de este informe, no números de control ni artículos. No cites un número de control, un artículo ni una exigencia concreta de una norma si no la has leído en su texto: di «no verificado contra la norma».
+
 ### Ejemplo 1: GDPR — Falta definir data retention policy
 
 ```
-Gap GDPR-002: Data Retention Policy no documentada
+Gap GDPR-H1: Data Retention Policy no documentada
+(ejemplo ilustrativo, no verificado contra la norma)
 
 Estado: ⚠️ Riesgo MEDIO
-Regulación: GDPR Art. 5 (Principios) - Los datos debe retenerse solo
-            mientras sea necesario
+Regulación: GDPR - conservación de los datos personales
+            (artículo sin citar: no verificado contra la norma)
 
 Problema: Tu especificación menciona que almacenas emails de usuarios
           pero no dice por cuánto tiempo.
@@ -173,11 +178,12 @@ Tiempo estimado: 5 minutos
 ### Ejemplo 2: SOC2 — Logging incompleto
 
 ```
-Gap SOC2-CC6.2: Audit logging insuficiente
+Gap SOC2-H1: Audit logging insuficiente
+(ejemplo ilustrativo, no verificado contra la norma)
 
 Estado: ⚠️ Riesgo ALTO
-Regulación: SOC2 Trust Service Criteria CC6.2 - Se deben registrar
-            cambios con quién, qué, cuándo, dónde
+Regulación: SOC2 - registro de cambios (quién, qué, cuándo, dónde)
+            (criterio sin citar: no verificado contra la norma)
 
 Problema: Tu proyecto logguea cambios de código pero no cambios de
           permisos ni acceso a bases de datos sensibles.
@@ -185,7 +191,7 @@ Problema: Tu proyecto logguea cambios de código pero no cambios de
 Acción:
   1. Ejecuta: /sdd.especificar cambios-de-permisos
   2. Declara qué permisos son "sensibles" (admin, finance, etc)
-  3. El agente de auditoría agregará logging automático
+  3. Pide en la especificación que esos cambios queden registrados
   4. Verifica: /sdd.compliance --framework=soc2
 
 Tiempo estimado: 15 minutos
@@ -194,14 +200,16 @@ Tiempo estimado: 15 minutos
 ### Ejemplo 3: ISO 27001 — Control de acceso débil
 
 ```
-Gap ISO27001-A.12.1.1: Acceso sin restricción por rol
+Gap ISO27001-H1: Acceso sin restricción por rol
+(ejemplo ilustrativo, no verificado contra la norma)
 
 Estado: ❌ Riesgo ALTO
-Regulación: ISO 27001 A.12.1.1 - Debe haber segregación de duties
+Regulación: ISO 27001 - separación de funciones
+            (control sin citar: no verificado contra la norma)
 
 Problema: Tu config permite que un usuario apruebe y ejecute su propio
-          cambio. ISO 27001 requiere "least privilege" — nadie puede
-          autorizar y ejecutar.
+          cambio. Conviene que quien autoriza un cambio no sea quien
+          lo ejecuta.
 
 Acción:
   1. Edita: sdd.config.yaml
@@ -217,14 +225,15 @@ Tiempo estimado: 20 minutos
 ### Ejemplo 4: HIPAA — MFA no obligatorio
 
 ```
-Gap HIPAA-A.9.4.3: Autenticación multi-factor no obligatoria
+Gap HIPAA-H1: Autenticación multi-factor no obligatoria
+(ejemplo ilustrativo, no verificado contra la norma)
 
 Estado: ❌ Riesgo CRÍTICO
-Regulación: HIPAA Security Rule - Acceso a PHI (Protected Health Info)
-            requiere MFA obligatorio
+Regulación: HIPAA - acceso a PHI (Protected Health Info)
+            (exigencia sin citar: no verificado contra la norma)
 
 Problema: Tu config tiene autenticación OAuth2 pero MFA es opcional.
-          Para HIPAA, debe ser obligatorio.
+          Que la norma lo exija lo confirma una persona cualificada.
 
 Acción:
   1. Edita: sdd.config.yaml
@@ -254,8 +263,8 @@ Al terminar, el comando te da una recomendación estratégica:
 ✅ SIN HUECOS EN LO REVISADO (no es una certificación)
 
 Preset:     enterprise
-Frameworks: GDPR ✓, SOC2 ✓, ISO 27001 ✓, HIPAA ✓
-Agentes:    security ✓, auditor ✓, documentador ✓
+Marcos revisados: GDPR, SOC2, ISO 27001, HIPAA (revisados, no conformes)
+Agentes activos:  seguridad, documentador
 Gaps:       0
 
 Esto no significa que el proyecto cumpla la norma. Recomendación:

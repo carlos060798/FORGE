@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FORGE — Dashboard</title>
-  <link rel="stylesheet" href="/assets/styles.css" />
+  <title>Fragua — Panel</title>
+  <!-- La página lleva todo su estilo aquí. El icono vacío evita que el navegador pida uno que no existe. -->
+  <link rel="icon" href="data:," />
   <style>
     /* ── Layout del dashboard ─────────────────────────────────────────── */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -13,6 +14,7 @@
       font-family: var(--font-sans, system-ui, sans-serif);
       background: var(--bg, #0f1115);
       color: var(--text, #e6e9ef);
+      line-height: 1.65;
       min-height: 100vh;
     }
 
@@ -137,6 +139,7 @@
     }
     .task-in_progress { background: var(--bg-elev, #1c212b); }
     .task-failed      { background: rgba(248,113,113,0.08); }
+    .task-waiting     { background: rgba(251,191,36,0.08); }
     .task-done        { color: var(--text-soft, #9aa3b2); }
     .task-pending     { color: var(--text-faint, #6b7280); }
     .task-icon        { font-size: 1rem; flex-shrink: 0; }
@@ -147,6 +150,7 @@
     .verify-result { padding: 1.5rem; border-radius: 12px; border: 1px solid var(--border, #272d39); }
     .verify-ok   { border-color: var(--green, #4ade80); background: rgba(74,222,128,0.06); }
     .verify-fail { border-color: #f87171; background: rgba(248,113,113,0.06); }
+    .verify-pending { border-color: #fbbf24; background: rgba(251,191,36,0.06); }
 
     .verify-badge {
       display: flex;
@@ -320,7 +324,7 @@
 </head>
 <body>
   <header>
-    <span class="logo">⚡ <span>FORGE</span> Dashboard</span>
+    <span class="logo">⚡ <span>Fragua</span> Panel</span>
     <span id="connection-dot" title="Conectado"></span>
     <nav>
       <button class="active" data-view="pipeline">Pipeline</button>
@@ -340,54 +344,6 @@
     </div>
   </main>
 
-  <script type="module">
-    import { init as initPipeline } from "/src/pipeline.js";
-    import { init as initTasks    } from "/src/tasks.js";
-    import { init as initVerify   } from "/src/verify.js";
-    import { init as initAgents   } from "/src/agents.js";
-    import { init as initAgentPanel } from "/src/agent-panel.js";
-    import                                "/src/actividad.js";
-    import { connected, onEstado }    from "/src/sse.js";
-
-    // ── Navegación ──────────────────────────────────────────────────────
-    const buttons = document.querySelectorAll("nav button");
-    const views   = document.querySelectorAll(".view");
-
-    buttons.forEach(btn => {
-      btn.addEventListener("click", () => {
-        const target = btn.dataset.view;
-        buttons.forEach(b => b.classList.toggle("active", b === btn));
-        views.forEach(v => v.classList.toggle("active", v.id === `view-${target}`));
-      });
-    });
-
-    // ── Inicializar vistas ──────────────────────────────────────────────
-    initPipeline();
-    initTasks();
-    initVerify();
-    initAgents();
-    initAgentPanel();
-
-    // ── Indicador de conexión (SSE-aware) ──────────────────────────────
-    const dot = document.getElementById("connection-dot");
-
-    function actualizarDot(online) {
-      dot.classList.toggle("offline", !online);
-      dot.title = online ? "Conectado · SSE activo" : "Sin conexión con el servidor FORGE";
-    }
-
-    // Inicializar con un ping inmediato
-    fetch("/estado").then(() => actualizarDot(true)).catch(() => actualizarDot(false));
-
-    // El dot refleja eventos SSE en tiempo real
-    onEstado(() => actualizarDot(true));
-
-    // Fallback: comprobar conectividad cada 15s si SSE no está activo
-    setInterval(() => {
-      if (!connected()) {
-        fetch("/estado").then(() => actualizarDot(true)).catch(() => actualizarDot(false));
-      }
-    }, 15000);
-  </script>
+  <script type="module" src="/src/panel.js"></script>
 </body>
 </html>

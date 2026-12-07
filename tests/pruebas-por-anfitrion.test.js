@@ -17,7 +17,7 @@ import { pathToFileURL } from 'node:url';
 import { forge } from './instalacion-ayudas.js';
 import { PERFILES, CLAVES_HERRAMIENTA } from '../core/enrutador/perfiles.js';
 import { ordenDelArchivo, veredicto } from '../core/instalacion/prueba-guardian.js';
-import { comandosDeGuardian, probarGuardianRegistrado } from '../core/instalacion/guardian-claude.js';
+import { probarGuardianRegistrado, registrosDelGuardian } from '../core/instalacion/guardian-claude.js';
 
 const temporal = (/** @type {string} */ p) => realpathSync(mkdtempSync(join(tmpdir(), p)));
 const parche = '*** Begin Patch\n*** Add File: .env\n+CLAVE=falsa\n*** End Patch\n';
@@ -89,7 +89,7 @@ describe('opencode: el plugin instalado lanza ante un secreto y calla ante lo in
     const cwd = instalar('opencode');
     writeFileSync(join(cwd, 'package.json'), '{"type":"module"}\n');
     const modulo = await import(pathToFileURL(join(cwd, '.opencode', 'plugins', 'fragua-guardian.js')).href);
-    const hooks = await modulo.FraguaGuardian();
+    const hooks = await modulo.default.server({ directory: cwd });
     await assert.rejects(() => hooks['tool.execute.before']({ tool: 'bash' }, { args: { command: 'cat .env' } }), /Fragua detuvo/);
     await assert.rejects(() => hooks['tool.execute.before']({ tool: 'write' }, { args: { filePath: '.env', content: 'x' } }), /Fragua detuvo/);
     await hooks['tool.execute.before']({ tool: 'bash' }, { args: { command: 'echo hola' } });
@@ -102,10 +102,12 @@ describe('claude: la orden registrada en settings.json funciona', () => {
     writeFileSync(join(cwd, '.env'), 'CLAVE=falsa\n');
     assert.equal(forge(cwd, home, 'init').status, 0);
     const settings = JSON.parse(readFileSync(join(cwd, '.claude', 'settings.json'), 'utf8'));
-    const [comando] = comandosDeGuardian(settings);
-    const r = probarGuardianRegistrado(comando, cwd);
+    const [h] = registrosDelGuardian(settings);
+    const r = probarGuardianRegistrado(h, cwd);
     assert.equal(r.ok, true, r.motivo);
-    const p = spawnSync(comando, { shell: process.platform === 'win32' ? 'bash' : true, cwd, encoding: 'utf8', timeout: 60_000, env: { ...process.env, CLAUDE_PROJECT_DIR: cwd.replaceAll('\\', '/') }, input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'cat .env' } }) });
+    // Como la forma sin intérprete: `command` y `args` tal cual, con el marcador del proyecto sustituido
+    const args = h.args.map((/** @type {string} */ a) => a.replaceAll('${CLAUDE_PROJECT_DIR}', cwd));
+    const p = spawnSync(h.command, args, { cwd, encoding: 'utf8', timeout: 60_000, env: { ...process.env, CLAUDE_PROJECT_DIR: cwd }, input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'cat .env' } }) });
     assert.equal(p.status, 2, `${p.status} ${p.stderr}`);
   });
 });

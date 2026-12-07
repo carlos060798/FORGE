@@ -697,6 +697,23 @@ describe("índice invertido JSONL para recuperación selectiva", () => {
     assert.ok(!existsSync(indiceFile), "no debe crear indice.jsonl para agentes sin memoria");
   });
 
+  // C2-05 (CA-005-04): la poda corre dentro del hook, como la escritura; el agente no tiene ninguna orden para podar
+  test("con el índice por encima del tope, el propio hook lo poda y conserva lo último y la entrada nueva", () => {
+    const memoriaDir = join(tmpDir, ".sdd", "memoria");
+    mkdirSync(memoriaDir, { recursive: true });
+    const ahora = Date.now();
+    const lineas = [];
+    for (let i = 0; i < 2300; i++) lineas.push(JSON.stringify({ ts: ahora - (2400 - i) * 1000, fecha: "2026-12-06", agente: "tester", archivo: `src/f${i % 40}.js`, resumen: `n${i}`, bytes: 1 }));
+    writeFileSync(join(memoriaDir, "indice.jsonl"), lineas.join("\n") + "\n");
+    runHook(writeEvent(join(tmpDir, "src/nuevo.ts"), "export const x = 1"), { agentName: "desarrollador-backend", cwd: tmpDir });
+    const tras = readFileSync(join(memoriaDir, "indice.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    assert.ok(tras.length <= 2000, `entradas: ${tras.length}`);
+    assert.ok(tras.some((x) => String(x.archivo).endsWith("nuevo.ts")), "la entrada nueva está");
+    for (let f = 0; f < 40; f++) assert.ok(tras.some((x) => x.archivo === `src/f${f}.js`), `la última de f${f}.js sigue`);
+    assert.ok(tras.some((x) => x.resumen === "n2299"), "lo más reciente sigue");
+    assert.ok(!tras.some((x) => x.resumen === "n0"), "lo más antiguo se fue");
+  });
+
   test("query-memory.js devuelve las últimas N entradas del agente correcto", () => {
     // Insertar 3 entradas para arquitecto y 1 para otro agente
     for (const archivo of ["src/a.ts", "src/b.ts", "src/c.ts"]) {

@@ -109,3 +109,32 @@ describe("ciclo/metricas — valores no numéricos (revisión independiente)", (
     assert.equal(m.gasto, null);
   });
 });
+
+test("compactación: cuenta compactaciones, omitidas y el historial máximo (spec 2026-12-06, CA-004)", async () => {
+  const { calcularMetricas, lineasMetricas } = await import("../core/ciclo/metricas.js");
+  const m = calcularMetricas({
+    tareas: [{ id: "T1", resultado: "exito", iteracion: 1 }],
+    eventos: [
+      { type: "ciclo:compactacion", taskId: "T1", ts: "2026-12-05T00:00:00Z", payload: { bytes_antes: 300000, bytes_despues: 9000 } },
+      { type: "ciclo:compactacion", taskId: "T1", ts: "2026-12-05T00:00:01Z", payload: { bytes_antes: 250000, bytes_despues: 8000 } },
+      { type: "ciclo:compactacion_omitida", taskId: "T1", ts: "2026-12-05T00:00:02Z", payload: { bytes: 400000, motivo: "fallo" } },
+    ],
+    gasto: null,
+  });
+  assert.equal(m.compactaciones, 2);
+  assert.equal(m.compactacionesOmitidas, 1);
+  assert.equal(m.historialMaxBytes, 400000);
+  assert.ok(lineasMetricas(m).some((l) => /compactaciones: 2/.test(l)));
+  assert.equal(calcularMetricas({ tareas: [], eventos: [], gasto: null }).historialMaxBytes, null);
+});
+
+test("tasa de acierto de caché: lectura sobre toda la entrada; null sin datos de caché", () => {
+  const tareas = [{ taskId: "T1", resultado: "exito", iteracion: 1 }];
+  const m = calcularMetricas({ tareas, eventos: [], gasto: { usd: 1, llamadas: 2, tokens_in: 1000, tokens_out: 10, tokens_cache_escritura: 1000, tokens_cache_lectura: 2000 } });
+  assert.equal(m.tasaCache, 0.5);
+  assert.ok(lineasMetricas(m).some((l) => /acierto de caché: 50 %/.test(l)));
+  const sin = calcularMetricas({ tareas, eventos: [], gasto: { usd: 1, llamadas: 2, tokens_in: 1000, tokens_out: 10 } });
+  assert.equal(sin.tasaCache, null);
+  assert.ok(!lineasMetricas(sin).some((l) => /caché/.test(l)));
+  assert.equal(calcularMetricas({ tareas, eventos: [], gasto: { usd: 0, llamadas: 0, tokens_in: 0, tokens_out: 0, tokens_cache_escritura: 0, tokens_cache_lectura: 0 } }).tasaCache, null);
+});

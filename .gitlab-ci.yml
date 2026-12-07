@@ -1,0 +1,43 @@
+# BORRADOR sin probar: nunca se ha ejecutado en GitLab. Spec 2026-12-06-agnosticismo-y-contexto-medible.
+# La integración continua que manda sigue siendo .github/workflows/. Aquí no hay, a propósito, ningún trabajo que publique.
+# La imagen va fijada por su resumen (el índice de `node:22` en Docker Hub, consultado el 2026-12-05).
+# Las plantillas son de GitLab y qué informan depende del plan: según su documentación, el análisis de dependencias
+# pide el plan Ultimate. Nada de eso se ha comprobado.
+
+include:
+  - template: Jobs/SAST.gitlab-ci.yml
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
+  - template: Jobs/Dependency-Scanning.gitlab-ci.yml
+
+variables:
+  GIT_DEPTH: "0"
+  FORGE_TEST_DOCKER: "0"
+
+.node:
+  image: node:22@sha256:452a97b71465cc1dfb61eddf8e5f3b6f156bab7de21f37d25d8a61eaccc24844
+  stage: test
+  before_script:
+    - npm ci --ignore-scripts
+
+pruebas:
+  extends: .node
+  timeout: 45 minutes
+  script:
+    - npm test
+
+tipos:
+  extends: .node
+  script:
+    - npm run typecheck
+    - npm run typecheck:estricto
+
+estilo:
+  extends: .node
+  script:
+    - npm run estilo
+
+# La plantilla fija su propia profundidad y solo mira lo nuevo: aquí se le pide toda la historia
+secret_detection:
+  variables:
+    GIT_DEPTH: "0"
+    SECRET_DETECTION_HISTORIC_SCAN: "true"

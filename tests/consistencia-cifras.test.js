@@ -335,8 +335,21 @@ describe("integración continua — ci.yml", () => {
     }
   });
 
-  test("hay exactamente los jobs test, test-windows, cuarentena, tipos, evidencia, aislamiento y pruebas-docker", () => {
-    assert.deepEqual(jobs.map((j) => j.id).sort(), ["aislamiento", "cuarentena", "evidencia", "pruebas-docker", "test", "test-windows", "tipos"]);
+  test("hay exactamente los jobs test, test-windows, test-macos, cuarentena, tipos, evidencia, aislamiento y pruebas-docker", () => {
+    assert.deepEqual(jobs.map((j) => j.id).sort(), ["aislamiento", "cuarentena", "evidencia", "pruebas-docker", "test", "test-macos", "test-windows", "tipos"]);
+  });
+
+  test("test-macos: la suite en macos-latest sin Docker real y sin bloquear (spec 2026-12-05-linux-en-verde, CA-002-01)", () => {
+    const j = porId("test-macos");
+    assert.match(j.nombre, /no bloqueante/);
+    assert.match(j.texto, /^ {4}runs-on: macos-latest$/m);
+    assert.match(j.texto, /^ {4}continue-on-error: true$/m, "no se ha visto en verde: no puede frenar la entrega");
+    assert.match(j.texto, /node-version: 22\b/);
+    assert.match(j.texto, /^ {8}run: npm test$/m);
+    assert.match(j.texto, /npm ci --ignore-scripts/);
+    assert.match(j.texto, /FORGE_TEST_DOCKER: "0"/);
+    assert.doesNotMatch(j.texto, /FORGE_TEST_DOCKER: "1"|permissions:|secrets\./);
+    assert.match(j.texto, /upload-artifact@/);
   });
 
   test("test-windows: la suite completa en windows-latest con Node 22, sin Docker real y con más tiempo (CA-002-01)", () => {
@@ -356,8 +369,8 @@ describe("integración continua — ci.yml", () => {
     assert.match(j.texto, /npm run test:cuarentena/);
     assert.match(j.texto, /upload-artifact@/);
     assert.doesNotMatch(j.texto, /FORGE_TEST_DOCKER: "1"/);
-    // Ningún otro job es «no bloqueante» por defecto: continue-on-error solo aquí
-    for (const otro of jobs.filter((x) => x.id !== "cuarentena")) assert.doesNotMatch(otro.texto, /continue-on-error: true/, `${otro.id} no debe llevar continue-on-error`);
+    // Ningún otro job es «no bloqueante» por defecto: continue-on-error solo aquí y en el de macOS, aún sin ejecutar
+    for (const otro of jobs.filter((x) => x.id !== "cuarentena" && x.id !== "test-macos")) assert.doesNotMatch(otro.texto, /continue-on-error: true/, `${otro.id} no debe llevar continue-on-error`);
   });
 
   test("evidencia: criterios y cadena de evidencia, sin Docker ni modelo", () => {
@@ -455,8 +468,10 @@ describe("documentos — frases que ya no son ciertas", () => {
   });
 
   test("docs/PROBLEMAS-CONOCIDOS.md y MIGRACION-5.0.md llevan una fecha de 2026-10-12 o posterior", () => {
-    assert.match(leer("docs/PROBLEMAS-CONOCIDOS.md"), /Fecha: \*\*2026-10-(1[2-9]|[23]\d)\*\*/);
-    assert.match(leer("docs/MIGRACION-5.0.md"), /\(2026-10-(1[2-9]|[23]\d); /);
+    for (const [archivo, patron] of [["docs/PROBLEMAS-CONOCIDOS.md", /Fecha: \*\*(\d{4}-\d{2}-\d{2})\*\*/], ["docs/MIGRACION-5.0.md", /\((\d{4}-\d{2}-\d{2}); /]]) {
+      const fecha = patron.exec(leer(archivo))?.[1];
+      assert.ok(fecha && fecha >= "2026-10-12", `${archivo}: fecha ${fecha}`);
+    }
   });
 
   test("docs/ciclo-verificado.md no repite los pasos 3 y 4 de «Qué hace con cada tarea»", () => {

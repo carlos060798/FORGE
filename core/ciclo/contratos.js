@@ -7,6 +7,10 @@
  */
 
 import { AVISO_DATO } from './dato-no-confiable.js';
+import { HERRAMIENTAS_CODER } from './perfiles.js';
+
+/** «a, b, c y d»: las herramientas del perfil del implementador, tal como las nombra el motor (no una lista a mano). */
+const LISTA_HERRAMIENTAS_CODER = `${HERRAMIENTAS_CODER.slice(0, -1).join(', ')} y ${HERRAMIENTAS_CODER[HERRAMIENTAS_CODER.length - 1]}`;
 
 export const FORMATO_ARCHIVOS = `Responde ÚNICAMENTE con un bloque JSON con esta forma, sin texto antes ni después:
 
@@ -71,7 +75,7 @@ ${AVISO_DATO}`;
 export const CONTRATO_CODER_TURNOS = `## Contrato de trabajo (motor headless, por turnos)
 
 Implementa lo necesario para que las pruebas dadas pasen. Trabajas por pasos, con estas herramientas
-y ninguna otra: leer_archivo, listar, buscar, editar y ejecutar_pruebas.
+y ninguna otra: ${LISTA_HERRAMIENTAS_CODER}.
 
 Cómo trabajar:
 - Antes de cambiar un archivo que ya existe, léelo (entero o el tramo que te interesa). Usa buscar para

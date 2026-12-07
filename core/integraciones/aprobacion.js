@@ -37,11 +37,12 @@ import { crearArchivo, escribirArchivo, leerArchivo } from '../escritura-segura.
 import { redactar, redactarFormatos } from '../ciclo/redactar.js';
 import { destinoPermitido } from './config.js';
 import { claveLocal, canonico, directorioDeEstado, existeEstado, firmar, firmaValida } from './estado-usuario.js';
+import { motivoDeIncoherencia } from './historias.js';
 import { MODOS, PROVEEDORES } from './puerto.js';
 import { ErrorPublicacion, MAX_ARCHIVOS, PREFIJO_RAMA, archivoPublicable, destinoDeReferencia, vetadasDelProyecto } from './publicacion.js';
 
 export const ESTADOS = Object.freeze(['pendiente', 'aprobado', 'publicado', 'rechazado', 'fallido']);
-const OPERACIONES = Object.freeze(['comentar', 'proponer_cambio']);
+const OPERACIONES = Object.freeze(['comentar', 'proponer_cambio', 'crear_historias']);
 const ID_PENDIENTE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const ID_SESION = /^\w[\w.-]*$/;
 const MAX_MENSAJE = 300;
@@ -63,21 +64,26 @@ export class ErrorAprobacion extends Error {
 
 /**
  * @typedef {import('./publicacion.js').Preparada} Preparada
+ * @typedef {ReturnType<typeof import('./historias.js').publicacionDeHistorias>} PreparadaDeHistorias
+ * @typedef {ReturnType<typeof import('./proveedores/github-historias.js').crearSincronizadorGitHub>} Sincronizador
  * @typedef {Object} Pendiente
  * @property {string} id
  * @property {string} proveedor
- * @property {'comentar'|'proponer_cambio'} operacion
+ * @property {'comentar'|'proponer_cambio'|'crear_historias'} operacion
  * @property {string} destino
  * @property {string} referencia
- * @property {Preparada['contenido']} contenido
+ * @property {Preparada['contenido']|PreparadaDeHistorias['contenido']} contenido
  * @property {string} huella             SHA-256 de {proveedor, operacion, destino, referencia, contenido}
  * @property {'pendiente'|'aprobado'|'publicado'|'rechazado'|'fallido'} estado
  * @property {string} creado
  * @property {string} hmac               HMAC-SHA256 de todo lo anterior (y de lo que se añada), con la clave local
  * @property {string} [aprobadoEn]
- * @property {{ id: string, url?: string, borrador?: boolean, rama?: string, yaExistia: boolean }} [resultado]
+ * @property {{ id: string, url?: string, borrador?: boolean, rama?: string, yaExistia: boolean,
+ *              creadas?: HistoriaPublicada[], yaExistian?: HistoriaPublicada[] }} [resultado]
  * @property {{ codigo: string, mensaje: string, ts: string }} [error]
  * @property {string} [motivo]       por qué se rechazó
+ *
+ * @typedef {{ id: string, numero: number, url?: string }} HistoriaPublicada
  *
  * @typedef {Record<string, string|undefined>} Entorno
  */
@@ -161,6 +167,13 @@ export function validarPublicable(cwd, p) {
   const c = /** @type {any} */ (p.contenido);
   const incoherente = (/** @type {string} */ m) => new ErrorAprobacion('pendiente_incoherente', `El pendiente «${p.id}» no es coherente (${m}); no se publica. Prepáralo de nuevo con «fragua integraciones publicar».`);
 
+  if (p.operacion === 'crear_historias' || c.tipo === 'historias') {
+    const motivo = motivoDeIncoherencia(p);
+    if (motivo) throw incoherente(motivo);
+    exigirTextoLimpio(p.id, c.historias.flatMap((/** @type {any} */ h) => [h.titulo, h.cuerpo]));
+    return;
+  }
+
   let destino;
   try { destino = destinoDeReferencia(p.proveedor, p.referencia); } catch (e) {
     if (e instanceof ErrorPublicacion) throw incoherente('la referencia no tiene la forma del proveedor');
@@ -192,12 +205,17 @@ export function validarPublicable(cwd, p) {
     }
     salientes = [c.descripcion, c.titulo];
   }
+  exigirTextoLimpio(p.id, salientes);
+}
+
+/** Nada de lo que sale lleva algo con forma de secreto ni una línea de comando. @param {string} id @param {unknown[]} salientes */
+function exigirTextoLimpio(id, salientes) {
   for (const t of salientes) {
     if (typeof t !== 'string' || redactar(t) !== t || redactarFormatos(t) !== t) {
-      throw new ErrorAprobacion('contenido_no_redactado', `El texto de «${p.id}» contiene algo con forma de secreto; no se publica.`);
+      throw new ErrorAprobacion('contenido_no_redactado', `El texto de «${id}» contiene algo con forma de secreto; no se publica.`);
     }
     if (/^\s*\//m.test(t)) {
-      throw new ErrorAprobacion('contenido_con_comandos', `El texto de «${p.id}» tiene una línea que empieza por «/» (acción rápida de la plataforma); no se publica.`);
+      throw new ErrorAprobacion('contenido_con_comandos', `El texto de «${id}» tiene una línea que empieza por «/» (acción rápida de la plataforma); no se publica.`);
     }
   }
 }
@@ -282,9 +300,11 @@ export function listarNoAutenticados(cwd, env = process.env) {
 }
 
 /**
- * Deja en la cola lo que `prepararPublicacion` armó. Preparar lo mismo dos veces devuelve el mismo
- * pendiente; uno rechazado se reabre como nuevo.
- * @param {string} cwd @param {Preparada} preparada @param {{ ahora?: Date, env?: Entorno }} [o]
+ * Deja en la cola lo que `prepararPublicacion` o `publicacionDeHistorias` armó. Preparar lo mismo dos
+ * veces devuelve el mismo pendiente; uno rechazado se reabre como nuevo. Con `reabrirPublicado` también
+ * se reabre uno publicado: quien llama ya comprobó que en la plataforma vuelve a faltar.
+ * @param {string} cwd @param {Preparada|PreparadaDeHistorias} preparada
+ * @param {{ ahora?: Date, env?: Entorno, reabrirPublicado?: boolean }} [o]
  * @returns {{ pendiente: Pendiente, nuevo: boolean }}
  */
 export function crearPendiente(cwd, preparada, o = {}) {
@@ -293,7 +313,8 @@ export function crearPendiente(cwd, preparada, o = {}) {
   const id = `${preparada.proveedor}-${huella.slice(0, 12)}`;
   try {
     const previo = leerPendiente(cwd, id, env);
-    if (previo.estado !== 'rechazado') return { pendiente: previo, nuevo: false };
+    const reabrir = previo.estado === 'rechazado' || (o.reabrirPublicado === true && previo.estado === 'publicado');
+    if (!reabrir) return { pendiente: previo, nuevo: false };
   } catch (e) {
     if (!(e instanceof ErrorAprobacion) || !['pendiente_no_encontrado', 'pendiente_corrupto', 'pendiente_no_autenticado'].includes(e.codigo)) throw e;
   }
@@ -315,6 +336,11 @@ export function crearPendiente(cwd, preparada, o = {}) {
 
 // ── Vista previa ────────────────────────────────────────────────────────────────────────────
 
+/** Cada incidencia con su título y su cuerpo, tal como se enviarían. @param {any[]} historias */
+const textoDeHistorias = (historias) => historias
+  .map((h, i) => `═════ incidencia ${i + 1} de ${historias.length} ═════\nTítulo: ${String(h.titulo)}\n\n${String(h.cuerpo)}`)
+  .join('\n\n');
+
 /**
  * @param {string} cwd @param {string} id
  * @param {{ config?: import('./config.js').ConfigIntegraciones, env?: Entorno }} [o]
@@ -332,16 +358,18 @@ export function vistaPrevia(cwd, id, o = {}) {
   if (p.estado === 'publicado') advertencias.push('Ya está publicado.');
   if (p.estado === 'rechazado') advertencias.push('Está rechazado: no se publicará.');
   try { validarPublicable(cwd, p); } catch (e) {
-    if (e instanceof ErrorAprobacion) advertencias.push(`No se podrá publicar: ${e.message}`);
+    // Mirar un pendiente sigue funcionando aunque la configuración del proyecto no se entienda: se dice aquí
+    if (e instanceof ErrorAprobacion || e instanceof ErrorPublicacion) advertencias.push(`No se podrá publicar: ${e.message}`);
     else throw e;
   }
   const propuesta = c.tipo === 'propuesta';
+  const historias = c.tipo === 'historias' && Array.isArray(c.historias) ? c.historias : null;
   return {
     id: p.id,
     estado: p.estado,
     proveedor: p.proveedor,
     operacion: p.operacion,
-    tipo: /** @type {'comentario'|'propuesta'} */ (c.tipo),
+    tipo: /** @type {'comentario'|'propuesta'|'historias'} */ (c.tipo),
     destino: p.destino,
     referencia: p.referencia,
     cuenta: {
@@ -352,7 +380,8 @@ export function vistaPrevia(cwd, id, o = {}) {
       ...(cfg?.tokenEnv ? { variable: cfg.tokenEnv } : {}),
       ...(cfg?.alcance ? { alcanceDeclarado: cfg.alcance } : {}),
     },
-    texto: String(propuesta ? c.descripcion : c.texto),
+    texto: historias ? textoDeHistorias(historias) : String(propuesta ? c.descripcion : c.texto),
+    ...(historias ? { incidencias: historias.length } : {}),
     marcador: String(c.marcador),
     ...(propuesta ? { titulo: String(c.titulo), rama: String(c.rama), base: String(c.base) } : {}),
     archivos: propuesta && Array.isArray(c.archivos)
@@ -431,9 +460,40 @@ function normalizarResultado(r) {
     ...(url ? { url } : {}),
     ...(typeof o.borrador === 'boolean' ? { borrador: o.borrador } : {}),
     ...(typeof o.rama === 'string' ? { rama: o.rama.slice(0, 200) } : {}),
+    ...(Array.isArray(o.creadas) ? { creadas: historiasPublicadas(o.creadas) } : {}),
+    ...(Array.isArray(o.yaExistian) ? { yaExistian: historiasPublicadas(o.yaExistian) } : {}),
     yaExistia: o.yaExistia === true || o.existente === true,
   };
 }
+
+/** @param {any[]} lista */
+const historiasPublicadas = (lista) => lista
+  .filter((x) => /^HU-\d{1,6}$/.test(String(x?.id)) && Number.isSafeInteger(x.numero))
+  .slice(0, 50)
+  .map((x) => ({ id: String(x.id), numero: Number(x.numero), ...(typeof x.url === 'string' && x.url.length <= 500 && !/[\p{Cc}\s]/u.test(x.url) ? { url: x.url } : {}) }));
+
+/**
+ * La llamada a la plataforma que corresponde a un pendiente ya validado.
+ * @param {Pendiente} p @param {{ proveedor: any, sincronizador: Sincronizador|null }} quien
+ */
+function enviar(p, { proveedor, sincronizador }) {
+  const c = /** @type {any} */ (p.contenido);
+  if (c.tipo === 'historias') return /** @type {Sincronizador} */ (sincronizador).crearHistorias(p.destino, c.historias);
+  if (c.tipo === 'propuesta') {
+    return proveedor.proponerCambio({
+      destino: p.destino, base: c.base, rama: c.rama, titulo: c.titulo, descripcion: c.descripcion, marcador: c.marcador,
+      archivos: c.archivos.map((/** @type {any} */ a) => ({ ruta: a.ruta, contenido: a.contenido })),
+    });
+  }
+  return proveedor.comentar(p.referencia, c.texto, { marcador: c.marcador });
+}
+
+/** Qué modo pide cada operación y cómo se nombra. */
+const EXIGENCIAS = Object.freeze({
+  comentar: { modo: 'comentar', que: 'un comentario' },
+  proponer_cambio: { modo: 'proponer', que: 'una propuesta de cambio' },
+  crear_historias: { modo: 'proponer', que: 'crear incidencias' },
+});
 
 /**
  * @param {string} cwd
@@ -443,7 +503,9 @@ function normalizarResultado(r) {
  * @param {import('./auditoria.js').AuditoriaIntegraciones} o.auditoria
  * @param {(cfg: import('./config.js').ConfigProveedor) => import('./puerto.js').ProveedorDeTrabajo} o.crearProveedor
  *        construye el proveedor (lee el token del entorno); solo se llama cuando todo lo demás pasó
- * @param {string} o.huella       OBLIGATORIA: la huella (o un prefijo de al menos 12) de lo que la persona vio
+ * @param {(cfg: import('./config.js').ConfigProveedor) => Sincronizador} [o.crearSincronizador]
+ *        lo mismo para publicar historias; obligatorio si el pendiente es de historias
+ * @param {string} o.huella      OBLIGATORIA: la huella (o un prefijo de al menos 12) de lo que la persona vio
  * @param {string[]} [o.secretos] valores que no deben salir en ningún mensaje (el token)
  * @param {Entorno} [o.env]
  * @returns {Promise<{ ok: boolean, estado: string, id: string, yaPublicado: boolean, resultado?: any, error?: { codigo: string, mensaje: string } }>}
@@ -537,17 +599,16 @@ async function aprobarConCandado(cwd, id, o, pedida, env) {
   if (!huella.startsWith(pedida)) {
     throw new ErrorAprobacion('huella_distinta', 'La huella indicada no es la de este contenido: no se publica. Mira la vista previa («fragua integraciones vista <id>») y usa su huella.');
   }
-  const c = /** @type {any} */ (p.contenido);
 
   // 2. Configuración: proveedor, modo, destino (todo sin red y sin leer el token)
   const cfg = o.config.proveedores[/** @type {'github'} */ (p.proveedor)];
   if (!cfg || cfg.modo === 'apagado') {
     throw new ErrorAprobacion('proveedor_apagado', `La integración con ${p.proveedor} está apagada: ${p.proveedor}_modo no está definido o vale «apagado» en la sección integraciones de .sdd/sdd.config.yaml.`);
   }
-  const necesario = p.operacion === 'proponer_cambio' ? 'proponer' : 'comentar';
+  const { modo: necesario, que } = EXIGENCIAS[p.operacion];
   if (MODOS.indexOf(/** @type {any} */ (cfg.modo)) < MODOS.indexOf(necesario)) {
     throw new ErrorAprobacion('modo_insuficiente',
-      `${p.proveedor}: el modo efectivo es «${cfg.modo}» y publicar ${necesario === 'proponer' ? 'una propuesta de cambio' : 'un comentario'} necesita «${necesario}». El proyecto pide el modo en ${p.proveedor}_modo (sdd.config.yaml) y TÚ lo concedes con FRAGUA_INTEGRACIONES_ESCRITURA=${p.proveedor} en tu entorno: el proyecto no puede concedérselo.`);
+      `${p.proveedor}: el modo efectivo es «${cfg.modo}» y publicar ${que} necesita «${necesario}». El proyecto pide el modo en ${p.proveedor}_modo (sdd.config.yaml) y TÚ lo concedes con FRAGUA_INTEGRACIONES_ESCRITURA=${p.proveedor} en tu entorno: el proyecto no puede concedérselo.`);
   }
   if (!destinoPermitido(cfg, p.destino)) {
     throw new ErrorAprobacion('destino_no_permitido', `El destino ${p.destino} no está permitido (${p.proveedor}_destinos del proyecto y, si la defines, FRAGUA_INTEGRACIONES_DESTINOS): no se publica.`);
@@ -559,9 +620,9 @@ async function aprobarConCandado(cwd, id, o, pedida, env) {
 
   // 3. Credencial: solo si el interruptor y el tope dejan pasar (si no, `ejecutar` lo dirá y registrará)
   const { interruptor, contadores, tope, contadoresDia, topeDiario } = o.auditoria.estado();
-  /** @type {import('./puerto.js').ProveedorDeTrabajo|null} */
-  let proveedor = null;
-  if (!interruptor.apagado && (contadores[p.proveedor] ?? 0) < tope && (contadoresDia[p.proveedor] ?? 0) < topeDiario) proveedor = o.crearProveedor(cfg);
+  const hayHueco = !interruptor.apagado && (contadores[p.proveedor] ?? 0) < tope && (contadoresDia[p.proveedor] ?? 0) < topeDiario;
+  const construir = p.operacion === 'crear_historias' ? o.crearSincronizador : o.crearProveedor;
+  const adaptador = hayHueco ? construir?.(cfg) : undefined;
 
   // 4. La operación, bajo el interruptor, el tope y la auditoría. Marcar «aprobado» solo cuando ya va a salir.
   const previo = p;
@@ -571,15 +632,9 @@ async function aprobarConCandado(cwd, id, o, pedida, env) {
       operacion: p.operacion,
       destino: p.destino,
       accion: async () => {
-        if (!proveedor) throw new ErrorAprobacion('sin_proveedor', 'El proveedor no estaba disponible.');
+        if (!adaptador) throw new ErrorAprobacion('sin_proveedor', 'El proveedor no estaba disponible.');
         guardar(cwd, { ...p, estado: 'aprobado', aprobadoEn: new Date().toISOString() }, env);
-        if (c.tipo === 'propuesta') {
-          return proveedor.proponerCambio({
-            destino: p.destino, base: c.base, rama: c.rama, titulo: c.titulo, descripcion: c.descripcion, marcador: c.marcador,
-            archivos: c.archivos.map((/** @type {any} */ a) => ({ ruta: a.ruta, contenido: a.contenido })),
-          });
-        }
-        return proveedor.comentar(p.referencia, c.texto, { marcador: c.marcador });
+        return enviar(p, { proveedor: adaptador, sincronizador: /** @type {any} */ (adaptador) });
       },
     });
     const resultado = normalizarResultado(bruto);

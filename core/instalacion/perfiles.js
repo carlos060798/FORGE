@@ -3,7 +3,7 @@
  * perfiles.js — Perfiles de instalación: qué comandos, agentes, skills y configuración recibe una instalación.
  *
  * `esencial`: el camino principal (idea, especificación, plan, tareas, implementación, estado), 6 comandos, y SOLO lo que
- * esos comandos usan (spec 2026-12-04-perfil-esencial-solo-lo-que-usa, ADR-55 en propuesta): los agentes activos de la
+ * esos comandos usan (spec 2026-12-04-perfil-esencial-solo-lo-que-usa, ADR-55): los agentes activos de la
  * configuración corta y las skills que los comandos mandan usar (más las que estas necesitan).
  * `completo`: todo lo de `commands/`, `agents/` y `skills/`, y la configuración completa.
  *

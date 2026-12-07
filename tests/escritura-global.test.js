@@ -77,12 +77,13 @@ describe("N-04 — cada destino con su raíz, y sin éxito si faltó algo", () =
     assert.match(r.salida, /Fragua listo/);
   });
 
-  test("init --global --ui instala el dashboard en el proyecto", () => {
+  test("init --global --ui no dice que instaló un panel: dice que viene con el paquete y no copia nada", () => {
     const home = temporal("forge-home-"), cwd = proyecto();
     const r = forge(cwd, home, "init", "--global", "--ui");
     assert.equal(r.status, 0, r.salida);
-    assert.ok(existsSync(join(cwd, ".forge-ui", "server.js")), r.salida);
-    assert.match(r.salida, /Dashboard instalado/);
+    assert.ok(!existsSync(join(cwd, ".forge-ui")), r.salida);
+    assert.match(r.salida, /ya no copia nada/);
+    assert.doesNotMatch(r.salida, /Dashboard instalado/);
   });
 
   test("con algo sin escribir NO dice «Núcleo actualizado», sale con 1 y dice qué faltó", () => {

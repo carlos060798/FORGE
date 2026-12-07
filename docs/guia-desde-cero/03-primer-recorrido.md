@@ -1,8 +1,11 @@
 # 03. El primer recorrido, paso a paso
 
-> Escrito para: una persona que nunca ha usado Fragua (antes FORGE), sabe abrir una terminal y quiere ver, antes de comprometerse, cómo es de verdad el primer día con un proyecto pequeño. No hace falta saber qué es una especificación ni qué es un contenedor.
+> **Estado (2026-12-06): guía histórica del 2026-11-28, conservada en el paquete como referencia. No es el punto de entrada y, por ahora, no se recomienda a quien llega** (decisión provisional, pendiente de la persona titular: T-18). Para empezar, lee [QUE-ES-FRAGUA.md](../QUE-ES-FRAGUA.md) y [PRIMEROS-15-MINUTOS.md](../PRIMEROS-15-MINUTOS.md) (el tiempo de su título es un objetivo, no una medición). Las salidas, los códigos de salida y los mensajes de este capítulo son de su fecha y de una instalación sin `npm install`; los vigentes están en [referencia-cli.md](../referencia-cli.md) y [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md). Fragua es una beta experimental, no apta para producción: las herramientas objetivo son Claude Code y Codex CLI, las demás son experimentales, y Windows es la referencia.
+> Las menciones de este capítulo a la rama local `tmp/unificar`, a `origin/desarrollo` y a otra sesión de trabajo son ramas y commits de aquellos días (2026-11-28 a 2026-12-01): no son referencias vigentes. El estado actual está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) y [PROBLEMAS-CONOCIDOS.md](../PROBLEMAS-CONOCIDOS.md).
 
-Este capítulo cuenta el primer recorrido completo con un proyecto de ejemplo: **una API de tareas pendientes** (crear una tarea, listarlas, marcarla como hecha). Es lo bastante pequeña para caber en un día y lo bastante real para pasar por todas las etapas.
+> Escrito el 2026-11-28 para una persona que nunca ha usado Fragua (antes FORGE), sabe abrir una terminal y quería ver, antes de comprometerse, cómo es el primer día con un proyecto pequeño. No hace falta saber qué es una especificación ni qué es un contenedor.
+
+Este capítulo cuenta el primer recorrido completo con un proyecto de ejemplo: **una API de tareas pendientes** (crear una tarea, listarlas, marcarla como hecha). Es lo bastante pequeña para pasar por todas las etapas; cuánto se tarda no se midió.
 
 Hay una advertencia que condiciona todo lo demás: **la mitad del recorrido ocurre dentro de Claude Code**, y quien escribió este capítulo no pudo ejecutarla. Por eso cada paso lleva un rótulo.
 
@@ -16,6 +19,16 @@ Hay una advertencia que condiciona todo lo demás: **la mitad del recorrido ocur
 | **[ILUSTRATIVO]** | Un ejemplo inventado para que se entienda la forma de un archivo. No es salida del programa. |
 
 Condiciones de las ejecuciones: Windows 11, Node 24.20.0, versión 5.0.0-beta.1 de Fragua ejecutada directamente desde el repositorio con `node cli/index.js`. El repositorio no trae `node_modules` (no se corrió `npm install`), así que todo lo que necesita una dependencia externa falla y se dice cuando ocurre. Docker Desktop estaba apagado.
+
+## Requisitos, dónde se ejecuta cada paso y qué hacer si falla
+
+**Requisitos antes del primer comando** (detalle en la sección 2): Node >= 20, Git, una herramienta objetivo (Claude Code o Codex CLI) usada en terminal, una clave de API de un proveedor de modelos (se paga aparte con tu clave) y, según dónde corran las pruebas, Docker. Windows 10/11 es la referencia; Linux es experimental y macOS está sin probar. Los `/sdd.*` de este capítulo están escritos con la forma de Claude Code; en Codex CLI se invocan de otra manera y no se verificó en una sesión real.
+
+**Dónde se ejecuta cada paso.** Los pasos con orden `fragua ...` o `npm ...` se ejecutan en una `TERMINAL` normal, en la carpeta del proyecto. Los pasos con `/sdd.*` se escriben en el `CHAT de la herramienta` (la sesión de Claude Code). El paso 5 combina los dos: la spec se escribe en el chat y se aprueba en la terminal.
+
+**Tu salida variará.** Las salidas `[EJECUTADO]` son de una máquina, un día y una versión (2026-11-28/29); lo que escriben los comandos `/sdd.*` lo decide un modelo y cambia entre ejecuciones. Lo que dice «qué se debe ver» es una descripción, no una captura.
+
+**Si falla**, la sección 8 trae la tabla Síntoma / Causa / Arreglo con los mensajes literales que se vieron.
 
 ## 1. El recorrido completo de un vistazo
 
@@ -41,7 +54,7 @@ flowchart TD
     O --> L
 ```
 
-Qué se debe ver: una puerta de aprobación **firmada y comprobada por el motor** (la spec, con `fragua aprobar spec`), una aprobación del plan que se da dentro de la conversación y **no** firma nada ni la exige la máquina de estados (solo pide un `plan_activo`), un desvío por la constitución y un bucle entre `fragua run` y `fragua resume` cuando el ciclo no termina limpio. *Actualización 2026-11-29:* en `tmp/unificar` el desvío por la constitución ya no detiene el primer paso: si falta, `/sdd.especificar` crea una constitución provisional («BORRADOR — sin ratificar»); `/sdd.constitucion` sigue sin estar en el perfil esencial, y ratificarla es cosa tuya.
+Qué se debe ver: una puerta de aprobación **firmada y comprobada por el motor** (la spec, con `fragua aprobar spec`), una aprobación del plan que se da dentro de la conversación y **no** firma nada ni la exige la máquina de estados (solo pide que `plan.md` esté escrito), un desvío por la constitución y un bucle entre `fragua run` y `fragua resume` cuando el ciclo no termina limpio. *Actualización 2026-11-29:* en `tmp/unificar` el desvío por la constitución ya no detiene el primer paso: si falta, `/sdd.especificar` crea una constitución provisional («BORRADOR — sin ratificar»); `/sdd.constitucion` sigue sin estar en el perfil esencial, y ratificarla es cosa tuya.
 
 **Un matiz importante.** El camino lleva a `/sdd.verificar` al final, pero ese comando **no se instala con el perfil esencial** (el de `fragua init` sin opciones). Se comprobó: tras `init` hay seis comandos (`forge`, `sdd.especificar`, `sdd.estado`, `sdd.implementar`, `sdd.planificar`, `sdd.tareas`). Con `fragua init --perfil completo` hay 39, entre ellos `sdd.constitucion`, `sdd.verificar` y `sdd.ayuda`.
 
@@ -90,13 +103,13 @@ stateDiagram-v2
     ir --> design : requiere ir_path
     design --> spec : requiere product_design_aprobado
     spec --> plan : requiere spec aprobada y firmada
-    plan --> tasks : requiere plan_activo
+    plan --> tasks : requiere plan.md escrito
     tasks --> code
     code --> done
     done --> [*]
 ```
 
-Qué se debe ver: nueve etapas en línea recta, sin atajos, y cinco saltos con condición (`ir`, `design`, `spec`, `plan` y `tasks`: cada uno tiene un `guard` en `core/state-machine.js`; `tasks` pide `plan_activo`). El de `spec` a `plan` es el único que exige una aprobación verificable por firma.
+Qué se debe ver: nueve etapas en línea recta, sin atajos, y cinco saltos con condición (`ir`, `design`, `spec`, `plan` y `tasks`: cada uno tiene un `guard` en `core/state-machine.js`; `tasks` pide el `plan.md` escrito). El de `spec` a `plan` es el único que exige una aprobación verificable por firma.
 
 Hay dos vocabularios y conviene saberlo:
 
@@ -178,7 +191,7 @@ fragua --version
 **Esta secuencia no se ejecutó** (se trabajó sobre una copia del repositorio sin `npm install`). Dos consecuencias:
 
 - Lo que sí se comprobó: sin `npm install` los comandos que no necesitan dependencias (`init`, `doctor`, `status`, `step`, `validate`, `verificar`, `aprobar`) funcionan, y los que sí las necesitan (`run`, `resume`) se caen. Ver el paso 8.
-- `npm install` instala dos dependencias de ejecución (`@anthropic-ai/sdk`, `acorn`) según el análisis del repositorio. Otro crítico midió 2 min 43 s para instalar el paquete; es una cifra de un tercero, no repetida aquí.
+- `npm install` instala dos dependencias de ejecución (`@anthropic-ai/sdk`, `acorn`) según el análisis del repositorio. El tiempo de instalación no se midió aquí.
 
 **Qué puede salir mal.** No uses `npx fragua ...` ni `npx forge ...` para probar: el paquete no está publicado y `npx` ejecutaría lo que exista en npm con ese nombre. El propio README avisa de que `npx forge` descarga otro paquete. Sin instalar globalmente, la forma segura es `node /ruta/a/FORGE/cli/index.js <orden>`, que es la que se usó en este capítulo.
 
@@ -237,10 +250,10 @@ CLAUDE.md   AGENTS.md   .claudeignore
 
 **Qué puede salir mal.**
 - El aviso «Claude Code CLI no detectado en PATH» es solo informativo: instala igual.
-- Mide poco o mucho según la máquina: aquí tardó unos 4,6 s en total; en la medición del análisis del proyecto, 23,9 s en la primera ejecución.
+- Cuánto tarda depende de la máquina; no se da un tiempo porque no se midió de forma repetible.
 - La **superficie instalada**: con el perfil esencial se copian 6 comandos, 6 agentes y 9 skills, además de las plantillas y la documentación en `.sdd/`. Siguen siendo bastantes archivos nuevos en tu proyecto. Haz commit de tu trabajo antes de ejecutar `init`.
 - **No pidas ayuda a `init` con `init --help` en una versión anterior al 2026-11-29: en `5e83456` ignoraba `--help` y escribía 161 archivos en la carpeta actual (hallazgo D16, reproducido).** En `tmp/unificar` `init --help` (como `update --help`, `verificar --help` y `ui --help`) imprime su ayuda y no crea nada (comprobado el 2026-11-29 en una carpeta vacía). Hasta que esa versión se publique, usa `fragua --help`.
-- **Si ya tenías un `.claude/settings.json`:** hasta la fase 2A, `init` lo dejaba intacto («ya existe, no se sobreescribe»), no registraba el guardián y aun así imprimía «FORGE instalado». En `tmp/unificar` `init` añade solo los hooks que faltan y conserva tus permisos; si el guardián no queda registrado imprime «INSTALACIÓN INCOMPLETA» y sale con código **3** (valor pendiente de decisión del dueño). Un `settings.json` ilegible no se toca. Sin probar en Claude Code real.
+- **Si ya tenías un `.claude/settings.json`:** hasta la fase 2A, `init` lo dejaba intacto («ya existe, no se sobreescribe»), no registraba el guardián y aun así imprimía «FORGE instalado». En `tmp/unificar` `init` añade solo los hooks que faltan y conserva tus permisos; si el guardián no queda registrado imprime «INSTALACIÓN INCOMPLETA» y sale con código **3** (valor pendiente de decisión del dueño). Un `settings.json` ilegible no se toca. Además, el registro del guardián que escribió una versión anterior pasa a la forma actual, guardando antes una copia. Sin probar en Claude Code real.
 
 ### Paso 3. `fragua doctor`
 
@@ -327,7 +340,7 @@ Siguiente paso: discovery
 
 **Qué mirar.** El diagrama de nueve etapas con la flecha en la actual; la línea «Siguiente paso» (te da la orden exacta); y las «Precondiciones pendientes». Es la forma más rápida de saber dónde estás.
 
-**Qué puede salir mal.** Avanzar a mano con `fragua step` **no hace el trabajo de esa etapa**: solo cambia el marcador. No lo uses para «ir más rápido»: las etapas siguientes buscarán archivos que nadie creó. `--force` existe, exige un motivo y deja un evento firmado; para una persona nueva, no es la herramienta.
+**Qué puede salir mal.** Avanzar a mano con `fragua step` **no hace el trabajo de esa etapa**: solo cambia el marcador. No lo uses para «ir más rápido»: las etapas siguientes buscarán archivos que nadie creó. A `code` y a `done` ni siquiera deja pasar sin evidencia (una prueba que falle; una verificación en verde de lo que hay). `--force` existe, exige un motivo, deja un evento firmado y queda a la vista en `fragua status`; para una persona nueva, no es la herramienta.
 
 ### Paso 4. Escribir la idea y la constitución previa
 
@@ -344,7 +357,7 @@ if [ ! -f ".sdd/memoria/constitucion.md" ]; then
 fi
 ```
 
-**[SIMULADO por lectura e instalación real]** Tras `fragua init`, `.sdd/memoria/` está vacía (se comprobó) y `/sdd.constitucion` **no está instalado** en el perfil esencial (se comprobó). La guía de los 15 minutos no menciona este paso. Eso es el hallazgo **D3** del análisis. Falta ejecutarlo en Claude Code para saber si el modelo se detiene en ese error o decide seguir; no se sabe.
+**[SIMULADO por lectura e instalación real]** Tras `fragua init`, `.sdd/memoria/` está vacía (se comprobó) y `/sdd.constitucion` **no está instalado** en el perfil esencial (se comprobó). La guía rápida de inicio no menciona este paso. Eso es el hallazgo **D3** del análisis. Falta ejecutarlo en Claude Code para saber si el modelo se detiene en ese error o decide seguir; no se sabe.
 
 **Qué hacer, en orden de menos a más riesgo:**
 
@@ -419,7 +432,7 @@ Te muestra un código de un solo uso y te pide teclearlo. No existe ninguna opci
 ✗ Aprobar exige un terminal interactivo real (stdin y stdout deben ser un TTY) y que una persona teclee el código que se muestra. No hay forma de saltarse este requisito: ejecuta «fragua aprobar» tú, en tu propia terminal, no desde un agente, un script ni la CI.
 ```
 
-Esto es una fortaleza real del diseño: ni Claude Code ni un script pueden aprobar por ti. Lo que **no** se pudo probar es la aprobación correcta con teclado real (el entorno de prueba no tiene terminal interactiva) ni el código que se muestra.
+Es lo que el diseño pretende: ni un agente ni un script pueden aprobar por ti. Lo que **no** se pudo probar es la aprobación correcta con teclado real (el entorno de prueba no tiene terminal interactiva) ni el código que se muestra.
 
 **Dos cosas que pueden salir mal, ambas halladas ejecutando:**
 
@@ -446,7 +459,7 @@ Esto es una fortaleza real del diseño: ni Claude Code ni un script pueden aprob
 .sdd/recursos-sesion.json                 posible, lo escribe la skill resource-selector
 ```
 
-**Qué mirar.** El comando tiene dos modos de mostrar el plan. En el modo **guiado** (por defecto) te da un resumen en lenguaje llano: qué app, qué pantallas, dónde guarda datos, cuánto tardará. En el modo **experto** te muestra las diecisiete secciones. Lee sobre todo: «Archivos afectados», «Dependencias nuevas» (cada una tiene que estar justificada; para esta API, lo razonable es cero o muy pocas) y «Riesgos técnicos».
+**Qué mirar.** El comando tiene dos modos de mostrar el plan. En el modo **guiado** (por defecto) te da un resumen en lenguaje llano: qué app, qué pantallas, dónde guarda datos. En el modo **experto** te muestra las diecisiete secciones. Lee sobre todo: «Archivos afectados», «Dependencias nuevas» (cada una tiene que estar justificada; para esta API, lo razonable es cero o muy pocas) y «Riesgos técnicos».
 
 **[ILUSTRATIVO]** Resumen en modo guiado, con la forma que define el comando:
 
@@ -456,7 +469,6 @@ He diseñado el plan para tu API de tareas.
   ✦ Un servidor que responde a peticiones web
   ✦ 4 operaciones: crear, listar, completar, borrar
   ✦ Guarda los datos en un archivo de tu computadora
-  ✦ Tiempo estimado de construcción: ~15 minutos
 
 ¿Arranco la construcción? (sí / no / quiero cambiar algo)
 ```
@@ -548,7 +560,7 @@ Comando: npm test
 Lenguaje: javascript
 ```
 
-Es una buena señal de diseño: ante la duda, no ejecuta fuera del contenedor y lo dice. El comando de pruebas lo detectó solo (`npm test`, lenguaje `javascript`).
+Es el comportamiento previsto: ante la duda, no ejecuta fuera del contenedor y lo dice. El comando de pruebas lo detectó solo (`npm test`, lenguaje `javascript`).
 
 **Qué archivos aparecen** (según la documentación del proyecto; no observado): el código y las pruebas de tu proyecto, `.sdd/estado-tareas.json` y `.sdd/motor/<sesión>/` con puntos de guardado y `gasto.jsonl` (el gasto exacto de la sesión).
 
@@ -582,9 +594,22 @@ Es una buena señal de diseño: ante la duda, no ejecuta fuera del contenedor y 
 
 **Qué archivos aparecen.** Según el comando, un informe de verificación; el nombre exacto no se comprobó.
 
-**Lo que sí puedes hacer sin Claude Code ni modelo:** `fragua verificar`, que ejecuta solo las pruebas de tu proyecto en el contenedor. Con Docker en marcha y pruebas reales, es el veredicto más barato y el más fiable de todo el recorrido; con Docker apagado, ya se vio que se detiene con código 4.
+**Lo que sí puedes hacer sin Claude Code ni modelo:** `fragua verificar`, que ejecuta solo las pruebas de tu proyecto en el contenedor. Con Docker en marcha y pruebas reales da un veredicto sin llamar a un modelo (que las pruebas pasen no prueba que el código sea correcto); con Docker apagado, ya se vio que se detiene con código 4.
 
 **Qué puede salir mal.** Si tu proyecto no tiene pruebas reales (el `npm test` por defecto de `npm init`), `fragua verificar` no puede dar un veredicto útil.
+
+### Paso 10. La segunda funcionalidad
+
+**[NO EJECUTADO AQUÍ]** (esta guía no lo hizo a mano; lo recorren las pruebas automáticas `tests/segunda-especificacion.test.js` y `tests/recorrido-por-comandos.test.js`, con la CLI real y el proveedor de pruebas; no se hizo a mano en esta guía)
+
+Cuando cierras la primera tarea, el proyecto queda en `done`. Para la siguiente funcionalidad no hace falta reiniciar nada:
+
+1. `/sdd.especificar` escribe la especificación nueva y la deja como activa.
+2. Tú la apruebas en tu terminal: `fragua aprobar spec`. La aprobación de la primera no vale para la nueva.
+3. `fragua step plan` (o `/sdd.planificar`, que lo ejecuta) empieza el ciclo de la nueva y avisa de que el plan, la aprobación en la conversación, las tareas generadas, la evidencia y lo que el motor anotó con la anterior no cuentan.
+4. Sigue como la primera vez: plan, `fragua step tasks`, `fragua run` y `fragua step done`.
+
+Mientras la especificación activa sea otra que la de la etapa, `fragua step` a cualquier otro paso, `fragua run` y `fragua resume` se niegan y dicen cómo empezar la nueva; `fragua status` y `fragua validate` lo muestran. Con la misma especificación no hay vuelta atrás salvo `fragua step plan --force --motivo "escribe aquí el motivo"`, que queda anotado como paso forzado. Si cambia una especificación ya recorrida y quieres rehacerla, esa es la salida (es una decisión tuya).
 
 ## 6. Qué archivos nacen en cada paso
 
@@ -664,6 +689,19 @@ El documento `QUE-PASA-SI-FALLA.md` empieza por una premisa que merece subrayars
 3. Para saber qué falló en el ciclo: `.sdd/motor/` y `fragua logs --last 20` (consumo de tokens).
 
 Aviso de lectura: algunas secciones de esa guía (despliegue en Vercel, GitHub) describen comportamientos esperados que, según su propio texto, no se ejecutaron de extremo a extremo.
+
+### Tabla de síntomas
+
+Los mensajes son los de la fecha de esta guía; si tu versión es otra, los de [TROUBLESHOOTING.md](../TROUBLESHOOTING.md) mandan.
+
+| Síntoma | Causa | Arreglo |
+|---|---|---|
+| `Aprobar exige un terminal interactivo real (stdin y stdout deben ser un TTY) y que una persona teclee el código que se muestra.` | Se lanzó `fragua aprobar` desde un agente, un script o la integración continua | Ejecútalo tú, en tu propia terminal |
+| `La spec debe aprobarse antes de planificar — ejecuta: fragua aprobar spec` | La spec no está aprobada o cambió después de aprobarla | `fragua aprobar spec` en una terminal real |
+| `Transición inválida: discovery → spec. Transiciones válidas desde discovery: [ir]` | Intentaste saltarte una etapa con `fragua step` | Sigue la línea «Siguiente paso» de `fragua status`; `--force --motivo` existe pero deja constancia |
+| `INFRAESTRUCTURA: no se pudo ejecutar el aislamiento; no se ejecutó nada en tu equipo.` (salida 4 de `fragua verificar`) | Docker no está disponible | Abre Docker Desktop y repite; o, para `fragua run`, decide `pruebas_en: equipo` sabiendo que no hay aislamiento |
+| `Cannot find package 'acorn'` al ejecutar `fragua run` o `resume` | El repositorio se usó sin `npm install` | Instala las dependencias; solo ocurrió porque esta guía trabajó sin ellas |
+| `Falta la clave del proveedor de modelos` (salida 6 de `run`/`resume`) | La clave del proveedor elegido no está en tu entorno | Defínela en tu entorno; no se llamó a ningún modelo |
 
 ## 9. Flujo de una aprobación
 

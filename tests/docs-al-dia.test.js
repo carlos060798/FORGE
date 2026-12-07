@@ -11,6 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { CLAVES_HERRAMIENTA, CLAVES_PERFIL, PERFILES } from "../core/enrutador/perfiles.js";
+import { LISTA, esNoPublicable, leerLista } from "../scripts/copia-publica.mjs";
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const leer = (/** @type {string} */ r) => readFileSync(join(RAIZ, r), "utf8").replace(/\r\n/g, "\n");
@@ -113,9 +114,11 @@ describe("CA-003: camino para quien no programa e índice de la documentación",
     assert.ok(leer("docs/CAMINO-LIGERO.md").includes("USO-EN-OTRAS-HERRAMIENTAS.md"));
   });
 
-  test("CA-003-02: el índice enlaza todos los documentos de primer nivel", () => {
+  test("CA-003-02: el índice enlaza todos los documentos de primer nivel que viajan", () => {
     const indice = leer("docs/0-INDICE.md");
-    const faltan = readdirSync(join(RAIZ, "docs")).filter((n) => n.endsWith(".md") && n !== "0-INDICE.md" && !indice.includes(`](${n})`));
+    // Los documentos internos de docs/no-publicables.txt no viajan en el paquete y el índice no los enlaza (C0-10)
+    const interno = leerLista(leer(LISTA));
+    const faltan = readdirSync(join(RAIZ, "docs")).filter((n) => n.endsWith(".md") && n !== "0-INDICE.md" && !esNoPublicable(`docs/${n}`, interno) && !indice.includes(`](${n})`));
     assert.deepEqual(faltan, []);
   });
 });

@@ -32,7 +32,8 @@ export function adfParrafo(texto) {
 }
 
 /**
- * @param {{ usuario: string, token: string, tickets?: Record<string, TicketFalso>, porPaginaMax?: number, cuenta?: string|null }} o
+ * `cloudId` imita un token con ámbitos: el identificador sale de `/_edge/tenant_info` y la API cuelga de `/ex/jira/{id}`.
+ * @param {{ usuario: string, token: string, tickets?: Record<string, TicketFalso>, porPaginaMax?: number, cuenta?: string|null, cloudId?: string }} o
  */
 export async function crearServidorJiraFalso(o) {
   /** @type {Record<string, TicketFalso>} */
@@ -83,12 +84,21 @@ export async function crearServidorJiraFalso(o) {
         }
       }
 
+      // Token con ámbitos: el identificador del sitio se pregunta sin credenciales, y la API cuelga de /ex/jira/{id}
+      if (o.cloudId !== undefined && ruta === '/_edge/tenant_info') {
+        if (req.headers.authorization !== undefined) { responder(400, { errorMessages: ['credenciales donde no hacen falta'] }); return; }
+        responder(200, { cloudId: o.cloudId });
+        return;
+      }
+
       if (req.headers.authorization !== esperado) {
         responder(401, { errorMessages: ['Client must be authenticated to access this resource.'] });
         return;
       }
 
-      const u = new URL(ruta, 'http://local');
+      const prefijo = o.cloudId === undefined ? '' : `/ex/jira/${o.cloudId}`;
+      if (!ruta.startsWith(prefijo)) { responder(401, { errorMessages: ['un token con ámbitos no vale aquí'] }); return; }
+      const u = new URL(ruta.slice(prefijo.length), 'http://local');
       // La cuenta del propio token (R7)
       if (u.pathname === '/rest/api/3/myself' && metodo === 'GET') {
         if (o.cuenta === null) { responder(404, { errorMessages: ['no disponible'] }); return; }

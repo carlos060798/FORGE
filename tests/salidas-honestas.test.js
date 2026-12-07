@@ -153,12 +153,13 @@ describe("CA-003: lo instalado no afirma cosas falsas", () => {
   const nota = (/** @type {string} */ md) => /^> \*\*Nota de anfitrión[\s\S]*?\n\n/m.exec(md)?.[0] ?? "";
   const textos = (/** @type {string} */ cwd, /** @type {string} */ carpeta) => arbol(join(cwd, carpeta)).filter((f) => /\.(md|toml)$/.test(f) && !f.includes("references/")).map((f) => [f, leer(cwd, `${carpeta}/${f}`)]);
 
-  test("codex sin --con-hooks: la nota dice que no hay hooks registrados y cómo registrarlos", () => {
-    const p = instalado("--integracion", "codex");
+  test("codex con --sin-hooks: la nota dice que no hay hooks registrados y cómo registrarlos", () => {
+    const p = instalado("--integracion", "codex", "--sin-hooks");
     for (const [f, t] of textos(p.cwd, ".agents/skills")) assert.doesNotMatch(t, FALSO, f);
     const n = nota(leer(p.cwd, ".agents/skills/sdd-planificar/SKILL.md"));
     assert.match(n, /Nota de anfitrión \(Codex CLI\)/);
-    assert.match(n, /no (están|queda\w*) registrad/);
+    // Con --sin-hooks la instalación no sabe si quedó un archivo de hooks anterior (no lo borra): la nota lo dice en condicional
+    assert.match(n, /no (están|queda\w*) registrad|Si la instalación registró los hooks/);
     assert.match(n, /--integracion codex --con-hooks/);
     assert.match(n, /\.codex\/agents\//);
   });

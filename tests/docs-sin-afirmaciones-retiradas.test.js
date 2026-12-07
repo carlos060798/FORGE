@@ -113,6 +113,7 @@ export const RETIRADAS_AUDITORIA = [
   { re: /solo atiende la revisión sin estado|no conectó con Gemini CLI/i, ejemplo: "solo atiende la revisión sin estado 2026-07-28" },
   { re: /Reproducida: tres pasadas|Reproduced: three runs/i, ejemplo: "| Suite | Reproducida: tres pasadas seguidas con 0 fallos |" },
   { re: /(Tres|3) skills de comandos pasan de las 500/i, ejemplo: "Tres skills de comandos pasan de las 500 líneas" },
+  { re: /`aprobador`[^\n|]*siempre `null`/i, ejemplo: "- `aprobador` es siempre `null` (`cadena.js:502`)." },
   { re: /todos con `modelo: sonnet`|esenciales, en sonnet|essential agents, on sonnet/i, ejemplo: "seis agentes activos, todos con `modelo: sonnet`" },
 ];
 
@@ -139,5 +140,50 @@ describe("documentación vigente: sin las afirmaciones falsas de la auditoría d
 
   test("CA-001-01: la prueba detecta cada frase retirada (prueba de la prueba)", () => {
     for (const p of RETIRADAS_AUDITORIA) assert.ok(retiradas(p.ejemplo).some((h) => h.patron === String(p.re)), `${p.re} no detecta su ejemplo`);
+  });
+});
+
+/**
+ * Spec cierre de la beta, F-10: nada «estable» ni «feature complete» en lo que viaja sobre la versión actual.
+ * «feature complete» se busca en todos los documentos vigentes; «estable» solo en los dos archivos que hablan de la
+ * versión y del contrato (en el resto es un adjetivo legítimo: «bloque estable» de la caché, «forma estable para comparar»…).
+ * Se admite la frase que NIEGA la estabilidad de `latest` («no dice que la versión sea estable»).
+ */
+export const EXPRESIONES_VERSION = [
+  { re: /feature[\s-]+complete/i, ejemplo: "2.6.0-beta.1  # Versión beta (feature complete)", todos: true },
+  { re: /\bestables?\b/i, ejemplo: "npm install fragua@latest  # estable", todos: false },
+];
+const ARCHIVOS_VERSION = ["VERSIONING.md", "docs/contrato/LEEME.md"];
+const NIEGA = /\bno\s+(dice|es|son)\b[^.]*\bestables?\b/i;
+
+/** @param {string} texto @param {boolean} soloGlobales */
+export function afirmacionesDeVersion(texto, soloGlobales = false) {
+  const salida = [];
+  texto.split("\n").forEach((l, i) => {
+    for (const p of EXPRESIONES_VERSION) {
+      if (soloGlobales && !p.todos) continue;
+      if (p.re.test(l) && !NIEGA.test(l)) salida.push({ linea: i + 1, patron: String(p.re) });
+    }
+  });
+  return salida;
+}
+
+describe("documentación vigente: nada «estable» ni «feature complete» sobre la versión actual (F-10)", () => {
+  test("VERSIONING.md y el contrato no llaman estable a la versión; ningún documento vigente dice «feature complete»", () => {
+    const malos = [];
+    for (const ruta of md(RAIZ, [], HISTORIA)) {
+      for (const h of afirmacionesDeVersion(readFileSync(ruta, "utf8"), true)) malos.push(`${relative(RAIZ, ruta).split(sep).join("/")}:${h.linea} ${h.patron}`);
+    }
+    for (const rel of ARCHIVOS_VERSION) {
+      for (const h of afirmacionesDeVersion(readFileSync(join(RAIZ, rel), "utf8"))) malos.push(`${rel}:${h.linea} ${h.patron}`);
+    }
+    assert.deepEqual(malos, [], "la versión actual es una beta preliminar: no la llames estable ni «feature complete»");
+  });
+
+  test("la prueba detecta las dos expresiones y admite la negación (prueba de la prueba)", () => {
+    for (const p of EXPRESIONES_VERSION) assert.equal(afirmacionesDeVersion(p.ejemplo).length, 1, p.ejemplo);
+    assert.equal(afirmacionesDeVersion("Esta carpeta publica la forma **estable** del contrato").length, 1);
+    assert.deepEqual(afirmacionesDeVersion("La etiqueta `latest` no dice que la versión sea estable."), []);
+    assert.deepEqual(afirmacionesDeVersion("un bloque estable de la caché", true), []);
   });
 });

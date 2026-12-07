@@ -245,13 +245,21 @@ Si hay huecos, añade tareas faltantes o documéntalos.
 
 ## PASO 7 — Actualizar estado global
 
-```json
-{
-  "pipeline_step": "tasks",
-  "tareas_generadas": true,
-  "ultima_actualizacion": "{FECHA}"
-}
+La etapa no se escribe a mano (el guardián lo impide): la avanza el motor, que comprueba que la especificación activa tiene su plan escrito (`plan.md`) y lo anota.
+
+```bash
+node -e "
+  const fs = require('fs');
+  const p = '.sdd/estado.json';
+  const e = JSON.parse(fs.readFileSync(p, 'utf8') || '{}');
+  e.tareas_generadas = true;
+  e.ultima_actualizacion = new Date().toISOString();
+  fs.writeFileSync(p, JSON.stringify(e, null, 2));
+"
+fragua step tasks
 ```
+
+Si la orden lo rechaza, di a la persona qué falta; no añadas `--force`. Si dice que desde `spec` no se puede, falta `fragua step plan`, que exige que la persona haya aprobado la especificación (`fragua aprobar spec`, en su terminal).
 
 ## PASO 8 — Resumen
 
@@ -275,6 +283,9 @@ SIGUIENTES PASOS:
    /sdd.analizar          — verificar consistencia spec/plan/tareas (RECOMENDADO)
    /sdd.implementar       — ejecutar todas las tareas
    /sdd.implementar T001  — ejecutar una tarea específica
+
+Si la especificación dice pruebas_en: equipo: antes de implementar, vuelve a aprobar
+en tu terminal (fragua aprobar spec). La aprobación cubre las tareas.
 ```
 
 ## VALIDACIÓN DE SALIDA

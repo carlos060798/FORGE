@@ -137,7 +137,7 @@ export function agenteActivo(env = process.env) {
 
 /**
  * Todas las identidades distintas que declaran las fuentes del entorno: FRAGUA_AGENTE, FORGE_AGENTE y CLAUDE_AGENT_NAME
- * (la cuarta fuente, `--agente` de `.fragua/guardian/entrada.js`, ya la deja en CLAUDE_AGENT_NAME). Sin duplicados (se comparan
+ * y FRAGUA_AGENTE_ARGUMENTO (la cuarta fuente, `--agente` de `.fragua/guardian/entrada.js`, que además ocupa FRAGUA_AGENTE si estaba libre). Sin duplicados (se comparan
  * sin mayúsculas ni espacios) y sin vacías. Spec guardian-autonomo T10 (D4, propuesta pendiente del dueño): el guardián aplica
  * las guardas de solo lectura si CUALQUIERA de ellas nombra a un agente de solo lectura (la regla «la más restrictiva»).
  * `agenteActivo` no cambia: lo usan el registro de actor y la memoria, que necesitan UNA identidad.
@@ -147,7 +147,7 @@ export function agenteActivo(env = process.env) {
 export function identidadesDelAgente(env = process.env) {
   /** @type {string[]} */ const vistas = [];
   const claves = new Set();
-  for (const crudo of [env.FRAGUA_AGENTE, env.FORGE_AGENTE, env.CLAUDE_AGENT_NAME]) {
+  for (const crudo of [env.FRAGUA_AGENTE, env.FORGE_AGENTE, env.CLAUDE_AGENT_NAME, env.FRAGUA_AGENTE_ARGUMENTO]) {
     const nombre = String(crudo ?? '').trim();
     if (nombre === '' || claves.has(nombre.toLowerCase())) continue;
     claves.add(nombre.toLowerCase());

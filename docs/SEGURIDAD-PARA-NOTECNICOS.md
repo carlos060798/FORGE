@@ -32,7 +32,7 @@ Qué NO cubre:
 
 ## 2. El guardián: una red de seguridad, no un límite
 
-El guardián es un programa (`guardian/pre-tool-guard.js`, con las reglas en `core/evidencia/guardian-reglas.js`) que revisa cada acción del agente antes de que se ejecute y puede bloquearla. En Claude Code se activa solo; en otras herramientas, solo si lo pides al instalar (abajo). Bloquea, entre otras cosas (lista completa en [hooks.md](hooks.md)):
+El guardián es un programa (`guardian/pre-tool-guard.js`, con las reglas en `core/evidencia/guardian-reglas.js`) que revisa cada acción del agente antes de que se ejecute y puede bloquearla. En Claude Code, Codex, Antigravity y opencode se activa solo; en las demás herramientas, solo si lo pides al instalar con `--con-hooks` (abajo). Bloquea, entre otras cosas (lista completa en [hooks.md](hooks.md)):
 
 - Comandos destructivos: borrados recursivos de la raíz, de tu carpeta personal o del directorio actual, `git push` forzado, `git reset --hard`, `chmod 777`.
 - Escribir en archivos de secretos (`.env`, salvo `.env.example`) o en la clave de estado de usuario.
@@ -43,18 +43,18 @@ Cómo leerlo:
 
 - **Falla cerrado solo en tres casos**: si no puede leer el evento, si no carga sus módulos o si el evento no trae el nombre de la herramienta, bloquea (`fallarCerrado`). Sin Node 20 o superior, la versión `.sh` también bloquea. Fuera de esos casos no hay garantía general.
 - **Analiza texto.** El propio archivo dice que es «una RED DE SEGURIDAD, no un límite». Alias, funciones de shell, `eval` o un script que se ejecuta después y hace el daño no se resuelven. Tampoco resuelve una variable usada como comando, un comando decodificado al ejecutarse, ni un comodín sobre un archivo secreto (`cat .en*` pasa).
-- **No mira todo:** no evalúa las búsquedas web ni las herramientas de servidores MCP, y un `Glob` que no nombra archivos sensibles pasa. El agente puede escribir `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.mcp.json` y algunas declaraciones de otras herramientas (`opencode.json`, `.cursor/mcp.json`, `.vscode/mcp.json`).
+- **No mira todo:** no evalúa las búsquedas web; de las herramientas de servidores MCP solo mira las órdenes y las rutas de archivo que reconoce por el nombre del campo; y un `Glob` que no nombra archivos sensibles pasa. El agente puede escribir `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.mcp.json` y algunas declaraciones de otras herramientas (`opencode.json`, `.vscode/mcp.json`).
 - **Si instalaste antes**, tu proyecto conserva la copia vieja de las reglas hasta que ejecutes `fragua update`.
 - **Sin Docker, el código generado corre en tu propio equipo**, sin aislamiento: el guardián no lo sustituye.
-- Las reglas por agente (agentes de solo lectura) dependen de la variable `CLAUDE_AGENT_NAME`. Si Claude Code no la entrega, el guardián lo avisa y esas reglas quedan desactivadas.
+- Las reglas por agente (agentes de solo lectura) dependen de saber qué agente actúa: en Claude Code, la variable `CLAUDE_AGENT_NAME`; en las demás herramientas, `FRAGUA_AGENTE` o `--agente`. Si la herramienta no la entrega, el guardián lo avisa y esas reglas quedan desactivadas.
 - `FRAGUA_EDITAR_GUARDIAN=1` (o `FORGE_EDITAR_GUARDIAN=1`) apaga la protección de sus propios archivos. Solo debe fijarla una persona al abrir su herramienta.
-- **En otras herramientas** (Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf, opencode) solo existe si instalas con `--con-hooks`. Necesita Node en esa herramienta, no la orden `fragua`. En Codex, Gemini CLI, Antigravity y Windsurf, si el hook falla la acción **continúa**; Codex y Gemini CLI además te piden aprobarlo. Kiro, Zed y Goose no tienen guardián. Nadie lo ha visto bloquear dentro de una sesión de esas herramientas ([GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md), [ANFITRIONES.md](ANFITRIONES.md)).
+- **En otras herramientas** (Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf, opencode) se instala sin pedirlo en Codex, Antigravity y opencode, y en las demás solo con `--con-hooks`. Necesita Node en esa herramienta, no la orden `fragua`. En Gemini CLI y Windsurf, si el hook falla la acción **continúa**; en Codex y Antigravity un error del guardián bloquea, pero si la herramienta no llega a lanzarlo la acción **continúa**; Codex y Gemini CLI además te piden aprobarlo. Kiro, Zed y Goose no tienen guardián. Nadie lo ha visto bloquear dentro de una sesión de esas herramientas ([GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md), [ANFITRIONES.md](ANFITRIONES.md)).
 
 La defensa principal, según [../SECURITY.md](../SECURITY.md), son los permisos de tu propia herramienta (en Claude Code, `permissions.deny`), que configuras tú, y el aislamiento de la sección 1.
 
 ## 3. Qué impide un repositorio ajeno
 
-Un repositorio que clonas puede traer archivos pensados para engañar al software. La revisión de seguridad cerró, cada caso con una prueba que fallaba antes, lo que muestra la tabla «lo que ya no puede hacer un repositorio ajeno» de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md):
+Un repositorio que clonas puede traer archivos pensados para engañar al software. La revisión de seguridad añadió, para cada caso, una prueba automática; la lista de casos está en el apartado «Seguridad: casos que una prueba automática comprueba» de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Una prueba automática comprueba ese caso concreto: no demuestra que no haya otros, y no ha habido revisión independiente. Los casos son:
 
 - Enviar la clave del modelo a otro servidor (`base_url` y `api_key` del archivo del proyecto se ignoran con aviso; `core/llm-providers/index.js`).
 - Escribir en tu carpeta personal con el instalador.

@@ -183,7 +183,7 @@
       "allowed-tools:": 1
     },
     "skills/memory-compactor/SKILL.md": {
-      "agent-memory.js": 2,
+      "agent-memory.js": 1,
       "allowed-tools:": 1
     },
     "skills/modo-guiado/SKILL.md": {

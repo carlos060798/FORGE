@@ -18,7 +18,7 @@ Las correcciones traen **regresiones respecto a `bd7cd9f`** que no son bloqueant
 
 ## Cómo se comprobó
 
-Scripts en `C:\Users\usuario\AppData\Local\Temp\claude\c--Users-usuario-Downloads-FORGE-Claude-Code-Docs\ee63841d-f938-4f25-97cd-f896412a4324\scratchpad\r\`. Los de la primera revisión (`01` a `06`) se extrajeron de su anexo y se adaptaron al código actual (`mutacion: 'no'` en la configuración, porque desde la FASE 7 el ciclo mide mutación y agota los ejecutores guionizados; el script `01` llama a `comprobarProyecto` con dos argumentos, la firma anterior, así que su columna «bloqueado_antes» no vale y la sustituí por `a1.mjs`). Los míos son:
+Scripts en `%TEMP%\claude\<sesión>\scratchpad\r\`. Los de la primera revisión (`01` a `06`) se extrajeron de su anexo y se adaptaron al código actual (`mutacion: 'no'` en la configuración, porque desde la FASE 7 el ciclo mide mutación y agota los ejecutores guionizados; el script `01` llama a `comprobarProyecto` con dos argumentos, la firma anterior, así que su columna «bloqueado_antes» no vale y la sustituí por `a1.mjs`). Los míos son:
 
 | Script | Qué comprueba | Docker |
 |---|---|---|

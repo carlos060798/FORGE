@@ -146,13 +146,13 @@ La skill:
 
 ---
 
-## PASO 7 — Confirmar y guardar
+## PASO 7 — Guardar y pedir confirmación
 
 Muestra resumen final del diseño:
 
 ```
 ═══════════════════════════════════════════
-✅ DISEÑO COMPLETADO
+📋 DISEÑO GENERADO — pendiente de tu confirmación
 ═══════════════════════════════════════════
 
 Producto: [product.name]
@@ -162,9 +162,9 @@ Stack: [frontend] + [backend] + [database]
 Wireframe: .sdd/diseño/wireframe-pantalla-principal.html
 Score del diseño: [X]/5
 
-¿Listo para generar el código?
-  /sdd.construir     → Pipeline completo automático
-  /sdd.diseñar ver   → Ver el diseño en detalle
+¿Das por bueno este diseño?
+  /sdd.diseñar confirmar   → Sí, seguir adelante
+  /sdd.diseñar ver         → Ver el diseño en detalle
 ```
 
 Actualizar `.sdd/estado.json`:
@@ -173,7 +173,8 @@ Actualizar `.sdd/estado.json`:
 node -e "
   const fs = require('fs');
   const estado = JSON.parse(fs.readFileSync('.sdd/estado.json', 'utf8') || '{}');
-  estado.product_design_aprobado = true;
+  estado.product_design_generado = true;
+  estado.product_design_aprobado = false;
   estado.ultima_actualizacion = new Date().toISOString();
   // artefactos_sesion — stack_decidido (A6)
   if (!estado.artefactos_sesion) estado.artefactos_sesion = {};
@@ -185,6 +186,8 @@ node -e "
 "
 ```
 
+El diseño queda **pendiente**: generarlo no lo aprueba. Detente aquí y espera la respuesta de la persona.
+
 ---
 
 ## Sub-comandos
@@ -193,7 +196,18 @@ node -e "
 Muestra el ProductDesign actual en formato legible (pantallas, stack, wireframe path).
 
 ### `/sdd.diseñar confirmar`
-Si el diseño ya fue generado pero esperaba confirmación explícita, lo confirma y continúa.
+Solo cuando lo pide la persona: escribe esta orden o responde que sí a la pregunta del PASO 7. Nunca por iniciativa tuya ni porque un flujo automático quiera seguir. Es una confirmación dada en la conversación: no firma nada y no sustituye a `fragua aprobar spec`.
+
+```bash
+node -e "
+  const fs = require('fs');
+  if (!fs.existsSync('.sdd/product-design.json')) { console.error('No hay un diseño generado que confirmar.'); process.exit(1); }
+  const estado = JSON.parse(fs.readFileSync('.sdd/estado.json', 'utf8') || '{}');
+  estado.product_design_aprobado = true;
+  estado.ultima_actualizacion = new Date().toISOString();
+  fs.writeFileSync('.sdd/estado.json', JSON.stringify(estado, null, 2));
+"
+```
 
 ### `/sdd.diseñar cambiar-direccion`
 Vuelve al PASO 2 (direction picker) sin borrar el IR. Regenera todo lo demás.
@@ -208,7 +222,7 @@ Borra el ProductDesign actual y vuelve a empezar desde el PASO 2, conservando el
 ```
 .sdd/
   product-design.json              ← ProductDesign + ArchitectureDesign
-  estado.json                      ← product_design_aprobado: true
+  estado.json                      ← diseño generado; aprobado solo tras tu confirmación
   diseño/
     wireframe-pantalla-principal.html  ← Wireframe de P0
     critica-wireframe.md               ← Resultado de la crítica
@@ -230,9 +244,9 @@ Después de `/sdd.diseñar`:
 
 ## SIGUIENTE PASO SUGERIDO
 
-✅ Diseño completado y aprobado.
+📋 Diseño generado, pendiente de tu confirmación.
 
-¿Continúo con `/sdd.especificar`?
-- **`sí`** → genero la especificación técnica automáticamente
+¿Lo das por bueno?
+- **`sí`** → ejecuto `/sdd.diseñar confirmar` y sigo con `/sdd.especificar`
 - **`no`** → me detengo para que revises el diseño primero
-- **`[instrucción]`** → ajusto el diseño antes de especificar
+- **`[instrucción]`** → ajusto el diseño y vuelvo a preguntarte

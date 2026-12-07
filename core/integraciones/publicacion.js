@@ -226,9 +226,15 @@ export function archivoPublicable(ruta, contenido, sha256, vetadas = []) {
   return { publicable: true };
 }
 
-/** Vetadas del proyecto (solo pueden AÑADIR vetos). @param {string} cwd @returns {string[]} */
+/**
+ * Vetadas del proyecto (solo pueden AÑADIR vetos). Si la lista no se puede leer entera, no se publica: seguir sin
+ * ella sacaría lo que el proyecto pidió proteger.
+ * @param {string} cwd @returns {string[]}
+ */
 export function vetadasDelProyecto(cwd) {
-  try { return leerRutasProtegidas(cwd); } catch { return []; }
+  try { return leerRutasProtegidas(cwd); } catch (e) {
+    throw new ErrorPublicacion('configuracion_no_valida', `No se publica nada. ${e instanceof Error ? e.message : String(e)}`);
+  }
 }
 
 const slugMarcador = (/** @type {string} */ id) => id.replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 47);
@@ -358,7 +364,7 @@ export function prepararPublicacion(o) {
   }
 
   // Propuesta: archivos del estado, excluidos aparte, huella en disco comprobada
-  const vetadas = o.vetadas ?? (() => { try { return leerRutasProtegidas(cwd); } catch { return []; } })();
+  const vetadas = o.vetadas ?? vetadasDelProyecto(cwd);
   /** @type {ArchivoAPublicar[]} */
   const archivos = [];
   /** @type {ArchivoExcluido[]} */

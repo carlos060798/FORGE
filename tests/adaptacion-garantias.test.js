@@ -33,7 +33,7 @@ export const RESIDUOS_CONOCIDOS = Object.freeze([
   // Integración de `pendiente/guardian-windows` (2026-12-02): su regla del hook de memoria resuelve más frases y el trinquete avanza
   // (2 → 1, 2 → 1 y 1 → 0), con los mismos valores que traía esa línea. La lista solo se estrecha.
   ["skills/adr-indexer/SKILL.md", "agent-memory.js", 1],
-  ["skills/memory-compactor/SKILL.md", "agent-memory.js", 1],
+  // 2026-12-05: la skill de compactar memoria se reescribió y su residuo desapareció (1 → 0); en la fuente, 2 → 1.
   ["skills/orquestacion-ptc/SKILL.md", "subagente", 4],
 ]);
 

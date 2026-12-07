@@ -26,6 +26,8 @@ import { SOLO_DEL_AUTONOMO, SOLO_DEL_PLUGIN } from "../core/instalacion/guardian
 const FOTO_ESTABLE = [
   ".claude/settings.json",
   ".claudeignore",
+  // Spec 2026-12-06-agnosticismo-y-contexto-medible, Fase 2: el servidor MCP se declara por defecto (salvo --sin-hooks)
+  ".mcp.json",
   ".sdd/hooks/README.md",
   ".sdd/sdd.config.yaml",
   "AGENTS.md",

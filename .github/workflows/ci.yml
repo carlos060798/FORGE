@@ -1,6 +1,8 @@
 name: CI
 
-# `pruebas/**`: las líneas que se preparan para publicar (spec 2026-12-04-ci-rama-de-pruebas). `workflow_dispatch`
+# `pruebas/**`: las líneas que se preparan para publicar (spec 2026-12-04-ci-rama-de-pruebas). Se mantiene a propósito:
+# es lo que permite ver la copia pública en verde en una rama `pruebas/...` antes de avanzar `main` (RELEASE-CHECKLIST.md).
+# El coste es una ejecución más por subida; el flujo solo lee el repositorio y no usa secretos. `workflow_dispatch`
 # permite lanzarla a mano sobre cualquier rama.
 on:
   push:
@@ -30,6 +32,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
@@ -75,6 +79,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 22
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
@@ -111,6 +117,52 @@ jobs:
           path: prueba-windows.log
           if-no-files-found: ignore
 
+  # La misma suite en macOS, sin Docker real. AÚN NO SE HA EJECUTADO y no consta ninguna pasada en ese sistema: no bloquea
+  # (continue-on-error) ni debe ser comprobación requerida hasta verlo en verde. Spec 2026-12-05-linux-en-verde, CA-002-01.
+  test-macos:
+    name: Tests (macOS, Node 22, no bloqueante)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    continue-on-error: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Run tests (suite completa, sin Docker real)
+        run: npm test
+        env:
+          FORGE_TEST_DOCKER: "0"
+          FRAGUA_PRUEBAS_REGISTRO: prueba-macos.log
+
+      # Ver el comentario del job test-windows: la anotación deja a la vista las pruebas que fallan.
+      - name: Pruebas que fallan (anotación)
+        if: failure()
+        run: |
+          fallos=$(grep -E '^[[:space:]]*✖' prueba-macos.log | sed 's/^[[:space:]]*//' | sort -u | head -40 | awk '{printf "%s%%0A", $0}')
+          resumen=$(grep -E '^ℹ (tests|pass|fail|skipped)' prueba-macos.log | paste -sd' ' -)
+          detalle=$(sed -n '/failing tests:/,$p' prueba-macos.log | head -120 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | cut -c1-6000)
+          echo "::error title=Pruebas que fallan en macOS::${resumen}%0A${fallos}%0A--- detalle ---%0A${detalle}"
+
+      - name: Subir el registro de las pruebas
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: registro-macos
+          path: prueba-macos.log
+          if-no-files-found: ignore
+
   # Pruebas apartadas en tests/cuarentena.txt (ADR-23): se siguen ejecutando para que el fallo se vea,
   # pero este job NO bloquea (continue-on-error) y no debe ser comprobación requerida. CA-001-06.
   cuarentena:
@@ -122,6 +174,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 22
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
@@ -157,6 +211,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 22
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
@@ -170,6 +226,10 @@ jobs:
       - name: Comprobación de tipos
         run: npm run typecheck
 
+      # Trinquete: ningún archivo de core/ puede sumar errores estrictos respecto de tipos-estrictos.base.json
+      - name: Tipado estricto sin empeorar
+        run: npm run typecheck:estricto
+
   # Comprobaciones de solo lectura de la spec activa y de la cadena de evidencia: sin modelo, sin Docker, sin red.
   # El informe JSON queda como artefacto para quien revise el PR (REVIEW.md, pasada 3).
   evidencia:
@@ -180,6 +240,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 22
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
@@ -214,6 +276,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 22
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
@@ -251,6 +315,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 22
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5

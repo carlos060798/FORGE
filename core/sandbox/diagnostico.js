@@ -61,8 +61,9 @@ export function clasificarFalloDocker(error, plataforma = process.platform) {
 }
 
 /**
- * @param {{ docker?: Pick<DockerCli, 'disponible'|'existeImagen'>, ahora?: () => number, plataforma?: string }} [opciones]
+ * @param {{ docker?: Pick<DockerCli, 'disponible'|'existeImagen'>, ahora?: () => number, plataforma?: string, admiteEquipo?: boolean }} [opciones]
  *   `docker`: cliente inyectable (pruebas). Por defecto, uno real con espera corta.
+ *   `admiteEquipo`: false cuando el proyecto o su modo exigen aislamiento; entonces no se ofrece ninguna salida sin él.
  * @returns {Promise<{ ok: boolean, version?: string, ms?: number, causa?: 'sin_permisos'|'no_instalado'|'no_arrancado'|'otro', lineas: LineaDiagnostico[] }>}
  */
 export async function diagnosticarDocker(opciones = {}) {
@@ -77,8 +78,11 @@ export async function diagnosticarDocker(opciones = {}) {
 
   if (disp.ok === false) {
     const { causa, accion } = clasificarFalloDocker(disp.error, opciones.plataforma);
-    lineas.push({ nivel: 'aviso', problema: true, texto: `${disp.error} — es obligatorio para el ciclo aislado (código de salida 4); no hace falta si tu especificación dice pruebas_en: equipo` });
-    lineas.push({ nivel: 'aviso', texto: `  Solución: ${accion}` });
+    const admiteEquipo = opciones.admiteEquipo ?? true;
+    const salida = admiteEquipo ? '; no hace falta si tu especificación dice pruebas_en: equipo' : '';
+    const queHacer = admiteEquipo || causa !== 'otro' ? accion : 'Sin Docker el ciclo verificado no empieza (código de salida 4): corrige el error de arriba y vuelve a ejecutar fragua doctor';
+    lineas.push({ nivel: 'aviso', problema: true, texto: `${disp.error} — es obligatorio para el ciclo aislado (código de salida 4)${salida}` });
+    lineas.push({ nivel: 'aviso', texto: `  Solución: ${queHacer}` });
     return { ok: false, ms, causa, lineas };
   }
 
@@ -110,10 +114,11 @@ const CAMINO = Object.freeze([
  * Texto de la sección «Siguiente paso» de `fragua doctor` (CA-002-01): el camino de cinco comandos y qué
  * hacer si falta Docker. Nombra las herramientas instaladas y escribe cada comando como ellas lo invocan
  * (spec 2026-12-02-salidas-y-textos-instalados-honestos, CA-002-01). Puro, para probarlo sin ejecutar el diagnóstico.
- * @param {{ dockerOk: boolean, rutaGuia?: string | null, herramientas?: import('../enrutador/perfiles.js').Perfil[] }} estado
+ * @param {{ dockerOk: boolean, rutaGuia?: string | null, herramientas?: import('../enrutador/perfiles.js').Perfil[], sinEquipo?: string | null }} estado
+ *   `sinEquipo`: por qué este proyecto no admite pruebas fuera de Docker (null: las admite)
  * @returns {string[]}
  */
-export function textoSiguientePaso({ dockerOk, rutaGuia = null, herramientas = [] }) {
+export function textoSiguientePaso({ dockerOk, rutaGuia = null, herramientas = [], sinEquipo = null }) {
   const varias = herramientas.length > 1;
   // Con varias herramientas la lista usa el nombre del comando y debajo va la forma de cada una
   const orden = (/** @type {string} */ c) => (varias ? c : ordenDe(herramientas[0] ?? null, c));
@@ -128,7 +133,9 @@ export function textoSiguientePaso({ dockerOk, rutaGuia = null, herramientas = [
     for (const p of herramientas) lineas.push(`  ${p.nombre}: ${CAMINO.map(([c]) => ordenDe(p, c)).join(' → ')}`);
   }
   if (!dockerOk) {
-    lineas.push(`Sin Docker, ${orden('sdd.implementar')} funciona si tu spec aprobada dice pruebas_en: equipo (sin aislamiento); si pide Docker, no arranca (código 4). Sin pasar por la spec: fragua run --motor clasico`);
+    lineas.push(sinEquipo === null
+      ? `Sin Docker, ${orden('sdd.implementar')} funciona si tu spec aprobada dice pruebas_en: equipo (sin aislamiento); si pide Docker, no arranca (código 4). Sin pasar por la spec: fragua run --motor clasico`
+      : `Sin Docker, ${orden('sdd.implementar')} no arranca en este proyecto (código 4), porque ${sinEquipo}.`);
   }
   // La ruta que se cita tiene que existir en el proyecto: si no se copió, se dice dónde está de verdad
   lineas.push(rutaGuia ? `Guía: ${rutaGuia}` : 'Guía: docs/PRIMEROS-15-MINUTOS.md del repositorio de Fragua (no se copió a este proyecto)');

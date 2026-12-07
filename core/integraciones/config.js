@@ -9,7 +9,7 @@
  *     github_token_env: FORGE_GITHUB_TOKEN # NOMBRE de la variable (solo FORGE_*), nunca el valor
  *     github_destinos: org/repo, org/otro  # lista cerrada, separada por comas
  *     gitlab_modo / gitlab_host / gitlab_token_env / gitlab_destinos
- *     jira_modo / jira_sitio / jira_usuario_env / jira_token_env / jira_destinos
+ *     jira_modo / jira_sitio / jira_usuario_env / jira_token_env / jira_destinos / jira_token_tipo
  *     topes_operaciones_por_sesion: 20
  *
  * Este módulo NO lee `process.env` al interpretar: solo lee el archivo. El entorno se toca
@@ -22,8 +22,7 @@
  * configuración de seguridad no puede pasar inadvertida.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { ErrorConfig, comprobarEstructura, decodificarTexto, leerTextoDeConfig, normalizarYaml } from '../config-proyecto.js';
 import { leerSeccion } from '../ciclo/config.js';
 import { redactar } from '../ciclo/redactar.js';
 import { MODOS } from './puerto.js';
@@ -42,7 +41,7 @@ const TOPE_MAXIMO = 1000;
 const CLAVES = Object.freeze({
   github: ['github_modo', 'github_token_env', 'github_destinos', 'github_alcance'],
   gitlab: ['gitlab_modo', 'gitlab_host', 'gitlab_token_env', 'gitlab_destinos', 'gitlab_alcance'],
-  jira: ['jira_modo', 'jira_sitio', 'jira_usuario_env', 'jira_token_env', 'jira_destinos', 'jira_alcance'],
+  jira: ['jira_modo', 'jira_sitio', 'jira_usuario_env', 'jira_token_env', 'jira_destinos', 'jira_alcance', 'jira_token_tipo'],
   topes: ['topes_operaciones_por_sesion'],
 });
 const TODAS = new Set(Object.values(CLAVES).flat());
@@ -67,6 +66,7 @@ export class ErrorConfigIntegraciones extends Error {
  * @property {string[]} destinos      lista cerrada
  * @property {string} [alcance]       alcance del token DECLARADO por el proyecto (texto libre, solo informativo:
  *                                    GitHub y Jira no permiten consultarlo; `doctor` lo muestra para que una persona lo revise)
+ * @property {true} [tokenConAmbitos] solo Jira: `jira_token_tipo: con_ambitos`
  *
  * @typedef {Object} ConfigIntegraciones
  * @property {boolean} presente       había sección `integraciones:`
@@ -94,7 +94,7 @@ function escanear(yaml) {
   let presente = 0;
   let dentro = false;
   const inicio = new RegExp(`^${SECCION}\\s*:(.*)$`);
-  const lineas = yaml.replace(/^﻿/, '').split(/\r?\n/);
+  const lineas = yaml.split('\n');
   lineas.forEach((linea, i) => {
     const n = i + 1;
     const cab = inicio.exec(linea);
@@ -159,7 +159,7 @@ export const NOMBRE_VARIABLE = /^(?:FORGE|FRAGUA)_[A-Z0-9_]{1,58}$/;
 const SUFIJOS_RESERVADOS = [
   'BUDGET_USD', 'BUDGET_BLOCK_USD', 'BUDGET_WARN_USD', 'API_TOKEN', 'DOCKER_TIMEOUT_S', 'HOME',
   'IMPLEMENTADOR', 'INTEGRACIONES', 'INTEGRACIONES_HOSTS', 'LEDGER_MAX_BYTES', 'LLM_PROVIDER', 'LLM_HOSTS',
-  'MOTOR_GRAFO', 'NIVEL_MAXIMO', 'RUNTIMES_PERMITIDOS', 'STUB_GUION', 'TOOL_MAX_BYTES',
+  'MOTOR_GRAFO', 'NIVEL_MAXIMO', 'OTEL', 'RUNTIMES_PERMITIDOS', 'STUB_GUION', 'TOOL_MAX_BYTES',
   'UI_PORT', 'VERSION', 'TEST_INTEGRACIONES', 'TIER',
 ];
 export const VARIABLES_RESERVADAS = Object.freeze(SUFIJOS_RESERVADOS.flatMap((s) => [`FORGE_${s}`, `FRAGUA_${s}`]));
@@ -238,6 +238,17 @@ function validarAlcance(clave, valor, problemas) {
   return valor;
 }
 
+/**
+ * El tipo de token de Jira cambia a dónde viajan las credenciales: lo que no se entiende detiene la orden.
+ * @param {string|undefined} valor @param {string[]} problemas @returns {boolean}
+ */
+function esTokenConAmbitos(valor, problemas) {
+  if (valor === undefined || valor === 'sin_ambitos') return false;
+  if (valor === 'con_ambitos') return true;
+  problemas.push(`jira_token_tipo: «${mostrar(valor)}» no es un tipo de token. Valores válidos: sin_ambitos (por defecto), con_ambitos`);
+  return false;
+}
+
 /** @returns {string|undefined} host en minúsculas */
 function validarHost(clave, valor, problemas) {
   if (ESQUEMA.test(valor)) {
@@ -286,8 +297,18 @@ function validarDestinos(proveedor, valor, problemas) {
  * @returns {ConfigIntegraciones}
  */
 export function interpretarIntegraciones(yaml) {
-  const { presente, problemas } = escanear(yaml);
-  const v = presente ? leerSeccion(yaml.replace(/^﻿/, ''), SECCION) : {};
+  const texto = conSusProblemas(() => normalizarYaml(yaml));
+  const { presente, problemas } = escanear(texto);
+  /** @type {Record<string, string>} */
+  let v = {};
+  try {
+    // Una sección «integraciones:» que no se viera (otro nombre, sangrada, en una línea) no es «sin integraciones»
+    comprobarEstructura(texto);
+    if (presente) v = leerSeccion(texto, SECCION);
+  } catch (e) {
+    if (!(e instanceof ErrorConfig)) throw e;
+    problemas.push(e.message);
+  }
   /** @type {string[]} */
   const avisos = [];
 
@@ -336,7 +357,9 @@ export function interpretarIntegraciones(yaml) {
 
     const alcance = v[`${nombre}_alcance`] === undefined ? undefined : validarAlcance(`${nombre}_alcance`, v[`${nombre}_alcance`], problemas);
 
-    proveedores[nombre] = { nombre, modo, host, ...(tokenEnv ? { tokenEnv } : {}), ...(usuarioEnv ? { usuarioEnv } : {}), destinos, ...(alcance ? { alcance } : {}) };
+    const conAmbitos = nombre === 'jira' && esTokenConAmbitos(v.jira_token_tipo, problemas);
+
+    proveedores[nombre] = { nombre, modo, host, ...(tokenEnv ? { tokenEnv } : {}), ...(usuarioEnv ? { usuarioEnv } : {}), destinos, ...(alcance ? { alcance } : {}), ...(conAmbitos ? { tokenConAmbitos: /** @type {const} */ (true) } : {}) };
   }
 
   let operacionesPorSesion = TOPE_POR_DEFECTO;
@@ -366,28 +389,20 @@ export function interpretarIntegraciones(yaml) {
  * @returns {ConfigIntegraciones}
  */
 export function leerConfigIntegraciones(cwd, opciones = {}) {
-  const ruta = join(cwd, '.sdd', 'sdd.config.yaml');
-  const base = interpretarIntegraciones(existsSync(ruta) ? decodificarTexto(readFileSync(ruta)) : '');
+  const base = interpretarIntegraciones(conSusProblemas(() => leerTextoDeConfig(cwd)));
   const { env = process.env } = opciones;
   return aplicarPoliticaDelUsuario(base, env);
 }
 
-/**
- * Texto de un archivo de configuración: UTF-8 (con o sin BOM) o UTF-16 con BOM (el «Unicode» del Bloc de
- * notas y `Out-File` de PowerShell 5.1). Los finales CRLF los tratan los lectores de línea.
- * @param {Buffer} b
- */
-export function decodificarTexto(b) {
-  if (b.length >= 2 && b[0] === 0xff && b[1] === 0xfe) return b.subarray(2).toString('utf16le');
-  if (b.length >= 2 && b[0] === 0xfe && b[1] === 0xff) {
-    const s = Buffer.from(b.subarray(2));
-    s.swap16();
-    return s.toString('utf16le');
+/** Lo que detiene a cualquier lector del archivo, dicho como el resto de problemas de esta sección. @template T @param {() => T} f */
+function conSusProblemas(f) {
+  try { return f(); } catch (e) {
+    if (e instanceof ErrorConfig) throw new ErrorConfigIntegraciones([e.message]);
+    throw e;
   }
-  const t = b.toString('utf8');
-  return t.charCodeAt(0) === 0xfeff ? t.slice(1) : t;
 }
 
+export { decodificarTexto };
 // ── La política del USUARIO manda sobre la del repositorio (revisión 2, H8) ─────────────────────
 
 /** Proveedores (separados por comas, comparación exacta) en los que el USUARIO permite escribir. */

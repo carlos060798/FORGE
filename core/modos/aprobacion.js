@@ -43,7 +43,7 @@ export async function aprobarBajadaDeModo(o) {
     throw new ErrorIdentidad('riesgo_no_valido', `Modo desconocido: «${String(o.nuevo).slice(0, 40)}». Válidos: ${RIESGOS.join(', ')}.`);
   }
   if (typeof o.motivo !== 'string' || o.motivo.trim().length < MIN_MOTIVO) {
-    throw new ErrorIdentidad('sin_motivo', `Bajar de modo exige --motivo "<por qué>" (al menos ${MIN_MOTIVO} caracteres): queda en el registro y en cada informe.`);
+    throw new ErrorIdentidad('sin_motivo', `Bajar de modo exige --motivo "escribe aquí el motivo" (al menos ${MIN_MOTIVO} caracteres): queda en el registro y en cada informe.`);
   }
   const previo = leerEstadoDeModo(o.cwd, env);
   if (previo === null || rangoRiesgo(o.nuevo) >= rangoRiesgo(previo.riesgo)) {

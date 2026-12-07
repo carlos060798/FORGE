@@ -91,6 +91,7 @@ describe("consistency — plantillas requeridas existen", () => {
     "snapshot",
     "glosario",
     "decision-arquitectura",
+    "verificacion",
   ];
 
   const templateFiles = mdFiles("plantillas").map((f) => stem(f));
@@ -103,6 +104,30 @@ describe("consistency — plantillas requeridas existen", () => {
       );
     });
   }
+
+  // Una decisión nace sin aceptar: la acepta el dueño (GOVERNANCE.md, «Cómo se aprueba»)
+  test("la plantilla de decisión de arquitectura nace en «propuesta»", () => {
+    const plantilla = readFile(join(ROOT, "plantillas", "decision-arquitectura.md"));
+    assert.match(plantilla, /^> Estado: propuesta\b/m);
+  });
+
+  // El informe de verificación usa un vocabulario cerrado de tres veredictos: los mismos que fija commands/sdd.verificar.md
+  test("la plantilla de verificación usa los tres veredictos de /sdd.verificar y ninguno más", () => {
+    const VEREDICTOS = ["APROBADA", "APROBADA_CON_OBSERVACIONES", "RECHAZADA"];
+    const plantilla = readFile(join(ROOT, "plantillas", "verificacion.md"));
+    const comando = readFile(join(ROOT, "commands", "sdd.verificar.md"));
+
+    const enPlantilla = plantilla.match(/^veredicto: \[([^\]]+)\]\s*$/m);
+    assert.ok(enPlantilla, "la plantilla no declara «veredicto: [...]» en su frontmatter");
+    assert.deepEqual(enPlantilla[1].split("|").map((v) => v.trim()), VEREDICTOS);
+
+    const enComando = comando.match(/^veredicto: ([A-Z_]+(?: \| [A-Z_]+)*)\s*$/m);
+    assert.ok(enComando, "commands/sdd.verificar.md no declara «veredicto: A | B | C» en su informe");
+    assert.deepEqual(enComando[1].split("|").map((v) => v.trim()), VEREDICTOS);
+
+    // El título de la plantilla lleva el veredicto en un solo marcador
+    assert.match(plantilla, /^## Veredicto: \*\*\[VEREDICTO\]\*\*/m);
+  });
 });
 
 // ─── 5. Constitutional AI — skill existe y es referenciado ───────────────────

@@ -8,6 +8,7 @@
  *
  * Códigos de salida: 0 completado · 1 fallo · 3 revisión humana pendiente · 4 aislamiento no disponible
  *   · 5 sin runner para el lenguaje del proyecto (solo --motor clasico) · 6 falta la clave del proveedor de modelos
+ *   · 7 configuración no válida para lo pedido (modo de riesgo; --motor clasico con sandbox.requerido: true o con revision.modo: exigir)
  *   Para probar sin modelo real: --proveedor stub (o FRAGUA_LLM_PROVIDER=stub en tu entorno); nunca se elige por omisión.
  *   node core/engine-cli.js status [--cwd <path>]
  *   node core/engine-cli.js validate [--cwd <path>] [--spec <path>]
@@ -35,9 +36,12 @@ import { abrirLibroClasico } from './libro-clasico.js';
 import { ErrorProveedorDesconocido, ErrorProveedorNoConfigurado, ErrorClaveAusente, ErrorSdkAusente, ErrorStubNoPedido, ErrorSinHerramientas, crearProvider } from './llm-providers/index.js';
 import { leerVariable, fijarVariable } from './entorno.js';
 import { lineaRevision } from './precios.js';
+import { lineasDeRevision } from './revision/texto.js';
+import { crearTelemetria } from './telemetria/index.js';
 import { circuitBreaker } from './execution-context.js';
 import { cargarTareas, specActiva } from './tareas.js';
-import { leerConfigCiclo, leerRutasProtegidas } from './ciclo/config.js';
+import { eventosDelCiclo } from './spec-del-ciclo.js';
+import { leerConfigCiclo, leerRutasProtegidas, proyectoExigeAislamiento } from './ciclo/config.js';
 import { CicloVerificado, crearLlamador, dirMotorBase, lineaAislamiento, lineasEstadoCiclo, nuevaSesion, sesionActual, tareasSinTerminarEnElProyecto, tienePuntosDeGuardado } from './ciclo/index.js';
 import { adquirir, ErrorBloqueado } from './ciclo/candado.js';
 import { barrerCopiasDeSesiones, barrerMutacionesDeProcesosMuertos } from './ciclo/restos.js';
@@ -46,7 +50,7 @@ import { firmarEvento, identidadDelAprobador, motivoSinAprobacionParaEjecutar } 
 import { comprobarEntorno, construirSandbox } from './sandbox/crear-sandbox.js';
 import { RunnerLocal } from './sandbox/runner-local.js';
 import { lenguajeCubierto } from './sandbox/preparar-imagen.js';
-import { nivelDePruebas } from './ciclo/entorno-pruebas.js';
+import { nivelDePruebas, vigilanteDeEjecucion } from './ciclo/entorno-pruebas.js';
 import { exigirModo } from './modos/puerta.js';
 import { MARCA_SIN_MODELO_REAL } from './modos/garantia.js';
 import { CODIGOS_SALIDA_MODO } from './modos/tabla.js';
@@ -87,8 +91,17 @@ const ok   = (msg) => console.log(`${c.verde('✓')} ${msg}`);
 const warn = (msg) => console.log(`${c.amarillo('⚠')}  ${msg}`);
 const err  = (msg) => { console.error(`${c.rojo('✗')} ${msg}`); process.exit(1); };
 
-/** Desde 5.0.0 el ciclo verificado es el modo por defecto: quien no pueda usarlo debe saber cómo salir de él. */
-const SALIDA_CLASICA = 'Para ejecutar sin el ciclo, en tu equipo y sin aislamiento: --motor clasico (o motor.modo: clasico en sdd.config.yaml).';
+/**
+ * Desde 5.0.0 el ciclo verificado es el modo por defecto: quien no pueda usarlo debe saber cómo salir de él. Si el proyecto
+ * exige aislamiento no hay salida que proponer. @param {boolean} exigido
+ */
+const salidaClasica = (exigido) => (exigido ? '' : 'Para ejecutar sin el ciclo, en tu equipo y sin aislamiento: --motor clasico (o motor.modo: clasico en sdd.config.yaml).');
+const CLASICO_CON_EXIGENCIA = 'El proyecto exige aislamiento (sandbox.requerido: true en .sdd/sdd.config.yaml) y el modo clásico ejecutaría las pruebas EN TU EQUIPO, sin él. '
+  + 'No se ejecutó nada, y --force no lo cambia. Usa el ciclo verificado: quita --motor clasico y, si está, la línea «motor.modo: clasico».';
+/** El modo clásico no tiene paso de revisión: una revisión exigida no se salta en silencio (ADR-74). */
+const CLASICO_CON_REVISION_EXIGIDA = 'El proyecto exige revisión automática (revision.modo: exigir en .sdd/sdd.config.yaml) y el modo clásico no revisa. '
+  + 'No se ejecutó nada, y --force no lo cambia. Usa el ciclo verificado: quita --motor clasico y, si está, la línea «motor.modo: clasico»; o quita la exigencia de revisión.';
+const CLASICO_SIN_REVISION = 'El proyecto pide revisión automática (revision.modo: informar) y el modo clásico no revisa: esta ejecución no se revisa. La hace el ciclo verificado.';
 const info = (msg) => console.log(`${c.azul('❯')} ${msg}`);
 const dim  = (msg) => console.log(c.gris(msg));
 
@@ -149,14 +162,8 @@ const BANNER_STUB = `*** ${MARCA_SIN_MODELO_REAL}: respuestas de relleno del pro
  * @throws {ErrorClaveAusente|ErrorStubNoPedido|ErrorProveedorDesconocido}
  */
 export function exigirProveedorUsable(cwd) {
-  let proveedor;
-  try { proveedor = crearProvider({ cwd }); } catch (e) {
-    if (e instanceof ErrorProveedorDesconocido || e instanceof ErrorProveedorNoConfigurado) throw e;
-    // Configuración ilegible: si tampoco hay señal de proveedor en el entorno, es «no configurado»; si la hay, el error es el de la
-    // configuración y se propaga (antes se caía en Anthropic en silencio: Principio III)
-    if (!leerVariable('LLM_PROVIDER') && !process.env['ANTHROPIC_API_KEY'] && !process.env['OPENAI_API_KEY'] && !process.env['GEMINI_API_KEY'] && !process.env['OLLAMA_BASE_URL']) throw new ErrorProveedorNoConfigurado();
-    throw e;
-  }
+  // Una configuración ilegible se propaga tal cual, con su archivo y su línea: decir «no hay proveedor» escondía la causa
+  const proveedor = crearProvider({ cwd });
   if (proveedor.nombre === 'stub') {
     if (!leerVariable('LLM_PROVIDER')) throw new ErrorStubNoPedido();
     exigirHerramientasSiTurnos(cwd, proveedor);
@@ -206,8 +213,8 @@ function exigirProveedor(cwd, flags) {
       console.error(`${c.rojo('✗')} ${e.message}`);
       process.exit(SALIDA.PROVEEDOR_NO_CONFIGURADO);
     }
-    if (e instanceof ErrorProveedorDesconocido || e instanceof ErrorStubNoPedido) err(e.message);
-    throw e;
+    // Proveedor desconocido, stub no pedido o configuración que no se puede leer: se dice la causa, sin traza
+    err(e instanceof Error ? e.message : String(e));
   }
 }
 
@@ -300,20 +307,30 @@ function registrarEjecucionForzada(cwd, deps, etapa, motivo) {
 /**
  * Prepara el ciclo verificado si el modo es "ciclo"; devuelve null en modo clásico.
  * @param {boolean} nueva       true en `fragua run` (sesión y presupuesto nuevos); false en `fragua resume`
- * @param {string[]} [taskIds]  tareas que se van a lanzar: en `resume`, las que tengan puntos de guardado
- *                              del ciclo se reanudan con el ciclo aunque no se pida
- * @param {{ cli?: DockerCli }} [opciones]  ver `main`
+ * @param {any[]} [tareas]      las que se van a lanzar: en `resume`, las que tengan puntos de guardado del ciclo se
+ *                              reanudan con el ciclo aunque no se pida; en el equipo, solo corren las aprobadas
+ * @param {{ cli?: DockerCli, observar?: (llamada: object) => void }} [opciones]  ver `main`; `observar`, ver la telemetría
  */
-async function prepararCiclo(cwd, flags, deps, apiKey, nueva, taskIds = [], opciones = {}) {
+async function prepararCiclo(cwd, flags, deps, apiKey, nueva, tareas = [], opciones = {}) {
   const previa = sesionActual(cwd);
-  const conPuntos = !nueva && previa?.modo === 'ciclo' && taskIds.some((id) => tienePuntosDeGuardado(cwd, previa.runId, id));
+  const conPuntos = !nueva && previa?.modo === 'ciclo' && tareas.some((t) => tienePuntosDeGuardado(cwd, previa.runId, t.id));
 
+  const modo   = flags['motor'] ?? (conPuntos ? 'ciclo' : undefined);
+  const config = leerConfigCiclo(cwd, { motor: modo });
+  const exigido = proyectoExigeAislamiento(cwd);
+  // La exigencia del proyecto manda sobre la orden: el modo clásico ejecuta en el equipo, y no se degrada en silencio
+  if (exigido && config.motor.modo !== 'ciclo') {
+    console.error(`${c.rojo('✗')} ${CLASICO_CON_EXIGENCIA}`);
+    process.exit(SALIDA.MODO_CONFIGURACION);
+  }
+  if (config.motor.modo !== 'ciclo' && config.revision.modo === 'exigir') {
+    console.error(`${c.rojo('✗')} ${CLASICO_CON_REVISION_EXIGIDA}`);
+    process.exit(SALIDA.MODO_CONFIGURACION);
+  }
   // Relanzar en modo clásico una tarea del ciclo ejecutaría en el equipo, sin aislamiento, lo que escribió un modelo
   if (conPuntos && flags['motor'] === 'clasico' && flags['force'] !== 'true') {
     err('Hay tareas empezadas con el ciclo verificado. Relanzarlas en modo clásico ejecutaría en tu equipo, sin aislamiento, código que escribió un modelo. Usa --motor ciclo, o --force si lo asumes.');
   }
-  const modo   = flags['motor'] ?? (conPuntos ? 'ciclo' : undefined);
-  const config = leerConfigCiclo(cwd, { motor: modo });
   if (config.motor.modo !== 'ciclo') {
     // Ejecutar las pruebas del proyecto en el equipo debe pedirse en el momento: no puede venir solo de un
     // archivo del repositorio (quien clona un proyecto ajeno creería que se ejecuta aislado)
@@ -321,26 +338,30 @@ async function prepararCiclo(cwd, flags, deps, apiKey, nueva, taskIds = [], opci
       err('sdd.config.yaml pide motor.modo: clasico, que ejecuta las pruebas del proyecto EN TU EQUIPO, sin aislamiento. Por seguridad hay que pedirlo en la orden: añade --motor clasico, o quita esa línea para usar el modo aislado.');
     }
     console.error(`${c.amarillo?.('⚠') ?? '⚠'} Modo clásico (--motor clasico): las pruebas de tu proyecto se ejecutan en tu equipo, sin aislamiento.`);
+    if (config.revision.modo === 'informar') warn(CLASICO_SIN_REVISION);
     return null;
   }
 
   // Todo lo que puede fallar antes de gastar o de cambiar nada, primero
   const etapa = deps.fsm.currentStep();
+  // La etapa es de otra especificación: lo que se ejecutaría no cuenta para la activa, ni en su plan ni en su evidencia
+  const ajeno = deps.fsm.cicloAjeno();
+  if (ajeno && flags['force'] !== 'true') err(`${ajeno.motivo} (--force lo omite, y queda registrado)`);
   const avanza = etapa === 'tasks' && deps.fsm.availableTransitions().includes('code');
   if (etapa !== 'code' && !avanza && flags['force'] !== 'true') {
-    err(`El ciclo verificado solo se ejecuta en la etapa "code" (etapa actual: "${etapa}"). Avanza con "fragua step code" o añade --force. ${SALIDA_CLASICA}`);
+    err(`El ciclo verificado solo se ejecuta en la etapa "code" (etapa actual: "${etapa}"). Avanza con "fragua step code" o añade --force. ${salidaClasica(exigido)}`.trimEnd());
   }
   // Forzado fuera de su etapa: desde una etapa anterior a `plan` la puerta de la spec no aplica, así que sin esto `--force` ejecutaba
   // el ciclo sin dejar nada escrito (hallazgo de la revisión de documentación, 2026-12-04)
-  if (etapa !== 'code' && !avanza) {
-    warn(`ciclo verificado fuera de la etapa "code", forzado (--force): la etapa actual es "${etapa}". Queda registrado.`);
-    registrarEjecucionForzada(cwd, deps, etapa, `ciclo verificado ejecutado fuera de la etapa "code" (--force); etapa actual: "${etapa}"`);
+  if ((etapa !== 'code' && !avanza) || ajeno) {
+    warn(`ciclo verificado fuera de la etapa "code", forzado (--force): la etapa actual es "${etapa}"${ajeno ? ` y es de la especificación «${ajeno.delCiclo}», no de la activa «${ajeno.activa}»` : ''}. Queda registrado.`);
+    registrarEjecucionForzada(cwd, deps, etapa, `ciclo verificado ejecutado fuera de la etapa "code" (--force); etapa actual: "${etapa}"${ajeno ? `, de la especificación ${ajeno.delCiclo} con ${ajeno.activa} activa` : ''}`);
   }
 
   // Dónde corren las pruebas lo eligió la persona en su spec aprobada (ADR-65); sin elección, aisladas
   /** @type {{ nivel: 'aislado'|'local', aviso?: string }} */
   let nivel = { nivel: 'aislado' };
-  try { nivel = nivelDePruebas(cwd, deps.store.read()); } catch (e) { err(e instanceof Error ? e.message : String(e)); }
+  try { nivel = nivelDePruebas(cwd, deps.store.read(), process.env, { tareas }); } catch (e) { err(e instanceof Error ? e.message : String(e)); }
   const enEquipo = nivel.nivel === 'local';
   if (nivel.aviso) warn(nivel.aviso);
   if (enEquipo && !lenguajeCubierto(deps.stack.lenguaje)) err(`El ciclo no cubre todavía proyectos en "${deps.stack.lenguaje}".`);
@@ -349,15 +370,20 @@ async function prepararCiclo(cwd, flags, deps, apiKey, nueva, taskIds = [], opci
     ? /** @type {const} */ ({ ok: true, cli: undefined, version: '' })
     : await comprobarEntorno({ cwd, lenguaje: deps.stack.lenguaje, testCmd: deps.stack.test_cmd, runtime: config.sandbox.runtime, cli: opciones.cli });
   if (entorno.ok === false) {
-    if (entorno.causa === 'proyecto') err(`${entorno.error} ${SALIDA_CLASICA}`);
+    const alternativa = () => { if (!exigido) console.error('  ' + salidaClasica(false)); };
+    if (entorno.causa === 'proyecto') err(`${entorno.error} ${salidaClasica(exigido)}`.trimEnd());
     console.error(`${c.rojo('✗')} ${entorno.error}`);
+    if (exigido) console.error('  El proyecto exige aislamiento (sandbox.requerido: true): sin él no se ejecuta nada.');
     if (entorno.causa === 'runtime_no_permitido') {
-      console.error('  ' + SALIDA_CLASICA);
+      alternativa();
     } else if (entorno.causa === 'docker') {
       console.error('  El ciclo verificado no ejecuta código generado fuera del entorno aislado.');
       console.error('  Arranca Docker y vuelve a intentarlo.');
-      console.error('  O elige probar en tu equipo, sin aislamiento: pon «pruebas_en: equipo» en la cabecera de la especificación y apruébala (fragua aprobar spec).');
-      console.error('  ' + SALIDA_CLASICA);
+      if (!exigido) console.error('  O elige probar en tu equipo, sin aislamiento: pon «pruebas_en: equipo» en la cabecera de la especificación y apruébala (fragua aprobar spec).');
+      alternativa();
+    } else if (entorno.causa === 'aislamiento_so_no_disponible') {
+      // El mensaje ya dice qué falta y que no se ejecutó nada (core/sandbox/aislamiento-so.js)
+      console.error('  El ciclo verificado no empieza con un aislamiento distinto del que pediste.');
     } else {
       // Un mecanismo de aislamiento pedido que Docker no tiene: mismo desenlace que «sin aislamiento»
       console.error('  El ciclo verificado no empieza con un aislamiento distinto del que pediste.');
@@ -377,13 +403,14 @@ async function prepararCiclo(cwd, flags, deps, apiKey, nueva, taskIds = [], opci
   }
   process.on('exit', liberar);
 
-  // De "tareas generadas" a "construcción" no hay ninguna condición: se avanza solo, ya sin riesgo de salir con error
-  if (avanza && deps.fsm.advance('code').ok) info('Etapa del proyecto: tasks → code');
+  // De "tareas generadas" a "construcción" se avanza solo, ya sin riesgo de salir con error: la prueba en rojo que exige
+  // `fragua step code` la impone el propio ciclo antes de escribir la implementación (ADR-20)
+  if (avanza && deps.fsm.advance('code', false, { verificarEvidencia: () => null }).ok) info('Etapa del proyecto: tasks → code');
 
   const sesion   = nueva || !previa ? nuevaSesion(cwd) : previa;
   const dirMotor = path.join(dirMotorBase(cwd), sesion.runId);
   const sandbox  = enEquipo
-    ? new RunnerLocal({ runId: sesion.runId, dirMotor, lenguaje: deps.stack.lenguaje, testCmd: deps.stack.test_cmd, timeoutMs: config.sandbox.timeout_s * 1000, salidaMaxBytes: config.sandbox.salida_max_bytes })
+    ? new RunnerLocal({ runId: sesion.runId, dirMotor, lenguaje: deps.stack.lenguaje, testCmd: deps.stack.test_cmd, timeoutMs: config.sandbox.timeout_s * 1000, salidaMaxBytes: config.sandbox.salida_max_bytes, vigilar: vigilanteDeEjecucion(cwd, deps.store.read()) })
     : construirSandbox({ runId: sesion.runId, dirMotor, cli: /** @type {any} */ (cli), lenguaje: deps.stack.lenguaje, testCmd: deps.stack.test_cmd, sandbox: config.sandbox });
   const barridos = await sandbox.barrerHuerfanos();
   if (barridos > 0) warn(`Se eliminaron ${barridos} contenedor(es) de una ejecución anterior.`);
@@ -401,13 +428,16 @@ async function prepararCiclo(cwd, flags, deps, apiKey, nueva, taskIds = [], opci
     runner: sandbox, testCmd: deps.stack.test_cmd,
     vetadas: leerRutasProtegidas(cwd),
     specPath: spec ? path.join(cwd, '.sdd', 'especificaciones', String(spec), 'spec.md') : undefined,
+    observar: opciones.observar,
+    // Memoria del ciclo al cerrar con éxito (CA-005, ADR-77): una entrada determinista por archivo tocado, sin llamar a un modelo ni gastar; `motor.memoria_en_prompt: no` la apaga
+    memoriaDeCiclo: true,
   });
   const tope = `tope $${(ciclo.libro.tope() ?? config.presupuesto.tope_usd).toFixed(2)}`;
   if (enEquipo) {
     deps.log.append('custom', { message: 'Pruebas en el equipo, sin aislamiento', aviso: 'aislamiento_local', nivel: 'local', spec: spec ? String(spec) : null }, {});
     info(`Motor: ciclo en tu equipo, sin aislamiento · sesión ${sesion.runId} · ${tope}`);
   } else {
-    info(`Motor: ciclo verificado · sesión ${sesion.runId} · ${tope} · Docker ${version} · aislamiento: ${config.sandbox.runtime || 'el de Docker por defecto'}`);
+    info(`Motor: ciclo verificado · sesión ${sesion.runId} · ${tope} · ${'mecanismoSo' in entorno ? `aislado-so con ${version} (sin contenedor, sin límites de recursos)` : `Docker ${version} · aislamiento: ${config.sandbox.runtime || 'el de Docker por defecto'}`}`);
   }
   return { ciclo, config, dirMotor };
 }
@@ -436,7 +466,31 @@ const MOTIVOS_LEGIBLES = {
   perfil:          'el perfil de un rol no se pudo resolver o es ahora más estrecho que con el que empezó la tarea (mira el detalle)',
   puerta:          'las pruebas pasan, pero una puerta de calidad declarada no pasa (mira el detalle)',
   regresion:       'las pruebas declaradas en no_cambiar no pasan, o la declaración no es válida (mira el detalle)',
+  revision_incompleta: 'las pruebas pasan, pero la revisión automática exigida no se completó (mira el detalle)',
 };
+
+/** Lo que la revisión automática dijo de las tareas que acaban de correr. @param {any} result */
+function informarRevisionAutomatica(result) {
+  for (const t of [...(result.completedTasks ?? []), ...(result.pausedTasks ?? [])]) {
+    const [titulo, ...resto] = lineasDeRevision(t.taskId, t.ciclo?.revisionAutomatica);
+    if (titulo === undefined) continue;
+    info(titulo);
+    for (const l of resto) console.log(l);
+  }
+}
+
+/**
+ * Envía la traza de la orden, si la persona activó la telemetría (ADR-76). No cambia el resultado ni el código de salida.
+ * @param {ReturnType<typeof crearTelemetria>} telemetria @param {any} result  null si la orden terminó en error
+ * @param {{ ciclo: CicloVerificado } | null} motor
+ */
+async function exportarTrazas(telemetria, result, motor) {
+  if (!telemetria) return;
+  const resultado = !result ? 'error' : result.pausedTasks?.length > 0 ? 'revision' : result.ok ? 'ok' : 'fallo';
+  const r = await telemetria.cerrar({ resultado, sesion: motor?.ciclo.o.runId });
+  if (r.aviso) warn(r.texto);
+  else info(r.texto);
+}
 
 /** Explica por qué se pausó cada tarea y qué puede decidir la persona. No gasta nada. */
 function informarRevision(pausadas) {
@@ -459,7 +513,7 @@ async function cmdStatus(cwd) {
   const { store, log, fsm, stack } = buildDeps(cwd);
   const estado     = store.read();
   const step       = fsm.currentStep();
-  const taskStates = log.replayTaskStates();
+  const taskStates = log.replayTaskStates(eventosDelCiclo(log.readAll(), estado));
   const completed  = [...taskStates.values()].filter(v => v.estado === 'completada').length;
   const total      = taskStates.size;
 
@@ -498,7 +552,10 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
     return;
   }
 
-  const taskStates = log.replayTaskStates();
+  // Lo registrado es del ciclo de otra especificación: no se retoma con la activa
+  const ajeno = fsm.cicloAjeno();
+  if (ajeno) err(ajeno.motivo);
+  const taskStates = log.replayTaskStates(eventosDelCiclo(log.readAll(), store.read()));
   const pendientes = [...taskStates.entries()].filter(([, v]) => v.estado !== 'completada');
   const step       = log.lastPipelineStep() ?? fsm.currentStep();
 
@@ -570,7 +627,8 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
 
   console.log(`\n🔄 Relanzando ${tareasParaCorrer.length} tarea(s) fallidas/interrumpidas...`);
 
-  const motor = await prepararCiclo(cwd, flags, deps, apiKey, false, tareasParaCorrer.map((t) => t.id), opciones);
+  const telemetria = crearTelemetria({ comando: 'resume', cwd });
+  const motor = await prepararCiclo(cwd, flags, deps, apiKey, false, tareasParaCorrer, { ...opciones, observar: telemetria?.observar });
   const runner = motor ? undefined : runnerClasico(deps, cwd);
   if (!motor && flags['force'] !== 'true') {
     // Mismo riesgo que en `run`: otra tarea del ciclo pausada tiene codigo de un modelo en el proyecto
@@ -586,8 +644,10 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
   try {
     result = await orch.run(tareasParaCorrer, apiKey);
   } catch (e) {
+    await exportarTrazas(telemetria, null, motor);
     err(e instanceof Error ? e.message : String(e));
   }
+  await exportarTrazas(telemetria, result, motor);
 
   console.log('');
   const pausadas = [
@@ -597,6 +657,7 @@ async function cmdResume(cwd, flags = {}, opciones = {}) {
   for (const t of result.failedTasks) {
     console.log(`  ${c.rojo('✗')} ${t.taskId} (${t.agente}): ${t.error?.slice(0, 120) ?? 'sin detalle'}`);
   }
+  informarRevisionAutomatica(result);
   if (pausadas.length > 0) {
     informarRevision(pausadas);
     process.exit(SALIDA.REVISION);
@@ -643,7 +704,8 @@ async function cmdRun(cwd, flags, opciones = {}) {
     err('No hay tareas para ejecutar. Usa --tasks <archivo.json> o genera las tareas con /sdd.tareas.');
   }
 
-  const motor = await prepararCiclo(cwd, flags, deps, apiKey, true, [], opciones);
+  const telemetria = crearTelemetria({ comando: 'run', cwd });
+  const motor = await prepararCiclo(cwd, flags, deps, apiKey, true, tasks, { ...opciones, observar: telemetria?.observar });
   const runner = motor ? undefined : runnerClasico(deps, cwd);
   if (!motor && flags['force'] !== 'true') {
     // Una sesión del ciclo sin terminar deja código de un modelo en el proyecto: el modo clásico
@@ -672,10 +734,13 @@ async function cmdRun(cwd, flags, opciones = {}) {
   try {
     result = await orch.run(tasks, apiKey);
   } catch (e) {
+    await exportarTrazas(telemetria, null, motor);
     err(e instanceof Error ? e.message : String(e));
   }
+  await exportarTrazas(telemetria, result, motor);
 
   console.log('');
+  informarRevisionAutomatica(result);
   if (result.pausedTasks?.length > 0) {
     informarRevision(result.pausedTasks.map(t => ({ taskId: t.taskId, motivo: t.ciclo?.revision?.motivo, detalle: t.ciclo?.revision?.detalle })));
     process.exit(SALIDA.REVISION);
