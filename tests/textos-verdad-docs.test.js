@@ -8,7 +8,7 @@
 import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -141,6 +141,7 @@ describe("C0-09 (documentos): lo que quedó a medias se declara", () => {
   });
 
   test("PRUEBAS-DEL-DUENO.md §3: medir.mjs no ejercita el ciclo y cómo pasarle --eventos", () => {
+    if (!existsSync(join(RAIZ, "docs/PRUEBAS-DEL-DUENO.md"))) return; // no viaja en la copia pública (docs/no-publicables.txt)
     const t = leer("docs/PRUEBAS-DEL-DUENO.md");
     const i = t.indexOf("## 3.");
     const s = t.slice(i, t.indexOf("\n## ", i + 5));

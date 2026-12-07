@@ -510,6 +510,11 @@ describe("alcance de la prueba", () => {
         : e.frase.test(leer(e.archivo));
       assert.ok(declarado, `${e.prefijo}: ya no se declara instantánea fechada, así que vuelve a contrastarse (quita su exención de EXENTOS_DECLARADOS)`);
     }
-    for (const c of CARPETAS_APARTADAS) assert.ok(existsSync(join(RAIZ, c)) && statSync(join(RAIZ, c)).isDirectory(), `docs/no-publicables.txt aparta ${c}, que no existe`);
+    // En la copia pública faltan las carpetas de docs/no-publicables.txt por diseño; las demás deben existir siempre.
+    const noPublicables = leer("docs/no-publicables.txt").split(/\r?\n/).map((l) => l.trim());
+    for (const c of CARPETAS_APARTADAS) {
+      if (noPublicables.includes(c) && !existsSync(join(RAIZ, c))) continue;
+      assert.ok(existsSync(join(RAIZ, c)) && statSync(join(RAIZ, c)).isDirectory(), `docs/no-publicables.txt aparta ${c}, que no existe`);
+    }
   });
 });

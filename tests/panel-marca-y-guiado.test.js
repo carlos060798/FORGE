@@ -217,7 +217,7 @@ describe("CA-002: lo que lee una persona dice Fragua", () => {
   });
 
   test("CA-002-02: las guías enseñan el mensaje de ahora", () => {
-    for (const r of ["README.md", "README.en.md", "docs/PROBAR-EN-5-MINUTOS.md", "docs/TROUBLESHOOTING.md", "docs/PRUEBA-MANUAL-F5.md", "docs/guia-desde-cero/04-ciclo-y-seguridad.md", "docs/guia-desde-cero/06-ejemplos.md"]) {
+    for (const r of ["README.md", "README.en.md", "docs/PROBAR-EN-5-MINUTOS.md", "docs/TROUBLESHOOTING.md", "docs/PRUEBA-MANUAL-F5.md", "docs/guia-desde-cero/04-ciclo-y-seguridad.md", "docs/guia-desde-cero/06-ejemplos.md"].filter((r) => existsSync(join(ROOT, r)))) {
       assert.doesNotMatch(leer(r), /FORGE (detuvo|evitó|detectó) /, r);
     }
   });
