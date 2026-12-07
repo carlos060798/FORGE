@@ -15,7 +15,8 @@
       "description": "Experimental. Beta pública. Fragua es un framework de desarrollo guiado por especificaciones en español: una persona aprueba la especificación, otro rol escribe las pruebas, el veredicto lo da el código de salida y un tope de gasto limita las llamadas al modelo. Referencia: Claude Code en Windows; las demás herramientas son experimentales. 14 agentes, 38 comandos y 30 skills. Motor con proveedores Anthropic, OpenAI y compatibles, Ollama y Gemini. Qué recibe cada herramienta y cómo queda en ella el guardián: docs/ANFITRIONES.md.",
       "version": "5.0.0-beta.1",
       "author": {
-        "name": "Carlos Danilo Angarita"
+        "name": "Carlos Danilo Angarita",
+        "email": "daniloangaritagarcia@gmail.com"
       },
       "homepage": "https://github.com/carlos060798/FORGE",
       "license": "MIT",
