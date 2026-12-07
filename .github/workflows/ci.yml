@@ -62,7 +62,7 @@ jobs:
       # El registro entero: la anotación corta el detalle y los registros de un trabajo exigen sesión
       - name: Subir el registro de las pruebas
         if: failure()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: registro-linux-node-${{ matrix.node-version }}
           path: prueba-linux.log
@@ -111,7 +111,7 @@ jobs:
       # El registro entero: la anotación corta el detalle y los registros de un trabajo exigen sesión
       - name: Subir el registro de las pruebas
         if: failure()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: registro-windows
           path: prueba-windows.log
@@ -157,7 +157,7 @@ jobs:
 
       - name: Subir el registro de las pruebas
         if: failure()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: registro-macos
           path: prueba-macos.log
@@ -197,7 +197,7 @@ jobs:
 
       - name: Subir salida
         if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: informe-cuarentena
           path: informes/
@@ -263,7 +263,7 @@ jobs:
 
       - name: Subir informes
         if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: informes-evidencia
           path: informes/
