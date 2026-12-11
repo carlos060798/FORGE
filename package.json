@@ -114,7 +114,7 @@
     "acorn": "^8.17.0"
   },
   "optionalDependencies": {
-    "@anthropic-ai/sdk": "^0.132.1"
+    "@anthropic-ai/sdk": "^1.18.0"
   },
   "devDependencies": {
     "@types/node": "^26.0.1",
