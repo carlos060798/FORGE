@@ -111,7 +111,7 @@
     "tag": "beta"
   },
   "dependencies": {
-    "acorn": "^8.17.0"
+    "acorn": "^8.19.2"
   },
   "optionalDependencies": {
     "@anthropic-ai/sdk": "^0.132.1"
