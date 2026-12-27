@@ -1,10 +1,12 @@
 # 1. La idea
 
+> **Foto del 2026-11-28:** lo que este capítulo dice del paquete, de ramas y de pruebas es de esos días. La 5.0.0-beta.1 está en npm desde el 2026-12-07; la 5.0.0-beta.3 no está publicada.
+>
 > **Estado (2026-12-06): guía histórica del 2026-11-28, conservada en el paquete como referencia. No es el punto de entrada y, por ahora, no se recomienda a quien llega** (decisión provisional, pendiente de la persona titular: T-18). Para empezar, lee [QUE-ES-FRAGUA.md](../QUE-ES-FRAGUA.md) y el [índice de la documentación](../0-INDICE.md). Las cifras, salidas y estados de este capítulo son de su fecha; lo vigente está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) y [GARANTIAS-Y-LIMITES.md](../GARANTIAS-Y-LIMITES.md). Fragua es una beta experimental, no apta para producción: las herramientas objetivo son Claude Code y Codex CLI, las demás son experimentales o no se han probado en una sesión real, y Windows es la referencia. Este capítulo no compara Fragua con otras herramientas: la comparación que traía se retiró el 2026-12-06 porque salía de resúmenes de buscador, no de pruebas.
 
 > Escrito el 2026-11-28 para una persona que no conoce el proyecto, que quizá ya usa un asistente de programación con inteligencia artificial y quiere saber, sin adornos, qué problema intenta resolver Fragua, cómo lo hace y qué no debe esperar de él.
 
-Fecha de los hechos: 2026-11-28, sobre el commit `5e83456`. Versión descrita: `5.0.0-beta.1` (beta, sin publicar en npm).
+Fecha de los hechos: 2026-11-28, sobre el commit `5e83456`. Versión descrita: `5.0.0-beta.1` (beta; en esa fecha todavía sin publicar en npm).
 
 > **Actualización 2026-11-29 (rama local `tmp/unificar`, ya histórica: no es la referencia vigente; lo vigente está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md)).** Este capítulo se escribió sobre `5e83456`. Desde entonces se integraron en esa rama el arreglo del guardián en proyectos `commonjs` (D2), el endurecimiento del guardián (fases 1A y 1B), la fusión de `settings.json` en `init`, `--help` por subcomando, la constitución provisional y la corrección de los fixtures de las pruebas (D13). Las salidas «reales» de los ejemplos **no se volvieron a ejecutar** salvo donde se dice lo contrario; donde una salida cambió, lo indica una nota «Actualización». Los puntos abiertos del guardián siguen en [el capítulo 4](04-ciclo-y-seguridad.md#4-lo-que-esta-seguridad-no-hace).
 
@@ -352,7 +354,7 @@ Esta sección tiene el mismo peso que las secciones anteriores. Está construida
 | Un generador «no-code» | El README dice «No (todavía)» a quien espera no-code: necesitas Docker, una clave de API y leer los veredictos del ciclo. Ojo: el DOFA (D12) señala que el comando `/forge` se dirige a un «citizen developer» y promete «yo me encargo del resto», lo que contradice ese mensaje **[V]**. |
 | Un servicio | No hay servidor de Fragua. Lo único que sale de tu equipo son las llamadas al proveedor del modelo (`docs/introduction.md`). |
 | Un reemplazo de la revisión humana | El proyecto recomienda revisar el diff y ejecutar las pruebas tú antes de hacer commit (`docs/limitations.md`). |
-| Un producto maduro | Un solo mantenedor, paquete sin publicar, ninguna herramienta de terceros probada (DOFA, D8) **[V]**. |
+| Un producto maduro | Un solo mantenedor, paquete entonces sin publicar, ninguna herramienta de terceros probada (DOFA, D8) **[V]**. |
 | Una herramienta para tareas de cinco minutos | Para una tarea puntual, el recorrido spec, plan y tareas cuesta más que el cambio (`docs/limitations.md`). |
 | Una capa de seguridad completa | El guardián es una red de seguridad; hay rodeos conocidos (D5). |
 
@@ -378,7 +380,7 @@ Lista del DOFA, en el orden en que importan a quien llega por primera vez. Todas
 3. **`fragua ui` no arrancaba en Windows (D7).** Corregido después (`pathToFileURL` en `cli/comandos/ui.js`); sin probar en una sesión real.
 4. **El guardián quedaba roto tras `init` en proyectos `"type": "commonjs"` (D2).** Corregido en 5.0.0-beta.1 (`init` copia `guardian/package.json` con `"type": "module"`); sin probar en una sesión real.
 5. **Documentación desactualizada o contradictoria (D6).** Cifras viejas, una ayuda que enseña una sintaxis que ya no existe, y `fragua --help` que entonces no listaba `aprobar` (hoy sí lo lista). Un ejemplo que vi yo: la constitución del repositorio habla de «dos dependencias» y el DOFA cuenta tres.
-6. **Riesgo por nombres sin publicar (A7).** La documentación usa `npx fragua …` en varios sitios (el 2026-11-29 `fragua --help` ya no recomienda `fragua mcp`, pero otros documentos siguen con `npx fragua`; se corrige en la fase de documentación); como el paquete no está publicado, `npx` ejecutaría lo que exista con ese nombre en npm. El README avisa de que `npx forge` descarga otro paquete.
+6. **Riesgo por nombres sin publicar (A7).** La documentación usa `npx fragua …` en varios sitios (el 2026-11-29 `fragua --help` ya no recomienda `fragua mcp`, pero otros documentos siguen con `npx fragua`; se corrige en la fase de documentación); como el paquete no estaba publicado en esa fecha, `npx` ejecutaría lo que exista con ese nombre en npm. El README avisa de que `npx forge` descarga otro paquete.
 7. **El marco no se aplica a sí mismo del todo (D4).** 53 especificaciones: 25 en borrador, 17 en implementación, 11 aprobadas y ninguna completada.
 8. **Superficie grande (D9).** Muchos archivos copiados a tu proyecto y varias órdenes que tardan según la máquina; la guía no da tiempos porque los de su fecha no se repitieron.
 
@@ -427,7 +429,7 @@ Un desarrollador que usa Claude Code a diario, en Windows con Docker Desktop, co
 
 ### Un matiz que sirve a otro público
 
-El DOFA (F7, O5) señala que `fragua verificar` funciona sin modelo, se expone por MCP y la metodología puede exportarse a Spec Kit y OpenSpec **[C]**. Es decir, la verificación se puede usar separada del resto. Esto *no* está comprobado por mí; lo cito como un camino posible, no como una capacidad que haya ejecutado.
+El DOFA (F7, O5) señala que `fragua verificar` funciona sin modelo, se expone por MCP y la metodología puede exportarse a archivos (formato propio de Fragua, no conforme con Spec Kit ni OpenSpec) **[C]**. Es decir, la verificación se puede usar separada del resto. Esto *no* está comprobado por mí; lo cito como un camino posible, no como una capacidad que haya ejecutado.
 
 ---
 
@@ -455,7 +457,7 @@ flowchart LR
 
 ### Lo que no deberías esperar hoy
 
-- Instalar con `npm install -g fragua`: el paquete no está publicado. Hoy se instala clonando el repositorio.
+- Instalar con `npm install -g fragua`: el 2026-11-28 el paquete no estaba publicado (la beta.1 se instala desde npm con `npm install -g fragua@beta` desde el 2026-12-07).
 - Que el camino del README funcione sin tropiezos a la primera (D3, D6, D13).
 - Que una persona sin conocimientos técnicos lo use sola.
 - Soporte con plazos: una persona mantiene el proyecto y no hay plazos garantizados.
@@ -487,7 +489,7 @@ Fragua es un marco de trabajo para desarrollar software con un asistente de inte
 
 **Qué no es.** No es «no-code». No garantiza que el código sea correcto: unas pruebas pobres dan un verde sin valor. Su guardián es una red de seguridad con rodeos conocidos. La aprobación humana demuestra que alguien ejecutó la aprobación, no que la leyera, y un agente con tu mismo usuario podría falsificarla.
 
-**Estado.** Versión `5.0.0-beta.1`, sin publicar en npm, un solo mantenedor. Con modelo real solo se probó Anthropic. El aislamiento se probó con Docker real solo en Windows. La CI del 2026-11-28 pasó sobre un commit y quedó en rojo sobre el siguiente (40 pruebas fallaron en `fragua run` y `fragua resume`, por fixtures; periodo ya cerrado, ver ESTADO-ACTUAL.md). El propio repositorio no aplica del todo su regla de aprobación humana: aprobó 11 especificaciones en bloque por delegación y su constitución sigue pendiente de ratificación.
+**Estado.** Versión `5.0.0-beta.1` (en esa fecha sin publicar en npm), un solo mantenedor. Con modelo real solo se probó Anthropic. El aislamiento se probó con Docker real solo en Windows. La CI del 2026-11-28 pasó sobre un commit y quedó en rojo sobre el siguiente (40 pruebas fallaron en `fragua run` y `fragua resume`, por fixtures; periodo ya cerrado, ver ESTADO-ACTUAL.md). El propio repositorio no aplica del todo su regla de aprobación humana: aprobó 11 especificaciones en bloque por delegación y su constitución sigue pendiente de ratificación.
 
 **Para quién.** Un desarrollador que ya usa Claude Code, en Windows con Docker, con un proyecto pequeño en JavaScript, TypeScript, Python o Go que ya tenga pruebas. No para equipos regulados, ni para quien esté en Linux o macOS esperando garantías, ni para quien busque ahorros medidos.
 

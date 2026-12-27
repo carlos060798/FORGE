@@ -9,7 +9,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { detectStack } from "../core/stack-detector.js";
-import { runnerForStack, ErrorRunnerNoDisponible } from "../core/runners/index.js";
+import { comprobarProyecto } from "../core/sandbox/preparar-imagen.js";
 
 /** @param {Record<string,string>} archivos */
 function carpeta(archivos) {
@@ -41,22 +41,10 @@ describe("detección del sitio estático (RF-001)", () => {
     try { assert.equal(detectStack(d).lenguaje, "unknown"); } finally { rmSync(d, { recursive: true, force: true }); }
   });
 
-  test("CA-001-04: forge run no tiene ejecutor para el sitio estático y remite a la orden de comprobación", () => {
+  test("CA-001-04: forge run no ejecuta nada en un sitio estático: no hay imagen para él", () => {
     const d = carpeta({ "index.html": "<!doctype html>" });
     try {
-      const stack = detectStack(d);
-      assert.throws(() => runnerForStack(stack, d), (e) => {
-        assert.ok(e instanceof ErrorRunnerNoDisponible);
-        assert.equal(e.code, "runner_no_disponible");
-        assert.equal(e.lenguaje, "estatico");
-        assert.match(e.message, /comprobar-sitio/);
-        return true;
-      });
+      assert.match(String(comprobarProyecto(d, detectStack(d).lenguaje, "")), /no cubre todavía proyectos en "estatico"/);
     } finally { rmSync(d, { recursive: true, force: true }); }
-  });
-
-  test("el mensaje de «sin ejecutor» de otros lenguajes no menciona la orden del camino ligero", () => {
-    const e = new ErrorRunnerNoDisponible("java");
-    assert.doesNotMatch(e.message, /comprobar-sitio/);
   });
 });

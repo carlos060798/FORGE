@@ -5,6 +5,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { usaPytest } from './pytest-deteccion.js';
+import { LENGUAJES, leerDecision } from './decision-tecnica.js';
 
 /**
  * @typedef {'typescript'|'javascript'|'python'|'go'|'rust'|'java'|'csharp'|'ruby'|'php'|'dart'|'estatico'|'unknown'} Lenguaje
@@ -22,21 +23,42 @@ import { usaPytest } from './pytest-deteccion.js';
  * @property {string[]} señales
  */
 
-/** @param {string} [cwd] @returns {StackInfo} */
+/**
+ * La decisión de tecnología (E4-03) manda sobre lo que digan los manifiestos. Sin ella, o si no se entiende (eso lo
+ * detienen la firma y el arranque), se adivina como siempre.
+ * @param {string} [cwd] @returns {StackInfo}
+ */
 export function detectStack(cwd = process.cwd()) {
-  const señales = [];
-  const exists = (f) => fs.existsSync(path.join(cwd, f));
-  const read = (f) => { try { return fs.readFileSync(path.join(cwd, f), 'utf8'); } catch { return ''; } };
+  let decision = null;
+  try { decision = leerDecision(cwd); } catch { /* ilegible */ }
+  if (decision === null) return detectarPorManifiesto(cwd);
+
+  const d = detectarPorManifiesto(cwd, decision.lenguaje);
+  const señales = [`${decision.ruta}: ${decision.lenguaje}`, ...d.señales];
+  let test_cmd = d.test_cmd;
+  if (decision.orden_de_pruebas) {
+    if (LENGUAJES[decision.lenguaje].ordenes.includes(decision.orden_de_pruebas)) test_cmd = decision.orden_de_pruebas;
+    else señales.push('orden_de_pruebas de la decisión no está entre las conocidas: no se usa');
+  }
+  return { ...d, framework: decision.marco ?? d.framework, base_datos: decision.datos ?? d.base_datos, test_cmd, confianza: 'alta', señales };
+}
+
+/** @param {string} cwd @param {string} [decidido]  lenguaje ya decidido: no se mira qué manifiesto hay @returns {StackInfo} */
+function detectarPorManifiesto(cwd, decidido) {
+  /** @type {string[]} */ const señales = [];
+  const es = (/** @type {string[]} */ lenguajes, /** @type {() => boolean} */ hay) => (decidido ? lenguajes.includes(decidido) : hay());
+  const exists = (/** @type {string} */ f) => fs.existsSync(path.join(cwd, f));
+  const read = (/** @type {string} */ f) => { try { return fs.readFileSync(path.join(cwd, f), 'utf8'); } catch { return ''; } };
   const contains = (content, ...terms) => terms.some(t => content.toLowerCase().includes(t.toLowerCase()));
 
-  if (exists('package.json')) {
+  if (es(['javascript', 'typescript'], () => exists('package.json'))) {
     const pkg = read('package.json');
     let pkgJson = {};
     try { pkgJson = JSON.parse(pkg); } catch { /* ignorar */ }
     // `null`, una lista o un texto son JSON válido pero no un manifiesto: sin esto, `null` rompía `fragua run` con un TypeError
     if (!pkgJson || typeof pkgJson !== 'object' || Array.isArray(pkgJson)) pkgJson = {};
 
-    const isTS = exists('tsconfig.json') || exists('tsconfig.base.json');
+    const isTS = decidido ? decidido === 'typescript' : exists('tsconfig.json') || exists('tsconfig.base.json');
     const lenguaje = isTS ? 'typescript' : 'javascript';
     if (isTS) señales.push('tsconfig.json presente');
     señales.push('package.json presente');
@@ -84,7 +106,7 @@ export function detectStack(cwd = process.cwd()) {
     return { lenguaje, runtime: 'Node.js', framework, base_datos, test_cmd, lint_cmd, build_cmd, install_cmd, confianza: 'alta', señales };
   }
 
-  if (exists('pyproject.toml') || exists('setup.py') || exists('requirements.txt')) {
+  if (es(['python'], () => exists('pyproject.toml') || exists('setup.py') || exists('requirements.txt'))) {
     señales.push(exists('pyproject.toml') ? 'pyproject.toml' : exists('setup.py') ? 'setup.py' : 'requirements.txt');
     const toml = read('pyproject.toml');
     const req = read('requirements.txt');
@@ -111,7 +133,7 @@ export function detectStack(cwd = process.cwd()) {
     };
   }
 
-  if (exists('go.mod')) {
+  if (es(['go'], () => exists('go.mod'))) {
     señales.push('go.mod presente');
     const gomod = read('go.mod');
     let framework = null;
@@ -122,7 +144,7 @@ export function detectStack(cwd = process.cwd()) {
     return { lenguaje: 'go', runtime: 'Go', framework, base_datos: null, test_cmd: 'go test ./...', lint_cmd: 'golangci-lint run', build_cmd: 'go build ./...', install_cmd: 'go mod download', confianza: 'alta', señales };
   }
 
-  if (exists('Cargo.toml')) {
+  if (es(['rust'], () => exists('Cargo.toml'))) {
     señales.push('Cargo.toml presente');
     const cargo = read('Cargo.toml');
     let framework = null;
@@ -132,7 +154,7 @@ export function detectStack(cwd = process.cwd()) {
     return { lenguaje: 'rust', runtime: 'Rust', framework, base_datos: null, test_cmd: 'cargo test', lint_cmd: 'cargo clippy', build_cmd: 'cargo build --release', install_cmd: 'cargo fetch', confianza: 'alta', señales };
   }
 
-  if (exists('pom.xml') || exists('build.gradle') || exists('build.gradle.kts')) {
+  if (es(['java'], () => exists('pom.xml') || exists('build.gradle') || exists('build.gradle.kts'))) {
     const manifest = exists('pom.xml') ? 'pom.xml' : 'build.gradle';
     señales.push(`${manifest} presente`);
     const content = read(manifest);
@@ -146,7 +168,7 @@ export function detectStack(cwd = process.cwd()) {
   }
 
   const hasGemspec = (() => { try { return fs.readdirSync(cwd).some(f => f.endsWith('.gemspec')); } catch { return false; } })();
-  if (exists('Gemfile') || hasGemspec) {
+  if (es(['ruby'], () => exists('Gemfile') || hasGemspec)) {
     const gemfile = read('Gemfile');
     señales.push(exists('Gemfile') ? 'Gemfile presente' : '*.gemspec presente');
     let framework = null;
@@ -156,7 +178,7 @@ export function detectStack(cwd = process.cwd()) {
     return { lenguaje: 'ruby', runtime: 'Ruby', framework, base_datos: null, test_cmd: exists('spec') ? 'bundle exec rspec' : 'bundle exec rake test', lint_cmd: 'bundle exec rubocop', build_cmd: null, install_cmd: 'bundle install', confianza: 'alta', señales };
   }
 
-  if (exists('composer.json')) {
+  if (es(['php'], () => exists('composer.json'))) {
     señales.push('composer.json presente');
     const composer = read('composer.json');
     let framework = null;
@@ -169,12 +191,39 @@ export function detectStack(cwd = process.cwd()) {
   // Sitio estático (spec 2026-11-29-camino-ligero-sitio-estatico, CA-001-01..03): una página de inicio y NINGÚN manifiesto
   // de los de arriba. Solo se lee, no se ejecuta; `fragua run` no tiene ejecutor para él y remite a `fragua comprobar-sitio`.
   // Los comandos de pruebas e instalación fallan cerrado: ninguno puede dar un éxito falso si alguien los ejecuta.
-  if (exists('index.html')) {
+  // Decidido y sin rama propia (C#, Dart): no se inventa una orden de pruebas
+  if (decidido && decidido !== 'estatico') {
+    return { lenguaje: /** @type {Lenguaje} */ (decidido), runtime: decidido, framework: null, base_datos: null, test_cmd: 'echo "No se detectó framework de tests"', lint_cmd: null, build_cmd: null, install_cmd: 'echo "No se detectó gestor de dependencias"', confianza: 'baja', señales };
+  }
+
+  if (es(['estatico'], () => exists('index.html'))) {
     señales.push('index.html presente', 'ningún manifiesto de proyecto');
     return { lenguaje: 'estatico', runtime: 'navegador', framework: null, base_datos: null, test_cmd: 'echo "Un sitio estático no tiene pruebas automáticas: usa fragua comprobar-sitio" >&2; exit 1', lint_cmd: null, build_cmd: null, install_cmd: 'echo "Un sitio estático no instala dependencias"', confianza: 'alta', señales };
   }
 
   return { lenguaje: 'unknown', runtime: 'unknown', framework: null, base_datos: null, test_cmd: 'echo "No se detectó framework de tests"', lint_cmd: null, build_cmd: null, install_cmd: 'echo "No se detectó gestor de dependencias"', confianza: 'baja', señales: ['Ningún manifest reconocido encontrado'] };
+}
+
+/**
+ * CA-001-11 (E2-03): `npm test` sin un script `test` que ejecute algo falla siempre, se implemente lo que se implemente:
+ * no es un rojo. Las órdenes de otros ejecutores no se miran.
+ * @param {string} cwd @param {string} comando  orden de pruebas
+ * @returns {string|null} la causa y qué hacer, o null si la orden sirve
+ */
+export function problemaConOrdenDePruebas(cwd, comando) {
+  const orden = String(comando ?? '').trim();
+  // Con --workspace o --prefix el script está en otro package.json
+  if (!/^npm (test|t|run test)(\s|$)/.test(orden) || /\s(-w|--workspaces?|--prefix|-C)(\s|=|$)/.test(orden)) return null;
+  const manifiesto = path.join(cwd, 'package.json');
+  // Sin manifiesto, «npm test» solo sale de una decisión de tecnología: sin ella, quien llama puso la orden
+  if (!fs.existsSync(manifiesto)) {
+    try { if (leerDecision(cwd) === null) return null; } catch { return null; }
+  }
+  let guion;
+  try { guion = JSON.parse(fs.readFileSync(manifiesto, 'utf8').replace(/^\uFEFF/, ''))?.scripts?.test; } catch { /* sin manifiesto legible no hay script */ }
+  if (typeof guion === 'string' && guion.trim() && !guion.includes('Error: no test specified')) return null;
+  return `El proyecto no tiene un script «test» que ejecute pruebas en package.json: «${comando}» falla siempre y eso no vale como prueba en rojo. `
+    + 'Pon en package.json "scripts": { "test": "node --test" } (o la orden de tu ejecutor de pruebas), vuelve a aprobar la especificación si te lo pide y continúa.';
 }
 
 function _detectDb(deps, señales) {

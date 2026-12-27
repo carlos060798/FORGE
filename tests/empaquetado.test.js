@@ -88,7 +88,7 @@ describe("empaquetado", () => {
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout + r.stderr, /usar archivos|ADR/i);
 
-    for (const args of [["help"], ["run", "--help"]]) {
+    for (const args of [["help", "--todo"], ["run", "--help"]]) {
       const h = spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", cwd: dir });
       assert.equal(h.status, 0, args.join(" ") + ": " + h.stderr);
       assert.match(h.stdout, /(forge|fragua) adr/);

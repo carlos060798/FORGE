@@ -1,12 +1,27 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="dark">
+<html lang="es">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
   <title>Fragua — Panel</title>
   <!-- La página lleva todo su estilo aquí. El icono vacío evita que el navegador pida uno que no existe. -->
   <link rel="icon" href="data:," />
   <style>
+    /* ── Colores: oscuro salvo que el sistema pida claro ─────────────── */
+    :root {
+      --bg: #0f1115; --bg-soft: #161a21; --bg-elev: #1c212b; --border: #272d39;
+      --text: #e6e9ef; --text-soft: #9aa3b2; --text-faint: #8b93a3;
+      --accent: #6ea8fe; --accent-soft: rgba(110,168,254,0.14); --green: #4ade80; --red: #f87171;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #ffffff; --bg-soft: #f5f6f8; --bg-elev: #eceef2; --border: #d3d7de;
+        --text: #171a21; --text-soft: #434b5a; --text-faint: #5b6372;
+        --accent: #1a56c4; --accent-soft: rgba(26,86,196,0.10); --green: #15803d; --red: #b91c1c;
+      }
+    }
+
     /* ── Layout del dashboard ─────────────────────────────────────────── */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -68,47 +83,26 @@
       color: var(--accent, #6ea8fe);
     }
 
-    /* ── Pipeline ─────────────────────────────────────────────────────── */
-    .pipeline-header { margin-bottom: 1.5rem; }
-    .project-name { font-size: 1.4rem; margin-bottom: 0.4rem; }
-    .step-badge {
-      display: inline-block;
-      background: var(--accent-soft, rgba(110,168,254,0.14));
-      color: var(--accent, #6ea8fe);
-      padding: 0.25rem 0.75rem;
-      border-radius: 20px;
-      font-size: 0.85rem;
-    }
-
-    .progress-wrap { margin-bottom: 2rem; }
-    .progress-bar {
-      background: var(--bg-elev, #1c212b);
-      border-radius: 8px;
-      height: 10px;
-      overflow: hidden;
-      margin-bottom: 0.4rem;
-    }
-    .progress-fill {
-      height: 100%;
-      background: var(--accent, #6ea8fe);
-      border-radius: 8px;
-      transition: width 0.4s ease;
-    }
-    .progress-label { font-size: 0.8rem; color: var(--text-soft, #9aa3b2); }
-
-    .step-list { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
-    .step-item {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.6rem 0.9rem;
-      border-radius: 8px;
-      font-size: 0.9rem;
-    }
-    .step-done    { color: var(--text-soft, #9aa3b2); }
-    .step-active  { background: var(--bg-elev, #1c212b); color: var(--text, #e6e9ef); font-weight: 600; }
-    .step-pending { color: var(--text-faint, #6b7280); }
-    .last-update  { margin-top: 1.5rem; font-size: 0.78rem; color: var(--text-faint, #6b7280); }
+    /* ── Pasos ────────────────────────────────────────────────────────── */
+    .pipeline-header { margin-bottom: 1.25rem; }
+    .project-name { font-size: 1.3rem; }
+    .cambio { color: var(--text-soft); }
+    .step-list { list-style: none; display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 1.25rem; }
+    .step-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.9rem; border-radius: 8px; border: 1px solid transparent; }
+    .step-num { font-family: var(--font-mono, monospace); min-width: 1.5rem; }
+    .step-nombre { flex: 1; }
+    .step-situacion { font-size: 0.8rem; }
+    .step-hecho     { color: var(--text-soft); }
+    .step-actual    { background: var(--bg-elev); border-color: var(--accent); font-weight: 600; }
+    .step-pendiente { color: var(--text-faint); }
+    .bloque { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 0.75rem; overflow-wrap: anywhere; }
+    .bloque h3 { font-size: 0.8rem; color: var(--text-soft); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 0.35rem; }
+    .bloque ul { padding-left: 1.2rem; }
+    .siguiente { border-color: var(--accent); }
+    .vale-verde { border-color: var(--green); }
+    .vale-rojo  { border-color: var(--red); }
+    .neutro { color: var(--text-soft); }
+    .last-update  { margin: 0.75rem 0; font-size: 0.78rem; color: var(--text-faint); }
 
     /* ── Tareas ───────────────────────────────────────────────────────── */
     .tasks-header {
@@ -196,29 +190,13 @@
     /* ── Error ────────────────────────────────────────────────────────── */
     .error { color: #f87171; padding: 1rem; }
 
-    /* ── Pipeline SVG (grafo de nodos) ───────────────────────────────── */
-    .pipeline-svg-wrap { overflow-x: auto; margin-bottom: 1.25rem; }
-    .pipeline-svg text { font-family: var(--font-sans, system-ui, sans-serif); }
-    @keyframes pulse-node {
-      0%, 100% { opacity: 1; }
-      50%       { opacity: 0.6; }
-    }
-    .node-active { animation: pulse-node 1.5s ease infinite; }
-
+    /* ── Vista de pasos: órdenes y agentes ───────────────────────────── */
     .active-detail {
       background: var(--bg-elev, #1c212b);
       border: 1px solid var(--border, #272d39);
       border-radius: 10px;
       padding: 0.85rem 1rem;
       margin-bottom: 0.75rem;
-    }
-    .active-detail-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.95rem;
-      font-weight: 600;
-      margin-bottom: 0.5rem;
     }
     .cmd-badge {
       font-family: var(--font-mono, monospace);
@@ -228,16 +206,6 @@
       padding: 0.15rem 0.5rem;
       border-radius: 4px;
     }
-    .detail-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
-    .detail-chip {
-      font-size: 0.78rem;
-      border: 1px solid var(--border, #272d39);
-      border-radius: 12px;
-      padding: 0.15rem 0.55rem;
-      color: var(--text-soft, #9aa3b2);
-      background: transparent;
-    }
-
     /* ── Agentes activos (agents.js) ─────────────────────────────────── */
     .agent-row {
       display: flex;
@@ -319,7 +287,18 @@
       margin-left: 0.5rem;
       transition: background 0.3s;
     }
-    #connection-dot.offline { background: #f87171; }
+    #connection-dot.offline { background: var(--red); }
+
+    /* ── Teclado y pantallas pequeñas ─────────────────────────────────── */
+    button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    @media (max-width: 640px) {
+      header { height: auto; flex-wrap: wrap; padding: 0.6rem 0.9rem; }
+      nav { margin-left: 0; width: 100%; flex-wrap: wrap; }
+      main { padding: 1.25rem 0.9rem; }
+      .tasks-header, .task-item, .actividad-entry, .agent-row { flex-wrap: wrap; }
+      .actividad-agente { min-width: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
 <body>
@@ -327,10 +306,10 @@
     <span class="logo">⚡ <span>Fragua</span> Panel</span>
     <span id="connection-dot" title="Conectado"></span>
     <nav>
-      <button class="active" data-view="pipeline">Pipeline</button>
-      <button data-view="tasks">Tareas</button>
-      <button data-view="verify">Verificación</button>
-      <button data-view="actividad">Actividad</button>
+      <button type="button" class="active" aria-pressed="true" data-view="pipeline">Pasos</button>
+      <button type="button" aria-pressed="false" data-view="tasks">Tareas</button>
+      <button type="button" aria-pressed="false" data-view="verify">Verificación</button>
+      <button type="button" aria-pressed="false" data-view="actividad">Actividad</button>
     </nav>
   </header>
 

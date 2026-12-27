@@ -49,7 +49,7 @@ describe("lo que sí hace", () => {
     const p = carpeta();
     const r = fragua(p, ["init", "--integracion", "claude"]);
     assert.equal(r.codigo, 0, r.salida);
-    assert.equal(readdirSync(join(p.dir, ".claude", "commands")).length, 6);
+    assert.deepEqual(readdirSync(join(p.dir, ".claude", "commands")).sort(), ["forge.md", "sdd.diseñar.md", "sdd.especificar.md", "sdd.estado.md", "sdd.implementar.md", "sdd.planificar.md", "sdd.tareas.md"]); // 6 del esencial + el diseño de la ruta guiada
     assert.match(readFileSync(join(p.dir, ".sdd", "plantillas", "especificacion.md"), "utf8"), /pruebas_en: equipo/);
   });
 
@@ -92,7 +92,7 @@ describe("lo que sí hace", () => {
     ];
     const r = fragua(p, ["mcp"], peticiones.map((x) => JSON.stringify(x)).join("\n") + "\n");
     const respuesta = r.stdout.split("\n").filter(Boolean).map((l) => JSON.parse(l)).find((x) => x.id === 2);
-    assert.deepEqual(respuesta?.result.tools.map((/** @type {any} */ t) => t.name).sort(), ["ejecutar_pruebas", "escribir_archivo", "leer_archivo"], r.salida);
+    assert.deepEqual(respuesta?.result.tools.map((/** @type {any} */ t) => t.name).sort(), ["ejecutar_pruebas", "escribir_archivo", "estado", "leer_archivo"], r.salida);
   });
 });
 
@@ -166,7 +166,7 @@ describe("el documento está atado a estas simulaciones", () => {
   });
 
   test("CA-003-01: la ayuda de la terminal nombra la aprobación y no dice que Docker sea obligatorio para run", () => {
-    const ayuda = fragua(carpeta(), ["help"]).salida;
+    const ayuda = fragua(carpeta(), ["help", "--todo"]).salida;
     assert.match(ayuda, /fragua aprobar spec/);
     assert.match(ayuda, /pruebas_en/);
   });

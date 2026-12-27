@@ -1,5 +1,7 @@
 # 4. El ciclo verificado y la seguridad
 
+> **Foto del 2026-11-28:** lo que este capítulo dice del paquete, de ramas y de pruebas es de esos días. La 5.0.0-beta.1 está en npm desde el 2026-12-07; la 5.0.0-beta.3 no está publicada.
+>
 > **Estado (2026-12-06): guía histórica del 2026-11-28, conservada en el paquete como referencia. No es el punto de entrada y, por ahora, no se recomienda a quien llega** (decisión provisional, pendiente de la persona titular: T-18). Para empezar, lee [QUE-ES-FRAGUA.md](../QUE-ES-FRAGUA.md). Las cifras, salidas del guardián y estados de este capítulo son de su fecha; lo vigente sobre el ciclo y el guardián está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md), [GARANTIAS-Y-LIMITES.md](../GARANTIAS-Y-LIMITES.md) y [PROBLEMAS-CONOCIDOS.md](../PROBLEMAS-CONOCIDOS.md). Fragua es una beta experimental, no apta para producción. Las herramientas objetivo son Claude Code y Codex CLI, y el guardián es una red de seguridad, no un límite: ninguna herramienta se ha visto bloquear dentro de una sesión real. Las demás herramientas son experimentales. Windows es la referencia; el aislamiento con Docker real solo está medido en Windows.
 > Las menciones de este capítulo a la rama local `tmp/unificar`, a `origin/desarrollo` y a otra sesión de trabajo son ramas y commits de aquellos días (2026-11-28 a 2026-12-01): no son referencias vigentes. El estado actual está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) y [PROBLEMAS-CONOCIDOS.md](../PROBLEMAS-CONOCIDOS.md).
 
@@ -14,7 +16,7 @@ Al final hay una tabla que junta las garantías con su evidencia y con lo que **
 
 ## 0. Cómo leer este capítulo
 
-**Qué es Fragua.** Un marco (un conjunto de comandos, agentes y reglas) para desarrollar software con ayuda de un modelo de lenguaje, siguiendo el orden especificación, plan, tareas, código. También se escribe «FORGE» en parte del código y de la documentación; es el mismo proyecto. Está en versión `5.0.0-beta.1`, sin publicar en npm, y lo mantiene una persona.
+**Qué es Fragua.** Un marco (un conjunto de comandos, agentes y reglas) para desarrollar software con ayuda de un modelo de lenguaje, siguiendo el orden especificación, plan, tareas, código. También se escribe «FORGE» en parte del código y de la documentación; es el mismo proyecto. En esa fecha estaba en la versión `5.0.0-beta.1`, sin publicar en npm, y lo mantenía una persona.
 
 **Términos que aparecen todo el rato**
 
@@ -383,7 +385,7 @@ Orden de las comprobaciones para `Bash` y `PowerShell`, leído en `pre-tool-guar
 3. Análisis por argumentos (`evaluarComando`): entiende `;`, `&&`, `|`, `$(…)` y `bash -c`.
 4. Segunda línea de expresiones regulares (`rm -rf /`, `git reset --hard`, `DROP DATABASE`…).
 5. Búsqueda de secretos escritos en el comando.
-6. **Solo avisa** (sin bloquear): `git push`, `merge`, `rebase`, `DROP TABLE`, `npm publish`…
+6. **Lo decides tú** (el guardián pregunta o bloquea): `git push`, `npm publish`, `terraform apply`… **Solo avisa** (sin bloquear): `git merge`, `rebase`, `DROP TABLE`…
 
 ### 3.3 Ejemplos con salidas reales
 
@@ -517,7 +519,7 @@ Revisa el comando antes de confirmar: DROP TABLE usuarios
 exit=0
 ```
 
-`git push --force origin main` sí bloquea (`git push forzado, de borrado o espejo`, código 2), pero `git push --force-with-lease origin main` solo avisa (código 0). Es una decisión de diseño de las reglas.
+`git push --force origin main` sí bloquea (`git push forzado, de borrado o espejo`, código 2), y `git push --force-with-lease origin main` no se cuenta como forzado. Desde Fragua 2.0 toda subida pide la decisión de la persona; la salida de arriba es anterior.
 
 **Ejemplo 9. Un `cd` antes de leer.** Probé los rodeos con `cd` que menciona la documentación. En la versión de Claude Code del guardián **bloquearon** todos los que probé:
 
@@ -633,7 +635,7 @@ Esta sección junta, en un solo sitio, lo que el proyecto declara y lo que encon
 | **Guardas por agente** | Sí | Dependen de `CLAUDE_AGENT_NAME`, que solo define Claude Code. Si falta, desactivadas con un aviso. Fuera de Claude Code, un agente de solo lectura no tiene esta guarda |
 | **Herramientas sin evaluar** | Sí, 2026-11-29 | Un evento **sin** `tool_name` ya se bloquea (código 2; antes pasaba). `WebSearch` y un `Glob` sin nombres sensibles **pasan sin evaluar**; las herramientas `mcp__*` no se evalúan (no ejecutado aquí; límite declarado en el CHANGELOG). `WebFetch` a `file:`, `localhost`, `127.*`, `169.254.*` o `metadata.google.internal` **ya se bloquea**; no resuelve DNS ni redirecciones y no bloquea las redes privadas RFC1918 |
 | **Rodeos con `cd`** | Parcial | Los `cd` que probé bloquearon. Los críticos informaron de rodeos con `cd`; la documentación los declara para los archivos de hooks de otras herramientas y, cuando el destino del `cd` no se puede resolver (variable, comodín, `-`), bloquea por defecto una escritura relativa posterior. No agoté las combinaciones |
-| **Comandos que solo avisan** | Parcial, 2026-11-29 | `git push origin main` pasa (verificado el 2026-11-29). Declarado y no repetido: `DROP TABLE`, `DELETE FROM`, `TRUNCATE`, `npm publish`, `terraform apply`, `kubectl delete` avisan y pasan; `git push --force-with-lease` solo avisa |
+| **Comandos que solo avisan** | Parcial, revisado el 2026-12-09 | `DROP TABLE`, `DELETE FROM`, `TRUNCATE` avisan y pasan. Subir, publicar y desplegar ya no: preguntan o bloquean (`tests/guardian-huecos-516.test.js`) |
 | **Secretos partidos o codificados** | Declarado | Un secreto en dos cadenas, en base64 o en hexadecimal pasa, tanto en el control de contenido del ciclo como en el guardián |
 | **El guardián corre con tu mismo usuario** | Declarado | Un agente con tus permisos puede, en principio, intentar editar su propia configuración. El guardián lo bloquea para sus archivos conocidos; `FORGE_EDITAR_GUARDIAN=1` lo desactiva y solo debe fijarlo una persona |
 | **Comando de más de 100 000 caracteres** | Declarado (fase 1A) | Se **bloquea** con un motivo explícito (`MAX_TEXTO`); antes se recortaba a 20 000 y lo que venía después no se analizaba. Valor propuesto, pendiente de decisión del dueño |
@@ -793,7 +795,7 @@ Las pruebas a las que se refiere la columna «Evidencia» están en `tests/` y l
 | Garantía | Dónde se aplica | Qué evidencia hay | Qué NO cubre |
 |---|---|---|---|
 | El veredicto de la tarea lo da un código de salida y no un modelo | `core/ciclo/router.js`, `grafo.js` (leído aquí: funciones puras) | Prueba de regresión del ciclo con modelo guionizado (`tests/ciclo-regresion-verificada.test.js`); 24 ejecuciones con modelo real en tareas pequeñas, declaradas | Que el código sea correcto; un implementador que falsee el resumen de pruebas; proyectos grandes |
-| El código generado solo corre en un contenedor sin red, sin privilegios y con límites | `core/sandbox/politica.js` (leído y ejecutado aquí la construcción de argumentos) | `tests/sandbox-politica.test.js`; 11 de 11 pruebas con Docker real en Windows 11 (`tests/sandbox-real.test.js`, declarado) | Preparación de la imagen (usa red); Linux y macOS sin probar; núcleo compartido; sin cuota de disco; mecanismos distintos de `runc` sin probar |
+| Con las pruebas en Docker (`pruebas_en: docker`), el código generado solo corre en un contenedor sin red, sin privilegios y con límites | `core/sandbox/politica.js` (leído y ejecutado aquí la construcción de argumentos) | `tests/sandbox-politica.test.js`; 11 de 11 pruebas con Docker real en Windows 11 (`tests/sandbox-real.test.js`, declarado) | Preparación de la imagen (usa red); Linux y macOS sin probar; núcleo compartido; sin cuota de disco; mecanismos distintos de `runc` sin probar |
 | Las pruebas tienen que fallar antes de implementar | `core/ciclo/pruebas-confiables.js` | Pruebas automáticas con respuestas guionizadas (declarado) | Que fallen por el motivo correcto; tareas marcadas `parte_de_codigo_existente` |
 | Se mide cuánto detectan las pruebas | `core/ciclo/mutacion.js` | Pruebas automáticas; Docker real solo con un proyecto JavaScript mínimo (declarado) | Un resultado de «código correcto»; adversarios que conocen el método; por defecto solo informa |
 | El implementador no puede crear ni modificar pruebas | `core/ciclo/protocolo-archivos.js` | `tests/proyecto-hostil.test.js` (G3) | Configuración de ejecutores que no esté en la lista; el contenido de un archivo permitido |

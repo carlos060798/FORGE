@@ -129,6 +129,30 @@ describe("escenario 1 — caso feliz", () => {
     assert.equal(e.llamadas.length, 3);
   });
 
+  test("CA-001-06: en modo bloque el implementador recibe la memoria de sus archivos, sin secretos y sin cambiar entre intentos", async () => {
+    const e = entorno({ salidas: { "desarrollador-backend": [impl(1), impl(2)] }, ejecuciones: [FALLA, FALLA, PASA], config: { motor: { memoria_en_prompt: "si" } } });
+    const dir = join(e.cwd, ".sdd", "memoria");
+    mkdirSync(dir, { recursive: true });
+    const clave = "sk-ant-" + "api03-" + "A".repeat(40);
+    const nota = (/** @type {string} */ resumen) => JSON.stringify({ ts: Date.now(), fecha: "2026-12-23", agente: "tester", archivo: join(e.cwd, "src", "suma.js"), resumen }) + String.fromCharCode(10);
+    writeFileSync(join(dir, "indice.jsonl"), nota(`redondea a dos decimales ${clave}`));
+    const llamar = e.opciones.llamar;
+    e.opciones.llamar = async (/** @type {any} */ p) => {
+      const r = await llamar(p);
+      if (p.agente === "desarrollador-backend") writeFileSync(join(dir, "indice.jsonl"), nota("nota escrita a mitad de la tarea"));
+      return r;
+    };
+    await e.ciclo().ejecutar({ ...TAREA, archivos: ["src/suma.js"] });
+    const prompts = e.llamadas.filter((l) => l.agente === "desarrollador-backend").map((l) => l.userPrompt);
+    assert.equal(prompts.length, 2);
+    for (const p of prompts) {
+      assert.match(p, /Memoria del proyecto sobre estos archivos/);
+      assert.match(p, /src\/suma\.js · tester · origen: hook: redondea a dos decimales/);
+      assert.ok(!p.includes(clave));
+      assert.doesNotMatch(p, /a mitad de la tarea/);
+    }
+  });
+
   // C2-05 (CA-005-04): tras escribir su memoria, el ciclo deja el índice dentro del tope (la poda no la hace ninguna orden del agente)
   test("al cerrar con éxito, el ciclo poda el índice al tope y conserva lo reciente y la entrada nueva", async () => {
     const e = entorno({ salidas: { "desarrollador-backend": [impl(1)] }, ejecuciones: [FALLA, PASA], config: { motor: { memoria_en_prompt: "si" } } });
@@ -152,7 +176,7 @@ describe("escenario 1 — caso feliz", () => {
     const e = entorno({ salidas: { "desarrollador-backend": [impl(1)] }, ejecuciones: [FALLA, PASA] });
     await e.ciclo().ejecutar(TAREA);
     const nodos = e.eventos.filter((x) => x.type === "ciclo:nodo_completado").map((x) => x.payload.nodo);
-    assert.deepEqual(nodos, ["planner", "retriever", "qa", "coder", "sandbox"]);
+    assert.deepEqual(nodos, ["planner", "qa", "coder", "sandbox"]);
     assert.equal(e.eventos.filter((x) => x.type === "ciclo:ejecucion").length, 1);
     assert.ok(e.eventos.every((x) => x.meta?.taskId === "T1"));
   });
@@ -494,7 +518,7 @@ describe("grafo y redacción", () => {
   test("transicion rechaza un nodo desconocido", () => {
     const e = estadoInicial(TAREA, { runId: "r", cwd: "/p" });
     assert.throws(() => transicion("inventado", e), /nodo desconocido/);
-    assert.deepEqual(transicion("retriever", e), { siguiente: "qa", parcial: {} });
+    assert.deepEqual(transicion("planner", e), { siguiente: "qa", parcial: {} });
   });
 
   test("la salida que llega a eventos y prompts no lleva secretos ni crece sin límite", () => {

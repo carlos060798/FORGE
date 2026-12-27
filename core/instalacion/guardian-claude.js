@@ -13,9 +13,10 @@
  * desde 2.1.295. Nada de esto se ha comprobado en una sesión real: las pruebas imitan la forma sin intérprete.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { join } from 'node:path';
+import { buscarPrograma, entornoDeFiar } from '../programas.js';
 import { PERFILES } from '../enrutador/perfiles.js';
 import { guardianEsElDelPaquete } from './integridad-guardian.js';
 
@@ -137,6 +138,26 @@ export function registroMigrado(h, o = {}) {
 const POSTERIORES = Object.freeze(['context-manager.js', 'agent-memory.js', 'post-write-conventions.js']);
 
 /**
+ * Un gancho posterior de Fragua que dependía de la carpeta de trabajo (`node .claude/hooks/x.js`), anclado en la carpeta del proyecto
+ * sin intérprete, como el guardián: lanzado desde una subcarpeta no se encontraba. null si no es exactamente uno de esos.
+ * @param {any} h
+ */
+export function posteriorDelProyecto(h) {
+  if (h?.args !== undefined || typeof h?.command !== 'string' || posteriorAnclado(h.command) === h.command) return null;
+  const { shell: _interprete, ...resto } = h;
+  return { ...resto, command: 'node', args: [`\${CLAUDE_PROJECT_DIR}/${h.command.slice('node '.length)}`] };
+}
+
+/** Lo contrario: la orden relativa de un gancho posterior anclado en el proyecto, o null. @param {any} h */
+function ordenDePosterior(h) {
+  const m = h?.command === 'node' && Array.isArray(h.args) && h.args.length === 1 ? /^\$\{CLAUDE_PROJECT_DIR\}\/(\.claude\/hooks\/([\w.-]+\.js))$/.exec(String(h.args[0])) : null;
+  return m && POSTERIORES.includes(m[2]) ? `node ${m[1]}` : null;
+}
+
+/** El archivo del gancho posterior que escribió Fragua en un proyecto, en su forma actual o en la relativa anterior; null si es otra cosa. @param {any} h @returns {string|null} */
+export const posteriorRegistrado = (h) => (h?.type === 'command' ? ordenDePosterior(h) ?? (posteriorDelProyecto(h) && String(h.command)) : null)?.slice('node '.length) ?? null;
+
+/**
  * En la carpeta personal, la orden de un gancho posterior de Fragua que dependía de la carpeta de trabajo, anclada allí.
  * Cualquier otra orden vuelve igual.
  * @param {string} orden
@@ -155,8 +176,13 @@ export function plantillaGlobal(plantilla) {
   const copia = structuredClone(plantilla);
   for (const grupos of Object.values(copia?.hooks ?? {})) {
     for (const g of /** @type {any[]} */ (grupos)) {
-      g.hooks = g.hooks.map((/** @type {any} */ h) => (clasificarRegistro(h).tipo === 'actual' ? registroDelGuardianGlobal()
-        : h.args === undefined && typeof h.command === 'string' ? { ...h, command: posteriorAnclado(h.command) } : h));
+      g.hooks = g.hooks.map((/** @type {any} */ h) => {
+        if (clasificarRegistro(h).tipo === 'actual') return registroDelGuardianGlobal();
+        const orden = ordenDePosterior(h) ?? (h.args === undefined && typeof h.command === 'string' ? h.command : null);
+        if (orden === null) return h;
+        const { args: _args, ...resto } = h;
+        return { ...resto, command: posteriorAnclado(orden) };
+      });
     }
   }
   return copia;
@@ -164,6 +190,7 @@ export function plantillaGlobal(plantilla) {
 
 // ─── Comprobar lo registrado ────────────────────────────────────────────────
 
+const SIN_NODE = 'no hay `node` en el PATH fuera del proyecto: no se pudo probar el guardián, y Claude Code puede no poder lanzarlo';
 const EVENTO_BENIGNO = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'echo doctor' } });
 // Una clave escrita en el comando: el guardián lo bloquea (exit 2) y, a diferencia de un `rm -rf /`, no deja una entrada en el registro de bloqueos del proyecto
 const EVENTO_BLOQUEADO = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'echo password="prueba-de-doctor-no-es-un-secreto"' } });
@@ -182,14 +209,16 @@ export function probarGuardianRegistrado(h, proyecto) {
   const integra = guardianEsElDelPaquete('claude', proyecto, { rutaClaude: ruta, actualizar: ruta?.startsWith('~/') ? 'fragua update --global' : 'fragua update' });
   if (!integra.ok) return { ok: false, motivo: integra.motivo ?? null };
   const args = h.args.map((/** @type {string} */ a) => a.split('${CLAUDE_PROJECT_DIR}').join(proyecto));
+  const node = buscarPrograma(h.command, { proyecto });
+  if (node === null) return { ok: false, motivo: SIN_NODE };
   const otra = mkdtempSync(join(tmpdir(), 'fragua-doctor-'));
   try {
     /** @param {string} entrada */
-    const correr = (entrada) => spawnSync(h.command, args, {
-      cwd: otra, env: { ...process.env, CLAUDE_PROJECT_DIR: proyecto }, input: entrada, encoding: 'utf8', timeout: PLAZO_S * 1000, windowsHide: true,
+    const correr = (entrada) => spawnSync(node, args, {
+      cwd: otra, env: { ...entornoDeFiar(proyecto), CLAUDE_PROJECT_DIR: proyecto, FRAGUA_SIMULACRO: '1', FORGE_SIMULACRO: '1' }, input: entrada, encoding: 'utf8', timeout: PLAZO_S * 1000, windowsHide: true,
     });
     const a = correr(EVENTO_BENIGNO);
-    if (a.error && /** @type {any} */ (a.error).code === 'ENOENT') return { ok: false, motivo: 'no hay `node` en el PATH: Claude Code tampoco podrá lanzar el guardián' };
+    if (a.error && /** @type {any} */ (a.error).code === 'ENOENT') return { ok: false, motivo: SIN_NODE };
     if (a.status !== 0) return { ok: false, motivo: `con un evento benigno respondió ${a.status ?? 'sin código'} (debía ser 0): ${String(a.stderr ?? '').trim().split('\n')[0] ?? ''}`.slice(0, 300) };
     const b = correr(EVENTO_BLOQUEADO);
     if (b.status !== 2) return { ok: false, motivo: `con un evento que debe bloquearse respondió ${b.status ?? 'sin código'} (debía ser 2)` };
@@ -197,17 +226,6 @@ export function probarGuardianRegistrado(h, proyecto) {
   } finally {
     try { rmSync(otra, { recursive: true, force: true }); } catch { /* ya no está */ }
   }
-}
-
-/** @param {string} ruta */
-function real(ruta) { try { return realpathSync.native(ruta); } catch { return resolve(ruta); } }
-/** @param {string} ruta */
-function esArchivo(ruta) { try { return statSync(ruta).isFile(); } catch { return false; } }
-
-/** ¿Está `dir` dentro de `raiz` (o es ella)? @param {string} raiz @param {string} dir */
-function dentroDe(raiz, dir) {
-  const r = relative(real(raiz), real(dir));
-  return r === '' || (r !== '..' && !r.startsWith(`..${sep}`) && !isAbsolute(r));
 }
 
 /**
@@ -222,19 +240,12 @@ function dentroDe(raiz, dir) {
 export function versionDeHerramienta(proyecto, comando, env = process.env) {
   const [orden, ...argumentos] = comando;
   if (!orden) return null;
-  const windows = process.platform === 'win32';
-  const clave = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
-  for (const entrada of String(env[clave] ?? '').split(delimiter)) {
-    const dir = entrada.replace(/^"(.*)"$/, '$1');
-    if (!isAbsolute(dir) || dentroDe(proyecto, dir)) continue;
-    const ruta = (windows ? [`${orden}.exe`, `${orden}.cmd`] : [orden]).map((n) => join(dir, n)).find(esArchivo);
-    if (!ruta) continue;
-    const o = { cwd: tmpdir(), env, encoding: /** @type {const} */ ('utf8'), timeout: 20_000, windowsHide: true };
-    // Un `.cmd` de Windows solo lo ejecuta su intérprete: la ruta va entrecomillada y no lleva nada que no venga del PATH
-    const r = ruta.endsWith('.cmd') ? spawnSync([`"${ruta}"`, ...argumentos].join(' '), { ...o, shell: true }) : spawnSync(ruta, argumentos, o);
-    return /(\d+\.\d+\.\d+)/.exec(String(r.stdout ?? ''))?.[1] ?? null;
-  }
-  return null;
+  const ruta = buscarPrograma(orden, { proyecto, env, extensiones: ['.exe', '.cmd'] });
+  if (ruta === null) return null;
+  const o = { cwd: tmpdir(), env: entornoDeFiar(proyecto, env), encoding: /** @type {const} */ ('utf8'), timeout: 20_000, windowsHide: true };
+  // Un `.cmd` de Windows solo lo ejecuta su intérprete: la ruta va entrecomillada y no lleva nada que no venga del PATH
+  const r = ruta.endsWith('.cmd') ? spawnSync([`"${ruta}"`, ...argumentos].join(' '), { ...o, shell: true }) : spawnSync(ruta, argumentos, o);
+  return /(\d+\.\d+\.\d+)/.exec(String(r.stdout ?? ''))?.[1] ?? null;
 }
 
 /** La versión de Claude Code (la orden y los argumentos son los de su perfil). @param {string} proyecto @param {NodeJS.ProcessEnv} [env] @returns {string|null} */

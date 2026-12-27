@@ -266,3 +266,43 @@ describe("limpiarTypeScript() — limpieza de sintaxis TS/JSX", () => {
     assert.ok(resultado.includes("/* interface */"), "debe reemplazar por comentario /* interface */");
   });
 });
+
+describe("E6-03: indexar una parte conserva el resto del índice", () => {
+  /** @type {string} */
+  let dir;
+  const nombres = () => cargarIndice(dir).filter((s) => s.tipo === "export").map((s) => s.nombre).sort();
+  const escribir = (/** @type {string} */ ruta, /** @type {string} */ texto) => writeFileSync(join(dir, ruta), texto);
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "forge-ast-parcial-"));
+    mkdirSync(join(dir, "src"));
+    escribir("a.js", "export function uno() {}\n");
+    escribir("src/b.js", "export function dos() {}\n");
+    runIndexer([], dir);
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  test("un archivo: sus símbolos se sustituyen y los demás siguen", () => {
+    escribir("a.js", "export function tres() {}\n");
+    assert.strictEqual(runIndexer(["a.js"], dir).status, 0);
+    assert.deepEqual(nombres(), ["dos", "tres"]);
+    runIndexer(["./a.js"], dir);
+    assert.deepEqual(nombres(), ["dos", "tres"], "sin duplicados con otra forma de la misma ruta");
+  });
+
+  test("un directorio: solo cambia lo que está dentro", () => {
+    escribir("src/b.js", "export function cuatro() {}\n");
+    runIndexer(["--dir", "src/"], dir);
+    assert.deepEqual(nombres(), ["cuatro", "uno"]);
+  });
+
+  test("lo borrado sale del índice al nombrarlo", () => {
+    rmSync(join(dir, "src", "b.js"));
+    assert.strictEqual(runIndexer(["src/b.js"], dir).status, 0);
+    assert.deepEqual(nombres(), ["uno"]);
+  });
+
+  test("las estadísticas dicen qué lenguaje cubre", () => {
+    assert.match(runQuery(["--stats"], dir).stdout, /Cubre JavaScript/);
+  });
+});

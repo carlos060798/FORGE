@@ -107,6 +107,8 @@ export function verificarCopia(dir, { versionActual } = {}) {
   try { sello = JSON.parse(readFileSync(rutaSello, "utf8")); } catch { /* ausente o ilegible */ }
   const valido = sello && typeof sello === "object" && typeof sello.fragua === "string" && sello.archivos && typeof sello.archivos === "object" && !Array.isArray(sello.archivos);
   if (!valido) return { ...base, estado: "modificada", motivo: existsSync(rutaSello) ? `${NOMBRE_SELLO} no se puede leer` : `falta ${NOMBRE_SELLO}` };
+  // N13 (E1-03): un sello que no cubre ningún archivo no prueba nada; no es «al día»
+  if (Object.keys(sello.archivos).length === 0) return { ...base, estado: "modificada", motivo: `${NOMBRE_SELLO} no cubre ningún archivo`, versionSello: sello.fragua, sello };
 
   const faltan = []; const alterados = []; const soloFinDeLinea = [];
   for (const [ruta, esperado] of Object.entries(/** @type {Record<string,string>} */ (sello.archivos))) {

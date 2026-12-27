@@ -178,7 +178,11 @@ describe("CA-001: el registro del guardián no depende de un intérprete de órd
   test("CA-001-02: funciona en una carpeta con espacios, ñ, comillas simples y almohadilla en el nombre", () => {
     const base = temporal("fragua-raro-");
     const copia = join(base, "Año d'prueba #1 & co");
-    cpSync(p.cwd, copia, { recursive: true });
+    // Se instala ahí, como haría la persona. No se copia con `cpSync`: el de Node 22 falla en Windows con rutas que no son ASCII
+    mkdirSync(copia);
+    const r = fragua(copia, p.env, "init");
+    assert.equal(r.status, 0, r.salida);
+    assert.deepEqual(delGuardian(leerJson(join(copia, ".claude", "settings.json"))), [h], "el registro no lleva la ruta de la carpeta");
     assert.equal(comoLaHerramienta(h, copia, p.env, BENIGNA).codigo, 0);
     assert.equal(comoLaHerramienta(h, copia, p.env, SECRETO).codigo, 2);
   });
@@ -238,7 +242,8 @@ describe("CA-002: quien ya tenía una instalación pasa a la nueva sin perder lo
         assert.deepEqual(nuevo.hooks.PreToolUse[0].hooks[1], viejo.hooks.PreToolUse[0].hooks[1]);
         assert.deepEqual(nuevo.hooks.PreToolUse[1], viejo.hooks.PreToolUse[1], "una orden parecida pero modificada no se toca");
         assert.deepEqual(nuevo.hooks.Stop, viejo.hooks.Stop);
-        assert.deepEqual(nuevo.hooks.PostToolUse[0], viejo.hooks.PostToolUse[0]);
+        // El gancho posterior de Fragua también se ancla en el proyecto (2026-12-24)
+        assert.deepEqual(nuevo.hooks.PostToolUse[0], { matcher: "Write|Edit", hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/agent-memory.js"] }] });
         if (orden2 === "update") assert.equal(nuevo.hooks.PostToolUse.length, 1, "update migra pero no añade ganchos");
         const dir = dirname(p.settings);
         assert.deepEqual(copias(dir), ["settings.json.copia-previa"]);

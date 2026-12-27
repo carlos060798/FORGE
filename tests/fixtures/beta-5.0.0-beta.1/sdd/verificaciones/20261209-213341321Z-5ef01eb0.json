@@ -1,0 +1,59 @@
+{
+  "id": "20261209-213341321Z-5ef01eb0",
+  "formato": 1,
+  "veredicto": "pasa",
+  "codigoSalida": 0,
+  "motivo": null,
+  "codigoPruebas": null,
+  "comando": "npm test",
+  "lenguaje": "node",
+  "imagen": null,
+  "duracionMs": 0,
+  "cortePorTiempo": false,
+  "cortePorMemoria": false,
+  "salida": "",
+  "avisos": [],
+  "mutacion": null,
+  "registro": null,
+  "evidencia": {
+    "version": 2,
+    "fragua": "5.0.0-beta.1",
+    "spec": null,
+    "commit": null,
+    "pruebas": null,
+    "imagen": null,
+    "modelos": [],
+    "garantia": "G0",
+    "honestidad": {
+      "herramienta": "motor",
+      "modo": {
+        "riesgo": "personal",
+        "efectivo": "personal",
+        "rebajado": null,
+        "no_soportado": false
+      },
+      "persona": "individual",
+      "proveedor": "ninguno",
+      "no_evaluables": [],
+      "bypasses": [],
+      "rojo_verde": "no_comprobado",
+      "firma": "local",
+      "marcas": [
+        "firma local, no verificable por terceros"
+      ]
+    },
+    "aprobador": null,
+    "omitidos": {
+      "modelos": "sin modelo: fragua verificar no llama a ningún modelo",
+      "aprobador": "el proyecto no registra quién aprobó la spec en un registro firmado y vigente (.sdd/aprobaciones.jsonl)",
+      "spec": "no hay spec activa válida en .sdd/estado.json",
+      "commit": "no es un repositorio git o no tiene commits",
+      "pruebas": "no se encontraron archivos de pruebas",
+      "imagen": "la verificación no usó una imagen"
+    },
+    "firmado": true,
+    "anterior": "563040827483f0350047c337a019ed87970e5e3c06c47b755e70672e731359ed",
+    "sha256": "095f522cb2ff40a3684e499b49d67ffa5358203712138586ec8ea2321500f353",
+    "firma": "b54400a2ee94da635a74f1f1cb02b503272a60bb4f2e02cfe18535768cb952fb"
+  }
+}

@@ -22,7 +22,7 @@ Un recorrido corto para formarte una opinión sobre la **beta pública experimen
 
 **Dónde:** TERMINAL.
 
-La publicación en npm es un paso aparte que puede no haberse dado cuando leas esto. Pregúntalo:
+La 5.0.0-beta.1 está en npm desde el 2026-12-07; la 5.0.0-beta.3 aún no está publicada (a 2026-12-23). Comprueba qué hay cuando leas esto:
 
 ```bash
 npm view fragua version
@@ -53,7 +53,9 @@ cd prueba-fragua
 fragua init --integracion claude
 ```
 
-**Qué deberías ver:** un recuadro con el nombre, una lista de líneas con `✓` (hooks, skills, comandos, agentes, `.sdd/`), dos o tres avisos con `⚠` seguidos de «Qué hacer:» (la orden en el PATH y la aprobación pendiente del servidor MCP; no son un fallo) y un recuadro final «Fragua instalado». Tu salida variará.
+Primero pregunta si quieres una página sencilla o un programa: aquí escribe `1` (página) y pulsa Intro.
+
+**Qué deberías ver:** un recuadro con el nombre, una lista de líneas con `✓` (hooks, skills, comandos, agentes, `.sdd/`), dos o tres avisos con `⚠` seguidos de «Qué hacer:» (la orden en el PATH y la aprobación pendiente del servidor MCP; no son un fallo) y un recuadro final «Fragua instalado», con tus tres pasos debajo. Tu salida variará.
 
 `init` copia en esa carpeta los archivos para tu herramienta de código (aquí, Claude Code; con Codex CLI, cambia `claude` por `codex`). No hace falta tenerla para seguir.
 

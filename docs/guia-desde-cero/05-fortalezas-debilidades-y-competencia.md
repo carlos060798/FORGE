@@ -1,6 +1,8 @@
 # 05. Fortalezas y debilidades
 
 > Tipo: Guía
+> **Foto del 2026-11-28:** lo que este capítulo dice del paquete, de ramas y de pruebas es de esos días. La 5.0.0-beta.1 está en npm desde el 2026-12-07; la 5.0.0-beta.3 no está publicada.
+>
 > **Estado (2026-12-06): guía histórica del 2026-11-28, conservada en el paquete como referencia. No es el punto de entrada y, por ahora, no se recomienda a quien llega** (decisión provisional, pendiente de la persona titular: T-18). Las cifras y los estados de este capítulo son de su fecha; lo vigente está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md), [GARANTIAS-Y-LIMITES.md](../GARANTIAS-Y-LIMITES.md) y [PROBLEMAS-CONOCIDOS.md](../PROBLEMAS-CONOCIDOS.md). Fragua es una beta experimental, no apta para producción: las herramientas objetivo son Claude Code y Codex CLI, las demás son experimentales o no se han probado en una sesión real, y Windows es la referencia.
 > **Retirado el 2026-12-06:** las secciones de comparación con otras herramientas por nombre, los riesgos de absorción y los escenarios a 12 meses. Salían de resúmenes de buscador y de juicios de un crítico, no de pruebas, y la documentación de Fragua no compara con otras herramientas.
 > Las menciones de este capítulo a la rama local `tmp/unificar`, a `origin/desarrollo` y a otra sesión de trabajo son ramas y commits de aquellos días: no son referencias vigentes. Lo vigente está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md).
@@ -71,7 +73,7 @@ Cada fortaleza va con su evidencia y con su límite. Una fortaleza sin límite e
 
 ### F7. La verificación se puede usar por separado
 
-- **Qué es.** `fragua verificar` funciona sin modelo y se expone por MCP (un protocolo para que otras herramientas llamen a funciones de un programa). Se puede exportar a Spec Kit y OpenSpec; la licencia es MIT; el estado vive en archivos de texto `[C]`.
+- **Qué es.** `fragua verificar` funciona sin modelo y se expone por MCP (un protocolo para que otras herramientas llamen a funciones de un programa). Se puede exportar a archivos en un formato propio, inspirado en Spec Kit y OpenSpec pero no conforme con ellos; la licencia es MIT; el estado vive en archivos de texto `[C]`.
 - **Límite.** Que se pueda exportar no se probó contra herramientas reales de terceros. La verificación sin modelo es la parte más aprovechable, pero también la menos conocida.
 
 ### F8. Pocas dependencias
@@ -94,7 +96,7 @@ Esta sección tiene la misma extensión y el mismo detalle que la anterior a pro
 | D5 | El guardián no bloquea cualquier lectura de secretos | Parcial: `Read` de claves y rutas, `eval`, N1 y (desde el 2026-11-30) `cat .en*` corregidos; `curl -d @.env` y `cat ~/.ssh/id_rsa` por Bash siguen pasando (repetido el 2026-12-01) |
 | D6 | Documentación desactualizada o contradictoria | Abierta (la ayuda de `fragua --help` ya no recomienda `fragua mcp`; falta la documentación; ver D6) |
 | D7 | `fragua ui` no arranca en Windows | Corregida en 5.0.0-beta.1 (`pathToFileURL` en `cli/comandos/ui.js`); sin probar en una sesión real |
-| D8 | Madurez: un mantenedor, paquete sin publicar | Abierta |
+| D8 | Madurez: un mantenedor, paquete sin publicar en esa fecha | Abierta |
 | D9 | Superficie grande | Abierta |
 | D10 | Aprobaciones con clave local | Abierta |
 | D11 | Tiempos de arranque | Informativa |
@@ -144,7 +146,7 @@ Cifras viejas (24 frente a 53 especificaciones; 31 frente a 34 pruebas omitidas)
 
 ### D8. Madurez
 
-Un solo mantenedor, paquete sin publicar, ninguna herramienta de terceros probada, con modelo real solo Anthropic y Gemini contra un servidor falso `[V]`.
+Un solo mantenedor, paquete sin publicar en esa fecha, ninguna herramienta de terceros probada, con modelo real solo Anthropic y Gemini contra un servidor falso `[V]`.
 
 ### D9. Superficie grande
 
@@ -204,7 +206,7 @@ Qué debe verse: la mayoría de los caminos terminan en «todavía no», «pilot
 ### Perfiles y recomendación honesta
 
 **Perfil A. Equipo de cinco personas que busca un proceso común.**
-Recomendación (la del crítico, compartida aquí): no adoptarlo hoy como proceso de un equipo de cinco. Motivos: un solo mantenedor `[V]`, paquete sin publicar `[V]`, aprobaciones con clave local que no sirven como control entre personas (D10), integración en rojo (D13) y gobierno propio incoherente (D4). Una persona del equipo puede hacer un piloto individual (ver perfil C) y el equipo, si le interesa la idea, puede usar solo la verificación.
+Recomendación (la del crítico, compartida aquí): no adoptarlo hoy como proceso de un equipo de cinco. Motivos: un solo mantenedor `[V]`, paquete sin publicar en esa fecha `[V]`, aprobaciones con clave local que no sirven como control entre personas (D10), integración en rojo (D13) y gobierno propio incoherente (D4). Una persona del equipo puede hacer un piloto individual (ver perfil C) y el equipo, si le interesa la idea, puede usar solo la verificación.
 
 **Perfil B. Persona sin formación técnica que quiere «que se encargue de todo».**
 Recomendación: no es para ti hoy. El propio README dice «No (todavía)» a ese público y exige Docker y una clave. El mensaje de `/forge` que promete «yo me encargo del resto» contradice al README (D12); guíate por el README.
@@ -233,7 +235,7 @@ Situación: quieren una comprobación real. Decisión: añadir solo `fragua veri
 Situación: quiere «probar Fragua». Decisión: todavía no el ciclo completo. Vías parciales: Ollama, el proveedor de pruebas, `--motor clasico` y `fragua verificar` (D1). No obtendrá la propuesta de valor central.
 
 **Ejemplo 5. Un instalador pega en su documentación interna `npx fragua init`.**
-Situación: el paquete no está publicado. Decisión: no hacerlo. `npx` ejecutaría lo que exista en npm con ese nombre (A7); el README ya avisa de que `npx forge` descarga otro paquete `[V]`. Instalar solo desde el repositorio, tal como lo documenta el proyecto (la instalación documentada no se pudo comprobar).
+Situación el 2026-11-28: el paquete no estaba publicado. Decisión de entonces: no hacerlo. `npx` ejecutaría lo que exista en npm con ese nombre (A7); el README ya avisa de que `npx forge` descarga otro paquete `[V]`. Instalar solo desde el repositorio, tal como lo documenta el proyecto (la instalación documentada no se pudo comprobar).
 
 **Ejemplo 6. Una responsable técnica evalúa si merece la pena el esfuerzo frente a quedarse con el modo plan de su herramienta.**
 Situación: usa Claude Code a diario y el plan nativo le basta. Decisión: seguir con el modo plan nativo; revisar Fragua si necesita verificación aislada con decisión por código.

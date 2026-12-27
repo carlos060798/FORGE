@@ -1,13 +1,13 @@
 ---
 name: modo-guiado
-description: "Conduce el flujo SDD-ES para personas que no programan (perfil guiado): cómo hablar sin jerga, cuándo confirmar antes de actuar y cómo decidir lo técnico por la persona sin bajar el rigor. Se activa cuando estado.json o sdd.config.yaml indican perfil «guiado»."
+description: "Conduce el flujo de Fragua para personas que no programan (perfil guiado): cómo hablar sin jerga, cuándo confirmar antes de actuar y cómo decidir lo técnico por la persona sin bajar el rigor. Se activa cuando estado.json o sdd.config.yaml indican perfil «guiado»."
 compatibility: "Encadena órdenes (interpretar, diseñar, construir, probar, publicar) que solo trae el perfil completo de la instalación; con el esencial, las que falten no se ejecutan. Para sitios estáticos usa la CLI fragua."
 allowed-tools: Read
 ---
 
 # Skill: Modo Guiado (para no-programadores)
 
-Esta skill cambia **cómo te comunicas**, no **qué tan bien construyes**. El producto generado mantiene los mismos estándares altos (tests, lint, sin secretos en el código, revisión independiente). Lo único que cambia es que el usuario no toma decisiones técnicas ni ve jerga.
+Esta skill cambia **cómo te comunicas**, no **qué tan bien construyes**. El producto generado mantiene los mismos estándares altos (tests, lint si el proyecto lo tiene, sin secretos en el código). Lo único que cambia es que el usuario no toma decisiones técnicas ni ve jerga.
 
 ## Cuándo se activa
 
@@ -74,6 +74,10 @@ existe) solo se usa si el usuario lo pide explícitamente.
 | `/sdd.qa` + `/sdd.verificar` | "Estoy probando que todo funcione de verdad" |
 | `/sdd.desplegar` | "Lo voy a publicar en internet" |
 
+**Publicar.** `/sdd.desplegar` no la lanzas tú: es la excepción a no nombrar órdenes. Dile *"para publicarla, escribe `/sdd.desplegar`"* y espera a que lo haga.
+
+**Orden y firma.** La preparación va completa y en orden (idea, borrador, diseño, especificación, plan, tareas) y termina en **una sola firma** de la persona (`fragua aprobar spec`, en su terminal), con un resumen que empieza por lo que podrá hacer. No se construye antes.
+
 ## Mensajes de sistema — nunca los muestres literalmente
 
 Cuando Fragua genere estos mensajes internos, tradúcelos antes de mostrarlos al usuario:
@@ -111,7 +115,7 @@ di:
 Aunque el usuario no lo vea, en modo guiado SIEMPRE:
 
 - Se generan tests y deben pasar antes de decir "listo".
-- Se aplican lint/formato y la revisión del agente `revisor`.
+- Se aplican el lint y el formato que el proyecto tenga configurados. La revisión del agente `revisor` solo existe si está instalado y se pide: no la des por hecha.
 - Se respeta la constitución como restricción dura.
 - No se imprimen ni hardcodean secretos.
 - Se confirma antes de cualquier acción irreversible o hacia afuera (publicar, borrar).

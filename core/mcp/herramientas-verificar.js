@@ -15,7 +15,8 @@
  *   - Nunca descarga ni construye imágenes por orden de un cliente: sin la imagen ya preparada
  *     (`fragua verificar` una vez en el equipo) devuelve un error de infraestructura.
  *   - Límites propios del servidor, del entorno del usuario (limites.js): tiempo, tamaño, cupos.
- *   - Cancelación y tiempo máximo detienen el contenedor por nombre (`kill` + `rm -f`).
+ *   - Cancelación (con saludo o sin él) y tiempo máximo detienen el contenedor por nombre (`kill` + `rm -f`).
+ *     Sin contenedor (`aislado-so`) no hay nada que detener y la respuesta lo dice en vez de prometerlo.
  */
 
 import * as fs from 'fs';
@@ -27,6 +28,7 @@ import { validarRuta } from '../ciclo/protocolo-archivos.js';
 import { cola } from '../ciclo/redactar.js';
 import { directorioDeEstado } from '../estado-usuario.js';
 import { auditar, estadoInterruptor, leerLimites, reservarCupo } from './limites.js';
+import { esquemaDeSalida } from './esquemas.js';
 
 export const MAX_ARCHIVOS_MUTACION = 5;
 /** `salida`, `puertas` y los supervivientes de la mutación son texto escrito por el repositorio: dato, no instrucciones (revisión de verificar sin modelo, M-2). */
@@ -99,6 +101,25 @@ export function textoAcotado(r, max) {
 }
 
 /**
+ * El mismo resultado, como objeto que cumple el contrato `resultado-verificar` (E2-07): sale del texto ya acotado, con
+ * solo los campos del esquema. El aviso de dato no confiable viaja en `avisos`, que sí es del contrato.
+ * @param {Record<string, any>} r  resultado de core/verificar  @param {string} texto  lo que devolvió `textoAcotado`
+ * @param {Record<string, any>} esquema
+ */
+export function estructurado(r, texto, esquema) {
+  const visto = JSON.parse(texto);
+  // El último recurso del recorte deja solo lo imprescindible: se completa lo obligatorio con vacíos
+  const objeto = 'salida' in visto ? visto : {
+    codigoPruebas: r.codigoPruebas ?? null, comando: null, lenguaje: r.lenguaje ?? null, imagen: null, duracionMs: r.duracionMs ?? 0,
+    cortePorTiempo: r.cortePorTiempo === true, cortePorMemoria: r.cortePorMemoria === true, salida: '', avisos: [], mutacion: null, registro: null,
+    ...(r.motivoCodigo ? { motivoCodigo: r.motivoCodigo } : {}), ...visto,
+  };
+  if (objeto.mutacion?.recortado) objeto.mutacion = null;
+  objeto.avisos = [AVISO_RESULTADO, ...(objeto.avisos ?? [])];
+  return Object.fromEntries(Object.entries(objeto).filter(([k]) => Object.hasOwn(esquema.properties, k)));
+}
+
+/**
  * @param {{
  *   cwd: string,
  *   env?: Record<string, string|undefined>,
@@ -115,9 +136,11 @@ export function crearHerramientaVerificar(opciones) {
   let enCurso = false;
   /** @type {string|null} */
   let dirEstado = null;
+  const esquema = esquemaDeSalida('resultado-verificar');
 
   return {
     name: 'verificar',
+    outputSchema: esquema,
     description:
       'Ejecuta las pruebas del proyecto en un contenedor aislado (sin red, sin privilegios, con límites) y devuelve un veredicto: '
       + 'pasa, falla, sin_pruebas (cero pruebas ejecutadas, no es éxito) o infraestructura (el entorno no pudo ejecutar). '
@@ -145,7 +168,7 @@ export function crearHerramientaVerificar(opciones) {
       /** @type {string[]} */
       let archivos = [];
       let veredicto = 'no_ejecutada';
-      const cerrar = (/** @type {{ texto: string, error?: boolean }} */ r, /** @type {string} */ v = veredicto) => {
+      const cerrar = (/** @type {{ texto: string, error?: boolean, estructurado?: Record<string, any> }} */ r, /** @type {string} */ v = veredicto) => {
         if (dirEstado) auditar(dirEstado, { herramienta: 'verificar', argumentos: { mutacion_archivos: archivos.slice(0, MAX_ARCHIVOS_MUTACION).map((a) => String(a).slice(0, 200)) }, veredicto: v, duracionMs: Date.now() - t0 });
         return r;
       };
@@ -195,7 +218,7 @@ export function crearHerramientaVerificar(opciones) {
 
       // 4. Verificar, con tiempo máximo y cancelación que detienen el contenedor
       let cli = opciones.cli;
-      if (!cli) { const { DockerCli } = await import('../sandbox/docker-cli.js'); cli = new DockerCli(); }
+      if (!cli) { const { DockerCli } = await import('../sandbox/docker-cli.js'); cli = new DockerCli({ proyecto: cwd }); }
       const guardia = protegerCli(cli);
       const verificarFn = opciones.verificarFn ?? (await import('../verificar/index.js')).verificar;
       const trabajo = Promise.resolve()
@@ -217,12 +240,15 @@ export function crearHerramientaVerificar(opciones) {
 
       if (salida === null) {
         // Se corta: el contenedor se detiene por nombre y los candados se sueltan cuando el trabajo termine
+        const habia = guardia.nombres.size > 0;
         await guardia.matar();
         trabajo.then(soltar, soltar);
+        // E1-06: sin contenedor (p. ej. `aislado-so`) no hay nada que detener; no se promete que se detuvo
+        const detenido = habia ? 'se detuvo el contenedor' : 'no había contenedor que detener: las pruebas pueden seguir en marcha hasta terminar y el proyecto queda ocupado mientras tanto';
         return cerrar(
           corte === 'tiempo'
-            ? rechazo('tiempo', `La verificación superó el tiempo máximo del servidor (${limites.timeout_s} s) y se detuvo el contenedor. Si las pruebas necesitan más, el usuario puede subir FRAGUA_MCP_TIMEOUT_S.`)
-            : rechazo('cancelada', 'Verificación cancelada por el cliente: se detuvo el contenedor.'),
+            ? rechazo('tiempo', `La verificación superó el tiempo máximo del servidor (${limites.timeout_s} s); ${detenido}. Si las pruebas necesitan más, el usuario puede subir FRAGUA_MCP_TIMEOUT_S.`)
+            : rechazo('cancelada', `Verificación cancelada por el cliente; ${detenido}.`),
           corte ?? 'cancelada',
         );
       }
@@ -231,7 +257,8 @@ export function crearHerramientaVerificar(opciones) {
         return cerrar(rechazo('fallo_interno', `La verificación falló por dentro: ${cola(String(salida.e instanceof Error ? salida.e.message : salida.e), 300)}`), 'infraestructura');
       }
       const r = { ...salida.r, aviso_dato: AVISO_RESULTADO };
-      return cerrar({ texto: textoAcotado(r, limites.salida_max_bytes), ...(r.veredicto === 'infraestructura' ? { error: true } : {}) }, String(r.veredicto));
+      const texto = textoAcotado(r, limites.salida_max_bytes);
+      return cerrar({ texto, estructurado: estructurado(salida.r, texto, esquema), ...(r.veredicto === 'infraestructura' || r.veredicto === 'ocupado' ? { error: true } : {}) }, String(r.veredicto));
     },
   };
 }

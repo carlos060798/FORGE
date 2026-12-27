@@ -31,7 +31,7 @@ describe('fragua doctor y ayuda con el nombre nuevo', () => {
   });
 
   test('la ayuda empieza por Fragua y conserva los nombres de los comandos', () => {
-    const s = ejecutar(['help']);
+    const s = ejecutar(['help', '--todo']);
     assert.match(s, /Fragua — CLI \(v/);
     assert.match(s, /\bfragua init/);
     assert.doesNotMatch(s, /npx forge init|npx sdd-es init/, 'la ayuda no recomienda paquetes ajenos de npm');

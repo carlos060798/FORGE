@@ -11,6 +11,12 @@
 corre las pruebas del proyecto en un contenedor aislado (sin red, sin privilegios, con límites) y devuelve el
 mismo resultado que `fragua verificar --json` (`formato: 1`).
 
+La herramienta anuncia ese contrato como `outputSchema`
+([`resultado-verificar`](contrato/resultado-verificar.schema.json)) y, además del texto de siempre, devuelve el
+objeto en `structuredContent`. El texto va acotado; si se recorta, el objeto lo dice en `avisos` y anula lo que ya
+no esté entero. Un rechazo (apagado, cupo…) llega como error sin contenido estructurado. Los clientes que solo leen
+el texto no notan el cambio.
+
 | `veredicto` | Significa | ¿Éxito? |
 |---|---|---|
 | `pasa` | las pruebas se ejecutaron y pasaron | sí |
@@ -96,9 +102,9 @@ ya al usuario; y el modelo del cliente puede agotar los cupos (denegación de se
 
 ## Cancelación
 
-Si el cliente cancela una llamada en la revisión sin estado 2026-07-28 (por stdio con `notifications/cancelled`;
-por HTTP cerrando la conexión) o se agota el tiempo, el servidor detiene el contenedor por nombre
-(`docker kill` + `rm -f`) y no lanza más. El cupo ya gastado no se devuelve. Por HTTP, la cancelación por
-desconexión se probó con una verificación falsa, no con un contenedor real. Con las revisiones con saludo
-(`initialize`) el protocolo de este servidor no propaga la cancelación a la herramienta: la llamada termina por
-su tiempo máximo.
+Si el cliente cancela una llamada (por stdio con `notifications/cancelled`, con saludo `initialize` o sin él;
+por HTTP en la revisión 2026-07-28 cerrando la conexión) o se agota el tiempo, el servidor detiene el contenedor
+por nombre (`docker kill` + `rm -f`) y no lanza más. El cupo ya gastado no se devuelve. Por HTTP, la cancelación por
+desconexión se probó con una verificación falsa, no con un contenedor real; por HTTP con saludo no hay sesión y la
+cancelación no detiene nada (la llamada termina por su tiempo máximo). Sin contenedor (`aislado-so`) no hay nada
+que detener: la respuesta lo dice y las pruebas pueden seguir hasta terminar.

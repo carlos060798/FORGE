@@ -94,18 +94,10 @@ describe("agent-memory — captura de memoria", () => {
     assert.equal(r.exitCode, 0);
 
     const memoriaDir = join(tmpDir, ".sdd/memoria");
-    const memoriaFileMd = join(memoriaDir, "agente-arquitecto.md");
-    const memoriaFileDb = join(memoriaDir, "memoria.db");
-    const existeAlgun = existsSync(memoriaFileMd) || existsSync(memoriaFileDb);
-    assert.ok(existeAlgun, "debe crear agente-arquitecto.md (markdown) o memoria.db (sqlite)");
-
-    // Si es markdown, verificar contenido; si es sqlite, solo verificar exitCode (ya validado)
-    if (existsSync(memoriaFileMd)) {
-      const contenido = readFileSync(memoriaFileMd, "utf8");
-      assert.ok(contenido.includes("arquitecto"), "debe incluir nombre del agente");
-      assert.ok(contenido.includes("src/auth.ts") || contenido.includes("auth.ts"),
-        "debe registrar el archivo modificado");
-    }
+    // Por defecto la memoria vive en el índice (CA-001-08); las copias se piden con memoria.backend
+    const [entrada] = readFileSync(join(memoriaDir, "indice.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    assert.equal(entrada.agente, "arquitecto");
+    assert.equal(entrada.archivo, "src/auth.ts");
   });
 
   test("NO crea archivo de memoria para agente sin CLAUDE_AGENT_NAME", () => {
@@ -116,11 +108,7 @@ describe("agent-memory — captura de memoria", () => {
     assert.equal(r.exitCode, 0);
 
     const memoriaDir = join(tmpDir, ".sdd/memoria");
-    // El directorio puede existir si consumo.jsonl lo crea, pero no debe haber archivos agente-*.md
-    if (existsSync(memoriaDir)) {
-      const archivos = readdirSync(memoriaDir).filter(f => f.startsWith("agente-"));
-      assert.equal(archivos.length, 0, "sin agente name: no debe crear archivo de memoria");
-    }
+    assert.ok(!existsSync(join(memoriaDir, "indice.jsonl")), "sin agente: no debe anotar memoria");
   });
 
   test("Edit también dispara registro de memoria", () => {
@@ -131,12 +119,7 @@ describe("agent-memory — captura de memoria", () => {
     assert.equal(r.exitCode, 0);
 
     const memoriaDir = join(tmpDir, ".sdd/memoria");
-    const memoriaFileMd = join(memoriaDir, "agente-desarrollador-backend.md");
-    const memoriaFileDb = join(memoriaDir, "memoria.db");
-    assert.ok(
-      existsSync(memoriaFileMd) || existsSync(memoriaFileDb),
-      "Edit también debe registrar en memoria (agente-desarrollador-backend.md o memoria.db)"
-    );
+    assert.match(readFileSync(join(memoriaDir, "indice.jsonl"), "utf8"), /"agente":"desarrollador-backend","archivo":"src\/utils\.ts"/);
   });
 
   test("mensaje en stderr confirma captura", () => {

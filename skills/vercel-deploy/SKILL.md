@@ -1,19 +1,49 @@
 ---
 name: vercel-deploy
-description: "Despliega el proyecto en Vercel con comprobaciones previas, build, comprobación de salud y reversión si falla. Úsala cuando la persona pida desplegar o publicar en Vercel, con confirmación explícita antes de publicar."
-compatibility: "Requiere bash, git, la CLI de Vercel, un VERCEL_TOKEN en el entorno y red. Un sitio estático usa fragua comprobar-sitio en lugar de npm test."
-allowed-tools: Bash
+description: "Despliega y revierte un proyecto con confirmación explícita, según el contrato de despliegue del plan; trae un guion para Vercel. Úsala cuando la persona pida desplegar, publicar o volver atrás."
+compatibility: "Con cualquier destino: su herramienta, ya instalada y con la sesión de la persona, y red. Con Vercel: bash, git, su CLI y VERCEL_TOKEN en el entorno. Un sitio estático usa fragua comprobar-sitio en lugar de npm test."
+allowed-tools: Read
+disable-model-invocation: true
 metadata:
-  forge-tools: "[\"Bash\"]"
+  forge-tools: "[\"Read\"]"
+  forge-aliases: "[\"/forge.desplegar vercel\", \"/forge deploy\", \"/sdd.desplegar vercel\"]"
 ---
 
-# Skill: Despliegue automático en Vercel
+# Skill: despliegue y reversión
 
-> **Una sola guía de despliegue en Vercel, con dos formas de conectarse.** Este archivo es el procedimiento: despliega por **Bash** con `VERCEL_TOKEN`, con comprobaciones previas, comprobación de salud y reversión. [`deploy-vercel`](../deploy-vercel/SKILL.md) es el nombre corto (`/forge.desplegar vercel`): remite a este archivo (su metadato indica como requisito el **MCP de Vercel** autenticado; el envío por MCP no está verificado en esta guía). Las reglas de abajo valen igual en las dos.
+> **Una sola guía de despliegue, opcional.** No viene en la instalación por defecto. Sirve con cualquier destino; Vercel es el único con guion propio (por eso conserva este nombre). Son instrucciones a un asistente: ningún código de Fragua impide publicar si no se siguen.
+
+## Contrato de despliegue
+
+Antes de tocar nada, lee la sección «Contrato de despliegue» del plan (`.sdd/especificaciones/<id>/plan.md`). Debe decir:
+
+- **Entornos** y cuál es producción.
+- **Criterio de éxito** que se pueda comprobar (una dirección que responde, una orden que sale con 0).
+- **Vuelta atrás**: la orden o los pasos exactos.
+- **Secretos**: sus nombres y dónde viven; nunca su valor.
+- **Quién confirma** cada acción sobre producción.
+
+Si falta, pregunta a la persona y escríbelo antes de seguir. No inventes ni el destino ni la vuelta atrás: sin vuelta atrás conocida, dilo con esas palabras y que la persona decida si publica.
+
+## Con cualquier destino
+
+1. Lee el contrato y di qué se va a publicar, dónde y cómo se vuelve atrás.
+2. Comprueba: pruebas en verde y ningún secreto en lo que se envía (un sitio estático, abajo).
+3. Pide confirmación (apartado siguiente). **Toda acción sobre producción la confirma una persona**, también la reversión.
+4. Publica con la orden de ese destino. Si no está en el contrato ni la conoces con seguridad, no la adivines: pídela.
+5. Comprueba el criterio de éxito. Si no se cumple, no digas que se publicó bien: ve a «Reversión».
+6. Anota qué se publicó, dónde, cuándo y con qué resultado.
+
+## Reversión
+
+- Usa la vuelta atrás del contrato, después de confirmarla con la persona, y vuelve a comprobar el criterio de éxito.
+- Si lo publicado cambió datos (una migración), revertir el código no revierte los datos: dilo antes de publicar, no después.
+- Si la reversión falla, para, enseña el error y no repitas órdenes sobre producción por tu cuenta.
+- Con Vercel, el guion revierte solo cuando falla la comprobación de salud de la publicación que la persona acaba de confirmar.
 
 ## Antes de publicar o borrar: confirmación explícita
 
-Publicar envía tu sitio a un tercero y es difícil de deshacer; borrar lo es todavía más. Por eso, en esta guía y en `deploy-vercel`:
+Publicar envía tu sitio a un tercero y es difícil de deshacer; borrar lo es todavía más. Por eso, en esta guía y con cualquier destino:
 
 1. **Pide confirmación explícita a la persona**, diciéndole qué se va a publicar y dónde (*«Voy a publicar este sitio en Vercel. ¿Confirmas?»*). Un «sigue» genérico no basta; nunca publiques ni borres por tu cuenta.
 2. **Bloquea si hay un error automático:** para un sitio estático, `fragua comprobar-sitio` debe salir con 0. Si sale con 1, no se publica.
@@ -25,17 +55,19 @@ Publicar envía tu sitio a un tercero y es difícil de deshacer; borrar lo es to
 
 No se exige `npm test` ni compilación (`npm run build`) a un sitio estático: no tiene ni pruebas ni build, y nada se ejecuta. Se usa en su lugar `fragua comprobar-sitio` (comprobación básica, informe «sin aprobación verificable»); las casillas de revisión las responde la persona. Los pasos que dependen de `package.json` se saltan solos cuando no existe. Cómo trata Vercel una carpeta sin `vercel.json` no está verificado aquí: confírmalo en su documentación antes de publicar.
 
-## Propósito
+## Destino con guion: Vercel
+
+### Propósito
 
 Cerrar el ciclo idea→producción sin salir del flujo, con verificación independiente antes de desplegar y no después. La ejecución es **sincrónica y bloqueante**: la persona ve al instante si funcionó o no.
 
-## Entrada requerida
+### Entrada requerida
 
 - **`VERCEL_TOKEN`** (variable de entorno): token de autenticación.
 - **`VERCEL_PROJECT_ID`** (variable de entorno, opcional): si el proyecto ya existe en Vercel.
 - **Framework**: el guion reconoce nextjs, react, vue y astro por `package.json`; con otro, publica sin crear `vercel.json`.
 
-## Flujo de 6 pasos
+### Flujo de 6 pasos
 
 Los pasos están explicados en [`references/pasos-del-flujo.md`](references/pasos-del-flujo.md). Los ejecuta el guion que está en la carpeta de esta skill, [`scripts/deploy.sh`](scripts/deploy.sh) ([`scripts/vercel-deploy.sh`](scripts/vercel-deploy.sh) es su nombre antiguo y delega en él). Con el directorio de trabajo en la raíz del proyecto:
 
@@ -53,11 +85,11 @@ Códigos de salida: 0 completado, 1 fallo, 2 uso incorrecto, 3 pendiente de conf
 5. **Rollback automático** si la comprobación de salud falla.
 6. **Registrar el resultado**: una línea más en `.sdd/despliegues.jsonl` (ejemplo: [`assets/despliegues.jsonl.example`](assets/despliegues.jsonl.example)). No se escribe en el estado ni en la configuración del proyecto.
 
-## Resultado para la persona
+### Resultado para la persona
 
 Al terminar bien, di: que el despliegue se completó, la URL, el código HTTP de la comprobación de salud, la hora y el tiempo total; y sugiere compartir la URL con quien va a probar, vigilar anomalías los siguientes 15 minutos y ejecutar `/sdd.snapshot`. Para revertir a mano, mira el apartado 5 de [`references/pasos-del-flujo.md`](references/pasos-del-flujo.md) (`vercel rollback`), con confirmación de la persona.
 
-## Manejo de errores
+### Manejo de errores
 
 | Error | Causa probable | Acción |
 |-------|----------------|--------|
@@ -70,7 +102,7 @@ Al terminar bien, di: que el despliegue se completó, la URL, el código HTTP de
 
 ## Cuándo se invoca
 
-Cuando la persona pide publicar (con `/sdd.desplegar`, la puerta de entrada o con sus palabras). Nunca se publica automáticamente al terminar de implementar, y el guion solo publica en producción.
+Cuando la persona la invoca para publicar o volver atrás. Si lo pide de otra forma, dile qué escribir (`/sdd.desplegar vercel`) en vez de empezar tú. Las órdenes de terminal no vienen autorizadas: tu herramienta puede pedir permiso para cada una. Nunca se publica automáticamente al terminar de implementar, y el guion de Vercel solo publica en producción.
 
 ## Notas
 

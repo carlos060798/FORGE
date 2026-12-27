@@ -102,16 +102,15 @@ describe("asistente guiado: la CLI con la entrada por una tubería", () => {
 
   test("CA-001-01 y CA-003: cada pregunta recibe su línea y todo queda escrito", () => {
     const cwd = temporal("fragua-guiado-");
-    // usuarios=yo, datos=no, pagos=no, sesión=no, borrado=no, esfuerzo=tarde, programas=no, confirmar, perfil=guiado, nivel=medio, sesión=rápido
-    const r = ejecutar(cwd, ["init", "--guided"], lineas(1, 2, 2, 2, 2, 1, 3, 1, 2, 2, 2));
+    // usuarios=yo, datos=no, pagos=no, sesión=no, borrado=no, esfuerzo=tarde, programas=no, confirmar
+    const r = ejecutar(cwd, ["init", "--guided"], lineas(1, 2, 2, 2, 2, 1, 3, 1));
     assert.equal(r.status, 0, r.salida);
     const yaml = config(cwd);
     assert.equal(leerModoDeYaml(yaml).riesgo, "personal");
     assert.equal(leerModoDeYaml(yaml).declarado, true);
-    assert.match(yaml, /^perfil: "?guiado"?$/m);
-    // El comentario de la línea se conserva (spec 2026-12-05-recorrido-de-usuario-nuevo, CA-004-03)
-    assert.match(seccion(yaml, "sesion"), /^\s+modo: "rapido"(?:\s+#.*)?$/m);
-    assert.doesNotMatch(seccion(yaml, "agentes"), /modelo:\s*(alto|opus)\b/);
+    assert.match(yaml, /^ruta: "?guiado"?$/m);
+    // El asistente ya no pregunta ni escribe el modo de sesión (un solo eje: la ruta)
+    assert.match(seccion(yaml, "sesion"), /^\s+modo: "normal"(?:\s+#.*)?$/m);
     assert.equal(JSON.parse(readFileSync(join(r.home, "persona.json"), "utf8")).persona, "guiado");
     const registro = JSON.parse(readFileSync(join(cwd, ".sdd", "selector-modo.json"), "utf8"));
     assert.equal(registro.respuestas.usuarios, "yo");
@@ -121,10 +120,12 @@ describe("asistente guiado: la CLI con la entrada por una tubería", () => {
 
   test("CA-001-02: Enter toma la opción por defecto mostrada, que es la que más protege", () => {
     const cwd = temporal("fragua-guiado-");
-    const r = ejecutar(cwd, ["init", "--guided"], lineas("", "", "", "", "", "", "", "", "", "", ""));
+    const r = ejecutar(cwd, ["init", "--guided"], lineas("", "", "", "", "", "", "", ""));
     assert.equal(r.status, 0, r.salida);
     const m = leerModoDeYaml(config(cwd));
     assert.equal(m.riesgo, "mvp");
+    // Enter en «¿Programas?» deja la ruta por defecto, la guiada (informe 540, 3.12)
+    assert.match(config(cwd), /^ruta:\s*guiado\b/m);
     for (const d of ["personales", "pagos", "auth", "publico", "borrado"]) assert.ok(m.datos.includes(/** @type {any} */ (d)), d);
   });
 
@@ -146,7 +147,7 @@ describe("asistente guiado: la CLI con la entrada por una tubería", () => {
   test("CA-003-01: rechazar permite elegir igual o mayor, y los niveles parciales se avisan", () => {
     const cwd = temporal("fragua-guiado-");
     // personal recomendado; «elegir otro» y el tercero de la lista (personal, mvp, producto, plataforma)
-    const r = ejecutar(cwd, ["init", "--guided"], lineas(1, 2, 2, 2, 2, 1, 2, 2, 3, 1, 1, 1));
+    const r = ejecutar(cwd, ["init", "--guided"], lineas(1, 2, 2, 2, 2, 1, 2, 2, 3));
     assert.equal(r.status, 0, r.salida);
     assert.equal(leerModoDeYaml(config(cwd)).riesgo, "producto");
     assert.match(r.salida, /modo no soportado: puertas parciales/);
@@ -157,13 +158,13 @@ describe("asistente guiado: la CLI con la entrada por una tubería", () => {
     const cwd = temporal("fragua-guiado-");
     mkdirSync(join(cwd, ".sdd"));
     writeFileSync(join(cwd, ".sdd", "sdd.config.yaml"), "modo:\n  riesgo: producto\n  datos: [mensajeria]\n\nperfil: experto\nsesion:\n  modo: \"normal\"\n");
-    const r = ejecutar(cwd, ["init", "--guided"], lineas(1, 2, 2, 2, 2, 1, 2, 1, 1, 1, 3));
+    const r = ejecutar(cwd, ["init", "--guided"], lineas(1, 2, 2, 2, 2, 1, 2, 1));
     assert.equal(r.status, 0, r.salida);
     const yaml = config(cwd);
     const m = leerModoDeYaml(yaml);
     assert.equal(m.riesgo, "producto");
     assert.ok(m.datos.includes(/** @type {any} */ ("mensajeria")), "no se pierde lo declarado");
-    assert.match(seccion(yaml, "sesion"), /modo: "prototipo"/);
+    assert.match(seccion(yaml, "sesion"), /modo: "normal"/, "lo que ya tenía no se toca");
   });
 
   test("CA-001-04: sin asistente no se lee la entrada", () => {

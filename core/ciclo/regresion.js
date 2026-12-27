@@ -64,42 +64,105 @@ export function validarNoCambiar(cwd, lista) {
   return { ok: true, rutas };
 }
 
-/**
- * El comando de pruebas del proyecto con las rutas añadidas. Con `npm`, `pnpm` o `yarn` las rutas van tras `--`, para que
- * lleguen al ejecutor y no al gestor de paquetes. Los operadores de shell los rechaza `dividirComando`, como en el ciclo.
- * @param {string} testCmd @param {string[]} rutas
- * @returns {string}
- */
-export function comandoConArchivos(testCmd, rutas) {
+/** El comando ya dividido, sin lo que haría que «salir con 0» no probara nada. @param {string} testCmd */
+function partesDelComando(testCmd) {
   const partes = dividirComando(testCmd);
   // Se vuelve a serializar a texto: una parte vacía desaparecería y la siguiente se comería la ruta (`-k ''`)
   if (partes.some((p) => p === '')) throw new Error('El comando de pruebas tiene un argumento vacío: no se puede añadir de forma segura la lista de no_cambiar.');
   const vacia = partes.find((p) => BANDERAS_VACIAS.test(p));
   if (vacia) throw new Error(`El comando de pruebas lleva ${vacia}: con esa bandera salir con 0 no prueba que se ejecutara nada, así que no vale para no_cambiar.`);
+  return partes;
+}
+
+const unir = (/** @type {string[]} */ partes) => partes.map((p) => (/\s/.test(p) ? `"${p}"` : p)).join(' ');
+const esGoTest = (/** @type {string[]} */ p) => p[0] === 'go' && p[1] === 'test';
+const carpetaDe = (/** @type {string} */ r) => { const d = path.posix.dirname(r); return d === '.' ? '.' : `./${d}`; };
+/** Las opciones de `go test` sin los paquetes (`./...`, `./x`, `.`). @param {string[]} partes */
+const opcionesDeGo = (partes) => partes.slice(2).filter((p) => !/^\.{1,2}(?:\/|$)/.test(p) && !/\.\.\.$/.test(p) && p !== 'all');
+
+/**
+ * El comando de pruebas del proyecto con las rutas añadidas. Con `npm`, `pnpm` o `yarn` las rutas van tras `--`, para que
+ * lleguen al ejecutor y no al gestor de paquetes. En `unittest discover` los archivos sustituyen al descubrimiento y en
+ * `go test` las carpetas sustituyen a `./...` (E4-01). Los operadores de shell los rechaza `dividirComando`, como en el ciclo.
+ * @param {string} testCmd @param {string[]} rutas
+ * @returns {string}
+ */
+export function comandoConArchivos(testCmd, rutas) {
+  const partes = partesDelComando(testCmd);
+  if (esGoTest(partes)) return unir(['go', 'test', ...opcionesDeGo(partes), ...new Set(rutas.map(carpetaDe))]);
+  const i = partes.indexOf('unittest');
+  if (i > 0 && partes[i - 1] === '-m' && partes[i + 1] === 'discover') {
+    /** @type {string[]} */ const opciones = [];
+    const resto = partes.slice(i + 2);
+    for (let j = 0; j < resto.length; j++) {
+      // Las propias de discover se van con su valor; sus argumentos sueltos (carpeta, patrón) también
+      if (/^(?:-s|-p|-t|--start-directory|--pattern|--top-level-directory)$/.test(resto[j])) j++;
+      else if (resto[j] === '-k') opciones.push(resto[j], resto[++j] ?? '');
+      else if (resto[j].startsWith('-') && !/^(?:-[spt].|--(?:start-directory|pattern|top-level-directory)=)/.test(resto[j])) opciones.push(resto[j]);
+    }
+    return unir([...partes.slice(0, i + 1), ...opciones, ...rutas]);
+  }
   if (['npm', 'pnpm', 'yarn'].includes(partes[0]) && !partes.includes('--')) partes.push('--');
-  return [...partes, ...rutas].map((p) => (/\s/.test(p) ? `"${p}"` : p)).join(' ');
+  return unir([...partes, ...rutas]);
+}
+
+/**
+ * Las órdenes que comprueban `no_cambiar`. Casi siempre una. En Go, una por paquete y con sus archivos (no el paquete
+ * entero): las pruebas nuevas de la tarea (`excluir`) todavía no compilan en la línea base y la harían fallar sin motivo.
+ * @param {string} cwd @param {string} testCmd @param {string[]} rutas @param {{ excluir?: string[] }} [o]
+ * @returns {string[]}
+ */
+export function comandosDeRegresion(cwd, testCmd, rutas, o = {}) {
+  const partes = partesDelComando(testCmd);
+  if (!esGoTest(partes)) return [comandoConArchivos(testCmd, rutas)];
+  const excluir = new Set((o.excluir ?? []).map(canonica));
+  const opciones = opcionesDeGo(partes);
+  return [...new Set(rutas.map(carpetaDe))].map((carpeta) => {
+    const dir = carpeta === '.' ? '' : `${carpeta.slice(2)}/`;
+    const suyas = rutas.filter((r) => carpetaDe(r) === carpeta);
+    /** @type {string[]} */
+    let nombres = [];
+    try { nombres = fs.readdirSync(path.join(cwd, dir)); } catch { /* se queda con las declaradas */ }
+    const archivos = [...new Set([...nombres.filter((n) => n.endsWith('.go') && RUTA_SEGURA.test(dir + n)).map((n) => dir + n), ...suyas])]
+      .filter((r) => suyas.includes(r) || !excluir.has(canonica(r))).sort();
+    const funciones = new Set();
+    for (const r of suyas) {
+      let texto = '';
+      try { texto = fs.readFileSync(path.join(cwd, r), 'utf8'); } catch { /* ya lo juzga validarNoCambiar */ }
+      for (const m of texto.matchAll(/^func\s+(Test\w*)\s*\(/gm)) funciones.add(m[1]);
+    }
+    const filtro = funciones.size > 0 && !opciones.some((p) => /^--?run(?:=|$)/.test(p)) ? ['-run', `^(${[...funciones].join('|')})$`] : [];
+    return unir(['go', 'test', ...opciones, ...filtro, ...archivos.map((r) => `./${r}`)]);
+  });
 }
 
 /**
  * Ejecuta las pruebas declaradas en el mismo contenedor sin red que las pruebas de la tarea (un clon del ejecutor que
  * solo cambia el comando). Nunca lanza: un fallo del entorno es `infra_error`.
- * @param {{ runner: any, cwd: string, testCmd: string, rutas: string[], fase: 'base'|'regresion' }} o
+ * @param {{ runner: any, cwd: string, testCmd: string, rutas: string[], fase: 'base'|'regresion', excluir?: string[] }} o
  * @returns {Promise<{ nombre: string, categoria: string, exitCode: number|null, salida: string, rutas: string[] }>}
  */
 export async function ejecutarNoCambiar(o) {
   /** @type {any} */ let r;
+  /** @type {string[]} */ const salidas = [];
   try {
-    const comando = comandoConArchivos(o.testCmd, o.rutas);
+    const comandos = comandosDeRegresion(o.cwd, o.testCmd, o.rutas, { excluir: o.excluir });
     const timeoutMs = Number(o.runner?.o?.timeoutMs) || 120_000;
-    const clon = clonar(o.runner, comando, `${NOMBRE_REGRESION}-${o.fase}`, timeoutMs, SALIDA_MAX);
-    r = await clon.test(o.cwd);
-    if (Array.isArray(clon.copiasSinBorrar) && clon.copiasSinBorrar.length > 0 && Array.isArray(o.runner.copiasSinBorrar)) o.runner.copiasSinBorrar.push(...clon.copiasSinBorrar);
+    for (const comando of comandos) {
+      const clon = clonar(o.runner, comando, `${NOMBRE_REGRESION}-${o.fase}`, timeoutMs, SALIDA_MAX);
+      r = await clon.test(o.cwd);
+      salidas.push(r.stdout, r.stderr);
+      if (Array.isArray(clon.copiasSinBorrar) && clon.copiasSinBorrar.length > 0 && Array.isArray(o.runner.copiasSinBorrar)) o.runner.copiasSinBorrar.push(...clon.copiasSinBorrar);
+      // El primero que no pasa decide
+      if (categoriaDePuerta(r) !== 'pass') break;
+    }
   } catch (e) {
     r = { exitCode: null, infraError: true, timedOut: false, stdout: '', stderr: e instanceof Error ? e.message : String(e) };
+    salidas.push(r.stderr);
   }
   // Como en las puertas: 127 (herramienta ausente) es `no_ejecutable` y pide revisión; cualquier otro código distinto de 0 no es éxito
   const categoria = categoriaDePuerta(r);
-  const salida = cola([r.stdout, r.stderr].filter(Boolean).join('\n'), SALIDA_MAX);
+  const salida = cola(salidas.filter(Boolean).join('\n'), SALIDA_MAX);
   return { nombre: NOMBRE_REGRESION, categoria, exitCode: typeof r.exitCode === 'number' ? r.exitCode : null, salida, rutas: o.rutas };
 }
 

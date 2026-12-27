@@ -217,7 +217,7 @@ const INDEX = leer("cli/index.js");
 /** Órdenes del despacho de `cli/index.js` (sin opciones sueltas ni alias de ayuda). */
 const ORDENES = [...INDEX.slice(INDEX.indexOf("switch (comando)")).matchAll(/^ {4}case "([a-z][a-z-]*)":/gm)].map((m) => m[1]).filter((o) => !["help", "ayuda"].includes(o));
 const AYUDA = (() => {
-  const r = spawnSync(process.execPath, [join(RAIZ, "cli", "index.js"), "help"], { encoding: "utf8", timeout: 60_000, cwd: RAIZ });
+  const r = spawnSync(process.execPath, [join(RAIZ, "cli", "index.js"), "help", "--todo"], { encoding: "utf8", timeout: 60_000, cwd: RAIZ });
   assert.equal(r.status, 0, `fragua help salió con ${r.status}: ${r.stderr}`);
   return r.stdout;
 })();

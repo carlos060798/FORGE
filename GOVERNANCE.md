@@ -26,7 +26,7 @@ Estados de una especificación: `borrador`, `en_revision`, `aprobada`, `en_imple
 
 - **La aprobación de una spec y de su plan es del dueño.** Ningún agente, comando ni contribuidor la marca por su cuenta. Hoy se registra con `fragua aprobar` en una terminal interactiva, firmado con la clave local del dueño. Ninguna prueba automática abre un terminal real (el camino se prueba con entradas inyectadas) y la prueba manual en un terminal real sigue pendiente (tarea T9 de la spec `2026-11-06-aprobaciones-con-identidad`, que sigue en `borrador`); el registro prueba que alguien ejecutó la aprobación, no que la revisó.
 - **Aprobación por delegación.** Once especificaciones figuran en [.sdd/INDICE.md](https://github.com/carlos060798/FORGE/blob/main/.sdd/INDICE.md) como «aprobadas por delegación» (recuento del índice del 2026-12-06): **no equivalen a una aprobación del dueño**, están sin ratificar y la delegación no está definida en las reglas del proyecto (ni la constitución ni `AGENTS.md` la nombran). Otras diez filas del índice, hoy `en_implementacion`, llevan la misma anotación. Definirla con límites o prohibirla es una decisión pendiente (spec `2026-11-27-gobierno-delegacion`, en borrador y aplazada).
-- Un ADR nace como `propuesta` y pasa a `aceptada` cuando el dueño lo decide. De los 72 ADR de `.sdd/arquitectura/` (contados el 2026-12-06 sobre el commit `e11b5509`), **27 están aceptados, 44 siguen en propuesta y 1 está reemplazado**. Parte del código que ya está en el repositorio se apoya en decisiones que siguen en propuesta ([docs/PROBLEMAS-CONOCIDOS.md](docs/PROBLEMAS-CONOCIDOS.md), sección «Gobierno»).
+- Un ADR nace como `propuesta` y pasa a `aceptada` cuando el dueño lo decide. De los 85 ADR de `.sdd/arquitectura/` (contados el 2026-12-23), **27 están aceptados, 57 siguen en propuesta y 1 está reemplazado**. De los 27 aceptados, 20 (del 02 al 21) lo están por delegación, como dice su línea «Fecha», y 7 (55, 56 y 60 a 64) los aceptó el dueño en conversación. Entre los que siguen en propuesta, siete (81, 86, 90, 91, 92, 94 y 95) se decidieron por delegación (informe 540, 2026-12-09) y les falta la aceptación humana. Parte del código que ya está en el repositorio se apoya en decisiones que siguen en propuesta ([docs/PROBLEMAS-CONOCIDOS.md](docs/PROBLEMAS-CONOCIDOS.md), sección «Gobierno»).
 - Una PR se revisa con [REVIEW.md](https://github.com/carlos060798/FORGE/blob/main/REVIEW.md) (corrección, seguridad, cumplimiento de la spec). La fusión a `main` es del dueño.
 - Algunos cambios exigen versión MAYOR (romper `fragua run` o `fragua resume`, la interfaz pública, o subir el mínimo de Node). Está en AGENTS.md.
 - La honestidad es una regla de revisión: ningún documento puede afirmar una capacidad que el código no tiene.
@@ -50,7 +50,7 @@ No hay un proceso formal porque hoy no existe más de un mantenedor; esto es una
 
 1. Contribuciones sostenidas y de calidad en el tiempo (specs, pruebas y revisiones que siguen este proceso).
 2. Una invitación del dueño, por escrito en una incidencia o PR, tras conocer a la persona por su trabajo en el repositorio.
-3. Acceso con los permisos mínimos necesarios, ampliables con el tiempo. Se actualizarían [.github/CODEOWNERS](https://github.com/carlos060798/FORGE/blob/main/.github/CODEOWNERS) y este documento.
+3. Acceso con los permisos mínimos necesarios, ampliables con el tiempo. Se actualizarían [.github/CODEOWNERS](https://github.com/carlos060798/FORGE/blob/main/.github/CODEOWNERS) y este documento. Con una segunda persona, `.github/workflows/` y `.gitleaks.toml` tendrían revisores propios en ese archivo.
 
 Mientras sea único, una limitación conocida: las revisiones no tienen un segundo par de ojos humano, y las aprobaciones registradas con la clave local no identifican a más de una persona (la spec `2026-11-10-equipos-y-ciclo-en-ci` trata ese problema y está en borrador).
 
@@ -65,4 +65,4 @@ Estas decisiones no están tomadas; este documento no las inventa:
 - El plan de continuidad si el mantenedor deja de estar disponible (por ejemplo, transferir el repositorio).
 - La fecha de publicación de la beta en npm (ver [docs/roadmap.md](docs/roadmap.md)).
 - Si la aprobación por delegación se define (con límites y ratificación) o se prohíbe, y qué se hace con las once especificaciones que hoy figuran así.
-- Qué ADR en propuesta se aceptan (44 el 2026-12-06).
+- Qué ADR en propuesta se aceptan (57 el 2026-12-23).

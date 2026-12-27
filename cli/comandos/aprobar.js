@@ -1,14 +1,26 @@
 // @ts-check
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, isAbsolute, relative } from "node:path";
 import { c, info, aviso, error, paso, escribirSeguro } from "./comun.js";
 import { perfilesDelProyecto } from "./instalar.js";
 import { nombresDe, ordenesDe } from "../../core/instalacion/invocacion.js";
 import { describirEleccion, huellaAtrasada, pruebasEnDeTexto } from "../../core/ciclo/entorno-pruebas.js";
 import { motivoDeAclaracionesPendientes } from "../../core/aclaraciones.js";
+import { hayTareasDeLaSpec, localizarPlan } from "../../core/plan-activo.js";
 
 /** El comando como lo pide cada herramienta instalada en este proyecto. */
 const orden = (/** @type {string} */ comando) => ordenesDe(perfilesDelProyecto(), comando);
+
+/**
+ * Qué toca después de firmar, según lo que ya está escrito: con plan y tareas se construye, no se vuelve a planificar.
+ * @param {string} cwd @param {Record<string, any>} estado @returns {string}
+ */
+export function siguienteTrasFirmar(cwd, estado) {
+  const donde = nombresDe(perfilesDelProyecto());
+  if (!localizarPlan(cwd, estado).ok) return `${orden("sdd.planificar")} en ${donde}`;
+  if (!hayTareasDeLaSpec(cwd, estado)) return `${orden("sdd.tareas")} en ${donde} (el plan ya está escrito)`;
+  return `vuelve al chat de ${donde} y di que ya firmaste; el plan y las tareas ya están, así que toca construir (${orden("sdd.implementar")})`;
+}
 
 /**
  * fragua aprobar spec [--tasks <archivo>] | fragua aprobar delegacion <carpeta>/<archivo>.md
@@ -29,9 +41,10 @@ export async function cmdAprobar(subArgs) {
   if (objetivo !== "spec" && objetivo !== "delegacion") {
     aviso("Uso: fragua aprobar spec [--tasks <archivo>] | fragua aprobar delegacion <carpeta>/<archivo>.md | fragua aprobar modo <riesgo> --motivo \"escribe aquí el motivo\"");
     aviso("  modo: registra que TÚ apruebas BAJAR el modo de riesgo del proyecto (subir no necesita aprobación).");
-    aviso("  spec: aprueba la spec activa para permitir avanzar a la fase de planificación.");
+    aviso("  spec: aprueba la spec activa y, si ya están escritos, su plan y sus tareas.");
     aviso("        con --tasks apruebas además las tareas de ese archivo, para ejecutarlas con las pruebas en tu equipo.");
     aviso("  delegacion: registra que TÚ aprobaste un archivo marcado «aprobado_por_delegacion».");
+    process.exitCode = 1;
     return;
   }
   const idm = await import("../../core/aprobaciones-identidad.js");
@@ -49,7 +62,7 @@ export async function cmdAprobar(subArgs) {
 
   if (objetivo === "delegacion") {
     const rel = subArgs[1];
-    if (!rel || !/^[\w.-]+\/[\w.-]+\.md$/.test(rel)) { aviso("Uso: fragua aprobar delegacion <carpeta>/<archivo>.md  (dentro de .sdd/especificaciones/)"); return; }
+    if (!rel || !/^[\w.-]+\/[\w.-]+\.md$/.test(rel)) { aviso("Uso: fragua aprobar delegacion <carpeta>/<archivo>.md  (dentro de .sdd/especificaciones/)"); process.exitCode = 1; return; }
     const abs = join(process.cwd(), ".sdd", "especificaciones", rel);
     let sha = null;
     try { sha = idm.hashDeArchivo(process.cwd(), abs); } catch (e) { error(`No se lee ${rel}: ${e.message}`); }
@@ -67,9 +80,11 @@ export async function cmdAprobar(subArgs) {
     process.exitCode = 1;
     return;
   }
+  // El lector común (E1-08): BOM aceptado; JSON roto, escalar, lista o null detienen sin tocar el archivo
+  const { leerEstadoDeRuta } = await import("../../core/state-store.js");
   let estado;
-  try { estado = JSON.parse(readFileSync(estadoPath, "utf8")); } catch {
-    aviso(".sdd/estado.json no se puede leer (no es un JSON válido).", `bórralo o regenéralo con ${orden("sdd.estado")}.`); return;
+  try { estado = leerEstadoDeRuta(estadoPath); } catch (e) {
+    aviso(e instanceof Error ? e.message : String(e), `no lo borres: guarda una copia y revísalo con ${orden("sdd.estado")}.`); process.exitCode = 1; return;
   }
   const specActiva = idm.specActivaDeEstado(estado);
   if (!specActiva && !estado.spec_draft_path) {
@@ -86,7 +101,8 @@ export async function cmdAprobar(subArgs) {
       let atrasada = null;
       try { atrasada = huellaAtrasada(process.cwd(), estado); } catch (e) { error(`No se aprobó nada: ${e.message}`); }
       if (atrasada === null && archivoTareas === undefined) {
-        info("La spec ya está aprobada ✓ — puedes avanzar a la planificación.");
+        info("La spec ya está aprobada ✓");
+        info(`   Siguiente paso: ${siguienteTrasFirmar(process.cwd(), estado)}`);
         return;
       }
       aviso(atrasada === null ? `Se aprueba de nuevo para incluir las tareas de ${archivoTareas}.` : `La spec está aprobada, pero tu aprobación ya no cubre lo que se ejecutaría. ${atrasada}`, "nada: se aprueba de nuevo ahora.");
@@ -101,6 +117,7 @@ export async function cmdAprobar(subArgs) {
   if (sha === null) error(`No se encuentra el archivo de la spec a aprobar (${relative(process.cwd(), rutaSpec)}): no se aprueba algo que no se puede leer ni fijar con un hash.`);
 
   exigirSinAclaraciones(rutaSpec, sha);
+  await exigirTrazabilidad(rutaSpec);
 
   // La persona lee dónde correrán las pruebas antes de confirmar: aprobar la spec es aprobar esa elección (ADR-65)
   try { info(describirEleccion(pruebasEnDeTexto(readFileSync(rutaSpec, "utf8")))); } catch (e) { error(`No se aprobó nada: ${e.message}`); }
@@ -113,8 +130,29 @@ export async function cmdAprobar(subArgs) {
   if (!escribirSeguro(estadoPath, JSON.stringify(nuevo, null, 2))) {
     error("No se aprobó nada: .sdd/estado.json o su carpeta es un enlace.");
   }
-  info("✅ Spec aprobada y registrada en .sdd/aprobaciones.jsonl. Ahora puedes avanzar a la fase de planificación.");
-  info(`   Siguiente paso: ${orden("sdd.planificar")} en ${nombresDe(perfilesDelProyecto())}`);
+  info("✅ Spec aprobada y registrada en .sdd/aprobaciones.jsonl.");
+  info(`   Siguiente paso: ${siguienteTrasFirmar(process.cwd(), nuevo)}`);
+}
+
+/**
+ * D2-06: con bocetos dibujados, no se firma un diseño cuyos criterios, flujos o notas no casan. Sin bocetos (la firma
+ * intermedia de la especificación) no hay nada que comprobar todavía.
+ * @param {string} rutaSpec
+ */
+async function exigirTrazabilidad(rutaSpec) {
+  const base = join(process.cwd(), ".sdd", "diseno");
+  const leer = (/** @type {string} */ r) => { try { return readFileSync(r, "utf8"); } catch { return null; } };
+  let nombres = [];
+  try { nombres = readdirSync(join(base, "pantallas")).filter((n) => /\.html?$/i.test(n)); } catch { return; }
+  if (nombres.length === 0) return;
+  const { comprobarTrazabilidad } = await import("../../core/diseno/trazabilidad.js");
+  const { hallazgos } = comprobarTrazabilidad({
+    flujos: leer(join(base, "flujos.md")), notas: leer(join(base, "pantallas.md")),
+    specs: { [relative(process.cwd(), rutaSpec).split("\\").join("/")]: leer(rutaSpec) ?? "" },
+    pantallas: Object.fromEntries(nombres.map((n) => [n, leer(join(base, "pantallas", n)) ?? ""])),
+  });
+  const errores = hallazgos.filter((h) => h.gravedad === "error");
+  if (errores.length > 0) error(`No se aprobó nada: el diseño no casa con la especificación.\n${errores.slice(0, 10).map((h) => `  ${h.codigo} ${h.archivo ?? ""}: ${h.detalle}`).join("\n")}`);
 }
 
 /** Con aclaraciones pendientes no se aprueba (spec 2026-12-05-aclaraciones-pendientes-no-se-aprueban). */

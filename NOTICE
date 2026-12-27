@@ -10,7 +10,7 @@ open-design (repositorio nexu-io/open-design)
 --------------------------------------------------------------------------------
 
 Licencia del proyecto de origen: Apache License, Version 2.0.
-Texto de la licencia: https://www.apache.org/licenses/LICENSE-2.0
+Texto de la licencia: incluido en este paquete, `licencias/Apache-2.0.txt` (copia de https://www.apache.org/licenses/LICENSE-2.0).
 Repositorio de origen: https://github.com/nexu-io/open-design
 (comprobado el 2026-12-06 en su archivo LICENSE: texto estándar de Apache License, Version 2.0, con la
 línea «Copyright 2026 Open Design contributors». El repositorio de origen no tiene un archivo NOTICE en su raíz.)
@@ -27,7 +27,7 @@ Qué se hizo: los cuatro archivos son reglas de diseño para agentes. En este pa
 texto público del origen (commit de4359c6 de ese repositorio): le parecieron reescrituras con otra estructura y otros ejemplos, y no
 encontró texto copiado literalmente; ninguna persona ha revisado esa comparación. Lo que sí coincide son ideas y listas: la idea de «siete reglas cardinales» y la lista
 de colores índigo de Tailwind en anti-ai-slop.md, y la exigencia de contraste mínimo, de teclado y de texto alternativo en el
-resto. La comparación fue por lectura, hecha por un asistente de IA, sin herramienta de similitud y sin revisión de una persona: no se da ningún porcentaje y el grado de copia no está verificado. Esta comprobación (X-01) sigue pendiente de un tercero. Mantener estos archivos en el paquete (T-09) lo decidió por omisión un asistente: es provisional y está pendiente de confirmación de la persona titular.
+resto. La comparación fue por lectura, hecha por un asistente de IA, sin herramienta de similitud y sin revisión de una persona: no se da ningún porcentaje y el grado de copia no está verificado. Esta comprobación (X-01) por un tercero es opcional y no se ha hecho. Mantener estos archivos en el paquete durante la serie 5 (T-09) se ha decidido por delegación, 2026-12-09 (se borrarán en 6.0.0).
 
 Los archivos del origen declaran a su vez que están adaptados de refero_skill (licencia MIT, de Refero Design). Esa
 procedencia se menciona aquí por transparencia; este paquete no ha comparado sus archivos con refero_skill.
@@ -41,5 +41,27 @@ Si una revisión posterior, con una herramienta de similitud, encontrara una cop
 Apache-2.0 exige conservar los avisos de derechos de autor, de patentes, de marcas y de atribución del original y marcar los
 cambios. El único aviso de derechos de autor del origen es «Copyright 2026 Open Design contributors» (en su LICENSE); su
 repositorio no trae NOTICE.
+
+--------------------------------------------------------------------------------
+Valores de sistemas de diseño abiertos (carpeta design-systems/)
+--------------------------------------------------------------------------------
+
+Solo se tomaron valores (espaciado, tamaños, radios, duraciones) y las reglas de error resumidas; los colores, los nombres
+y la prosa son propios. El detalle y las direcciones están en CREDITOS-TERCEROS.md.
+
+  design-systems/institucional-clara/DESIGN.md
+    GOV.UK Design System, licencia MIT: Copyright (C) 2017 Crown Copyright (Government Digital Service); su
+    documentación, Open Government Licence v3.0. USWDS, dominio público (CC0).
+
+  design-systems/producto-denso/DESIGN.md
+    Carbon Design System, Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0), de IBM.
+    Fluent UI, licencia MIT: Copyright (c) Microsoft Corporation.
+
+  design-systems/herramienta-tecnica/DESIGN.md
+    Primer, licencia MIT: Copyright (c) 2018 GitHub Inc. Fluent UI, licencia MIT: Copyright (c) Microsoft Corporation.
+
+Texto de la licencia MIT, para las filas anteriores: se concede permiso, sin cargo, a quien obtenga una copia del
+software y su documentación, para usarlo sin restricción, siempre que el aviso de derechos de autor y este permiso se
+incluyan en las copias sustanciales. Se entrega «tal cual», sin garantía. Texto oficial: https://opensource.org/license/mit
 
 Este archivo es solo informativo y no modifica la licencia de ninguna parte del paquete.

@@ -56,7 +56,7 @@ function extraer(raiz, commit, destino) {
  */
 export function probarCopia({ raiz, padre, origen, instalar = false, conservar = false, orden }) {
   const commit = prepararCopia({ raiz, padre, origen });
-  const base = realpathSync(mkdtempSync(join(tmpdir(), 'fragua-copia-probada-')));
+  const base = realpathSync.native(mkdtempSync(join(tmpdir(), 'fragua-copia-probada-')));
   const destino = join(base, 'copia');
   const dependencias = join(destino, 'node_modules');
   let enlazadas = false;

@@ -40,7 +40,7 @@ Después de una verificación guardada, quien maneja el ordenador puede generar 
 
 | Pregunta | Respuesta |
 |---|---|
-| ¿Se puede instalar ya? | Sí, copiando el proyecto. Es una beta pública experimental; publicarla como paquete que se instala con una sola orden es un paso aparte que puede no haberse dado |
+| ¿Se puede instalar ya? | Sí, copiando el proyecto. Es una beta pública experimental; la 5.0.0-beta.1 está además en npm desde el 2026-12-07; la 5.0.0-beta.3 aún no está publicada |
 | ¿Con qué herramientas? | Las herramientas objetivo de esta beta son Claude Code y Codex CLI, en Windows 10 u 11. Las demás son experimentales o no se han probado en una sesión real |
 | ¿Está probado? | Con pruebas automáticas, en Windows 11. Con un modelo real solo constan ejecuciones sueltas en tareas pequeñas, casi todas con el proveedor Anthropic y anteriores a esta versión: no son una medición. En Linux es experimental; en Mac no se ha probado |
 | ¿Cuánta gente lo usa? | No consta ningún usuario externo. Lo mantiene una persona, y la mayor parte del código y de los textos se escribió con asistentes de inteligencia artificial, sin revisión independiente |

@@ -73,7 +73,7 @@ La revisión del cambio por una persona y la aceptación del elemento siguen sie
 | `fragua aprobar spec` rechaza la orden | Se lanzó desde un agente, un script o la integración continua, o no hay spec activa | Ejecútalo una persona en su propia terminal, con la spec ya escrita |
 | `fragua run` sale con 3 | Una tarea espera una decisión humana | `fragua resume --decision continuar`, `aceptar` o `abortar` |
 | `fragua run` sale con 4 | Con `pruebas_en: docker` (o sin el campo), Docker no está disponible | Arranca Docker, o decide `pruebas_en: equipo` sabiendo que no hay aislamiento |
-| Un `/sdd.*` no aparece en tu herramienta | Instalaste el perfil esencial | `fragua update --perfil completo` |
+| Un `/sdd.*` no aparece en tu herramienta | Instalaste el perfil esencial | `fragua update --ruta tecnico` |
 
 Más casos: [TROUBLESHOOTING.md](TROUBLESHOOTING.md). Códigos de salida: [referencia-cli.md](referencia-cli.md).
 

@@ -182,6 +182,11 @@ describe("F-13: el contenido Apache-2.0 lleva su aviso", () => {
     assert.ok(aviso.includes("Apache License, Version 2.0"), "NOTICE no nombra la licencia");
     assert.ok(aviso.includes("https://www.apache.org/licenses/LICENSE-2.0"), "NOTICE no enlaza el texto de la licencia");
     for (const a of conApache) assert.ok(aviso.includes(a), `NOTICE no nombra ${a}`);
+    // Informe 540, 3.1: la licencia pide entregar copia de su texto, no solo el enlace
+    assert.ok(JSON.parse(leer("package.json")).files.includes("licencias/"), "package.json#files no lleva licencias/");
+    assert.match(leer("licencias/Apache-2.0.txt"), /Apache License\s+Version 2\.0[\s\S]*END OF TERMS AND CONDITIONS/);
+    assert.ok(aviso.includes("licencias/Apache-2.0.txt"), "NOTICE no nombra el archivo de la licencia");
+    for (const a of ["anti-ai-slop", "accessibility-baseline", "color", "typography"]) assert.ok(aviso.includes(`craft/${a}.md`), a);
     // Cada archivo de craft/ que dice «Adoptado» o «adaptad» remite a NOTICE
     for (const a of arbol().filter((f) => f.startsWith("craft/") && f.endsWith(".md"))) {
       const t = leer(a);

@@ -30,19 +30,19 @@ function toFileUrl(absPath) {
 // ─── CLI ──────────────────────────────────────────────────────────────────────
 
 describe("CLI — forge --version", () => {
-  test("reporta versión 5.0.0-beta.1", () => {
+  test("reporta versión 5.0.0-beta.3", () => {
     const out = execSync(`node ${join(ROOT, "cli", "index.js")} --version`, { encoding: "utf8" }).trim();
-    assert.equal(out, "5.0.0-beta.1");
+    assert.equal(out, "5.0.0-beta.3");
   });
 
   test("--help menciona 'forge ui'", () => {
-    const out = execSync(`node ${join(ROOT, "cli", "index.js")} --help`, { encoding: "utf8" });
+    const out = execSync(`node ${join(ROOT, "cli", "index.js")} --help --todo`, { encoding: "utf8" });
     assert.ok(/(forge|fragua) ui/.test(out), "la orden ui no aparece en --help");
   });
 
-  test("--help menciona '--preset'", () => {
-    const out = execSync(`node ${join(ROOT, "cli", "index.js")} --help`, { encoding: "utf8" });
-    assert.ok(out.includes("--preset") || out.includes("preset"), "--preset no aparece en --help");
+  test("--help menciona '--ruta'", () => {
+    const out = execSync(`node ${join(ROOT, "cli", "index.js")} --help --todo`, { encoding: "utf8" });
+    assert.ok(out.includes("--ruta"), "--ruta no aparece en --help");
   });
 });
 
@@ -160,8 +160,8 @@ describe("package.json — manifiesto del paquete", () => {
     assert.equal(pkg.name, PAQUETE);
   });
 
-  test("version es 5.0.0-beta.1", () => {
-    assert.equal(pkg.version, "5.0.0-beta.1");
+  test("version es 5.0.0-beta.3", () => {
+    assert.equal(pkg.version, "5.0.0-beta.3");
   });
 
   test("bin declara solo 'fragua' (spec 2026-12-06-solo-la-orden-fragua)", () => {

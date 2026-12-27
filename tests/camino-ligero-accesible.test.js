@@ -31,7 +31,7 @@ function proyecto(html = BUENA) {
 /** @param {string[]} argv @param {{cwd:string, terminal?:boolean}} o */
 async function correr(argv, o) {
   /** @type {string[]} */ const sal = [];
-  const codigo = await cmdComprobarSitio(argv, { cwd: o.cwd, esTerminal: () => o.terminal === true, ahora: AHORA, escribir: (t) => sal.push(t) });
+  const codigo = await cmdComprobarSitio(argv, { cwd: o.cwd, esTerminal: () => o.terminal === true, env: {}, confirmar: async () => true, ahora: AHORA, escribir: (t) => sal.push(t) });
   return { codigo, texto: sal.join("\n") };
 }
 const guardado = (/** @type {string} */ d) => JSON.parse(readFileSync(join(d, ".sdd", "sitio", "pruebas-manuales.json"), "utf8"));
@@ -259,7 +259,8 @@ describe("RF-007: guía para personas no técnicas", () => {
     const t = readFileSync(ruta, "utf8");
     assert.match(t, /sin aprobaci[oó]n verificable/i);
     assert.match(t, /declarada por ti|declarada por la persona/i);
-    assert.match(t, /no (est[aá]|hay) (un )?paquete publicado|todav[ií]a no (est[aá] )?publicado|no est[aá] publicado/i);
+    // La beta.1 está en npm desde el 2026-12-07; la beta.3, no: la guía dice las dos cosas
+    assert.match(t, /5\.0\.0-beta\.1 est[aá] en npm desde el 2026-12-07 \(la 5\.0\.0-beta\.3 a[uú]n no\)/);
     assert.match(t, /Windows/);
     assert.match(t, /Linux[^.]*experimental/i);
     assert.match(t, /no garantiza/i);

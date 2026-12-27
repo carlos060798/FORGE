@@ -32,7 +32,7 @@ test('doctor muestra el perfil verificacion con sus herramientas y límites', ()
 });
 
 test('doctor muestra el perfil por defecto si no se pidió ninguno', () => {
-  assert.match(doctor({}), /MCP: perfil completo \(ejecutar_pruebas, leer_archivo, escribir_archivo\)/);
+  assert.match(doctor({}), /MCP: perfil completo \(ejecutar_pruebas, leer_archivo, escribir_archivo, estado\)/);
 });
 
 test('doctor avisa de un perfil no válido en lugar de aceptarlo', () => {

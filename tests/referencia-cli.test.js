@@ -13,6 +13,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { ROOT } from "./helpers.js";
 
@@ -70,5 +71,17 @@ describe("referencia de la CLI frente a cli/index.js", () => {
     const doc = leer("docs/referencia-cli.md");
     assert.match(doc, /^> Tipo: Referencia$/m);
     assert.match(doc, /^> Última revisión: \d{4}-\d{2}-\d{2} contra el commit [0-9a-f]{7,}$/m);
+  });
+});
+
+describe("referencia de la CLI: la ayuda completa de verificar", () => {
+  test("nombra las mismas opciones de `verificar` que muestra `fragua help --todo`", () => {
+    const r = spawnSync(process.execPath, [join(ROOT, "cli", "index.js"), "help", "--todo"], { cwd: ROOT, encoding: "utf8", timeout: 60_000, env: { ...process.env, NO_COLOR: "1" } });
+    const lineas = r.stdout.replace(/\r\n/g, "\n").split("\n").filter((l) => /^ {2}fragua verificar\b/.test(l));
+    const enLaAyuda = [...new Set(lineas.join(" ").match(/--[a-z-]+/g) ?? [])].sort();
+    assert.ok(enLaAyuda.length > 0, r.stdout + r.stderr);
+    const frase = /bajo `verificar`, estas opciones: ([^.]*)\./.exec(leer("docs/referencia-cli.md"));
+    assert.ok(frase, "falta la frase de las opciones de `verificar` en la ayuda completa");
+    assert.deepEqual([...(frase[1].match(/--[a-z-]+/g) ?? [])].sort(), enLaAyuda);
   });
 });

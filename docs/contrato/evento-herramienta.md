@@ -95,7 +95,7 @@ El guardián mide las rutas contra la raíz del proyecto: `FRAGUA_PROYECTO` (o `
 
 ## Identidad del agente
 
-`FRAGUA_AGENTE` (o `FORGE_AGENTE`); si no hay, `CLAUDE_AGENT_NAME`. Si las dos formas tienen valores distintos no se elige ninguna y no hay identidad. Sin identidad, las guardas de agentes de solo lectura quedan **desactivadas** y el guardián lo avisa.
+`FRAGUA_AGENTE` (o `FORGE_AGENTE`); si no hay, `CLAUDE_AGENT_NAME`. Si las dos formas tienen valores distintos no se elige ninguna y no hay identidad. Además cuenta el agente que nombra el evento de la herramienta (`agent_type`, si lo manda; no visto en una sesión real): solo puede añadir límites, y el contrato v2 lo conserva como campo opcional `agent_type`. Sin identidad, las guardas de agentes de solo lectura quedan **desactivadas** y el guardián lo avisa.
 
 ## Códigos de salida (son contrato)
 

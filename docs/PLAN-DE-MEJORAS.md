@@ -36,7 +36,7 @@ Probado con pruebas automáticas, casi todo solo en **Windows 11**. Windows 10 e
 | Un **modelo real** | **No se ha medido ninguno**: no sabemos cuántas tareas resuelve, cuánto tarda ni si el gasto calculado coincide con la factura. Hubo ejecuciones sueltas, anteriores a la beta, en tareas pequeñas |
 | **Linux** | Experimental. Las pruebas automáticas se pasaron el 2026-12-05 en un contenedor, sin Docker dentro; no se ha usado de verdad ni se ha visto la integración continua sobre esta beta |
 | **macOS** | Sin probar. Hay un trabajo de integración continua preparado que no bloquea y no se ha ejecutado |
-| Herramientas de código | **Ninguna probada de principio a fin con un modelo.** El guardián nuevo para Claude Code no se ha visto actuar en una sesión real |
+| Herramientas de código | **Ninguna probada de principio a fin con un modelo.** El guardián de Claude Code solo se vio actuar en sesiones sin interfaz |
 | GitHub, GitLab y Jira | Solo contra servicios **simulados**. Ninguna cuenta real |
 | Camino para quien no programa | No se ha probado con personas |
 | **Revisión independiente** | **No la hay para esta beta.** Quien escribió los cambios (agentes de inteligencia artificial) también los comprobó, y las especificaciones siguen sin aprobar por una persona |
@@ -60,6 +60,42 @@ Hay partes que declaramos expresamente como experimentales, entre ellas la integ
 | F7. Calidad y otras plataformas | Código más ordenado, Linux completo y pruebas en macOS | **No se ha hecho** en lo principal: las funciones centrales del guardián y del diagnóstico siguen sin partir ni caracterizar, las reglas del guardián han crecido mucho, el tipado estricto apenas mejoró (de 918 a 905 avisos) y macOS sigue sin ejecutar. Sí se midió Linux, solo en un contenedor |
 
 La idea es publicar versiones beta sucesivas a medida que las fases se cierren. El orden puede cambiar.
+
+## Mejoras anotadas
+
+Salen de pruebas de uso. Están **anotadas, no hechas**, y cada una empezará por su especificación.
+
+### Que no haya que cambiar de carpeta (anotada el 2026-12-08)
+
+Qué se vio: Fragua se instaló en una subcarpeta y en el editor estaba abierta la carpeta de arriba. Los comandos `/sdd.*` no aparecieron. Además, el aviso «Siguiente paso: /sdd.planificar en Claude Code» se escribió en la terminal, como si fuera una orden.
+
+Qué se quiere: la carpeta abierta en el editor es la raíz del proyecto, y allí quedan los comandos, el guardián y las especificaciones.
+
+- Al instalar un proyecto nuevo, crear su carpeta y ofrecer abrirla en el editor.
+- Si se instala en una subcarpeta de un repositorio, proponer su raíz y preguntar.
+- Terminar la instalación diciendo qué carpeta abrir, y que los comandos `/sdd.*` van en el chat y no en la terminal.
+- Que el diagnóstico avise cuando hay instalaciones en subcarpetas y ninguna en la raíz.
+- Por comprobar: si al abrir la carpeta de arriba tampoco se carga el guardián de la subcarpeta. No se ha probado.
+
+Fuera de esta beta: varios proyectos dentro de una misma carpeta con uno activo, porque cambia cómo funcionan las aprobaciones y el guardián.
+
+### Lo que salió del consenso del 2026-12-08
+
+Está **anotado, no aprobado**.
+
+- Primero, cerrar huecos de gasto, evidencia y seguridad.
+- Que, cuando algo se detenga, diga por qué.
+- Que el plan que apruebas llegue a quien escribe el código.
+- Menos pasos y una sola firma.
+- Elegir la tecnología según lo que necesitas, o decidirla tú si sabes cuál quieres.
+- Pantallas mejores, comprobadas de verdad.
+
+### Lo que salió de la ronda «Fragua 2.0» (2026-12-08)
+
+Una evaluación externa se comparó con el consenso anterior. El resultado es un plan en entregas, de garantías a diseño, **propuesto y no aprobado**.
+
+- Siete correcciones pequeñas se aplicaron ya, sin publicar y a la espera de que se decida si se conservan: la exportación deja de prometer compatibilidad con Spec Kit y OpenSpec, el servidor de herramientas respeta las rutas que proteges, el panel comprueba el puerto y avisa si no abre el navegador, y otras cuatro de menor alcance.
+- Lo demás sigue el orden de arriba: primero garantías, después textos y versión estable, y luego flujo, tecnología, diseño y catálogo.
 
 ## Cómo influye tu opinión (tu review)
 

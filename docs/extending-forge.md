@@ -77,6 +77,7 @@ Instrucciones para el modelo...
 ```
 
 - `handoffs` es opcional: sugiere el comando que sigue.
+- `disable-model-invocation: true` es para lo que solo debe iniciar la persona (publicar). Solo llega a Claude Code. Ese comando no lleva `Bash` en `allowed-tools`, y ningún `handoffs` apunta a él: los demás dicen a la persona qué escribir.
 - Cada comando genera una skill: `npm run generar-skills` escribe `skills-generadas/<nombre>/SKILL.md`. No se editan a mano, y `node scripts/generar-skills.mjs --verificar` falla si lo que hay en disco diverge.
 - Declara el comando en `.claude-plugin/plugin.json`, menciónalo en `commands/sdd.ayuda.md` y mapéalo en `commands/sdd.md`.
 - **Un comando es texto para el modelo.** Lo que pone lo ejecuta Claude Code interpretándolo; no hay código que lo garantice. Para que algo sea determinista, implementarlo en `core/` o en la CLI y que el comando lo invoque.

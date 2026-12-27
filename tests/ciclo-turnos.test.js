@@ -38,7 +38,7 @@ const COSTE_TURNO = 1000 * PRECIO.input + 50 * PRECIO.output;
 const PLAN = '{"pasos":["cambiar tres constantes"],"archivosObjetivo":["src/grande.js"]}';
 const PRUEBAS = '```json\n{"archivos":[{"ruta":"tests/grande.test.js","contenido":"import \'../src/grande.js\';\\n"}]}\n```';
 const BLOQUE = '```json\n{"archivos":[{"ruta":"src/nuevo.js","contenido":"export const n = 1;\\n"}]}\n```';
-const TAREA = { id: "T1", agente: "desarrollador-backend", prompt: "Cambia v1000, v1001 y v1002 a negativos", archivos: ["src/grande.js"] };
+const TAREA = { id: "T1", agente: "desarrollador-backend", prompt: "Cambia v1000, v1001 y v1002 a negativos", archivos: ["src/grande.js", "src/"] };
 const PASA = { exitCode: 0, stdout: "# tests 1\n# pass 1\n" };
 const FALLA = { exitCode: 1, stdout: "# tests 1\n# fail 1\n" };
 const GRANDE = Array.from({ length: 2000 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n";

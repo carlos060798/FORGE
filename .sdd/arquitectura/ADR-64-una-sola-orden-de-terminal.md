@@ -2,7 +2,7 @@
 
 > Estado: aceptada  # propuesta | aceptada | obsoleta | reemplazada-por-ADR-XX
 > Aceptada por el dueño en conversación el 2026-12-03 («recomendaciones», sobre el plan de cierre); anotada por Claude.
-> Fecha: 2026-12-06
+> Fecha: 2026-12-03
 > Spec relacionada: 2026-12-06-solo-la-orden-fragua
 > Autor: Claude (el dueño pidió el cambio en conversación; la aceptación formal es suya)
 

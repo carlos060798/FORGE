@@ -79,7 +79,7 @@ describe("H13 — tiempo máximo por intento", () => {
 
   test("un fallo reintentable que no es por tiempo sigue reintentándose con la señal del intento", async () => {
     let n = 0;
-    const p = /** @type {any} */ ({ nombre: "anthropic", resolveModelId: () => "m", complete: async () => { n++; if (n === 1) throw new Error("503 no disponible"); return OK; } });
+    const p = /** @type {any} */ ({ nombre: "anthropic", resolveModelId: () => "m", complete: async () => { n++; if (n === 1) throw Object.assign(new Error("no disponible"), { status: 503 }); return OK; } });
     const a = new LlmAgentAdapter(def({ timeout_ms: 5000 }), "k", undefined, tmp(), p);
     const r = /** @type {any} */ (await a.execute({ cwd: tmp(), userPrompt: "u" }));
     assert.equal(r.ok, true);

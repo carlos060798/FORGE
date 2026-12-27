@@ -1,11 +1,12 @@
 /**
  * docker-cli.js — Envoltorio de la CLI de Docker para el entorno aislado (ADR-02)
  *
- * Lanza `docker` con spawn y argumentos en array, sin shell. El ejecutor es
+ * Lanza `docker` con spawn, por su ruta completa (core/programas.js) y argumentos en array, sin shell. El ejecutor es
  * inyectable: los tests guionizan sus respuestas sin necesitar Docker.
  */
 
 import { spawn } from 'node:child_process';
+import { entornoDeFiar, rutaDePrograma } from '../programas.js';
 import { ETIQUETAS } from './politica.js';
 import { leerVariableRestrictiva } from '../entorno.js';
 
@@ -42,10 +43,10 @@ function acumulador(max) {
 }
 
 /**
- * @param {string} bin
+ * @param {string} [bin] @param {string} [proyecto]  carpeta de la que no se toma ningún programa
  * @returns {Ejecutor}
  */
-export function crearEjecutor(bin = 'docker') {
+export function crearEjecutor(bin = 'docker', proyecto) {
   return (args, opciones = {}) => new Promise((resolve) => {
     const max = opciones.maxBytes ?? 1_048_576;
     const out = acumulador(max);
@@ -53,7 +54,9 @@ export function crearEjecutor(bin = 'docker') {
     let timedOut = false;
     let timer;
 
-    const p = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let programa;
+    try { programa = rutaDePrograma(bin, { proyecto }); } catch (e) { return resolve({ code: null, stdout: '', stderr: '', timedOut, error: e instanceof Error ? e.message : String(e) }); }
+    const p = spawn(programa, args, { env: entornoDeFiar(proyecto), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     p.stdout.on('data', (d) => out.add(d));
     p.stderr.on('data', (d) => err.add(d));
     if (opciones.timeoutMs) timer = setTimeout(() => { timedOut = true; p.kill(); }, opciones.timeoutMs);
@@ -91,11 +94,11 @@ export function timeoutConsultaMs(env = process.env) {
 
 export class DockerCli {
   /**
-   * @param {{ ejecutar?: Ejecutor, timeoutConsultaMs?: number }} [opciones]
-   *   `timeoutConsultaMs`: espera de cada consulta; por defecto, `FORGE_DOCKER_TIMEOUT_S` o 15 s
+   * @param {{ ejecutar?: Ejecutor, timeoutConsultaMs?: number, proyecto?: string }} [opciones]
+   *   `timeoutConsultaMs`: espera de cada consulta; por defecto, `FRAGUA_DOCKER_TIMEOUT_S` o 15 s
    */
   constructor(opciones = {}) {
-    this.ejecutar = opciones.ejecutar ?? crearEjecutor();
+    this.ejecutar = opciones.ejecutar ?? crearEjecutor('docker', opciones.proyecto);
     this.timeoutConsultaMs = opciones.timeoutConsultaMs ?? timeoutConsultaMs();
   }
 

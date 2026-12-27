@@ -12,7 +12,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { diferenciasDeEjecucion, leerEjecucion } from '../aprobacion-ejecucion.js';
-import { hashDeArchivo, leerRegistro, specActivaDeEstado, specDeEstado, verificarAprobacionDeSpec } from '../aprobaciones-identidad.js';
+import { hashDeArchivo, leerRegistro, motivoDeFirma, specActivaDeEstado, specDeEstado, verificarAprobacionDeSpec } from '../aprobaciones-identidad.js';
 import { leerTextoDeConfig } from '../config-proyecto.js';
 import { leerModoDeYaml } from '../modos/lector.js';
 import { resolverModo } from '../modos/resolver.js';
@@ -62,6 +62,17 @@ function eleccionDeLaSpec(cwd, estado) {
 }
 
 const REAPROBAR = 'Revísalo y, si lo quieres así, vuelve a aprobar en tu terminal: fragua aprobar spec';
+/** Código de salida propio de «lo firmado cambió» (E3-07). */
+export const SALIDA_FIRMA = 17;
+
+export class ErrorFirma extends Error {
+  /** @param {string} mensaje */
+  constructor(mensaje) {
+    super(mensaje);
+    this.name = 'ErrorFirma';
+    this.salida = SALIDA_FIRMA;
+  }
+}
 const MAX_CAMBIOS = 12;
 
 /** La última decisión registrada sobre la especificación que nombra el estado. @param {string} cwd @param {Record<string, any>} estado @param {NodeJS.ProcessEnv} env */
@@ -73,14 +84,15 @@ function ultimaAprobacion(cwd, estado, env) {
 /**
  * Por qué una aprobación ya no cubre lo que se ejecutaría. `null`: lo cubre.
  * @param {string} cwd @param {Record<string, any>} estado @param {import('../aprobaciones-identidad.js').Registro|null} aprobacion
- * @param {{ soloEntorno?: boolean, tareas?: any[] }} [o]
+ * @param {{ soloEntorno?: boolean, tareas?: any[], env?: NodeJS.ProcessEnv }} [o]
  * @returns {string|null}
  */
 function motivoDeHuella(cwd, estado, aprobacion, o = {}) {
   if (!aprobacion?.ejecucion) {
     return 'Tu aprobación es del formato anterior: no cubre la configuración, las tareas ni las órdenes de prueba.';
   }
-  const cambios = diferenciasDeEjecucion(aprobacion.ejecucion, leerEjecucion(cwd, { estado }).huella, o);
+  const firma = !o.soloEntorno && Boolean(aprobacion.ejecucion.firma);
+  const cambios = diferenciasDeEjecucion(aprobacion.ejecucion, leerEjecucion(cwd, { estado, firma, env: o.env }).huella, o);
   if (cambios.length === 0) return null;
   const resto = cambios.length > MAX_CAMBIOS ? `; y ${cambios.length - MAX_CAMBIOS} cambios más` : '';
   return `Cambió desde que aprobaste: ${cambios.slice(0, MAX_CAMBIOS).join('; ')}${resto}.`;
@@ -92,8 +104,8 @@ function motivoDeHuella(cwd, estado, aprobacion, o = {}) {
  * @returns {string|null}
  */
 export function huellaAtrasada(cwd, estado, env = process.env) {
-  if (eleccionDeLaSpec(cwd, estado ?? {}) !== 'equipo') return null;
-  return motivoDeHuella(cwd, estado ?? {}, ultimaAprobacion(cwd, estado ?? {}, env));
+  if (eleccionDeLaSpec(cwd, estado ?? {}) !== 'equipo') return motivoDeFirma(cwd, estado ?? {}, env)?.motivo ?? null;
+  return motivoDeHuella(cwd, estado ?? {}, ultimaAprobacion(cwd, estado ?? {}, env), { env });
 }
 
 /**
@@ -121,6 +133,11 @@ export function vigilanteDeEjecucion(cwd, estado, env = process.env) {
  * @returns {{ nivel: 'aislado'|'local', aviso?: string }}
  */
 export function nivelDePruebas(cwd, estado, env = process.env, o = {}) {
+  // E3-07: quien va a construir pasa sus tareas; lo firmado tiene que seguir igual, con Docker y en el equipo
+  if (o.tareas !== undefined) {
+    const firma = motivoDeFirma(cwd, estado ?? {}, env, { tareas: o.tareas });
+    if (firma) throw new ErrorFirma(`No se construye nada. ${firma.motivo} Revísalo y, si lo quieres así, vuelve a firmar en tu terminal: ${firma.orden}`);
+  }
   if (eleccionDeLaSpec(cwd, estado ?? {}) !== 'equipo') return { nivel: 'aislado' };
 
   // Un archivo que existe y no se puede leer, o una exigencia en una forma que no se entiende, detiene la orden
@@ -149,7 +166,7 @@ export function nivelDePruebas(cwd, estado, env = process.env, o = {}) {
     throw new Error(`${CAMPO}: equipo solo vale con la spec aprobada por ti: tu última aprobación de «${id}» fue de otro contenido. Ejecuta: fragua aprobar spec`);
   }
   // Y cubre lo que se ejecutaría, no solo el texto de la spec
-  const atrasada = motivoDeHuella(cwd, estado ?? {}, ultima, o.tareas ? { tareas: o.tareas } : {});
+  const atrasada = motivoDeHuella(cwd, estado ?? {}, ultima, { env, ...(o.tareas ? { tareas: o.tareas } : {}) });
   if (atrasada !== null) throw new Error(`${CAMPO}: equipo: no se ejecuta nada. ${atrasada} ${REAPROBAR}`);
   return { nivel: 'local', aviso: AVISO_LOCAL };
 }

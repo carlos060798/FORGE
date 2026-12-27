@@ -40,13 +40,13 @@ function pathConFragua() {
   return dir;
 }
 
-test('sin configuración guardada: dice claude y esencial (perfil por defecto, ADR-24)', () => {
-  assert.match(doctor(null), /Integración: claude · perfil: esencial \(sin configuración guardada\)/);
+test('sin configuración guardada: dice claude y las piezas del camino principal (ADR-24)', () => {
+  assert.match(doctor(null), /Integración: claude · piezas: las del camino principal \(sin configuración guardada\)/);
 });
 
 test('con integración y perfil guardados: los informa', () => {
   const s = doctor('instalacion:\n  integracion: "cursor"\n  perfil: "esencial"\n');
-  assert.match(s, /Integración: cursor · perfil: esencial/);
+  assert.match(s, /Integración: cursor · piezas: las del camino principal/);
 });
 
 test('con una clave inválida en el archivo: la avisa sin fiarse de ella', () => {

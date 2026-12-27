@@ -4,8 +4,6 @@ allowed-tools: Read, Write, Edit, Bash
 handoffs:
   - etiqueta: "Verificar contra la spec"
     comando: sdd.verificar
-  - etiqueta: "Desplegar"
-    comando: sdd.desplegar
 ---
 
 # /sdd.qa — QA en Navegador Real
@@ -106,6 +104,8 @@ echo "CAs en spec: $N_CAS · CAs cubiertos por QA: $N_CASOS"
 ```
 
 Cada CA debe tener al menos un caso de QA. Si falta cobertura, genera los casos restantes.
+
+Con todo en verde, no publiques tú: si la persona quiere publicar, dile que escriba `/sdd.desplegar`.
 
 ---
 **HOOK:** `.sdd/hooks/despues_qa.sh`

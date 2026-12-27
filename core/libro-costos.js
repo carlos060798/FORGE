@@ -7,7 +7,8 @@
  * contenedor con estado para quien no vive dentro del estado guardado del ciclo.
  */
 
-import { esRecuentoValido, precioCompletoDe, tienePrecio, esSinCosto } from './precio-llamada.js';
+import { esRecuentoValido, precioCompletoDe, tienePrecio, esSinCosto, esSuscripcion } from './precio-llamada.js';
+import { leerVariable } from './entorno.js';
 
 export class ErrorConsumo extends Error {
   /** @param {string} proveedor */
@@ -30,6 +31,37 @@ export class ErrorSinTope extends Error {
   }
 }
 
+/** Topes de la vía por suscripción, donde no hay precio. Se cambian en el entorno; un archivo del proyecto no puede, un proceso sí. */
+export const TOPE_TOKENS_SUSCRIPCION = 600_000;
+export const TOPE_LLAMADAS_SUSCRIPCION = 60;
+/** Por encima de esto un tope deja de serlo: se recorta. */
+const MAX_TOKENS_SUSCRIPCION = 10_000_000;
+const MAX_LLAMADAS_SUSCRIPCION = 500;
+
+export { MAX_TOKENS_SUSCRIPCION, MAX_LLAMADAS_SUSCRIPCION };
+
+/** Topes que la persona fijó en su terminal para el proyecto en uso (E1-12); los registra el proveedor por suscripción. */
+let concedidos = /** @type {{ llamadas?: number, tokens?: number }|null} */ (null);
+/** @param {{ llamadas?: number, tokens?: number }|null} t */
+export function usarTopesConcedidos(t) { concedidos = t && typeof t === 'object' ? t : null; }
+
+/**
+ * E1-12 (ADR-81): la base es lo que la persona concedió en su terminal (o 60 llamadas y 600.000 tokens); una variable de
+ * entorno (`FRAGUA_BUDGET_CALLS`, `FRAGUA_BUDGET_TOKENS`) solo puede BAJARLA: la fija cualquier proceso, también un asistente.
+ * @param {Record<string, string|undefined>} [env]
+ */
+export function topesDeSuscripcion(env = process.env) {
+  const base = (/** @type {unknown} */ n, /** @type {number} */ def, /** @type {number} */ max) => Math.min(Number.isInteger(n) && /** @type {number} */ (n) >= 0 ? /** @type {number} */ (n) : def, max);
+  const leer = (/** @type {string} */ nombre, /** @type {number} */ techo) => {
+    const texto = leerVariable(nombre, env);
+    return texto !== undefined && /^\d+$/.test(texto) ? Math.min(Number(texto), techo) : techo;
+  };
+  return {
+    tokens: leer('BUDGET_TOKENS', base(concedidos?.tokens, TOPE_TOKENS_SUSCRIPCION, MAX_TOKENS_SUSCRIPCION)),
+    llamadas: leer('BUDGET_CALLS', base(concedidos?.llamadas, TOPE_LLAMADAS_SUSCRIPCION, MAX_LLAMADAS_SUSCRIPCION)),
+  };
+}
+
 /**
  * @param {{ tope_usd: number, umbral_degradacion_usd: number, gastado_usd: number }} p
  * @returns {'ok'|'degradado'|'agotado'}
@@ -38,6 +70,11 @@ export function estadoDe(p) {
   // Sin un tope válido no hay «sin límite»: se cuenta como agotado (falla cerrado, CA-005-02)
   if (!esTopeValido(p.tope_usd)) return 'agotado';
   if (p.gastado_usd >= p.tope_usd) return 'agotado';
+  const s = /** @type {any} */ (p);
+  if (s.llamadas_suscripcion > 0) {
+    const topes = topesDeSuscripcion();
+    if (s.llamadas_suscripcion >= topes.llamadas || s.tokens_suscripcion >= topes.tokens) return 'agotado';
+  }
   if (p.gastado_usd >= p.umbral_degradacion_usd) return 'degradado';
   return 'ok';
 }
@@ -61,6 +98,11 @@ const entero = (n) => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? n 
  * @returns {number}
  */
 export function costoDe(llamada, opciones = {}) {
+  // Por suscripción no hay precio por llamada; lo que limita son los tokens y las llamadas (estadoDe)
+  if (esSuscripcion(llamada.proveedor)) {
+    if (!esRecuentoValido(llamada.inputTokens) || !esRecuentoValido(llamada.outputTokens)) throw new ErrorConsumo(llamada.proveedor);
+    return 0;
+  }
   // Un proveedor sin costo declarado (stub, Ollama local) o un modelo declarado a cero en `precios:`
   // cuenta cero; el resto, nunca por debajo de lo que cobra el proveedor.
   if (esSinCosto(llamada.proveedor) && !Object.hasOwn(opciones.precios ?? {}, llamada.modelo)) return 0;
@@ -130,6 +172,10 @@ export function registrar(p, llamada, opciones = {}) {
       tokens_cache_escritura: (/** @type {any} */ (p).tokens_cache_escritura ?? 0) + cacheEscritura,
       tokens_cache_lectura:   (/** @type {any} */ (p).tokens_cache_lectura ?? 0) + cacheLectura,
     } : {}),
+    ...(esSuscripcion(llamada.proveedor) ? {
+      llamadas_suscripcion: (/** @type {any} */ (p).llamadas_suscripcion ?? 0) + 1,
+      tokens_suscripcion:   (/** @type {any} */ (p).tokens_suscripcion ?? 0) + tokensIn + tokensOut + cacheEscritura + cacheLectura,
+    } : {}),
   };
   siguiente.estado = estadoDe(siguiente);
   return siguiente;
@@ -157,6 +203,7 @@ const AVISADOS = new WeakMap();
  * @returns {{ modelo: string, proveedor: string, aviso: string, claves: string[] } | null}
  */
 export function avisoSinPrecio(llamada, config) {
+  if (esSuscripcion(llamada.proveedor)) return null;
   if (!sinPrecioConocido(llamada, config?.precios)) return null;
   const clave = `${llamada.proveedor}/${llamada.modelo}`;
   if (config && typeof config === 'object') {
@@ -182,6 +229,58 @@ export function ampliar(p, extraUsd) {
   const siguiente = { ...p, tope_usd: p.tope_usd + Math.max(0, extraUsd) };
   siguiente.estado = estadoDe(siguiente);
   return siguiente;
+}
+
+/**
+ * E1-02 (P2): el libro de gasto del ciclo (`gasto.jsonl` de la sesión, core/ciclo/diario.js) con la forma de un
+ * `LibroDeSesion`, para el orquestador. Con el ciclo verificado, las tareas que no son de código las ejecuta el
+ * orquestador: así su gasto se anota en el MISMO libro que el del ciclo y el mismo tope las para.
+ * @param {{ total: () => any, anotar: (l: any) => void, tope?: () => number|null }} gasto  un `LibroDeGasto`
+ * @param {{ tope_usd: unknown, umbral_degradacion_usd?: number, precios?: Record<string, { input: number, output: number }>, etiqueta?: string }} opciones
+ *   `etiqueta`: con qué tarea se anota (el orquestador no la pasa); por defecto «fuera-del-ciclo»
+ */
+export function libroSobreGasto(gasto, opciones) {
+  if (!esTopeValido(opciones?.tope_usd)) throw new ErrorSinTope();
+  const topeBase = /** @type {number} */ (opciones.tope_usd);
+  const etiqueta = opciones.etiqueta ?? 'fuera-del-ciclo';
+  const precios = { precios: opciones.precios };
+  /** @returns {import('./ciclo/estado.js').Presupuesto} */
+  const presupuesto = () => {
+    const t = gasto.total();
+    const tope = Math.max(topeBase, gasto.tope?.() ?? 0);
+    const p = /** @type {any} */ ({
+      gastado_usd: t.usd, llamadas: t.llamadas, tokens_in: t.tokens_in, tokens_out: t.tokens_out,
+      ...(t.llamadas_suscripcion ? { llamadas_suscripcion: t.llamadas_suscripcion, tokens_suscripcion: t.tokens_suscripcion } : {}),
+      tope_usd: tope, umbral_degradacion_usd: Math.min(opciones.umbral_degradacion_usd ?? tope * 0.75, tope),
+    });
+    p.estado = estadoDe(p);
+    return p;
+  };
+  /** @param {any} llamada @param {boolean} estimado */
+  const anotar = (llamada, estimado) => {
+    const antes = presupuesto();
+    // `registrar` valida el consumo (ErrorConsumo) y calcula el costo con la misma aritmética que el resto
+    const despues = registrar(antes, llamada, precios);
+    gasto.anotar({
+      taskId: etiqueta, usd: Math.max(0, despues.gastado_usd - antes.gastado_usd), proveedor: llamada.proveedor, modelo: llamada.modelo,
+      inputTokens: despues.tokens_in - antes.tokens_in, outputTokens: despues.tokens_out - antes.tokens_out,
+      ...(typeof llamada.cacheCreationTokens === 'number' || typeof llamada.cacheReadTokens === 'number'
+        ? { cacheCreationTokens: entero(llamada.cacheCreationTokens), cacheReadTokens: entero(llamada.cacheReadTokens) } : {}),
+      ...(estimado ? { estimado: true } : {}),
+    });
+    return presupuesto();
+  };
+  return {
+    get presupuesto() { return presupuesto(); },
+    puedeLlamar: () => puedeLlamar(presupuesto()),
+    /** @param {Parameters<typeof registrar>[1]} llamada */
+    registrar: (llamada) => anotar(llamada, false),
+    /** @param {{ abortada?: boolean, tokensEstimados?: number, proveedor?: string, modelo?: string }} r */
+    registrarAbortada: (r) => {
+      if (r?.abortada !== true || !Number.isInteger(r.tokensEstimados) || Number(r.tokensEstimados) < 0 || Number(r.tokensEstimados) > MAX_TOKENS_ESTIMADOS) return presupuesto();
+      try { return anotar({ proveedor: String(r.proveedor), modelo: String(r.modelo), inputTokens: r.tokensEstimados, outputTokens: 0 }, true); } catch { return presupuesto(); }
+    },
+  };
 }
 
 /**

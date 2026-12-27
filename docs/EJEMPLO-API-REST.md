@@ -2,7 +2,7 @@
 
 > Tipo: Tutorial · Última revisión: 2026-12-06 · Estado: **ilustración, no una captura**. Ninguno de los textos de código o de salida de esta página lo produjo Fragua con un modelo real: son ejemplos inventados para que se entienda la forma de cada artefacto. **Tu salida variará.**
 
-> **Aviso:** este recorrido usa comandos que **no están en el perfil por defecto**. Instala con `fragua init --perfil completo` (o `fragua update --perfil completo`); con el perfil `esencial` solo tienes `/forge`, `/sdd.especificar`, `/sdd.planificar`, `/sdd.tareas`, `/sdd.implementar` y `/sdd.estado`. Además, **la especificación la apruebas tú en una terminal con `fragua aprobar spec`**: sin esa aprobación no se puede planificar (paso 4 bis). Fragua es una beta experimental: no es para producción ni para código que no puedas perder (ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
+> **Aviso:** este recorrido usa comandos que **no están en el perfil por defecto**. Instala con `fragua init --ruta tecnico` (o `fragua update --ruta tecnico`); con el perfil `esencial` solo tienes `/forge`, `/sdd.especificar`, `/sdd.planificar`, `/sdd.tareas`, `/sdd.implementar` y `/sdd.estado`. Además, **la especificación la apruebas tú en una terminal con `fragua aprobar spec`**: sin esa aprobación no se puede planificar (paso 4 bis). Fragua es una beta experimental: no es para producción ni para código que no puedas perder (ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
 
 Este caso muestra cómo sería el flujo de Fragua para un proyecto mediano con backend, base de datos y autenticación JWT, y qué documento deja cada paso. Es para quien ya usa una herramienta de código en terminal y quiere ver la forma de los artefactos. Para un primer recorrido más corto, ver [getting-started.md](getting-started.md); para las órdenes con sus límites, [examples.md](examples.md).
 
@@ -29,7 +29,7 @@ Cada paso dice **dónde se ejecuta**: `TERMINAL` (una terminal normal, en la car
 `TERMINAL`:
 
 ```bash
-fragua init --perfil completo
+fragua init --ruta tecnico
 ```
 
 `CHAT de la herramienta`:
@@ -150,7 +150,7 @@ Que el ciclo termine con 0 significa que las pruebas pasaron; no prueba que el c
 
 | Síntoma | Causa | Arreglo |
 |---|---|---|
-| Un `/sdd.*` no existe en tu herramienta | Instalaste el perfil esencial | `fragua update --perfil completo` |
+| Un `/sdd.*` no existe en tu herramienta | Instalaste el perfil esencial | `fragua update --ruta tecnico` |
 | `fragua step plan` dice «La spec debe aprobarse antes de planificar» | La especificación no está aprobada o cambió después de aprobarla | `fragua aprobar spec` en una terminal real |
 | `fragua aprobar spec` dice que exige un terminal interactivo real | Se lanzó desde un agente, un script o la integración continua | Ejecútalo tú, en tu propia terminal |
 | `fragua run` sale con 4 | Docker no disponible y la especificación pide `pruebas_en: docker` | Arranca Docker, o decide `pruebas_en: equipo` sabiendo que no hay aislamiento |

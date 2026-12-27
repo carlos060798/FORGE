@@ -14,8 +14,6 @@ import * as path from 'path';
 
 /** Expresión fija de los identificadores de criterio (CA-003-01). */
 const RE_CA = /\bCA-\d{3}-\d{2}\b/g;
-/** Mismo patrón, anclado, para validar un identificador suelto. */
-export const RE_CA_EXACTO = /^CA-\d{3}-\d{2}$/;
 /** Un identificador completo dentro de un texto: sin letras, cifras ni guion pegados. */
 const RE_CITA = /(?<![0-9A-Za-z-])CA-\d{3}-\d{2}(?![0-9A-Za-z-])/g;
 
@@ -135,7 +133,7 @@ function leerTextoSdd(ruta) {
 function leerJsonSdd(ruta) {
   const t = leerTextoSdd(ruta);
   if (t === null) return null;
-  try { return JSON.parse(t); } catch { return null; }
+  try { return JSON.parse(t.replace(/^\uFEFF/, '')); } catch { return null; }
 }
 
 /**
@@ -166,7 +164,10 @@ function tareasDe(crudo) {
  */
 export function matrizDelProyecto(cwd) {
   try {
-    const estado = leerJsonSdd(path.join(cwd, '.sdd', 'estado.json'));
+    const rutaEstado = path.join(cwd, '.sdd', 'estado.json');
+    const estado = leerJsonSdd(rutaEstado);
+    // E1-08: ilegible no es «no hay especificación activa». Este módulo no importa nada (CA-003-03), así que lo dice él
+    if (fs.existsSync(rutaEstado) && (estado === null || typeof estado !== 'object' || Array.isArray(estado))) return { ok: false, motivo: '.sdd/estado.json no se puede leer (no es un objeto JSON válido).' };
     const spec = estado?.spec_activa ?? estado?.especificacion_activa ?? null;
     if (!spec || typeof spec !== 'string' || /[\\/\0]|^\.\.?$/.test(spec)) return { ok: false, motivo: 'No hay una especificación activa en .sdd/estado.json.' };
     const dir = path.join(cwd, '.sdd', 'especificaciones', spec);

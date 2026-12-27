@@ -7,7 +7,25 @@
 > Tipo: Tutorial
 > Última revisión: 2026-12-06 (alcance, requisitos, aviso de «Referencia», «Si falla» y fechas); herramientas de código y proveedores, 2026-12-02; el resto, 2026-11-10 contra el commit 55a9dd9, sin repasar desde entonces
 
-Fragua es un framework de desarrollo guiado por especificaciones en español: una persona aprueba la especificación, otro rol escribe las pruebas, el veredicto lo da el código de salida y un tope de gasto limita las llamadas al modelo. Referencia: Claude Code en Windows; las demás herramientas son experimentales. «Referencia» quiere decir dónde más se ha comprobado, no que funcione probado de extremo a extremo con un modelo. Las herramientas objetivo de esta beta son Claude Code y Codex CLI; las demás (Gemini CLI, Antigravity, Cursor, GitHub Copilot y otras herramientas de código) son experimentales o no se han probado en una sesión real. Esta guía es para quien ya usa una de esas dos en una terminal y sabe leer la salida de unas pruebas; quien no programa no puede seguirla sin ayuda. Ninguna, tampoco Claude Code ni Codex CLI, está probada de extremo a extremo con un modelo en esta versión; qué se comprobó en cada una, en [docs/ANFITRIONES.md](docs/ANFITRIONES.md) y [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md). Tiene un ciclo que da una tarea por buena solo si sus pruebas pasan: en tu equipo, **sin aislamiento** (el código que escribe el modelo se ejecuta con tus permisos), si la especificación dice `pruebas_en: equipo` (lo que propone el asistente si no eliges; para aislarlo, elige `pruebas_en: docker`), o en un contenedor Docker sin red si dice `pruebas_en: docker` o no declara el campo. Qué hace y qué no: [docs/QUE-ES-FRAGUA.md](docs/QUE-ES-FRAGUA.md). Versión 5.0.0-beta.1, **beta pública experimental**: [pruébala sin clave ni gasto](docs/PROBAR-EN-5-MINUTOS.md) y [cuenta qué te pasó](https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md).
+Fragua es un framework de desarrollo guiado por especificaciones en español: una persona aprueba la especificación, otro rol escribe las pruebas, el veredicto lo da el código de salida y un tope de gasto limita las llamadas al modelo. Referencia: Claude Code en Windows; las demás herramientas son experimentales. «Referencia» quiere decir dónde más se ha comprobado, no que funcione probado de extremo a extremo con un modelo. Las herramientas objetivo de esta beta son Claude Code y Codex CLI; las demás (Gemini CLI, Antigravity, Cursor, GitHub Copilot y otras herramientas de código) son experimentales o no se han probado en una sesión real. Esta guía es para quien ya usa una de esas dos en una terminal y sabe leer la salida de unas pruebas; quien no programa no puede seguirla sin ayuda. Ninguna, tampoco Claude Code ni Codex CLI, está probada de extremo a extremo con un modelo en esta versión; qué se comprobó en cada una, en [docs/ANFITRIONES.md](docs/ANFITRIONES.md) y [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md). Tiene un ciclo que da una tarea por buena solo si sus pruebas pasan: en tu equipo, **sin aislamiento** (el código que escribe el modelo se ejecuta con tus permisos), si la especificación dice `pruebas_en: equipo` (lo que propone el asistente si no eliges; para aislarlo, elige `pruebas_en: docker`), o en un contenedor Docker sin red si dice `pruebas_en: docker` o no declara el campo. Qué hace y qué no: [docs/QUE-ES-FRAGUA.md](docs/QUE-ES-FRAGUA.md). Versión 5.0.0-beta.3, **beta pública experimental**: [pruébala sin clave ni gasto](docs/PROBAR-EN-5-MINUTOS.md) y [cuenta qué te pasó](https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md).
+
+## Empieza aquí: cinco pasos
+
+Esta es la ruta guiada, la que instala `fragua init`. Empieza por `/forge` (en Codex, `$forge`).
+
+1. **Instalar** (TERMINAL): los pasos de «Instalar», más abajo, con `fragua init` y `fragua doctor`.
+2. **Definir** (CHAT): `/forge "tu idea en una frase"`. Te acompaña por la idea, la especificación, el diseño si hay pantalla, el plan y las tareas, y se detiene a pedirte la firma.
+3. **Aprobar** (TERMINAL): `fragua aprobar spec`, tú, tras leer el resumen y la especificación.
+4. **Construir** (CHAT): di que ya firmaste; el asistente sigue con `/sdd.implementar`.
+5. **Comprobar**: `/sdd.estado` en el CHAT, o `fragua verificar` en la TERMINAL (necesita Docker).
+
+`/forge` no quita la necesidad de saber leer una especificación y sus veredictos, ni hace que el resultado esté bien a la primera: hay que revisarlo.
+
+### Vía técnica
+
+Si prefieres llevar cada paso tú, en el CHAT: `/sdd.especificar "tu idea en una frase"`; después, en la TERMINAL, `fragua aprobar spec`; y de nuevo en el CHAT `/sdd.planificar`, `/sdd.tareas` y `/sdd.implementar`. Vuelve a aprobar tras las tareas: la firma las cubre.
+
+Los modos (con clave, con suscripción, solo comprobar, camino ligero) están en la [tabla del README](README.md#modos).
 
 ## Requisitos
 
@@ -26,17 +44,17 @@ npm install
 npm install -g .
 fragua --version
 cd /ruta/a/mi-proyecto
-fragua init        # perfil esencial (6 comandos) y preset lean
+fragua init        # ruta guiada (7 órdenes: camino principal y diseño) y preset lean
 fragua doctor      # diagnóstico; acaba con «Siguiente paso»
 ```
 
-**Qué deberías ver:** `fragua --version` responde con la versión y `fragua doctor` acaba con un apartado «Siguiente paso»; tu salida variará. Eso comprueba que la orden está instalada y que las piezas están en su sitio; no prueba que tu herramienta ejecute los hooks ni que el ciclo funcione con un modelo. La orden de terminal es `fragua`. Opciones de `init` (`--perfil completo`, `--preset`, `--template`, `--integracion`): [docs/getting-started.md](docs/getting-started.md).
+**Qué deberías ver:** `fragua --version` responde con la versión y `fragua doctor` acaba con un apartado «Siguiente paso»; tu salida variará. Eso comprueba que la orden está instalada y que las piezas están en su sitio; no prueba que tu herramienta ejecute los hooks ni que el ciclo funcione con un modelo. La orden de terminal es `fragua`. Opciones de `init` (`--ruta tecnico`, `--modo`, `--template`, `--integracion`): [docs/getting-started.md](docs/getting-started.md).
 
 ## Primer uso
 
 ¿Quieres ver antes el recorrido, sin clave ni gasto? En la carpeta que clonaste: `npm run demostracion` (sin modelo real; el ciclo necesita Docker). [Qué enseña](docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md#2-el-camino-completo-en-una-orden-sin-clave-y-sin-gasto).
 
-Sigue [docs/PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md). En el CHAT de la herramienta: `/sdd.especificar`, `/sdd.planificar`, `/sdd.tareas`, `/sdd.implementar`, `/sdd.estado`. En una TERMINAL real, después de especificar: `fragua aprobar spec`. Con un modelo real este recorrido gasta de tu clave, y nadie ha medido cuánto tarda.
+En el CHAT de la herramienta, `/forge`. En una TERMINAL real, cuando te pida la firma: `fragua aprobar spec`. El recorrido orden a orden, por la vía técnica, está en [docs/PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md). Con un modelo real se gasta, y nadie ha medido cuánto tarda.
 
 ## Órdenes de terminal usadas con más frecuencia
 
@@ -79,7 +97,7 @@ npm uninstall -g fragua         # quita la orden de tu equipo (solo si la instal
 |---|---|---|
 | PowerShell dice «la ejecución de scripts está deshabilitada en este sistema» | La configuración que trae Windows no deja ejecutar `npm` ni `fragua` | Escribe `npm.cmd` y `fragua.cmd`, o usa el Símbolo del sistema |
 | `npm view fragua version` responde `E404` | El paquete no está publicado en npm | Instala desde el repositorio, como arriba |
-| `fragua run` termina con el código 12 y «No hay proveedor de modelos configurado ni credencial, así que no se llamó a ningún modelo» | No hay proveedor elegido ni clave en tu entorno | `fragua config set llm.provider anthropic` (u otro) y define su clave en tu entorno |
+| `fragua run` termina con el código 12 y «No hay proveedor de modelos configurado ni credencial: no se llamó a ninguno y Fragua no elige por ti.» | No hay proveedor elegido ni clave en tu entorno | `fragua config set llm.provider anthropic` (u otro) y define su clave en tu entorno |
 | `fragua run` termina con el código 4 | La especificación pide Docker y Docker no responde | Arranca Docker, o elige `pruebas_en: equipo` (sin aislamiento) y vuelve a aprobar la especificación |
 
 Más casos: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).

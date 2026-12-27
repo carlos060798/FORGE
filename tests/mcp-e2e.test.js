@@ -164,7 +164,7 @@ describe("CA-004-06 — cliente oficial del protocolo", { skip: !SDK && "requier
     assert.match(salida.leer, /^<<<forge-dato:[0-9a-f]{24} inicio · src\/a\.js>>>\nhola\n<<<forge-dato:[0-9a-f]{24} fin>>>$/);
     salida.leer = "hola";
     assert.deepEqual(salida, {
-      nombres: ["ejecutar_pruebas", "leer_archivo", "escribir_archivo"], leer: "hola", vetada: true, escribir: false, dependencias: true, inexistente: -32602,
+      nombres: ["ejecutar_pruebas", "leer_archivo", "escribir_archivo", "estado"], leer: "hola", vetada: true, escribir: false, dependencias: true, inexistente: -32602,
     });
   });
 });

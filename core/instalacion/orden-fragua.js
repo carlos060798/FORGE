@@ -103,7 +103,7 @@ export function diagnosticoSinOrden(e) {
   const hacer = existsSync(join(e.proyecto, 'node_modules', 'fragua', 'package.json'))
     ? 'este proyecto ya tiene Fragua instalada solo para él: usa «npx --no-install fragua» donde veas «fragua» (pídeselo así a tu herramienta). Para el servidor MCP: npx --no-install fragua init --con-mcp'
     : `sin instalar nada global, dentro del proyecto: npm install --save-dev "${paquete}" y usa «npx --no-install fragua» donde veas «fragua»; o escribe node "${paquete}/cli/index.js" en su lugar. `
-      + `Si la quieres para todo tu usuario: npm install -g "${paquete}". El paquete aún no está publicado en npm: por eso se instala desde esa carpeta.`;
+      + `Si la quieres para todo tu usuario: npm install -g "${paquete}". Eso instala desde la carpeta del paquete; desde el registro es «npm install -g fragua@beta».`;
   return { que, hacer: `${hacer} (El guardián no la necesita.)` };
 }
 

@@ -94,7 +94,7 @@ Regla del criterio de independencia (de `orquestacion-ptc`):
 - Las tareas no se bloquean entre sí (salida de A no es entrada de B)
 - Hay ≥3 tareas del mismo tipo para el mismo agente
 - Las tareas son verificaciones (sin efectos secundarios que se pisen)
-- Ahorro esperado: −70 a −85% en tokens del orquestador
+- Ahorro de referencia externa, no medido por Fragua: −70 a −85% en tokens del orquestador
 
 **Usar serial cuando:**
 - La tarea N+1 depende del resultado de la tarea N

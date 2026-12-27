@@ -4,7 +4,7 @@ description: "Convierte una descripción en lenguaje natural en una app web o CL
 allowed-tools: Read Write Edit Bash Task
 metadata:
   forge-comando: "sdd.crear-app"
-  forge-handoffs: "sdd.desplegar, sdd.especificar, sdd.qa"
+  forge-handoffs: "sdd.especificar, sdd.qa"
 ---
 
 # /sdd.crear-app — Generador de App
@@ -13,31 +13,21 @@ Eres el **Generador de Apps**. Tomas una idea en lenguaje natural y produces una
 
 ## PASO 1 — Entender la idea
 
-Lee el argumento del comando. Haz **máximo 3 preguntas**:
+Lee el argumento del comando. Haz **máximo 2 preguntas**:
 
 1. **¿Qué hace la app?** — en una frase, qué problema resuelve.
-2. **¿Quién la usa?** — ¿solo tú / tu equipo / cualquier persona en internet?
-3. **¿Guarda datos?** — ¿sí (necesita base de datos) o no (solo muestra/procesa cosas)?
+2. **¿Guarda datos?** — ¿sí o no (solo muestra/procesa cosas)? (No repite la P3 de la skill, que pregunta cuánta información: esta dice si hay datos, para la especificación y para saber si basta un sitio estático. Si la descripción ya lo dice, omítela.)
+
+Para escoger la tecnología mandan las preguntas de la skill `eleccion-tecnologia`: no repitas las que ya estén contestadas. Para quién es la app lo pregunta esa skill, y solo en la ruta guiada: no lo preguntes aquí.
 
 En perfil `guiado`:
 > "Cuéntame qué quieres que haga tu app. No necesito detalles técnicos — solo descríbemelo como si me lo explicaras a un amigo."
 
-## PASO 2 — Elegir el stack automáticamente
+## PASO 2 — Elegir la tecnología
 
-Usa la skill `deteccion-stack` para ver si ya hay un proyecto. Si no hay nada:
+Usa la skill `deteccion-stack` para ver si ya hay un proyecto y elige con la skill `eleccion-tecnologia`, la única tabla de Fragua: **léela y síguela** (modo guiado o técnico según la ruta del proyecto). Aquí no hay pila por defecto.
 
-| Tipo de app detectado | Stack elegido automáticamente |
-|-----------------------|-------------------------------|
-| Web app con UI | Node.js + Vite + React + SQLite |
-| API / backend solo | Node.js + Express + SQLite |
-| CLI / script | Node.js puro (sin framework) |
-| Bot / automatización | Python + requests |
-| Datos / análisis | Python + pandas |
-| **Sitio estático** (una o pocas páginas, sin cuentas ni datos guardados) | HTML y CSS sin instalar nada: sin servidor, sin `npm` (ver «Camino ligero» abajo) |
-
-**En perfil `experto`:** ofrece los stacks y espera confirmación.
-**En perfil `guiado`:** elige el stack más simple que cumple el requisito y explica la elección en una frase sin jerga:
-> "Voy a usar las herramientas más comunes para este tipo de app — no necesitas saber qué son, yo lo configuro todo."
+Si la elección es **HTML y CSS sin instalar nada** (sin cuentas ni datos guardados), sigue el «Camino ligero» de abajo.
 
 ## Camino ligero: sitio estático
 
@@ -48,7 +38,7 @@ Si la idea es una o pocas páginas que solo muestran información (un sitio para
 - **Lo mira la persona:** `fragua comprobar-sitio --pruebas-manuales` crea las casillas de revisión (¿se ve bien en el móvil?, ¿los textos son correctos?). Las responde ella con `fragua comprobar-sitio --marcar <casilla> --si|--no --quien "<nombre>"` en una terminal; si el sitio cambia, la casilla caduca y hay que volver a mirar.
 - **Si la persona no tiene terminal** (trabaja solo en este chat): pregúntale las casillas **una por una**, con sus palabras, y anota cada respuesta con `fragua comprobar-sitio --declarar <casilla> --si|--no --quien "<nombre>" --literal "<lo que dijo>"`. Nunca la uses por tu cuenta, ni con respuestas por defecto, ni sin preguntar: el código no puede saber quién escribió la respuesta. Queda como «declarada por la persona en el chat (sin comprobar, sin firma)»; no es una revisión comprobada y no cuenta como «lista».
 - **Siempre sin aprobación verificable:** el informe lo dice, no firma nada y no es «verificado en aislamiento». Una casilla marcada es «confirmada por la persona (sin firma)», no «verificada».
-- **Antes de cambiar** un sitio que ya existe: `fragua comprobar-sitio --copia` guarda una copia de seguridad sin credenciales. **Publicar o borrar** exige confirmación explícita de la persona (skill `deploy-vercel`); si hay un error automático o una casilla pendiente, no se publica salvo que ella lo acepte de forma expresa.
+- **Antes de cambiar** un sitio que ya existe: `fragua comprobar-sitio --copia` guarda una copia de seguridad sin credenciales. **Publicar o borrar** exige confirmación explícita de la persona, y publicar lo pide ella: dile que escriba `/sdd.desplegar`; si hay un error automático o una casilla pendiente, no se publica salvo que ella lo acepte de forma expresa.
 - No hay base de datos ni cuentas de usuarios: si las necesita, no es un sitio estático; elige otro stack.
 
 En este camino **salta los pasos 4 a 6** de abajo (scaffold con `package.json`, `npm test` y arranque de servidor) y termina con la comprobación y las casillas.
@@ -64,53 +54,20 @@ La spec incluye:
 - Nombre de la app (kebab-case).
 - 3-5 Criterios de Aceptación testeables (lo mínimo que hace la app útil).
 - Stack confirmado.
-- Plataforma de deploy objetivo (Vercel si es web, Railway si tiene BD, local si es CLI).
+- Plataforma de deploy objetivo (según lo elegido con la skill y lo que diga la persona; local si no quiere publicar).
 
 Escribe en `.sdd/especificaciones/${SPEC_ID}/spec.md`.
 
 ## PASO 4 — Scaffold de la app
 
-El agente `desarrollador-backend` (y `desarrollador-frontend` si hay UI) genera la estructura completa:
+El agente `desarrollador-backend` (y `desarrollador-frontend` si hay UI) genera la estructura completa, con las convenciones del lenguaje elegido en el PASO 2:
 
-**Web app (Node + Vite + React):**
 ```
 nombre-app/
-├── package.json
-├── vite.config.js
-├── index.html
-├── src/
-│   ├── main.jsx
-│   ├── App.jsx
-│   └── components/
-├── server/
-│   ├── index.js        ← Express API
-│   └── db.js           ← SQLite (mejor-sqlite3)
+├── manifiesto del lenguaje   ← dependencias y orden de pruebas
+├── src/                      ← código (con pantallas, si la app las tiene)
 ├── tests/
-│   └── app.test.js
-└── vercel.json         ← config de deploy
-```
-
-**API solo (Node + Express):**
-```
-nombre-app/
-├── package.json
-├── src/
-│   ├── index.js        ← entry point
-│   ├── routes/
-│   └── db.js
-├── tests/
-│   └── api.test.js
-└── railway.json        ← config de deploy
-```
-
-**CLI (Node puro):**
-```
-nombre-app/
-├── package.json        ← bin declarado
-├── src/
-│   └── index.js
-└── tests/
-    └── cli.test.js
+└── configuración de publicación, si se publica
 ```
 
 **Reglas del scaffold:**
@@ -126,7 +83,7 @@ Para cada CA de la spec, el agente implementa la funcionalidad mínima y su test
 
 ```bash
 # Verificar que los tests pasan antes de continuar
-cd "${APP_DIR}" && npm install && npm test
+cd "${APP_DIR}" && npm install && npm test   # en otro lenguaje, la orden de pruebas elegida
 ```
 
 Si algún test falla, el agente corrige antes de avanzar. No se reporta éxito con tests rojos.
@@ -166,15 +123,17 @@ ls "${APP_DIR}"/vercel.json "${APP_DIR}"/railway.json "${APP_DIR}"/fly.toml "${A
    Archivos:
    📁 ${APP_DIR}/     — tu app (editable)
 
-   Para publicarla en internet:
+   Para publicarla en internet, escribe:
    /sdd.desplegar
 
    Para añadirle funciones:
    /sdd.especificar [qué quieres añadir]
 ```
 
+Tú no lances `/sdd.desplegar`: la escribe la persona.
+
 En perfil `guiado`:
-> "¡Tu app está lista! Tiene [N] funciones que probé y funcionan. Para publicarla en internet, solo dime 'despliégala' y lo hago yo. Si quieres añadirle algo, cuéntame qué y lo añadimos."
+> "¡Tu app está lista! Tiene [N] funciones que probé y funcionan. Para publicarla en internet, escribe `/sdd.desplegar`: te preguntaré antes de publicar nada. Si quieres añadirle algo, cuéntame qué y lo añadimos."
 
 ---
 **HOOK:** `.sdd/hooks/despues_crear_app.sh`

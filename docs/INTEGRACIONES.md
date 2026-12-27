@@ -15,7 +15,7 @@ Aparte existe el **servidor MCP propio de Fragua** (`fragua mcp`, `core/mcp/`), 
 
 | Integración | Estado | Skill asociada |
 |---|---|---|
-| Vercel | Existe la skill; despliegue **no probado contra Vercel real** (no verificado) | `skills/vercel-deploy/` (procedimiento) y `skills/deploy-vercel/` (alias) |
+| Vercel | Existe la skill; despliegue **no probado contra Vercel real** (no verificado) | `skills/vercel-deploy/` (procedimiento); `skills/deploy-vercel/` es un alias retirado |
 | GitHub (crear repositorio y subir) | Existe la skill; **no probada contra GitHub real** (no verificado) | `skills/github-connect/` |
 | GitHub, GitLab y Jira (tickets y publicación con aprobación) | Implementado en código, apagado por defecto, probado solo con servidores simulados | `core/integraciones/`, [integraciones-externas.md](integraciones-externas.md) |
 | Figma | Sin integración propia: ninguna skill, comando ni agente de Fragua lo usa. `fragua doctor` solo informa si hay un servidor Figma declarado. El servidor experimental del repositorio se retiró el 2026-12-04 | — |
@@ -28,13 +28,14 @@ Aparte existe el **servidor MCP propio de Fragua** (`fragua mcp`, `core/mcp/`), 
 
 ### Requisito
 
-El procedimiento (`skills/vercel-deploy/SKILL.md`) despliega por **Bash** con la CLI de Vercel y una variable `VERCEL_TOKEN` en el entorno, más git y red. `skills/deploy-vercel/SKILL.md` es el nombre corto y remite a ese procedimiento; su metadato nombra además el MCP de Vercel como requisito, pero **el envío por MCP no está verificado** (lo dice la propia skill). Cómo se instala o autentica un MCP de Vercel en tu herramienta: no verificado aquí; consulta su documentación.
+El procedimiento (`skills/vercel-deploy/SKILL.md`) despliega por **Bash** con la CLI de Vercel y una variable `VERCEL_TOKEN` en el entorno, más git y red. `skills/deploy-vercel/SKILL.md` es un alias retirado que remite a ese procedimiento y se conserva hasta la próxima versión mayor. Las dos solo vienen con la ruta técnica (`fragua update --ruta tecnico`). El envío por MCP no está verificado. Cómo se instala o autentica un MCP de Vercel en tu herramienta: no verificado aquí; consulta su documentación.
 
 ### Uso desde FORGE
 
 ```
-/forge.desplegar vercel   → activa la skill deploy-vercel
-/forge deploy             → alias de skill del mismo flujo
+/sdd.desplegar vercel     → la escribes tú; el asistente no la lanza por su cuenta
+/forge.desplegar vercel   → te dice que escribas la anterior
+/forge deploy             → lo mismo
 ```
 
 Son alias de skill que reconoce tu asistente, **no órdenes de la CLI de Fragua** (`commands/forge.md`). El alias `/sdd.desplegar vercel` figura en el metadato de la skill; `/sdd.desplegar` remite a la skill para Vercel y dice que, para otro destino, aquí todavía no se puede publicar (`commands/forge.md`). `fragua doctor` informa si hay un servidor MCP de Vercel declarado, pero no lo instala ni sugiere cómo; no hace falta para el ciclo.

@@ -1,6 +1,6 @@
 ---
 name: sdd-ayuda
-description: "Guía completa del plugin SDD-ES con todos los comandos, flujos, agentes y referencias de personalización."
+description: "Guía completa del plugin Fragua con todos los comandos, flujos, agentes y referencias de personalización."
 allowed-tools: Read
 metadata:
   forge-comando: "sdd.ayuda"
@@ -12,7 +12,7 @@ Muestra esta guía formateada:
 
 ```
 ╔══════════════════════════════════════════════════════════════════════╗
-║              SDD-ES — Desarrollo Guiado por Especificaciones          ║
+║              Fragua — Desarrollo Guiado por Especificaciones          ║
 ║                    Metodología SDD     | v5.0.0                   ║
 ║                                                                       ║
 ║   Inspirado en github/spec-kit y LiorCohen/sdd. En español.           ║
@@ -34,7 +34,7 @@ Muestra esta guía formateada:
    /sdd.ayuda                        Esta guía
 
 📝 ESPECIFICACIÓN
-   /sdd.especificar [descripción]    Capturar requisitos en formato SDD-ES
+   /sdd.especificar [descripción]    Capturar requisitos en formato Fragua
    /sdd.importar [fuente]            Importar spec externa (URL, archivo)
    /sdd.aclarar                      Resolver [NECESITA_ACLARACION]
    /sdd.checklist                    Validar calidad formal de la spec
@@ -69,7 +69,7 @@ Muestra esta guía formateada:
    /sdd.exportar                     Empaquetar el proyecto actual como bundle descargable
    /sdd.crear-app [idea]             Generar app web o CLI desde una descripción en lenguaje natural
    /sdd.crear-mcp [descripción]      Generar servidor MCP empaquetado (.mcpb) desde una descripción
-   /sdd.crear-agente                 Wizard interactivo para crear un agente SDD-ES personalizado
+   /sdd.crear-agente                 Wizard interactivo para crear un agente de Fragua personalizado
 
 🏛️  CALIDAD Y COMPLIANCE
    /sdd.compliance                   Diagnóstico orientativo (GDPR, SOC2, ISO 27001, HIPAA); no certifica
@@ -77,10 +77,8 @@ Muestra esta guía formateada:
    /sdd.defect-report                Reporte de defectos y tasa de bugs del proyecto
 
 ⚙️  UTILIDADES
-   /sdd.modo [normal|rapido|prototipo]  Cambiar modo de sesión (normal=completo, rapido=sin crítico, prototipo=sin crítico, seguridad ni ADR)
    /sdd.mapear                       Indexar estructura, símbolos y dependencias del proyecto
    /sdd.comprimir                    Comprimir archivos de memoria para ahorrar tokens
-   /compact                          Alias de /sdd.comprimir aplicar (comprimir el contexto de la sesión)
    /sdd.optimizar                    Optimizar artefactos SDD para reducir uso de contexto
 
 🖥️  CLI (terminal, fuera de tu herramienta de código)
@@ -88,6 +86,9 @@ Muestra esta guía formateada:
    fragua logs [--last N]             Historial de consumo de agentes desde consumo.jsonl
    fragua doctor                      Verificar instalación: API key, hooks en disco, sintaxis YAML
    fragua ui                          Iniciar dashboard en localhost:3001
+   fragua comprobar                   Dice si tus pruebas demuestran el cambio que ya tienes (sin modelo)
+   fragua diseno comprobar todo       Comprueba el diseño guardado, sin modelo ni red
+   fragua config set ruta guiado      Ruta de trabajo: guiado (llano) o tecnico
 
 ═══════════════════════════════════════════════════════════════════════
   🔄 FLUJOS RECOMENDADOS
@@ -131,7 +132,11 @@ FLUJO CALIDAD MÁXIMA (features grandes, producto enterprise)
 
 DISEÑO Y ARQUITECTURA
    arquitecto             Decisiones técnicas, diseño de alto nivel
-   product-designer       Diseño de producto: pantallas, user flow, MVP
+   product-designer       Alias de disenador-de-producto
+   director-de-arte       Tres direcciones visuales de la pantalla principal
+   disenador-de-producto  Flujos con sus finales y bocetos de cada pantalla
+   redactor-de-interfaz   Textos de la interfaz: botones, vacíos, errores
+   critico-visual         Crítica de diseño sin ver cómo se hizo
    architecture-designer  Stack técnico: frontend, backend, BD, deploy
    disenador-api          Contratos: OpenAPI, GraphQL, gRPC, eventos
    asesor-datos           Esquemas, queries, índices, migraciones
@@ -225,7 +230,7 @@ Casos de uso típicos:
    • Generar PR de GitLab/GitHub manualmente con tus credenciales
    • Notificar al equipo cuando se aprueba un plan
 
-⚠️  IMPORTANTE: SDD-ES NO se acopla a Git/GitHub/GitLab.
+⚠️  IMPORTANTE: Fragua NO se acopla a Git/GitHub/GitLab.
    Si quieres integrar tu sistema de control de versiones,
    hazlo desde hooks personalizados.
 

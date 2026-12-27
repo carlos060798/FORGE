@@ -28,12 +28,13 @@ describe("sdd.implementar invoca el motor y decide por códigos de salida", () =
     assert.match(IMPLEMENTAR, /^fragua resume\b/m, "falta la invocación `fragua resume`");
   });
 
-  test("sin --motor usa el ciclo verificado; el clásico solo aparece como opción expresa de la persona", () => {
+  test("sin --motor usa el ciclo verificado; el clásico figura como retirado y no se ofrece", () => {
     for (const m of IMPLEMENTAR.matchAll(/^fragua (?:run|resume)\b.*$/gm)) {
       assert.ok(!/--motor/.test(m[0]), `la invocación por defecto no debe fijar --motor: ${m[0]}`);
     }
-    assert.match(IMPLEMENTAR, /--motor clasico/);
-    assert.match(IMPLEMENTAR, /G1/);
+    assert.doesNotMatch(IMPLEMENTAR, /--motor clasico/);
+    assert.match(IMPLEMENTAR, /motor clásico se retiró/i);
+    assert.match(IMPLEMENTAR, /sin aislamiento/);
     assert.match(IMPLEMENTAR, /en tu equipo/);
   });
 

@@ -28,7 +28,7 @@
 
 > **En Windows, antes de copiar órdenes:** con la configuración que trae Windows, PowerShell puede negarse a ejecutar `npm` y `fragua` («la ejecución de scripts está deshabilitada en este sistema»). Escribe `npm.cmd` donde dice `npm` y `fragua.cmd` donde dice `fragua`, o usa el **Símbolo del sistema** (búscalo como `cmd` en el menú Inicio). No hace falta cambiar la seguridad de tu equipo.
 
-La publicación en npm es un paso aparte que puede no haberse dado cuando leas esto. Solo si `npm view fragua version` responde con un número y `npm view fragua repository.url` nombra `carlos060798/FORGE`, instala con `npm install -g fragua@beta`. Si responde `E404`, no está publicado.
+`5.0.0-beta.1` se publicó en npm el 2026-12-07. Solo si `npm view fragua version` responde con un número y `npm view fragua repository.url` nombra `carlos060798/FORGE`, instala con `npm install -g fragua@beta`. Si responde `E404`, no está publicado.
 
 Desde el repositorio, que sirve esté publicado o no (línea por línea):
 
@@ -47,9 +47,11 @@ fragua init
 
 Si no eres técnico y lo que quieres es una página web sencilla, existe un camino más corto que no necesita Docker ni clave: [CAMINO-LIGERO.md](CAMINO-LIGERO.md).
 
+`fragua init` pregunta primero si quieres una página sencilla o un programa: para este recorrido, un programa (pulsar Intro vale).
+
 **Qué deberías ver** tras `fragua init`: un recuadro con el nombre, una línea «Modo: PROYECTO», una lista de líneas con `✓` (hooks del guardián, skills, comandos, agentes, servidor MCP declarado, `.sdd/`, `AGENTS.md`), avisos con `⚠` seguidos de «Qué hacer:» y un recuadro final «Fragua instalado». Dos avisos salen siempre y no son un fallo: que `fragua` debe estar en el PATH para el servidor MCP y que su aprobación está pendiente en la herramienta. Tu salida variará.
 
-`fragua init` sin opciones instala el **perfil esencial**: seis comandos, los seis agentes activos de su configuración y las nueve skills que esos comandos usan, con una configuración corta, sin las secciones del perfil completo; los agentes son los del preset *lean*, todos en nivel medio. Para todo (38 comandos, 14 agentes, 30 skills y la configuración completa): `fragua init --perfil completo`. Para otro preset: `--preset startup` o `--preset enterprise`.
+`fragua init` sin opciones instala la ruta **guiada**. Su base es el **perfil esencial**: seis comandos, los seis agentes activos de su configuración y las siete skills que esos comandos usan, con una configuración corta, sin las secciones del perfil completo; los agentes son los del preset *lean*, todos en nivel medio. La ruta guiada añade encima el diseño (`/sdd.diseñar`, sus roles y sus skills). Para todo (38 comandos, 18 agentes, 42 skills y la configuración completa): `fragua init --ruta tecnico`. Para otro preset: `--preset startup` o `--preset enterprise`.
 
 **`startup` y `enterprise` nacen con requisitos sin cumplir:** exigen declarar una puerta de seguridad (`puertas.seguridad`, en `.sdd/sdd.config.yaml`) y probar en contenedor (Docker). Hasta declarar la puerta, `fragua run` y `fragua verificar` no dan nada por bueno, y `enterprise` usa además un modo aún no soportado del todo. Para empezar, quédate con el preset por defecto.
 
@@ -76,7 +78,7 @@ Tres límites: sale con código 0 aunque encuentre problemas (`--estricto` sale 
 | 1 | `/sdd.especificar "una idea en una frase"` | Escribe una especificación en `.sdd/especificaciones/<fecha-id>/spec.md`: qué y por qué, sin tecnología. Si no hay constitución (el perfil esencial no trae `/sdd.constitucion`), crea una **provisional** en `.sdd/memoria/constitucion.md`, marcada «BORRADOR — sin ratificar»: no es una ratificación | **La lees y la apruebas** desde una terminal real: `fragua aprobar spec`. Te pide teclear un código que ves en pantalla. Sin esto no se puede planificar. Ratificar la constitución es cosa tuya, más adelante (`/sdd.constitucion`, perfil completo) |
 | 2 | `/sdd.planificar` | Plan técnico a partir de la spec aprobada | Lo revisas. Si no te gusta, lo dices y se rehace |
 | 3 | `/sdd.tareas` | Lista de tareas pequeñas, cada una con sus criterios | Nada, salvo quitar lo que no quieras |
-| 4 | `/sdd.implementar` | **El ciclo:** un agente escribe pruebas que fallan y otro escribe el código sin poder tocar las pruebas. Corren donde dice la especificación: en tu equipo (`pruebas_en: equipo`, sin aislamiento) o en un contenedor Docker sin red (`pruebas_en: docker`, o si no declara el campo). Decide el código de salida de las pruebas, no el modelo | Si las pruebas corren en tu equipo, **antes** vuelves a ejecutar `fragua aprobar spec` en tu terminal: tu aprobación cubre también las tareas. Después esperas. El ciclo se **pausa** y te pregunta cuando no puede seguir solo: dependencia nueva, cambio de configuración, demasiadas iteraciones, tope de gasto |
+| 4 | `/sdd.implementar` | **El ciclo:** un agente escribe pruebas que fallan y otro escribe el código sin poder tocar las pruebas. Corren donde dice la especificación: en tu equipo (`pruebas_en: equipo`, sin aislamiento) o en un contenedor Docker sin red (`pruebas_en: docker`, o si no declara el campo). Decide el código de salida de las pruebas, no el modelo | **Antes** vuelves a ejecutar `fragua aprobar spec` en tu terminal: tu firma cubre también el plan y las tareas, con Docker o en tu equipo. Después esperas. El ciclo se **pausa** y te pregunta cuando no puede seguir solo: dependencia nueva, cambio de configuración, demasiadas iteraciones, tope de gasto |
 | 5 | `/sdd.estado` | Dónde va el proyecto, qué tarea está en revisión y por qué | Decides: `fragua resume` para continuar o corregir a mano |
 
 **Qué deberías ver:** depende del modelo, así que no hay una salida fija que enseñar. Lo que sí es fijo: tras el paso 1 existe `.sdd/especificaciones/<fecha-id>/spec.md`; `fragua aprobar spec` enseña el archivo, su SHA-256 y quién aprueba, y pide teclear un código; cuando el ciclo se pausa, la terminal dice «N tarea(s) esperan tu decisión:» y sale con código 3. Tu salida variará.
@@ -89,7 +91,7 @@ Una pausa no es un fallo: el ciclo se detiene cuando no puede seguir solo, y mie
 
 | Síntoma | Causa | Arreglo |
 |---|---|---|
-| `fragua run` o `fragua resume` salen con código **12**: «No hay proveedor de modelos configurado ni credencial, así que no se llamó a ningún modelo. Fragua no elige uno por ti.» | No hay ni clave ni `llm.provider` | Define la clave en tu entorno, o `fragua config set llm.provider <anthropic\|openai\|ollama\|gemini>` |
+| `fragua run` o `fragua resume` salen con código **12**: «No hay proveedor de modelos configurado ni credencial: no se llamó a ninguno y Fragua no elige por ti.» | No hay ni clave ni `llm.provider` | Define la clave en tu entorno, o `fragua config set llm.provider <anthropic\|openai\|ollama\|gemini>` |
 | Salen con código **6**: «Falta la clave del proveedor de modelos "anthropic": ANTHROPIC_API_KEY no está definida. No se llamó a ningún modelo.» | El proveedor está fijado, pero falta su clave | Define la clave en tu entorno (apartado 0) y abre una terminal nueva si usaste `setx` |
 | Salen con código **4**: «El ciclo verificado no ejecuta código generado fuera del entorno aislado.» y «Arranca Docker y vuelve a intentarlo.» | La especificación pide Docker (o no dice nada) y Docker no responde | Abre Docker Desktop. O pon `pruebas_en: equipo` en la cabecera de la especificación y apruébala de nuevo (`fragua aprobar spec`): las pruebas correrán en tu equipo, sin aislamiento |
 | «⚠ Todavía no hay ninguna spec que aprobar: falta .sdd/estado.json.» | Ejecutaste `fragua aprobar spec` antes de escribir la especificación | Ejecuta antes `/sdd.especificar` (o `/forge`) en el chat |
@@ -107,6 +109,10 @@ Para decidir una pausa: `fragua resume` lista lo pendiente sin gastar; `fragua r
 ## 5. Coste
 
 **No hay un coste por tarea que anunciar:** lo ejecutado con un modelo real fueron pruebas sueltas, con el gasto calculado por Fragua y nunca contrastado con una factura. Lo que sí hay es un tope por sesión de 2 USD, calculado sobre una estimación propia; el ciclo se para solo al llegar (subirlo: `FRAGUA_BUDGET_USD` o `--presupuesto-extra`; ver la tabla de pausas). El gasto que Fragua calcula queda en `.sdd/motor/<sesión>/gasto.jsonl`. **Advertencia honesta:** la cifra calculada no se ha contrastado con una factura real todavía ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
+
+### Construir con tu suscripción (experimental)
+
+En vez de una clave puedes usar el plan de Claude Code o de Codex: `fragua config set llm.provider suscripcion-claude` (o `suscripcion-codex`), ejecutado por ti en tu terminal; te pedirá un código. No se mide en dinero; el tope es de 60 llamadas y 600.000 tokens **por proyecto y día**, que solo subes tú en tu terminal con `fragua config set suscripcion.llamadas_dia <N>` (o `suscripcion.tokens_dia`), tecleando un código; `FRAGUA_BUDGET_CALLS` y `FRAGUA_BUDGET_TOKENS` solo lo bajan. Las instrucciones y fragmentos de tu código van al proveedor a través de su programa. Las condiciones de cada proveedor sobre este uso no están aclaradas, y con Codex no se ha construido ningún proyecto ([límites](PROBLEMAS-CONOCIDOS.md)).
 
 ## 6. Datos: qué escribe Fragua, a dónde va y cómo se borra
 
@@ -149,7 +155,7 @@ npm uninstall -g fragua         # quita la orden de tu equipo (solo si la instal
 
 ## 8. Próximos pasos
 
-1. Todos los comandos: `fragua update --perfil completo` y `/forge ayuda` ([ACTUALIZAR.md](ACTUALIZAR.md)).
+1. Todos los comandos: `fragua update --ruta tecnico` y `/forge ayuda` ([ACTUALIZAR.md](ACTUALIZAR.md)).
 2. Si algo falla: [TROUBLESHOOTING.md](TROUBLESHOOTING.md) y [QUE-PASA-SI-FALLA.md](QUE-PASA-SI-FALLA.md).
 3. Configuración completa: [configuration.md](configuration.md).
 4. Cuenta qué te pasó: [SUPPORT.md](../SUPPORT.md).

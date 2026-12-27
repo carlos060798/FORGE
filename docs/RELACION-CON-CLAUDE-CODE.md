@@ -17,9 +17,9 @@ Qué usa Fragua de Claude Code, qué no, y qué funciona sin él. Detalle por he
 | Primitiva | Uso en Fragua | Dónde |
 |---|---|---|
 | Comandos (slash) | 38 comandos (`/forge`, `/compact`, `/sdd` y 35 etapas `/sdd.<nombre>`) | `commands/`, instalados en `.claude/commands` |
-| Subagentes | 14 agentes (cabecera neutral en `agents/`; la de Claude Code se genera) | `anfitriones/claude/agents/`, instalados en `.claude/agents` |
+| Subagentes | 18 agentes (cabecera neutral en `agents/`; la de Claude Code se genera) | `anfitriones/claude/agents/`, instalados en `.claude/agents` |
 | Hooks `PreToolUse` y `PostToolUse` | Guardián, memoria de agentes, convenciones | `guardian/`; contrato en [COMPATIBILIDAD.md](COMPATIBILIDAD.md) |
-| Skills | 30 skills propias (formato `SKILL.md`) | `skills/`, instaladas en `.claude/skills` |
+| Skills | 42 skills propias (formato `SKILL.md`) | `skills/`, instaladas en `.claude/skills` |
 | `CLAUDE.md` y `settings.json` | Se instalan en el proyecto | `fragua init` ([ANFITRIONES.md](ANFITRIONES.md)) |
 | Servidor MCP del plugin | Solo el de Fragua (`fragua mcp --perfil verificacion`): desde el 2026-12-01 el paquete no declara servidores ajenos; `playwright` y `github` son un ejemplo opcional en `configuracion-ejemplo/mcp-opcionales.json` | `.mcp.json` de la raíz, que el plugin carga siempre y es la **única** declaración (`plugin.json` no lleva `mcpServers`: el validador oficial listaba el servidor dos veces). La ruta es `${CLAUDE_PLUGIN_ROOT:-.}/cli/index.js` y el proyecto `${CLAUDE_PROJECT_DIR:-.}`: instalado como plugin se ancla a su raíz; en este repositorio valen `.`. **Sin probar** con una instalación real del plugin (la forma de expansión con valor por defecto en `.mcp.json` de un plugin la acepta el validador, pero no se ha visto arrancar el servidor desde un marketplace) |
 
@@ -31,7 +31,7 @@ Qué usa Fragua de Claude Code, qué no, y qué funciona sin él. Detalle por he
 
 ## Qué recibe otra herramienta
 
-Con `fragua init --integracion <clave>` distinta de `claude` (tabla en `core/enrutador/perfiles.js`): las skills propias adaptadas, los comandos como skills `sdd-*` (en Gemini CLI, además, comandos), los 14 agentes como skills de rol `rol-*` y `AGENTS.md`. Donde el formato está confirmado (Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, opencode, Kiro), también los agentes en formato nativo. En las herramientas con adaptador (Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf, opencode): el guardián y, donde hay evento posterior, memoria, contexto y convenciones; en Codex, Antigravity y opencode sin pedirlo, en las demás con `--con-hooks`. El servidor MCP, donde el formato está confirmado: sin pedirlo en esas tres, en las demás con `--con-mcp`. **No** recibe `.claude/`, `settings.json` ni `CLAUDE.md`. Ninguna está probada de extremo a extremo con un modelo; qué se comprobó en cada una, en [ANFITRIONES.md](ANFITRIONES.md).
+Con `fragua init --integracion <clave>` distinta de `claude` (tabla en `core/enrutador/perfiles.js`): las skills propias adaptadas, los comandos como skills `sdd-*` (en Gemini CLI, además, comandos), los 18 agentes como skills de rol `rol-*` y `AGENTS.md`. Donde el formato está confirmado (Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, opencode, Kiro), también los agentes en formato nativo. En las herramientas con adaptador (Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf, opencode): el guardián y, donde hay evento posterior, memoria, contexto y convenciones; en Codex, Antigravity y opencode sin pedirlo, en las demás con `--con-hooks`. El servidor MCP, donde el formato está confirmado: sin pedirlo en esas tres, en las demás con `--con-mcp`. **No** recibe `.claude/`, `settings.json` ni `CLAUDE.md`. Ninguna está probada de extremo a extremo con un modelo; qué se comprobó en cada una, en [ANFITRIONES.md](ANFITRIONES.md).
 
 ## Qué se puede usar sin Claude Code
 

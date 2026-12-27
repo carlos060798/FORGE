@@ -10,11 +10,12 @@ import "./helpers-sin-residuos.js";
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { forge, CLI } from "./instalacion-ayudas.js";
+import { PERFILES } from "../core/enrutador/perfiles.js";
 
 const SEÑALES = ["ANTHROPIC_API_KEY", "CLAUDE_API_KEY", "OPENAI_API_KEY", "OLLAMA_BASE_URL", "FORGE_LLM_PROVIDER", "FRAGUA_LLM_PROVIDER", "CLAUDE_AGENT_NAME", "FRAGUA_AGENTE", "FORGE_AGENTE"];
 const temporal = (/** @type {string} */ p) => realpathSync(mkdtempSync(join(tmpdir(), p)));
@@ -39,6 +40,9 @@ function sinElDato(/** @type {string} */ cwd) {
   writeFileSync(ruta, texto.replace(/^\s*con_hooks:.*\r?\n/gm, ""));
 }
 
+/** Dónde queda el registro del guardián de cada herramienta */
+const REGISTRO = Object.fromEntries(["codex", "antigravity", "opencode"].map((h) => [h, String(PERFILES[h].hooks?.archivo)]));
+
 for (const host of ["codex", "antigravity", "opencode"]) {
   describe(`${host}: instalación por defecto`, () => {
     test("copia alterada: doctor la nombra como problema y no dice «si registras sus hooks»", () => {
@@ -61,6 +65,17 @@ for (const host of ["codex", "antigravity", "opencode"]) {
       assert.match(salida, /La orden registrada responde ✓|contiene la orden del guardián ✓/, salida);
     });
 
+    test("AN-3: faltan a la vez la copia y el registro: es un problema, no una información", () => {
+      const { cwd, home } = instalar(host);
+      rmSync(join(cwd, ".fragua", "guardian"), { recursive: true, force: true });
+      const registro = join(cwd, REGISTRO[host]);
+      assert.ok(existsSync(registro), registro);
+      rmSync(registro);
+      const salida = doctor(cwd, home);
+      assert.match(salida, /guardián: pedido en la instalación pero no está/, salida);
+      assert.match(salida, /problema\(s\) detectado/, salida);
+    });
+
     test("un archivo hermano sustituido (shared/config.js) también se nombra", () => {
       const { cwd, home } = instalar(host);
       appendFileSync(join(cwd, ".fragua", "guardian", "shared", "config.js"), "\n// alterado\n");
@@ -77,7 +92,7 @@ describe("sin guardián instalado, doctor sigue diciendo cómo pedirlo", () => {
     assert.equal(r.status, 0, r.salida);
     const salida = doctor(cwd, home);
     assert.match(salida, /Guardián de Codex CLI: .*\.fragua\/guardian/, salida);
-    assert.doesNotMatch(salida, /modificada o incompleta/, salida);
+    assert.doesNotMatch(salida, /modificada o incompleta|pedido en la instalación/, salida);
     rmSync(cwd, { recursive: true, force: true });
   });
 });

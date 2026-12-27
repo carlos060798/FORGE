@@ -230,7 +230,7 @@ npm install fragua@rc      # última RC
 npm install fragua@latest  # la versión que lleve la etiqueta latest en ese momento
 ```
 
-La etiqueta `latest` no dice que la versión sea estable: dice cuál es la que npm entrega a quien instala `fragua` sin más. En la primera publicación del paquete, npm marca `latest` aunque se publique con `--tag beta`, así que `latest` apuntará a la beta `5.0.0-beta.1` hasta que se publique una versión con la etiqueta `latest` (según la documentación de npm, que `RELEASE-CHECKLIST.md` resume en «Qué pasa con `latest`»; no verificado en una publicación real).
+La etiqueta `latest` no dice que la versión sea estable: dice cuál es la que npm entrega a quien instala `fragua` sin más. En la primera publicación del paquete, npm marca `latest` aunque se publique con `--tag beta` (según la documentación de npm, que `RELEASE-CHECKLIST.md` resume en «Qué pasa con `latest`»). Esa primera publicación fue la de `5.0.0-beta.1`, el 2026-12-07; a qué versión apunta hoy `latest` se consulta con `npm view fragua dist-tags`.
 
 ---
 

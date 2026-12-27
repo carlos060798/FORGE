@@ -33,3 +33,4 @@ tests/simulaciones.test.js
 tests/instalacion-que-bloquea.test.js
 tests/recorrido-usuario-nuevo.test.js
 tests/panel-marca-y-guiado.test.js
+tests/sin-callejones.test.js

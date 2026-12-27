@@ -538,7 +538,7 @@ function eventosDelAnfitrion(anfitrion, ev) {
  * nombre. Un *anfitrión* que no se reconoce lanza error: quien llama debe fallar cerrado (CA-002-03).
  * @param {string} anfitrion  `cursor`, `copilot`, `gemini`, `codex`, `windsurf`, `opencode` o `claude`
  * @param {unknown} evento    JSON ya analizado
- * @returns {{ formato: 2, herramienta: string, modo?: string, entrada: Record<string, any>, respuesta?: unknown, modelo?: string }[]}
+ * @returns {{ formato: 2, herramienta: string, modo?: string, entrada: Record<string, any>, respuesta?: unknown, modelo?: string, agent_type?: string }[]}
  */
 export function traducirEventoV2(anfitrion, evento) {
   const ev = comoObjeto(evento);
@@ -554,10 +554,13 @@ export function traducirEventoV2(anfitrion, evento) {
   // El modelo que la herramienta dice usar (Codex `model`, Antigravity `modelName`, o `modelo` si ya viene en el contrato): lo lee el
   // hook de contexto para valorar el gasto; si no viene, se valora al precio más caro conocido
   const modelo = [ev.modelo, ev.model, ev.modelName].find((m) => typeof m === 'string' && m.trim() !== '');
+  // Quién actúa, si la herramienta lo dice: el guardián solo lo usa para añadir límites
+  const agente = typeof ev.agent_type === 'string' && ev.agent_type.trim() !== '' ? ev.agent_type.trim() : undefined;
   return internos.map((i) => ({
     formato: /** @type {2} */ (2), herramienta: i.herramienta, ...(i.modo === undefined ? {} : { modo: i.modo }), entrada: i.entrada,
     ...(i.respuesta === undefined ? {} : { respuesta: i.respuesta }),
     ...(modelo === undefined ? {} : { modelo: String(modelo).trim() }),
+    ...(agente === undefined ? {} : { agent_type: agente }),
   }));
 }
 
@@ -1054,16 +1057,20 @@ export function hookAutonomo(anfitrion, opc = {}) {
  */
 function tipoDeOrden(orden) {
   if (typeof orden !== 'string') return null;
-  if (/entrada\.js/.test(orden)) {
+  // E1-07 (P8, 102-A3): solo el `entrada.js` de la copia autónoma de Fragua; `node tools/entrada.js` es de la persona y no se pisa
+  if (ES_ENTRADA_DE_FRAGUA.test(orden)) {
     if (/\s--memoria(\s|$)/.test(orden)) return 'memoria';
     if (/\s--contexto(\s|$)/.test(orden)) return 'contexto';
     if (/\s--convenciones(\s|$)/.test(orden)) return 'convenciones';
     return 'guardian';
   }
-  if (/\bmemoria registrar\b/.test(orden)) return 'memoria';
-  if (/\bguardian evaluar\b/.test(orden)) return 'guardian';
+  if (/\b(fragua|forge)\s+memoria registrar\b/.test(orden)) return 'memoria';
+  if (/\b(fragua|forge)\s+guardian evaluar\b/.test(orden)) return 'guardian';
   return null;
 }
+
+/** La orden ejecuta el `entrada.js` de la copia autónoma (`.fragua/guardian/entrada.js`), con cualquier ancla y separador. */
+const ES_ENTRADA_DE_FRAGUA = /\.fragua[\\/]+guardian[\\/]+entrada\.js/;
 
 /** @param {any} x */
 const esObjetoJson = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -1215,7 +1222,7 @@ export function fusionarHooks(clave, textoPrevio, orden) {
   } else {
     // Antigravity: el primer nivel son hooks con nombre. Fragua usa el suyo o, si ya hay uno cuyas órdenes son de Fragua, ese.
     for (const [nombre, h] of Object.entries(previo)) if (!esObjetoJson(h)) return falla(`${plantilla.ruta}: el hook «${nombre}» no es un objeto`);
-    const propio = Object.entries(previo).find(([, h]) => /entrada\.js|guardian evaluar|memoria registrar/.test(JSON.stringify(h)))?.[0] ?? NOMBRE_HOOK_ANTIGRAVITY;
+    const propio = Object.entries(previo).find(([, h]) => /\.fragua[\\/]+guardian[\\/]+entrada\.js|\b(fragua|forge)\s+(guardian evaluar|memoria registrar)\b/.test(JSON.stringify(h)))?.[0] ?? NOMBRE_HOOK_ANTIGRAVITY;
     const { enabled, ...eventosPlantilla } = deLaPlantilla[NOMBRE_HOOK_ANTIGRAVITY];
     const { enabled: suyo, ...eventosPrevios } = previo[propio] ?? {};
     fusion = fusionarEventos(eventosPrevios, eventosPlantilla, forma.estilo, false);

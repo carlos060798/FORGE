@@ -11,7 +11,7 @@ Una API para que un programa de tu equipo lance el ciclo verificado, consulte su
 fragua api [--port 3002] [--cwd <proyecto>]
 ```
 
-`fragua` es el binario del paquete, que puede no estar publicado en npm (`npm view fragua version` responde `E404` si no está): instálalo desde el repositorio (`npm install -g .`) o ejecuta `node <ruta-al-clon>/cli/index.js api`.
+`fragua` es el binario del paquete. La 5.0.0-beta.1 está en npm desde el 2026-12-07; la 5.0.0-beta.3 aún no está publicada (`npm view fragua version` dice qué versión hay). Para lo de la beta.3, instálalo desde el repositorio (`npm install -g .`) o ejecuta `node <ruta-al-clon>/cli/index.js api`.
 
 Escribe **una línea JSON** por la salida estándar con la dirección y el secreto, y el resto por la de errores:
 

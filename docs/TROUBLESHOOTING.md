@@ -31,7 +31,7 @@ Códigos de `fragua run` y `fragua resume` salvo que se diga otra cosa. La lista
 | Código **4** y «El ciclo verificado no ejecuta código generado fuera del entorno aislado.» | Docker no responde y la especificación lo pide | Apartado «Docker» |
 | Código **6** y «Falta la clave del proveedor de modelos "<proveedor>": <VARIABLE> no está definida. No se llamó a ningún modelo.» | Proveedor elegido, sin su clave | Apartado «Sin clave del proveedor» |
 | Código **7** y «✗ fragua init no conoce «<opción>». No se ha escrito nada.» | Opción de `init` mal escrita | `fragua init --help` |
-| Código **12** y «No hay proveedor de modelos configurado ni credencial, así que no se llamó a ningún modelo. Fragua no elige uno por ti.» | Ni clave ni `llm.provider` | `fragua config set llm.provider <nombre>`, o define la clave en tu entorno |
+| Código **12** y «No hay proveedor de modelos configurado ni credencial: no se llamó a ninguno y Fragua no elige por ti.» | Ni clave ni `llm.provider` | `fragua config set llm.provider <nombre>`, o define la clave en tu entorno |
 
 ---
 
@@ -64,7 +64,7 @@ Páginas completas: [INSTALAR.md](INSTALAR.md), [ACTUALIZAR.md](ACTUALIZAR.md) y
   - **Instalado, no arrancado:** abre Docker Desktop y espera a «Engine running», o en Linux arranca el demonio (por ejemplo `sudo systemctl start docker`).
   - **Sin permisos:** en Windows, añade tu usuario al grupo «docker-users» (como administrador) y reinicia sesión; en Linux, `sudo usermod -aG docker $USER` y reinicia sesión.
   - Si el motivo es `sandbox.runtime`, instala ese mecanismo en Docker o quita la clave de `.sdd/sdd.config.yaml`.
-- **Alternativa con aviso:** `fragua run --motor clasico` ejecuta las pruebas en tu equipo, **sin aislamiento**. Un `motor.modo: clasico` en la configuración no basta; hay que pedirlo en la orden.
+- **Alternativa con menos protección:** pon `pruebas_en: equipo` en la cabecera de la especificación y apruébala (`fragua aprobar spec`): las pruebas corren en tu equipo, **sin aislamiento**.
 - **Límite:** Docker real solo se ha probado en Windows; Linux y macOS, no verificado (ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
 
 ### `doctor` no clasifica el fallo de Docker
@@ -125,6 +125,14 @@ Páginas completas: [INSTALAR.md](INSTALAR.md), [ACTUALIZAR.md](ACTUALIZAR.md) y
 
 ---
 
+## «No se construye nada. Cambió desde que firmaste»
+
+- **Síntoma:** `fragua run`, `fragua resume` o `fragua step done` se detienen con una lista de lo que cambió.
+- **Causa:** la firma cubre la especificación, el plan, las tareas, la constitución, el diseño, el proveedor de modelos, el tope de gasto, la configuración y el aislamiento (`core/aprobacion-firma.js`). Cambió algo de eso, o el plan o las tareas se crearon después de firmar.
+- **Arreglo:** revisa lo que lista el mensaje y, si lo quieres así, escribe en tu terminal la orden que muestra (`fragua aprobar spec`, con `--tasks <archivo>` si firmaste uno). Si dice que el proveedor firmado era «ninguno», fija `llm.provider` en `.sdd/sdd.config.yaml` antes de firmar.
+
+---
+
 ## Con las pruebas en tu equipo: «no se ejecuta nada. Cambió desde que aprobaste»
 
 - **Síntoma:** `fragua run` o `fragua resume` terminan con «pruebas_en: equipo: no se ejecuta nada…» y una lista de lo que cambió, o con «Tu aprobación es del formato anterior».
@@ -139,11 +147,11 @@ Páginas completas: [INSTALAR.md](INSTALAR.md), [ACTUALIZAR.md](ACTUALIZAR.md) y
 
 - **Síntoma de `doctor`:** «Node X es < 20. Actualiza Node.» (`cli/comandos/doctor.js`). `package.json` exige `>=20.0.0`.
 - **Guardián de hooks:** si no hay Node >= 20, `guardian/pre-tool-guard.sh` **bloquea** la acción en vez de dejarla pasar: «[pre-tool-guard] BLOQUEADO: no hay Node >= 20 (o falta pre-tool-guard.js junto a este script).».
-- **Arreglo:** instala Node 20 o superior. Con Node < 22.5 la memoria usa archivos markdown en vez de SQLite y el almacén de decisiones pierde la búsqueda semántica (aviso de `doctor`).
+- **Arreglo:** instala Node 20 o superior. La memoria se guarda en `.sdd/memoria/indice.jsonl` con cualquier versión; solo si pides `memoria.backend: sqlite` y Node es < 22.5 se usa markdown en su lugar. Con Node < 22.5 el almacén de decisiones pierde la búsqueda semántica (aviso de `doctor`).
 
 ### Nombre del paquete y del comando
 
-El binario se llama `fragua` (`package.json`, `bin`). Publicar el paquete en npm es un paso aparte que puede no haberse dado (`npm view fragua version` responde `E404` si no está; ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)). Estas guías no dependen de `npx`: instálalo desde el clon con `npm install -g .` o ejecuta `node <ruta-al-clon>/cli/index.js <orden>`; las guías escriben `fragua`. Detalle de nombres: [referencia-cli.md](referencia-cli.md#órdenes-y-nombres). Un subcomando mal escrito da «Comando desconocido: '<x>'. Usa '<orden> --help'.» y sale con 1.
+El binario se llama `fragua` (`package.json`, `bin`). La 5.0.0-beta.1 está en npm desde el 2026-12-07; la 5.0.0-beta.3 aún no está publicada (`npm view fragua version` dice qué versión hay; ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)). Estas guías no dependen de `npx`: instálalo desde el clon con `npm install -g .` o ejecuta `node <ruta-al-clon>/cli/index.js <orden>`; las guías escriben `fragua`. Detalle de nombres: [referencia-cli.md](referencia-cli.md#órdenes-y-nombres). Un subcomando mal escrito da «Comando desconocido: '<x>'. Usa '<orden> --help'.» y sale con 1.
 
 ### Los comandos `/sdd.*` no hacen nada en la terminal
 
@@ -173,7 +181,7 @@ Mensajes que produce `guardian/pre-tool-guard.js`. Un bloqueo sale con código 2
 | «incluye una contraseña o clave secreta» | el contenido a escribir parece una credencial | usa variables de entorno |
 | «el guardián no pudo leer el evento…» | JSON ilegible: el guardián bloquea | reintenta; si persiste, ejecuta `doctor` |
 
-Las advertencias (por ejemplo `git push`, `DROP TABLE`) no bloquean: avisan.
+Las advertencias (por ejemplo `git merge`, `DROP TABLE`) no bloquean. Subir, publicar y desplegar piden tu decisión: si se bloquea, ejecuta tú la orden en tu terminal.
 
 ---
 
@@ -187,7 +195,7 @@ Las advertencias (por ejemplo `git push`, `DROP TABLE`) no bloquean: avisan.
 
 ## Memoria y contexto
 
-- **La memoria de un agente crece mucho:** se guarda en `.sdd/memoria/agente-<nombre>.md` (formato markdown) y el hook comprime al superar `umbral_bytes` (`guardian/agent-memory.js`, valor por defecto en `guardian/shared/config.js`). Existe `/sdd.comprimir` (`commands/sdd.comprimir.md`). La clave exacta de `sdd.config.yaml` para el umbral: no verificada en esta revisión.
+- **La memoria de un agente crece mucho:** el índice `.sdd/memoria/indice.jsonl` se poda solo (90 días, 2000 entradas, 1 MiB). Si pediste la copia en Markdown (`memoria.backend: markdown`), el hook la comprime al superar `umbral_bytes` (`guardian/agent-memory.js`, valor por defecto en `guardian/shared/config.js`). Existe `/sdd.comprimir` (`commands/sdd.comprimir.md`). La clave exacta de `sdd.config.yaml` para el umbral: no verificada en esta revisión.
 - **La herramienta no tiene contexto del proyecto:** comprueba que la sesión se abrió en la raíz del proyecto y que existe `.sdd/estado.json` (`fragua state`). Si no existe, el proyecto no está inicializado (`fragua init`).
 
 ---

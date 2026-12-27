@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 import { CicloVerificado } from "../core/ciclo/index.js";
+import { causaDeNadaEscrito } from "../core/ciclo/rechazos.js";
 import { POR_DEFECTO } from "../core/ciclo/config.js";
 import { estadoInicial, MOTIVOS, validarEstado } from "../core/ciclo/estado.js";
 import { transicion } from "../core/ciclo/grafo.js";
@@ -344,11 +345,26 @@ describe("CA-001-05 — el intento adicional cuenta para el tope de gasto", () =
   });
 
   test("si el reintento no devuelve ninguna prueba válida, se pide revisión por salida inválida", async () => {
-    const e = entorno({ ejecuciones: [PASA], tester: [PRUEBAS_1, bloque("src/suma.js", "// no es una prueba\n")] });
+    const e = entorno({ ejecuciones: [PASA], tester: [PRUEBAS_1, bloque("src/suma.js", "// no es una prueba\n"), bloque("src/suma.js", "// no es una prueba\n")] });
     const r = await e.ciclo().ejecutar(TAREA);
     assert.equal(r.estado.revision?.motivo, "salida_invalida");
-    assert.deepEqual(e.agentes(), ["arquitecto", "tester", "tester"]);
+    // E2-01: el rechazo se reintenta una vez con su motivo, y al repetirse se detiene
+    assert.deepEqual(e.agentes(), ["arquitecto", "tester", "tester", "tester"]);
     assert.ok(!existsSync(join(e.cwd, "src", "suma.js")));
+  });
+
+  test("SU-5: la pausa sin pruebas escritas dice su causa", async () => {
+    const sinArchivos = entorno({ ejecuciones: [PASA], tester: ["```json\n{\"archivos\":[]}\n```", "```json\n{\"archivos\":[]}\n```"] });
+    const a = await sinArchivos.ciclo().ejecutar(TAREA);
+    assert.equal(a.estado.revision?.motivo, "salida_invalida");
+    assert.match(String(a.estado.revision?.detalle), /Causa: su respuesta no traía ningún archivo/);
+    assert.match(causaDeNadaEscrito([]), /no traía ningún archivo/);
+    assert.match(causaDeNadaEscrito([{ ruta: "src/a.js", motivo: "no_es_prueba" }]), /src\/a\.js \(no_es_prueba\).*Qué hacer: el agente de pruebas solo escribe/);
+    // Un motivo que no se reintenta solo (ruta fuera del proyecto) detiene a la primera, y el aviso lo nombra
+    const fuera = entorno({ ejecuciones: [PASA], tester: [bloque("../fuera.test.js", "// x\n"), bloque("../fuera.test.js", "// x\n")] });
+    const b = await fuera.ciclo().ejecutar(TAREA);
+    assert.equal(b.estado.revision?.motivo, "salida_invalida");
+    assert.match(String(b.estado.revision?.detalle), /Causa: se rechazó \.\.\/fuera\.test\.js \(fuera_del_proyecto\)/);
   });
 
   test("si el proveedor falla en el reintento, se pausa por infraestructura sin llamar al implementador", async () => {

@@ -168,7 +168,7 @@ export function adaptarAgentsMd(texto, { integracion, prefijo, comandos, conHook
     '',
     `Este proyecto usa Fragua, una metodología de desarrollo guiado por especificaciones. Así se usa en ${nombre}:`,
     '',
-    `- **Empezar:** pide ${ref('forge')} con tu idea y sigue con ${ref('sdd.especificar')}, ${ref('sdd.planificar')}, ${ref('sdd.tareas')} y ${ref('sdd.implementar')}; ${ref('sdd.estado')} dice en qué punto estás. Son los comandos del perfil esencial; el resto se instala con \`fragua init --integracion ${clave} --perfil completo\`.`,
+    `- **Empezar:** pide ${ref('forge')} con tu idea y sigue con ${ref('sdd.especificar')}, ${ref('sdd.planificar')}, ${ref('sdd.tareas')} y ${ref('sdd.implementar')}; ${ref('sdd.estado')} dice en qué punto estás. Son los comandos del camino principal; el resto se instala con \`fragua init --integracion ${clave} --ruta tecnico\`.`,
     roles,
     ...posteriores,
     '- **Aprobar:** la especificación y el plan los aprueba una persona con `fragua aprobar spec` en una terminal real. Ningún agente marca una aprobación.',

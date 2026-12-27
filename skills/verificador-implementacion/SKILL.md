@@ -65,6 +65,10 @@ Genera tabla en `.sdd/especificaciones/{ID}/verificacion.md`:
 | CA-002-01 | [texto] | ❌ | — | — | — |
 ```
 
+## Si algo falla
+
+Antes de proponer un arreglo, busca la causa: [references/depuracion-sistematica.md](references/depuracion-sistematica.md).
+
 ## Output
 
 Veredicto: 

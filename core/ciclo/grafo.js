@@ -1,10 +1,10 @@
 /**
  * grafo.js — Aristas del ciclo verificado, sin framework (ADR-01)
  *
- *   planner → retriever → qa → coder → sandbox ─┬─ pass ──────────────▶ mutacion ─┬─▶ fin (éxito)
- *                                  ▲            ├─ fail, quedan topes ─▶ coder     ├─ exigir y bajo el mínimo ─▶ refuerzo ─▶ sandbox
- *                                  └────────────┘                                  └─ sigue bajo el mínimo ───▶ revision_humana
- *                                               └─ tope / gasto / entorno / sin progreso ─▶ revision_humana
+ *   planner → qa → coder → sandbox ─┬─ pass ──────────────▶ mutacion ─┬─▶ fin (éxito)
+ *                      ▲            ├─ fail, quedan topes ─▶ coder     ├─ exigir y bajo el mínimo ─▶ refuerzo ─▶ sandbox
+ *                      └────────────┘                                  └─ sigue bajo el mínimo ───▶ revision_humana
+ *                                   └─ tope / gasto / entorno / sin progreso ─▶ revision_humana
  *
  * Con `motor.mutacion: no` el nodo `mutacion` no existe: un pase termina en éxito, como antes de ADR-20.
  * Con `revision.modo` distinto de `no` (ADR-74), antes del éxito pasa por `revisar`; con `exigir`, una revisión que no
@@ -47,8 +47,7 @@ export function transicion(nodo, estado, opciones = {}) {
   if (estado.revision && !estado.revision.decision) return { siguiente: REVISION, parcial: {} };
 
   switch (nodo) {
-    case 'planner': return conGuardia(estado, 'retriever');
-    case 'retriever': return { siguiente: 'qa', parcial: {} };
+    case 'planner': return conGuardia(estado, 'qa');
     case 'qa': return conGuardia(estado, 'coder');
     // Tras implementar siempre se ejecutan las pruebas: no cuesta dinero, y si
     // pasan, el trabajo ya pagado termina en éxito aunque el presupuesto se agote.

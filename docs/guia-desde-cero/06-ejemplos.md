@@ -1,5 +1,7 @@
 # 06. Ejemplos resueltos
 
+> **Foto del 2026-11-28:** lo que este capítulo dice del paquete, de ramas y de pruebas es de esos días. La 5.0.0-beta.1 está en npm desde el 2026-12-07; la 5.0.0-beta.3 no está publicada.
+>
 > **Estado (2026-12-06): guía histórica del 2026-11-28, conservada en el paquete como referencia. No es el punto de entrada y, por ahora, no se recomienda a quien llega** (decisión provisional, pendiente de la persona titular: T-18). Para empezar, lee [QUE-ES-FRAGUA.md](../QUE-ES-FRAGUA.md) y [PRIMEROS-15-MINUTOS.md](../PRIMEROS-15-MINUTOS.md) (el tiempo de su título es un objetivo, no una medición). Las salidas, mensajes y cifras de estos escenarios son de su fecha (2026-11-28 y 29) y de la máquina donde se ejecutaron: **tu salida variará**; lo vigente está en [referencia-cli.md](../referencia-cli.md), [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) y [TROUBLESHOOTING.md](../TROUBLESHOOTING.md). Fragua es una beta experimental, no apta para producción: las herramientas objetivo son Claude Code y Codex CLI, las demás (también las del escenario 2) son experimentales o no se han probado en una sesión real, y Windows es la referencia.
 > Las menciones de este capítulo a la rama local `tmp/unificar`, a `origin/desarrollo` y a otra sesión de trabajo son ramas y commits de aquellos días (2026-11-28 a 2026-12-01): no son referencias vigentes. El estado actual está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) y [PROBLEMAS-CONOCIDOS.md](../PROBLEMAS-CONOCIDOS.md).
 
@@ -25,7 +27,7 @@ Las salidas de este capítulo son de una de dos clases, y siempre se rotulan.
 | Docker | Docker Desktop 29.7.2 instalado, **motor parado** durante todas las pruebas |
 | Claude Code | no se usó; solo había una variable de entorno de la sesión que hace que `doctor` diga «Anfitrión detectado: Claude Code» |
 | Claves de modelo | ninguna definida |
-| Cómo se llamó a la herramienta | el paquete no está publicado. Se hizo una copia del commit en una carpeta temporal, se ejecutó `npm ci --omit=dev` y se invocó como `node <copia>/cli/index.js`. En el texto se escribe `fragua` |
+| Cómo se llamó a la herramienta | el paquete no estaba publicado en esa fecha. Se hizo una copia del commit en una carpeta temporal, se ejecutó `npm ci --omit=dev` y se invocó como `node <copia>/cli/index.js`. En el texto se escribe `fragua` |
 
 Dos consecuencias de ese entorno. Primera: todo lo que necesita Docker en marcha (el ciclo, el veredicto de `verificar`) solo se vio fallar con el código 4, que además es un caso útil. Segunda: ningún modelo real respondió, así que no hay salidas reales de especificaciones, planes ni código generado.
 
@@ -859,11 +861,11 @@ $ fragua mcp --perfil nada
 [fragua mcp] Perfil MCP no válido: "nada". Los que existen: completo, verificacion, guardian. El servidor no arranca con un perfil que no conoce.
 ```
 
-- Se puede exportar a Spec Kit u OpenSpec con `fragua export --format=speckit|openspec`; no se ejecutó aquí.
+- Se puede exportar a archivos con `fragua export --format=speckit|openspec` (formato propio, no conforme con Spec Kit ni OpenSpec); no se ejecutó aquí.
 
 **Qué pasa si falla.** Sin Docker: código 4 y ningún intento de ejecutar fuera del contenedor (`verificar` no tiene opción para ejecutar sin aislamiento). Con pruebas que no encuentran nada: `sin_pruebas`, código 1.
 
-**Qué no se ha comprobado.** Un veredicto `pasa` o `falla` real: Docker estaba parado, así que no hay salida de una ejecución en contenedor. Tampoco la mutación (`--mutacion`), el servidor MCP en marcha ni la exportación. Recuerda que el paquete no está publicado: la documentación usa `npx fragua …` en varios sitios, y `npx forge` descargaría otro paquete distinto (riesgo A7 del DOFA). Instálalo clonando el repositorio.
+**Qué no se ha comprobado.** Un veredicto `pasa` o `falla` real: Docker estaba parado, así que no hay salida de una ejecución en contenedor. Tampoco la mutación (`--mutacion`), el servidor MCP en marcha ni la exportación. Recuerda que en esa fecha el paquete no estaba publicado: la documentación usa `npx fragua …` en varios sitios, y `npx forge` descargaría otro paquete distinto (riesgo A7 del DOFA). Instálalo clonando el repositorio.
 
 ---
 
@@ -888,7 +890,7 @@ Son dos preguntas distintas que se suelen mezclar. La primera: ¿cómo uso Fragu
 
 Con `--exigir-cobertura-de-criterios`, un criterio de aceptación sin tarea o sin prueba da código 1 y rompe la compilación.
 
-**Una receta para tu proyecto. Salida ilustrativa, no ejecutada aquí.** Es un esquema, no un archivo probado. El paquete no está publicado, así que hay que clonar el repositorio; la dirección es un marcador.
+**Una receta para tu proyecto. Salida ilustrativa, no ejecutada aquí.** Es un esquema, no un archivo probado. En esa fecha el paquete no estaba publicado, así que había que clonar el repositorio; la dirección es un marcador.
 
 ```yaml
 name: verificacion

@@ -19,6 +19,43 @@ Alcance: el ciclo verificado (`fragua run`), el servidor MCP y el guardián que 
 | **ASI09** | Explotación de la confianza humano-agente | Nada se da por aprobado sin la persona (`core/aprobaciones-identidad.js`); la evidencia de cada verificación va encadenada y firmada, con su nivel de garantía (`core/evidencia/cadena.js`); la salida guardada se limpia de secretos comunes (`core/ciclo/redactar.js`) | No hay forma de impedir que la persona apruebe sin leer; el limpiado de secretos cubre formatos comunes, no todos |
 | **ASI10** | Agentes descontrolados | El servidor MCP se apaga con `FRAGUA_MCP_CICLO=apagado` y sus contadores van firmados (`core/mcp/limites.js`); toda sesión con modelo tiene tope (`core/libro-costos.js`); el guardián falla cerrado (`guardian/pre-tool-guard.js`) | No hay un interruptor único que detenga a la vez el anfitrión y Fragua, ni vigilancia de comportamiento anómalo en tiempo real |
 
+## Mapa de controles
+
+Lista cerrada de controles de seguridad (S1–S13) y de ingeniería (I1–I8), cada uno con la prueba automática del repositorio que lo mira. «Mapea a» indica con qué punto de un marco externo se relaciona el control: **no es una evaluación contra ese marco**, ningún tercero lo ha revisado y los identificadores se anotaron sin releer las fuentes (enlaces: [OWASP GenAI](https://genai.owasp.org/), [NIST SSDF](https://csrc.nist.gov/pubs/sp/800/218/a/final), [NIST AI RMF](https://www.nist.gov/itl/ai-risk-management-framework), [SLSA](https://slsa.dev/), [MCP](https://modelcontextprotocol.io/), [Agent Skills](https://agentskills.io/specification)).
+
+**Estado:** «Con prueba», lo descrito lo mira la prueba citada; «Parcial», solo una parte, y la fila dice cuál falta; «Planificado», no existe en esta versión. Una prueba citada comprueba lo que dice su archivo, no que el control resista a un atacante.
+
+### Seguridad agéntica
+
+| # | Control | Mapea a | Prueba | Estado y lo que falta |
+|---|---|---|---|---|
+| S1 | El contenido externo es dato, no orden | OWASP ASI01, LLM01 | `tests/defensa-inyeccion.test.js`, `tests/mcp-dato-no-confiable.test.js` | Parcial: se delimita el contenido; no hay detector. Un caso fijo en una colección de engaños está planificado |
+| S2 | Mínima agencia por agente y por skill | OWASP ASI02, ASI03 | `tests/guardian-solo-lectura.test.js`, `tests/agent-enforcement.test.js`, `tests/skills-conformes.test.js` | Parcial: un agente de solo lectura conserva la terminal, limitada a una lista de órdenes |
+| S3 | Una persona decide lo irreversible | OWASP ASI09, ASI10 | `tests/aprobaciones-identidad.test.js`, `tests/guardian-reglas.test.js`, `tests/guardian-huecos-516.test.js`, `tests/guardian-permiso-subir.test.js` | Parcial: el envío forzado y las operaciones de git sin vuelta se bloquean; en las órdenes conocidas de subir, publicar y desplegar el guardián pide la decisión a la persona o bloquea. No ve guiones propios, llamadas HTTP ni herramientas MCP, y sin hook no detiene nada. El permiso estrecho de subida (ADR-94, en propuesta) solo lo concede la persona; no frena a quien ya ejecuta código en el equipo y no se ha probado en una sesión real |
+| S4 | Secretos fuera del contexto | NIST SSDF PS.1, PW | `tests/guardian-exfiltracion.test.js`, `tests/guardian-huecos-516.test.js`, `tests/mcp-dato-no-confiable.test.js`, `tests/pipeline-secretos-y-revision.test.js` | Parcial: cubre formatos, órdenes y nombres de archivo habituales, no todos |
+| S5 | Ejecución de código generado, acotada | OWASP ASI05; NIST SSDF PW.6 | `tests/sandbox-politica.test.js`, `tests/e2-12-motor-retirado.test.js` | Parcial: vale con Docker. Con las pruebas en tu equipo no hay aislamiento. El motor clásico se retiró |
+| S6 | Topes y fallos que no se propagan | OWASP ASI08 | `tests/tope-duro-comun.test.js`, `tests/libro-toda-llamada.test.js`, `tests/ciclo-sin-progreso.test.js`, `tests/topes-solo-persona.test.js` | Parcial: el tope es una estimación, y una tarea atascada todavía puede gastar más llamadas de las necesarias |
+| S7 | Evidencia íntegra y registro auditable | NIST SSDF PO.3; NIST AI RMF (medir) | `tests/evidencia-cadena.test.js`, `tests/cadena-ruptura.test.js`, `tests/plugin-hooks.test.js`, `tests/guardian-huecos-516.test.js` | Con prueba, con firma de clave local: quien tiene la cuenta puede leer la clave. Quedan sin línea en el registro los bloqueos por copia dañada o módulos ausentes del guardián |
+| S8 | Memoria, constitución y mensajes entre agentes | OWASP ASI06, ASI07 | `tests/decisions-solo-paquete.test.js`, `tests/memoria-indice-enlaces.test.js` | Parcial: la memoria no va firmada y cambiar la constitución todavía no invalida la aprobación (planificado) |
+| S9 | Servidor MCP propio | Buenas prácticas de seguridad de MCP | `tests/mcp-rutas-protegidas.test.js`, `tests/mcp-http-exposicion.test.js`, `tests/mcp-e1-06.test.js` | Con prueba en local; sin TLS propio ni OAuth |
+| S10 | Origen de lo que se incorpora | OWASP ASI04; SLSA | `tests/publicacion-flujos.test.js`, `tests/inventario-origen.test.js` | Parcial: las acciones de la integración continua van fijadas y cada skill, guía y base de diseño tiene origen, licencia y huella en un inventario. Que el origen anotado sea cierto lo revisa una persona |
+| S11 | Procedencia del paquete | SLSA (construcción) | `tests/publicacion-flujos.test.js` | Planificado: el flujo de publicación está preparado y no se ha ejecutado |
+| S12 | Formato de las skills | Especificación Agent Skills | `tests/skills-formato-agentskills.test.js`, `tests/skills-estandar.test.js`, `tests/skills-conformes.test.js` | Con prueba, con un validador propio |
+| S13 | Canal de avisos y contexto portable | NIST SSDF RV; AGENTS.md | `tests/publicacion-paquete.test.js` | Parcial: existen [SECURITY.md](../SECURITY.md) y, en el repositorio, `AGENTS.md` (no viaja en el paquete); no se comprueba que AGENTS.md y CLAUDE.md no se contradigan |
+
+### Ingeniería
+
+| # | Regla | Mapea a | Prueba | Estado y lo que falta |
+|---|---|---|---|---|
+| I1 | Cada cambio lleva una prueba que fallaba antes | NIST SSDF PW | `tests/estandar-ingenieria.test.js` | Parcial: se exige que el cambio de código toque las pruebas, que no altere el árbol sintáctico del código o que tenga una dispensa firmada por la persona (`tests/i1-dispensas.json`); que fallaran antes se mira a mano al integrar |
+| I2 | Las puertas son automáticas, sin red y sin modelo | NIST SSDF PW | `tests/estandar-ingenieria.test.js`, `tests/simulaciones.test.js` | Parcial: la lista está en `tests/puerta.txt` (en el repositorio); lo que necesita una persona o un modelo real queda fuera y se dice «sin probar» |
+| I3 | Los textos no prometen lo que no se prueba | NIST SSDF PO | `tests/textos-verdad-docs.test.js`, `tests/docs-sin-afirmaciones-retiradas.test.js`, `tests/mapa-de-controles.test.js` | Con prueba, solo para las frases de las listas |
+| I4 | Contrato público versionado con copias congeladas | NIST SSDF PW | `tests/contrato-publico.test.js` | Con prueba |
+| I5 | Sin dependencia nueva sin decisión escrita | NIST SSDF PW | `tests/consistencia-cifras.test.js` | Parcial: la prueba fija la lista de dependencias; no la cruza con las decisiones |
+| I6 | Las pruebas no tocan el estado real de quien las ejecuta | NIST SSDF PW | `tests/pruebas-no-tocan-estado.test.js` | Parcial: la suite cambia la carpeta de usuario por una desechable; quien lance `node --test` a mano no queda aislado |
+| I7 | Suite verde en dos sistemas, demostrada en el remoto | NIST SSDF PW | Sin prueba automática | Planificado: no consta una ejecución en verde en el servidor para esta versión |
+| I8 | Nada se integra con trabajo sin guardar | NIST SSDF PS | `tests/estandar-ingenieria.test.js` | Parcial: la integración continua exige el árbol limpio tras las pruebas; entre carriles locales es disciplina de quien integra |
+
 ## Pendiente de verificar
 
 - Contrastar los nombres ASI01–ASI10 con el documento original de OWASP (en particular ASI04).

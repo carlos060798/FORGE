@@ -31,7 +31,7 @@ import {
 import { join } from 'node:path';
 import { leerForgeConfig } from './shared/config.js';
 import { anadirConfinado, avisarEscrituraOmitida, comprobarRutaConfinada, escribirConfinado } from './shared/escritura-confinada.js';
-import { agenteActivo, leerVariableRestrictiva } from './shared/entorno.js';
+import { agenteActivo, agenteDelEvento, leerVariableRestrictiva, raizDelProyecto } from './shared/entorno.js';
 import { precioDe } from './shared/precios-guardian.js';
 import { eventoDelContrato } from './shared/contrato.js';
 
@@ -41,7 +41,8 @@ function umbral(sufijo, defecto) {
   return Number.isFinite(n) ? n : defecto;
 }
 
-const CWD = process.cwd();
+/** La carpeta del proyecto, no la de lanzamiento: desde una subcarpeta se anotaba en otro sitio */
+const CWD = raizDelProyecto() ?? process.cwd();
 
 // ── Configuración ─────────────────────────────────────────────────────────────
 
@@ -80,10 +81,14 @@ function guardarBudgetState(state) {
   if (!r.ok) omitida('el estado del presupuesto', r.motivo);
 }
 
-function calcularCosto(modelo, tokens_input, tokens_output) {
+/** Lo que cuesta un token de caché frente a uno de entrada: 1,25 al escribirla y 0,1 al leerla. Los modelos más nuevos la leen más barata: nunca de menos */
+const CACHE_ESCRITURA = 1.25;
+const CACHE_LECTURA = 0.1;
+
+function calcularCosto(modelo, tokens_input, tokens_output, cache = { escritura: 0, lectura: 0 }) {
   // Precio por identificador de modelo, de cualquier proveedor; sin modelo o sin precio, el más caro conocido (nunca de menos)
   const precios = precioDe(modelo);
-  return tokens_input * precios.input + tokens_output * precios.output;
+  return (tokens_input + cache.escritura * CACHE_ESCRITURA + cache.lectura * CACHE_LECTURA) * precios.input + tokens_output * precios.output;
 }
 
 function registrarEnLedger(entrada) {
@@ -166,10 +171,11 @@ function extraerMetricas(evento) {
     tool_name: nativa,
     herramienta,
     respuesta,
-    agente: (agenteActivo() || undefined) ?? evento?.session_id ?? 'main',
+    agente: agenteActivo() || agenteDelEvento(evento) || evento?.session_id || 'main',
     modelo,
     tokens_input: usage.input_tokens ?? 0,
     tokens_output: usage.output_tokens ?? 0,
+    cache: { escritura: Number(usage.cache_creation_input_tokens) || 0, lectura: Number(usage.cache_read_input_tokens) || 0 },
     output_bytes: Buffer.byteLength(JSON.stringify(respuesta ?? ''), 'utf8'),
     ts: new Date().toISOString(),
   };
@@ -191,9 +197,9 @@ function evaluarPresupuesto(state) {
         `🚫 [Fragua context-manager] Presupuesto de sesión agotado: $${costo.toFixed(4)} USD\n`
         + `   Umbral configurado: $${CONFIG_DEFAULTS.budget_usd_block_opus} USD\n`
         + `   Para continuar:\n`
-        + `   1. Aumenta el umbral definiendo FORGE_BUDGET_BLOCK_USD=2.0 en tu entorno (PowerShell: $env:FORGE_BUDGET_BLOCK_USD="2.0"; Git Bash: export FORGE_BUDGET_BLOCK_USD=2.0)\n`
-        + `   2. O inicia una nueva sesión para resetear el contador\n`
-        + `   3. Consulta el historial: node cli/index.js logs --last=20`,
+        + `   1. Aumenta el umbral definiendo FRAGUA_BUDGET_BLOCK_USD=2.0 en tu entorno (PowerShell: $env:FRAGUA_BUDGET_BLOCK_USD="2.0"; Git Bash: export FRAGUA_BUDGET_BLOCK_USD=2.0)\n`
+        + `   2. O pon el contador a cero borrando tú .sdd/observabilidad/budget-state.json (una sesión nueva no lo reinicia)\n`
+        + `   3. Consulta el historial: fragua logs --last=20`,
     };
   }
 
@@ -205,7 +211,7 @@ function evaluarPresupuesto(state) {
         `⚠️  [context-manager] Presupuesto al ${porcentaje}%: $${costo.toFixed(4)} / $${CONFIG_DEFAULTS.budget_usd_block_opus} USD\n`
         + `   Estrategias disponibles:\n`
         + `   • Reducir el gasto: acorta la sesión o baja el umbral definiendo FRAGUA_BUDGET_BLOCK_USD=0.5 (PowerShell: $env:FRAGUA_BUDGET_BLOCK_USD="0.5"; Git Bash: export FRAGUA_BUDGET_BLOCK_USD=0.5)\n`
-        + `   • Ver consumo por agente: node cli/index.js logs --last=20\n`
+        + `   • Ver consumo por agente: fragua logs --last=20\n`
         + `   • Cargar resumen en lugar de historial: .sdd/observabilidad/context-summary.md`,
     };
   }
@@ -241,8 +247,9 @@ rl.on('close', () => {
   const metricas = extraerMetricas(evento);
 
   // Registrar en ledger solo si hay tokens reales (evitar ruido)
-  if (metricas.tokens_input > 0 || metricas.tokens_output > 0) {
-    const costo = calcularCosto(metricas.modelo, metricas.tokens_input, metricas.tokens_output);
+  const { escritura, lectura } = metricas.cache;
+  if (metricas.tokens_input > 0 || metricas.tokens_output > 0 || escritura > 0 || lectura > 0) {
+    const costo = calcularCosto(metricas.modelo, metricas.tokens_input, metricas.tokens_output, metricas.cache);
     const state = leerBudgetState();
     state.tokens_input  = (state.tokens_input ?? 0) + metricas.tokens_input;
     state.tokens_output = (state.tokens_output ?? 0) + metricas.tokens_output;
@@ -257,6 +264,7 @@ rl.on('close', () => {
       modelo: metricas.modelo,
       tokens_input: metricas.tokens_input,
       tokens_output: metricas.tokens_output,
+      ...(escritura + lectura > 0 ? { tokens_cache_escritura: escritura, tokens_cache_lectura: lectura } : {}),
       costo_usd: Math.round(costo * 1e6) / 1e6,
       bytes: metricas.output_bytes,
     });

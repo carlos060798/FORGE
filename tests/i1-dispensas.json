@@ -1,0 +1,23 @@
+[
+  {
+    "commit": "ea5b61aeca38efc59ec95a54d1d72ae4578a919d",
+    "motivo": "E4-05 cambió cómo se leen los manifiestos para el mensaje al modelo y entró sin tocar tests/.",
+    "prueba": "tests/e4-05-rutas-vetadas.test.js",
+    "firma": "",
+    "fecha": ""
+  },
+  {
+    "commit": "b24d6ccb86624508de51de40ce9f63efc28185d0",
+    "motivo": "Cambió el texto de la línea de «doctor» en la ayuda (cli/index.js), junto a documentación, y entró sin tocar tests/.",
+    "prueba": "tests/i1-cambios-sin-prueba.test.js",
+    "firma": "",
+    "fecha": ""
+  },
+  {
+    "commit": "ce9d6aad6ccb70963d5ad045028b1f12303e5cf9",
+    "motivo": "Anotaciones de tipos; en core/adapters/documentos-del-cambio.js añadió además una conversión a texto, así que el árbol no es idéntico. Entró sin tocar tests/. Antes de firmar: la prueba citada no puede fallar al deshacer el cambio, porque la conversión a texto no altera la conducta; comprueba qué plan se lee, no el cambio.",
+    "prueba": "tests/i1-cambios-sin-prueba.test.js",
+    "firma": "",
+    "fecha": ""
+  }
+]

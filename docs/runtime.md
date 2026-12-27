@@ -109,9 +109,9 @@ Lo decide [guardian/shared/config.js](../guardian/shared/config.js):
 
 | Condición | Backend |
 |---|---|
-| `memoria.backend` declarado en `.sdd/sdd.config.yaml` (`sqlite` o `markdown`) | El declarado |
-| Sin declarar, Node 22.5 o superior | SQLite (`node:sqlite`, `.sdd/memoria/memoria.db`) |
-| Sin declarar, Node anterior | Markdown |
+| Sin declarar, o `indice` | Solo `.sdd/memoria/indice.jsonl`, que se escribe siempre y es lo que leen las consultas y el ciclo |
+| `sqlite` en `memoria.backend` de `.sdd/sdd.config.yaml` (Node 22.5 o superior) | Además, una copia en `.sdd/memoria/memoria.db`; ninguna orden de Fragua la lee |
+| `markdown` | Además, una copia en `.sdd/memoria/agente-<nombre>.md` |
 
 Si se pide SQLite y no está disponible, cae a Markdown y lo avisa. Con Markdown, al superar `umbral_bytes` (40 000 por defecto) se comprime el archivo: se conserva una entrada por archivo y el original queda en `agente-<nombre>.original.md`. Con SQLite, cuando un agente acumula más de 10 entradas sobre el mismo archivo se conservan las 5 más recientes. El hook no invoca ninguna skill de compactación.
 
@@ -246,7 +246,7 @@ Las variables propias de FORGE se pueden escribir con prefijo `FRAGUA_` (nuevo) 
 
 | Variable | Quién la lee | Efecto |
 |---|---|---|
-| `CLAUDE_AGENT_NAME` | `pre-tool-guard`, `agent-memory` | Agente activo (solo la define Claude Code; fuera, `FRAGUA_AGENTE`); sin identidad, las guardas por agente se desactivan |
+| `CLAUDE_AGENT_NAME` | `pre-tool-guard`, `agent-memory` | Agente activo (solo la define Claude Code; fuera, `FRAGUA_AGENTE`). También cuenta el agente que nombra el evento de la herramienta (`agent_type`, si lo manda; no visto en una sesión real); sin identidad, las guardas por agente se desactivan |
 | `FRAGUA_LLM_PROVIDER` / `FORGE_LLM_PROVIDER` | `core/llm-providers` | Fuerza proveedor: `anthropic`, `openai`, `ollama`, `gemini`, `stub` y sus alias |
 | `ANTHROPIC_API_KEY` (`CLAUDE_API_KEY`), `OPENAI_API_KEY`, `OLLAMA_BASE_URL`, `OPENAI_BASE_URL` | `core/llm-providers` | Credenciales y destinos. Solo valen desde el entorno del usuario |
 | `FRAGUA_LLM_HOSTS` / `FORGE_LLM_HOSTS` | `core/llm-providers` | Servidores de modelo permitidos además de los oficiales |

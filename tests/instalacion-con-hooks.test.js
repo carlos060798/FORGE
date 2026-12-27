@@ -92,7 +92,8 @@ describe("el proyecto solo puede activar el registro, no elegir rutas", () => {
     // Lo que no se puede interpretar no se toca
     writeFileSync(rutaHook(cwd, "cursor"), "no es json {\n");
     const r2 = forge(cwd, home, "update");
-    assert.equal(r2.status, 0, r2.salida);
+    // E1-07 (P8): el guardián no quedó registrado: la orden no termina con 0
+    assert.notEqual(r2.status, 0, r2.salida);
     assert.equal(readFileSync(rutaHook(cwd, "cursor"), "utf8"), "no es json {\n");
     assert.match(r2.salida, /no se modifica/);
   });

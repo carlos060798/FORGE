@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 afterEach(() => { for (const v of VARIABLES) { if (guardado[v] === undefined) delete process.env[v]; else process.env[v] = guardado[v]; } });
 
-/** Proyecto Java (para parar en el runner con `--motor clasico` sin tocar Docker) con tareas listas. */
+/** Proyecto con tareas listas; `--motor clasico` (retirado) detiene justo después de la puerta del proveedor, sin tocar Docker. */
 function proyecto(config) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'stub-cli-')));
   mkdirSync(join(dir, '.sdd'), { recursive: true });
@@ -126,14 +126,14 @@ describe('run y resume por la línea de órdenes', () => {
   test('--proveedor stub: pasa la puerta, imprime el banner al inicio y al terminar (CA-002-01, CA-002-04)', () => {
     const { dir, tareas } = proyecto('llm:\n  provider: stub\n');
     const r = correr(['run', '--motor', 'clasico', '--proveedor', 'stub', '--tasks', tareas], dir);
-    assert.equal(r.status, SALIDA.RUNNER_NO_DISPONIBLE, r.stdout + r.stderr); // llegó hasta el runner: la puerta del proveedor pasó
+    assert.equal(r.status, SALIDA.MODO_CONFIGURACION, r.stdout + r.stderr); // la puerta del proveedor pasó
     const veces = (r.stdout + r.stderr).split('SIN MODELO REAL / NO REAL MODEL').length - 1;
     assert.ok(veces >= 2, `el banner debe salir al inicio y al terminar (salió ${veces})`);
   });
   test('FORGE_LLM_PROVIDER=stub en el entorno: sigue funcionando como hoy (CA-002-02)', () => {
     const { dir, tareas } = proyecto();
     const r = correr(['run', '--motor', 'clasico', '--tasks', tareas], dir, { FORGE_LLM_PROVIDER: 'stub' });
-    assert.equal(r.status, SALIDA.RUNNER_NO_DISPONIBLE, r.stdout + r.stderr);
+    assert.equal(r.status, SALIDA.MODO_CONFIGURACION, r.stdout + r.stderr);
     assert.match(r.stdout + r.stderr, /SIN MODELO REAL/);
   });
 });

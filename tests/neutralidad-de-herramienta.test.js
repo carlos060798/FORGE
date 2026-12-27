@@ -40,6 +40,7 @@ const PATRONES = Object.freeze([
  */
 const LISTA_BLANCA = Object.freeze({
   "core/enrutador/perfiles.js": "A1: el dato de cada herramienta, donde debe estar",
+  "core/llm-providers/suscripcion-provider.js": "ADR-80: lanza el programa oficial de cada herramienta con suscripción; existe solo para adaptar (módulo de adaptación; falta que lo revise una persona)",
   "core/enrutador/validar.js": "A7: valida el perfil; nombra CLAUDE_PLUGIN_ROOT para rechazarlo en las demás herramientas",
   "core/enrutador/marcadores.js": "A7: resuelve marcadores; explica la variable del plugin de Claude Code",
   "core/enrutador/variantes.js": "A7: ramifica por el formato de agente del perfil (`agentes.formato`), no por quién es la herramienta",

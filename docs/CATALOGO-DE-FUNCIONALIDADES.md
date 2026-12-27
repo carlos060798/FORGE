@@ -12,9 +12,9 @@
 
 | Pieza | Cantidad | Dónde |
 |---|---|---|
-| Agentes | 14 | `agents/` |
+| Agentes | 18 | `agents/` |
 | Comandos | 38 | `commands/` (cada uno con su skill generada en `skills-generadas/`) |
-| Skills | 30 | `skills/` |
+| Skills | 42 | `skills/` |
 | Herramientas de código con perfil propio | 11 | `core/enrutador/perfiles.js` (además, una carpeta común y un destino genérico) |
 | Dependencias de ejecución | 1 | `acorn` (obligatoria). `@anthropic-ai/sdk` es opcional desde el 2026-12-04 y solo se carga al usar el proveedor `anthropic` |
 
@@ -65,7 +65,6 @@ Las cinco filas anteriores las cuenta una prueba contra el disco. El tamaño del
 | Avisos de gasto de la conversación | Avisa y frena modelos caros al pasar un umbral; recorta resultados grandes | `guardian/context-manager.js` | Parcial: estima por tamaño, no mide la factura |
 | Recuperación de contexto | El ciclo busca el código relevante | `core/recuperacion/indice-vectorial.js`, `core/recuperacion/embeddings.js` | Hecho: el índice por defecto es léxico, no semántico |
 | Índice de símbolos | Consultar JavaScript y TypeScript sin leer archivos enteros | `guardian/ast-indexer.js`, `guardian/ast-query.js` | Hecho |
-| Índice híbrido (léxico y por vectores) | Hoy, nada: no lo usa ninguna orden | `utils/hybrid-indexer.js` | Simulado, sin consumidor: los vectores salen de un hash del texto, no de un modelo, y ningún otro módulo lo importa (leído el 2026-12-06 sobre `e11b5509`) |
 | Elección de nivel por fase | Qué modelo conviene en cada etapa | `skills/effort-router`, `skills/token-budget`, `skills/resource-selector` | Instrucción |
 
 ## D. Metodología en la conversación
@@ -73,7 +72,7 @@ Las cinco filas anteriores las cuenta una prueba contra el disco. El tamaño del
 | Funcionalidad | Qué significa para ti | Implementación | Estado |
 |---|---|---|---|
 | Pipeline de la idea a «hecho» | Etapas con artefactos reanudables | `commands/`, `core/state-machine.js` | Hecho en el código las transiciones; los artefactos los redacta el modelo |
-| Agentes especializados | 14 roles | `agents/` | Instrucción (el ciclo usa tres) |
+| Agentes especializados | 18 roles | `agents/` | Instrucción (el ciclo usa tres) |
 | Descubrir e interpretar una idea | Preguntas y requisito estructurado | `skills/descubrir-idea`, `skills/interpretar-idea`, `core/schemas/ir.schema.json` | Instrucción, con esquema |
 | Diseño, análisis cruzado, lista de comprobación y verificación contra la especificación | Un agente revisa y propone | `commands/`, `skills/verificador-implementacion`, `skills/critica-diseno` | Instrucción |
 | Lenguaje para quien no programa | Explicaciones sin jerga | `skills/modo-guiado`, `skills/explicame`, `skills/share-progress` | Instrucción |
@@ -92,7 +91,7 @@ Las cinco filas anteriores las cuenta una prueba contra el disco. El tamaño del
 | Panel de observación | Ver `.sdd/` en el navegador | `ui/server.js` | Hecho |
 | GitHub, GitLab y Jira | Leer, comentar y proponer con aprobación | `core/integraciones/` | Parcial: solo contra servidores simulados |
 | Diagnóstico e instalación | Dice qué falta; instala para varias herramientas | `cli/comandos/doctor.js`, `core/instalacion/` | Parcial: ninguna herramienta probada de extremo a extremo con un modelo |
-| Importar y exportar | Spec Kit y OpenSpec | `cli/export.js`, `cli/import.js`, `core/adapters/` | Hecho |
+| Importar y exportar | Formato propio de Fragua, inspirado en Spec Kit y OpenSpec; no conforme con sus herramientas | `cli/export.js`, `cli/import.js`, `core/adapters/` | Parcial: la especificación sale en `plan.md` y `openspec.json` no es el formato de OpenSpec |
 | Formatos públicos versionados | Esquemas de estado, eventos y resultados | `docs/contrato/`, `core/contrato/validar.js` | Hecho |
 | Mantenimiento por señales | Fallos repetidos en el registro de eventos | `core/mantenimiento.js` | Hecho |
 | Informe de entrega en lenguaje llano | Resultado, lo comprobado, lo no comprobado y nivel de garantía de la última verificación registrada | `core/evidencia/entrega.js` | Parcial: solo en español; sin probar con lectores no técnicos |

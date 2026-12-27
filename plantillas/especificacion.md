@@ -56,6 +56,44 @@ etiquetas: []
 **Cuando** [acción]
 **Entonces** [comportamiento esperado]
 
+### Diagramas (si aplica)
+<!-- Si la funcionalidad tiene pantalla o un objeto con estados, añade los diagramas (skill diagramas). Cada uno con su
+     versión en texto debajo. Si no aplica, borra esta subsección. -->
+
+**Flujo de usuario** (finales: exito, error, vacio, cancelacion; cada uno con su criterio):
+```mermaid
+flowchart TD
+  inicio([La persona abre la pantalla]) --> accion[Hace la tarea]
+  accion --> exito([exito · CA-001-01])
+  accion --> error([error · CA-001-02])
+  inicio --> vacio([vacio · CA-001-03])
+  accion --> cancelacion([cancelacion · CA-001-04])
+```
+En texto: [versión en texto del flujo, paso a paso, con cada final y su criterio].
+
+**Estados de la pantalla** (vacío, carga, error, con datos):
+```mermaid
+stateDiagram-v2
+  [*] --> Cargando
+  Cargando --> Vacia
+  Cargando --> ConDatos
+  Cargando --> Error
+  Error --> Cargando: Reintentar
+```
+En texto: [versión en texto de los estados].
+
+Criterios de pantalla: marca con `[pantalla]` los criterios que se ven en una pantalla y cita su boceto (`.sdd/diseno/pantallas/NN-*.html`). Toda pantalla con datos tiene criterio de vacío, de carga y de error, y uno de teclado y foco (skill interfaz-base).
+
+### Criterios de flujo
+Si la funcionalidad tiene pantalla o cambia datos, escribe como criterios (marca con `[pantalla]` los que se ven):
+
+- Lo que borra o no se puede revertir se puede **confirmar o deshacer**.
+- El éxito y el error se ven **distintos** y dicen qué pasó.
+- Los estados **vacío** y de **carga** de lo que muestra datos.
+- **Cada dato que se pide** aparece después donde se promete.
+
+Si no aplica, borra esta subsección.
+
 ## 6. Requisitos Funcionales
 
 - **RF-001**: El sistema DEBE [acción específica]

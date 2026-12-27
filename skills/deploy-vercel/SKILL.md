@@ -1,25 +1,16 @@
 ---
 name: deploy-vercel
-description: "Alias de vercel-deploy. Úsala igual que esa skill cuando la persona pida /forge.desplegar vercel o desplegar en Vercel; el procedimiento completo vive en skills/vercel-deploy/SKILL.md."
-compatibility: "Requiere el MCP de Vercel instalado y autenticado en tu herramienta (el envío por MCP no está verificado en esta guía) o, por la guía vercel-deploy, un VERCEL_TOKEN. Depende de la skill vercel-deploy, que tiene el procedimiento, y de la CLI fragua."
-allowed-tools: Read Bash
+description: "Alias retirado de vercel-deploy, que se conserva una versión. Úsala solo cuando una instrucción antigua la nombre; el procedimiento de despliegue y reversión está en vercel-deploy."
+compatibility: "Depende de la skill vercel-deploy, que tiene el procedimiento y sus requisitos (Vercel y los demás destinos), y de la CLI fragua."
+allowed-tools: Read
 metadata:
-  forge-id: "deploy-vercel"
-  forge-nombre: "Deploy a Vercel (alias)"
-  forge-descripcion: "Alias de la skill vercel-deploy. Despliega en Vercel con pre-checks, build, health checks y rollback. Requiere el MCP de Vercel autenticado."
-  forge-aliases: "[\"/forge.desplegar vercel\", \"/forge deploy\", \"/sdd.desplegar vercel\"]"
-  forge-version: "1.1.0"
-  forge-requisitos: "mcp: vercel; descripcion: MCP de Vercel instalado y autenticado en tu herramienta"
+  forge-retirada: "alias de vercel-deploy; se borra en la próxima versión mayor"
 ---
 
-# deploy-vercel — alias de `vercel-deploy`
+# deploy-vercel — alias retirado
 
-Esta skill **no tiene procedimiento propio**: es un alias que se conserva porque la citan `plugin.json`, `/forge`, `agent-manifest.yaml` y `resource-selector` (spec `2026-11-09-puerta-de-entrada-solo-dev`, CA-003-01).
+Se retiró como skill propia: había dos de despliegue y queda una. Se conserva una versión para que no falle quien la tiene instalada o la nombra.
 
-Lee y sigue la skill `vercel-deploy` (`skills/vercel-deploy/SKILL.md`, o la carpeta de skills de tu herramienta si el paquete está instalado).
+El procedimiento está en [`vercel-deploy`](../vercel-deploy/SKILL.md) y lo pone en marcha la persona: dile que escriba `/sdd.desplegar vercel` o que invoque ella esa skill. No lo sigas por tu cuenta desde aquí.
 
-Antes de desplegar se mantiene la regla de siempre: el pipeline debe estar en `done` y el ciclo verificado en verde (`fragua status`). Si no, no se despliega.
-
-**Sitio estático** (carpeta con `index.html` y sin `package.json`): no se exige `npm test` ni compilación. En su lugar, `fragua comprobar-sitio --exigir-revision` debe salir con 0.
-
-**Publicar o borrar exige confirmación explícita de la persona** (di qué se publica y dónde; un «sigue» genérico no basta). Se bloquea si `fragua comprobar-sitio` da un error automático o si queda una casilla de revisión pendiente, salvo que la persona lo acepte de forma expresa. Antes de cambiar un sitio, `fragua comprobar-sitio --copia` guarda una copia de seguridad. El detalle está en la skill `vercel-deploy`.
+Mientras tanto valen las mismas reglas: **publicar o borrar exige confirmación explícita de la persona** (di qué se publica y dónde; un «sigue» genérico no basta) y se bloquea si `fragua comprobar-sitio` da un error automático o queda una casilla de revisión pendiente, salvo que la persona lo acepte de forma expresa. Antes de cambiar un sitio, `fragua comprobar-sitio --copia`.

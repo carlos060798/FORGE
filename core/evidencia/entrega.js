@@ -12,7 +12,7 @@
  */
 
 import * as path from 'node:path';
-import { leerCadena, texto } from './cadena.js';
+import { leerCadena, specSigueIgual, texto } from './cadena.js';
 import { calcularGarantia, textoDeGarantia, GARANTIAS, FIRMA_LOCAL, MARCA_SIN_MODELO_REAL } from '../modos/garantia.js';
 import { CODIGOS, codigoDeSalida } from '../verificar/resultado.js';
 import { redactar } from '../ciclo/redactar.js';
@@ -181,15 +181,16 @@ const POR_QUE_NO = Object.freeze({
  * Código de salida del informe, con los de `verificar` (spec 2026-12-06-informe-de-entrega-no-sale-bien-sin-aprobacion): 0 solo si
  * la verificación pasó, hay aprobación comprobable y no se hizo con el proveedor de pruebas; 4 si falló el entorno; 1 en el resto.
  * Sale del resultado y de datos del registro, no del texto del informe.
- * @param {ResultadoEntrega} resultado @param {any} ev @param {boolean} sinModeloReal
+ * @param {ResultadoEntrega} resultado @param {any} ev @param {boolean} sinModeloReal @param {boolean|null} vigente
  * @returns {{ codigoSalida: number, impedimentos: { clave: string, texto: string }[] }}
  */
-function permisoDeEntrega(resultado, ev, sinModeloReal) {
+function permisoDeEntrega(resultado, ev, sinModeloReal, vigente) {
   /** @type {{ clave: string, texto: string }[]} */
   const impedimentos = [];
   if (resultado !== 'pasa') impedimentos.push({ clave: 'resultado', texto: POR_QUE_NO[resultado] ?? 'el resultado no permite entregar' });
   if (!hayAprobacionComprobable(ev)) impedimentos.push({ clave: 'aprobacion', texto: 'el registro no trae una aprobación comprobable de la especificación' });
   if (sinModeloReal) impedimentos.push({ clave: 'sin-modelo-real', texto: 'se hizo con el proveedor de pruebas, sin modelo real' });
+  if (vigente === false) impedimentos.push({ clave: 'vigencia', texto: 'la especificación ha cambiado desde esta verificación' });
   // `incoherente` no es un veredicto de `verificar`: cae en el código de fallo
   const delResultado = codigoDeSalida(/** @type {any} */ (resultado));
   const codigoSalida = delResultado !== CODIGOS.OK ? delResultado : impedimentos.length > 0 ? CODIGOS.FALLO : CODIGOS.OK;
@@ -238,7 +239,8 @@ function cuantoVale(inf, ev, g, cadena, sinModeloReal) {
   l.push('El nivel dice cómo se comprobó, no si el resultado fue bueno.', '', '| Nivel | Qué significa |', '|---|---|');
   for (const k of GARANTIAS) l.push(`| ${k} ${/** @type {any} */ (NIVELES)[k].nombre} | ${/** @type {any} */ (NIVELES)[k].frase} |`);
   l.push('');
-  if (cadena.nivel === 'firmada') l.push(`- Firma: ${FIRMA_LOCAL.es}. Solo la comprueban el equipo y el usuario que firmaron, y ese mismo usuario puede leer la clave.`);
+  if (cadena.nivel === 'con_ruptura') l.push(`- Cadena: se rompió antes de este registro (${texto(cadena.ruptura?.detalle ?? 'sin detalle', 200)}). Se siguió registrando, pero lo anterior a la ruptura no se puede dar por intacto y la cadena no vuelve a salir firmada.`);
+  else if (cadena.nivel === 'firmada') l.push(`- Firma: ${FIRMA_LOCAL.es}. Solo la comprueban el equipo y el usuario que firmaron, y ese mismo usuario puede leer la clave.`);
   else if (cadena.nivel === 'firmas_no_verificables') l.push(`- Firma: ${FIRMA_LOCAL.es}. En este equipo falta la clave, así que las firmas no se han podido comprobar.`);
   else l.push('- Firma: la cadena está encadenada, no firmada. Quien tenga el proyecto puede rehacerla entera.');
   if (cadena.cabezaGuardada !== 'coincide') l.push('- Desde aquí no se puede detectar si se borraron las verificaciones más recientes.');
@@ -292,6 +294,7 @@ function referencia(inf, ev, cadena) {
       ? `- Especificación (lo pedido): ${codigo(spec.id, 'sin identificador visible', 100)}.`
       : '- Especificación (lo pedido): no registrada.',
   ];
+  if (spec?.recorrido === 'pequeno') l.push('- Recorrido: cambio pequeño (menos documentos; las mismas comprobaciones).');
   if (spec?.aprobacion === 'verificada' && quien) {
     l.push(`- Aprobación: el registro anota una aprobación con firma local de ${codigo(quien.nombre, 'una persona cuyo nombre no se muestra', 100)}, con fecha ${codigo(quien.cuando, 'no registrada', 40)}.`);
   } else l.push('- Aprobación: el proyecto no registra de forma comprobable quién aprobó la especificación.');
@@ -301,6 +304,19 @@ function referencia(inf, ev, cadena) {
     l.push(`- Modelos anotados: ${[...new Set(nombres)].join('; ')}.`, '- El gasto calculado por Fragua nunca se comparó con una factura.');
   }
   return l;
+}
+
+/**
+ * Lo que necesita quien recoge el trabajo de otro (E6-04). El anfitrión es un dato declarado por el entorno.
+ * @param {any} ev @param {string[]} anfitriones @param {boolean|null} vigente
+ */
+function relevo(ev, anfitriones, vigente) {
+  return [
+    `- Quién la lanzó: ${ev.anfitrion ? codigo(ev.anfitrion, 'herramienta sin nombre visible', 40) : 'herramienta no anotada'}${ev.ejecutor === 'ci' ? ', en integración continua' : ''} (lo declara el entorno; no se comprueba).`,
+    ...(anfitriones.length > 0 ? [`- Herramientas que constan en la cadena: ${anfitriones.map((a) => codigo(a, 'sin nombre visible', 40)).join(', ')}.`] : []),
+    vigente === false ? '- Vigencia: la especificación ha cambiado desde esta verificación; lo que aquí consta no vale para el texto de ahora.'
+      : vigente === true ? '- Vigencia: la especificación es la misma que se verificó.' : '- Vigencia: no se puede saber si la especificación es la misma.',
+  ];
 }
 
 const GLOSARIO = [
@@ -332,7 +348,7 @@ const ORIGEN = [
  * @typedef {{ ok: true, formato: number, resultado: ResultadoEntrega, informe: { id: string, sha256: string, posicion: number },
  *   cadena: { nivel: string, cabezaGuardada: string }, garantia: { registrada: string|null, mostrada: string|null },
  *   sinModeloReal: boolean, comprobado: Comprobado[], sinComprobar: SinComprobar[], texto: string,
- *   codigoSalida: number, impedimentos: { clave: string, texto: string }[] }} Entrega
+ *   vigente: boolean|null, anfitriones: string[], codigoSalida: number, impedimentos: { clave: string, texto: string }[] }} Entrega
  * @typedef {{ ok: false, motivo: string, errores: { tipo: string, id: string|null, detalle: string }[] }} SinEntrega
  */
 
@@ -351,6 +367,8 @@ export function informeDeEntrega(cwd, opciones = {}) {
   const h = objeto(ev.honestidad);
   const sinModeloReal = ev.sin_modelo_real === true || h?.proveedor === 'stub' || (lista(h?.bypasses) ?? []).includes('stub');
   const { resultado, comprobado, sinComprobar } = analizar(inf, ev);
+  const vigente = specSigueIgual(cwd, objeto(ev.spec));
+  const anfitriones = cadena.anfitriones;
   const g = garantiaDe(inf, ev, resultado, sinModeloReal);
 
   const [titular, explicacion] = TITULARES[resultado];
@@ -372,7 +390,7 @@ export function informeDeEntrega(cwd, opciones = {}) {
     '## Cuánto vale este resultado', '',
     ...cuantoVale(inf, ev, g, cadena, sinModeloReal), '',
     '## A qué se refiere este informe', '',
-    ...referencia(inf, ev, cadena), '',
+    ...referencia(inf, ev, cadena), ...relevo(ev, anfitriones, vigente), '',
     '## Palabras que aparecen', '',
     ...GLOSARIO, '',
     '## De dónde sale cada dato', '',
@@ -383,7 +401,8 @@ export function informeDeEntrega(cwd, opciones = {}) {
     informe: { id: String(inf.id), sha256: String(ev.sha256), posicion: cadena.informes },
     cadena: { nivel: cadena.nivel, cabezaGuardada: cadena.cabezaGuardada },
     garantia: g, sinModeloReal, comprobado, sinComprobar, texto: l.join('\n'),
-    ...permisoDeEntrega(resultado, ev, sinModeloReal),
+    vigente, anfitriones,
+    ...permisoDeEntrega(resultado, ev, sinModeloReal, vigente),
   };
 }
 

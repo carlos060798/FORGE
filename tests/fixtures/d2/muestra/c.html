@@ -1,0 +1,14 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Señal</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;font-size:16px;background:#111418;color:#F2F2EE}
+.panel{display:grid;grid-template-columns:2fr 1fr 1fr}
+.estado{font-size:3rem;font-weight:800;text-transform:uppercase;font-family:ui-sans-serif,system-ui;letter-spacing:-.02em}
+.anillo{width:120px;height:120px;border-radius:50%;background:conic-gradient(#F5C518 70%,#2A2F36 0);animation:avanza 400ms ease-out}
+button{background:#F5C518;color:#111418}
+@keyframes avanza{from{opacity:.4}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.anillo{animation:none}}
+</style></head><body>
+<main><div class="anillo" role="img" aria-label="70 por ciento"></div><p class="estado">En reparación</p><div class="panel"><p>Faltan 2 días</p><p>Turno 047</p><button>Avísame</button></div>
+<section data-estado="vacio"><p>Nada en reparación.</p></section>
+<section data-estado="error"><p>Sin conexión. Tu sitio sigue guardado.</p></section></main>
+</body></html>

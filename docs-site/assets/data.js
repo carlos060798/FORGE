@@ -1,5 +1,5 @@
 /* ============================================================
-   Fragua Docs — datos v5.0.0-beta.1 (bilingüe ES/EN)
+   Fragua Docs — datos v5.0.0-beta.3 (bilingüe ES/EN)
    Actualizado: 2026-12-06. Resumen de la documentación del repositorio:
    si algo difiere de docs/ESTADO-ACTUAL.md, manda ese documento. Este sitio
    no viaja en el paquete y la fase que lo generaría desde docs/ no se hizo.
@@ -7,13 +7,13 @@
 
 const UI = {
   es: {
-    brand_tag: "v5.0.0-beta.1",
+    brand_tag: "v5.0.0-beta.3",
     search_placeholder: "Buscar…",
     search_input_placeholder: "Buscar en la documentación…",
     search_navigate: "navegar",
     search_open: "abrir",
     search_close: "cerrar",
-    footer_text: "Fragua (antes FORGE) v5.0.0-beta.1 · beta pública experimental · MIT License",
+    footer_text: "Fragua (antes FORGE) v5.0.0-beta.3 · beta pública experimental · MIT License",
     search_no_results: "Sin resultados",
     groups: {
       overview: "◈ El framework",
@@ -23,13 +23,13 @@ const UI = {
     }
   },
   en: {
-    brand_tag: "v5.0.0-beta.1",
+    brand_tag: "v5.0.0-beta.3",
     search_placeholder: "Search…",
     search_input_placeholder: "Search the docs…",
     search_navigate: "navigate",
     search_open: "open",
     search_close: "close",
-    footer_text: "Fragua (formerly FORGE) v5.0.0-beta.1 · public experimental beta · MIT License",
+    footer_text: "Fragua (formerly FORGE) v5.0.0-beta.3 · public experimental beta · MIT License",
     search_no_results: "No results",
     groups: {
       overview: "◈ The framework",
@@ -52,7 +52,7 @@ const PAGES = {
       <p class="lead">Fragua (antes FORGE) es un framework de <strong>Desarrollo Guiado por Especificaciones (SDD)</strong> pensado para herramientas de código que se usan en terminal. Las herramientas objetivo de esta beta son <strong>Claude Code y Codex CLI</strong>; las demás son experimentales (tabla más abajo). Lleva una idea escrita en lenguaje natural hasta código con pruebas, pasando por una especificación que <strong>una persona aprueba</strong> antes de que los agentes escriban nada. No garantiza que el código resultante sea correcto.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua es experimental: la 5.0.0-beta.1 es una beta pública experimental.</strong> No la uses en producción ni sobre código que no puedas perder. Publicar en npm es un paso aparte. Solo si <code>npm view fragua version</code> responde con un número y <code>npm view fragua repository.url</code> nombra <code>carlos060798/FORGE</code>, instala con <code>npm install -g fragua@beta</code>; si responde <code>E404</code>, el paquete no está publicado: instala desde el repositorio. Linux es experimental. Cuenta qué te pasó en el <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">formulario de la beta</a>; qué está probado y qué viene, en el <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">plan de mejoras</a>. Qué hace y qué no, con simulaciones: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a>.</p>
+        <p><strong>Fragua es experimental: la 5.0.0-beta.3 es una beta pública experimental.</strong> No la uses en producción ni sobre código que no puedas perder. Publicar en npm es un paso aparte. Solo si <code>npm view fragua version</code> responde con un número y <code>npm view fragua repository.url</code> nombra <code>carlos060798/FORGE</code>, instala con <code>npm install -g fragua@beta</code>; si responde <code>E404</code>, el paquete no está publicado: instala desde el repositorio. Linux es experimental. Cuenta qué te pasó en el <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">formulario de la beta</a>; qué está probado y qué viene, en el <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">plan de mejoras</a>. Qué hace y qué no, con simulaciones: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a>.</p>
       </div>
 
       <h2>Qué propone</h2>
@@ -62,9 +62,9 @@ const PAGES = {
       <table>
         <thead><tr><th>Pieza</th><th>Cantidad</th></tr></thead>
         <tbody>
-          <tr><td>Agentes</td><td>14 agentes (el preset <code>lean</code> activa 6; el ciclo usa 3)</td></tr>
+          <tr><td>Agentes</td><td>18 agentes (el preset <code>lean</code> activa 6; el ciclo usa 3)</td></tr>
           <tr><td>Comandos</td><td>38 comandos (<code>/forge</code>, <code>/compact</code>, <code>/sdd</code> y 35 etapas <code>/sdd.&lt;nombre&gt;</code>)</td></tr>
-          <tr><td>Skills</td><td>30 skills</td></tr>
+          <tr><td>Skills</td><td>42 skills</td></tr>
           <tr><td>Dependencias de npm</td><td>1 obligatoria (<code>acorn</code>) y 1 opcional (<code>@anthropic-ai/sdk</code>)</td></tr>
           <tr><td>Lenguajes con ciclo verificado</td><td>JavaScript y TypeScript, Python, Go</td></tr>
         </tbody>
@@ -102,7 +102,7 @@ const PAGES = {
       <p class="lead">Fragua (formerly FORGE) is a <strong>Spec-Driven Development (SDD)</strong> framework designed for coding tools used in a terminal. The target tools of this beta are <strong>Claude Code and Codex CLI</strong>; the others are experimental (table below). It takes an idea written in natural language to code with tests, through a specification that <strong>a person approves</strong> before any agent writes code. It does not guarantee that the resulting code is correct.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua is experimental: 5.0.0-beta.1 is a public experimental beta.</strong> Do not use it in production or on code you cannot afford to lose. Publishing to npm is a separate step. Only if <code>npm view fragua version</code> answers with a number and <code>npm view fragua repository.url</code> names <code>carlos060798/FORGE</code>, install with <code>npm install -g fragua@beta</code>; if it answers <code>E404</code>, the package is not published: install from the repository. Linux is experimental. Tell us what happened in the <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">beta form</a>; what is tested and what comes next is in the <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">improvement plan</a> (Spanish). What it does and does not do, with simulations: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a> (Spanish).</p>
+        <p><strong>Fragua is experimental: 5.0.0-beta.3 is a public experimental beta.</strong> Do not use it in production or on code you cannot afford to lose. Publishing to npm is a separate step. Only if <code>npm view fragua version</code> answers with a number and <code>npm view fragua repository.url</code> names <code>carlos060798/FORGE</code>, install with <code>npm install -g fragua@beta</code>; if it answers <code>E404</code>, the package is not published: install from the repository. Linux is experimental. Tell us what happened in the <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">beta form</a>; what is tested and what comes next is in the <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">improvement plan</a> (Spanish). What it does and does not do, with simulations: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a> (Spanish).</p>
       </div>
 
       <h2>What it proposes</h2>
@@ -112,9 +112,9 @@ const PAGES = {
       <table>
         <thead><tr><th>Piece</th><th>Count</th></tr></thead>
         <tbody>
-          <tr><td>Agents</td><td>14 agents (the <code>lean</code> preset activates 6; the cycle uses 3)</td></tr>
+          <tr><td>Agents</td><td>18 agents (the <code>lean</code> preset activates 6; the cycle uses 3)</td></tr>
           <tr><td>Commands</td><td>38 <code>/sdd.*</code> commands</td></tr>
-          <tr><td>Skills</td><td>30 skills</td></tr>
+          <tr><td>Skills</td><td>42 skills</td></tr>
           <tr><td>npm dependencies</td><td>1 required (<code>acorn</code>) and 1 optional (<code>@anthropic-ai/sdk</code>)</td></tr>
           <tr><td>Languages with the verified cycle</td><td>JavaScript and TypeScript, Python, Go</td></tr>
         </tbody>
@@ -242,7 +242,7 @@ const PAGES = {
       <p class="lead">Fragua es un framework de desarrollo guiado por especificaciones en español: una persona aprueba la especificación, otro rol escribe las pruebas, el veredicto lo da el código de salida y un tope de gasto limita las llamadas al modelo. Herramientas objetivo: Claude Code y Codex CLI, con Windows como referencia; las demás herramientas son experimentales.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua es experimental y la mantiene una persona.</strong> La 5.0.0-beta.1 es una beta pública experimental: no la uses en producción ni sobre código que no puedas perder. Sus órdenes y formatos pueden cambiar y no hay plazos garantizados, salvo el acuse de recibo de un aviso de seguridad (14 días naturales). La fuente de referencia con cifras y fechas es <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>.</p>
+        <p><strong>Fragua es experimental y la mantiene una persona.</strong> La 5.0.0-beta.3 es una beta pública experimental: no la uses en producción ni sobre código que no puedas perder. Sus órdenes y formatos pueden cambiar y no hay plazos garantizados, salvo el acuse de recibo de un aviso de seguridad (14 días naturales). La fuente de referencia con cifras y fechas es <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>.</p>
       </div>
 
       <h2>Qué hace</h2>
@@ -257,7 +257,7 @@ const PAGES = {
 
       <h2>El pipeline</h2>
       <pre><code class="text">idea → discovery → ir → design → spec → [aprobación humana] → plan → tasks → code → done</code></pre>
-      <p>Cada etapa deja un artefacto en <code>.sdd/</code> y se puede reanudar. No se pasa de <code>spec</code> a <code>plan</code> sin <code>fragua aprobar spec</code>. Orquesta 14 agentes, 38 comandos y 30 skills desde una fuente neutral; un enrutador de anfitriones genera lo que cada herramienta entiende.</p>
+      <p>Cada etapa deja un artefacto en <code>.sdd/</code> y se puede reanudar. No se pasa de <code>spec</code> a <code>plan</code> sin <code>fragua aprobar spec</code>. Orquesta 18 agentes, 38 comandos y 42 skills desde una fuente neutral; un enrutador de anfitriones genera lo que cada herramienta entiende.</p>
 
       <h2>Dónde corren las pruebas</h2>
       <p>Se elige en la cabecera de cada especificación y la elección vale cuando la apruebas.</p>
@@ -307,7 +307,7 @@ const PAGES = {
       <p class="lead">Fragua is a specification-driven development framework in Spanish: a person approves the specification, a different role writes the tests, the verdict comes from the exit code and a spending cap limits the calls to the model. Target tools: Claude Code and Codex CLI, with Windows as the reference; the other tools are experimental.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua is experimental and maintained by one person.</strong> 5.0.0-beta.1 is a public experimental beta: do not use it in production or on code you cannot afford to lose. Its commands and formats may change and there are no guaranteed deadlines, except acknowledging a security report within 14 calendar days. The reference source with figures and dates is <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> (Spanish).</p>
+        <p><strong>Fragua is experimental and maintained by one person.</strong> 5.0.0-beta.3 is a public experimental beta: do not use it in production or on code you cannot afford to lose. Its commands and formats may change and there are no guaranteed deadlines, except acknowledging a security report within 14 calendar days. The reference source with figures and dates is <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> (Spanish).</p>
       </div>
 
       <h2>What it does</h2>
@@ -322,7 +322,7 @@ const PAGES = {
 
       <h2>The pipeline</h2>
       <pre><code class="text">idea → discovery → ir → design → spec → [human approval] → plan → tasks → code → done</code></pre>
-      <p>Each stage leaves an artifact in <code>.sdd/</code> and can be resumed. You cannot move from <code>spec</code> to <code>plan</code> without <code>fragua aprobar spec</code>. It orchestrates 14 agents, 38 commands and 30 skills from one neutral source; a host router generates what each tool understands.</p>
+      <p>Each stage leaves an artifact in <code>.sdd/</code> and can be resumed. You cannot move from <code>spec</code> to <code>plan</code> without <code>fragua aprobar spec</code>. It orchestrates 18 agents, 38 commands and 42 skills from one neutral source; a host router generates what each tool understands.</p>
 
       <h2>Where the tests run</h2>
       <p>It is chosen in the header of each specification and the choice holds when you approve it.</p>
@@ -465,7 +465,7 @@ const PAGES = {
       titulo: "Análisis de Madurez",
       html: `
       <h1>Análisis de Madurez</h1>
-      <p class="lead">Estado de cada área de Fragua 5.0.0-beta.1 según lo que declara ESTADO-ACTUAL.md (versión del 2026-12-06; las mediciones tienen su propia fecha allí). Qué está respaldado por pruebas automáticas, qué se probó con Docker o un modelo real y qué no. Cifras y commits en <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>.</p>
+      <p class="lead">Estado de cada área de Fragua 5.0.0-beta.3 según lo que declara ESTADO-ACTUAL.md (versión del 2026-12-06; las mediciones tienen su propia fecha allí). Qué está respaldado por pruebas automáticas, qué se probó con Docker o un modelo real y qué no. Cifras y commits en <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>.</p>
 
       <div class="callout warn">
         <p>Una suite verde no es lo mismo que una prueba en producción: <strong>no hay usuarios externos medidos todavía</strong>. Fragua es experimental.</p>
@@ -493,7 +493,7 @@ const PAGES = {
       titulo: "Maturity Analysis",
       html: `
       <h1>Maturity Analysis</h1>
-      <p class="lead">Status of each area of Fragua 5.0.0-beta.1 according to what ESTADO-ACTUAL.md declares (2026-12-06 version; the measurements carry their own date there). What is backed by automated tests, what was tried with real Docker or a real model, and what was not. Figures and commits in <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> (Spanish).</p>
+      <p class="lead">Status of each area of Fragua 5.0.0-beta.3 according to what ESTADO-ACTUAL.md declares (2026-12-06 version; the measurements carry their own date there). What is backed by automated tests, what was tried with real Docker or a real model, and what was not. Figures and commits in <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> (Spanish).</p>
 
       <div class="callout warn">
         <p>A green suite is not the same as proof in production: <strong>no external users have been measured yet</strong>. Fragua is experimental.</p>
@@ -588,7 +588,7 @@ const PAGES = {
         <li><strong>El ciclo verificado</strong> (<code>core/ciclo/</code>) decide el grafo con funciones puras: depende del código de salida y del estado, nunca del texto de un modelo. Un solo motor, sin librerías externas. Repite implementación y pruebas hasta <code>motor.max_iteraciones</code> (5 por defecto).</li>
         <li><strong>La salida de los agentes son archivos</strong>, no texto libre: un único punto decide qué se escribe, dónde y con qué contenido.</li>
         <li><strong>Circuit breaker.</strong> Cuenta fallos consecutivos de tareas (2 por agente por defecto) y degrada un único nivel global de ejecución (<code>confirmado</code>, <code>local</code>, <code>sandbox</code>) guardado en <code>.sdd/execution-level.json</code>; el guardián lo lee.</li>
-        <li><strong>Agentes.</strong> Los 14 agentes son Markdown con cabecera. Lo que cada rol del ciclo (<code>planner</code>, <code>qa</code>, <code>coder</code>) puede hacer lo fija un perfil por rol, y el proyecto solo puede apretarlo. Siete agentes son de solo lectura en el guardián, y solo cuando este conoce la identidad del agente; si falta, avisa y esas guardas quedan desactivadas.</li>
+        <li><strong>Agentes.</strong> Los 18 agentes son Markdown con cabecera. Lo que cada rol del ciclo (<code>planner</code>, <code>qa</code>, <code>coder</code>) puede hacer lo fija un perfil por rol, y el proyecto solo puede apretarlo. Siete agentes son de solo lectura en el guardián, y solo cuando este conoce la identidad del agente; si falta, avisa y esas guardas quedan desactivadas.</li>
       </ul>
 
       <h2>Interfaces hacia fuera</h2>
@@ -687,7 +687,7 @@ const PAGES = {
         <li><strong>The verified cycle</strong> (<code>core/ciclo/</code>) decides the graph with pure functions: it depends on the exit code and the state, never on a model's text. One engine, with no external libraries. It repeats implementation and tests up to <code>motor.max_iteraciones</code> (5 by default).</li>
         <li><strong>Agent output is files</strong>, not free text: a single point decides what is written, where and with what content.</li>
         <li><strong>Circuit breaker.</strong> It counts consecutive task failures (2 per agent by default) and degrades a single global execution level (<code>confirmado</code>, <code>local</code>, <code>sandbox</code>) saved in <code>.sdd/execution-level.json</code>; the guardian reads it.</li>
-        <li><strong>Agents.</strong> The 14 agents are Markdown with a header. What each cycle role (<code>planner</code>, <code>qa</code>, <code>coder</code>) can do is set by a per-role profile, and the project can only tighten it. Seven agents are read-only in the guardian, and only when the guardian knows the agent's identity; if it is missing it warns and those guards are off.</li>
+        <li><strong>Agents.</strong> The 18 agents are Markdown with a header. What each cycle role (<code>planner</code>, <code>qa</code>, <code>coder</code>) can do is set by a per-role profile, and the project can only tighten it. Seven agents are read-only in the guardian, and only when the guardian knows the agent's identity; if it is missing it warns and those guards are off.</li>
       </ul>
 
       <h2>Outward interfaces</h2>
@@ -739,8 +739,8 @@ const PAGES = {
           <tr><td><code>cli/</code></td><td>La orden <code>fragua</code>. <code>cli/index.js</code> despacha; cada comando vive en <code>cli/comandos/</code> o en un archivo propio</td></tr>
           <tr><td><code>guardian/</code></td><td>Los hooks (guardián de herramientas, memoria de agentes, convenciones, contexto). Autónomos: se copian al proyecto del usuario</td></tr>
           <tr><td><code>commands/</code></td><td>Los 38 comandos (<code>/forge</code>, <code>/compact</code>, <code>/sdd</code> y las 35 etapas <code>/sdd.&lt;nombre&gt;</code>), en Markdown. Son la fuente de las skills generadas</td></tr>
-          <tr><td><code>agents/</code></td><td>Los 14 agentes, un Markdown con cabecera cada uno</td></tr>
-          <tr><td><code>skills/</code></td><td>Las 30 skills propias. <code>skills-generadas/</code> guarda una skill por comando, generada con <code>npm run generar-skills</code></td></tr>
+          <tr><td><code>agents/</code></td><td>Los 18 agentes, un Markdown con cabecera cada uno</td></tr>
+          <tr><td><code>skills/</code></td><td>Las 42 skills propias. <code>skills-generadas/</code> guarda una skill por comando, generada con <code>npm run generar-skills</code></td></tr>
           <tr><td><code>plantillas/</code></td><td>Plantillas de los artefactos SDD: especificación, plan, tareas, ADR, constitución</td></tr>
           <tr><td><code>presets/</code>, <code>configuracion-ejemplo/</code></td><td>Los presets <code>lean</code>, <code>startup</code> y <code>enterprise</code>, y el <code>sdd.config.yaml</code> que se instala</td></tr>
           <tr><td><code>docs/</code>, <code>docs-site/</code></td><td>La documentación vigente y el código fuente de este sitio, que no viaja en el paquete</td></tr>
@@ -780,7 +780,6 @@ const PAGES = {
         <thead><tr><th>Módulo</th><th>Responsabilidad</th></tr></thead>
         <tbody>
           <tr><td><code>core/sandbox/</code></td><td>Política de aislamiento convertida en argumentos de <code>docker run</code>, envoltorio de la CLI de Docker, ejecución de las pruebas en un contenedor sobre una copia desechable del proyecto, imagen con las dependencias declaradas (instaladas sin red en la ejecución) y diagnóstico de Docker de <code>fragua doctor</code></td></tr>
-          <tr><td><code>core/runners/</code></td><td>Un runner por lenguaje: Node, Python, Go y Rust. El ciclo verificado solo tiene imagen base para JavaScript, TypeScript, Python y Go</td></tr>
           <tr><td><code>core/verificar/</code></td><td><code>fragua verificar</code>: veredicto aislado sobre código existente, sin modelo</td></tr>
           <tr><td><code>core/evidencia/</code></td><td>Cadena de informes firmados, matriz criterio a prueba, reglas del guardián y lista de configuración protegida</td></tr>
           <tr><td><code>core/puertas/</code></td><td>Puertas de calidad declarables en <code>sdd.config.yaml</code>, ejecutadas en el mismo contenedor sin red</td></tr>
@@ -805,7 +804,7 @@ const PAGES = {
         </tbody>
       </table>
 
-      <h2>Los 14 agentes</h2>
+      <h2>Los 18 agentes</h2>
       <p>Agrupados por función; el nivel de modelo de la cabecera es <code>alto</code> o <code>medio</code>.</p>
       <table>
         <thead><tr><th>Grupo</th><th>Agentes</th></tr></thead>
@@ -851,7 +850,7 @@ const PAGES = {
           <tr><td>Un proveedor de modelo</td><td><code>core/llm-providers/</code> y su registro en <code>index.js</code>; guía en <a href="https://github.com/carlos060798/FORGE/blob/main/docs/guia-anadir-proveedor.md">guia-anadir-proveedor.md</a></td></tr>
           <tr><td>Una puerta de calidad</td><td>La sección <code>puertas:</code> de <code>sdd.config.yaml</code>; guía en <a href="https://github.com/carlos060798/FORGE/blob/main/docs/puertas-de-calidad.md">puertas-de-calidad.md</a></td></tr>
           <tr><td>Una plataforma de trabajo</td><td>Un adaptador en <code>core/integraciones/proveedores/</code></td></tr>
-          <tr><td>Un lenguaje para el ciclo</td><td>Un runner en <code>core/runners/</code> y su imagen base en <code>core/sandbox/preparar-imagen.js</code></td></tr>
+          <tr><td>Un lenguaje para el ciclo</td><td>Su imagen base y sus manifiestos en <code>core/sandbox/preparar-imagen.js</code></td></tr>
         </tbody>
       </table>
       <p>Antes de cualquier cambio, el método del repositorio: especificación en <code>.sdd/especificaciones/</code>, pruebas primero y un ADR si la decisión no es trivial. Detalle en <a href="https://github.com/carlos060798/FORGE/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. Ver también <a href="#arquitectura">Arquitectura</a> y <a href="#extensibilidad">Extensibilidad</a>.</p>
@@ -875,7 +874,7 @@ const PAGES = {
           <tr><td><code>cli/</code></td><td>The <code>fragua</code> command. <code>cli/index.js</code> dispatches; each command lives in <code>cli/comandos/</code> or in its own file</td></tr>
           <tr><td><code>guardian/</code></td><td>The hooks (tool guardian, agent memory, conventions, context). Standalone: they are copied into the user's project</td></tr>
           <tr><td><code>commands/</code></td><td>The 38 commands (<code>/forge</code>, <code>/compact</code>, <code>/sdd</code> and the 35 stages <code>/sdd.&lt;name&gt;</code>), in Markdown. They are the source of the generated skills</td></tr>
-          <tr><td><code>agents/</code></td><td>The 14 agents, one Markdown file with a header each</td></tr>
+          <tr><td><code>agents/</code></td><td>The 18 agents, one Markdown file with a header each</td></tr>
           <tr><td><code>skills/</code></td><td>The 30 own skills. <code>skills-generadas/</code> holds one skill per command, generated with <code>npm run generar-skills</code></td></tr>
           <tr><td><code>plantillas/</code></td><td>Templates for the SDD artifacts: specification, plan, tasks, ADR, constitution</td></tr>
           <tr><td><code>presets/</code>, <code>configuracion-ejemplo/</code></td><td>The <code>lean</code>, <code>startup</code> and <code>enterprise</code> presets, and the <code>sdd.config.yaml</code> that gets installed</td></tr>
@@ -916,7 +915,6 @@ const PAGES = {
         <thead><tr><th>Module</th><th>Responsibility</th></tr></thead>
         <tbody>
           <tr><td><code>core/sandbox/</code></td><td>Isolation policy turned into <code>docker run</code> arguments, Docker CLI wrapper, running the tests in a container over a disposable copy of the project, an image with the declared dependencies (installed without network at run time) and the Docker check of <code>fragua doctor</code></td></tr>
-          <tr><td><code>core/runners/</code></td><td>One runner per language: Node, Python, Go and Rust. The verified cycle only has a base image for JavaScript, TypeScript, Python and Go</td></tr>
           <tr><td><code>core/verificar/</code></td><td><code>fragua verificar</code>: an isolated verdict on existing code, with no model</td></tr>
           <tr><td><code>core/evidencia/</code></td><td>Chain of signed reports, criterion-to-test matrix, guardian rules and the protected-configuration list</td></tr>
           <tr><td><code>core/puertas/</code></td><td>Quality gates declarable in <code>sdd.config.yaml</code>, run in the same container with no network</td></tr>
@@ -941,7 +939,7 @@ const PAGES = {
         </tbody>
       </table>
 
-      <h2>The 14 agents</h2>
+      <h2>The 18 agents</h2>
       <p>Grouped by function; the model level in the header is <code>alto</code> or <code>medio</code>.</p>
       <table>
         <thead><tr><th>Group</th><th>Agents</th></tr></thead>
@@ -952,7 +950,7 @@ const PAGES = {
           <tr><td>Support (medio)</td><td><code>disenador-api</code>, <code>architecture-designer</code>, <code>investigador</code>, <code>documentador</code></td></tr>
         </tbody>
       </table>
-      <p>7 agents are strictly read-only according to the <code>herramientas:</code> header of their file (<code>leer</code>, <code>buscar</code> and <code>terminal</code>, no <code>escribir</code>): <code>arquitecto</code>, <code>asesor-datos</code>, <code>critico</code>, <code>disenador-api</code>, <code>investigador</code>, <code>revisor</code> and <code>seguridad</code>. They do have a terminal, so a reviewer that runs commands can alter what it reviews: the guardian tries to stop them from writing; it is a safety net, not a boundary. The other 7 agents can write files. The verified cycle reuses three: <code>arquitecto</code> (plans), <code>tester</code> (tests) and the agent each task declares (implements). Detail: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/INVENTARIO-AGENTES-Y-SKILLS.md">INVENTARIO-AGENTES-Y-SKILLS.md</a> (Spanish).</p>
+      <p>7 agents are strictly read-only according to the <code>herramientas:</code> header of their file (<code>leer</code>, <code>buscar</code> and <code>terminal</code>, no <code>escribir</code>): <code>arquitecto</code>, <code>asesor-datos</code>, <code>critico</code>, <code>disenador-api</code>, <code>investigador</code>, <code>revisor</code> and <code>seguridad</code>. They do have a terminal, so a reviewer that runs commands can alter what it reviews: the guardian tries to stop them from writing; it is a safety net, not a boundary. The other 11 agents can write files. The verified cycle reuses three: <code>arquitecto</code> (plans), <code>tester</code> (tests) and the agent each task declares (implements). Detail: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/INVENTARIO-AGENTES-Y-SKILLS.md">INVENTARIO-AGENTES-Y-SKILLS.md</a> (Spanish).</p>
 
       <h2><code>guardian/</code></h2>
       <table>
@@ -987,7 +985,7 @@ const PAGES = {
           <tr><td>A model provider</td><td><code>core/llm-providers/</code> and its registration in <code>index.js</code>; guide in <a href="https://github.com/carlos060798/FORGE/blob/main/docs/guia-anadir-proveedor.md">guia-anadir-proveedor.md</a> (Spanish)</td></tr>
           <tr><td>A quality gate</td><td>The <code>puertas:</code> section of <code>sdd.config.yaml</code>; guide in <a href="https://github.com/carlos060798/FORGE/blob/main/docs/puertas-de-calidad.md">puertas-de-calidad.md</a> (Spanish)</td></tr>
           <tr><td>A work platform</td><td>An adapter in <code>core/integraciones/proveedores/</code></td></tr>
-          <tr><td>A language for the cycle</td><td>A runner in <code>core/runners/</code> and its base image in <code>core/sandbox/preparar-imagen.js</code></td></tr>
+          <tr><td>A language for the cycle</td><td>Its base image and manifests in <code>core/sandbox/preparar-imagen.js</code></td></tr>
         </tbody>
       </table>
       <p>Before any change, the repository's method: a specification in <code>.sdd/especificaciones/</code>, tests first and an ADR if the decision is not trivial. Detail in <a href="https://github.com/carlos060798/FORGE/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. See also <a href="#arquitectura">Architecture</a> and <a href="#extensibilidad">Extensibility</a>.</p>
@@ -1012,7 +1010,7 @@ const PAGES = {
         <tbody>
           <tr><td><code>resultado-verificar.schema.json</code></td><td>Salida de <code>fragua verificar --json</code> y el archivo de <code>--registrar</code>. Versión por el campo <code>formato</code> (entero <code>1</code>)</td></tr>
           <tr><td><code>veredicto.schema.json</code></td><td>Vocabulario del veredicto de verificación y su mapa a otros vocabularios</td></tr>
-          <tr><td><code>estado-ciclo.schema.json</code></td><td>Estado de una tarea del ciclo verificado (puntos de guardado); <code>schemaVersion</code> <code>"1.0"</code>, esquema en 1.3</td></tr>
+          <tr><td><code>estado-ciclo.schema.json</code></td><td>Estado de una tarea del ciclo verificado (puntos de guardado); <code>schemaVersion</code> <code>"1.0"</code>, esquema en 1.4</td></tr>
           <tr><td><code>estado-pipeline.schema.json</code></td><td>El <code>.sdd/estado.json</code> real del proyecto (<code>schemaVersion</code> opcional)</td></tr>
           <tr><td><code>tarea.schema.json</code></td><td>Tarea normalizada (campo <code>tarea</code> del estado del ciclo)</td></tr>
           <tr><td><code>tarea-entrada.schema.json</code></td><td>Tarea de entrada del motor (<code>{ tareas: [...] }</code>)</td></tr>
@@ -1095,7 +1093,7 @@ const PAGES = {
         <tbody>
           <tr><td><code>resultado-verificar.schema.json</code></td><td>Output of <code>fragua verificar --json</code> and the <code>--registrar</code> file. Versioned by the <code>formato</code> field (integer <code>1</code>)</td></tr>
           <tr><td><code>veredicto.schema.json</code></td><td>The verification verdict vocabulary and its map to other vocabularies</td></tr>
-          <tr><td><code>estado-ciclo.schema.json</code></td><td>State of a verified-cycle task (save points); <code>schemaVersion</code> <code>"1.0"</code>, schema at 1.3</td></tr>
+          <tr><td><code>estado-ciclo.schema.json</code></td><td>State of a verified-cycle task (save points); <code>schemaVersion</code> <code>"1.0"</code>, schema at 1.4</td></tr>
           <tr><td><code>estado-pipeline.schema.json</code></td><td>The project's real <code>.sdd/estado.json</code> (optional <code>schemaVersion</code>)</td></tr>
           <tr><td><code>tarea.schema.json</code></td><td>Normalized task (the <code>tarea</code> field of the cycle state)</td></tr>
           <tr><td><code>tarea-entrada.schema.json</code></td><td>The engine's input task (<code>{ tareas: [...] }</code>)</td></tr>
@@ -1512,7 +1510,7 @@ fragua config validate</code></pre>
       <p class="lead">Qué instalar y qué elegir al empezar: perfil, preset, dónde corren las pruebas, proveedor de modelos y herramienta de código. Una tabla por decisión, tomada de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/getting-started.md">getting-started.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/configuration.md">configuration.md</a> y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a>.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua es experimental.</strong> La 5.0.0-beta.1 es una beta pública experimental: no la uses en producción ni sobre código que no puedas perder. Si la pruebas, <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">cuenta qué te pasó</a>.</p>
+        <p><strong>Fragua es experimental.</strong> La 5.0.0-beta.3 es una beta pública experimental: no la uses en producción ni sobre código que no puedas perder. Si la pruebas, <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">cuenta qué te pasó</a>.</p>
       </div>
 
       <h2>Requisitos</h2>
@@ -1533,7 +1531,7 @@ fragua config validate</code></pre>
 cd FORGE
 npm install
 npm install -g .
-fragua --version   # 5.0.0-beta.1</code></pre>
+fragua --version   # 5.0.0-beta.3</code></pre>
       <p>En Windows, con la configuración que trae, PowerShell puede negarse a ejecutar <code>npm</code> y <code>fragua</code>: escribe <code>npm.cmd</code> y <code>fragua.cmd</code>, o usa el Símbolo del sistema. Sin instalar globalmente: <code>node /ruta/a/FORGE/cli/index.js &lt;orden&gt;</code>.</p>
 
       <h2>¿Qué perfil de instalación?</h2>
@@ -1541,7 +1539,7 @@ fragua --version   # 5.0.0-beta.1</code></pre>
         <thead><tr><th>Perfil</th><th>Qué instala</th><th>Cuándo</th></tr></thead>
         <tbody>
           <tr><td><code>esencial</code> (por defecto)</td><td>Los comandos <code>forge</code>, <code>sdd.especificar</code>, <code>sdd.planificar</code>, <code>sdd.tareas</code>, <code>sdd.implementar</code> y <code>sdd.estado</code>; los agentes activos del preset lean; las skills que esos comandos usan; una configuración corta</td><td>Para empezar</td></tr>
-          <tr><td><code>completo</code> (<code>--perfil completo</code>)</td><td>Los 38 comandos, los 14 agentes y las 30 skills</td><td>Si quieres todas las etapas</td></tr>
+          <tr><td><code>completo</code> (<code>--perfil completo</code>)</td><td>Los 38 comandos, los 18 agentes y las 42 skills</td><td>Si quieres todas las etapas</td></tr>
         </tbody>
       </table>
       <p><code>fragua update</code> vuelve a copiar el núcleo sin tocar <code>.sdd/</code> ni tus ajustes.</p>
@@ -1586,7 +1584,7 @@ fragua doctor</code></pre>
       <p class="lead">What to install and what to choose when starting: profile, preset, where the tests run, model provider and coding tool. One table per decision, taken from <a href="https://github.com/carlos060798/FORGE/blob/main/docs/getting-started.md">getting-started.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/configuration.md">configuration.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a> (Spanish).</p>
 
       <div class="callout warn">
-        <p><strong>Fragua is experimental.</strong> 5.0.0-beta.1 is a public experimental beta: do not use it in production or on code you cannot afford to lose. If you try it, <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">tell us what happened</a>.</p>
+        <p><strong>Fragua is experimental.</strong> 5.0.0-beta.3 is a public experimental beta: do not use it in production or on code you cannot afford to lose. If you try it, <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">tell us what happened</a>.</p>
       </div>
 
       <h2>Requirements</h2>
@@ -1607,7 +1605,7 @@ fragua doctor</code></pre>
 cd FORGE
 npm install
 npm install -g .
-fragua --version   # 5.0.0-beta.1</code></pre>
+fragua --version   # 5.0.0-beta.3</code></pre>
       <p>On Windows, with the stock settings, PowerShell may refuse to run <code>npm</code> and <code>fragua</code>: type <code>npm.cmd</code> and <code>fragua.cmd</code>, or use the Command Prompt. Without installing globally: <code>node /path/to/FORGE/cli/index.js &lt;command&gt;</code>.</p>
 
       <h2>Which installation profile?</h2>
@@ -1615,7 +1613,7 @@ fragua --version   # 5.0.0-beta.1</code></pre>
         <thead><tr><th>Profile</th><th>What it installs</th><th>When</th></tr></thead>
         <tbody>
           <tr><td><code>esencial</code> (default)</td><td>The commands <code>forge</code>, <code>sdd.especificar</code>, <code>sdd.planificar</code>, <code>sdd.tareas</code>, <code>sdd.implementar</code> and <code>sdd.estado</code>; the active agents of the lean preset; the skills those commands use; a short configuration</td><td>To get started</td></tr>
-          <tr><td><code>completo</code> (<code>--perfil completo</code>)</td><td>All 38 commands, the 14 agents and the 30 skills</td><td>If you want every stage</td></tr>
+          <tr><td><code>completo</code> (<code>--perfil completo</code>)</td><td>All 38 commands, the 18 agents and the 42 skills</td><td>If you want every stage</td></tr>
         </tbody>
       </table>
       <p><code>fragua update</code> copies the core again without touching <code>.sdd/</code> or your settings.</p>
@@ -1838,7 +1836,7 @@ fragua doctor</code></pre>
       <p class="lead">Recorridos con órdenes y salidas reales, copiadas de la terminal sin modelo, sin clave y sin Docker. Salen de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBAR-EN-5-MINUTOS.md">PROBAR-EN-5-MINUTOS.md</a>, de <a href="https://github.com/carlos060798/FORGE/blob/main/README.md">README.md</a> y de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a>. «…» marca lo recortado o lo que cambia de una ejecución a otra.</p>
 
       <div class="callout warn">
-        <p><strong>Lo que enseñan y lo que no.</strong> Demuestran cómo se comporta la maquinaria, <strong>no la calidad del código que escribiría un modelo</strong>. Fragua es experimental: la 5.0.0-beta.1 es una beta pública experimental, sin ninguna tarea medida con un modelo real. En Windows, si PowerShell se niega a ejecutar <code>npm</code> o <code>fragua</code>, escribe <code>npm.cmd</code> y <code>fragua.cmd</code>, o usa el Símbolo del sistema.</p>
+        <p><strong>Lo que enseñan y lo que no.</strong> Demuestran cómo se comporta la maquinaria, <strong>no la calidad del código que escribiría un modelo</strong>. Fragua es experimental: la 5.0.0-beta.3 es una beta pública experimental, sin ninguna tarea medida con un modelo real. En Windows, si PowerShell se niega a ejecutar <code>npm</code> o <code>fragua</code>, escribe <code>npm.cmd</code> y <code>fragua.cmd</code>, o usa el Símbolo del sistema.</p>
       </div>
 
       <h2>Ejemplo 1 — Probar sin clave ni gasto (tiempo no medido)</h2>
@@ -1885,8 +1883,7 @@ Comando bloqueado: echo $ANTHROPIC_API_KEY</code></pre>
       <h2>Ejemplo 2 — Sin la aprobación de una persona no se pasa a planificar</h2>
       <p>En un proyecto que está en la etapa de especificación, con la especificación sin aprobar (en uno recién instalado la orden contesta otra cosa: que de <code>idea</code> no se salta a <code>plan</code>):</p>
       <pre><code class="text">$ fragua step plan
-✗ Guard bloqueó la transición: La spec debe aprobarse antes de planificar — ejecuta: fragua aprobar spec
-  Para forzar la transición: fragua step plan --force --motivo "escribe aquí el motivo"</code></pre>
+✗ Guard bloqueó la transición: La spec debe aprobarse antes de planificar — ejecuta: fragua aprobar spec</code></pre>
       <p><code>fragua aprobar spec</code> exige un terminal interactivo real y teclear un código de un solo uso. Prueba que alguien ejecutó la orden con la clave local de ese equipo, no que revisó la especificación. <code>--force</code> deja un evento firmado y no exige un terminal ni una persona.</p>
 
       <h2>Ejemplo 3 — El ciclo completo, sin modelo</h2>
@@ -1935,7 +1932,7 @@ npm uninstall -g fragua         # quita la orden de tu equipo (solo si la instal
       <p class="lead">Walkthroughs with real commands and outputs, copied from the terminal with no model, no key and no Docker. They come from <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBAR-EN-5-MINUTOS.md">PROBAR-EN-5-MINUTOS.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/README.md">README.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a> (Spanish). «…» marks what was trimmed or what changes from one run to another. The program's own messages are in Spanish.</p>
 
       <div class="callout warn">
-        <p><strong>What they show and what they do not.</strong> They show how the machinery behaves, <strong>not the quality of the code a model would write</strong>. Fragua is experimental: 5.0.0-beta.1 is a public experimental beta, with no task measured with a real model. On Windows, if PowerShell refuses to run <code>npm</code> or <code>fragua</code>, type <code>npm.cmd</code> and <code>fragua.cmd</code>, or use the Command Prompt.</p>
+        <p><strong>What they show and what they do not.</strong> They show how the machinery behaves, <strong>not the quality of the code a model would write</strong>. Fragua is experimental: 5.0.0-beta.3 is a public experimental beta, with no task measured with a real model. On Windows, if PowerShell refuses to run <code>npm</code> or <code>fragua</code>, type <code>npm.cmd</code> and <code>fragua.cmd</code>, or use the Command Prompt.</p>
       </div>
 
       <h2>Example 1 — Try it with no key and no spending (time not measured)</h2>
@@ -1982,8 +1979,7 @@ Comando bloqueado: echo $ANTHROPIC_API_KEY</code></pre>
       <h2>Example 2 — Without a person's approval you cannot move to planning</h2>
       <p>In a project at the specification stage, with the specification unapproved (in a freshly installed one the command answers something else: that you cannot jump from <code>idea</code> to <code>plan</code>):</p>
       <pre><code class="text">$ fragua step plan
-✗ Guard bloqueó la transición: La spec debe aprobarse antes de planificar — ejecuta: fragua aprobar spec
-  Para forzar la transición: fragua step plan --force --motivo "escribe aquí el motivo"</code></pre>
+✗ Guard bloqueó la transición: La spec debe aprobarse antes de planificar — ejecuta: fragua aprobar spec</code></pre>
       <p><code>fragua aprobar spec</code> requires a real interactive terminal and typing a one-time code. It proves that someone ran the command with that computer's local key, not that they reviewed the specification. <code>--force</code> leaves a signed event and does not require a terminal or a person.</p>
 
       <h2>Example 3 — The full cycle, without a model</h2>
@@ -2419,7 +2415,7 @@ Instrucciones para el modelo...</code></pre>
       <p class="lead">Con qué servicios externos se puede conectar Fragua: su propio servidor MCP, los MCP de tu herramienta de código y las integraciones con GitHub, GitLab y Jira. Resume <a href="https://github.com/carlos060798/FORGE/blob/main/docs/INTEGRACIONES.md">INTEGRACIONES.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/integraciones-externas.md">integraciones-externas.md</a> y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/servidor-mcp.md">servidor-mcp.md</a>.</p>
 
       <div class="callout warn">
-        <p><strong>Todo probado solo contra dobles.</strong> Las integraciones con GitHub, GitLab y Jira están implementadas en código, <strong>apagadas por defecto</strong> y probadas solo contra servidores simulados; ninguna operación se ha ejecutado contra una cuenta real. Las skills <code>github-connect</code> y <code>vercel-deploy</code> se probaron con dobles, no contra los servicios, y sin probar en una herramienta real. Fragua es experimental: la 5.0.0-beta.1 es una beta pública experimental.</p>
+        <p><strong>Todo probado solo contra dobles.</strong> Las integraciones con GitHub, GitLab y Jira están implementadas en código, <strong>apagadas por defecto</strong> y probadas solo contra servidores simulados; ninguna operación se ha ejecutado contra una cuenta real. Las skills <code>github-connect</code> y <code>vercel-deploy</code> se probaron con dobles, no contra los servicios, y sin probar en una herramienta real. Fragua es experimental: la 5.0.0-beta.3 es una beta pública experimental.</p>
       </div>
 
       <h2>Tres cosas distintas</h2>
@@ -2512,7 +2508,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <p class="lead">Which external services Fragua can connect with: its own MCP server, the MCPs of your coding tool and the integrations with GitHub, GitLab and Jira. It summarizes <a href="https://github.com/carlos060798/FORGE/blob/main/docs/INTEGRACIONES.md">INTEGRACIONES.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/integraciones-externas.md">integraciones-externas.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/servidor-mcp.md">servidor-mcp.md</a> (Spanish).</p>
 
       <div class="callout warn">
-        <p><strong>Everything tested only against doubles.</strong> The GitHub, GitLab and Jira integrations are implemented in code, <strong>off by default</strong> and tested only against simulated servers; no operation has been run against a real account. The <code>github-connect</code> and <code>vercel-deploy</code> skills were tested with doubles, not against the services, and not in a real tool. Fragua is experimental: 5.0.0-beta.1 is a public experimental beta.</p>
+        <p><strong>Everything tested only against doubles.</strong> The GitHub, GitLab and Jira integrations are implemented in code, <strong>off by default</strong> and tested only against simulated servers; no operation has been run against a real account. The <code>github-connect</code> and <code>vercel-deploy</code> skills were tested with doubles, not against the services, and not in a real tool. Fragua is experimental: 5.0.0-beta.3 is a public experimental beta.</p>
       </div>
 
       <h2>Three different things</h2>
@@ -2608,7 +2604,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <p class="lead">Por dónde empezar y qué falta por hacer, ordenado como lo ordena el proyecto. Resume <a href="https://github.com/carlos060798/FORGE/blob/main/docs/0-INDICE.md">0-INDICE.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/roadmap.md">roadmap.md</a> y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">PLAN-DE-MEJORAS.md</a>. Si algo difiere de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>, manda ese documento.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua es experimental.</strong> Es una beta pública experimental (5.0.0-beta.1) mantenida por una sola persona, sin soporte garantizado. Las órdenes, los archivos y los formatos pueden cambiar de una versión a la siguiente. No la uses en producción ni sobre código que no tengas guardado en otro sitio. La hoja de ruta es una lista de intenciones, <strong>sin fechas ni promesas</strong>.</p>
+        <p><strong>Fragua es experimental.</strong> Es una beta pública experimental (5.0.0-beta.3) mantenida por una sola persona, sin soporte garantizado. Las órdenes, los archivos y los formatos pueden cambiar de una versión a la siguiente. No la uses en producción ni sobre código que no tengas guardado en otro sitio. La hoja de ruta es una lista de intenciones, <strong>sin fechas ni promesas</strong>.</p>
       </div>
 
       <h2>Cómo empezar: la ruta recomendada</h2>
@@ -2689,7 +2685,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <p class="lead">Where to start and what is still to do, ordered the way the project orders it. It summarizes <a href="https://github.com/carlos060798/FORGE/blob/main/docs/0-INDICE.md">0-INDICE.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/roadmap.md">roadmap.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">PLAN-DE-MEJORAS.md</a> (Spanish). If anything differs from <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>, that document prevails.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua is experimental.</strong> It is a public experimental beta (5.0.0-beta.1) maintained by one person, with no guaranteed support. Commands, files and formats may change from one version to the next. Do not use it in production or on code you have not saved elsewhere. The roadmap is a list of intentions, <strong>with no dates or promises</strong>.</p>
+        <p><strong>Fragua is experimental.</strong> It is a public experimental beta (5.0.0-beta.3) maintained by one person, with no guaranteed support. Commands, files and formats may change from one version to the next. Do not use it in production or on code you have not saved elsewhere. The roadmap is a list of intentions, <strong>with no dates or promises</strong>.</p>
       </div>
 
       <h2>How to start: the recommended route</h2>

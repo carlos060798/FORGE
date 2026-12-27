@@ -540,7 +540,7 @@ describe("seguridad M5 — el estado de .sdd/motor no se obedece sin validar", (
 
 // ── CLI ──────────────────────────────────────────────────────────────────────
 
-describe("CLI — hallazgos 1, 13, 14 y modo clásico", () => {
+describe("CLI — hallazgos 13 y 14", () => {
   const CLI = join(ROOT, "cli", "index.js");
   const { spawnSync } = require_child();
 
@@ -553,7 +553,7 @@ describe("CLI — hallazgos 1, 13, 14 y modo clásico", () => {
   }
   const forge = (dir, args) => spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: "utf8", env: entornoSinDocker() });
 
-  function proyecto({ estado = { pipeline_step: "code" }, tareas, eventos = [], sesion } = {}) {
+  function proyecto({ estado = { pipeline_step: "code" }, tareas, eventos = [], enEquipo = false } = {}) {
     const dir = tmp("forge-h-cli-");
     mkdirSync(join(dir, ".sdd"), { recursive: true });
     writeFileSync(join(dir, ".sdd", "estado.json"), JSON.stringify(estado));
@@ -563,7 +563,8 @@ describe("CLI — hallazgos 1, 13, 14 y modo clásico", () => {
       const lineas = eventos.map(([type, taskId, payload], i) => JSON.stringify({ id: `${i}`, type, ts: new Date().toISOString(), taskId, payload: payload ?? {} }));
       writeFileSync(join(dir, ".sdd", "events.jsonl"), lineas.join("\n") + "\n");
     }
-    if (sesion) { mkdirSync(join(dir, ".sdd", "motor"), { recursive: true }); writeFileSync(join(dir, ".sdd", "motor", "sesion.json"), JSON.stringify(sesionSellada(sesion))); }
+    // Sin Docker solo se puede ejecutar si la persona eligió probar en su equipo y lo aprobó
+    if (enEquipo) escribir(dir, ".sdd/especificaciones/s1/spec.md", "---\npruebas_en: equipo\n---\n# spec de prueba\n");
     aprobarSpecDePrueba(dir);
     return dir;
   }
@@ -577,12 +578,13 @@ describe("CLI — hallazgos 1, 13, 14 y modo clásico", () => {
     assert.match(r.stderr, /no ejecuta código generado fuera del entorno aislado/);
   });
 
-  test("5.0.0: sin --motor el ciclo es el modo por defecto; sin Docker sale con 4 y explica cómo usar el clásico", () => {
+  test("5.0.0: sin --motor el ciclo es el modo por defecto; sin Docker sale con 4 y ya no ofrece el clásico", () => {
     const dir = proyecto({ tareas: [T("T1")] });
     const r = forge(dir, ["run"]);
     assert.equal(r.status, 4, r.stdout + r.stderr);
     assert.match(r.stderr, /Docker no está disponible/);
-    assert.match(r.stderr, /--motor clasico/);
+    assert.match(r.stderr, /pruebas_en: equipo/);
+    assert.doesNotMatch(r.stderr, /--motor clasico/);
     assert.ok(!existsSync(join(dir, ".sdd", "events.jsonl")), "no se ejecutó ninguna tarea");
   });
 
@@ -592,29 +594,17 @@ describe("CLI — hallazgos 1, 13, 14 y modo clásico", () => {
     assert.equal(JSON.parse(readFileSync(join(dir, ".sdd", "estado.json"), "utf8")).pipeline_step, "tasks");
   });
 
-  test("1: un sesion.json antiguo no convierte en ciclo un resume clásico", () => {
-    const dir = proyecto({
-      tareas: [T("T1")],
-      eventos: [["task_started", "T1"], ["task_failed", "T1", { error: "falló" }]],
-      sesion: { runId: "run-antigua-1", modo: "ciclo", creada: "2026-01-01T00:00:00Z" },
-    });
-    const r = forge(dir, ["resume", "--motor", "clasico"]);
-    assert.notEqual(r.status, 4, "no debe exigir Docker: " + r.stdout + r.stderr);
-    assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.ok(!(r.stdout + r.stderr).includes("ciclo verificado"));
-  });
-
   test("13: con una tarea fallida y otra en revisión, resume relanza la fallida y avisa de la otra", () => {
     const dir = proyecto({
-      tareas: [T("T1"), T("T2")],
+      tareas: [T("T1"), T("T2")], enEquipo: true,
       eventos: [["task_started", "T1"], ["task_failed", "T1", { error: "falló" }], ["task_started", "T2"], ["task_paused", "T2", { motivo: "presupuesto" }]],
     });
-    const r = forge(dir, ["resume", "--motor", "clasico"]);
+    const r = forge(dir, ["resume"]);
     assert.equal(r.status, 3, r.stdout + r.stderr);
     assert.match(r.stdout, /Relanzando 1 tarea/);
     assert.match(r.stdout, /T2: se alcanzó el tope de gasto/);
-    const estados = readFileSync(join(dir, ".sdd", "events.jsonl"), "utf8");
-    assert.ok(estados.includes('"type":"task_completed"'), "T1 se relanzó y terminó");
+    // «arquitecto» no escribe archivos: T1 vuelve a quedar en revisión, sin llamar a nadie
+    assert.match(r.stdout, /T1: un agente no devolvió una salida utilizable/);
   });
 
   test("13: --tarea limita la decisión a una; una tarea que no existe se rechaza", () => {
@@ -627,45 +617,7 @@ describe("CLI — hallazgos 1, 13, 14 y modo clásico", () => {
     assert.match(r.stderr, /No hay ninguna tarea en revisión llamada: T9/);
   });
 
-  test("M4: el modo clásico se niega a ejecutar sobre una sesión del ciclo sin terminar", () => {
-    const dir = proyecto({ tareas: [T("T1")] });
-    const runId = "run-pausada-1";
-    const g = new GuardadorArchivos(join(dir, ".sdd", "motor", runId));
-    const e = estadoInicial({ id: "T1", agente: "arquitecto" }, { runId, cwd: dir });
-    g.guardar(`${runId}:T1`, { nodo: "coder", siguiente: "revision_humana", estado: { ...e, resultado: "revision_pendiente", revision: { motivo: "iteraciones", reanudarEn: "coder" } } });
-    writeFileSync(join(dir, ".sdd", "motor", "sesion.json"), JSON.stringify(sesionSellada({ runId, modo: "ciclo", creada: "2026-01-01T00:00:00Z" })));
 
-    const r = forge(dir, ["run", "--motor", "clasico"]);
-    assert.equal(r.status, 1, r.stdout + r.stderr);
-    assert.match(r.stderr, /tareas del ciclo verificado sin terminar \(T1\)/);
-
-    assert.equal(forge(dir, ["run", "--motor", "clasico", "--force", "true"]).status, 0, "con --force el usuario lo asume");
-  });
-
-  test("M4: relanzar en clásico una tarea con puntos de guardado del ciclo se rechaza", () => {
-    const dir = proyecto({ tareas: [T("T1")], eventos: [["task_started", "T1"], ["task_failed", "T1", { error: "x" }]] });
-    const runId = "run-pausada-2";
-    const g = new GuardadorArchivos(join(dir, ".sdd", "motor", runId));
-    g.guardar(`${runId}:T1`, { nodo: "coder", siguiente: "sandbox", estado: estadoInicial({ id: "T1", agente: "arquitecto" }, { runId, cwd: dir }) });
-    writeFileSync(join(dir, ".sdd", "motor", "sesion.json"), JSON.stringify(sesionSellada({ runId, modo: "ciclo", creada: "2026-01-01T00:00:00Z" })));
-
-    const r = forge(dir, ["resume", "--motor", "clasico"]);
-    assert.equal(r.status, 1, r.stdout + r.stderr);
-    assert.match(r.stderr, /ejecutaría en tu equipo, sin aislamiento/);
-    // sin pedir nada, resume usa el ciclo (y sin Docker sale con 4, no ejecuta en el anfitrión)
-    assert.equal(forge(dir, ["resume"]).status, 4);
-  });
-
-  test("CA-008-01: con --motor clasico, forge run completa las tareas como en 4.x y no toca .sdd/motor", () => {
-    const dir = proyecto({ tareas: [T("T1"), { ...T("T2"), dependencias: ["T1"] }] });
-    const r = forge(dir, ["run", "--motor", "clasico"]);
-    assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, /Pipeline completado: 2 tareas/);
-    assert.ok(!existsSync(join(dir, ".sdd", "motor")));
-    const tipos = readFileSync(join(dir, ".sdd", "events.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l).type);
-    assert.equal(tipos.filter((t) => t === "task_completed").length, 2);
-    assert.ok(!tipos.some((t) => t.startsWith("ciclo:")));
-  });
 });
 
 function require_child() {

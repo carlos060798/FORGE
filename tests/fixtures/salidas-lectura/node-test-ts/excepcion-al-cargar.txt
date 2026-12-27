@@ -1,0 +1,54 @@
+# Salida real de un ejecutor de pruebas en el entorno aislado de FORGE. NO editar a mano:
+# se regenera con `node tests/fixtures/salidas-ejecutores/capturar.mjs --lectura`.
+ejecutor: node-test-ts
+situacion: excepcion-al-cargar
+descripcion: el código bajo prueba lanza una excepción al cargarse (cable trampa)
+version: v22.23.4
+nota: node --test sobre archivos .ts: Node quita los tipos al cargar (sin comprobarlos); sin dependencias
+imagen: node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 (base node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202; sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202)
+comando: npm test
+lenguaje: typescript
+archivo_alterado: src/calc.ts
+fecha: 2026-12-26
+codigo_salida: 1
+tiempo_agotado: false
+memoria_agotada: false
+duracion_ms: 5703
+=====STDOUT=====
+TAP version 13
+# file:///deps/work/src/calc.ts:2
+# if (LIMITE !== 10) throw new Error('trampa');
+#                          ^
+# Error: trampa
+#     at file:///deps/work/src/calc.ts:2:26
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+# Node.js v22.23.4
+# Subtest: tests/calc.test.ts
+# marca-de-captura {"a":"tests/calc.test.ts","n":"tests/calc.test.ts","e":"falla","c":false,"f":true,"h":false}
+not ok 1 - tests/calc.test.ts
+  ---
+  duration_ms: 413.625723
+  type: 'test'
+  location: '/deps/work/tests/calc.test.ts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 541.319455
+# marca-de-captura {"fin":1,"cortados":[]}
+
+=====STDERR=====
+
+=====FIN=====

@@ -136,7 +136,7 @@ for cli in vercel netlify railway flyctl gcloud aws heroku; do
 done
 ```
 
-Si **no hay ninguna señal**, la plataforma queda como `"por definir"`: en ese caso `/sdd.desplegar` debe preguntar (o, en perfil guiado, recomendar la más simple según el stack — p. ej. Vercel para web Node, contenedor Docker para API).
+Si **no hay ninguna señal**, la plataforma queda como `"por definir"`: en ese caso `/sdd.desplegar` debe preguntar dónde quiere publicarla; en perfil guiado, explica en lenguaje llano las opciones que encajan con lo elegido, sin dar ninguna por defecto.
 
 ## Output
 

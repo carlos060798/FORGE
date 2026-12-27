@@ -4,6 +4,9 @@
  * demostracion.mjs — el camino completo de Fragua sobre un proyecto desechable, con el proveedor de pruebas
  * (spec 2026-12-04-demostracion-reproducible). Sin clave, sin gasto y sin modelo: las respuestas son fijas.
  *
+ * Termina con la demostración del diferencial (demostracion-rojo-verde.mjs): el rojo, el rechazo de la reescritura de las
+ * pruebas y el verde, en otro proyecto desechable (J-13).
+ *
  *   node scripts/demostracion.mjs [--carpeta <ruta nueva o vacía>] [--sin-preguntas] [--borrar]
  *
  * Salida: 0 completa · 1 un paso falló · 2 uso incorrecto o carpeta con contenido · 3 la aprobación no se dio
@@ -18,6 +21,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { demostrarRojoVerde } from './demostracion-rojo-verde.mjs';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = join(RAIZ, 'cli', 'index.js');
@@ -260,6 +264,10 @@ export async function demostrar(opciones = {}) {
     p = paso('evidencia', '10. Comprobar la cadena de evidencia');
     if ((p.codigo = orden(['verificar', '--comprobar-evidencia'])) !== 0) return fallo(p);
   }
+
+  p = paso('rojo-bloqueo-verde', '11. Lo que distingue al ciclo: rojo, intento de reescribir las pruebas rechazado y verde (en otro proyecto)');
+  p.codigo = (await demostrarRojoVerde({ carpeta: join(base, 'rojo-verde'), escribir, borrar: opciones.borrar, motor: opciones.motor })).codigo;
+  if (p.codigo !== 0) return fallo(p);
 
   return terminar(SALIDA_DEMO.OK, ['Camino completo recorrido. Lo que decidió el éxito fue el código de salida de las pruebas, no un modelo.']);
 }

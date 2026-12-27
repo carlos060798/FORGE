@@ -93,14 +93,15 @@ describe('forge doctor: no instalado frente a no arrancado, y el siguiente paso 
     assert.match(clasificarFalloDocker(casos[1][0], 'linux').accion, /usermod -aG docker/);
   });
 
-  test('tiempo agotado: causa «otro» y la acción nombra --motor clasico', async () => {
+  test('tiempo agotado: causa «otro» y la acción nombra pruebas_en: equipo, no el motor retirado', async () => {
     const { clasificarFalloDocker } = await import('../core/sandbox/diagnostico.js');
     const r = clasificarFalloDocker('Docker no contestó a tiempo (5000 ms)', 'linux');
     assert.equal(r.causa, 'otro');
-    assert.match(r.accion, /--motor clasico/);
+    assert.match(r.accion, /pruebas_en: equipo/);
+    assert.doesNotMatch(r.accion, /--motor clasico/);
   });
 
-  test('CA-002-01: el siguiente paso nombra los cinco comandos en orden, y sin Docker añade --motor clasico', async () => {
+  test('CA-002-01: el siguiente paso nombra los cinco comandos en orden, y sin Docker dice cómo probar en el equipo', async () => {
     const { textoSiguientePaso } = await import('../core/sandbox/diagnostico.js');
     const con = textoSiguientePaso({ dockerOk: true }).join('\n');
     const orden = ['/sdd.especificar', '/sdd.planificar', '/sdd.tareas', '/sdd.implementar', '/sdd.estado'];
@@ -109,7 +110,8 @@ describe('forge doctor: no instalado frente a no arrancado, y el siguiente paso 
     assert.doesNotMatch(con, /--motor clasico/);
     assert.match(con, /PRIMEROS-15-MINUTOS\.md/);
     const sin = textoSiguientePaso({ dockerOk: false }).join('\n');
-    assert.match(sin, /--motor clasico/);
+    assert.match(sin, /pruebas_en: equipo/);
+    assert.doesNotMatch(sin, /--motor clasico/);
     assert.match(sin, /código 4/);
   });
 });

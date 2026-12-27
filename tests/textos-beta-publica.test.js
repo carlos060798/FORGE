@@ -220,6 +220,14 @@ describe("R003: los ejemplos de salida son reales", () => {
     });
   }
 
+  test("AY-07: el paso a plan sin aprobar no propone forzar, ni en la orden ni en sus ejemplos", async () => {
+    const real = await EJEMPLOS["paso-sin-aprobacion"].correr();
+    assert.equal(real.codigo, 1, real.salida);
+    assert.match(real.salida, /fragua aprobar spec/);
+    assert.doesNotMatch(real.salida, /--force|Para forzar/);
+    for (const r of ["README.md", "README.en.md", "docs-site/assets/data.js"]) assert.doesNotMatch(leer(r), /Para forzar la transición/, r);
+  });
+
   test("CA-003-01: no hay marcas sin quien las compruebe", () => {
     for (const r of ["README.md", "README.en.md", GUIA]) for (const e of ejemplosDe(leer(r))) assert.ok(EJEMPLOS[e.id], `${r}: ${e.id}`);
   });

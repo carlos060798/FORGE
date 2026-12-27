@@ -33,7 +33,9 @@ describe("R001: fuentes conformes", () => {
     assert.ok(carpetas.length >= 30, `skills encontradas: ${carpetas.length}`);
     for (const n of carpetas) {
       const md = leerSkill(n);
-      assert.deepEqual(validarSkill(n, md, { estricto: true }), [], n);
+      // `vercel-deploy` la inicia solo la persona: lleva una clave de Claude Code, que lee `skills/` tal cual
+      const camposPropios = n === "vercel-deploy" ? ["disable-model-invocation"] : [];
+      assert.deepEqual(validarSkill(n, md, { estricto: true, camposPropios }), [], n);
       assert.doesNotMatch(md.split(/\n---\n/)[0], /^allowed-tools:.*,/m, `${n}: allowed-tools con comas`);
     }
   });

@@ -78,7 +78,7 @@ describe("CA-002-02: doctor en un proyecto de Codex", () => {
   });
   test("lee la declaración MCP propia, escribe como Codex lo que la usa y no cita órdenes que no existen", () => {
     const mcp = salida.split("\n").filter((l) => /MCP.*(Vercel|GitHub|Figma)/.test(l)).join("\n");
-    assert.match(mcp, /MCP Vercel: .*disponible.*\$deploy-vercel/);
+    assert.match(mcp, /MCP Vercel: declarado \(no se comprobó que arranque\).*\$vercel-deploy/);
     assert.doesNotMatch(mcp, /forge\.desplegar|sdd\.github|forge\.diseño|forge-desplegar|sdd-github|forge-diseno/);
     // Cada skill citada existe
     for (const m of mcp.matchAll(/\$([a-z][\w-]*)/g)) assert.ok(existsSync(join(ROOT, "skills", m[1], "SKILL.md")), m[1]);
@@ -92,7 +92,7 @@ describe("CA-002-03 y CA-002-04: señales y ayuda", () => {
   });
   test("la ayuda de probar-modelo no exige la clave de un proveedor concreto", () => {
     const p = proyecto();
-    const s = forge(p.cwd, p.home, "help").salida;
+    const s = forge(p.cwd, p.home, "help", "--todo").salida;
     const bloque = s.slice(s.indexOf("fragua probar-modelo"), s.indexOf("fragua mantenimiento"));
     assert.doesNotMatch(bloque, /necesita ANTHROPIC_API_KEY/);
     for (const v of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "OLLAMA_BASE_URL"]) assert.ok(bloque.includes(v), v);

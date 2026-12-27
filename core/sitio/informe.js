@@ -68,6 +68,7 @@ export function construirInforme(o) {
       errores: recorte(c.errores), avisos: recorte(c.avisos),
       excluido: (c.excluido ?? []).slice(0, MAX_HALLAZGOS),
       omitidos: Math.max(0, c.errores.length - MAX_HALLAZGOS) + Math.max(0, c.avisos.length - MAX_HALLAZGOS),
+      ...(c.estandares ? { estandares: c.estandares } : {}),
     },
     revisionHumana: { ...revision, aviso: o.manuales.aviso, casillas: o.manuales.casillas },
     estadoGlobal,
@@ -109,6 +110,7 @@ export function textoDelInforme(inf) {
       if (h.comoArreglarlo) l.push(`      Cómo arreglarlo: ${h.comoArreglarlo}`);
     }
   };
+  if (c.estandares) l.push(`  Frente a DESIGN.md, sin fallos detectables leyendo el código: ${c.estandares.pasan} de ${c.estandares.total}; ${c.estandares.humana} quedan para revisión humana.`);
   lista('Errores', c.errores);
   lista('Avisos', c.avisos);
   if (c.omitidos > 0) l.push(`  (${c.omitidos} hallazgo(s) más no se muestran)`);

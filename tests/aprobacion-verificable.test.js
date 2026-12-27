@@ -129,7 +129,7 @@ describe('HU-002: `fragua run` comprueba el registro firmado antes de gastar nad
     const { cwd, env } = proyecto();
     const r = correr(cwd, env, ['run', '--tasks', TAREAS, '--motor', 'clasico', '--force']);
     assert.match(r.salida, /aprobación de spec no verificada, forzado/);
-    assert.match(r.salida, /Ejecutando 1 tareas/, 'con --force la ejecución sigue');
+    assert.match(r.salida, /motor clásico .*se retiró/i, 'con --force se pasa la puerta de la spec: lo siguiente que lo detiene es el motor retirado');
     const eventos = readFileSync(join(cwd, '.sdd', 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
     const e = eventos.find((x) => x.type === 'pipeline_step_forzado' && /aprobación registrada/.test(String(x.payload?.motivo)));
     assert.ok(e, 'hay un evento pipeline_step_forzado por la spec no verificada');

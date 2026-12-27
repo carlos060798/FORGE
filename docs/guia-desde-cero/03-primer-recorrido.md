@@ -1,5 +1,7 @@
 # 03. El primer recorrido, paso a paso
 
+> **Foto del 2026-11-28:** lo que este capítulo dice del paquete, de ramas y de pruebas es de esos días. La 5.0.0-beta.1 está en npm desde el 2026-12-07; la 5.0.0-beta.3 no está publicada.
+>
 > **Estado (2026-12-06): guía histórica del 2026-11-28, conservada en el paquete como referencia. No es el punto de entrada y, por ahora, no se recomienda a quien llega** (decisión provisional, pendiente de la persona titular: T-18). Para empezar, lee [QUE-ES-FRAGUA.md](../QUE-ES-FRAGUA.md) y [PRIMEROS-15-MINUTOS.md](../PRIMEROS-15-MINUTOS.md) (el tiempo de su título es un objetivo, no una medición). Las salidas, los códigos de salida y los mensajes de este capítulo son de su fecha y de una instalación sin `npm install`; los vigentes están en [referencia-cli.md](../referencia-cli.md) y [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md). Fragua es una beta experimental, no apta para producción: las herramientas objetivo son Claude Code y Codex CLI, las demás son experimentales, y Windows es la referencia.
 > Las menciones de este capítulo a la rama local `tmp/unificar`, a `origin/desarrollo` y a otra sesión de trabajo son ramas y commits de aquellos días (2026-11-28 a 2026-12-01): no son referencias vigentes. El estado actual está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) y [PROBLEMAS-CONOCIDOS.md](../PROBLEMAS-CONOCIDOS.md).
 
@@ -178,7 +180,7 @@ npm init -y
 
 ### Paso 1. Instalar Fragua
 
-El paquete no está publicado en npm. La documentación del proyecto pide clonar el repositorio:
+El 2026-11-28 el paquete no estaba publicado en npm (la 5.0.0-beta.1 lo está desde el 2026-12-07). La documentación del proyecto pedía clonar el repositorio:
 
 ```bash
 git clone https://github.com/carlos060798/FORGE
@@ -193,7 +195,7 @@ fragua --version
 - Lo que sí se comprobó: sin `npm install` los comandos que no necesitan dependencias (`init`, `doctor`, `status`, `step`, `validate`, `verificar`, `aprobar`) funcionan, y los que sí las necesitan (`run`, `resume`) se caen. Ver el paso 8.
 - `npm install` instala dos dependencias de ejecución (`@anthropic-ai/sdk`, `acorn`) según el análisis del repositorio. El tiempo de instalación no se midió aquí.
 
-**Qué puede salir mal.** No uses `npx fragua ...` ni `npx forge ...` para probar: el paquete no está publicado y `npx` ejecutaría lo que exista en npm con ese nombre. El propio README avisa de que `npx forge` descarga otro paquete. Sin instalar globalmente, la forma segura es `node /ruta/a/FORGE/cli/index.js <orden>`, que es la que se usó en este capítulo.
+**Qué puede salir mal.** No uses `npx fragua ...` ni `npx forge ...` para probar: el paquete no estaba publicado en esa fecha y `npx` ejecutaría lo que exista en npm con ese nombre. El propio README avisa de que `npx forge` descarga otro paquete. Sin instalar globalmente, la forma segura es `node /ruta/a/FORGE/cli/index.js <orden>`, que es la que se usó en este capítulo.
 
 ### Paso 2. `fragua init`
 
@@ -657,7 +659,7 @@ Comprobado en las ejecuciones:
 
 - `fragua --help` **no lista `fragua aprobar`**, aunque es obligatorio para planificar. Hay que saber que existe por la guía.
 - El mensaje de `aprobar` manda a `/sdd.diseñar`, que no está en tu menú y no es el camino documentado.
-- Hasta el 2026-11-28, `fragua --help` recomendaba `{"command":"npx","args":["forge","mcp"]}` para configurar el servidor MCP, con el riesgo de cadena de suministro que describe A7 (el paquete no está publicado). El 2026-11-29 la ayuda ya no lo recomienda (`tmp/unificar`, fase 2B), pero varios documentos siguen usando `npx fragua …`.
+- Hasta el 2026-11-28, `fragua --help` recomendaba `{"command":"npx","args":["forge","mcp"]}` para configurar el servidor MCP, con el riesgo de cadena de suministro que describe A7 (el paquete no estaba publicado en esa fecha). El 2026-11-29 la ayuda ya no lo recomienda (`tmp/unificar`, fase 2B), pero varios documentos siguen usando `npx fragua …`.
 - **`fragua init --help` (y `update`, `verificar`, `ui`) ya muestra su ayuda.** Hasta el 2026-11-28 `init --help` **instalaba 161 archivos** en la carpeta actual, `verificar --help` respondía «Opción desconocida» y `ui --help` arrancaba el panel (D16). Corregido en `tmp/unificar` (comprobado el 2026-11-29 en una carpeta vacía: imprime el uso y no crea nada); en una versión anterior, no ejecutes `init --help` dentro de un repositorio que te importe.
 - Según el análisis, la ayuda `/sdd.ayuda` enseña una sintaxis que ya no existe. No se ejecutó aquí; está en el perfil completo.
 - Cifras viejas en la documentación (24 frente a 53 especificaciones, y otras). No te afectan para empezar, pero indican que no todo está al día.

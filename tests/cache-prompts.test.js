@@ -281,9 +281,12 @@ describe("CA-001-02 y CA-001-03 — cada tipo de token a su precio", () => {
     } finally { olvidarDestinos(); }
   });
 
-  test("precios de caché propios en sdd.config.yaml: opcionales y validados", () => {
+  test("precios de caché propios en sdd.config.yaml: opcionales y validados", (t) => {
     const base = "precios:\n  mi-modelo_entrada: 2\n  mi-modelo_salida: 8\n";
     const cwd = proyecto(base + "  mi-modelo_cache_escritura: 2.5\n  mi-modelo_cache_lectura: 0.2\n");
+    // E1-01: un modelo fuera de la tabla con precio propio exige el permiso de la persona en su entorno
+    process.env.FRAGUA_PRECIOS_PROPIOS = "mi-modelo";
+    t.after(() => { delete process.env.FRAGUA_PRECIOS_PROPIOS; });
     const { precios } = leerConfigCiclo(cwd);
     assert.deepEqual(precios["mi-modelo"], { input: 2 / M, output: 8 / M, cacheWrite: 2.5 / M, cacheRead: 0.2 / M });
     assert.deepEqual(precioCompletoDe("anthropic", "mi-modelo", undefined, precios), { input: 2 / M, output: 8 / M, cacheWrite: 2.5 / M, cacheRead: 0.2 / M });
@@ -393,8 +396,8 @@ describe("CA-001-04 — con un proveedor que no lo permite, nada cambia", () => 
     const c = new CicloVerificado(/** @type {any} */ ({ cwd, runId: "r1", config: POR_DEFECTO, log: { append() {} }, llamar }));
     await c._llamador("r1:T1", "T1")({ agente: "a", modeloAlias: "sonnet", userPrompt: "u" });
     const linea = JSON.parse(readFileSync(c.libro.archivo, "utf8").trim());
-    // `quien` (core/actor.js) se añadió en la fase 1 de equipos; sigue sin haber campos de caché
-    assert.deepEqual(Object.keys(linea).sort(), ["inputTokens", "outputTokens", "quien", "taskId", "ts", "usd"]);
+    // `quien` (core/actor.js) se añadió en la fase 1 de equipos; agente, modelo y proveedor, con el gasto por agente (CA-001-09). Sigue sin haber campos de caché
+    assert.deepEqual(Object.keys(linea).sort(), ["agente", "inputTokens", "modelo", "outputTokens", "proveedor", "quien", "taskId", "ts", "usd"]);
     assert.ok(Math.abs(linea.usd - (10 * 2.5 + 2 * 10) / M) < 1e-12);
     assert.deepEqual(Object.keys(c.libro.total()).sort(), ["llamadas", "tokens_in", "tokens_out", "usd"]);
   });

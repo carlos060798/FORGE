@@ -88,7 +88,8 @@ describe("CA-002: el diagnóstico y la instalación lo dicen", () => {
     assert.match(trozo, /\d+ órdenes y skills instaladas/);
     assert.match(trozo, /npm install --save-dev/);
     assert.match(trozo, /node "[^"]*cli\/index\.js"/);
-    assert.match(trozo, /no está publicado/);
+    assert.match(trozo, /npm install -g fragua@beta/);
+    assert.doesNotMatch(trozo, /no está publicado/);
   });
 
   test("CA-002-01: un servidor MCP declarado con esa orden se nombra", () => {

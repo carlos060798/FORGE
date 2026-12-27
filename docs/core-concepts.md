@@ -7,7 +7,7 @@
 
 Este documento explica los conceptos sobre los que se apoya FORGE (paquete y orden `fragua`): qué es una especificación, cómo se avanza por el pipeline, qué hace distinto al ciclo verificado y qué papel tienen los hooks. Es una explicación, no una referencia: los formatos exactos están en los esquemas de [contrato/](contrato/) y en [api-reference.md](api-reference.md).
 
-El estado real del proyecto (beta pública experimental, `5.0.0-beta.1`, qué está probado y qué no) está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Aquí no se repiten sus cifras.
+El estado real del proyecto (beta pública experimental, `5.0.0-beta.3`, qué está probado y qué no) está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Aquí no se repiten sus cifras.
 
 ---
 
@@ -213,7 +213,7 @@ El hook `agent-memory.js` (`PostToolUse` sobre `Write|Edit`) guarda, tras cada e
 3. Extrae los comentarios `ADR: {...}` del contenido escrito (véase [ADR](#registros-de-decisiones-de-arquitectura-adr)).
 4. Solo para nueve agentes (`arquitecto`, `asesor-datos`, `disenador-api`, `critico`, `desarrollador-backend`, `desarrollador-frontend`, `tester`, `documentador`, `operaciones`): actualiza el índice `.sdd/memoria/indice.jsonl` y la memoria del agente. Cuatro de los nueve (`arquitecto`, `asesor-datos`, `disenador-api`, `critico`) son de solo lectura: donde el guardián está activo no pueden escribir, así que su memoria automática no se llena (tabla en [agents.md](agents.md)).
 
-La memoria del agente tiene dos soportes, elegidos por [guardian/shared/config.js](../guardian/shared/config.js): SQLite (`.sdd/memoria/memoria.db`) si Node es 22.5 o superior, o Markdown (`.sdd/memoria/agente-<nombre>.md`) en caso contrario. Se puede forzar con `memoria.backend` en `sdd.config.yaml`. Si SQLite falla se cae a Markdown con un aviso. El hook comprime una memoria Markdown cuando supera `umbral_bytes` (40 000 por defecto): conserva la última entrada por archivo y guarda el original en `.original.md`. La versión anterior de este documento decía que invocaba una skill `memory-compactor` y que el umbral por defecto era 50 000: ninguna de las dos cosas es cierta.
+La memoria vive en el índice `.sdd/memoria/indice.jsonl`. Con `memoria.backend` en `sdd.config.yaml` se puede pedir además una copia en SQLite (`.sdd/memoria/memoria.db`, Node 22.5 o superior) o en Markdown (`.sdd/memoria/agente-<nombre>.md`); lo decide [guardian/shared/config.js](../guardian/shared/config.js). Si SQLite falla se cae a Markdown con un aviso. El hook comprime una memoria Markdown cuando supera `umbral_bytes` (40 000 por defecto): conserva la última entrada por archivo y guarda el original en `.original.md`. La versión anterior de este documento decía que invocaba una skill `memory-compactor` y que el umbral por defecto era 50 000: ninguna de las dos cosas es cierta.
 
 Las consultas selectivas (`query-memory.js`) funcionan sobre el índice JSONL. La recuperación semántica del ciclo es otra cosa: véase [memoria-semantica.md](memoria-semantica.md).
 

@@ -46,3 +46,5 @@ tests/pruebas-por-fases.test.js
 tests/copia-publica-probada.test.js
 tests/quitar-fragua.test.js
 tests/instalacion-gitignore.test.js
+tests/e3-05-humo.test.js
+tests/comprobar-borrados-y-repositorio-ajeno.test.js

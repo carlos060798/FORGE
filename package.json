@@ -1,7 +1,7 @@
 {
   "name": "fragua",
-  "version": "5.0.0-beta.1",
-  "description": "Experimental. Beta pública. Fragua es un framework de desarrollo guiado por especificaciones en español: una persona aprueba la especificación, otro rol escribe las pruebas, el veredicto lo da el código de salida y un tope de gasto limita las llamadas al modelo. Referencia: Claude Code en Windows; las demás herramientas son experimentales. 14 agentes, 38 comandos y 30 skills. Motor con proveedores Anthropic, OpenAI y compatibles, Ollama y Gemini.",
+  "version": "5.0.0-beta.3",
+  "description": "Experimental. Beta pública. Fragua es un framework de desarrollo guiado por especificaciones en español: una persona aprueba la especificación, otro rol escribe las pruebas, el veredicto lo da el código de salida y un tope de gasto limita las llamadas al modelo. Referencia: Claude Code en Windows; las demás herramientas son experimentales. 18 agentes, 38 comandos y 42 skills. Motor con proveedores Anthropic, OpenAI y compatibles, Ollama y Gemini.",
   "type": "module",
   "bin": {
     "fragua": "cli/index.js"
@@ -16,7 +16,7 @@
     "test:cuarentena": "node scripts/pruebas.mjs cuarentena",
     "test:verbose": "node scripts/pruebas.mjs todo --reporter=spec",
     "coverage": "node scripts/pruebas.mjs todo --experimental-test-coverage",
-    "test:cobertura": "node --test --experimental-test-coverage tests/*.test.js",
+    "test:cobertura": "node scripts/pruebas.mjs todo --experimental-test-coverage",
     "init": "echo 'Instala con: fragua init  (tras clonar el repositorio: npm install -g .)'",
     "doctor": "node cli/index.js doctor",
     "generar-skills": "node scripts/generar-skills.mjs",
@@ -24,6 +24,8 @@
     "estilo": "node scripts/estilo.mjs",
     "cobertura:umbral": "node scripts/cobertura.mjs",
     "demostracion": "node scripts/demostracion.mjs",
+    "demostracion:rojo-verde": "node scripts/demostracion-rojo-verde.mjs",
+    "banco:comprobar": "node scripts/banco-comprobar.mjs",
     "evals": "node evals/ejecutar.mjs",
     "probar:linux": "node scripts/probar-en-linux.mjs",
     "probar:copia": "node scripts/probar-copia.mjs",
@@ -44,6 +46,7 @@
     "skills/",
     "skills-generadas/",
     "craft/",
+    "licencias/",
     "design-systems/",
     "plantillas/",
     "presets/",
@@ -82,7 +85,8 @@
     "SUPPORT.md",
     "CODE_OF_CONDUCT.md",
     "LICENSE",
-    "NOTICE"
+    "NOTICE",
+    "CREDITOS-TERCEROS.md"
   ],
   "keywords": [
     "fragua",

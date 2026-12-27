@@ -4,11 +4,11 @@
 
 > Registro de todas las especificaciones del proyecto, ordenado cronológicamente.
 
-## Estadísticas (recontadas el 2026-12-06, sobre las carpetas de `especificaciones/`)
-- Total: 171 (además, `2026-12-03-transversalidad` solo guarda el spike y no cuenta)
+## Estadísticas (recontadas el 2026-12-23, sobre las carpetas de `especificaciones/`)
+- Total: 175 (además, `2026-12-03-transversalidad` solo guarda el spike y no cuenta)
 - Completadas: 0
 - En progreso: 18
-- En borrador: 142
+- En borrador: 146
 - Aprobadas por delegación (pendientes de ratificar): 11
 
 > **Decisiones del dueño (2026-12-03):** 14 especificaciones quedan **aplazadas** hasta después de la beta (siguen en borrador y su código, si lo tienen, no cambia). El alcance a ratificar es el que bloquea la beta, y las aprobadas por delegación se ratifican **una a una**: ninguna se da por ratificada con esta anotación.
@@ -177,6 +177,10 @@
 | 2026-12-04-instalacion-que-bloquea-de-verdad | Lo instalado bloquea de verdad y el primer uso no despista | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
 | 2026-12-05-textos-de-la-beta-publica | Los textos de la beta pública experimental | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
 | 2026-12-05-aclaraciones-pendientes-no-se-aprueban | Una especificación con aclaraciones pendientes no se aprueba | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-08-construir-con-suscripcion | Construir con la suscripción de la herramienta | borrador (**sin aprobar**) | sin estimar | — | — | — | ⚠️ autoevaluación | 2026-12-08 |
+| 2026-12-23-fragua-2-regresiones-y-pantallas | Regresiones parciales y pantallas sin revisar de Fragua 2.0 | borrador (**sin aprobar**; aplicados antes de aprobar, el dueño decide si se conservan) | sin estimar | ✅ | — | — | — | 2026-12-23 |
+| 2026-12-23-identidad-y-dependencias | Identidad del agente y tareas pendientes | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | sin estimar | ✅ | — | — | ✅ | 2026-12-23 |
+| 2026-12-08-fragua-2-aplicables-ya | Cambios «aplicables ya» de Fragua 2.0 (AY-01 a 05, 10 y 11) | borrador (**sin aprobar**; aplicados antes de aprobar, el dueño decide si se conservan) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-08 |
 | 2026-12-05-revision-y-seguridad-en-el-ciclo | Paso de revisión y de seguridad en el ciclo verificado | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
 | 2026-12-05-metricas-dora-con-datos-propios | Métricas DORA calculadas solo con datos registrados | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
 | 2026-12-05-exportacion-opentelemetry | Trazas OpenTelemetry (OTLP/JSON) apagadas de serie y sin contenido | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |

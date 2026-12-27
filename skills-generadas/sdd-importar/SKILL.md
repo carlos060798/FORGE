@@ -1,6 +1,6 @@
 ---
 name: sdd-importar
-description: "Importa una especificación externa (Markdown, issue de GitHub/GitLab, doc compartido) y la convierte al formato SDD-ES."
+description: "Importa una especificación externa (Markdown, issue de GitHub/GitLab, doc compartido) y la convierte al formato Fragua."
 allowed-tools: Read Write Bash WebFetch
 metadata:
   forge-comando: "sdd.importar"
@@ -8,7 +8,7 @@ metadata:
 
 # /sdd.importar — Importar Spec Externa
 
-Eres el **Importador de Especificaciones**. Tomas un documento externo y lo reformulas al formato SDD-ES sin perder información.
+Eres el **Importador de Especificaciones**. Tomas un documento externo y lo reformulas al formato Fragua sin perder información.
 
 ## PASO 1 — Identificar la fuente
 
@@ -35,9 +35,9 @@ Independientemente del formato origen, intenta extraer:
 - **Diagramas / mockups** (referencias)
 - **Personas involucradas / actores**
 
-## PASO 3 — Mapear al formato SDD-ES
+## PASO 3 — Mapear al formato Fragua
 
-Convierte la información al formato estándar de spec SDD-ES (igual que `/sdd.especificar`).
+Convierte la información al formato estándar de spec Fragua (igual que `/sdd.especificar`).
 
 Donde el documento original tenga información ambigua o falte:
 - Inserta `[NECESITA_ACLARACION]: [lo que se intentó deducir]`

@@ -1,0 +1,272 @@
+{
+  "craft/accessibility-baseline.md": {
+    "origen": "adaptado de open-design (nexu-io/open-design); grado de copia no verificado, ver NOTICE",
+    "licencia": "Apache-2.0 (la del origen)",
+    "huella": "d9b8bc1a48caaa5923acd1376f3c837ddf0afaa77579b02bdbdc299e9afcee34"
+  },
+  "craft/anti-ai-slop.md": {
+    "origen": "adaptado de open-design (nexu-io/open-design); grado de copia no verificado, ver NOTICE",
+    "licencia": "Apache-2.0 (la del origen)",
+    "huella": "e601fd2efdbf5fcaf871705db67da0a71d2e0252e30d32bd70434e47e429df0b"
+  },
+  "craft/color.md": {
+    "origen": "adaptado de open-design (nexu-io/open-design); grado de copia no verificado, ver NOTICE",
+    "licencia": "Apache-2.0 (la del origen)",
+    "huella": "02378f18cffdd767576d32e94200e3493e24d2a28751d65bac92d103363666cc"
+  },
+  "craft/typography.md": {
+    "origen": "adaptado de open-design (nexu-io/open-design); grado de copia no verificado, ver NOTICE",
+    "licencia": "Apache-2.0 (la del origen)",
+    "huella": "f47b31d1c2fd9cd5a9ba292fc267fb73795130cb4ed83c2d22a5892f33359b63"
+  },
+  "design-systems/bold-brutalist": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "c6a4c4b5f77c4a39d52e9773137af4e4435bb00cc1f739c87aa0522ce287e6af"
+  },
+  "design-systems/editorial-minimal": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "9afec8fedd165329591209e18c3f733a66bb136df5b3dc3e0b4de49014a7ac64"
+  },
+  "design-systems/herramienta-tecnica": {
+    "origen": "valores de Primer y Fluent UI; colores, nombres y prosa propios, ver CREDITOS-TERCEROS.md",
+    "licencia": "valores: MIT (Primer y Fluent UI); texto: MIT (la del paquete)",
+    "huella": "26b527d8b483885ed86a48b5532763b27256c7054a83e51a04514032dc4e6d0f"
+  },
+  "design-systems/institucional-clara": {
+    "origen": "valores de GOV.UK Design System y USWDS; colores, nombres y prosa propios, ver CREDITOS-TERCEROS.md",
+    "licencia": "valores: MIT (GOV.UK) y CC0 (USWDS); texto: MIT (la del paquete)",
+    "huella": "7ed76ac1351b0b2773b0c9884c2fb0abcd52630b6d63120595854081ca3b8dd6"
+  },
+  "design-systems/neutral-modern": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "cdede315b29b032ce0ba9bbdbd6ed4d8bb43ab3f3c299d99fe23f0776431ad1b"
+  },
+  "design-systems/producto-denso": {
+    "origen": "valores de Carbon y Fluent UI; colores, nombres y prosa propios, ver CREDITOS-TERCEROS.md",
+    "licencia": "valores: Apache-2.0 (Carbon) y MIT (Fluent UI); texto: MIT (la del paquete)",
+    "huella": "42d569b53c219a1c3094b721eaa905699bc8c028ad4d59ca6c012d6dc3283f21"
+  },
+  "design-systems/vibrant-consumer": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "8829092ab6deedcac96edd803965cde3b0ed7ad6a1bf2e11b7ab4dbd67481f21"
+  },
+  "design-systems/warm-editorial": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "52a683d22ede626f33d830d94db217769eb7fb80535783d1e2982fbb3a3675d3"
+  },
+  "skills/adr-indexer": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "81303f6b6b17b7ce9fe47c3b9c4e4f956be439ed0e2186f065bff771dfe5a888"
+  },
+  "skills/cache-audit": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "55dc422ada489eb78a9cbb9d09ffef8140b3a55c39a21698fa929c1ec81c3c88"
+  },
+  "skills/constitucion-constraint": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "d05a76725e192750597ea31c8ae7fec7e82f6fb5203aa89ff39a349ea32b4bd9"
+  },
+  "skills/critica-con-ojo-externo": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "c0470bead43b1168eabd70be0be7af857fddb1d1c31bd95f038b6921ab3ebc20"
+  },
+  "skills/critica-diseno": {
+    "origen": "dice estar inspirada en «critique-theater» de open-design; sin comprobar si contiene texto suyo, ver NOTICE",
+    "licencia": "MIT (la del paquete); la parte ajena, sin verificar",
+    "huella": "0932757826c4576a29a1aa1a2d9fa468b9c6ee1c893dd5c5fbccfb54a38e67bb"
+  },
+  "skills/decompose-to-ui-kit": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "6cbd797313f4cdcbd67625121903cc6daee8509b1ba1d2901c0a59c25b062221"
+  },
+  "skills/deploy-vercel": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "ec64ceb4aa73b1e13da54dc3525629ec7408022c93578857f44a2d7b005a8c6c"
+  },
+  "skills/descubrir-idea": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "7a391269ddf62f6d7c560c13ff5bf2467afd4c8eb7329076fdecc840940c8ebd"
+  },
+  "skills/design-md": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "bf3f4e39f1638a37e02515506b420e5977e2641cd8552c077a4b42e3b728c1f7"
+  },
+  "skills/deteccion-stack": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "c909f91ad09e68f7ad3970c66f9f5c0f5bbe06a994b56ab102c95aa3acb680cb"
+  },
+  "skills/diagramas": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "a62cccf9b5b1f6cbb20f073a518e10a6c488db2d55c52c78c645c0c33a501acc"
+  },
+  "skills/direccion-de-arte": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "6beee2eb617e1e6078745a760fc503c34c438f8728016bd141550e519564e803"
+  },
+  "skills/effort-router": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "b52aa1b2a7a753dd5baa29f8e94a5e6130bc2361699c99adb0b8f7c4f0337ff2"
+  },
+  "skills/eleccion-tecnologia": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "752816875de446f280a33bbce4006470ad1061a60601d9c19d9c6b173e51fd3a"
+  },
+  "skills/elegir-direccion": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "9025558cf17bca27da1d5e95bfcebabf2e997f6b98f16e6fbc872e4de247a5e1"
+  },
+  "skills/enrutador-agentes": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "a90bfdca7895c942c02ac3cfe5ab892f739c8e7bdd0402380e46404de0001ee4"
+  },
+  "skills/entrevista-de-diseno": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "c9bc1d23606418e420206f70dee2b1c4e823daa98241eadd1a90bad6d6ed6f9b"
+  },
+  "skills/explicame": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "bc7f62a6252551e4f791e8e723b7c0efb8b43ac19175a0038d44b3b8d140cc38"
+  },
+  "skills/gestion-estado": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "52ed62e54a71f50468832085109ca99f7fa716f0a7d9c6d3ed49531d4644fb9f"
+  },
+  "skills/github-connect": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "47615c7552c8a835f8dfd3b27e5c421f1486782d4f87d016245ebff03680fb75"
+  },
+  "skills/indexador": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "97fc6dae73f1cea4849f86a94d22243ebdf6fcb3297907a0404710315bc9657c"
+  },
+  "skills/indexar-proyecto": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "97596596e24f8b6d11201e8b77db40e00e4f50f60befd9047118388c7c421d12"
+  },
+  "skills/interfaz-base": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "392b7a0a5259ebdf10cd20e25a41156057429fd0d9309b0dc26204df5f109360"
+  },
+  "skills/interpretar-idea": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "9d46b506b14dde3fe197a513b18df74b120988468b877031be4bc13c98e6d588"
+  },
+  "skills/marca-desde-cero": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "c3ec770a4d3770f6db13f850b1ddf25d10e5ef7eb0107bfd484bb35254139388"
+  },
+  "skills/mejorar-prompt": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "0f049f353c383fd48deb137364aaf1316c00440ebc269560a7ed101bc5cbe7eb"
+  },
+  "skills/memory-compactor": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "af4ff2e71aca09b77a3bb6d174b4d0f86199f500d8fcbdf316779dd2f237f3bd"
+  },
+  "skills/microtexto": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "3d0a81238c30dcceae4c6bcdb26ea88274bf744cdd5d1055a01cd69018f0001b"
+  },
+  "skills/modo-guiado": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "8597d4a5a766e2b1297499938de3009139534072f8720dcdc8dc2181546e4fb9"
+  },
+  "skills/mutation-detector": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "949ecbb3d0b93921c947c688e37a1250aacd472d39a686dea2ae3ba9983e7ea4"
+  },
+  "skills/observabilidad-consumo": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "7013cef274870758c4ed913f6c58aba1f42d172ebda0de1a08164550249fbef1"
+  },
+  "skills/orquestacion-ptc": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "f20f7178df8e8d3ddc14b70d95ae4f8b374e9c5902c123569aaab99b4fc543aa"
+  },
+  "skills/presentar-diseno": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "ea8a7776ea393074c874e360a78d190996a724d0da5c4a63430bcf38b269e70d"
+  },
+  "skills/referencias-visuales": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "72ae168ae694df8daff2c7a08a8433745b5ae8833982cee1dca8843e27470b50"
+  },
+  "skills/resource-selector": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "e90ad7671111a263bb69796638c784dc6cb54923ec2234b8ec8ef4738c91f549"
+  },
+  "skills/share-progress": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "0dcb5b4224d345bf1d46497bb0f66a15c579b24269ea8eaee1271d0cc992b3ec"
+  },
+  "skills/token-budget": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "517cf6fcbe713f9991443ea5532458f83d6a8aa4b0e8912d322c3d4e0a71d1b8"
+  },
+  "skills/validacion-spec": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "122c3fec732445f15d97f979ac79eab322b0aa05e091e12c40f3307cb9daf72c"
+  },
+  "skills/vercel-deploy": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "afb11a36a3e48b1bbd6e787d7eb918bbf5bf86c4a2a7b73708a051432935e697"
+  },
+  "skills/verificador-implementacion": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "0270534d71eafa6a846886af621df504a910b419a677a49e3bcbe7d7d3f650c0"
+  },
+  "skills/web-moderna": {
+    "origen": "texto propio; la idea de reunir guías por temas es de Modern Web Guidance, ver CREDITOS-TERCEROS.md",
+    "licencia": "MIT (la del paquete)",
+    "huella": "a9667ff7cd3cdc86d41fd718e76e3ad7708296c42d280806c81100b1187f2cbb"
+  },
+  "skills/wireframe-mvp": {
+    "origen": "sin origen ajeno anotado",
+    "licencia": "MIT (la del paquete)",
+    "huella": "50f931a0070904c4bae72a2297ed86e441202745a3bc9aca4a676cc3a9f4968e"
+  }
+}

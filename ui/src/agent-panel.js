@@ -1,7 +1,7 @@
 // @ts-check
 // Panel lateral de agente — se activa con el evento forge:open-agent.
 // Pide GET /agente/:nombre y renderiza en un sidebar.
-import { aTexto, colorSeguro, esc, formatBytes, nombreCorto, objetos } from "/src/texto.js";
+import { aTexto, esc, formatBytes, nombreCorto, objetos } from "/src/texto.js";
 
 function formatTs(iso) {
   try { return new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
@@ -35,15 +35,6 @@ function closePanel() {
 
 function renderPanel(data) {
   const panel = getOrCreatePanel();
-  const fm = data.frontmatter ?? {};
-
-  const modelColor = {
-    opus: "#a78bfa", sonnet: "#6ea8fe", haiku: "#4ade80",
-  };
-  const modelKey = Object.keys(modelColor).find(k => aTexto(fm.model).includes(k));
-  const modelStyle = modelKey ? `style="color:${modelColor[modelKey]}"` : "";
-  const color = colorSeguro(fm.color);
-
   // Actividad reciente
   const actividad = objetos(data.ultimaActividad).reverse().map(e => `
     <div class="ap-activity-row">
@@ -63,32 +54,6 @@ function renderPanel(data) {
       <h3 class="ap-name">${esc(data.nombre)}</h3>
       <button class="ap-close" aria-label="Cerrar panel">×</button>
     </div>
-
-    <div class="ap-section">
-      <div class="ap-meta-row">
-        <span class="ap-label">Modelo</span>
-        <span ${modelStyle}>${esc(fm.model ?? "–")}</span>
-      </div>
-      ${fm.color ? `<div class="ap-meta-row"><span class="ap-label">Color</span>${color ? `<span class="ap-color-dot" style="background:${esc(color)}"></span>` : ""}<span>${esc(fm.color)}</span></div>` : ""}
-    </div>
-
-    ${fm.goal ? `
-    <div class="ap-section">
-      <p class="ap-section-title">Objetivo</p>
-      <p class="ap-body">${esc(fm.goal)}</p>
-    </div>` : ""}
-
-    ${fm.backstory ? `
-    <div class="ap-section">
-      <p class="ap-section-title">Perspectiva</p>
-      <p class="ap-body ap-soft">${esc(fm.backstory)}</p>
-    </div>` : ""}
-
-    ${fm.description ? `
-    <div class="ap-section">
-      <p class="ap-section-title">Descripción</p>
-      <p class="ap-body ap-soft">${esc(fm.description)}</p>
-    </div>` : ""}
 
     <div class="ap-section">
       <p class="ap-section-title">Actividad reciente</p>

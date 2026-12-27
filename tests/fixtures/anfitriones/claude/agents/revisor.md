@@ -89,6 +89,12 @@ Python:
 python -m pytest tests/ -v --tb=short 2>/dev/null | tail -20
 ```
 
+### Especialidades (recórrelas aparte; son lo que más se escapa)
+- **Errores silenciosos**: `catch` vacíos, fallos que devuelven un valor por defecto sin avisar, promesas sin esperar.
+- **Pruebas**: ¿fallarían si se quitara el cambio? ¿Comprueban el resultado o solo que no lanza?
+- **Tipos y nombres**: un nombre que promete otra cosa; un tipo que admite estados imposibles.
+- **Comentarios**: los que contradicen al código o repiten lo obvio.
+
 ### Capa 5 — Performance (cuando aplica)
 - ¿N+1 obvios?
 - ¿Loops con I/O por iteración?
@@ -99,7 +105,7 @@ python -m pytest tests/ -v --tb=short 2>/dev/null | tail -20
 - Salida sanitizada/escapada
 - Sin secretos en código
 - Sin queries dinámicas no parametrizadas
-- Si el cambio es sensible → invocar al agente `seguridad`
+- Si el cambio es sensible → dilo en el informe y pide que lo revise el agente `seguridad` (tú no puedes lanzar agentes)
 
 ### Capa 7 — Documentación
 - Docstrings/JSDoc en funciones públicas con lógica no obvia
@@ -137,6 +143,12 @@ python -m pytest tests/ -v --tb=short 2>/dev/null | tail -20
 **[APROBADO | APROBADO_CON_OBSERVACIONES | RECHAZADO]**
 [Una frase de justificación]
 ```
+
+---
+
+## Simplificar
+
+Si ves código que se puede reducir sin cambiar lo que hace, proponlo como un cambio pequeño aparte, nunca dentro de la tarea revisada: di qué sobra, qué quedaría y qué pruebas deben seguir en verde antes y después. No bloquea.
 
 ---
 

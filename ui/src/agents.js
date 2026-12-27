@@ -2,8 +2,8 @@
 import { onConsumo, onEstado } from "/src/sse.js";
 import { aTexto, esc, formatBytes, objetos } from "/src/texto.js";
 
-// Módulo de agentes activos — se embebe dentro del nodo activo del grafo.
-// Pollea /agentes c/3s y actualiza el slot #agents-inline en pipeline.
+// Módulo de agentes activos — se embebe al final de la vista de pasos.
+// Pollea /agentes c/3s y actualiza el hueco #agents-inline.
 
 const MODELO_BADGE = {
   opus:   { label: "Opus",   color: "#a78bfa" },
@@ -26,7 +26,7 @@ function renderAgentes(slot, datos) {
     return;
   }
   slot.innerHTML = agentes.map(a => `
-    <div class="agent-row" data-nombre="${esc(a.nombre)}" title="Ver detalle">
+    <div class="agent-row" data-nombre="${esc(a.nombre)}" title="Ver detalle" role="button" tabindex="0">
       <span class="agent-dot"></span>
       <span class="agent-name">${esc(a.nombre)}</span>
       ${modeloBadge(a.modelo)}
@@ -37,9 +37,14 @@ function renderAgentes(slot, datos) {
 
   // Emitir evento de click para que agent-panel.js lo escuche
   slot.querySelectorAll(".agent-row").forEach(row => {
-    row.addEventListener("click", () => {
+    const abrir = () => {
       const nombre = row.getAttribute("data-nombre");
       if (nombre) document.dispatchEvent(new CustomEvent("forge:open-agent", { detail: { nombre } }));
+    };
+    row.addEventListener("click", abrir);
+    row.addEventListener("keydown", (e) => {
+      const tecla = /** @type {KeyboardEvent} */ (e).key;
+      if (tecla === "Enter" || tecla === " ") { e.preventDefault(); abrir(); }
     });
   });
 }

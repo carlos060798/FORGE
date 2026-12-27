@@ -80,9 +80,10 @@ describe("pre-tool-guard — comandos destructivos", () => {
     assert.equal(r.exitCode, 2);
   });
 
-  test("permite git push --force-with-lease", () => {
+  test("git push --force-with-lease no es destructivo, pero lo decide la persona", () => {
     const r = runHook(bashEvent("git push origin main --force-with-lease"));
-    assert.equal(r.exitCode, 0, "force-with-lease es seguro, debe pasar");
+    assert.equal(r.exitCode, 2, "subir cambios pide a la persona");
+    assert.match(r.stderr, /persona/);
   });
 
   test("bloquea git push -f", () => {
@@ -171,28 +172,16 @@ describe("pre-tool-guard — detección de secrets", () => {
 // ── 3. Advertencias (exit 0, stderr no vacío) ───────────────────────────────
 
 describe("pre-tool-guard — advertencias", () => {
-  test("advierte git push (no bloquea)", () => {
-    const r = runHook(bashEvent("git push origin feature-branch"));
-    assert.equal(r.exitCode, 0, "advertencia no bloquea");
-    assert.ok(r.stderr.length > 0, "debe emitir advertencia a stderr");
-    assert.ok(r.stderr.includes("Atención") || r.stderr.includes("push"),
-      "stderr debe mencionar el riesgo");
+  test("git push, terraform apply y npm publish ya no solo avisan: los decide la persona", () => {
+    for (const c of ["git push origin feature-branch", "terraform apply -auto-approve", "npm publish --access public"]) {
+      const r = runHook(bashEvent(c));
+      assert.equal(r.exitCode, 2, c);
+      assert.match(r.stderr, /persona/, c);
+    }
   });
 
   test("advierte DROP TABLE (no bloquea)", () => {
     const r = runHook(bashEvent("psql -c 'DROP TABLE temporal_test'"));
-    assert.equal(r.exitCode, 0);
-    assert.ok(r.stderr.length > 0);
-  });
-
-  test("advierte terraform apply (no bloquea)", () => {
-    const r = runHook(bashEvent("terraform apply -auto-approve"));
-    assert.equal(r.exitCode, 0);
-    assert.ok(r.stderr.length > 0);
-  });
-
-  test("advierte npm publish (no bloquea)", () => {
-    const r = runHook(bashEvent("npm publish --access public"));
     assert.equal(r.exitCode, 0);
     assert.ok(r.stderr.length > 0);
   });

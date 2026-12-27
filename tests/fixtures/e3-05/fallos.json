@@ -1,0 +1,10 @@
+[
+  { "id": "ruta-boletin", "fallo": "la pantalla pide una ruta de boletín inexistente", "archivo": "public/app.js", "buscar": "/api/boletin?documento=", "poner": "/api/boletines?documento=", "detecta": true },
+  { "id": "campo-reprobando", "fallo": "la pantalla lee otro campo en reprobando", "archivo": "public/app.js", "buscar": "datos.reprobando.join", "poner": "(datos.estudiantes ?? []).join", "detecta": true },
+  { "id": "materia-por-materiaId", "fallo": "la pantalla envía materia en vez de materiaId", "archivo": "public/app.js", "buscar": "materiaId: porId", "poner": "materia: porId", "detecta": true },
+  { "id": "revienta-al-cargar", "fallo": "la pantalla revienta al cargar", "archivo": "public/app.js", "buscar": "avisar(\"Lista\");", "poner": "noExiste.arrancar();\navisar(\"Lista\");", "detecta": true },
+  { "id": "campo-del-servidor", "fallo": "el servidor renombra el campo reprobando", "archivo": "servidor.js", "buscar": "{ reprobando: lista", "poner": "{ estudiantes: lista", "detecta": true },
+  { "id": "guarda-con-post", "fallo": "la pantalla guarda con POST", "archivo": "public/app.js", "buscar": "method: \"PUT\"", "poner": "method: \"POST\"", "detecta": true },
+  { "id": "id-del-campo-nota", "fallo": "el HTML cambia el id del campo nota", "archivo": "public/index.html", "buscar": "id=\"nota\"", "poner": "id=\"calificacion\"", "detecta": true },
+  { "id": "redondeo", "fallo": "redondeo mal hecho", "archivo": "logica.js", "buscar": "Math.round", "poner": "Math.floor", "detecta": true }
+]

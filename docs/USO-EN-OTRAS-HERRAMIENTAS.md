@@ -37,7 +37,7 @@ Pensado para quien ya usa una terminal y una de las herramientas de la tabla de 
 
 - Un equipo con Windows 10 u 11 y Node 20 o superior.
 - Tu asistente de código (una de la tabla de abajo; las objetivo son Claude Code y Codex CLI), con su cuenta.
-- Fragua instalada. Mientras el paquete no esté en npm no se instala con una sola orden desde internet: hay que copiar el repositorio e instalarlo ([INSTALAR.md](INSTALAR.md)). Pide a alguien que te ayude esta primera vez.
+- Fragua instalada. La 5.0.0-beta.1 está en npm desde el 2026-12-07; la 5.0.0-beta.3 aún no está publicada. Cómo instalarla, desde npm o copiando el repositorio, en [INSTALAR.md](INSTALAR.md). Pide a alguien que te ayude esta primera vez.
 
 **Pasos**
 
@@ -109,7 +109,7 @@ fragua doctor
 Notas:
 
 - Se pueden pedir varias separadas por comas, y acumulan. Gemini CLI, Copilot, Cursor, Devin y opencode también leen `.agents/skills`: si ya se instala para otra, no reciben una segunda copia. Cuando una herramienta va a leer las mismas skills de dos carpetas (por ejemplo la de Claude Code), `init` lo avisa.
-- Sin `--perfil`, se instala el perfil **esencial** (seis comandos). `--perfil completo` instala los 38. Cuando un comando esencial nombra una orden que no está, dice qué hacer sin ella.
+- Sin opciones se instala la ruta **guiada**: el camino principal y el diseño. `--ruta tecnico` instala los 38 comandos. Cuando un comando esencial nombra una orden que no está, dice qué hacer sin ella.
 - En `codex`, `antigravity` y `opencode` (y en `claude`), `init` registra el guardián y el servidor MCP sin pedirlo, salvo con `--sin-hooks` o con `--global`.
 - `fragua update` recuerda las claves, el perfil y si instalaste con `--con-hooks` o `--con-mcp`; `--sin-hooks` lo desactiva (no borra el archivo ya escrito).
 - `--global` instala en tu carpeta personal solo para `claude`, `codex`, `gemini` y `antigravity`.
@@ -119,10 +119,10 @@ Notas:
 
 **Recibes**
 
-- Las 30 skills propias de Fragua, generadas para tu herramienta desde una fuente neutral. Cada una lleva una nota al inicio con la forma de invocar de tu herramienta, qué agentes nativos hay y qué guardián quedó registrado. Alguna sigue hablando de Claude Code donde su asunto lo exige (`effort-router`, `cache-audit`).
+- Las 42 skills propias de Fragua, generadas para tu herramienta desde una fuente neutral. Cada una lleva una nota al inicio con la forma de invocar de tu herramienta, qué agentes nativos hay y qué guardián quedó registrado. Alguna sigue hablando de Claude Code donde su asunto lo exige (`effort-router`, `cache-audit`).
 - Los comandos del perfil como skills llamadas `sdd-*` (y `forge`). En Gemini CLI, además, como comandos `/forge` y `/sdd:<nombre>` en `.gemini/commands/`.
 - **14 roles**, uno por agente, como skills `rol-arquitecto`, `rol-tester`, `rol-revisor`, `rol-seguridad`, etc.
-- Los 14 agentes en formato nativo, donde está confirmado (tabla del apartado 2). Según la documentación de cada herramienta; delegar en ellos no está probado con un modelo.
+- Los 18 agentes en formato nativo, donde está confirmado (tabla del apartado 2). Según la documentación de cada herramienta; delegar en ellos no está probado con un modelo.
 - `AGENTS.md` en la raíz, con las reglas del proyecto (en Gemini CLI se configura para que lo lea).
 
 **Solo si lo pides**
@@ -157,7 +157,7 @@ Esta tabla repite lo que dice la tabla de perfiles ([perfiles.js](../core/enruta
 
 Dos reglas que valen en todas:
 
-- **La spec la apruebas tú, en una terminal real.** Ningún agente la aprueba por ti: ejecuta `fragua aprobar spec` fuera del chat. Sin esa aprobación no se pasa al plan. Si las pruebas corren en tu equipo, repítela cuando ya existan las tareas: la aprobación también las cubre.
+- **La spec la apruebas tú, en una terminal real.** Ningún agente la aprueba por ti: ejecuta `fragua aprobar spec` fuera del chat. Sin esa aprobación no se pasa al plan. Repítela cuando ya existan el plan y las tareas: la firma también los cubre.
 - **El código lo verifica el motor, no el chat.** Para que el código generado se dé por bueno, corre `fragua run` (o `fragua verificar`) en tu terminal con Docker abierto. Que la herramienta diga «listo» no es el veredicto.
 
 ### Ejemplo con Codex
@@ -249,7 +249,7 @@ El guardián es una red de seguridad, no un límite. Lo que no depende de la her
 | «⚠ Ya existe y no es de Fragua, no se pisa: <ruta>» | Había un archivo ajeno con ese nombre | Muévelo y repite |
 | `doctor`: «La orden «fragua» no se encuentra: (…) N órdenes y skills instaladas la llaman por ese nombre y fallarán» | `fragua` no está en el PATH | Instálala ([INSTALAR.md](INSTALAR.md)) |
 | Tu herramienta no encuentra la skill | La carpeta no es la que lee, o no se reinició | `fragua doctor` informa de la integración y el perfil instalados. Comprueba que la carpeta de la tabla del apartado 2 existe y reinicia la herramienta |
-| La skill menciona una orden que no está instalada | El perfil esencial trae seis | `fragua update --perfil completo` |
+| La skill menciona una orden que no está instalada | El perfil esencial trae seis | `fragua update --ruta tecnico` |
 | El hook no bloquea nada | Tu herramienta deja pasar si el hook falla, `node` no está en su `PATH`, el hook está sin aprobar o el proyecto no es de confianza | Apartado 6. Recuerda que ningún hook se ha visto bloquear dentro de una sesión |
 
 Para reportar un fallo en una herramienta concreta, usa la plantilla de [fallo.md](https://github.com/carlos060798/FORGE/blob/main/.github/ISSUE_TEMPLATE/fallo.md) e indica la herramienta y su versión.

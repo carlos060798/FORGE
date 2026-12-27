@@ -11,7 +11,6 @@ import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
-import { safeFiles } from "../core/runners/runner.js";
 import { cargarTareas, normalizarTareas, seccionesDeTareas, specActiva } from "../core/tareas.js";
 import { PipelineStateMachine } from "../core/state-machine.js";
 import { InMemoryStateStore } from "../core/state-store.js";
@@ -27,19 +26,6 @@ function proyectoTemporal(prefijo) {
   mkdirSync(join(dir, ".sdd"), { recursive: true });
   return dir;
 }
-
-describe("S0 — safeFiles confina por ruta, no por prefijo", () => {
-  test("descarta un directorio hermano cuyo nombre empieza igual", () => {
-    const cwd = join(tmpdir(), "proy");
-    const r = safeFiles(cwd, ["../proy-malo/x.js", "a.js", "../fuera.js", "sub/b.js"]);
-    assert.deepEqual(r, ["a.js", join("sub", "b.js")]);
-  });
-
-  test("descarta rutas absolutas fuera del proyecto", () => {
-    const cwd = join(tmpdir(), "proy");
-    assert.deepEqual(safeFiles(cwd, [join(tmpdir(), "otro", "c.js")]), []);
-  });
-});
 
 describe("S0 — el engine lee las tareas que genera /sdd.tareas", () => {
   const TAREAS_MD = [

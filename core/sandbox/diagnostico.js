@@ -57,7 +57,7 @@ export function clasificarFalloDocker(error, plataforma = process.platform) {
         : 'Docker está instalado pero el demonio no responde: arráncalo (p. ej. `sudo systemctl start docker`, o abre Docker Desktop) y vuelve a ejecutar fragua doctor',
     };
   }
-  return { causa: 'otro', accion: 'Sin Docker el ciclo verificado no empieza (código de salida 4). Para trabajar sin aislamiento, con aviso: fragua run --motor clasico' };
+  return { causa: 'otro', accion: 'Sin Docker el ciclo verificado no empieza (código de salida 4). Para probar en tu equipo, sin aislamiento: pon pruebas_en: equipo en la cabecera de la especificación y apruébala (fragua aprobar spec)' };
 }
 
 /**
@@ -134,7 +134,7 @@ export function textoSiguientePaso({ dockerOk, rutaGuia = null, herramientas = [
   }
   if (!dockerOk) {
     lineas.push(sinEquipo === null
-      ? `Sin Docker, ${orden('sdd.implementar')} funciona si tu spec aprobada dice pruebas_en: equipo (sin aislamiento); si pide Docker, no arranca (código 4). Sin pasar por la spec: fragua run --motor clasico`
+      ? `Sin Docker, ${orden('sdd.implementar')} funciona si tu spec aprobada dice pruebas_en: equipo (sin aislamiento); si pide Docker, no arranca (código 4)`
       : `Sin Docker, ${orden('sdd.implementar')} no arranca en este proyecto (código 4), porque ${sinEquipo}.`);
   }
   // La ruta que se cita tiene que existir en el proyecto: si no se copió, se dice dónde está de verdad

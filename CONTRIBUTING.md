@@ -21,7 +21,7 @@ Para corregir una errata, un enlace roto o una frase desfasada en `docs/`, `READ
 2. Necesitas Node.js ≥ 20 (`node --version`). No necesitas Docker, ni Claude Code, ni claves de modelos.
 3. `npm install` (instala `acorn`, el opcional `@anthropic-ai/sdk` y las herramientas de tipos).
 4. Crea una rama y edita el archivo. Respeta el español del resto del documento.
-5. Si tocas cifras («14 agentes», «38 comandos», «30 skills») o enlaces, ejecuta `node --test tests/consistencia-cifras.test.js`: comprueba que las cifras de los documentos coinciden con el disco y que los enlaces relativos de los índices existen.
+5. Si tocas cifras («18 agentes», «38 comandos», «42 skills») o enlaces, ejecuta `node --test tests/consistencia-cifras.test.js`: comprueba que las cifras de los documentos coinciden con el disco y que los enlaces relativos de los índices existen.
 6. Ejecuta `npm run test:rapido` (salta los archivos lentos).
 7. Abre la PR contra `main` y rellena la plantilla. Una afirmación nueva en un documento debe poder comprobarse en el código: «ningún documento afirma una capacidad que el código no tiene» (AGENTS.md).
 
@@ -152,6 +152,21 @@ Para proponer un agente sin implementarlo, usa la plantilla de incidencia «Prop
 La guía completa es [docs/guia-anadir-proveedor.md](docs/guia-anadir-proveedor.md). En corto: implementar el contrato de `core/llm-providers/provider-interface.js`; pasar la batería común `tests/proveedores-conformidad.test.js` (servidores falsos, sin red ni claves) añadiendo un adaptador y, si habla HTTP, su formato en `tests/fixtures/proveedores/servidor-falso.js`; declarar los precios solo si están contrastados con la tarifa oficial (`core/precios.js`); y mientras no se pruebe con un modelo real, la documentación dice «sin probar con modelo real». Nunca se fija un proveedor en un módulo, y la clave se redacta en cualquier error. Una dependencia nueva para el proveedor exige un ADR.
 
 ---
+
+## Cómo aportar un adaptador (otra herramienta de código)
+
+Un adaptador es el perfil con el que `fragua init` instala en otra herramienta. Entra como **experimental**: que se instale no dice que la herramienta lo use.
+
+1. Declara el perfil en `core/enrutador/perfiles.js` con la página oficial de la que sale cada dato (`fuente`), la fecha en que la consultaste (`consultado`) y, en `sinConfirmar`, todo lo que la documentación no dice. No se inventa ninguna ruta, evento ni formato.
+2. **Caso de conformidad (obligatorio).** Sin él no se revisa la PR:
+   - `tests/enrutador-perfiles.test.js`: añade la clave a la lista de perfiles; el resto de sus casos recorre todos los perfiles y tiene que pasar.
+   - Si registra guardián: añade a `tests/pruebas-por-anfitrion.test.js` sus tres eventos con la forma documentada (leer un secreto, escribir un secreto y uno inocuo). Los dos primeros se bloquean y el tercero pasa, ejecutando la orden que quedó registrada.
+   - Si no registra guardián: el perfil dice por qué (`noActiva`) y las instrucciones no prometen ningún bloqueo.
+   - `tests/instalacion-integraciones.test.js`: añade la clave a su lista y los casos de instalación pasan con la herramienta incluida.
+3. Añade su fila a `docs/ANFITRIONES.md` y a `docs/SOPORTE-POR-HERRAMIENTA.md` con el nivel que de verdad tiene, y di quién responde por él (una persona de contacto en la propia PR).
+4. Sin dependencias nuevas; si hiciera falta una, ADR antes.
+
+El nivel de una herramienta sube o baja según la [regla de subida y bajada](https://github.com/carlos060798/FORGE/blob/main/MAINTAINERS.md#regla-de-subida-y-bajada).
 
 ## Cómo reportar un bug
 

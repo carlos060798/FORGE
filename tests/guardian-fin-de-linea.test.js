@@ -35,7 +35,11 @@ let n = 0;
 function fragua(cwd, args) {
   const casa = join(base, "casa");
   mkdirSync(casa, { recursive: true });
-  const r = spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8", timeout: 120_000, env: { ...process.env, HOME: casa, USERPROFILE: casa, FRAGUA_HOME: join(casa, "estado"), FORGE_LLM_PROVIDER: "stub" } });
+  // E1-12: confirmar el borrado exige una persona en un terminal; aquí se inyecta
+  const orden = args[0] === "desinstalar" && args[1] === "--confirmar"
+    ? [join(dirname(CLI), "..", "tests", "ayudas", "desinstalar-con-persona.mjs"), join(dirname(CLI), "comandos", "desinstalar.js")]
+    : [CLI, ...args];
+  const r = spawnSync(process.execPath, orden, { cwd, encoding: "utf8", timeout: 120_000, env: { ...process.env, HOME: casa, USERPROFILE: casa, FRAGUA_HOME: join(casa, "estado"), FORGE_LLM_PROVIDER: "stub" } });
   return { status: r.status, salida: (r.stdout ?? "") + (r.stderr ?? "") };
 }
 /** @param {string} cwd @param {string[]} args */

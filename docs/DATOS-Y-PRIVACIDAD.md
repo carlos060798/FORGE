@@ -62,7 +62,7 @@ La clave de API **no se escribe en ningún archivo del proyecto**: Fragua la lee
 |---|---|---|---|
 | Clave local de aprobaciones y estado de las integraciones | Windows: `%LOCALAPPDATA%\fragua\integraciones\<código del proyecto>\`. Resto: `~/.fragua/integraciones/`. Se puede mover con `FRAGUA_HOME` | Una clave aleatoria por proyecto (no lleva datos tuyos) y, si usas integraciones, sus pendientes y contadores | A mano. Sin la clave dejan de poder comprobarse las aprobaciones ya registradas de ese proyecto |
 | Persona elegida con `fragua init --persona` | `persona.json`, junto a la carpeta anterior | El nombre de la persona de uso (guiado, individual, experto o equipo) | A mano |
-| Memoria global de Claude Code: `memory/agente-<agente>.md` | La carpeta que Claude Code guarda para tu proyecto en `.claude/projects/` de tu carpeta personal | Fecha, nombre de archivo y hasta 120 caracteres del resumen de cada cambio. Solo con Claude Code y solo si esa carpeta ya existe: Fragua no la crea | A mano |
+| Memoria global de Claude Code: `memory/agente-<agente>.md` | La carpeta que Claude Code guarda para tu proyecto en `.claude/projects/` de tu carpeta personal | Fecha, nombre de archivo y hasta 120 caracteres del resumen de cada cambio. Solo con Claude Code, solo si pides `memoria.backend: markdown` y solo si esa carpeta ya existe: Fragua no la crea | A mano |
 | Instalación global | `fragua init --global` escribe en la carpeta personal de la herramienta (por ejemplo `~/.claude/`) | Los mismos archivos de la herramienta, sin datos tuyos | A mano: `fragua desinstalar` no toca tu carpeta personal |
 
 ## 5. Cómo se borra todo

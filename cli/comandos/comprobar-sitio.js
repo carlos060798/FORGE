@@ -6,7 +6,8 @@
  * abre red, no llama a ningún modelo (gasto cero) y no publica ni borra: esas opciones no existen.
  *
  * Códigos de salida: 0 pasa · 1 falla (errores, comprobación incompleta o, con --exigir-revision, revisión pendiente)
- * · 2 uso incorrecto o no se pudo ejecutar (opción desconocida, carpeta inexistente o fuera del proyecto, sin terminal para marcar).
+ * · 2 uso incorrecto o no se pudo ejecutar (opción desconocida, carpeta inexistente o fuera del proyecto, una casilla que no existe).
+ * `--marcar` sin terminal real, en integración continua o sin el código tecleado sale con 1 y no guarda nada (CA-001-12, ADR-81).
  *
  * `--declarar` (spec 2026-11-30-camino-ligero-accesible, ADR-45 en propuesta) deja constancia de lo que la persona dijo en el chat
  * del asistente, sin terminal: es una declaración sin comprobar y sin firma, nunca una confirmación.
@@ -32,8 +33,8 @@ No ejecuta nada del sitio, no usa red, no llama a ningún modelo y no publica ni
   --exigir-revision    Sale con 1 si queda alguna casilla de revisión humana sin confirmar o caducada, o solo declarada en el chat.
   --aceptar-declaradas Con --exigir-revision, admite que todas las casillas estén declaradas en el chat (sin comprobar, sin firma).
   --pruebas-manuales   Crea ${RUTA_MANUALES} con las casillas por defecto (no sobrescribe).
-  --marcar <casilla>   Responde una casilla (--si o --no, y --quien). Necesita un terminal real: la responde una persona.
-                       La respuesta queda atada al contenido actual y caduca si el sitio cambia.
+  --marcar <casilla>   Responde una casilla (--si o --no, y --quien). La responde una persona: en un terminal real, fuera de
+                       integración continua y tecleando el código que se muestra; si no, no guarda nada y sale con 1. La respuesta queda atada al contenido actual y caduca si el sitio cambia.
   --declarar <casilla> Para quien no tiene terminal: el asistente anota lo que la persona le dijo en el chat (--si o --no, --quien y
                        --literal con sus palabras). Queda como «declarada por la persona en el chat, sin comprobar, sin firma»: no cuenta
                        como revisión comprobada ni como aprobación. El código no puede saber quién escribió la respuesta: el asistente solo
@@ -94,7 +95,8 @@ export function leerOpciones(argv) {
 
 /**
  * @param {string[]} argv
- * @param {{ cwd?: string, esTerminal?: () => boolean, ahora?: () => Date, escribir?: (texto: string) => void }} [ctx]
+ * @param {{ cwd?: string, esTerminal?: () => boolean, env?: Record<string, string|undefined>, confirmar?: (escribir: (texto: string) => void) => Promise<boolean>,
+ *   ahora?: () => Date, escribir?: (texto: string) => void }} [ctx]  `confirmar` (el código tecleado) la entrega cli/index.js: sin ella no se marca
  * @returns {Promise<number>} código de salida
  */
 export async function cmdComprobarSitio(argv, ctx = {}) {
@@ -117,9 +119,15 @@ export async function cmdComprobarSitio(argv, ctx = {}) {
       return 0;
     }
     if (o.modo === 'marcar') {
-      // Un agente no responde por la persona: sin terminal real no se marca nada
-      if (!esTerminal()) { escribir('Marcar una casilla necesita un terminal real: la respuesta tiene que darla una persona. No se guardó nada.'); return 2; }
+      // Un agente no responde por la persona: terminal real, fuera de integración continua y código tecleado
+      const no = (/** @type {string} */ motivo) => { escribir(`${motivo} No se guardó nada.`); return 1; };
+      if (!esTerminal() || (ctx.env ?? process.env).CI) return no('Marcar una casilla lo hace una persona en un terminal real (no un asistente, una tubería ni integración continua).');
       const c = comprobarSitio(raiz, { sitio: o.carpeta });
+      if (!ctx.confirmar) return no('Desde aquí no se puede pedir la confirmación.');
+      escribir(`Vas a responder ${o.respuesta === 'si' ? 'SÍ' : 'NO'} a la casilla «${o.casilla}» a nombre de ${o.quien}. Hazlo solo si lo miraste.`);
+      if (!(await ctx.confirmar(escribir))) return no('El código no coincide o no hubo respuesta (cambia en cada intento).');
+      // Entre la lectura y el código tecleado pudo cambiar lo que se responde
+      if (comprobarSitio(raiz, { sitio: o.carpeta }).huella !== c.huella) return no('El sitio cambió mientras confirmabas: míralo y repite.');
       const m = marcarCasilla(raiz, { id: String(o.casilla), respuesta: String(o.respuesta), quien: String(o.quien), huella: c.huella, ...(ctx.ahora ? { ahora: ctx.ahora } : {}) });
       if (!m.ok) { escribir(m.error); return 2; }
       escribir(`Casilla «${o.casilla}»: ${o.respuesta === 'si' ? 'confirmada por la persona (sin firma)' : 'respondida NO'} por ${o.quien}. Vale para el contenido actual: si el sitio cambia, caduca.`);

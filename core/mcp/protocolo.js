@@ -74,12 +74,14 @@ const MAX_LINEA = 10 * 1024 * 1024;
  * @property {string} name
  * @property {string} description
  * @property {{ type: 'object', properties: Record<string, any>, required?: string[], additionalProperties?: boolean }} inputSchema
- * @property {(args: any, senal?: AbortSignal) => Promise<{ texto: string, error?: boolean }>} ejecutar
+ * @property {Record<string, any>} [outputSchema]  esquema de `estructurado` (MCP 2025-06-18 y posteriores)
+ * @property {(args: any, senal?: AbortSignal) => Promise<{ texto: string, error?: boolean, estructurado?: Record<string, any> }>} ejecutar
  */
 
 /**
- * Comprueba UN valor contra su definición: string, boolean, integer, number y array (con `items`,
- * `minItems`, `maxItems`). Devuelve el problema o null. Los arrays se validan elemento a elemento.
+ * Comprueba UN valor contra su definición: string, boolean, integer, number, array (con `items`,
+ * `minItems`, `maxItems`) y object (con `properties`, `required`, `additionalProperties`). Devuelve el problema
+ * o null. Los arrays se validan elemento a elemento y los objetos campo a campo.
  */
 function validarValor(def, valor, nombre) {
   if (def.type === 'string' && typeof valor !== 'string') return `"${nombre}" debe ser texto`;
@@ -100,6 +102,20 @@ function validarValor(def, valor, nombre) {
         const p = validarValor(def.items, valor[i], `${nombre}[${i}]`);
         if (p) return p;
       }
+    }
+  }
+  // E1-06 (P6): un objeto se valida campo a campo, con los mismos tamaños; antes se dejaba pasar entero (3 MB al guardián)
+  if (def.type === 'object') {
+    if (valor === null || typeof valor !== 'object' || Array.isArray(valor)) return `"${nombre}" debe ser un objeto`;
+    const props = def.properties ?? {};
+    for (const campo of def.required ?? []) if (!Object.hasOwn(valor, campo)) return `falta "${nombre}.${campo}"`;
+    for (const [campo, v] of Object.entries(valor)) {
+      if (!Object.hasOwn(props, campo)) {
+        if (def.additionalProperties === false) return `argumento desconocido: "${nombre}.${campo}"`;
+        continue;
+      }
+      /** @type {string|null} */ const p = validarValor(props[campo], v, `${nombre}.${campo}`);
+      if (p) return p;
     }
   }
   if (def.enum && !def.enum.includes(valor)) return `"${nombre}" debe ser uno de: ${def.enum.join(', ')}`;
@@ -235,12 +251,14 @@ export class ServidorMcp {
     // La época la decide cada petición: con versión en _meta (o server/discover, que solo existe
     // en las revisiones sin estado) se atiende sin estado; `initialize` y todo lo demás, como siempre
     const sinEstado = !esNotificacion && esSinEstado(msg.method, msg.params);
-    if (sinEstado) { this.enCurso.add(id); this.abortos.set(id, new AbortController()); }
+    // E1-06: toda petición con id se puede cancelar, con saludo o sin él (antes, con saludo, la herramienta seguía hasta el final)
+    const seguida = !esNotificacion && !this.enCurso.has(id);
+    if (seguida) { this.enCurso.add(id); this.abortos.set(id, new AbortController()); }
 
     try {
       const resultado = sinEstado
         ? await this._despacharSinEstado(msg.method, msg.params, id)
-        : await this._despachar(msg.method, msg.params, esNotificacion);
+        : await this._despachar(msg.method, msg.params, esNotificacion, seguida ? this.abortos.get(id)?.signal : undefined);
       if (resultado === SIN_RESPUESTA) return;
       // Sin estado, una petición cancelada no recibe ningún mensaje más
       if (!esNotificacion && !this.canceladas.has(id)) this._responder(id, resultado);
@@ -251,7 +269,7 @@ export class ServidorMcp {
       if (e instanceof ErrorProtocolo) this._fallar(id, e.code, e.message, e.data);
       else this._fallar(id, ERR.INTERNO, 'Error interno del servidor');
     } finally {
-      if (sinEstado) { this.enCurso.delete(id); this.canceladas.delete(id); this.abortos.delete(id); }
+      if (seguida) { this.enCurso.delete(id); this.canceladas.delete(id); this.abortos.delete(id); }
     }
   }
 
@@ -279,7 +297,7 @@ export class ServidorMcp {
         return {
           resultType: 'complete',
           // Siempre en el mismo orden: el cliente puede guardar la lista
-          tools: [...this.herramientas.values()].map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
+          tools: [...this.herramientas.values()].map(({ name, description, inputSchema, outputSchema }) => ({ name, description, inputSchema, ...(outputSchema ? { outputSchema } : {}) })),
           ttlMs: TTL_LISTA_MS,
           cacheScope: 'public',
           ...identidad,
@@ -301,7 +319,8 @@ export class ServidorMcp {
     }
   }
 
-  async _despachar(metodo, params, esNotificacion) {
+  /** @param {AbortSignal} [senal] */
+  async _despachar(metodo, params, esNotificacion, senal) {
     switch (metodo) {
       case 'initialize': {
         const pedida = params?.protocolVersion;
@@ -322,10 +341,12 @@ export class ServidorMcp {
         return {};
       case 'tools/list':
         return {
-          tools: [...this.herramientas.values()].map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
+          tools: [...this.herramientas.values()].map(({ name, description, inputSchema, outputSchema }) => ({ name, description, inputSchema, ...(outputSchema ? { outputSchema } : {}) })),
         };
       case 'tools/call':
-        return this._llamar(params);
+        // E1-06: un aviso (sin id) no ejecuta la herramienta: nadie recibiría el resultado y en `verificar` gastaría cupo
+        if (esNotificacion) { this.avisar('tools/call sin id ignorado: una herramienta solo se ejecuta como petición con id'); return undefined; }
+        return this._llamar(params, senal);
       default:
         if (esNotificacion) return undefined;   // una notificación desconocida se ignora
         throw new ErrorProtocolo(ERR.METODO, `Método no encontrado: ${metodo}`);
@@ -333,8 +354,8 @@ export class ServidorMcp {
   }
 
   /**
-   * Cancela una petición sin estado en curso o una suscripción: de ella no sale ningún mensaje más y la herramienta recibe
-   * la señal. Con saludo no hace nada (la respuesta llega igual). Por stdio la dispara `notifications/cancelled`; por red,
+   * Cancela una petición en curso (con saludo o sin él) o una suscripción: de ella no sale ningún mensaje más y la herramienta
+   * recibe la señal (E1-06). Por stdio la dispara `notifications/cancelled`; por red,
    * la desconexión del cliente.
    * @param {string|number} id
    */
@@ -366,7 +387,8 @@ export class ServidorMcp {
     try {
       if (senal?.aborted) return { content: [{ type: 'text', text: 'Petición cancelada' }], isError: true };
       const r = await h.ejecutar(params.arguments ?? {}, senal);
-      return { content: [{ type: 'text', text: r.texto }], ...(r.error ? { isError: true } : {}) };
+      // El texto va siempre (clientes sin salida estructurada); el objeto, solo si la herramienta anuncia su esquema
+      return { content: [{ type: 'text', text: r.texto }], ...(h.outputSchema && r.estructurado ? { structuredContent: r.estructurado } : {}), ...(r.error ? { isError: true } : {}) };
     } catch (e) {
       this.avisar(`la herramienta "${h.name}" lanzó: ${e instanceof Error ? e.stack : e}`);
       return { content: [{ type: 'text', text: `La herramienta falló: ${e instanceof Error ? e.message : String(e)}` }], isError: true };

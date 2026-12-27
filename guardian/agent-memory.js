@@ -2,14 +2,11 @@
 /**
  * agent-memory.js — Hook PostToolUse para memoria persistente + ledger de consumo
  *
- * 1. Memoria por agente — backend auto-seleccionado:
- *    - "sqlite"   (auto si Node >= 22.5): .sdd/memoria/memoria.db — O(log n)
- *      Tabla: entradas(ts, agente, archivo, resumen, bytes)
- *    - "markdown" (auto si Node < 22.5): .sdd/memoria/agente-{nombre}.md — O(n)
- *    Override manual via sdd.config.yaml → memoria.backend: "sqlite"|"markdown"
+ * 1. Índice de memoria: .sdd/memoria/indice.jsonl — siempre activo y, por defecto, el único sitio.
  *
- * 2. Índice invertido JSONL: .sdd/memoria/indice.jsonl — siempre activo,
- *    independientemente del backend. Habilita query-memory.js.
+ * 2. Copias en otros formatos, solo si se piden en sdd.config.yaml → memoria.backend:
+ *    - "sqlite": .sdd/memoria/memoria.db (Node >= 22.5). Tabla: entradas(ts, agente, archivo, resumen, bytes)
+ *    - "markdown": .sdd/memoria/agente-{nombre}.md y, con Claude Code, la carpeta que esa herramienta guarda para el proyecto
  *
  * 3. Ledger de consumo: .sdd/observabilidad/consumo.jsonl
  *
@@ -47,12 +44,15 @@ async function registry() {
 
 // ── Configuración (importada desde módulo compartido) ─────────────────────────
 import { leerSddConfig, leerMaxMBConsumo } from "./shared/config.js";
-import { agenteActivo, leerVariableRestrictiva } from "./shared/entorno.js";
+import { normalizarNombreAgente } from "./shared/guardian-reglas.js";
+import { agenteActivo, agenteDelEvento, leerVariableRestrictiva, raizDelProyecto } from "./shared/entorno.js";
 import { eventoDelContrato } from "./shared/contrato.js";
-import { anadirAlIndice, podarIndice } from "./shared/memoria-consulta.js";
+import { anadirAlIndice, podarIndice, rutaDelProyecto } from "./shared/memoria-consulta.js";
 import { anadirConfinado, avisarEscrituraOmitida, comprobarRutaConfinada, crearCarpetaConfinada, escribirConfinado } from "./shared/escritura-confinada.js";
 
-const CONFIG = leerSddConfig(process.cwd());
+/** La carpeta del proyecto, no la de lanzamiento: desde una subcarpeta se anotaba en otro sitio */
+const RAIZ = raizDelProyecto() ?? process.cwd();
+const CONFIG = leerSddConfig(RAIZ);
 
 // ── Lectura de stdin ─────────────────────────────────────────────────────────
 
@@ -71,8 +71,8 @@ const AGENTES_CON_MEMORIA = new Set([
 
 // ── Funciones auxiliares ─────────────────────────────────────────────────────
 
-function detectarAgente() {
-  return (agenteActivo()).toLowerCase().trim();
+function detectarAgente(event) {
+  return normalizarNombreAgente(agenteActivo() || agenteDelEvento(event));
 }
 
 function extraerResumen(contenido) {
@@ -129,16 +129,8 @@ function registrarADRs(cwd, agente, archivo, adrs) {
         if (!compartida.ok) avisarEscrituraOmitida("agent-memory", "la memoria compartida de decisiones", compartida.motivo);
       } catch { /* Silencioso */ }
     }
-    // SQLite — dual-write asíncrono y defensivo (no bloquea ni falla si el store no carga)
-    const storePath = join(dirname(fileURLToPath(import.meta.url)), "..", "core", "decisions", "decision-store.js");
-    if (existsSync(storePath)) {
-      import(`file:///${storePath.replace(/\\/g, "/")}`).then(({ DecisionStore }) => {
-        const store = new DecisionStore(adrDir);
-        for (const adr of adrs) {
-          store.registrar({ ...adr, agente: agente || "main" });
-        }
-      }).catch(() => { /* degradación silenciosa */ });
-    }
+    // E1-11: aquí se cargaba el almacén de decisiones junto al guardián para indexar los ADR. Era código muerto
+    // (el proceso salía antes de que cargara) y, instalado en un proyecto, apuntaba a una ruta no protegida: retirado
     process.stderr.write(`📋 [adr-indexer] ${agente}: ${adrs.length} ADR(s) capturado(s) en ${archivo}\n`);
   } catch { /* Silencioso */ }
 }
@@ -432,7 +424,7 @@ function fueraDeClaudeCode() {
  */
 function carpetaGlobalDelProyecto(cwd) {
   try {
-    const raiz = String(process.env.CLAUDE_PROJECT_DIR ?? "").trim() || cwd;
+    const raiz = raizDelProyecto() || cwd;
     const carpeta = join(homedir(), ".claude", "projects", raiz.replace(/[^A-Za-z0-9]/g, "-"));
     return existsSync(carpeta) ? carpeta : null;
   } catch { return null; }
@@ -461,7 +453,7 @@ async function propagarAMemoriaGlobal(agente, resumen, archivo) {
   if (fueraDeClaudeCode()) return;
   try {
     // S-07: solo en la carpeta que la herramienta ya creó para este proyecto; si no existe, no se escribe nada fuera del proyecto
-    const global = carpetaGlobalDelProyecto(process.cwd());
+    const global = carpetaGlobalDelProyecto(RAIZ);
     if (global === null) return;
     const memoriaDir = join(global, 'memory');
     mkdirSync(memoriaDir, { recursive: true });
@@ -506,8 +498,8 @@ async function main(raw) {
   const toolName = lectura.nativa;
   const toolInput = lectura.entrada;
 
-  const agente = detectarAgente();
-  const cwd = process.cwd();
+  const agente = detectarAgente(event);
+  const cwd = RAIZ;
   const archivoModificado =
     toolInput.file_path ??
     toolInput.path ??
@@ -536,16 +528,10 @@ async function main(raw) {
   }
 
   const resumen = extraerResumen(contenido);
+  const archivoDelProyecto = rutaDelProyecto(cwd, archivoModificado);
 
   // Índice invertido JSONL (siempre — habilita query-memory.js independientemente del backend)
-  actualizarIndice(cwd, agente, archivoModificado, resumen, bytes);
-
-  // TODO: integrar EpisodicMemory.addEpisode()
-  // core/episodic-memory.js aún no existe. Cuando se cree, llamar aquí:
-  //   import { EpisodicMemory } from '../core/episodic-memory.js';
-  //   const episodic = new EpisodicMemory(join(cwd, '.sdd', 'memoria'));
-  //   episodic.addEpisode({ ts: new Date().toISOString(), agente, archivo: archivoModificado, resumen, bytes });
-  // El módulo debe exponer addEpisode(entry) y búsqueda por similitud semántica.
+  actualizarIndice(cwd, agente, archivoDelProyecto, resumen, bytes);
 
   // Escritura de memoria según backend configurado
   const memoriaDir = join(cwd, ".sdd", "memoria");
@@ -562,14 +548,15 @@ async function main(raw) {
         process.stderr.write(`❌ [agent-memory] Error crítico: no se pudo persistir memoria de ${agente}. Verifica permisos de escritura en .sdd/memoria/\n`);
       }
     }
-  } else {
+  } else if (CONFIG.backend === "markdown") {
     const mdOk = escribirMemoriaMarkdown(cwd, agente, archivoModificado, resumen);
     if (!mdOk) {
       process.stderr.write(`❌ [agent-memory] Error crítico: no se pudo persistir memoria de ${agente}. Verifica permisos de escritura en .sdd/memoria/\n`);
     }
   }
 
-  await propagarAMemoriaGlobal(agente, resumen, archivoModificado);
+  // Es otra copia, y fuera del proyecto: solo si la persona pidió las copias en markdown (CA-001-08)
+  if (CONFIG.backend === "markdown") await propagarAMemoriaGlobal(agente, resumen, archivoModificado);
 
   process.stderr.write(`🧠 [agent-memory] ${agente} → ${archivoModificado}\n`);
 

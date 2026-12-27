@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boceto · NN Verbo objeto</title>
+<!-- Plantilla de la skill wireframe-mvp. Sin red: nada de fuentes, imágenes ni scripts externos. -->
+<style>
+  :root { --tinta: #1F2A37; --suave: #5B6472; --linea: #767C86; --papel: #FAFAF8; --relleno: #E9E9E6; font-family: system-ui, sans-serif; }
+  body { margin: 0; padding: 1.5rem; background: var(--papel); color: var(--tinta); line-height: 1.5; }
+  .anchos { display: flex; flex-wrap: wrap; gap: 2rem; align-items: flex-start; }
+  .marco { border: 2px solid var(--linea); background: #fff; padding: 1rem; box-sizing: border-box; }
+  .movil { width: 360px; max-width: 100%; }
+  .escritorio { width: 1280px; max-width: 100%; }
+  [data-n] { position: relative; outline: 1px dashed var(--linea); padding: .5rem; margin: .5rem 0; }
+  [data-n]::before { content: attr(data-n); position: absolute; top: -.6rem; left: -.6rem; background: var(--tinta); color: #fff; font-size: .75rem; padding: 0 .35rem; border-radius: 999px; }
+  .bloque { background: var(--relleno); min-height: 2.75rem; }
+  button, input { min-height: 44px; font: inherit; }
+  :focus-visible { outline: 3px solid var(--tinta); outline-offset: 2px; }
+  [data-estado] { border-top: 2px solid var(--linea); margin-top: 1rem; padding-top: .5rem; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  @media print { body { padding: 0; } .anchos { display: block; } .marco { break-inside: avoid; margin-bottom: 1rem; } }
+</style>
+</head>
+<body>
+<h1>NN · Verbo objeto</h1>
+<p>Tarea: «…». Criterios: C-01, C-02. Elementos numerados: nota de cada uno en <code>pantallas.md</code>.</p>
+<div class="anchos">
+  <section class="marco movil" aria-label="Móvil, 360 px">
+    <h2>Móvil · 360 px</h2>
+    <div data-n="1" class="bloque">1 · Lo más importante (eje dominante de la dirección)</div>
+    <div data-n="2" class="bloque">2 · Segundo en importancia</div>
+    <div data-n="3"><button type="button">Verbo objeto</button></div>
+    <div data-estado="vacio"><strong>Vacío:</strong> qué es este sitio · la única acción</div>
+    <div data-estado="error" role="alert"><strong>Error:</strong> qué pasó · qué sigue igual · qué hacer</div>
+    <div data-estado="carga"><strong>Carga:</strong> qué se ve mientras llega</div>
+  </section>
+  <section class="marco escritorio" aria-label="Escritorio, 1280 px">
+    <h2>Escritorio · 1280 px</h2>
+    <div data-n="1" class="bloque">1 · Lo más importante</div>
+    <div data-n="2" class="bloque">2 · Segundo en importancia</div>
+    <div data-n="3"><button type="button">Verbo objeto</button></div>
+  </section>
+</div>
+</body>
+</html>

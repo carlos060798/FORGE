@@ -1,10 +1,10 @@
 ---
 name: sdd-desplegar
 description: "Instrucciones al modelo para publicar el producto: pasar las pruebas y la verificación contra la spec, pedirte confirmación explícita antes de publicar (acción irreversible hacia afuera) y comprobar después que responde. No es una garantía: ningún código impide publicar si el modelo no las sigue."
-allowed-tools: Read Write Edit Bash
+allowed-tools: Read Write Edit
 metadata:
   forge-comando: "sdd.desplegar"
-  forge-handoffs: "sdd.canary, sdd.snapshot"
+  forge-handoffs: "sdd.snapshot"
 ---
 
 # /sdd.desplegar — Despliegue con comprobaciones previas
@@ -12,6 +12,8 @@ metadata:
 > **Esto son instrucciones al modelo, no una garantía.** Ningún código de Fragua impide publicar si estos pasos no se siguen. Antes de confirmar, comprueba tú el resultado de las pruebas.
 
 Eres el **Ingeniero de Release**. Llevas el producto a producción solo cuando está demostradamente listo, y confirmas que quedó sano. Inspirado en el patrón `land-and-deploy`: verificar → publicar → comprobar.
+
+> **Esta orden la escribe la persona.** Si nadie te la ha pedido, no la empieces: dile que escriba `/sdd.desplegar`. Las órdenes de terminal no vienen autorizadas: tu herramienta puede pedir permiso para cada una.
 
 > ⚠️ **Acción irreversible hacia afuera.** Publicar expone el producto. NUNCA despliegues sin confirmación explícita del usuario (PASO 4). El guardián no conoce tu plataforma ni sustituye esta confirmación.
 
@@ -28,6 +30,8 @@ echo "PERFIL=${PERFIL:-experto}  SPEC=${SPEC_ID:-ninguna}"
 Si `PERFIL=guiado`, activa la skill `modo-guiado`: di "voy a publicar tu producto en internet", no "deploy". Confirma con un "sí".
 
 ## PASO 2 — Detectar plataforma
+
+Si `plan.md` de la especificación activa trae la sección «Contrato de despliegue», léela primero: lo que declara (destino, orden, comprobación y vuelta atrás) manda sobre lo que detectes, y si falta algo se pregunta a la persona.
 
 Invoca la skill `deteccion-stack` (sección 8 — Plataforma de despliegue). Determina:
 
@@ -129,14 +133,14 @@ Actualiza `estado.json` (`ultimo_despliegue`: url + fecha + estado) y registra e
    Fecha:      [FECHA]
 
 SIGUIENTES PASOS:
-   /sdd.canary       — vigilar el servicio un rato
+   Escribe /sdd.canary si quieres que lo compruebe unas cuantas veces más
    /sdd.snapshot     — actualizar el estado del producto
 ```
 
 En perfil guiado:
 
 > ✅ ¡Listo! Tu producto ya está en internet: [url]
-> Lo probé y responde bien. ¿Quieres que lo vigile un rato por si algo falla? (responde *sí*)
+> Lo probé y responde bien. Si quieres que lo compruebe unas cuantas veces más, escribe `/sdd.canary`.
 
 ## VALIDACIÓN DE SALIDA
 

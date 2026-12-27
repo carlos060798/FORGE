@@ -32,104 +32,25 @@
  * futura (ADR); aquí NO se implementa. Sin dependencias nuevas, sin red.
  */
 
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { appendFileSync, lstatSync, readdirSync } from 'node:fs';
+import { appendFileSync, lstatSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { rutaDePrograma } from './programas.js';
 import { userInfo } from 'node:os';
-import { join, isAbsolute } from 'node:path';
-import { createInterface } from 'node:readline';
-import { leerArchivo } from './escritura-segura.js';
+import { resolve } from 'node:path';
 import { claveLocal, directorioDeEstado, existeEstado, firmar, firmaValida } from './estado-usuario.js';
-import { leerEjecucion } from './aprobacion-ejecucion.js';
+import { ARCHIVO_REGISTRO, TIPOS, VERSION_REGISTRO, buscarAprobacion, hashDeArchivo, leerRegistro, rutaRegistro, specActivaDeEstado, specDeEstado, verificarAprobacionDeSpec } from './aprobaciones-registro.js';
+import { ErrorIdentidad, confirmarConCodigo, exigirTerminal, generarCodigo, leerLineaDeTerminal } from './confirmacion-persona.js';
+import { diferenciasDeEjecucion, leerEjecucion } from './aprobacion-ejecucion.js';
+import { diferenciasDeFirma, leerFirma } from './aprobacion-firma.js';
 
-/** La versión 2 añade a la aprobación de una spec la huella de lo que se ejecutaría (ADR-66). */
-export const VERSION_REGISTRO = 2;
-/** Las anteriores se siguen leyendo: valen para el flujo, no para ejecutar en el equipo (core/ciclo/entorno-pruebas.js). */
-const VERSIONES_LEGIBLES = new Set([1, VERSION_REGISTRO]);
-export const ARCHIVO_REGISTRO = '.sdd/aprobaciones.jsonl';
-export const TIPOS = Object.freeze(['spec', 'delegacion', 'modo']); // «modo»: bajada de modo de riesgo (core/modos/aprobacion.js)
+export { ARCHIVO_REGISTRO, TIPOS, VERSION_REGISTRO, buscarAprobacion, hashDeArchivo, leerRegistro, specActivaDeEstado, specDeEstado, verificarAprobacionDeSpec };
+export { ErrorIdentidad, confirmarConCodigo, exigirTerminal, generarCodigo, leerLineaDeTerminal };
+export { comprobarDelegaciones, sha256De } from './aprobaciones-registro.js';
 export const MIN_MOTIVO = 10;
-const ALFABETO_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O/1/I
-const LARGO_CODIGO = 6;
-const MAX_REGISTRO_BYTES = 4 * 1024 * 1024;
 
-export class ErrorIdentidad extends Error {
-  /** @param {string} codigo @param {string} mensaje */
-  constructor(codigo, mensaje) {
-    super(mensaje);
-    this.name = 'ErrorIdentidad';
-    this.codigo = codigo;
-  }
-}
-
-/** @typedef {Record<string, string|undefined>} Entorno */
-/** @typedef {{ email: string|null, nombre: string|null, usuarioSO: string }} Quien */
-/**
- * @typedef {Object} Registro
- * @property {number} version
- * @property {'spec'|'delegacion'|'modo'} tipo
- * @property {string} id           identificador de lo aprobado (spec activa, o «<carpeta>/<archivo>.md»)
- * @property {string} artefacto    ruta relativa al proyecto del archivo aprobado
- * @property {string} sha256       SHA-256 del contenido del artefacto en el momento de aprobar
- * @property {Quien} quien
- * @property {string} [motivo]    solo en las bajadas de modo (tipo «modo»)
- * @property {string} cuando       ISO 8601
- * @property {import('./aprobacion-ejecucion.js').Huella} [ejecucion]  solo tipo «spec» desde la versión 2: lo que se ejecutaría
- * @property {string|null} anterior HMAC de la línea previa (null en la primera)
- * @property {string} hmac
- */
-
-// ── Terminal y código de un solo uso ─────────────────────────────────────────────────────────
-
-/**
- * Rechaza si no hay un terminal interactivo real. No hay variable de entorno ni opción que lo salte.
- * @param {{ isTTY?: boolean }} stdin @param {{ isTTY?: boolean }} stdout
- */
-export function exigirTerminal(stdin, stdout) {
-  if (stdin?.isTTY === true && stdout?.isTTY === true) return;
-  throw new ErrorIdentidad('sin_tty',
-    'Aprobar exige un terminal interactivo real (stdin y stdout deben ser un TTY) y que una persona teclee el código que se muestra. '
-    + 'No hay forma de saltarse este requisito: ejecuta «fragua aprobar» tú, en tu propia terminal, no desde un agente, un script ni la CI.');
-}
-
-/** Código de un solo uso: 6 caracteres de un alfabeto sin ambigüedades. @param {(n: number) => Buffer} [aleatorio] */
-export function generarCodigo(aleatorio = randomBytes) {
-  const b = aleatorio(LARGO_CODIGO);
-  let c = '';
-  for (let i = 0; i < LARGO_CODIGO; i++) c += ALFABETO_CODIGO[b[i] % ALFABETO_CODIGO.length];
-  return c;
-}
-
-/**
- * Lector real: una línea del terminal. Rechaza si el flujo se cierra sin respuesta.
- * @param {NodeJS.ReadableStream} stdin @param {NodeJS.WritableStream} stdout @param {string} pregunta
- * @returns {Promise<string>}
- */
-export function leerLineaDeTerminal(stdin, stdout, pregunta) {
-  return new Promise((resolver, rechazar) => {
-    const rl = createInterface({ input: stdin, output: stdout, terminal: true });
-    let respondida = false;
-    rl.on('close', () => { if (!respondida) rechazar(new ErrorIdentidad('sin_respuesta', 'No se recibió ninguna respuesta; no se aprueba nada.')); });
-    rl.question(pregunta, (r) => { respondida = true; rl.close(); resolver(r); });
-  });
-}
-
-/**
- * Muestra un código nuevo y exige que se teclee igual. Un solo intento: si falla, hay que volver a lanzar el
- * comando (y saldrá un código distinto).
- * @param {{ escribir: (t: string) => void, leerLinea: (pregunta: string) => Promise<string>, codigo?: string }} o
- * @returns {Promise<void>}
- */
-export async function confirmarConCodigo(o) {
-  const codigo = o.codigo ?? generarCodigo();
-  o.escribir(`\nPara confirmar que eres una persona y has revisado esto, teclea el código: ${codigo}\n`);
-  const dado = String((await o.leerLinea('Código: ')) ?? '').trim().toUpperCase();
-  const a = Buffer.from(dado);
-  const b = Buffer.from(codigo);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    throw new ErrorIdentidad('codigo_incorrecto', 'El código no coincide: no se aprueba nada. Vuelve a ejecutar el comando (el código cambia en cada intento).');
-  }
-}
+/** @typedef {import('./aprobaciones-registro.js').Entorno} Entorno */
+/** @typedef {import('./aprobaciones-registro.js').Quien} Quien */
+/** @typedef {import('./aprobaciones-registro.js').Registro} Registro */
 
 // ── Identidad y hash ────────────────────────────────────────────────────────────────────────
 
@@ -138,7 +59,7 @@ export async function confirmarConCodigo(o) {
  * @param {string} cwd @param {(cmd: string, args: string[], o: any) => string} [ejecutar]
  * @returns {Quien}
  */
-export function identidadDelAprobador(cwd, ejecutar = (c, a, o) => execFileSync(c, a, o)) {
+export function identidadDelAprobador(cwd, ejecutar = (c, a, o) => execFileSync(rutaDePrograma(c, { proyecto: cwd }), a, o)) {
   /** @param {string} clave */
   const git = (clave) => {
     try {
@@ -149,58 +70,6 @@ export function identidadDelAprobador(cwd, ejecutar = (c, a, o) => execFileSync(
   let usuarioSO = 'desconocido';
   try { usuarioSO = userInfo().username || usuarioSO; } catch { /* sin usuario */ }
   return { email: git('user.email'), nombre: git('user.name'), usuarioSO };
-}
-
-/** SHA-256 hex de un texto o buffer. @param {string|Buffer} contenido */
-export const sha256De = (contenido) => createHash('sha256').update(contenido).digest('hex');
-
-/** Hash del archivo del proyecto sin seguir enlaces; null si no existe. @param {string} cwd @param {string} rutaAbs */
-export function hashDeArchivo(cwd, rutaAbs) {
-  const t = leerArchivo(cwd, rutaAbs, { maxBytes: MAX_REGISTRO_BYTES });
-  return t === null ? null : sha256De(t);
-}
-
-// ── Registro firmado ────────────────────────────────────────────────────────────────────────
-
-/** @param {string} cwd */
-const rutaRegistro = (cwd) => join(cwd, '.sdd', 'aprobaciones.jsonl');
-
-/**
- * Lee y verifica el registro. Solo lectura: no crea clave ni carpeta de estado.
- * @param {string} cwd @param {Entorno} [env]
- * @returns {{ registros: Registro[], errores: string[], existe: boolean }}
- */
-export function leerRegistro(cwd, env = process.env) {
-  /** @type {string|null} */
-  let texto = null;
-  try { texto = leerArchivo(cwd, rutaRegistro(cwd), { maxBytes: MAX_REGISTRO_BYTES }); } catch (e) {
-    return { registros: [], errores: [`${ARCHIVO_REGISTRO} no se pudo leer de forma segura: ${e instanceof Error ? e.message : e}`], existe: true };
-  }
-  if (texto === null) return { registros: [], errores: [], existe: false };
-  if (!existeEstado(cwd, env)) {
-    return { registros: [], errores: [`${ARCHIVO_REGISTRO} existe pero este usuario no tiene clave local para este proyecto: no se puede verificar nada (¿otro equipo o estado borrado?)`], existe: true };
-  }
-  const clave = claveLocal(directorioDeEstado(cwd, env));
-  /** @type {Registro[]} */
-  const registros = [];
-  /** @type {string[]} */
-  const errores = [];
-  let previo = null;
-  texto.split('\n').forEach((linea, i) => {
-    if (linea.trim() === '') return;
-    let v;
-    try { v = JSON.parse(linea); } catch { errores.push(`línea ${i + 1}: no es JSON`); return; }
-    if (!v || typeof v !== 'object' || Array.isArray(v)) { errores.push(`línea ${i + 1}: forma no válida`); return; }
-    const { hmac, ...sin } = v;
-    if (!firmaValida(clave, sin, hmac)) { errores.push(`línea ${i + 1}: la firma no vale (editada o creada sin la clave de este usuario)`); return; }
-    if ((sin.anterior ?? null) !== previo) { errores.push(`línea ${i + 1}: la cadena no encaja (falta o sobra una línea anterior)`); }
-    previo = hmac;
-    if (!VERSIONES_LEGIBLES.has(sin.version) || !TIPOS.includes(sin.tipo) || typeof sin.id !== 'string' || !/^[0-9a-f]{64}$/.test(String(sin.sha256))) {
-      errores.push(`línea ${i + 1}: campos no válidos`); return;
-    }
-    registros.push(/** @type {Registro} */ (v));
-  });
-  return { registros, errores, existe: true };
 }
 
 /**
@@ -237,56 +106,46 @@ export function registrarAprobacion(cwd, d, o = {}) {
   return registro;
 }
 
-/**
- * ¿Hay una aprobación verificable de `id` con ese hash? (la más reciente que coincida)
- * @param {string} cwd @param {{ tipo?: string, id: string, sha256: string }} q @param {Entorno} [env]
- */
-export function buscarAprobacion(cwd, q, env = process.env) {
-  const { registros, errores } = leerRegistro(cwd, env);
-  if (errores.length > 0) return null;
-  return [...registros].reverse().find((r) => r.id === q.id && r.sha256 === q.sha256 && (q.tipo === undefined || r.tipo === q.tipo)) ?? null;
-}
+// ── Firma única (E3-07) ─────────────────────────────────────────────────────────────────────
+
+const MAX_CAMBIOS = 12;
 
 /**
- * Archivo de la spec que se aprueba (el borrador indicado o el spec.md de la spec activa) y el id con el que se registra.
- * @param {string} cwd @param {Record<string, any>} estado
- * @returns {{ ruta: string, id: string }}
- */
-export function specDeEstado(cwd, estado) {
-  const activa = specActivaDeEstado(estado);
-  const ruta = estado.spec_draft_path
-    ? (isAbsolute(String(estado.spec_draft_path)) ? String(estado.spec_draft_path) : join(cwd, String(estado.spec_draft_path)))
-    : join(cwd, '.sdd', 'especificaciones', String(activa), 'spec.md');
-  return { ruta, id: String(activa ?? estado.spec_draft_path) };
-}
-
-/**
- * Id de la spec activa. Los comandos `/sdd.*` y los agentes escriben `especificacion_activa`; el motor, `spec_activa`:
- * los dos nombres valen, y manda el del motor si están los dos. Un solo lector para la puerta de aprobación, `fragua aprobar`
- * y la cadena de evidencia (antes leían solo `spec_activa` y un usuario real no podía aprobar ni avanzar).
- * @param {Record<string, any>|null|undefined} estado
- * @returns {string|null}
- */
-export function specActivaDeEstado(estado) {
-  return estado?.spec_activa ?? estado?.especificacion_activa ?? null;
-}
-
-/**
- * Puerta real de la spec: el booleano `spec_aprobado` de `.sdd/estado.json` lo puede escribir cualquiera con acceso al
- * archivo (informe REVERIFICACION-SEGURIDAD, C-03), así que pasar de `spec` a `plan` exige además el registro firmado
- * por `fragua aprobar spec` con el hash VIGENTE del archivo: si la spec cambió después de aprobarse, hay que aprobarla de nuevo.
+ * Por qué la firma única ya no cubre lo que hay, o `null`. Solo opina si la ÚLTIMA aprobación de la especificación la
+ * lleva (`ejecucion.firma`): sin ninguna aprobación decide la puerta de la spec, y con una anterior a la firma única
+ * todo sigue como antes. Manda la última: volver a un contenido firmado antes no revive aquella firma.
  * @param {string} cwd @param {Record<string, any>} estado @param {Entorno} [env]
- * @returns {string|null}  el motivo del rechazo, o null si hay aprobación verificable
+ * @param {{ tareas?: any[], soloDocumentos?: boolean }} [o]  `soloDocumentos`: especificación, plan, constitución y diseño (al cerrar)
+ * @returns {{ motivo: string, orden: string }|null}  `orden`: la que la persona escribe en su terminal para volver a firmar
  */
-export function verificarAprobacionDeSpec(cwd, estado, env = process.env) {
+export function motivoDeFirma(cwd, estado, env = process.env, o = {}) {
+  if (!specActivaDeEstado(estado) && !estado?.spec_draft_path) return null;
   const { ruta, id } = specDeEstado(cwd, estado);
+  const ultima = leerRegistro(cwd, env).registros.filter((r) => r.tipo === 'spec' && r.id === id).at(-1);
+  const firmada = ultima?.ejecucion?.firma;
+  if (!ultima?.ejecucion || !firmada) return null;
+  const archivo = ultima.ejecucion.archivo?.ruta;
+  const orden = `fragua aprobar spec${archivo ? ` --tasks ${/\s/.test(archivo) ? `"${archivo}"` : archivo}` : ''}`;
+  const di = (/** @type {string[]} */ cambios) => {
+    if (cambios.length === 0) return null;
+    const resto = cambios.length > MAX_CAMBIOS ? `; y ${cambios.length - MAX_CAMBIOS} cambios más` : '';
+    return { motivo: `Cambió desde que firmaste: ${cambios.slice(0, MAX_CAMBIOS).join('; ')}${resto}.`, orden };
+  };
+  const activa = specActivaDeEstado(estado);
+  if (activa && resolve(ruta) !== resolve(cwd, '.sdd', 'especificaciones', String(activa), 'spec.md')) {
+    return { motivo: 'El estado apunta a un borrador distinto de la especificación activa (quita spec_draft_path de .sdd/estado.json).', orden };
+  }
   let sha = null;
   try { sha = hashDeArchivo(cwd, ruta); } catch { sha = null; }
-  if (sha === null) return 'No se puede leer la spec para comprobar su aprobación.';
-  if (buscarAprobacion(cwd, { tipo: 'spec', id, sha256: sha }, env) === null) {
-    return 'La spec no tiene una aprobación registrada y vigente en .sdd/aprobaciones.jsonl (nadie la aprobó con `fragua aprobar spec` en un terminal, o el archivo cambió después). Ejecuta: fragua aprobar spec';
+  const spec = sha === ultima.sha256 ? [] : ['la especificación (cambiada)'];
+  const entorno = /** @type {NodeJS.ProcessEnv} */ (env);
+  try {
+    if (o.soloDocumentos) return di([...spec, ...diferenciasDeFirma(firmada, leerFirma(cwd, estado, entorno), { soloDocumentos: true })]);
+    const actual = leerEjecucion(cwd, { estado, firma: true, env: entorno }).huella;
+    return di([...spec, ...diferenciasDeEjecucion(ultima.ejecucion, actual, { aislado: true, ...(o.tareas ? { tareas: o.tareas } : {}) })]);
+  } catch (e) {
+    return { motivo: `No se puede comprobar lo que firmaste: ${e instanceof Error ? e.message : e}`, orden };
   }
-  return null;
 }
 
 /** Etapas a las que solo se llega con la spec aprobada (hallazgos C-01/C-03/C-05, spec aprobacion-verificable-en-todos-los-caminos). */
@@ -337,7 +196,7 @@ export async function aprobarConIdentidad(o) {
   let ejecucion;
   if (o.tipo === 'spec') {
     try {
-      const leida = leerEjecucion(o.cwd, o.archivoTareas === undefined ? {} : { archivoTareas: o.archivoTareas });
+      const leida = leerEjecucion(o.cwd, { firma: true, env: /** @type {NodeJS.ProcessEnv|undefined} */ (o.env), ...(o.archivoTareas === undefined ? {} : { archivoTareas: o.archivoTareas }) });
       o.escribir(`\n${leida.resumen}\n`);
       ejecucion = leida.huella;
     } catch (e) {
@@ -346,46 +205,6 @@ export async function aprobarConIdentidad(o) {
   }
   await confirmarConCodigo({ escribir: o.escribir, leerLinea: o.leerLinea, codigo: o.codigo });
   return registrarAprobacion(o.cwd, { tipo: o.tipo, id: o.id, artefacto: o.artefacto, sha256: o.sha256, quien, ...(typeof o.motivo === 'string' ? { motivo: o.motivo } : {}), ...(ejecucion ? { ejecucion } : {}) }, { env: o.env, ahora: o.ahora });
-}
-
-// ── aprobado_por_delegacion ─────────────────────────────────────────────────────────────────
-
-const ESTADO_DELEGADO = /^estado:\s*["']?aprobado_por_delegacion["']?\s*(?:#.*)?$/m;
-
-/**
- * Busca en `.sdd/especificaciones/<id>/*.md` los archivos cuya cabecera dice `estado: aprobado_por_delegacion`
- * y exige, para cada uno, un registro verificable de tipo `delegacion` con ese id y el hash VIGENTE del
- * archivo. Solo lectura.
- * @param {string} cwd @param {Entorno} [env]
- * @returns {{ ok: boolean, delegaciones: { id: string, ok: boolean, motivo?: string }[], errores: string[] }}
- */
-export function comprobarDelegaciones(cwd, env = process.env) {
-  const base = join(cwd, '.sdd', 'especificaciones');
-  /** @type {{ id: string, ok: boolean, motivo?: string }[]} */
-  const delegaciones = [];
-  /** @param {string} d */
-  const listar = (d) => { try { return readdirSync(d, { withFileTypes: true }); } catch { return []; } };
-  const registro = leerRegistro(cwd, env);
-  for (const carpeta of listar(base)) {
-    if (!carpeta.isDirectory()) continue;
-    for (const f of listar(join(base, carpeta.name))) {
-      if (!f.isFile() || !f.name.endsWith('.md')) continue;
-      const abs = join(base, carpeta.name, f.name);
-      let texto = null;
-      try { texto = leerArchivo(cwd, abs, { maxBytes: MAX_REGISTRO_BYTES }); } catch { continue; }
-      if (texto === null) continue;
-      const cabecera = /^---\r?\n([\s\S]*?)\r?\n---/.exec(texto)?.[1] ?? '';
-      if (!ESTADO_DELEGADO.test(cabecera)) continue;
-      const id = `${carpeta.name}/${f.name}`;
-      const sha = sha256De(texto);
-      if (registro.errores.length > 0) { delegaciones.push({ id, ok: false, motivo: 'el registro de aprobaciones no es íntegro o no se puede verificar' }); continue; }
-      const aprobacion = [...registro.registros].reverse().find((r) => r.tipo === 'delegacion' && r.id === id);
-      if (!aprobacion) delegaciones.push({ id, ok: false, motivo: `sin registro verificable: la persona debe ejecutar «fragua aprobar delegacion ${id}» en su terminal` });
-      else if (aprobacion.sha256 !== sha) delegaciones.push({ id, ok: false, motivo: 'el archivo cambió después de la aprobación registrada (el hash no coincide)' });
-      else delegaciones.push({ id, ok: true });
-    }
-  }
-  return { ok: delegaciones.every((d) => d.ok), delegaciones, errores: registro.errores };
 }
 
 // ── Eventos firmados (step --force) ─────────────────────────────────────────────────────────

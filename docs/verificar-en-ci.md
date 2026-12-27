@@ -110,7 +110,7 @@ No demuestra:
 
 - GitHub Actions (en `ubuntu-latest`) y GitLab CI (con Docker dentro de Docker); ninguna otra integración continua.
 - Lenguajes: los que `fragua verificar` reconoce (JavaScript y TypeScript, Python, Go y Rust).
-- Fragua no está publicado como paquete: el flujo copia su repositorio en el commit pedido. El commit se escribe dos veces porque el flujo no deduce por sí mismo con qué commit se le llamó.
+- El flujo no instala Fragua desde npm: copia su repositorio en el commit pedido. El commit se escribe dos veces porque el flujo no deduce por sí mismo con qué commit se le llamó.
 - La imagen base se descarga y la imagen de dependencias se construye en cada ejecución: no hay caché entre ejecuciones.
 - Sin comprobar: la ejecución real del flujo en GitHub, la llamada desde otro repositorio, una solicitud desde una bifurcación y el tiempo que tarda.
 

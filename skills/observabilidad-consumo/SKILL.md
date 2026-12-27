@@ -9,7 +9,7 @@ metadata:
 
 # Skill: Observabilidad de Consumo
 
-> **Solo lo instalado.** La instalación por defecto (perfil esencial) trae pocos agentes y skills. Si algo de esta guía nombra uno que no está en este proyecto, no finjas usarlo: dilo y di que se instala con `fragua update --perfil completo` (perfil completo).
+> **Solo lo instalado.** La instalación por defecto (perfil esencial) trae pocos agentes y skills. Si algo de esta guía nombra uno que no está en este proyecto, no finjas usarlo: dilo y di que se instala con `fragua update --ruta tecnico` (perfil completo).
 
 ## Propósito
 
@@ -140,7 +140,7 @@ for (const [m, n] of top) console.log('  ' + m + '  →  ' + n + ' eventos');
 
 ```
 ╔══════════════════════════════════════════════════════╗
-║         📊 CONSUMO DE AGENTES — SDD-ES               ║
+║         📊 CONSUMO DE AGENTES — Fragua               ║
 ╠══════════════════════════════════════════════════════╣
 ║  AGENTE              | INVOC | BYTES  | ARCHIVOS     ║
 ║  [tabla generada]                                    ║

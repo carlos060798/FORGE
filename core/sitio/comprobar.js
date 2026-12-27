@@ -6,7 +6,8 @@
  * El veredicto lo dan reglas fijas; un límite superado o un archivo que no se pudo leer NO dan éxito (falla cerrado).
  * Ningún hallazgo reproduce el valor de un secreto: solo archivo, línea y tipo.
  *
- * Es «comprobación básica»: no valida estándares ni abre el sitio en un navegador. Lo que solo una persona puede mirar
+ * Es «comprobación básica»: no valida estándares ni abre el sitio en un navegador. Si el proyecto tiene un DESIGN.md con
+ * tokens, añade como avisos lo que se mide leyendo el código (core/sitio/estandares.js). Lo que solo una persona puede mirar
  * (se ve bien en el móvil, el texto es correcto) va en core/sitio/manuales.js, nunca aquí.
  */
 
@@ -17,6 +18,7 @@ import { redactarFormatos } from '../ciclo/redactar.js';
 import { buscarSecretoEnTexto } from '../evidencia/guardian-reglas.js';
 import { analizarHtml } from './html.js';
 import { EXT_PROGRAMA, DESTINOS_DE_LA_HERRAMIENTA, referenciasA } from './excluidos.js';
+import { leerDisenoDelProyecto, comprobarEstandares } from './estandares.js';
 
 /** Topes por defecto (propuestas sin datos, spec §6.4). */
 export const LIMITES_POR_DEFECTO = Object.freeze({
@@ -69,7 +71,8 @@ export class ErrorSitio extends Error {
  * @typedef {{ codigo: string, archivo: string | null, linea: number | null, mensaje: string }} Hallazgo
  * @typedef {{ ruta: string, motivo: 'herramienta'|'no_es_del_sitio', archivos: number, programas: number, completo: boolean }} Excluido
  * @typedef {{ sitio: string, paginas: number, archivos: number, bytes: number, incompleto: boolean,
- *   errores: Hallazgo[], avisos: Hallazgo[], excluido: Excluido[], huella: string }} Comprobado
+ *   errores: Hallazgo[], avisos: Hallazgo[], excluido: Excluido[], huella: string,
+ *   estandares?: { pasan: number, total: number, humana: number } }} Comprobado
  * @typedef {typeof LIMITES_POR_DEFECTO} Limites
  */
 
@@ -171,6 +174,9 @@ export function comprobarSitio(raiz, opciones = {}) {
   const conjunto = new Set(archivos);
 
   // 2. Lectura de cada archivo (una sola vez): huella, secretos y, en las páginas, estructura y enlaces
+  const diseno = leerDisenoDelProyecto(raizReal);
+  /** @type {{ archivo: string, texto: string }[]} */ const htmlLeido = [];
+  /** @type {{ archivo: string, texto: string }[]} */ const cssLeido = [];
   const hash = createHash('sha256');
   let bytes = 0;
   let paginas = 0;
@@ -207,6 +213,8 @@ export function comprobarSitio(raiz, opciones = {}) {
     if (buf.length > limites.maxBytesTexto) { incompleto = true; error('archivo_no_comprobado', rel, null, `El archivo pesa ${kb(buf.length)}, más que el tope de lectura de ${kb(limites.maxBytesTexto)}: no se comprobó.`); continue; }
     const texto = buf.toString('utf8');
     buscarSecretos(rel, texto, error);
+    if (diseno && EXT_PAGINA.has(ext)) htmlLeido.push({ archivo: rel, texto });
+    if (diseno && ext === '.css') cssLeido.push({ archivo: rel, texto });
     incluirLoUsado(rel, ext, texto);
     if (ext === '.js' || ext === '.mjs') scriptsPropios++;
     if (EXT_PAGINA.has(ext)) { paginas++; scriptsPropios += revisarPagina(rel, texto, { error, aviso, conjunto, carpetas }); }
@@ -237,7 +245,10 @@ export function comprobarSitio(raiz, opciones = {}) {
   if (!conjunto.has('index.html')) error('sin_pagina_de_inicio', null, null, 'Falta la página de inicio (index.html) en la carpeta del sitio.');
   if (scriptsPropios > 0) aviso('scripts_propios', null, null, `El sitio tiene ${scriptsPropios} script(s) propio(s): tu navegador los ejecutará al abrir el sitio y esa ejecución no está aislada por Fragua.`);
 
-  return { sitio: posix(path.relative(raizReal, base)) || '.', paginas, archivos: archivos.length, bytes, incompleto, errores, avisos, excluido, huella: hash.digest('hex') };
+  const estandares = diseno ? comprobarEstandares({ raiz: raizReal, diseno, paginas: htmlLeido, estilos: cssLeido }) : null;
+  if (estandares) avisos.push(...estandares.avisos);
+
+  return { sitio: posix(path.relative(raizReal, base)) || '.', paginas, archivos: archivos.length, bytes, incompleto, errores, avisos, excluido, huella: hash.digest('hex'), ...(estandares ? { estandares: estandares.resumen } : {}) };
 }
 
 /** @param {number} n */

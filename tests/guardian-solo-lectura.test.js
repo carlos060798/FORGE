@@ -103,6 +103,24 @@ describe("permitidoParaSoloLectura: lo que NO puede (el hallazgo N4)", () => {
   });
 });
 
+describe("E1-04: lista blanca de opciones en cada orden de lectura (P4)", () => {
+  test("las formas agrupadas, abreviadas y desconocidas que escriben o ejecutan se rechazan", () => {
+    for (const c of ["sort -uo out.txt in.txt", "sort --out=x y", "sort --outp x y", "sort --compress-program=sh big", "sort -T /tmp a", "sort --temporary-directory=d a",
+      "tree -ofile", "tree -a -o f", "date -us 2020", "date -s 2020", "date --set=2020", "date --se 2020",
+      "rg --pre=x foo", "rg --pr x foo", "rg -z foo", "rg --search-zip foo", "find . -fprint0 f", "find . -frobnicar", "find . -newerXY x -delete",
+      "ls --opcion-inventada", "cat --frob a", "grep --frob x a", "head -Z a", "jq --frob . a", "sort -bottom a",
+      "Get-Content a -Frobnicar", "Select-String -Pattern x -OutFile f"]) no(c);
+  });
+  test("los casos legítimos con opciones siguen pasando", () => {
+    for (const c of ["sort archivo", "sort -u a", "sort -k2,2 -t, a", "sort -rn a", "sort --key=2 --numeric-sort a", "sort -t : -k 3 a", "uniq -c", "uniq -f 2 a",
+      "tree -L 2 src", "tree -a -I node_modules", "date +%Y", "date -u", "date -d yesterday", "date --iso-8601=seconds", "date -Iseconds",
+      "head -5 a", "head -n20 a", "tail -n +5 a", "tail -20 a", "grep -rn -A 3 -e foo src", "grep -C2 x a", "grep --include='*.js' -rl x .", "rg -n -g '*.js' foo", "rg --type js -i foo",
+      "ls -1", "ls -la --color=never", "cat -n a", "wc -lc a", "cut -d: -f1 a", "tr -d x", "diff -u a b", "du -sh .", "stat -c %s a", "jq -r '.a' a.json", "jq --arg n v '.[$n]' a.json",
+      "echo --cualquier cosa", "cd -", "find . -maxdepth 2 -name '*.js' -not -path './node_modules/*' -print", "find . -newermt 2024-01-01 -type f",
+      "Get-Content a.txt -Tail 5", "Get-ChildItem -Recurse -Filter *.js", "Select-String -Pattern foo -Path a.txt -SimpleMatch", "ls -Recurse", "dir -Force"]) ok(c);
+  });
+});
+
 describe("normalizarNombreAgente", () => {
   test("recorta, pasa a minúsculas y quita el prefijo de complemento", () => {
     assert.equal(normalizarNombreAgente("revisor"), "revisor");
@@ -148,7 +166,13 @@ describe("medición con los agentes reales (CA-G04)", () => {
   };
   test("los siete agentes de solo lectura existen y traen órdenes que medir", () => {
     const existentes = readdirSync(resolve(RAIZ, "agents")).map((f) => f.replace(/\.md$/, ""));
-    for (const a of AGENTES_SOLO_LECTURA) { assert.ok(existentes.includes(a), a); assert.ok(bloques(a).length > 0, `${a} sin órdenes`); }
+    // E3-06 (plan Fragua 2.0, mantenido por 540 §3.25): los agentes que usa el motor ya no traen órdenes de terminal.
+    const SIN_ORDENES = ["arquitecto"];
+    for (const a of AGENTES_SOLO_LECTURA) {
+      assert.ok(existentes.includes(a), a);
+      if (SIN_ORDENES.includes(a)) assert.equal(bloques(a).length, 0, `${a} vuelve a traer órdenes: quítalo de SIN_ORDENES`);
+      else assert.ok(bloques(a).length > 0, `${a} sin órdenes`);
+    }
   });
   test("las órdenes de lectura de sus instrucciones pasan; los falsos positivos quedan nombrados", () => {
     /** Falsos positivos declarados en el ADR-38: python -c (código arbitrario) y las escrituras de memoria (`cat >> …`). */
@@ -161,5 +185,22 @@ describe("medición con los agentes reales (CA-G04)", () => {
       }
     }
     assert.deepEqual(fallos, [], "órdenes de lectura de los agentes que la lista blanca bloquea sin estar declaradas como falso positivo:\n" + fallos.join("\n"));
+  });
+});
+
+describe("P4: git log, show y diff solo con opciones de su lista", () => {
+  test("una opción que no está, entera, abreviada o delante del subcomando, se rechaza", () => {
+    for (const c of ["git log --outp=f", "git diff --out f", "git show --ou=f", "git diff -U --output=f", "git log -n --output=f", "git log --grep --output=f",
+      "git diff --ext-d", "git log --textco", "git show --textconv", "git log --show-signature", "git log --stdin", "git log --opcion-inventada", "git diff -Z",
+      "git -C . show --outp=f", "git --paginate log", "git -p diff", "git --opcion-inventada log"]) no(c);
+  });
+  test("las formas de lectura habituales siguen pasando", () => {
+    for (const c of ["git log", "git log --oneline -20", "git log -n 5 --stat", "git log -n5 -p -U3 --no-color", "git log --all --graph --decorate --oneline",
+      "git log --format=%H --author=ana --since=2.weeks", "git log --pretty=format:%s main..HEAD", "git log -S foo -i -- src/a.js", "git log -L1,5:a.js",
+      "git log --follow -M90% --name-status -- a.js", "git log --first-parent --no-merges --reverse --date=short",
+      "git diff", "git diff --cached --name-only", "git diff --staged --stat", "git diff -w -b --word-diff HEAD~3 HEAD", "git diff --no-index a b",
+      "git diff --diff-filter=AM --name-only -z", "git diff --quiet --exit-code", "git diff --no-ext-diff --no-textconv", "git diff -- --output",
+      "git show", "git show --stat HEAD~2", "git show -s --format=%B HEAD", "git show HEAD:a.js",
+      "git -C sub --no-pager log -3", "git --git-dir .git --work-tree . diff", "git -P --no-optional-locks show"]) ok(c);
   });
 });

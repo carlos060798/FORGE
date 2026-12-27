@@ -311,19 +311,19 @@ describe('CA-004-03: validarVariante', () => {
 
 describe('CA-003-03 y CA-003-04: la matriz completa supera la validación', () => {
   const claves = CLAVES_PERFIL;
-  test('hay 30 skills fuente, 38 generadas, 38 comandos y 14 roles', () => {
-    assert.deepEqual([SKILLS.length, GENERADAS.length, COMANDOS.length, AGENTES.length], [30, 38, 38, 14]);
+  test('hay 42 skills fuente, 38 generadas, 38 comandos y 18 roles', () => {
+    assert.deepEqual([SKILLS.length, GENERADAS.length, COMANDOS.length, AGENTES.length], [42, 38, 38, 18]);
   });
   for (const clave of claves) {
     test(`${clave}: todas las skills, las generadas y los roles superan la validación`, () => {
       const vs = variantesDePerfil(fuentes, PERFILES[clave]);
-      const esperadas = 30 + 38 + 14 + (tieneComandosPropios(PERFILES[clave]) ? 38 : 0) + (PERFILES[clave].agentes.formato ? 14 : 0);
-      assert.ok(vs.length >= esperadas - 14, `${vs.length} variantes`);
+      const esperadas = 42 + 38 + 18 + (tieneComandosPropios(PERFILES[clave]) ? 38 : 0) + (PERFILES[clave].agentes.formato ? 18 : 0);
+      assert.ok(vs.length >= esperadas - 18, `${vs.length} variantes`);
       /** @type {string[]} */ const malos = [];
       for (const v of vs) for (const e of v.errores) malos.push(`${v.origen} → ${v.ruta}: ${e}`);
       assert.deepEqual(malos, []);
-      assert.equal(vs.filter((v) => v.tipo === 'skill').length, 30 + (tieneComandosPropios(PERFILES[clave]) ? 0 : 0) + 38, 'skills fuente + generadas');
-      assert.equal(vs.filter((v) => v.tipo === 'rol').length, 14);
+      assert.equal(vs.filter((v) => v.tipo === 'skill').length, 42 + (tieneComandosPropios(PERFILES[clave]) ? 0 : 0) + 38, 'skills fuente + generadas');
+      assert.equal(vs.filter((v) => v.tipo === 'rol').length, 18);
       assert.equal(vs.filter((v) => v.tipo === 'comando').length, tieneComandosPropios(PERFILES[clave]) ? 38 : 0);
       const permitidos = [PERFILES[clave].comandos.argumentos, PERFILES[clave].sustituciones.argumentosEnSkill].filter((x) => typeof x === 'string');
       for (const v of vs) assert.deepEqual(marcadoresSinResolver(v.contenido, { permitir: permitidos }), [], v.origen);

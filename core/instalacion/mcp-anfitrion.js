@@ -151,7 +151,7 @@ export function planMcp(clave, opciones = {}) {
 
   const args = [...(lanzador.args ?? []), 'mcp', '--perfil', perfilServidor, ...(opciones.cwd ? ['--cwd', opciones.cwd] : [])];
   if (transporte === 'stdio' && lanzador.command === 'fragua') {
-    avisos.push('`fragua` debe estar instalado y en el PATH (el paquete aún no está publicado en npm: no verificado); en Windows el binario global es un `.cmd` y algunas herramientas no lo lanzan sin `cmd /c` (no verificado): si no arranca, usa `lanzador` con `node` y la ruta de `cli/index.js`');
+    avisos.push('`fragua` debe estar instalado y en el PATH; en Windows el binario global es un `.cmd` y algunas herramientas no lo lanzan sin `cmd /c` (no verificado): si no arranca, usa `lanzador` con `node` y la ruta de `cli/index.js`');
   }
   const variableEntorno = transporte === 'http' ? VARIABLE_TOKEN : null;
   if (transporte === 'http') {

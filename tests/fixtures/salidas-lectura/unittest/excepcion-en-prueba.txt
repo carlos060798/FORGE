@@ -1,0 +1,37 @@
+# Salida real de un ejecutor de pruebas en el entorno aislado de FORGE. NO editar a mano:
+# se regenera con `node tests/fixtures/salidas-ejecutores/capturar.mjs --lectura`.
+ejecutor: unittest
+situacion: excepcion-en-prueba
+descripcion: una prueba con nombre falla por una excepción dentro de la prueba (el código devuelve nulo)
+version: Python 3.12.16
+imagen: python:3.12-slim@sha256:4840d514c583a4d3d8cad3940e68dee6f0f6f3635c12fcd0a3d74c21a5b93a54 (base python:3.12-slim@sha256:4840d514c583a4d3d8cad3940e68dee6f0f6f3635c12fcd0a3d74c21a5b93a54; sha256:4840d514c583a4d3d8cad3940e68dee6f0f6f3635c12fcd0a3d74c21a5b93a54)
+comando: python -m unittest discover
+lenguaje: python
+archivo_alterado: calc.py
+fecha: 2026-12-26
+codigo_salida: 1
+tiempo_agotado: false
+memoria_agotada: false
+duracion_ms: 12894
+=====STDOUT=====
+
+=====STDERR=====
+test_es_par (test_calc.CalcTest.test_es_par) ... ok
+test_formatea (test_calc.CalcTest.test_formatea) ... ERROR
+test_suma (test_calc.CalcTest.test_suma) ... ok
+
+======================================================================
+ERROR: test_formatea (test_calc.CalcTest.test_formatea)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/deps/work/test_calc.py", line 14, in test_formatea
+    self.assertEqual(formatea(3).upper(), "N=3")
+                     ^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'upper'
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.011s
+
+FAILED (errors=1)
+
+=====FIN=====

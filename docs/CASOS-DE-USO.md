@@ -15,8 +15,8 @@
 | Interfaz web con pruebas unitarias | Medio | El código se prueba; las pruebas en navegador solo se piden al modelo |
 | Página web estática | Camino aparte | No se ejecuta nada: se lee y se comprueba ([CAMINO-LIGERO.md](CAMINO-LIGERO.md)) |
 | Monorepo | Bajo | El lenguaje y las dependencias se detectan en la raíz |
-| Rust | Solo sin aislamiento | Hay ejecutor en el modo clásico, que corre en tu equipo y hay que pedirlo; el ciclo aislado no tiene imagen |
-| Java, C#, Ruby, PHP y otros | No | El ciclo no empieza y el modo clásico tampoco tiene ejecutor: la orden se detiene |
+| Rust | No | El ciclo aislado no tiene imagen y el motor clásico se retiró: la orden se detiene |
+| Java, C#, Ruby, PHP y otros | No | El ciclo no empieza: la orden se detiene |
 | Proyecto con secretos en archivos de nombre poco corriente | Riesgo | Se vetan por nombre y formato; un nombre inesperado llega al modelo |
 | Repositorio ajeno que no conoces | No recomendado | Las defensas reducen el riesgo, no lo eliminan: el núcleo del sistema es compartido y preparar las dependencias usa red |
 
@@ -42,9 +42,9 @@ El servidor de herramientas con el perfil `verificacion` expone solo la comproba
 
 La API HTTP local, con credencial, permite lanzar tareas, consultar su estado y decidir pausas con las mismas comprobaciones que la orden; no lanza en tu equipo, sin aislamiento, tareas que lleguen en una petición ([api-http.md](api-http.md)). Probada con pruebas automáticas, no en un uso real.
 
-### Traer un proyecto de Spec Kit u OpenSpec
+### Llevar la especificación a otro agente
 
-`fragua import` lee sus formatos y `fragua export` hace el camino inverso ([referencia-cli.md](referencia-cli.md)). La intención es que Fragua pueda usarse como capa de verificación junto a otro método de especificación; con proyectos reales de esos formatos, no verificado.
+`fragua export` escribe la especificación, el plan y las tareas en archivos que otro agente puede leer, y `fragua import` vuelve a leer esos mismos archivos ([referencia-cli.md](referencia-cli.md)). Es un formato propio de Fragua, inspirado en Spec Kit y OpenSpec: no lee proyectos reales de esas herramientas y ellas no lo validan.
 
 ### Enseñar ingeniería de software con IA
 

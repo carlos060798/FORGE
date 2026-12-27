@@ -1,4 +1,4 @@
-# Índice de la documentación de Fragua (antes FORGE) 5.0.0-beta.1
+# Índice de la documentación de Fragua (antes FORGE) 5.0.0-beta.3
 
 > **Fragua es experimental.** No la uses en producción ni sobre código que no puedas perder. Qué es, qué hace y qué no, con simulaciones: [QUE-ES-FRAGUA.md](QUE-ES-FRAGUA.md).
 
@@ -68,6 +68,7 @@ Dos puertas: [Quiero crear algo](QUIERO-CREAR-ALGO.md) (no programas) y [Quiero 
 2. [getting-started.md](getting-started.md): requisitos, opciones de `fragua init` (incluido el perfil completo) y `fragua doctor`; el recorrido de cinco comandos está en el documento anterior y no se repite.
 3. [EJEMPLO-API-REST.md](EJEMPLO-API-REST.md): recorrido largo de una API, con salidas de ejemplo.
 4. [examples.md](examples.md): ejemplos de uso; ninguno se ejecutó en su última revisión.
+- [TUTORIAL-SISTEMA-DE-NOTAS.md](TUTORIAL-SISTEMA-DE-NOTAS.md): un recorrido real, de la idea al programa, con sus tropiezos (construcción con suscripción, experimental).
 
 ### Guías: resolver una tarea
 
@@ -100,8 +101,8 @@ Dos puertas: [Quiero crear algo](QUIERO-CREAR-ALGO.md) (no programas) y [Quiero 
 - [CATALOGO-DE-FUNCIONALIDADES.md](CATALOGO-DE-FUNCIONALIDADES.md): qué hace cada parte, con qué archivo y en qué estado.
 - [referencia-cli.md](referencia-cli.md): todos los subcomandos, opciones, códigos de salida y variables de entorno.
 - [configuration.md](configuration.md): todas las claves de `sdd.config.yaml`.
-- [agents.md](agents.md): los 14 agentes, roles y herramientas.
-- [tools.md](tools.md): las 30 skills, por categoría. [INVENTARIO-AGENTES-Y-SKILLS.md](INVENTARIO-AGENTES-Y-SKILLS.md): inventario generado por script.
+- [agents.md](agents.md): los 18 agentes, roles y herramientas.
+- [tools.md](tools.md): las 42 skills, por categoría. [INVENTARIO-AGENTES-Y-SKILLS.md](INVENTARIO-AGENTES-Y-SKILLS.md): inventario generado por script.
 - [workflows.md](workflows.md): etapas del pipeline y sus flags.
 - [DETECTORES-DE-RIESGO.md](DETECTORES-DE-RIESGO.md): qué señales de riesgo detecta Fragua en tus archivos, con la tasa medida.
 - [api-reference.md](api-reference.md): las APIs públicas del paquete.
@@ -127,7 +128,7 @@ Dos puertas: [Quiero crear algo](QUIERO-CREAR-ALGO.md) (no programas) y [Quiero 
 - [memoria-semantica.md](memoria-semantica.md): índice de memoria por agente.
 - [ANFITRIONES.md](ANFITRIONES.md): qué recibe Claude Code y qué recibe cada otra herramienta de código.
 - [RELACION-CON-CLAUDE-CODE.md](RELACION-CON-CLAUDE-CODE.md): qué usa Fragua de Claude Code y qué no.
-- Decisiones de arquitectura: [../.sdd/arquitectura/](https://github.com/carlos060798/FORGE/tree/main/.sdd/arquitectura) (un ADR por decisión). Especificaciones: [../.sdd/INDICE.md](https://github.com/carlos060798/FORGE/blob/main/.sdd/INDICE.md).
+- Decisiones de arquitectura: [../.sdd/arquitectura/](https://github.com/carlos060798/FORGE/tree/main/.sdd/arquitectura) (un ADR por decisión). Especificaciones: [../.sdd/INDICE.md](https://github.com/carlos060798/FORGE/blob/main/.sdd/INDICE.md). Los ADR 26 a 50 llevan fechas de redacción anteriores (del 2026-11-11 al 2026-12-03, la mayoría de noviembre) y entraron en git el 2026-12-04.
 
 ### Estado, garantías y límites
 
@@ -138,6 +139,7 @@ Dos puertas: [Quiero crear algo](QUIERO-CREAR-ALGO.md) (no programas) y [Quiero 
 - [SOPORTE-POR-HERRAMIENTA.md](SOPORTE-POR-HERRAMIENTA.md): estado real por herramienta, con lo observado y lo no observado.
 - ⚠️ [PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md) y [limitations.md](limitations.md): incidencias con su evidencia y tabla corta de límites; algunos límites constan solo en el segundo.
 - 🔐 [SEGURIDAD-PARA-NOTECNICOS.md](SEGURIDAD-PARA-NOTECNICOS.md) y [../SECURITY.md](../SECURITY.md): seguridad sin jerga y cómo reportar.
+- 🧪 [EVIDENCIA-DE-PRUEBAS.md](EVIDENCIA-DE-PRUEBAS.md): qué se construyó para probar Fragua, qué se intervino y qué no se ha probado.
 - 📏 [COBERTURA.md](COBERTURA.md): cobertura de pruebas por archivo.
 - `PRUEBA-MANUAL-F5.md` (documento interno, no publicado): guion para probar Fragua en Codex o Cursor y anotar qué funcionó. Sin ejecutar.
 - `PRUEBAS-DEL-DUENO.md` (documento interno, no publicado): lo que solo puede probar el dueño antes de publicar (herramientas con modelo real, medición, aislamiento sin Docker y repositorio remoto). Sin ejecutar.
@@ -173,6 +175,6 @@ Borradores de anuncio de la beta, sin publicar (`anuncio/anuncio-es.md` y `anunc
 
 ---
 
-**Última actualización:** 2026-12-06 · **Versión:** 5.0.0-beta.1 (experimental) · **Historial:** [../CHANGELOG.md](../CHANGELOG.md)
+**Última actualización:** 2026-12-06 · **Versión:** 5.0.0-beta.3 (experimental) · **Historial:** [../CHANGELOG.md](../CHANGELOG.md)
 
 > FORGE pasa a llamarse **Fragua** (paquete `fragua`). Los documentos conservan el nombre con el que se escribieron; la equivalencia está en el README.

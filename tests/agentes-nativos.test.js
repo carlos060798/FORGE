@@ -83,7 +83,7 @@ describe("agenteANativo", () => {
       assert.ok(!/"edit"/.test(c), `copilot ${a}`);
     }
   });
-  test("Gemini: genera los 14 con herramientas de la lista confirmada el 2026-11-11 (geminicli.com/docs/tools)", () => {
+  test("Gemini: genera los 18 con herramientas de la lista confirmada el 2026-11-11 (geminicli.com/docs/tools)", () => {
     const CONFIRMADAS = ["read_file", "write_file", "replace", "glob", "grep_search", "run_shell_command", "web_fetch", "google_web_search"];
     for (const a of agentes) {
       const r = /** @type {any} */ (agenteANativo("gemini", a, texto(a), opciones));
@@ -138,7 +138,7 @@ describe("Antigravity (CA-003-01 a CA-003-04)", () => {
   const generar = (/** @type {string} */ a) => /** @type {any} */ (agenteANativo("antigravity", a, texto(a), opciones));
   const herramientasDeSalida = (/** @type {string} */ contenido) => [...contenido.matchAll(/^ {2}- (\S+)$/gm)].map((m) => m[1]);
 
-  test("genera los 14 en .agents/agents/<nombre>.md con name, description y solo herramientas confirmadas", () => {
+  test("genera los 18 en .agents/agents/<nombre>.md con name, description y solo herramientas confirmadas", () => {
     for (const a of agentes) {
       const r = generar(a);
       assert.equal(r.ruta, `.agents/agents/${a}.md`, a);
@@ -282,13 +282,13 @@ describe("agentes de solo lectura sin terminal (fuera de Claude Code no hay guar
 describe("forge init escribe los agentes nativos", () => {
   /** @type {Record<string, [string, string, number]>} */
   const esperado = {
-    copilot: [".github/agents", ".agent.md", 14], cursor: [".cursor/agents", ".md", 14], codex: [".codex/agents", ".toml", 14],
-    opencode: [".opencode/agents", ".md", 14], kiro: [".kiro/agents", ".json", 14], gemini: [".gemini/agents", ".md", 14],
+    copilot: [".github/agents", ".agent.md", 18], cursor: [".cursor/agents", ".md", 18], codex: [".codex/agents", ".toml", 18],
+    opencode: [".opencode/agents", ".md", 18], kiro: [".kiro/agents", ".json", 18], gemini: [".gemini/agents", ".md", 18],
   };
   for (const [clave, [carpeta, ext, n]] of Object.entries(esperado)) {
     test(`${clave}: ${n} agentes en ${carpeta}; una segunda pasada no avisa; un archivo ajeno no se pisa`, () => {
       const cwd = temporal("forge-an-"), home = temporal("forge-an-h-");
-      // Los 14 agentes son de la instalación completa
+      // Los 18 agentes son de la instalación completa
       const r = forge(cwd, home, "init", "--integracion", clave, "--perfil", "completo");
       assert.equal(r.status, 0, r.salida);
       const lista = readdirSync(join(cwd, ...carpeta.split("/"))).filter((x) => x.endsWith(ext));
@@ -324,8 +324,8 @@ describe("una sola fuente de «solo lectura»", () => {
     assert.ok(guardian.includes("new Set(AGENTES_SOLO_LECTURA)"), "el guardián importa la lista, no la duplica");
     assert.ok(!guardian.includes("'disenador-api'"), "el guardián no repite nombres de agentes");
   });
-  test("ningún agente de solo lectura declara herramientas de escritura en su cabecera (14 agentes cruzados)", () => {
-    assert.equal(agentes.length, 14);
+  test("ningún agente de solo lectura declara herramientas de escritura en su cabecera (18 agentes cruzados)", () => {
+    assert.equal(agentes.length, 18);
     for (const a of agentes) {
       const declaradas = aClaude(herramientasNeutralesDe(separarCabecera(texto(a)).campos).neutrales);
       if (SOLO_LECTURA.includes(a)) assert.deepEqual(declaradas.filter((h) => ESCRIBE.includes(h)), [], `${a} es de solo lectura pero declara escritura`);

@@ -1,0 +1,54 @@
+# Salida real de un ejecutor de pruebas en el entorno aislado de FORGE. NO editar a mano:
+# se regenera con `node tests/fixtures/salidas-ejecutores/capturar.mjs --lectura`.
+ejecutor: pytest
+situacion: sintaxis
+descripcion: error de sintaxis en el código bajo prueba
+version: pytest 9.1.1 · Python 3.12.16
+imagen: forge-sbx:python-644f0d356b7f6f58 (base python:3.12-slim@sha256:4840d514c583a4d3d8cad3940e68dee6f0f6f3635c12fcd0a3d74c21a5b93a54; sha256:102784c227f5fbb39135cb237327259ab1851a834631e3c788ba6c9abeeaa9d6)
+comando: python -m pytest
+lenguaje: python
+archivo_alterado: calc.py
+fecha: 2026-12-26
+codigo_salida: 2
+tiempo_agotado: false
+memoria_agotada: false
+duracion_ms: 20489
+=====STDOUT=====
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0
+rootdir: /deps/work
+collected 0 items / 1 error
+
+==================================== ERRORS ====================================
+_____________________ ERROR collecting tests/test_calc.py ______________________
+/usr/local/lib/python3.12/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/usr/local/lib/python3.12/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/usr/local/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1387: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/usr/local/lib/python3.12/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+tests/test_calc.py:1: in <module>
+    from calc import suma, es_par, formatea
+E     File "/deps/work/calc.py", line 2
+E       return a +
+E                 ^
+E   SyntaxError: invalid syntax
+=========================== short test summary info ============================
+ERROR tests/test_calc.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+=============================== 1 error in 1.50s ===============================
+
+=====STDERR=====
+
+=====FIN=====

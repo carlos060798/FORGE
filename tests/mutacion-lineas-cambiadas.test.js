@@ -232,7 +232,7 @@ describe("alcanceDeLaTarea — líneas cambiadas y, si acorn entiende el archivo
 // ── medirMutacion con el contenido original ──────────────────────────────────
 
 describe("medirMutacion — con el original de un archivo que ya existía", () => {
-  const proyecto = () => escribir(tmp("forge-mlin-"), { "package.json": "{\"type\":\"module\"}", "src/reglas.js": NUEVO, "tests/reglas.test.js": "// de la tarea\n" });
+  const proyecto = () => escribir(tmp("forge-mlin-"), { "package.json": "{\"type\":\"module\",\"scripts\":{\"test\":\"node --test\"}}", "src/reglas.js": NUEVO, "tests/reglas.test.js": "// de la tarea\n" });
 
   test("reproducción del hallazgo: sin el original, la muestra cae en código ajeno a la tarea y la puntuación se hunde", async () => {
     const cwd = proyecto();
@@ -384,7 +384,7 @@ describe("ciclo completo — una tarea que cambia una función de un archivo gra
 
   /** @param {{ coder: string, motor?: any }} o */
   function entorno(o) {
-    const cwd = escribir(tmp("forge-mlin-ciclo-"), { "package.json": "{\"type\":\"module\"}", "src/reglas.js": ORIGINAL });
+    const cwd = escribir(tmp("forge-mlin-ciclo-"), { "package.json": "{\"type\":\"module\",\"scripts\":{\"test\":\"node --test\"}}", "src/reglas.js": ORIGINAL });
     const eventos = [];
     const guion = {
       arquitecto: ['{"pasos":["implementar"],"archivosObjetivo":["src/reglas.js"]}'],
@@ -429,7 +429,7 @@ describe("ciclo completo — una tarea que cambia una función de un archivo gra
 
   test("si la tarea solo añade algo que no se puede alterar, la medición se omite y lo explica", async () => {
     const soloComentario = ORIGINAL.replace(`export function regla${TOCADA}(valor) {`, `// regla setenta\nexport function regla${TOCADA}(valor) {`);
-    const cwd = escribir(tmp("forge-mlin-ciclo-"), { "package.json": "{\"type\":\"module\"}", "src/reglas.js": ORIGINAL });
+    const cwd = escribir(tmp("forge-mlin-ciclo-"), { "package.json": "{\"type\":\"module\",\"scripts\":{\"test\":\"node --test\"}}", "src/reglas.js": ORIGINAL });
     const eventos = [];
     const guion = {
       arquitecto: ['{"pasos":["implementar"],"archivosObjetivo":["src/reglas.js"]}'],

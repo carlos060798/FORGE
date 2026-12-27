@@ -1,21 +1,26 @@
 /**
- * core/adapters/speckit-adapter.js — Adaptador Spec Kit portable (sin LLM)
+ * core/adapters/speckit-adapter.js — Adaptador «speckit»: traspaso en archivos (sin LLM)
  *
- * Modo v1: FORGE produce artefactos Spec Kit que cualquier agente puede consumir
- * sin necesidad de tener FORGE instalado ni acceso a Claude Code.
+ * Escribe un traspaso en Markdown que otro agente puede leer. Es un formato propio de
+ * Fragua, inspirado en Spec Kit: las herramientas de Spec Kit no lo leen ni lo validan.
  *
  * Flujo:
  *   1. Lee el .sdd/ actual y el estado del pipeline
- *   2. Genera un "prompt de tarea" en formato Spec Kit (spec.md + instrucción)
+ *   2. Genera un "prompt de tarea" en Markdown propio (spec.md + instrucción)
  *   3. Escribe los artefactos en el directorio de export
  *   4. Retorna las rutas generadas — el agente externo los consume
+ *
+ * La especificación y el plan salen byte a byte y son los del cambio activo; no sobrescribe nada (E2-08).
  *
  * Este adaptador NO llama a ningún LLM. Es determinista y testeable en CI puro.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ForgeAdapter } from './adapter-interface.js';
+import { leerDocumento, leerPlan, leerSpec } from './documentos-del-cambio.js';
+import { crearArchivo, crearDirectorio } from '../escritura-segura.js';
+import { leerEstadoProyecto } from '../state-store.js';
 
 // Mapa de pasos del pipeline a instrucciones estándar
 const INSTRUCCIONES_POR_PASO = {
@@ -32,10 +37,11 @@ const INSTRUCCIONES_POR_PASO = {
 
 export class SpecKitAdapter extends ForgeAdapter {
   get nombre() { return 'speckit'; }
-  get descripcion() { return 'Adaptador Spec Kit portable — genera artefactos consumibles sin Fragua ni una herramienta concreta'; }
+  get descripcion() { return 'Traspaso en archivos (formato propio, inspirado en Spec Kit; no conforme) — otro agente puede leerlo'; }
 
   disponible() { return true; } // siempre disponible como fallback
 
+  /** @param {any} tarea */
   async ejecutar(tarea) {
     const { valid, errors } = this.validarTarea(tarea);
     if (!valid) return this.error(`Tarea inválida: ${errors.join('; ')}`);
@@ -44,73 +50,66 @@ export class SpecKitAdapter extends ForgeAdapter {
     const outDir = join(cwd, 'speckit-handoff');
 
     try {
-      const { estado, ir, spec } = this.#leerArtefactos(cwd);
-      const artefactosGenerados = this.#generarSpecKit(tarea, estado, ir, spec, outDir);
+      const { estado, ir, spec, plan } = this.#leerArtefactos(cwd);
+      const artefactosGenerados = this.#generarSpecKit(tarea, estado, ir, spec, plan, outDir);
 
       return this.exito({
-        resultado: `Spec Kit generado en ${outDir}`,
+        resultado: `Traspaso escrito en ${outDir}`,
         artefactos: artefactosGenerados,
         estado,
       });
     } catch (e) {
-      return this.error(`Error generando Spec Kit: ${e.message}`);
+      return this.error(`Error escribiendo el traspaso: ${/** @type {Error} */ (e).message}`);
     }
   }
 
+  /** @param {string} cwd */
   #leerArtefactos(cwd) {
-    const leer = (ruta) => {
+    const leerJson = (/** @type {string} */ ruta) => {
       const p = join(cwd, ruta);
-      if (!existsSync(p)) return null;
-      try { return readFileSync(p, 'utf8'); } catch { return null; }
+      return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null;
     };
-
-    const estadoRaw = leer('.sdd/estado.json');
-    const irRaw     = leer('.sdd/ir.json');
-    const spec      = leer('.sdd/spec.md');
+    const estado = existsSync(join(cwd, '.sdd', 'estado.json')) ? leerEstadoProyecto(cwd) : { pipeline_step: 'idea' };
 
     return {
-      estado: estadoRaw ? JSON.parse(estadoRaw) : { pipeline_step: 'idea' },
-      ir:     irRaw     ? JSON.parse(irRaw)     : null,
-      spec,
+      estado,
+      ir:   leerJson('.sdd/ir.json'),
+      // Proyectos antiguos: la especificación y el plan sueltos en .sdd/
+      spec: leerSpec(cwd, estado) ?? leerDocumento(cwd, join(cwd, '.sdd', 'spec.md')),
+      plan: leerPlan(cwd, estado) ?? leerDocumento(cwd, join(cwd, '.sdd', 'plan.md')),
     };
   }
 
-  #generarSpecKit(tarea, estado, ir, spec, outDir) {
-    mkdirSync(outDir, { recursive: true });
-    const generados = [];
+  #generarSpecKit(tarea, estado, ir, spec, plan, outDir) {
+    const cwd = tarea.cwd ?? process.cwd();
     const paso = estado?.pipeline_step ?? 'idea';
 
-    // 1. TASK.md — instrucción de tarea para el agente externo
-    const taskMd = this.#generarTaskMd(tarea, paso, estado);
-    writeFileSync(join(outDir, 'TASK.md'), taskMd);
-    generados.push('speckit-handoff/TASK.md');
-
-    // 2. spec.md — especificación del producto (si existe)
-    if (ir) {
-      const specMd = this.#generarSpecMd(ir);
-      writeFileSync(join(outDir, 'spec.md'), specMd);
-      generados.push('speckit-handoff/spec.md');
-    } else if (spec) {
-      writeFileSync(join(outDir, 'spec.md'), spec);
-      generados.push('speckit-handoff/spec.md');
-    }
-
-    // 3. pipeline-state.json — estado del pipeline en formato portable
+    // pipeline-state.json — estado del pipeline en formato portable
     const pipelineState = {
       step: paso,
       agente: tarea.agente,
       tier:   tarea.tier ?? 'medium',
-      artefactos_disponibles: this.#listarArtefactos(tarea.cwd ?? process.cwd()),
+      artefactos_disponibles: this.#listarArtefactos(cwd, [spec, plan]),
       generado_en: new Date().toISOString(),
     };
-    writeFileSync(join(outDir, 'pipeline-state.json'), JSON.stringify(pipelineState, null, 2));
-    generados.push('speckit-handoff/pipeline-state.json');
 
-    // 4. README.md — instrucciones de consumo para el agente externo
-    writeFileSync(join(outDir, 'README.md'), this.#generarReadme(tarea, paso));
-    generados.push('speckit-handoff/README.md');
+    /** @type {[string, string|Buffer, string?][]} nombre, contenido y qué es (para el README) */
+    const archivos = [['TASK.md', this.#generarTaskMd(tarea, paso, estado), 'Instrucción de tarea para el agente']];
+    if (spec) archivos.push(['spec.md', spec.contenido, 'La especificación activa, tal como está en el proyecto']);
+    if (plan) archivos.push(['plan.md', plan.contenido, 'El plan de ese mismo cambio, tal como está en el proyecto']);
+    if (ir) archivos.push(['producto.md', this.#generarSpecMd(ir), 'Resumen del producto']);
+    archivos.push(['pipeline-state.json', JSON.stringify(pipelineState, null, 2), 'Estado actual del pipeline']);
+    archivos.push(['README.md', this.#generarReadme(tarea, paso, archivos)]);
 
-    return generados;
+    // Falla ANTES de escribir: ni se pisa un archivo ni queda un traspaso mezclado con el anterior
+    const ocupados = archivos.map(([n]) => n).filter((n) => lstatSync(join(outDir, n), { throwIfNoEntry: false }) !== undefined);
+    if (ocupados.length > 0) {
+      throw new Error(`En ${outDir} ya existe: ${ocupados.join(', ')}. No se sobrescribe nada; borra o mueve el traspaso anterior y repite.`);
+    }
+    crearDirectorio(cwd, outDir);
+    for (const [nombre, contenido] of archivos) crearArchivo(cwd, join(outDir, nombre), contenido);
+
+    return archivos.map(([n]) => `speckit-handoff/${n}`);
   }
 
   #generarTaskMd(tarea, paso, estado) {
@@ -179,9 +178,9 @@ export class SpecKitAdapter extends ForgeAdapter {
     return lineas.join('\n');
   }
 
-  #generarReadme(tarea, paso) {
+  #generarReadme(tarea, paso, archivos) {
     return [
-      '# FORGE Spec Kit Handoff',
+      '# Traspaso de Fragua (formato propio)',
       '',
       'Este directorio contiene los artefactos necesarios para que un agente externo',
       'continúe el pipeline FORGE sin necesidad de tener FORGE instalado.',
@@ -190,25 +189,24 @@ export class SpecKitAdapter extends ForgeAdapter {
       '',
       '| Archivo | Contenido |',
       '|---|---|',
-      '| `TASK.md` | Instrucción de tarea para el agente |',
-      '| `spec.md` | Especificación del producto |',
-      '| `pipeline-state.json` | Estado actual del pipeline |',
+      ...archivos.map(([n, , que]) => `| \`${n}\` | ${que} |`),
       '',
       '## Cómo usar',
       '',
       '1. Abre `TASK.md` y sigue las instrucciones',
-      '2. Lee `spec.md` para entender el contexto del producto',
+      '2. Lee los demás archivos de la tabla para entender el cambio',
       '3. Actualiza los artefactos `.sdd/` en el proyecto raíz',
       '',
-      `Generado por FORGE SpecKit Adapter — paso \`${paso}\` — agente \`${tarea.agente}\``,
+      `Generado por el adaptador «speckit» de Fragua — paso \`${paso}\` — agente \`${tarea.agente}\``,
     ].join('\n');
   }
 
-  #listarArtefactos(cwd) {
+  /** @param {string} cwd @param {any[]} documentos */
+  #listarArtefactos(cwd, documentos) {
     const candidatos = [
       '.sdd/ir.json', '.sdd/estado.json', '.sdd/spec.md',
       '.sdd/plan.md', '.sdd/estado-tareas.json',
     ];
-    return candidatos.filter(p => existsSync(join(cwd, p)));
+    return [...new Set([...candidatos.filter(p => existsSync(join(cwd, p))), ...documentos.filter(Boolean).map(d => d.ruta)])];
   }
 }

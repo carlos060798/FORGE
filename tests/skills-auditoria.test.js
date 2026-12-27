@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Auditoría de las 30 skills fuente contra el estándar abierto (https://agentskills.io/specification) y las convenciones del
+ * Auditoría de las 42 skills fuente contra el estándar abierto (https://agentskills.io/specification) y las convenciones del
  * spike 2026-12-03-transversalidad (§1 a §5, §7.5). Spec 2026-12-03-limpieza-de-contenido, R001 (CA-001-01 a CA-001-07).
  * Solo lee las fuentes: sin red, sin modelos.
  */
@@ -22,6 +22,8 @@ export const UMBRALES = Object.freeze({
 });
 
 const SUBCARPETAS_PERMITIDAS = ["scripts", "references", "assets"];
+/** `vercel-deploy` la inicia solo la persona: lleva una clave de Claude Code, que lee `skills/` tal cual (publicar-lo-pide-la-persona.test.js). */
+const PROPIOS = (/** @type {string} */ n) => (n === "vercel-deploy" ? ["disable-model-invocation"] : []);
 const CAMPOS_ESTANDAR = ["name", "description", "license", "compatibility", "metadata", "allowed-tools"];
 /** Fórmulas con las que una descripción dice cuándo usar la skill. */
 const CUANDO = /\b(?:[úu]sala|[úu]salo|usar|usa esta|se invoca|se activa|inv[óo]cala|cuando|al pedir|tras|antes de|si el usuario|si la persona)\b/i;
@@ -69,8 +71,8 @@ function enlacesRelativos(texto) {
 }
 
 describe("R001: auditoría de las skills fuente", () => {
-  test("hay 30 skills y cada carpeta tiene su SKILL.md", () => {
-    assert.equal(carpetas.length, 30, carpetas.join(", "));
+  test("hay 42 skills y cada carpeta tiene su SKILL.md", () => {
+    assert.equal(carpetas.length, 42, carpetas.join(", "));
     for (const n of carpetas) assert.ok(existsSync(join(ROOT, "skills", n, "SKILL.md")), `${n}: falta SKILL.md`);
   });
 
@@ -136,9 +138,9 @@ describe("R001: auditoría de las skills fuente", () => {
   test("CA-001-05: cabecera solo con campos del estándar y allowed-tools como cadena sin comas ni lista", () => {
     for (const n of carpetas) {
       const md = leer(n);
-      assert.deepEqual(validarSkill(n, md, { estricto: true }), [], n);
+      assert.deepEqual(validarSkill(n, md, { estricto: true, camposPropios: PROPIOS(n) }), [], n);
       const { campos, bloques } = separarCabecera(md);
-      for (const k of [...campos.keys(), ...bloques.keys()]) assert.ok(CAMPOS_ESTANDAR.includes(k), `${n}: campo ${k}`);
+      for (const k of [...campos.keys(), ...bloques.keys()]) assert.ok(CAMPOS_ESTANDAR.includes(k) || PROPIOS(n).includes(k), `${n}: campo ${k}`);
       assert.ok(!bloques.has("allowed-tools"), `${n}: allowed-tools como lista YAML`);
       const t = campos.get("allowed-tools");
       if (t !== undefined) {

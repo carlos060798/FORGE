@@ -6,7 +6,7 @@ allowed-tools: Bash Read Edit Grep
 metadata:
   forge-tools: "[\"Bash\", \"Read\", \"Edit\", \"Grep\"]"
   forge-version: "2.0.0"
-  forge-author: "SDD-ES Orchestrator"
+  forge-author: "Fragua Orchestrator"
 ---
 
 # GitHub Connect Skill
@@ -63,6 +63,6 @@ La credencial va en el entorno (`GITHUB_TOKEN`). No pidas que la peguen en el ch
 
 El orden de los pasos, en [`references/pasos-del-flujo.md`](references/pasos-del-flujo.md); qué decir ante cada fallo, en [`references/manejo-de-errores.md`](references/manejo-de-errores.md).
 
-## Integración con SDD-ES
+## Integración con Fragua
 
 Se invoca desde el PASO 4 de `sdd.constitucion` cuando la persona responde que sí a guardar el proyecto en GitHub. También se puede pedir a mano («conéctame a GitHub»).

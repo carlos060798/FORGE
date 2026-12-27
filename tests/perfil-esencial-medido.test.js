@@ -9,7 +9,8 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { PERFILES } from "../core/instalacion/perfiles.js";
+import { ALIAS_RETIRADOS } from "../core/instalacion/catalogo.js";
+import { PERFILES, AGENTES_DE_RUTA, COMANDOS_DE_RUTA, SKILLS_DE_RUTA } from "../core/instalacion/perfiles.js";
 import { leerConfigCiclo, leerRutasProtegidas } from "../core/ciclo/config.js";
 import { leerPuertas } from "../core/puertas/config.js";
 import { leerConfigLlm } from "../core/llm-providers/index.js";
@@ -61,16 +62,20 @@ function instalar(...args) {
   return { cwd, home, salida: r.salida };
 }
 
+/** El perfil esencial a secas: la ruta guiada, la de por defecto, le suma el diseño (se mide aparte, abajo). */
+const SOLO_ESENCIAL = ["--ruta", "tecnico", "--perfil", "esencial"];
+
 describe("perfil esencial medido (claude)", () => {
   /** @type {{ cwd: string, home: string, salida: string }} */ let e;
-  before(() => { e = instalar("--integracion", "claude"); }, { timeout: 200_000 });
+  before(() => { e = instalar("--integracion", "claude", ...SOLO_ESENCIAL); }, { timeout: 200_000 });
 
-  test("CA-001-04: topes de tamaño: 6 agentes, 9 instrucciones de apoyo y 180 líneas de configuración", () => {
+  test("CA-001-04: topes de tamaño: 6 agentes, 7 instrucciones de apoyo y 180 líneas de configuración", () => {
     const agentes = nombres(join(e.cwd, ".claude", "agents"));
     const skills = nombres(join(e.cwd, ".claude", "skills"));
-    const lineas = texto(e.cwd, ".sdd", "sdd.config.yaml").split("\n").length;
+    // Se mide la configuración corta: sin lo que añaden las opciones explícitas de esta medida (ruta e instalacion)
+    const lineas = texto(e.cwd, ".sdd", "sdd.config.yaml").replace(/^ruta:.*\n/m, "").replace(/^instalacion:.*\n(?:[ \t]+.*\n?)*/m, "").trimEnd().split("\n").length;
     assert.ok(agentes.length <= 6, `${agentes.length} agentes`);
-    assert.ok(skills.length <= 9, `${skills.length} skills: ${skills}`);
+    assert.ok(skills.length <= 7, `${skills.length} skills: ${skills}`);
     assert.ok(lineas <= 180, `${lineas} líneas de configuración`);
   });
 
@@ -81,9 +86,16 @@ describe("perfil esencial medido (claude)", () => {
   });
 
   test("CA-001-02: toda skill que las órdenes esenciales mandan usar está instalada", () => {
+    // J-08: desplegar es opcional. `/forge` nombra la skill de despliegue; la orden dice cómo instalar lo que falta (perfil completo).
+    // 540 §1: el diseño no entra en el esencial (sus topes se miden con la ruta guiada); `/forge` dice cómo instalarlo.
+    const OPCIONALES = { forge: ["vercel-deploy", "diagramas", "entrevista-de-diseno", "microtexto", "presentar-diseno"] };
     for (const c of ESENCIAL.comandos) {
       const t = texto(ROOT, "commands", `${c}.md`);
-      for (const s of SKILLS) if (new RegExp(`(?<![\\w-])${s}(?![\\w-])`).test(t)) assert.ok(ESENCIAL.skills.includes(s), `${c} usa ${s}`);
+      for (const s of SKILLS) {
+        if (!new RegExp(`(?<![\\w-])${s}(?![\\w-])`).test(t)) continue;
+        if (OPCIONALES[c]?.includes(s)) { assert.match(t, /perfil completo/, `${c} nombra ${s}`); continue; }
+        assert.ok(ESENCIAL.skills.includes(s), `${c} usa ${s}`);
+      }
     }
   });
 
@@ -102,7 +114,7 @@ describe("perfil esencial medido (claude)", () => {
 
   test("CA-002-05: el resumen no afirma que no se omitió nada", () => {
     assert.doesNotMatch(e.salida, /nada omitido/);
-    assert.match(e.salida, /No instalado:[^\n]*fragua update --perfil completo/);
+    assert.match(e.salida, /No instalado:[^\n]*fragua update --ruta tecnico/);
   });
 
   test("CA-001-03: cada valor de la configuración corta es el de la completa, y el motor lee lo mismo", () => {
@@ -113,7 +125,9 @@ describe("perfil esencial medido (claude)", () => {
     for (const [ruta, v] of Object.entries(c)) assert.deepEqual(v, g[ruta], ruta);
     // Lo que se omite: secciones que nada del esencial usa, las descripciones y tres claves de calidad que ningún código lee
     const sinLector = ["calidad.permitir_warnings_lint", "calidad.permitir_codigo_comentado", "calidad.longitud_archivo_maxima"];
-    const omitidas = new Set(Object.keys(g).filter((r) => !(r in c)).map((r) => (r.endsWith(".descripcion") ? "descripcion" : sinLector.includes(r) ? "calidad sin lector" : r.split(".")[0])));
+    // E6-01: los agentes retirados no viajan en la configuración corta
+    const retirado = (r) => ALIAS_RETIRADOS.some((a) => a.tipo === "agente" && r.startsWith(`agentes.${a.nombre}.`));
+    const omitidas = new Set(Object.keys(g).filter((r) => !(r in c) && !retirado(r)).map((r) => (r.endsWith(".descripcion") ? "descripcion" : sinLector.includes(r) ? "calidad sin lector" : r.split(".")[0])));
     assert.deepEqual([...omitidas].sort(), ["calidad sin lector", "compresion", "control_versiones", "descripcion", "figma", "mapeos"]);
 
     const dir = (yaml) => { const d = temporal("fragua-cfg-"); cpSync(join(e.cwd, ".sdd"), join(d, ".sdd"), { recursive: true }); writeFileSync(join(d, ".sdd", "sdd.config.yaml"), yaml); return d; };
@@ -128,7 +142,7 @@ describe("perfil esencial medido (claude)", () => {
   });
 
   test("CA-002-02: una instalación anterior no pierde nada y la actualización refresca lo que ya estaba", () => {
-    const { cwd, home } = instalar();
+    const { cwd, home } = instalar(...SOLO_ESENCIAL);
     const vieja = join(cwd, ".claude", "skills", "indexador");
     cpSync(join(ROOT, "skills", "indexador"), vieja, { recursive: true });
     writeFileSync(join(vieja, "SKILL.md"), "versión vieja\n");
@@ -151,7 +165,7 @@ describe("perfil esencial medido (claude)", () => {
 
 describe("perfil esencial en otras herramientas y plantillas", () => {
   test("CA-001-01: codex recibe solo las skills, los roles y los agentes nativos del perfil", () => {
-    const { cwd } = instalar("--integracion", "codex");
+    const { cwd } = instalar("--integracion", "codex", ...SOLO_ESENCIAL);
     const skills = readdirSync(join(cwd, ".agents", "skills")).sort();
     assert.deepEqual(skills.filter((n) => n.startsWith("rol-")), ESENCIAL.agentes.map((a) => `rol-${a}`).sort());
     assert.equal(skills.length, ESENCIAL.skills.length + ESENCIAL.comandos.length + ESENCIAL.agentes.length, skills.join(" "));
@@ -163,7 +177,47 @@ describe("perfil esencial en otras herramientas y plantillas", () => {
     const { cwd } = instalar("--preset", "enterprise");
     const esperados = activos(texto(ROOT, "presets", "enterprise.yaml"));
     assert.ok(esperados.length > 6);
-    assert.deepEqual(nombres(join(cwd, ".claude", "agents")), [...new Set([...ESENCIAL.agentes, ...esperados])].sort());
+    assert.deepEqual(nombres(join(cwd, ".claude", "agents")), [...new Set([...ESENCIAL.agentes, ...esperados, ...AGENTES_DE_RUTA.guiado])].sort());
+  });
+
+  test("sin opciones (ruta guiada): el esencial más las piezas de diseño, y nada más", () => {
+    const { cwd } = instalar("--integracion", "claude");
+    const unir = (/** @type {readonly string[]} */ a, /** @type {readonly string[]} */ b) => [...new Set([...a, ...b])].sort();
+    assert.deepEqual(nombres(join(cwd, ".claude", "agents")), unir(ESENCIAL.agentes, AGENTES_DE_RUTA.guiado));
+    assert.deepEqual(nombres(join(cwd, ".claude", "skills")), unir(ESENCIAL.skills, SKILLS_DE_RUTA.guiado));
+    assert.deepEqual(nombres(join(cwd, ".claude", "commands")), unir(ESENCIAL.comandos, COMANDOS_DE_RUTA.guiado));
+  });
+
+  test("CA-001-05: ruta guiada medida: 11 agentes, 21 skills, 7 órdenes y 6,5 KB de descripciones de skills como mucho", () => {
+    const { cwd, salida } = instalar("--integracion", "claude");
+    const agentes = nombres(join(cwd, ".claude", "agents")), skills = nombres(join(cwd, ".claude", "skills")), ordenes = nombres(join(cwd, ".claude", "commands"));
+    const descripciones = skills.reduce((n, s) => n + Buffer.byteLength(/^description:[ \t]*(.*)$/m.exec(texto(cwd, ".claude", "skills", s, "SKILL.md"))?.[1] ?? ""), 0);
+    assert.ok(agentes.length <= 11, `${agentes.length} agentes`);
+    assert.ok(skills.length <= 21, `${skills.length} skills: ${skills}`);
+    assert.ok(ordenes.length <= 7, `${ordenes.length} órdenes`);
+    assert.ok(descripciones <= 6.5 * 1024, `${descripciones} bytes de descripciones`);
+    for (const alias of ["elegir-direccion", "critica-diseno"]) assert.ok(!skills.includes(alias), alias);
+    assert.match(salida, /Diseño instalado: 5 agentes, 14 skills[^\n]*--ruta tecnico --perfil esencial/);
+  });
+
+  test("informe 540, 1b: update añade el diseño una sola vez a una instalación sin ruta anotada, lo dice y la anota", () => {
+    const { cwd, home } = instalar("--integracion", "claude");
+    for (const s of SKILLS_DE_RUTA.guiado) rmSync(join(cwd, ".claude", "skills", s), { recursive: true, force: true });
+    const yaml = join(cwd, ".sdd", "sdd.config.yaml");
+    writeFileSync(yaml, texto(yaml).replace(/^ruta:.*\n/m, ""));
+    const primera = forge(cwd, home, "update");
+    assert.equal(primera.status, 0, primera.salida);
+    assert.match(primera.salida, /Añadido: diseño \(5 agentes, 14 skills, \/sdd\.diseñar\)/);
+    assert.ok(existsSync(join(cwd, ".claude", "skills", "direccion-de-arte", "SKILL.md")));
+    assert.match(texto(yaml), /^ruta: guiado$/m);
+    const segunda = forge(cwd, home, "update");
+    assert.equal(segunda.status, 0, segunda.salida);
+    assert.doesNotMatch(segunda.salida, /Añadido: diseño/);
+
+    const tecnica = instalar("--integracion", "claude", ...SOLO_ESENCIAL);
+    const r = forge(tecnica.cwd, tecnica.home, "update");
+    assert.doesNotMatch(r.salida, /Añadido: diseño/);
+    assert.ok(!existsSync(join(tecnica.cwd, ".claude", "skills", "direccion-de-arte")));
   });
 
   test("CA-002-01: el perfil completo trae todo, incluida la configuración completa", () => {

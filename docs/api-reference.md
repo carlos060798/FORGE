@@ -19,7 +19,7 @@ El paquete **no declara `main` ni `exports`** en `package.json`: no ofrece una A
 | Archivos de registro `consumo.jsonl` y `mutaciones.jsonl` | **Sin contrato** | Esta página, más abajo |
 | Módulos de `core/`, `cli/` y `guardian/` | **Internos**: pueden cambiar en cualquier versión | [mapa-de-modulos.md](mapa-de-modulos.md) |
 
-«Pública» dice qué se ofrece para usar desde fuera, no que su forma esté fijada. La versión vigente es una preliminar (`5.0.0-beta.1` en `package.json`; [VERSIONING.md](../VERSIONING.md) define una beta como «preliminar, puede cambiar») y la regla de la versión mayor no ha impedido cambios incompatibles antes de 5.0.0: [contrato/LEEME.md](contrato/LEEME.md) anota códigos de salida que cambiaron el 2026-12-03. No hay compromiso de compatibilidad entre betas.
+«Pública» dice qué se ofrece para usar desde fuera, no que su forma esté fijada. La versión vigente es una preliminar (`5.0.0-beta.3` en `package.json`; [VERSIONING.md](../VERSIONING.md) define una beta como «preliminar, puede cambiar») y la regla de la versión mayor no ha impedido cambios incompatibles antes de 5.0.0: [contrato/LEEME.md](contrato/LEEME.md) anota códigos de salida que cambiaron el 2026-12-03. No hay compromiso de compatibilidad entre betas.
 
 Importar un módulo con una ruta profunda (por ejemplo `fragua/core/project-memory.js`) funciona porque no hay `exports` que lo impida, pero **no está soportado**.
 
@@ -32,6 +32,7 @@ Importar un módulo con una ruta profunda (por ejemplo `fragua/core/project-memo
 | `resultado-verificar` | Salida de `fragua verificar --json` |
 | `veredicto` | Vocabulario del veredicto y su mapa a otros vocabularios |
 | `estado-ciclo` | Estado de una tarea del ciclo verificado |
+| `estado-cambio` | Dónde está el cambio y el siguiente paso: `fragua status --json`, el panel y la herramienta MCP `estado` |
 | `estado-pipeline` | `.sdd/estado.json` |
 | `tarea`, `tarea-entrada`, `tarea-sdd` | Los tres formatos de tarea |
 | `evento` | Una línea de `events.jsonl` |
@@ -49,6 +50,7 @@ Los de `verificar` y `run` son contrato (tabla en [contrato/LEEME.md](contrato/L
 | Ruta | Devuelve |
 |---|---|
 | `GET /` y `GET /src/*` | El panel y sus módulos |
+| `GET /cambio` | El objeto [`estado-cambio`](contrato/estado-cambio.schema.json): el mismo de `fragua status --json` y de la herramienta MCP `estado`. Es lo que pinta la vista «Pasos» |
 | `GET /estado` | `.sdd/estado.json` |
 | `GET /tareas` | Las tareas de la sesión actual del ciclo verificado (`.sdd/motor/<sesión>/`) con su situación; sin ciclo, `.sdd/estado-tareas.json`, o vacío |
 | `GET /verificar` | En qué quedaron esas tareas: `ok` solo si todas terminaron con sus pruebas en verde, `fallo` o `pendiente`; sin ciclo, `.sdd/verificacion.json` (el motor no lo escribe), o vacío |
@@ -56,10 +58,10 @@ Los de `verificar` y `run` son contrato (tabla en [contrato/LEEME.md](contrato/L
 | `GET /actividad` | Las últimas 50 entradas de `consumo.jsonl` en formato legible |
 | `GET /eventlog` | Las últimas 50 entradas de `.sdd/events.jsonl` |
 | `GET /agentes` | Agentes activos en los últimos 60 segundos |
-| `GET /agente/:nombre` | Cabecera, memoria y actividad reciente de un agente |
+| `GET /agente/:nombre` | Memoria y actividad reciente de un agente. `frontmatter` es siempre `null`: las definiciones están fuera de `.sdd/` |
 | `GET /events` | Flujo de eventos del servidor (SSE) |
 
-Seguridad: escucha solo en `127.0.0.1`, valida la cabecera `Host`, rechaza peticiones con otro `Origin`, no abre CORS, solo admite `GET`, confina los estáticos a sus carpetas, envía una política de carga propia con `nosniff` y se cierra solo tras 30 minutos sin peticiones. Una dirección que no se entiende recibe un 400 sin detener el servidor. No tiene autenticación. Detalle y pruebas: [runtime.md](runtime.md#el-panel-uiserverjs).
+Seguridad: escucha solo en `127.0.0.1`, valida la cabecera `Host`, rechaza peticiones con otro `Origin`, no abre CORS, solo admite `GET`, confina los estáticos a sus carpetas, del proyecto solo lee lo que está de verdad bajo `.sdd/` (un enlace que salga de ahí no se sigue), envía una política de carga propia con `nosniff` y se cierra solo tras 30 minutos sin peticiones. Una dirección que no se entiende recibe un 400 sin detener el servidor. No tiene autenticación. Detalle y pruebas: [runtime.md](runtime.md#el-panel-uiserverjs).
 
 ## Archivos de registro
 

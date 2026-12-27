@@ -7,7 +7,7 @@ Cada ejemplo indica **dónde se ejecuta** (`TERMINAL` o `CHAT de la herramienta`
 
 ## Requisitos
 
-- Node >= 20 y la orden `fragua` instalada (si el paquete aún no está publicado, se instala desde el repositorio; ver [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md)).
+- Node >= 20 y la orden `fragua` instalada (`5.0.0-beta.1` está en npm desde el 2026-12-07; la beta.3 no está publicada; cómo instalar, en [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md)).
 - Una herramienta objetivo de esta beta: **Claude Code o Codex CLI**. Las demás (Antigravity, Gemini CLI, opencode, Cursor, Windsurf, Kiro, Zed, Goose, genérica) son experimentales o no se han probado en una sesión real. Los ejemplos `/sdd.*` están escritos con la forma de Claude Code; en Codex CLI se invocan de otra manera y eso no se verificó en una sesión real.
 - Una clave de API de un proveedor de modelos, **aparte** de tu suscripción a la herramienta: lo que gasta el ciclo se paga con tu clave.
 - Windows 10/11 es la referencia. Linux es experimental y macOS está sin probar.
@@ -30,7 +30,7 @@ fragua init --preset lean
 fragua doctor
 ```
 
-- `init` copia el núcleo, comandos, agentes y hooks al proyecto y crea `.sdd/` (ver [referencia-cli.md](referencia-cli.md#init)). `--guided` pregunta antes de escribir nada: seis preguntas sobre qué está en juego (y una opcional sobre si programas), recomienda un modo de riesgo y pide confirmación; después, perfil de conducción, nivel de modelo y modo de sesión (`cli/comandos/asistente.js`); `--ui` instala también el dashboard.
+- `init` copia el núcleo, comandos, agentes y hooks al proyecto y crea `.sdd/` (ver [referencia-cli.md](referencia-cli.md#init)). `--guided` pregunta antes de escribir nada: seis preguntas sobre qué está en juego (y una opcional sobre si programas), recomienda un modo de riesgo y pide confirmación (`cli/comandos/asistente.js`); `--ui` instala también el dashboard.
 - `doctor` comprueba Node (>= 20), Docker, hooks, configuración y la clave del proveedor. Si Docker falla, indica si no está instalado, no está arrancado o falta permiso (`core/sandbox/diagnostico.js`).
 
 Qué deberías ver: un informe de líneas informativas y avisos; tu salida variará según tu equipo. `doctor` sale con 0 aunque detecte problemas (con `--estricto` sale con 1). `doctor` comprueba que lo instalado está y responde; no prueba que la herramienta de código vaya a usarlo en una sesión real. No ejecutado en esta revisión.
@@ -105,7 +105,7 @@ El formato exacto de la salida de `/sdd.estado` lo decide el modelo; no se repro
 
 ## 6. Auditar consistencia antes de implementar
 
-En el `CHAT de la herramienta` (`/sdd.checklist` y `/sdd.analizar` no vienen con el perfil esencial: hace falta `fragua init --perfil completo`):
+En el `CHAT de la herramienta` (`/sdd.checklist` y `/sdd.analizar` no vienen con el perfil esencial: hace falta `fragua init --ruta tecnico`):
 
 ```
 /sdd.checklist
@@ -134,15 +134,15 @@ Después, en el `CHAT de la herramienta` (`/sdd.mapear` y `/sdd.constitucion` ta
 
 ## 8. Historial de memoria de un agente
 
-Los agentes dejan memoria en `.sdd/memoria/agente-<nombre>.md` cuando el hook usa el formato markdown (`guardian/agent-memory.js`; con Node >= 22.5 puede usar SQLite en su lugar):
+Los agentes que escriben dejan memoria en `.sdd/memoria/indice.jsonl`. Se consulta por agente:
 
 ```bash
-cat .sdd/memoria/agente-asesor-datos.md
+fragua memoria consultar --agente desarrollador-backend
 ```
 
 El contenido depende de lo que haya hecho el agente. No ejecutado en esta revisión.
 
-## 9. Exportar a otro formato
+## 9. Exportar a archivos para otro agente
 
 `TERMINAL`:
 
@@ -150,7 +150,7 @@ El contenido depende de lo que haya hecho el agente. No ejecutado en esta revisi
 fragua export --format=speckit --out=export
 ```
 
-Escribe `spec.md`, `plan.md`, `tasks.md`, `README.md` y, si hay ADR, `decisions.md` (ver [`export`](referencia-cli.md#export)). No ejecutado en esta revisión.
+Escribe `spec.md`, `plan.md`, `tasks.md`, `README.md` y, si hay ADR, `decisions.md` (ver [`export`](referencia-cli.md#export)). Es un formato propio de Fragua, no conforme con Spec Kit. No ejecutado en esta revisión.
 
 ---
 
@@ -163,7 +163,7 @@ Escribe `spec.md`, `plan.md`, `tasks.md`, `README.md` y, si hay ADR, `decisions.
 | `fragua run` sale con 6 o 12 | Falta la clave del proveedor elegido (6) o no hay ningún proveedor configurado (12) | Define la clave en tu entorno o fija `FRAGUA_LLM_PROVIDER`; ver [referencia-cli.md](referencia-cli.md) |
 | `fragua run` sale con 3 | Una tarea espera tu decisión | `fragua resume --decision continuar`, `aceptar` o `abortar` |
 | `fragua aprobar spec` rechaza la orden | No hay un terminal interactivo real (agente, script o integración continua) o no hay spec activa | Ejecútalo tú en tu propia terminal después de escribir la spec |
-| Un comando `/sdd.*` no existe en tu herramienta | Instalaste el perfil esencial | `fragua update --perfil completo` |
+| Un comando `/sdd.*` no existe en tu herramienta | Instalaste el perfil esencial | `fragua update --ruta tecnico` |
 
 Más casos: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
@@ -179,6 +179,6 @@ Más casos: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 ## Historial: qué se quitó respecto a la versión de junio
 
 - Salidas inventadas (`ir.json` con `confidence: 0.89`, «11/11 criterios», «43 tests», cobertura 84 %, tiempos de «3 minutos»): dependen del modelo y no las produce el código de forma fija.
-- `npx forge-sdd ...` (el paquete se llama `fragua`, sin publicar) y el panel de `fragua ui` en `localhost:3001` (puerto no verificado).
+- `npx forge-sdd ...` (el paquete se llama `fragua`; `5.0.0-beta.1` está en npm desde el 2026-12-07 y la beta.3 no está publicada) y el panel de `fragua ui` en `localhost:3001` (puerto no verificado).
 - `/sdd.configurar set calidad.cobertura_tests_minima`: esa clave no está comprobada en la configuración.
 - Un agente `accessibility-tester` con edición manual de `sdd.config.yaml`: el flujo de `/sdd.crear-agente` existe (`commands/sdd.crear-agente.md`) pero la sección `agentes:` del ejemplo no está verificada.

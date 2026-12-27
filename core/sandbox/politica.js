@@ -74,7 +74,7 @@ export const RUNTIMES_SIEMPRE_PERMITIDOS = Object.freeze(['runc']);
  * ¿Autoriza el usuario este `sandbox.runtime`? El archivo del proyecto (`.sdd/sdd.config.yaml`)
  * puede venir de un repositorio hostil, así que lo que el proyecto pide no basta: un mecanismo
  * distinto de `runc` y del de Docker por defecto exige estar en la lista del lado del usuario
- * (variable `FORGE_RUNTIMES_PERMITIDOS`, comparación exacta, sin comodines). Revisión H-05.
+ * (variable `FRAGUA_RUNTIMES_PERMITIDOS`, comparación exacta, sin comodines). Revisión H-05.
  * @param {string} runtime  ya validado con `validarRuntime`; '' = el de Docker por defecto
  * @param {NodeJS.ProcessEnv} [env]
  * @returns {{ ok: true } | { ok: false, error: string }}

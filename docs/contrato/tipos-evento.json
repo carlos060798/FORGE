@@ -33,6 +33,8 @@
     "ciclo:consumo_estimado": { "contrato": false, "archivo": "principal", "nota": "Emitido y no declarado en el typedef hasta este contrato." },
     "ciclo:contenido_aviso": { "contrato": false, "archivo": "principal", "nota": "Control de salida de la defensa: algo de lo escrito merece atención pero no bloquea (p. ej. una IP pública); lleva ruta, tipo y línea, nunca el valor." },
     "ciclo:contenido_rechazado": { "contrato": false, "archivo": "principal", "nota": "Control de salida de la defensa: lo que el agente escribió se rechazó (secreto, binario, tamaño o marcador de dato); lleva ruta, tipo y regla, nunca el valor." },
+    "ciclo:contexto_proyecto": { "contrato": false, "archivo": "principal", "nota": "Qué documentos del proyecto recibió un rol: partes, bytes y tokens estimados; nunca su texto." },
+    "ciclo:humo": { "contrato": false, "archivo": "principal", "nota": "Resultado de la prueba de humo del proyecto: categoría y código de salida." },
     "ciclo:turno": { "contrato": false, "archivo": "principal" },
     "ciclo:compactacion": { "contrato": false, "archivo": "principal" },
     "ciclo:compactacion_omitida": { "contrato": false, "archivo": "principal" },

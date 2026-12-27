@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
-import { execSync } from "node:child_process";
+import { buscarPrograma } from "../../core/programas.js";
 import { PERFILES, perfilesQue } from "../../core/enrutador/perfiles.js";
 import { copiarArbol, copiarArchivo, crearArchivo, crearDirectorio, ErrorEnlace, escribirArchivo, leerArchivo } from "../../core/escritura-segura.js";
 
@@ -220,12 +220,5 @@ export function pluginVersion() {
 /** ¿Está esa orden en el PATH? El nombre sale del perfil (`ejecutable`); uno con caracteres de shell no se busca. @param {string} orden */
 export function ejecutableEnPath(orden) {
   if (!/^[\w.-]+$/.test(orden)) return false;
-  try {
-    execSync(process.platform === "win32" ? `where ${orden}` : `command -v ${orden}`, {
-      stdio: "ignore",
-    });
-    return true;
-  } catch {
-    return false;
-  }
+  return buscarPrograma(orden, { extensiones: ["", ".com", ".exe", ".bat", ".cmd", ".ps1"] }) !== null;
 }

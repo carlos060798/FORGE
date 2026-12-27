@@ -54,9 +54,9 @@ Después, `fragua doctor`, y reinicia la sesión de tu herramienta. Codex pide v
 3. Si no hay nada guardado, las carpetas de herramienta que encuentre en el proyecto.
 4. Si no hay perfil guardado y ya hay comandos fuera del perfil esencial, lo trata como perfil completo y lo dice: «Esta instalación ya tiene comandos fuera del perfil esencial: se actualizan todos (perfil completo).»
 
-Si pasas alguna de esas opciones, `update` guarda la elección en `.sdd/sdd.config.yaml` (sección `instalacion`). Observado: `fragua update --perfil completo` sobre una instalación esencial de Claude Code dejó 38 comandos, 14 agentes y 30 skills, y escribió `perfil: "completo"`.
+Si pasas alguna de esas opciones, `update` guarda la elección en `.sdd/sdd.config.yaml` (sección `instalacion`). Observado: `fragua update --ruta tecnico` sobre una instalación esencial de Claude Code dejó 38 comandos, 18 agentes y 42 skills, y escribió `perfil: "completo"`.
 
-No cambia el modo de riesgo ni la persona: eso es de `fragua init --modo` y `fragua init --persona`.
+No cambia el modo de riesgo (eso es de `fragua init --modo`). La ruta sí se puede cambiar: `fragua update --ruta guiado|tecnico`.
 
 ## Qué se actualiza
 
@@ -89,8 +89,8 @@ Comprobado el 2026-12-06 añadiendo una línea a cada archivo y ejecutando `frag
 | Quiero | Orden |
 |---|---|
 | Poner al día lo instalado tras actualizar el paquete | `fragua update` |
-| Pasar del perfil esencial al completo | `fragua update --perfil completo` |
-| Volver al esencial | `fragua update --perfil esencial` (no borra los comandos que sobran; observado: los 38 siguieron en la carpeta. Quítalos tú) |
+| Pasar del perfil esencial al completo | `fragua update --ruta tecnico` |
+| Volver a la ruta guiada | `fragua update --ruta guiado` (no borra los comandos que sobran; observado: los 38 siguieron en la carpeta. Quítalos tú) |
 | Dejar de registrar el guardián en actualizaciones futuras | `fragua update --sin-hooks` (no borra el archivo ya escrito) |
 | Añadir otra herramienta | `fragua init --integracion <clave>` (es `init`, no `update`) |
 | Reparar una copia del guardián que `doctor` da por modificada o ausente | `fragua update` |

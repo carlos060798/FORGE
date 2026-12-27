@@ -68,7 +68,7 @@ function montar({ fallan = [], conCiclo = true } = {}) {
   const registry = { get: (n) => ({ name: n, systemPrompt: "", model: "sonnet" }) };
   const fsm = new PipelineStateMachine(/** @type {any} */ (store), log);
   const orch = new Orchestrator(/** @type {any} */ (registry), fsm, log, /** @type {any} */ (store), {
-    cwd, parallelThreshold: 2, stopOnFailure: true, ciclo: conCiclo ? ciclo : undefined,
+    cwd, stopOnFailure: true, ciclo: conCiclo ? ciclo : undefined,
   });
   const tarea = (id, deps = []) => ({ id, agente: "desarrollador-backend", prompt: `Tarea ${id}`, dependencias: deps });
   return { cwd, log, orch, orden, tarea, maxSimultaneas: () => maxSimultaneas };
@@ -86,7 +86,7 @@ describe("orquestador con ciclo verificado", () => {
     assert.equal(readFileSync(join(m.cwd, "src", "A.js"), "utf8"), "// impl");
   });
 
-  test("CA-008-04: nunca dos tareas a la vez, aunque el umbral de paralelismo lo permita", async () => {
+  test("CA-008-04: nunca dos tareas a la vez, aunque sean independientes", async () => {
     circuitBreaker.reset();
     const m = montar();
     const r = await m.orch.run([m.tarea("A"), m.tarea("B"), m.tarea("C")]);
@@ -169,10 +169,11 @@ describe("CLI — forge run / resume con el ciclo", () => {
     assert.match(r.stderr, /Decisión no válida/);
   });
 
-  test("CA-008-01: con --motor clasico, forge run se comporta como en 4.x", () => {
+  test("E2-12: con --motor clasico, forge run lo dice y no ejecuta nada", () => {
     const dir = proyecto({ pipeline_step: "plan" });
     const r = forge(dir, "run", "--tasks", "tareas.json", "--motor", "clasico");
-    assert.ok(!(r.stdout + r.stderr).includes("ciclo verificado"), r.stdout + r.stderr);
+    assert.equal(r.status, 7, r.stdout + r.stderr);
+    assert.match(r.stderr, /motor clásico .*se retiró/i);
     assert.ok(!existsSync(join(dir, ".sdd", "motor")));
   });
 

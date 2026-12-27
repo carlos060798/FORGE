@@ -10,7 +10,7 @@ import { DockerCli } from './docker-cli.js';
 import { SandboxRunner } from './sandbox-runner.js';
 import { comprobarProyecto } from './preparar-imagen.js';
 import { runtimePermitido } from './politica.js';
-import { MECANISMO_AISLADO_SO, comprobarAisladoSo, esMecanismoSo, errorAislamientoSoNoDisponible } from './aislamiento-so.js';
+import { AVISO_AISLADO_SO_SIN_PROBAR, MECANISMO_AISLADO_SO, comprobarAisladoSo, esMecanismoSo, errorAislamientoSoNoDisponible } from './aislamiento-so.js';
 import { RunnerAisladoSo } from './runner-aislado-so.js';
 
 /**
@@ -20,7 +20,7 @@ import { RunnerAisladoSo } from './runner-aislado-so.js';
  * `plataforma` y `existe` solo los pasan las pruebas (aislado-so con un ejecutor falso).
  * @param {{ cwd: string, lenguaje: string, testCmd: string, runtime?: string, cli?: DockerCli, plataforma?: string, existe?: (n: string) => string|null }} o
  * @returns {Promise<{ ok: true, cli: DockerCli, version: string }
- *   | { ok: true, cli: undefined, version: string, mecanismoSo: 'bwrap'|'sandbox-exec', binario: string }
+ *   | { ok: true, cli: undefined, version: string, mecanismoSo: 'bwrap'|'sandbox-exec', binario: string, aviso: string }
  *   | { ok: false, causa: 'proyecto'|'runtime_no_permitido'|'aislamiento_so_no_disponible'|'docker'|'runtime_docker', error: string, salida: 1|4 }>}
  */
 export async function comprobarEntorno(o) {
@@ -32,15 +32,15 @@ export async function comprobarEntorno(o) {
   if (permitido.ok === false) return { ok: false, causa: 'runtime_no_permitido', error: permitido.error, salida: 4 };
   // aislado-so (spec 2026-12-06, CA-007): Linux con bubblewrap y macOS con sandbox-exec; en lo demás se detiene. No mira Docker
   if (o.runtime === MECANISMO_AISLADO_SO) {
-    const so = comprobarAisladoSo({ plataforma: o.plataforma, existe: o.existe });
+    const so = comprobarAisladoSo({ plataforma: o.plataforma, existe: o.existe, proyecto: o.cwd });
     if (so.ok === false) return { ok: false, causa: 'aislamiento_so_no_disponible', error: so.error, salida: 4 };
-    return { ok: true, cli: undefined, version: so.mecanismo, mecanismoSo: so.mecanismo, binario: so.binario };
+    return { ok: true, cli: undefined, version: so.mecanismo, mecanismoSo: so.mecanismo, binario: so.binario, aviso: AVISO_AISLADO_SO_SIN_PROBAR };
   }
   // Otro aislamiento de sistema operativo pedido y autorizado (`srt`): no implementado. Se detiene ANTES de mirar Docker para que nunca
   // se use el contenedor por defecto en su lugar ni se ejecute sin aislamiento (spec 2026-12-04-aislamiento-so-declarado)
   if (esMecanismoSo(o.runtime)) return { ok: false, causa: 'aislamiento_so_no_disponible', error: errorAislamientoSoNoDisponible(String(o.runtime)), salida: 4 };
 
-  const cli = o.cli ?? new DockerCli();
+  const cli = o.cli ?? new DockerCli({ proyecto: o.cwd });
   const disp = await cli.disponible();
   if (disp.ok === false) return { ok: false, causa: 'docker', error: disp.error, salida: 4 };
 
@@ -54,13 +54,13 @@ export async function comprobarEntorno(o) {
 
 /**
  * Con `sandbox.runtime: aislado-so`, el ejecutor de sistema operativo (vuelve a comprobar el mecanismo); si no, el contenedor.
- * @param {{ runId: string, dirMotor: string, cli: DockerCli, lenguaje: string, testCmd: string,
+ * @param {{ cwd?: string, runId: string, dirMotor: string, cli: DockerCli, lenguaje: string, testCmd: string,
  *   sandbox: { cpus: number, memoria: string, pids: number, timeout_s: number, salida_max_bytes: number, runtime?: string },
  *   plataforma?: string, existe?: (n: string) => string|null }} o
  */
 export function construirSandbox(o) {
   if (o.sandbox.runtime === MECANISMO_AISLADO_SO) {
-    const so = comprobarAisladoSo({ plataforma: o.plataforma, existe: o.existe });
+    const so = comprobarAisladoSo({ plataforma: o.plataforma, existe: o.existe, proyecto: o.cwd });
     if (so.ok === false) throw new Error(so.error);
     return new RunnerAisladoSo({
       runId: o.runId, dirMotor: o.dirMotor, cli: o.cli, lenguaje: o.lenguaje, testCmd: o.testCmd,

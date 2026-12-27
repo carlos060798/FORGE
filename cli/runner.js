@@ -4,12 +4,13 @@
  * Usa la PipelineStateMachine de core/ para gestionar
  * el estado del pipeline de forma determinista. Las transiciones
  * que requieren LLM se delegan al adaptador del host (Claude Code,
- * otro agente, o artefactos Spec Kit). El runner solo controla lo
+ * otro agente, o un traspaso en archivos). El runner solo controla lo
  * que puede hacerse sin modelo: leer estado, validar transiciones,
- * forzar avances manuales, y exportar el estado como Spec Kit.
+ * forzar avances manuales, y exportar el estado con `fragua export`.
  *
  * Comandos:
- *   fragua status          → estado actual + transiciones disponibles
+ *   fragua status          → paso N de 5, un solo siguiente paso y avisos; con --json, el objeto `estado-cambio`
+ *                           (core/estado-local.js: el mismo que pintan el panel y la herramienta MCP `estado`)
  *   fragua step <paso>     → avanzar al paso indicado (con guards; `code` y `done` exigen evidencia,
  *                           core/evidencia/etapas.js)
  *   fragua step <paso> --force --motivo "escribe aquí el motivo" → forzar sin guards ni evidencia; el motivo es
@@ -40,12 +41,11 @@ function toFileURL(p) {
   return pathToFileURL(p).href;
 }
 
-async function cargarCore(cwd) {
+async function cargarCore() {
   const selfRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const candidatos = [
     join(selfRoot, 'core'),
     join(selfRoot, 'dist', 'core'),
-    join(cwd, 'dist', 'core'),
   ];
   const base = candidatos.find((d) => existsSync(join(d, 'state-machine.js')));
 
@@ -123,8 +123,21 @@ function dibujarPipeline(stepActual) {
 
 // ── Subcomandos ───────────────────────────────────────────────────────────────
 
-async function cmdStatus(cwd) {
-  const { FileSystemStateStore, PipelineStateMachine, EventLog, lineasEstadoCiclo, lineaAislamiento } = await cargarCore(cwd);
+async function cmdStatus(args, cwd) {
+  const { estadoCambio, esPaginaSencilla } = await import('../core/estado-local.js');
+  if (args.includes('--json')) {
+    const objeto = await estadoCambio(cwd);
+    console.log(JSON.stringify(objeto, null, 2));
+    if (objeto.lectura === 'ilegible') process.exitCode = 1;
+    return;
+  }
+  if (esPaginaSencilla(cwd)) {
+    // Quien pidió una página no recorre las etapas de un programa
+    const { siguiente } = await estadoCambio(cwd);
+    console.log(`\n${COLORES.negrita('Fragua — Tu página')}\n\nSiguiente paso: ${COLORES.verde(siguiente.orden)}${siguiente.actor === 'persona' ? ' (tú, en tu terminal)' : ' (en el chat de tu asistente)'}\n  → ${siguiente.texto}\n`);
+    return;
+  }
+  const { FileSystemStateStore, PipelineStateMachine, EventLog, lineasEstadoCiclo, lineaAislamiento } = await cargarCore();
   const store = new FileSystemStateStore(join(cwd, '.sdd'));
   const log   = new EventLog(join(cwd, '.sdd', 'observabilidad'));
   const fsm   = new PipelineStateMachine(store, log);
@@ -132,32 +145,38 @@ async function cmdStatus(cwd) {
   // Sin estado.json aún no hay spec: el siguiente paso es el mismo que dicen `init` y `doctor` (spec 2026-11-30-camino-ligero-accesible, RF-002)
   const hayEstado = existsSync(join(cwd, '.sdd', 'estado.json'));
   const step  = fsm.currentStep();
-  const next  = fsm.availableTransitions();
   const { localizarPlan } = await import('../core/plan-activo.js');
   const warns = fsm.validateCurrentStep({ localizarPlan: (/** @type {Record<string, any>} */ estado) => localizarPlan(cwd, estado) });
   const estado = store.read();
 
   console.log('');
-  console.log(COLORES.negrita('Fragua — Estado del pipeline'));
+  console.log(COLORES.negrita('Fragua — Dónde va el proyecto'));
   console.log('');
-  console.log(dibujarPipeline(step));
+  const cambio = await estadoCambio(cwd);
+  const permiso = (await import('./comandos/permitir.js')).lineaDelPermiso(cwd);
+  if (permiso) console.log(COLORES.amarillo(permiso));
+  if (cambio.paso) console.log(COLORES.negrita(`Paso ${cambio.paso.numero} de ${cambio.paso.total} — ${cambio.paso.nombre}`));
+  // Ruta guiada: los cinco pasos; técnica: las nueve etapas internas
+  console.log(cambio.ruta === 'tecnico' ? dibujarPipeline(step)
+    : cambio.pasos.map((p) => (p.situacion === 'actual' ? COLORES.negrita(COLORES.cyan(`${p.nombre} ◄`)) : p.situacion === 'hecho' ? COLORES.verde(p.nombre) : COLORES.gris(p.nombre))).join('  →  '));
   console.log('');
   console.log(`Paso actual:    ${COLORES.cyan(step)} — ${STEP_LABELS[step] ?? step}`);
-  console.log(`Actualizado:    ${estado.ultima_actualizacion ?? COLORES.gris('n/a')}`);
+  console.log(`Actualizado:    ${estado.ultima_actualizacion ?? COLORES.gris('todavía no')}`);
   console.log('');
 
+  // Un avance forzado no se presenta como completado
+  const forzadoAlFinal = step === 'done' && cambio.forzados.length > 0;
+  if (cambio.completado) console.log(COLORES.verde('Recorrido completado ✓'));
+  else if (forzadoAlFinal) console.log(COLORES.amarillo('Etapa final con avances forzados: no cuenta como completado.'));
+  const { siguiente } = cambio;
+  console.log(`Siguiente paso: ${COLORES.verde(siguiente.orden)}${siguiente.actor === 'persona' ? ' (tú, en tu terminal)' : ''}`);
+  console.log(`  → ${siguiente.texto}`);
   if (!hayEstado) {
-    console.log(`Siguiente paso: ${COLORES.verde('/sdd.especificar')} en tu herramienta de código`);
     console.log('  → el camino de cinco comandos: /sdd.especificar → /sdd.planificar → /sdd.tareas → /sdd.implementar → /sdd.estado');
     console.log(COLORES.gris('  (Aún no hay .sdd/estado.json: se crea al ejecutar /sdd.especificar o /forge.)'));
-  } else if (next.length > 0) {
-    console.log(`Siguiente paso: ${next.map(s => COLORES.verde(s)).join(' | ')}`);
-    console.log(`  → fragua step ${next[0]}`);
-    if (fsm.cicloAjeno()) console.log(COLORES.gris('  (la especificación activa no es la de esta etapa: con su aprobación, fragua step plan empieza su ciclo)'));
-  } else {
-    console.log(COLORES.verde('Pipeline completado ✓'));
-    console.log('Para empezar otra especificación: escríbela con /sdd.especificar, apruébala con fragua aprobar spec (en tu terminal) y sigue con fragua step plan.');
   }
+  if (fsm.cicloAjeno()) console.log(COLORES.gris('  (la especificación activa no es la de esta etapa: con su aprobación, fragua step plan empieza su ciclo)'));
+  if (cambio.completado) console.log('Para empezar otra especificación: escríbela con /sdd.especificar, apruébala con fragua aprobar spec (en tu terminal) y sigue con fragua step plan.');
 
   if (warns.length > 0) {
     console.log('');
@@ -254,7 +273,7 @@ async function cmdStep(args, cwd) {
     process.exit(1);
   }
 
-  const { FileSystemStateStore, PipelineStateMachine, EventLog } = await cargarCore(cwd);
+  const { FileSystemStateStore, PipelineStateMachine, EventLog } = await cargarCore();
   const store = new FileSystemStateStore(join(cwd, '.sdd'));
   const log   = new EventLog(join(cwd, '.sdd', 'observabilidad'));
   const fsm   = new PipelineStateMachine(store, log);
@@ -296,11 +315,8 @@ async function cmdStep(args, cwd) {
 
   if (!resultado.ok) {
     console.error(`✗ ${resultado.error}`);
-    // Solo se propone forzar lo que forzar puede saltar: una guarda. Una transición que no existe o una etapa de otra
-    // especificación no se arreglan así
-    if (!force && /^Guard bloqueó/.test(resultado.error ?? '') && !resultado.error?.includes('--force --motivo')) {
-      console.error(`  Para forzar la transición: fragua step ${paso} --force --motivo "escribe aquí el motivo"`);
-    }
+    // AY-07: no se propone forzar como salida normal. La guarda ya dice qué hacer; `--force --motivo` sigue
+    // existiendo y está en la ayuda, pero no se ofrece al fallar
     process.exit(1);
   }
 
@@ -315,10 +331,23 @@ async function cmdStep(args, cwd) {
   }
   if (force) console.log(COLORES.amarillo('  (modo --force: guards omitidos; queda firmado en el registro y a la vista en fragua status)'));
   if (usada) console.log(`  ${etapas.describirEvidencia(usada)}`);
+  if (paso === 'done' && !confirma) await archivar(cwd, { forzado: Boolean(force), evidencia: usada });
 
   const next = fsm.availableTransitions();
   if (next.length > 0) {
     console.log(`  Siguiente: fragua step ${next[0]}`);
+  }
+}
+
+/** E3-10: el cambio cerrado queda archivado. Si no se puede escribir, se dice; la etapa ya avanzó. */
+async function archivar(cwd, o) {
+  try {
+    const { archivarCambio } = await import('../core/evidencia/cierre.js');
+    const { leerEstadoProyecto } = await import('../core/state-store.js');
+    const ruta = archivarCambio(cwd, leerEstadoProyecto(cwd), o);
+    if (ruta) console.log(`  Cambio archivado en ${ruta}`);
+  } catch (e) {
+    console.log(COLORES.amarillo(`  No se pudo archivar el cambio en .sdd/historial: ${e instanceof Error ? e.message : e}`));
   }
 }
 
@@ -331,12 +360,13 @@ async function cmdState(args, cwd) {
       : '✗ estado.json no encontrado. Ejecuta: fragua init');
     process.exit(1);
   }
-  const estado = JSON.parse(readFileSync(sddPath, 'utf8'));
-  console.log(JSON.stringify(estado, null, 2));
+  // El mismo lector que el resto de órdenes (E1-08): BOM aceptado; ilegible, salida 1 sin tocarlo
+  const { leerEstadoDeRuta } = await import('../core/state-store.js');
+  console.log(JSON.stringify(leerEstadoDeRuta(sddPath), null, 2));
 }
 
 async function cmdValidate(cwd) {
-  const { FileSystemStateStore, PipelineStateMachine, EventLog } = await cargarCore(cwd);
+  const { FileSystemStateStore, PipelineStateMachine, EventLog } = await cargarCore();
   const store = new FileSystemStateStore(join(cwd, '.sdd'));
   const log   = new EventLog(join(cwd, '.sdd', 'observabilidad'));
   const fsm   = new PipelineStateMachine(store, log);
@@ -367,7 +397,7 @@ async function cmdReset(args, cwd) {
     process.exit(1);
   }
 
-  const { FileSystemStateStore, PipelineStateMachine, EventLog } = await cargarCore(cwd);
+  const { FileSystemStateStore, PipelineStateMachine, EventLog } = await cargarCore();
   const store = new FileSystemStateStore(join(cwd, '.sdd'));
   const log   = new EventLog(join(cwd, '.sdd', 'observabilidad'));
   const fsm   = new PipelineStateMachine(store, log);
@@ -394,7 +424,7 @@ async function cmdReset(args, cwd) {
 export async function runForgeCommand(subcomando, args, cwd = process.cwd()) {
   try {
     switch (subcomando) {
-      case 'status':   await cmdStatus(cwd);         break;
+      case 'status':   await cmdStatus(args, cwd);   break;
       case 'step':     await cmdStep(args, cwd);     break;
       case 'state':    await cmdState(args, cwd);    break;
       case 'validate': await cmdValidate(cwd);       break;

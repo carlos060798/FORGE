@@ -5,9 +5,9 @@
 > Tipo: Tutorial
 > Última revisión: 2026-12-05 (instalación y estado de la beta); el resto, 2026-11-10 contra el commit 55a9dd9
 
-> **Estado (2026-12-06): vigente; no se redujo a una remisión.** No repite [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md) (el recorrido paso a paso y sus pausas) ni [QUE-ES-FRAGUA.md](QUE-ES-FRAGUA.md) (qué es): entre los documentos de entrada, solo aquí están los requisitos, la tabla de opciones de `fragua init` y el uso de `fragua doctor`. Contrastado el 2026-12-06: las opciones de `init` con la ayuda de `cli/index.js` y el perfil esencial (6 comandos, 6 agentes, 9 skills) con `core/instalacion/perfiles.js`. Otros documentos y pruebas lo citan (README, `tests/recorrido-usuario-nuevo.test.js`, `tests/textos-verdad-docs.test.js`). Si difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) o de [referencia-cli.md](referencia-cli.md), mandan esos. Desde el 2026-12-06, instalar, actualizar, quitar y los datos tienen página propia, que manda sobre los apartados de esta: [INSTALAR.md](INSTALAR.md), [ACTUALIZAR.md](ACTUALIZAR.md), [DESINSTALAR.md](DESINSTALAR.md) y [DATOS-Y-PRIVACIDAD.md](DATOS-Y-PRIVACIDAD.md). Herramientas objetivo de esta beta: Claude Code y Codex CLI en Windows; las demás son experimentales.
+> **Estado (2026-12-06): vigente; no se redujo a una remisión.** No repite [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md) (el recorrido paso a paso y sus pausas) ni [QUE-ES-FRAGUA.md](QUE-ES-FRAGUA.md) (qué es): entre los documentos de entrada, solo aquí están los requisitos, la tabla de opciones de `fragua init` y el uso de `fragua doctor`. Contrastado el 2026-12-06: las opciones de `init` con la ayuda de `cli/index.js` y el perfil esencial (6 comandos, 6 agentes, 7 skills; revisado el 2026-12-09) con `core/instalacion/perfiles.js`. Otros documentos y pruebas lo citan (README, `tests/recorrido-usuario-nuevo.test.js`, `tests/textos-verdad-docs.test.js`). Si difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) o de [referencia-cli.md](referencia-cli.md), mandan esos. Desde el 2026-12-06, instalar, actualizar, quitar y los datos tienen página propia, que manda sobre los apartados de esta: [INSTALAR.md](INSTALAR.md), [ACTUALIZAR.md](ACTUALIZAR.md), [DESINSTALAR.md](DESINSTALAR.md) y [DATOS-Y-PRIVACIDAD.md](DATOS-Y-PRIVACIDAD.md). Herramientas objetivo de esta beta: Claude Code y Codex CLI en Windows; las demás son experimentales.
 
-La 5.0.0-beta.1 es una **beta pública experimental**: si la pruebas, [cuenta qué te pasó](https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md).
+La 5.0.0-beta.3 es una **beta pública experimental**: si la pruebas, [cuenta qué te pasó](https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md).
 
 Esta guía instala Fragua y explica qué hacen `fragua init` y `fragua doctor`. El recorrido de cinco comandos con sus pausas está en [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md) y no se repite aquí. Referencia de cada opción: [referencia-cli.md](referencia-cli.md).
 
@@ -25,7 +25,7 @@ Con Node ≥ 22.5 se usa `node:sqlite` para el almacén de decisiones; con menos
 
 ## 1. Instalar
 
-La publicación en npm es un paso aparte que puede no haberse dado cuando leas esto. Solo si `npm view fragua version` responde con un número y `npm view fragua repository.url` nombra `carlos060798/FORGE`, instala con `npm install -g fragua@beta`. Si responde `E404`, no está publicado.
+`5.0.0-beta.1` se publicó en npm el 2026-12-07. Solo si `npm view fragua version` responde con un número y `npm view fragua repository.url` nombra `carlos060798/FORGE`, instala con `npm install -g fragua@beta`. Si responde `E404`, no está publicado.
 
 Desde el repositorio, que sirve esté publicado o no:
 
@@ -34,7 +34,7 @@ git clone https://github.com/carlos060798/FORGE
 cd FORGE
 npm install
 npm install -g .
-fragua --version   # 5.0.0-beta.1
+fragua --version   # 5.0.0-beta.3
 ```
 
 La orden que instala el paquete es `fragua` (`bin` de `package.json`). Sin instalar globalmente: `node /ruta/a/FORGE/cli/index.js <orden>`.
@@ -46,11 +46,11 @@ cd /ruta/a/mi-proyecto
 fragua init
 ```
 
-Sin opciones, `fragua init` instala el perfil **esencial** (seis comandos en el menú `/`: `forge`, `sdd.especificar`, `sdd.planificar`, `sdd.tareas`, `sdd.implementar`, `sdd.estado`) los 6 agentes activos de su configuración (los del preset **lean**), las 9 skills que esos comandos usan y una configuración corta con los mismos valores que la completa. `--perfil completo` trae todo. Fuente: `core/instalacion/perfiles.js`, ADR-24; ver [configuration.md](configuration.md#perfil-de-instalación-y-preset-lean-por-defecto).
+Sin opciones, `fragua init` instala la ruta **guiada**. Parte del perfil esencial (seis comandos en el menú `/`: `forge`, `sdd.especificar`, `sdd.planificar`, `sdd.tareas`, `sdd.implementar`, `sdd.estado`; los 6 agentes activos de su configuración, que son los del preset **lean**; las 7 skills que esos comandos usan; y una configuración corta con los mismos valores que la completa). A eso le suma el diseño: `/sdd.diseñar`, sus roles y sus skills. `--ruta tecnico` trae todo. Fuente: `core/instalacion/perfiles.js`, ADR-24; ver [configuration.md](configuration.md#perfil-de-instalación-y-preset-lean-por-defecto).
 
 | Opción | Efecto |
 |---|---|
-| `--perfil completo` | Instala los 38 comandos |
+| `--ruta tecnico` | Instala los 38 comandos y todos los agentes y skills |
 | `--preset startup` o `--preset enterprise` | Otro preset en vez de lean |
 | `--template api-rest\|cli-tool\|saas-mvp` | Parte de una plantilla de IR, spec y configuración |
 | `--integracion <clave[,clave]>` | Instala para otra herramienta (codex, gemini, antigravity, cursor, copilot…), o varias. Qué recibe y qué está probado: [ANFITRIONES.md](ANFITRIONES.md) |
@@ -79,7 +79,7 @@ fragua aprobar spec
 
 Te pide teclear un código que ves en pantalla. Sin ella no se puede planificar.
 
-Si las pruebas corren en tu equipo (`pruebas_en: equipo`), la aprobación cubre también la configuración, las órdenes de prueba y las tareas: cuando ya existen las tareas, y antes de implementar, vuelve a ejecutar `fragua aprobar spec`.
+Si las pruebas corren en tu equipo (`pruebas_en: equipo`), la aprobación cubre también la configuración, las órdenes de prueba y las tareas: cuando ya existen las tareas, y antes de implementar, vuelve a ejecutar `fragua aprobar spec`. Con Docker también: la firma cubre el plan y las tareas, así que se firma de nuevo cuando existen.
 
 ## 5. Ver el estado y retomar
 

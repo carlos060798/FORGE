@@ -10,6 +10,9 @@ import { aplicar } from '../estado.js';
 import { REVISION, transicion } from '../grafo.js';
 import { NODOS } from '../nodos.js';
 
+/** Nodos retirados que un punto guardado antes puede nombrar (como siguiente o como «reanudar en»). */
+const RETIRADOS = /** @type {Record<string, string>} */ ({ retriever: 'qa' });
+
 /**
  * @param {{
  *   estado: import('../estado.js').EstadoCiclo,
@@ -34,6 +37,7 @@ export async function ejecutarGrafo(entrada) {
   }
 
   while (nodo) {
+    nodo = RETIRADOS[nodo] ?? nodo;
     if (nodo === REVISION && !decision) {
       // Sin decisión no se hace nada más: ni llamadas ni ejecuciones (CA-005-03)
       deps.log.append('task_paused', { motivo: estado.revision?.motivo, detalle: estado.revision?.detalle }, { taskId: estado.taskId });

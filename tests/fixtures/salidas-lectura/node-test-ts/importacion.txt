@@ -1,0 +1,60 @@
+# Salida real de un ejecutor de pruebas en el entorno aislado de FORGE. NO editar a mano:
+# se regenera con `node tests/fixtures/salidas-ejecutores/capturar.mjs --lectura`.
+ejecutor: node-test-ts
+situacion: importacion
+descripcion: el código bajo prueba importa un módulo que no existe
+version: v22.23.4
+nota: node --test sobre archivos .ts: Node quita los tipos al cargar (sin comprobarlos); sin dependencias
+imagen: node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 (base node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202; sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202)
+comando: npm test
+lenguaje: typescript
+archivo_alterado: src/calc.ts
+fecha: 2026-12-26
+codigo_salida: 1
+tiempo_agotado: false
+memoria_agotada: false
+duracion_ms: 5722
+=====STDOUT=====
+TAP version 13
+# node:internal/modules/esm/resolve:275
+#     throw new ERR_MODULE_NOT_FOUND(
+#           ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/deps/work/src/no-existe.ts' imported from /deps/work/src/calc.ts
+#     at finalizeResolution (node:internal/modules/esm/resolve:275:11)
+#     at moduleResolve (node:internal/modules/esm/resolve:865:10)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND',
+#   url: 'file:///deps/work/src/no-existe.ts'
+# }
+# Node.js v22.23.4
+# Subtest: tests/calc.test.ts
+# marca-de-captura {"a":"tests/calc.test.ts","n":"tests/calc.test.ts","e":"falla","c":false,"f":true,"h":false}
+not ok 1 - tests/calc.test.ts
+  ---
+  duration_ms: 430.016335
+  type: 'test'
+  location: '/deps/work/tests/calc.test.ts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 528.35503
+# marca-de-captura {"fin":1,"cortados":[]}
+
+=====STDERR=====
+
+=====FIN=====

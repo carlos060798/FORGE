@@ -8,8 +8,9 @@ Esta carpeta publica la forma **preliminar hasta 5.0.0** de lo que Fragua entreg
 
 | Archivo | Describe | Versión del artefacto |
 |---|---|---|
-| `resultado-verificar.schema.json` | Salida de `fragua verificar --json` y el archivo de `--registrar` (este último con el bloque opcional `evidencia`, `$id` 1.1; y el bloque opcional `puertas`, `$id` 1.2: ver `docs/cadena-de-evidencia.md` y `docs/puertas-de-calidad.md`; copia congelada de la 1.2 en `tests/fixtures/contrato/v1.2/`; 1.3: `evidencia.spec.aprobacion` (`verificada`/`declarada`/`sin_dato`) sustituye a `aprobada` y `evidencia.aprobador` puede ser un objeto, copia en `tests/fixtures/contrato/v1.3/`; 1.4: `evidencia.version` 2 con `evidencia.garantia` (G0-G3) y `evidencia.honestidad`, y `registro.garantia`, copia en `tests/fixtures/contrato/v1.4/`) | campo `formato` (entero `1`) |
-| `veredicto.schema.json` | Vocabulario del veredicto de verificación y su mapa a otros vocabularios | `$id` |
+| `resultado-verificar.schema.json` | Salida de `fragua verificar --json` y el archivo de `--registrar` (este último con el bloque opcional `evidencia`, `$id` 1.1; y el bloque opcional `puertas`, `$id` 1.2: ver `docs/cadena-de-evidencia.md` y `docs/puertas-de-calidad.md`; copia congelada de la 1.2 en `tests/fixtures/contrato/v1.2/`; 1.3: `evidencia.spec.aprobacion` (`verificada`/`declarada`/`sin_dato`) sustituye a `aprobada` y `evidencia.aprobador` puede ser un objeto, copia en `tests/fixtures/contrato/v1.3/`; 1.4: `evidencia.version` 2 con `evidencia.garantia` (G0-G3) y `evidencia.honestidad`, y `registro.garantia`, copia en `tests/fixtures/contrato/v1.4/`; 1.5: `veredicto` admite `no_verificable` y `codigoSalida` el 5, que el código ya emitía, copia en `tests/fixtures/contrato/v1.5/`; 1.6: `veredicto` admite `ocupado` con `codigoSalida` 16, campo opcional `motivoCodigo` (motivo para máquinas, lista abierta) y cada veredicto queda atado a su código con `allOf`/`if`/`then`, copia en `tests/fixtures/contrato/v1.6/`; 1.7: campos opcionales `noComprobado`, `autorPruebas` (`verificado`/`declarado`/`no_se_sabe`) `mutacion.tiempoAgotado` y `garantias` (solo con `--garantias`); un cambio que agota el tiempo deja de contar en `detectadas`, `probadas` y `concluyentes`: cambia el significado de esos números y cabe solo porque el contrato es preliminar hasta 5.0.0; copia en `tests/fixtures/contrato/v1.7/`; 1.8: campos opcionales `evidencia.anfitrion` y `evidencia.ejecutor`, copia en `tests/fixtures/contrato/v1.8/`; 1.9: se declara `rojoVerde`, que el código ya emitía, y un error antes de verificar (opción mal escrita, referencia que no existe, configuración ilegible) sale también en JSON con `motivoCodigo`, copia en `tests/fixtures/contrato/v1.9/`) | campo `formato` (entero `1`) |
+| `veredicto.schema.json` | Vocabulario del veredicto de verificación y su mapa a otros vocabularios (1.1: añade `no_verificable` → 5; copia en `tests/fixtures/contrato/v1.1/`; 1.2: añade `ocupado` → 16; copia en `tests/fixtures/contrato/v1.2/`) | `$id` |
+| `estado-cambio.schema.json` | Dónde está el cambio y el siguiente paso: la salida de `fragua status --json`, lo que pinta el panel (`GET /cambio`) y lo que devuelve la herramienta MCP `estado`. Vista calculada, de solo lectura: no reemplaza a `estado-pipeline`. Los nueve pasos internos se ven como cinco (idea y discovery → Idea; ir, design y spec → Acordar; plan y tasks → Preparar; code → Construir; done → Cerrar). `$id` 1.1: campo opcional `recorrido` (`completo`/`pequeno`); 1.2: `siguiente.accion` puede ser `comprobar_sitio` | campo `schemaVersion` (`"1.0"`) |
 | `estado-ciclo.schema.json` | Estado de una tarea del ciclo verificado (puntos de guardado) | campo `schemaVersion` (`"1.0"`) |
 | `estado-pipeline.schema.json` | `.sdd/estado.json` real del proyecto | `schemaVersion` opcional (`"1.0"`) |
 | `tarea.schema.json` | Tarea normalizada (campo `tarea` del estado del ciclo) | `$id` |
@@ -20,7 +21,7 @@ Esta carpeta publica la forma **preliminar hasta 5.0.0** de lo que Fragua entreg
 
 La versión de un esquema es la de su `$id` (`.../contrato/<nombre>/<mayor>.<menor>`). **No** es la del paquete (`package.json`). Hay dos estilos de versión dentro de los artefactos (`formato: 1` entero en el resultado; `schemaVersion: "1.0"` texto en el estado). No se unifican: renombrarlos rompería a los consumidores. Los artefactos nuevos usarán `schemaVersion` con «mayor.menor».
 
-Los esquemas usan un **subconjunto** de JSON Schema: `type`, `properties`, `required`, `additionalProperties`, `items`, `enum`, `const`, `minimum`, `maximum`, `minLength`, `maxLength`, `minItems`, `maxItems`, `pattern`, más anotaciones (`$schema`, `$id`, `title`, `description`, `default`, `format`, `x-*`). `format` es solo anotación: **no se valida** (`date-time` incluido). El validador propio (`core/contrato/validar.js`, sin dependencias) lanza ante cualquier otra palabra clave. Cualquier validador estándar de JSON Schema 2020-12 también sirve.
+Los esquemas usan un **subconjunto** de JSON Schema: `type`, `properties`, `required`, `additionalProperties`, `items`, `enum`, `const`, `minimum`, `maximum`, `minLength`, `maxLength`, `minItems`, `maxItems`, `pattern`, y desde la 1.6 del resultado `allOf`, `anyOf`, `oneOf`, `not`, `if`, `then` y `else`, más anotaciones (`$schema`, `$id`, `title`, `description`, `default`, `format`, `x-*`). `format` es solo anotación: **no se valida** (`date-time` incluido). El validador propio (`core/contrato/validar.js`, sin dependencias) lanza ante cualquier otra palabra clave. Cualquier validador estándar de JSON Schema 2020-12 también sirve.
 
 `x-interno: true` marca un campo que **no** es contrato.
 
@@ -42,10 +43,10 @@ Reglas:
 ## Qué NO se compromete (interno)
 
 - El texto de `motivo`, `avisos` y `salida` de `verificar`; los campos marcados `x-interno` en los esquemas (en `resultado-verificar`: casi todo el detalle de `mutacion` salvo `solicitada`, `archivos`, `probadas`, `detectadas`, `concluyentes`, `puntuacion`, `concluyente`, `veredicto`, `minima`, `sobrevivientes`).
-- Del estado del ciclo: `plan`, `contexto`, `implementador`, `turnos`, `stdoutCola`, `stderrCola`, `sospecha`, `huellaSalida`, `descripcion` de la tarea y el detalle de la revisión.
+- Del estado del ciclo: `memoria`, `plan`, `contexto`, `implementador`, `turnos`, `stdoutCola`, `stderrCola`, `sospecha`, `huellaSalida`, `descripcion` de la tarea y el detalle de la revisión.
 - El `payload` de cada evento (salvo los campos que `tipos-evento.json` lista para un tipo con `contrato: true`) y todos los tipos `ciclo:*`, `integracion:*`, `agent_*`, `runner_*` (internos).
 - El orden de las claves, los nombres de archivos y carpetas de `.sdd/motor/`, los textos de los contratos de los agentes.
-- **Las salidas de texto** de cualquier orden (colores, tablas). `fragua run` y `fragua status` **no tienen `--json`**: no hay salida estructurada que congelar.
+- **Las salidas de texto** de cualquier orden (colores, tablas). `fragua run` **no tiene `--json`**: no hay salida estructurada que congelar. `fragua status --json` sí (`estado-cambio`); los campos `siguiente.texto` y `siguiente.accion` pueden cambiar o ganar valores.
 - El campo `id` de un evento: no es único entre procesos.
 
 ## Códigos de salida (sí son contrato)
@@ -56,7 +57,8 @@ Reglas:
 | | 1 | `falla`, `sin_pruebas` o uso incorrecto |
 | | 4 | `infraestructura`: no hay aislamiento; no se ejecutó nada en tu equipo |
 | | 5 | `no_verificable`: no hay un lenguaje que se pueda verificar en aislamiento; no se ejecutó nada (incompatible con versiones anteriores, que salían con 1) |
-| `fragua run` y `fragua resume` | 0 / 1 / 3 / 4 / 5 / 6 / 7 / 8 / 9 / 10 / 11 | ok / fallo / revisión pendiente / sin aislamiento / sin runner para el lenguaje (solo `--motor clasico`) / falta la clave del proveedor / configuración del modo no válida / riesgo no declarado / bajada de modo sin aprobar / piso de modelo del modo / el proveedor no admite herramientas (`core/engine-cli.js`, `SALIDA` y `SALIDA_SIN_HERRAMIENTAS`) |
+| | 16 | `ocupado`: otra verificación del mismo proyecto está en curso; no se ejecutó nada y se puede repetir al terminar aquella (contrato 1.6; antes salía como `infraestructura`, 4: incompatible, cabe porque el contrato es preliminar hasta 5.0.0) |
+| `fragua run` y `fragua resume` | 0 / 1 / 3 / 4 / 5 / 6 / 7 / 8 / 9 / 10 / 11 | ok / fallo / revisión pendiente / sin aislamiento / reservado (era «sin runner» del motor clásico, retirado) / falta la clave del proveedor / configuración del modo no válida / riesgo no declarado / bajada de modo sin aprobar / piso de modelo del modo / el proveedor no admite herramientas (`core/engine-cli.js`, `SALIDA` y `SALIDA_SIN_HERRAMIENTAS`) |
 | | 12 | ningún proveedor de modelos configurado |
 | | 15 | el proveedor elegido necesita un paquete opcional que no está instalado (hasta el 2026-12-03 salía con 12: incompatible) |
 | `fragua verificar --informe-entrega` | 0: informe generado, la verificación pasó, el registro trae una aprobación comprobable y no se usó el proveedor de pruebas |
@@ -69,7 +71,7 @@ Reglas:
 
 | Concepto | Valores | Dónde |
 |---|---|---|
-| Veredicto de verificación | `pasa`, `falla`, `sin_pruebas`, `infraestructura` | `resultado-verificar.veredicto` |
+| Veredicto de verificación | `pasa`, `falla`, `sin_pruebas`, `infraestructura`, `no_verificable` (documentado en 1.5 del resultado y 1.1 del veredicto; el código ya lo emitía), `ocupado` (1.6 del resultado y 1.2 del veredicto) | `resultado-verificar.veredicto` |
 | Categoría de una ejecución | `pass`, `fail`, `timeout`, `infra_error` | `estado-ciclo.ejecuciones[].categoria` |
 | Resultado de la tarea | `en_curso`, `exito`, `revision_pendiente`, `aceptada_por_humano`, `abortada` | `estado-ciclo.resultado` |
 | Motivo de revisión | `iteraciones`, `presupuesto`, `infraestructura`, `dependencias`, `salida_invalida`, `exito_sospechoso`, `sin_progreso`, `pruebas_no_fallan`, `pruebas_debiles`, `perfil` (el perfil de un rol no se resuelve o se estrechó al reanudar), `revision_incompleta` (con `revision.modo: exigir`, la revisión automática no se completó), `puerta` (una puerta declarada no pasa, o falta su herramienta: 127), `regresion` (`no_cambiar` inválido, línea base roja o regresión) | `estado-ciclo.revision.motivo` |
@@ -92,7 +94,7 @@ El esquema antiguo exige `schemaVersion`; el `.sdd/estado.json` real **no lo tie
 
 ## Versiones del esquema del estado y lectores
 
-- `estado-ciclo` está en 1.3 (motivo `revision_incompleta` y campo opcional `revisionAutomatica`; copia en `tests/fixtures/contrato/v1.3/`). Sobre la 1.2: 1.1 se editó varias veces mientras el paquete estaba sin publicar (motivos `perfil`, `puerta`, `regresion`, campos `no_cambiar` y `regresion`); la copia 1.1 congelada es la anterior a `regresion`. `schemaVersion` del estado sigue siendo `"1.0"`: es la versión del formato guardado, no la del esquema.
+- `estado-ciclo` está en 1.4 (campo opcional e interno `memoria`; copia en `tests/fixtures/contrato/v1.4/`). La 1.3 añadió lo de la revisión automática (motivo `revision_incompleta` y campo opcional `revisionAutomatica`; copia en `tests/fixtures/contrato/v1.3/`). Sobre la 1.2: 1.1 se editó varias veces mientras el paquete estaba sin publicar (motivos `perfil`, `puerta`, `regresion`, campos `no_cambiar` y `regresion`); la copia 1.1 congelada es la anterior a `regresion`. `schemaVersion` del estado sigue siendo `"1.0"`: es la versión del formato guardado, no la del esquema.
 - Cada `$id` vigente tiene su copia congelada en `tests/fixtures/contrato/v<mayor>.<menor>/` y la suite falla si falta o difiere: subir la versión obliga a congelar la nueva.
 - **`revision.motivo` es una lista abierta para terceros**: ignora los valores que no conozcas. El lector de Fragua, en cambio, **falla cerrado**: un punto de guardado con un motivo que su versión no conoce se descarta (CA-003-06). Un Fragua más antiguo no reanuda lo que escribió uno más nuevo con un motivo nuevo.
 - La API HTTP (`core/api`) acepta un subconjunto de `tarea-entrada` (`id`, `agente`, `prompt`, `dependencias`, `archivos`, `no_cambiar`, `cubre_cas`); `parte_de_codigo_existente`, `criterioCmd` y `modelo` solo se pueden dar por `--tasks` o por `.estado-tareas.json`.
@@ -104,6 +106,6 @@ El esquema antiguo exige `schemaVersion`; el `.sdd/estado.json` real **no lo tie
 
 ## Pendiente
 
-- `fragua run --json` y `fragua status --json` no existen; añadirlos es una función nueva con su propia especificación.
+- `fragua run --json` no existe; añadirlo es una función nueva con su propia especificación.
 - Que `validateArtefacto` y `validarArgumentos` del MCP deleguen en `core/contrato/validar.js` (se deja a otros frentes: tocan `core/mcp/`).
 - Lectores con rechazo explícito de versión desconocida para el resultado y los eventos (hoy solo lo hace el estado del ciclo, y su mensaje dice qué versión entiende).

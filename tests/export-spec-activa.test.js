@@ -21,14 +21,14 @@ async function exportar(estado, formato) {
   } finally { console.log = log; }
 }
 
-test("plan.md toma la spec del alias especificacion_activa", async () => {
+test("spec.md es la spec del alias especificacion_activa", async () => {
   const { dir, leer } = await exportar({ especificacion_activa: "spec-a" }, "speckit");
-  try { assert.match(leer("plan.md"), /CONTENIDO spec-a/); } finally { rmSync(dir, { recursive: true, force: true }); }
+  try { assert.equal(leer("spec.md"), "CONTENIDO spec-a"); } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("si están los dos nombres manda spec_activa", async () => {
   const { dir, leer } = await exportar({ spec_activa: "spec-b", especificacion_activa: "spec-a" }, "speckit");
-  try { assert.match(leer("plan.md"), /CONTENIDO spec-b/); } finally { rmSync(dir, { recursive: true, force: true }); }
+  try { assert.equal(leer("spec.md"), "CONTENIDO spec-b"); } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("openspec.json lleva la spec activa del alias en meta", async () => {

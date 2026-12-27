@@ -33,7 +33,7 @@ Aplica reglas de compresión tipo caveman al español para reducir tokens de lec
 
 ## Cómo funciona
 
-Aplica estas transformaciones al español (100% reversibles):
+Aplica estas transformaciones al español (con pérdida: solo se recupera desde la copia `.original.md`):
 
 | Cambio | Ejemplo |
 |--------|---------|
@@ -102,7 +102,7 @@ Cuando comprimes un archivo:
 
 ```
 archivo.md          ← comprimido (nuevo)
-archivo.md.original ← backup legible (automático)
+archivo.original.md ← backup legible (automático)
 ```
 
 Para revertir:

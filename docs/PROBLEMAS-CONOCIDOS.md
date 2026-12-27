@@ -1,6 +1,6 @@
 # Problemas conocidos
 
-> Fecha: **2026-12-06**. Describe la **5.0.0-beta.1**, la beta pública experimental. El paquete **no estaba publicado en npm** el 2026-12-05 (el registro respondía `E404` a `npm view fragua version`); el 2026-12-06 no se volvió a consultar.
+> Fecha: **2026-12-06**. Describe la **5.0.0-beta.1**, la beta pública experimental. El paquete **no estaba publicado en npm** el 2026-12-05; se publicó el 2026-12-07.
 > Revisada el 2026-12-05 contra el árbol que parte del commit `c99422e`. Donde dice «comprobado» o «leído» el 2026-12-05 se miró de nuevo en el código; lo demás conserva su evidencia y su fecha y **no se ha repetido**. Una corrección que entre después puede dejar atrás alguna entrada.
 > El 2026-12-06 se añadieron límites que ya estaban en el código y no constaban aquí; cada uno dice qué archivo se leyó ese día. No cambió ningún comportamiento.
 > Las cifras de pruebas, con su commit, están en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Lo corregido se marca como corregido o pasa a la sección 10.
@@ -58,12 +58,12 @@ Problemática vigente de usar Fragua desde otra herramienta de código. El detal
 - **Cómo evitarlo hoy.** Trátalo como una ayuda sin confirmar: comprueba tú, en tu herramienta, que una acción prohibida de prueba se detiene, y usa los permisos propios de la herramienta.
 - **Evidencia.** `core/instalacion/herramientas-destino.js` (`CON_HOOKS_Y_MCP_POR_DEFECTO`, línea 52), leído el 2026-12-06; [ANFITRIONES.md](ANFITRIONES.md), «Qué está verificado, por herramienta».
 
-### AN-3 · `fragua doctor` no da por problema un guardián que falta en la instalación por defecto de esas herramientas (abierto)
+### AN-3 · `fragua doctor` no daba por problema un guardián que falta en la instalación por defecto de esas herramientas (corregido el 2026-12-24)
 
-- **Qué pasa.** Para decidir si el guardián «se pidió», el diagnóstico de cada herramienta solo mira `--con-hooks` y el dato `guardianPorDefecto` del perfil, que solo es verdadero en Claude Code; no mira la lista de las que lo reciben por defecto. `fragua doctor` lo compensa mirando el disco: si queda la copia `.fragua/guardian/`, un registro ausente sale como problema. Si en una instalación por defecto de Codex, Antigravity u opencode faltan a la vez el registro y la copia, sale como información («guardián: no registrado») y `doctor` no cuenta ningún problema.
-- **A quién afecta.** A quien use `fragua doctor` para saber si el guardián sigue puesto en esas herramientas.
-- **Cómo evitarlo hoy.** Lee la línea «guardián:» de cada herramienta en la salida de `fragua doctor`, no solo el recuento final; `fragua guardian probar` dice que no hay hook instalado o que falta el registro cuando no los encuentra (`core/instalacion/prueba-guardian.js`).
-- **Evidencia.** `core/instalacion/diagnostico-anfitrion.js` (líneas 119, 125 y 126), `core/instalacion/herramientas-destino.js` (línea 52), `core/enrutador/perfiles.js` (líneas 185 y 200) y `cli/comandos/doctor.js` (`guardianInstalado`), leídos el 2026-12-06. Por lectura del código; no se ejecutó el caso.
+- **Qué pasaba.** En una instalación por defecto de Codex, Antigravity u opencode, si faltaban a la vez el registro y la copia `.fragua/guardian/`, salía como información y `doctor` no contaba ningún problema.
+- **Ahora.** Cuenta como problema y dice cómo reponerlo, salvo que se instalara con `--sin-hooks`.
+- **Límite.** Un proyecto sin la herramienta guardada en `.sdd/sdd.config.yaml` sigue decidiéndose por lo que hay en disco.
+- **Evidencia.** `tests/doctor-guardian-por-defecto.test.js`, con las tres herramientas.
 
 ### AN-4 · El plugin de Claude Code no pone la orden `fragua` en el `PATH` (abierto)
 
@@ -126,6 +126,13 @@ El guardián lee el texto de una acción antes de que ocurra; no la ejecuta ni l
 - **Cómo evitarlo hoy.** Abre la sesión en la raíz del proyecto. Antes de trabajar en una subcarpeta que no escribiste, mira si trae una carpeta `.fragua/guardian/` y ejecuta `fragua doctor` desde la carpeta de trabajo: compara con el paquete la copia de la carpeta donde se ejecuta.
 - **Evidencia.** `core/instalacion/hooks-anfitrion.js` (`programaLocalizador`, `VARIABLE_DE_RAIZ_POR_ANFITRION`), `guardian/guardian-entrada.js` (`verificarCopia`, el sello) y `core/instalacion/integridad-guardian.js` (`guardianEsElDelPaquete`), leídos el 2026-12-06. No se ha reproducido dentro de ninguna herramienta.
 
+### GU-11 · Una orden larguísima podía tener al guardián muchos segundos, o minutos, evaluando (corregido en las formas medidas el 2026-12-24)
+
+- **Qué pasaba.** El tiempo crecía más rápido que el tamaño: con un programa de Python en línea lleno de `open(…)`, 4 KB tardaban casi 5 s y 16 KB más de un minuto. El registro de Claude Code da 30 s; si se superan, la acción solo se detiene en las versiones que admiten `onFailure: "block"`.
+- **Ahora.** Las mismas formas, con 72 KB, tardan menos de 1 s en el mismo equipo. Lo que decide el guardián no cambia: la versión rápida se compara con la expresión original sobre 60.000 textos aleatorios.
+- **Límite.** Se han medido unas pocas formas de orden, no todas: puede quedar alguna que tarde.
+- **Evidencia.** `tests/guardian-tiempo.test.js`; `cambiaArchivos` en `core/evidencia/guardian-reglas.js`.
+
 ### GU-9 · Cuatro límites del guardián que hasta ahora solo decía el código (abierto)
 
 - **Qué pasa.**
@@ -136,6 +143,68 @@ El guardián lee el texto de una acción antes de que ocurra; no la ejecuta ni l
 - **A quién afecta.** A quien cuente con el guardián para detener un secreto de un formato que su lista no conoce, a quien use el cortacircuitos o los patrones de los ADR como control, y a quien abra un repositorio ajeno con hooks.
 - **Cómo evitarlo hoy.** No dejes secretos al alcance del agente; mira `.sdd/execution-level.json` y `.sdd/arquitectura/` al traer cambios ajenos; no abras con hooks un repositorio que no conoces.
 - **Evidencia.** Los archivos citados en cada punto, leídos el 2026-12-06. Ninguno de estos casos se ha ejecutado para esta entrada: constan por lectura del código.
+
+### GU-10 · El permiso estrecho de subida tiene límites (añadido el 2026-12-23; abierto)
+
+- **Qué pasa.** `fragua permitir subir` (ADR-94, en propuesta) deja que el asistente suba una rama de trabajo sin la pregunta. El permiso lo concede solo la persona. No frena a quien ya ejecuta código en tu equipo. Subir una rama puede arrancar automatizaciones del remoto, que Fragua no ve. La comprobación del guardián y la ejecución de la orden son procesos distintos. No se ha probado en una sesión real de ninguna herramienta.
+- **A quién afecta.** A quien conceda el permiso.
+- **Cómo evitarlo hoy.** No lo concedas si tu remoto despliega o publica al recibir una rama. Retíralo al terminar con `fragua permitir --quitar`.
+- **Evidencia.** `guardian/shared/permiso-subir.js` y `tests/guardian-permiso-subir.test.js`.
+
+## Suscripción y construcción (revisado el 2026-12-08)
+
+Vistos en una construcción real y en una revisión interna del código de la vía por suscripción, que es experimental. Ninguno está corregido.
+
+### SU-1 · El permiso de la suscripción protege contra descuidos, no contra quien ya ejecuta órdenes en tu equipo (corregido en parte)
+Se concede en un terminal real tecleando un código; la variable `FRAGUA_LLM_PROVIDER` ya no lo concede. Un proceso con acceso a tu carpeta de usuario podría escribir ese permiso a mano.
+
+### SU-2 · Entorno del programa que se lanza (corregido; Codex sin comprobar hasta el final)
+Solo recibe las variables que necesita para arrancar y hallar su sesión. Con el entorno recortado respondió Claude Code; Codex arrancó pero estaba en su límite de uso. Si tu equipo necesita otra variable (por ejemplo, de un intermediario de red propio), la llamada fallará.
+
+### SU-3 · El tope de la suscripción se puede subir desde el entorno (abierto)
+Son 60 llamadas y 600.000 tokens por proyecto y día, con la caché incluida, y un tope de 0 no deja salir ninguna. Un archivo del proyecto no puede cambiarlo y `FRAGUA_BUDGET_CALLS` o `FRAGUA_BUDGET_TOKENS` solo lo bajan; subirlo exige tu terminal y un código (`fragua config set suscripcion.llamadas_dia <N>`). Quien ya ejecuta código en tu equipo puede reescribir a mano el archivo donde se guarda, fuera del proyecto.
+
+### SU-4 · El plan aprobado no llega completo a quien escribe el código (corregido en parte)
+El implementador recibe la tarea, sus archivos, los criterios citados y la sección del plan que la tarea nombra (`seccion_plan`); si esa sección no está en el plan, el ciclo para antes de llamar al modelo. No recibe el resto del plan, y una tarea que no nombra ninguna sección no recibe nada de él: rutas y nombres pueden diferir de lo planeado y las pruebas pasar igualmente. Revisa a mano lo que une unas partes con otras.
+
+### SU-5 · Una pausa podía no decir su causa (corregido el 2026-12-24)
+Si no queda ninguna prueba escrita, el aviso de la pausa dice ahora por qué: qué archivo se rechazó, con qué motivo y qué hacer, o que la respuesta no traía archivos. Al reintentar, el agente ya recibía el motivo. Nunca se muestra el contenido rechazado. Visto con respuestas simuladas, no con un modelo real.
+
+### SU-6 · El guardián puede bloquear la constitución provisional (abierto)
+`/sdd.especificar` manda crearla y, según con qué órdenes lo intente el asistente, el guardián lo impide. Se puede copiar a mano desde `.sdd/plantillas/constitucion.md`.
+
+## Ronda «Fragua 2.0» (revisado el 2026-12-08)
+
+Cambios aplicados en el árbol de trabajo, sin publicar y con su especificación en borrador (`2026-12-08-fragua-2-aplicables-ya`).
+
+### F2-1 · La exportación es un formato propio, no conforme con Spec Kit ni OpenSpec (abierto; los textos ya no lo prometen)
+
+- **Qué pasa.** `fragua export --format=speckit` escribe una estructura propia y pone el texto de la especificación activa en `plan.md`; `--format=openspec` escribe un JSON propio que no es el formato de OpenSpec. `fragua import` solo lee lo que escribió `fragua export`. Los mensajes y la documentación ya lo dicen; el formato en sí no ha cambiado.
+- **A quién afecta.** A quien quiera llevar sus especificaciones a esas herramientas.
+- **Cómo evitarlo hoy.** Copia a mano `.sdd/especificaciones/<id>/spec.md` y `plan.md`.
+- **Evidencia.** `cli/export.js`, `cli/import.js`, leídos el 2026-12-08; `tests/textos-verdad-docs.test.js`, bloque AY-05.
+
+### F2-2 · Con la lista de rutas protegidas ilegible, el servidor MCP no lee ni escribe (por diseño)
+
+- **Qué pasa.** En el perfil `completo`, `leer_archivo` y `escribir_archivo` aplican `protecciones.no_tocar_archivos`. Si `.sdd/sdd.config.yaml` tiene esa lista escrita de forma que Fragua no entiende, las dos herramientas se niegan hasta que se corrija. Una ruta protegida tampoco se puede leer por MCP.
+- **A quién afecta.** A quien use el servidor MCP con una configuración mal escrita.
+- **Cómo evitarlo hoy.** `fragua config validate` señala la línea.
+- **Evidencia.** `core/mcp/herramientas.js`, `core/mcp/servidor.js`; `tests/mcp-rutas-protegidas.test.js`.
+
+## Ronda «Fragua 2.0», integración (revisado el 2026-12-09)
+
+Límites de lo añadido al unir los carriles. Cada uno tiene su prueba o se leyó en el código; ninguno se probó con un modelo real ni en una sesión real de una herramienta.
+
+- **Subir, publicar y desplegar (abierto).** El guardián reconoce una lista de órdenes habituales. No ve guiones propios con otro nombre, llamadas HTTP ni herramientas MCP de despliegue, y donde la herramienta no tiene hook no detiene nada. La pregunta en Claude Code no se ha probado en una sesión real. No hay ajuste para desactivarlo si automatizas subidas con un agente.
+- **Archivos de credenciales (abierto).** La lista de nombres que el agente no puede leer no es completa; un comodín que completa el nombre solo se vigila para `.env`.
+- **Registro de bloqueos (abierto).** No dejan línea el bloqueo por copia dañada del guardián autónomo, el fallo de carga del plugin ni la falta de módulos del guardián.
+- **Control de destinos (abierto).** Las direcciones sueltas de un archivo de código solo se miran si ese archivo hace alguna llamada de red: el mismo dominio puede pasar en un archivo y rechazarse en otro.
+- **Candado de un ciclo largo (sin comprobar).** Un ciclo de más de 6 horas puede perder el candado del proyecto.
+- **Primer reintento tras actualizar (abierto).** Una tarea que ya estaba a medias y declara `archivos` puede volver a pagar una llamada al implementador, porque su mensaje cambió.
+- **Cobertura de tareas (abierto).** Cualquier criterio citado en `spec.md` cuenta como criterio, también el de otra especificación; `resume` no repite la comprobación, y donde no hay motor nadie la ejecuta.
+- **Comprobador de diseño (abierto).** La cascada es corta (sin `@media`; imágenes, transparencias y selectores complejos quedan «sin comprobar»), no se cotejó con un navegador y el umbral de paleta parecida se calibró con ocho bases.
+- **`requirements.txt` con opciones de instalación (sin comprobar).** No se ha probado si una línea de opciones dentro del archivo anula la instalación «solo binarios» de la imagen.
+- **Instalación (por diseño).** `update` añade las piezas de diseño a una instalación anterior sin ruta guardada, y la instalación por defecto ya no trae las skills de despliegue (las que tengas no se borran).
 
 ## 1. Ciclo
 
@@ -228,10 +297,12 @@ El guardián lee el texto de una acción antes de que ocurra; no la ejecuta ni l
 
 - **Qué pasa.** Java, Rust, C#, Ruby y PHP: el ciclo no empieza. Monorepos: solo se leen los manifiestos de la raíz. Python: solo se instala `requirements.txt`; si ese archivo incluye otro con `-r` o `-c`, la imagen no puede construirse (comprobado con Docker real) y desde el 2026-10-12 la comprobación previa lo dice antes de gastar; `pytest \` con continuación de línea y `#egg=pytest` ya se reconocen. El comando de pruebas se ejecuta sin shell: un `&&`, `|` o `;` es un error.
 - **A quién afecta.** Esos proyectos.
-- **Cómo evitarlo hoy.** Un `requirements.txt` plano con todo lo necesario. Para un comando complejo, un script de `package.json` o un Makefile. Para lo demás, `--motor clasico`.
+- **Cómo evitarlo hoy.** Un `requirements.txt` plano con todo lo necesario. Para un comando complejo, un script de `package.json` o un Makefile. Para lo demás no hay otra vía en el motor (el motor clásico se retiró).
 - **Evidencia.** GUÍA. REV-2, N4. La expresión de `requierePytest` (`core/pytest-deteccion.js`) se comprobó el 2026-10-10.
 
-### C-14 · `motor.nivel_maximo` solo actúa en el ciclo (abierto)
+### C-14 · `motor.nivel_maximo` solo actúa en el ciclo (cerrado: el ciclo es el único modo)
+
+El motor clásico se retiró en Fragua 2.0; lo que sigue describe la versión anterior.
 
 - **Qué pasa.** El límite de nivel de modelo no se aplica en modo clásico, aunque el CHANGELOG dice que limita «todos los agentes».
 - **A quién afecta.** A quien use `--motor clasico` creyendo haber limitado el nivel.
@@ -352,6 +423,33 @@ El guardián lee el texto de una acción antes de que ocurra; no la ejecuta ni l
 - **Cómo evitarlo hoy.** Frente a un adversario deliberado, revisa el diff; la puntuación no es una garantía. Es la razón por la que `exigir` no es el valor por defecto.
 - **Evidencia.** REV-3, N-02 (`core/ciclo/mutacion.js`, `seleccionarPorArchivo`). PLAN, «Pendiente», primera casilla de Verificación.
 
+### P-11 · Lo que un «sí» de `fragua comprobar --desde` no dice (abierto)
+
+- **Qué pasa.** El «sí» quiere decir que las mismas pruebas fallan sin tu cambio, pasan con él y notan al menos un error puesto a propósito. No dice más:
+  - **Valores fijos.** Si solo cambiaste constantes, basta con que la prueba contenga una comprobación. Una floja, como `typeof MAXIMO === 'number'`, da «sí» con el aviso «no pude medir si tu prueba detectaría uno equivocado».
+  - **Cambios en los que no hay error que poner.** Pasa con textos y clases, pero también con un cambio que solo borra líneas, un archivo de un lenguaje que no se analiza (`.vue`) o funciones cortas sin comparaciones ni números. Igual que con los valores fijos: basta con una comprobación escrita, y sale con aviso.
+  - **Requisitos que faltan y respuestas fijas.** No sabe qué pediste: una función que devuelve justo lo que espera la prueba da «sí».
+  - **Archivos de datos.** Si a la vez añades o cambias un archivo que no es código (`casos.json`), las pruebas pueden fallar sin el cambio solo porque falta. Sale con aviso.
+  - **Pruebas vacías que cambian de sitio.** Si un archivo no carga sin el cambio, las pruebas que ya pasaban antes no cuentan. Se reconocen por su nombre: si a la vez las metes en otro grupo, parecen nuevas. Y si confirmaste las pruebas antes que el código, una vacía queda tapada por otra buena del mismo archivo.
+  - **Partes sin vigilar.** Un solo error detectado basta. Los que nadie notó se listan, pero no impiden el «sí». Si ninguna prueba ejecuta parte de lo cambiado, el «sí» lleva un aviso con el sitio; una constante nueva sin usar no se avisa, y en los lenguajes y ejecutores donde no se mide qué líneas se ejecutan tampoco se sabe.
+  - **Comprobaciones flojas.** `assert.ok(suma(2, 3))` da por bueno un `suma` que resta: solo nota que no se devuelva nada. Sale con aviso si algún otro error quedó sin detectar; si en esa línea no había otro que poner, sale «sí» sin aviso. Lo mismo con `typeof suma(2, 3) === 'number'`.
+  - **Pruebas vacías y código que usa `assert`.** `test('media', () => { media([1, 2]); })` no comprueba nada, pero falla si falla un `assert` de `media`. Sale con aviso si la prueba no contiene ninguna comprobación; si contiene otra que no viene al caso, no se nota.
+  - **Falta de tiempo.** Los errores a propósito tienen un tope de 120 segundos. Si se agota después de notar uno, los demás no se prueban y no se avisa: míralo en «detectan N de M».
+  - **Suerte.** Una prueba que falla el 30 % de las veces pasa las repeticiones cerca del 3 % de las veces.
+  - **Quien quiera engañar.** Un código que imprima el informe de las pruebas en su lugar, o que lance él mismo errores de comprobación, puede obtener un «sí».
+- **Y a veces dice «no» a una prueba buena.** Si comprueba con `throw new Error(...)` en vez de `assert` o `expect`, si a la vez cambia la configuración, si el código de producción está dentro de una carpeta `test`, `tests` o `spec`, si lo cambiado está en un archivo de más de 128 KB o que no es UTF-8 y no se nota ningún error en otro (si se nota, sale «sí» con aviso), si a un archivo de código le aplica git un filtro, o si el ejecutor no es node --test, jest, vitest, pytest, unittest o go test. Tampoco lee órdenes compuestas: `tsc && node --test dist`, `NODE_ENV=test node --test`, `c8 node --test`, `tsx --test` o un script que no sea `test`.
+- **Otros «no» a proyectos sanos:**
+  - **Pruebas que solo se declaran con una condición** (`if (process.env.BASE_DE_DATOS) { test(...) }`): el archivo no ejecuta ninguna y sale `pruebas_cortadas`, **también en `fragua verificar`**, que antes daba 0. Usa `skip` en vez de no declararlas.
+  - **Bibliotecas cuyos fallos no se reconocen como comprobación:** Testing Library (`getByText`), supertest (`.expect(200)`) y sinon. Si es lo único que comprueba tu prueba, sale `no_medido`. Añade un `expect` o un `assert` sobre el resultado.
+  - **TypeScript estricto con ts-jest:** en una función corta como `return a + b` el único error que se puede poner es devolver `null`, que no compila; sale `no_medido`. Con vitest no debería pasar: no comprueba tipos.
+  - **Documentos que son datos.** Cambiar una plantilla `.md` que leen tus pruebas da «no aplicable»: los documentos no cuentan como código.
+  - **Repositorios de otro usuario.** Fragua no lee tu configuración global de git, así que `safe.directory` no le sirve: sale 1 con el error de git.
+- **También dice «no» si reforzaste una prueba sin cambiarle el nombre** y, además, su archivo importa algo que antes no existía: con ese nombre ya pasaba. Lo mismo si el caso nuevo está en una ayuda que la prueba recorre. Ponle otro nombre o añade una prueba aparte.
+- **Límite de Go.** Sin `-v`, `go test` no nombra las pruebas saltadas: en un «pasa» sin `--desde` no se ven.
+- **A quién afecta.** A quien tome el «sí» como garantía de que el código hace lo que pidió.
+- **Cómo evitarlo hoy.** Lee la lista de errores no detectados y revisa tú que las pruebas dicen lo que pediste.
+- **Evidencia.** `core/verificar/demostracion.js`, `core/verificar/mutacion.js` (`medirErrores`) y `tests/demostracion-casos.test.js`, con los casos permanentes.
+
 ---
 
 ## 3. Implementador por turnos (`motor.implementador: turnos`, opcional)
@@ -456,6 +554,8 @@ El guardián lee el texto de una acción antes de que ocurra; no la ejecuta ni l
 
 ### G-7 · En modo clásico no había parada dura de gasto (corregido el 2026-11-27, con límites)
 
+El motor clásico se retiró en Fragua 2.0; lo que sigue queda como historia.
+
 - **Corregido.** El modo clásico usa el mismo libro de gasto que el ciclo, con el mismo tope (2 USD por defecto) y los `precios:` del proyecto, y guarda lo gastado con un sello en `.sdd/gasto-clasico.json`.
 - **Lo que queda.** La parada se comprueba antes de cada tarea; quien use el orquestador como biblioteca sin ese libro no tiene parada; un gasto guardado sin sello válido se ignora y se empieza de cero. Con el ciclo, las tareas que no son de código tampoco tienen parada (G-11).
 - **Evidencia.** Spec `2026-11-27-tope-duro-comun` (su verificación la deja en parcial: nada se midió contra una factura); `core/libro-clasico.js`; `tests/tope-duro-comun.test.js`.
@@ -511,7 +611,9 @@ El guardián lee el texto de una acción antes de que ocurra; no la ejecuta ni l
 - **Cómo evitarlo hoy.** Revisa `requirements.txt` antes de la primera ejecución.
 - **Evidencia.** GUÍA, «Aislamiento». REV-2, tabla ASI04.
 
-### A-5 · El modo clásico no aísla nada (abierto)
+### A-5 · El modo clásico no aísla nada (cerrado: se retiró en Fragua 2.0)
+
+El motor clásico ya no existe; lo que sigue describe la versión anterior. Hoy solo se prueba en tu equipo si la especificación aprobada dice `pruebas_en: equipo`.
 
 - **Qué pasa.** `--motor clasico` ejecuta las pruebas, y con ellas el código que escribió un modelo, en tu equipo. Es además una de las salidas que el propio Fragua sugiere cuando no hay Docker; la otra, `pruebas_en: equipo` en una especificación que tú apruebas, tampoco aísla. Con `sandbox.requerido: true` se detiene (código 7) y no se sugiere (spec `2026-12-05-segunda-ronda-configuracion-y-forzados`, borrador).
 - **A quién afecta.** A quien no tenga Docker.
@@ -537,7 +639,7 @@ El guardián lee el texto de una acción antes de que ocurra; no la ejecuta ni l
 |---|---|---|---|---|
 | M-1 | La revisión `2026-07-28` del protocolo se comprobó a mano el 2026-12-05 con el cliente oficial 2.4.0 y con la suite oficial de conformidad 0.2.0-alpha.12 (preliminar; no se pasan todos sus escenarios). Esa pasada no forma parte de la suite del repositorio, así que un cambio posterior no la repite solo (abierto) | Clientes que hablen esa revisión | Mira en `docs/servidor-mcp.md` qué se cubre y qué no | `.sdd/especificaciones/2026-12-05-mcp-http-conforme/verificacion.md`; `docs/servidor-mcp.md` |
 | M-2 | La prueba de la suite con el cliente oficial por stdio (revisiones con saludo) se omite si el paquete oficial no está instalado, así que una ejecución normal no la cubre. El 2026-12-05 se ejecutó a mano con `@modelcontextprotocol/sdk` 1.32.2 y pasó | Todos los clientes | Ejecutarla con `FORGE_MCP_SDK` apuntando a una carpeta con el paquete | `tests/mcp-e2e.test.js`, CA-004-06; `docs/COBERTURA.md` |
-| M-3 | Cancelar una petición no detiene cualquier herramienta: `ejecutar_pruebas` y `escribir_archivo` terminan y sus efectos se aplican. La señal llega a todas en la revisión sin estado (`notifications/cancelled` por stdio, desconexión por HTTP), pero solo `verificar` la usa para detener su trabajo; con saludo no se propaga (abierto) | Clientes que cancelan | No des por deshecho lo cancelado | PD-R, H-09; `docs/servidor-mcp.md`, «Límites conocidos» |
+| M-3 | Cancelar una petición no detiene cualquier herramienta: `ejecutar_pruebas` y `escribir_archivo` terminan y sus efectos se aplican. La señal llega a todas (por stdio con `notifications/cancelled`, también con saludo desde E1-06; por HTTP, la desconexión en la revisión sin estado), pero solo `verificar` la usa para detener su trabajo; por HTTP con saludo no se propaga (abierto) | Clientes que cancelan | No des por deshecho lo cancelado | PD-R, H-09; `docs/servidor-mcp.md`, «Límites conocidos» |
 | M-4 | El error `-32022` de la revisión sin estado lista como admitida solo `2026-07-28`; el ejemplo oficial lista también una con saludo. Es deliberado, como en el SDK oficial 2.4.0: el mensaje nombra las de saludo (ADR-71, propuesta) | Clientes que negocian solo por ese campo | Abrir con `initialize` | PD-R, H-12; ADR-71 |
 | M-5 | Por stdio no hay autenticación: el servidor confía en el proceso que lo lanza. Por HTTP (solo el perfil `verificacion`) hay secreto, `Origin` y `Host`, pero no TLS propio, OAuth ni límite de intentos fallidos, y el secreto es único y compartido (abierto) | Quien lo exponga fuera de su equipo | Solo detrás de un proxy TLS y para quien ya tiene tu confianza: [DESPLIEGUE.md](DESPLIEGUE.md) | `docs/servidor-mcp.md`, `core/mcp/acceso-http.js` |
 | M-6 | Guarda respaldos de lo que escribe, pero no hay herramienta para restaurarlos | Quien quiera deshacer | Están en `.sdd/motor/mcp-<n>/respaldo/mcp/archivos/` | `docs/servidor-mcp.md` |
@@ -573,14 +675,14 @@ El guardián lee el texto de una acción antes de que ocurra; no la ejecuta ni l
 
 ### PL-4 · La comprobación de tipos de la integración continua no se ha visto sobre la beta (sin comprobar)
 
-- **Qué pasa.** En local, `npm run typecheck` terminó sin errores sobre `f6e56c4`. El tipado estricto de `core/` sigue con errores: el trinquete admite 891 (`tipos-estrictos.base.json`, commit `52fa5232` del 2026-12-06) y solo impide que suban. El trabajo `tipos` consta entre los que pasaron el 2026-11-28 sobre `9689619`; no se ha comprobado sobre la beta. `npm run build` es un `echo` y no comprueba nada.
+- **Qué pasa.** En local, `npm run typecheck` terminó sin errores sobre `f6e56c4`. El tipado estricto de `core/` sigue con errores: el trinquete admite 824 (`tipos-estrictos.base.json`, commit `0267b2bf` del 2026-12-14) y solo impide que suban. El trabajo `tipos` consta entre los que pasaron el 2026-11-28 sobre `9689619`; no se ha comprobado sobre la beta. `npm run build` es un `echo` y no comprueba nada.
 - **A quién afecta.** A quien contribuya.
 - **Cómo evitarlo hoy.** Ejecuta `npm run typecheck` y `npm run typecheck:estricto` antes de proponer un cambio.
 - **Evidencia.** `.github/workflows/ci.yml`, `package.json` y `tipos-estrictos.base.json`.
 
 ### PL-5 · `npx forge` o el paquete antiguo no instalan esta versión (abierto)
 
-- **Qué pasa.** El paquete de esta versión se llama `fragua`, igual que la única orden que instala, y **no estaba publicado en npm** el 2026-12-05. En npm hay otro paquete llamado `forge`, que no es este, y `forja-mvp` es el paquete antiguo, con las versiones 4.x y **sin las correcciones de la beta**.
+- **Qué pasa.** El paquete de esta versión se llama `fragua`, igual que la única orden que instala, y se publicó en npm el 2026-12-07. En npm hay otro paquete llamado `forge`, que no es este, y `forja-mvp` es el paquete antiguo, con las versiones 4.x y **sin las correcciones de la beta**.
 - **A quién afecta.** A quien copie instrucciones antiguas.
 - **Cómo evitarlo hoy.** Instala desde el repositorio: clónalo y ejecuta `npm install` y después `npm install -g .` (el README, «Instalación»). No instales `forja-mvp` ni uses `npx forge`. Cuando `npm view fragua version` responda, mira también `npm view fragua repository.url` antes de instalar.
 - **Evidencia.** `package.json` (`name`, `bin`); `npm view fragua version` el 2026-12-05.
@@ -602,7 +704,7 @@ Leído el 2026-12-06 sobre el commit `e11b5509`. Qué reglas hay y qué falta po
 
 ### GOB-1 · `/sdd.adr` describe un libro de decisiones que el proyecto no usa (abierto; decisión del dueño)
 
-- **Qué pasa.** La orden `/sdd.adr` dice que guarda cada decisión en `.sdd/arquitectura/ADRs.jsonl`. Las 72 decisiones de este repositorio son archivos `ADR-NN-slug.md` y ese `ADRs.jsonl` no existe aquí. Hay más de una convención escrita: `/sdd.planificar` y `GOVERNANCE.md` nombran `ADR-NN-slug.md`; `/sdd.adr` nombra el libro; y el agente `documentador` todavía indica `YYYY-MM-DD-titulo.md`. La orden no se ha reescrito.
+- **Qué pasa.** La orden `/sdd.adr` dice que guarda cada decisión en `.sdd/arquitectura/ADRs.jsonl`. Las decisiones de este repositorio son archivos `ADR-NN-slug.md` y ese `ADRs.jsonl` no existe aquí. Hay más de una convención escrita: `/sdd.planificar` y `GOVERNANCE.md` nombran `ADR-NN-slug.md`; `/sdd.adr` nombra el libro; y el agente `documentador` todavía indica `YYYY-MM-DD-titulo.md`. La orden no se ha reescrito.
 - **A quién afecta.** A quien use `/sdd.adr` en su proyecto y espere encontrar las decisiones en el mismo sitio que las de Fragua.
 - **Cómo evitarlo hoy.** Escribe la decisión a mano con `plantillas/decision-arquitectura.md`, como `.sdd/arquitectura/ADR-NN-slug.md`, en estado `propuesta`.
 - **Evidencia.** `commands/sdd.adr.md`, `agents/documentador.md`, `plantillas/decision-arquitectura.md` y la carpeta `.sdd/arquitectura/`.
@@ -616,7 +718,7 @@ Leído el 2026-12-06 sobre el commit `e11b5509`. Qué reglas hay y qué falta po
 
 ### GOB-3 · Hay código en el repositorio cuya decisión de arquitectura sigue en propuesta (abierto; decisión del dueño)
 
-- **Qué pasa.** De 72 decisiones, 27 están aceptadas, 44 en propuesta y 1 reemplazada. Entre las que siguen en propuesta hay ocho cuyo código ya está en el repositorio y lo cita: el guardián fuera de Claude Code (ADR-39), la orden que lo localiza y los hooks del plugin (ADR-49), el registro del guardián sin intérprete de órdenes (ADR-67), el aislamiento elegido en la especificación (ADR-65), la protección que no se baja sin una persona (ADR-66), la revisión dentro del ciclo (ADR-74, apagada de serie), la compactación de turnos y la memoria en el primer mensaje (ADR-77) y `aislado-so` (ADR-78). Ninguna la ha aceptado el dueño.
+- **Qué pasa.** De 85 decisiones, 27 están aceptadas, 57 en propuesta y 1 reemplazada (contadas el 2026-12-23). De las 27 aceptadas, 20 (ADR-02 a ADR-21) lo están por delegación, como dice su línea «Fecha», y 7 (55, 56 y 60 a 64) por el dueño en conversación. Entre las que siguen en propuesta hay ocho cuyo código ya está en el repositorio y lo cita: el guardián fuera de Claude Code (ADR-39), la orden que lo localiza y los hooks del plugin (ADR-49), el registro del guardián sin intérprete de órdenes (ADR-67), el aislamiento elegido en la especificación (ADR-65), la protección que no se baja sin una persona (ADR-66), la revisión dentro del ciclo (ADR-74, apagada de serie), la compactación de turnos y la memoria en el primer mensaje (ADR-77) y `aislado-so` (ADR-78). Ninguna la ha aceptado el dueño.
 - **A quién afecta.** A quien dé por decidido lo que solo está propuesto: esos mecanismos pueden cambiar si la decisión se rechaza.
 - **Cómo evitarlo hoy.** Mira la línea `> Estado:` de cada archivo de `.sdd/arquitectura/` antes de apoyarte en él.
 - **Evidencia.** `.sdd/arquitectura/` (línea `> Estado:`) y las menciones de cada ADR en `core/` y `guardian/`.

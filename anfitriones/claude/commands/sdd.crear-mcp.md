@@ -2,8 +2,6 @@
 description: Convierte una descripción en lenguaje natural en un servidor MCP funcional, empaquetado como .mcpb instalable. Cada Criterio de Aceptación se convierte en una tool MCP. Orientado a no-programadores que quieren publicar capacidades.
 allowed-tools: Read, Write, Edit, Bash, Task
 handoffs:
-  - etiqueta: "Desplegar el MCP"
-    comando: sdd.desplegar
   - etiqueta: "Probar el MCP"
     comando: sdd.qa
 ---
@@ -164,6 +162,8 @@ cd "${MCP_DIR}" && timeout 5 node src/index.js <<< '{"jsonrpc":"2.0","id":1,"met
 
    Dile a tu asistente: "[frase de ejemplo de uso]"
 ```
+
+No lo publiques tú: si la persona quiere publicarlo, dile que escriba `/sdd.desplegar`.
 
 En perfil `guiado`:
 > "¡Listo! Creé tu herramienta. Para usarla desde tu asistente, copia esta línea en tu terminal: [comando]. Después de eso, puedes decirle a tu asistente: *[ejemplo natural]* y lo hará automáticamente."

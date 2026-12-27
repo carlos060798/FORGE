@@ -1,7 +1,7 @@
 # Qué es Fragua, qué hace y qué no
 
 > Tipo: Explicación
-> Última revisión: 2026-12-06, versión 5.0.0-beta.1
+> Última revisión: 2026-12-06, versión 5.0.0-beta.3
 
 **Fragua es experimental.** No la uses en producción ni sobre código o datos que no puedas perder. Sus órdenes y formatos pueden cambiar. La mantiene una persona, sin garantías ni plazos.
 
@@ -36,7 +36,7 @@ Fragua es un método de trabajo, con una orden de terminal (`fragua`), para cons
 
 **Antes de la primera orden necesitas:** Node 20 o posterior, Git, una de las herramientas objetivo ya instalada con tu cuenta y, solo para el ciclo con modelo, la clave de API de un proveedor en tu entorno, que se paga aparte de la suscripción de la herramienta. Windows 10 u 11 es la referencia; Linux es experimental y macOS está sin probar. En PowerShell, si dice que la ejecución de scripts está deshabilitada, escribe `npm.cmd` y `fragua.cmd`.
 
-La publicación en npm es un paso aparte que puede no haberse dado cuando leas esto. Solo si `npm view fragua version` responde con un número y `npm view fragua repository.url` nombra `carlos060798/FORGE`, instala con `npm install -g fragua@beta`. Si responde `E404`, no está publicado.
+`5.0.0-beta.1` se publicó en npm el 2026-12-07. Solo si `npm view fragua version` responde con un número y `npm view fragua repository.url` nombra `carlos060798/FORGE`, instala con `npm install -g fragua@beta`. Si responde `E404`, no está publicado.
 
 Desde el repositorio, que sirve esté publicado o no: clónalo, entra en su carpeta y ejecuta `npm install` y `npm install -g .` ([getting-started.md](getting-started.md)).
 
@@ -94,8 +94,8 @@ Cada fila es una prueba de `tests/simulaciones.test.js`. En una copia del reposi
 
 - **La elección «equipo» no se ha usado nunca con un modelo real.** Tampoco con proyectos Python o Go.
 - Con modelo real solo hay ejecuciones sueltas en tareas pequeñas, anteriores a esta versión; no son una medición. No hay tasa de éxito, tiempos ni gasto contrastado con una factura.
-- Ninguna herramienta de código está probada de principio a fin con esta versión, tampoco Claude Code ni Codex CLI: [ANFITRIONES.md](ANFITRIONES.md).
-- El guardián no se ha visto bloquear dentro de una sesión real de ninguna herramienta.
+- Ninguna herramienta de código está validada de principio a fin: hay un solo recorrido registrado, con Claude Code y a mano en parte ([EVIDENCIA-DE-PRUEBAS.md](EVIDENCIA-DE-PRUEBAS.md)).
+- El guardián solo se vio bloquear en Claude Code sin interfaz; en una sesión interactiva o en otra herramienta no se ha visto.
 - Linux es experimental y macOS está sin probar.
 - Las integraciones con GitHub, GitLab y Jira solo se han probado contra servidores simulados.
 - No se ha probado con personas ajenas al proyecto.
@@ -103,7 +103,7 @@ Cada fila es una prueba de `tests/simulaciones.test.js`. En una copia del reposi
 ## Límites que conviene saber antes de empezar
 
 - Lenguajes del ciclo: JavaScript y TypeScript, Python y Go.
-- Hace falta la clave de un proveedor de modelos, o un modelo local. Fragua no elige uno por ti.
+- Hace falta un proveedor: clave de API, modelo local o, de forma experimental, tu suscripción. Fragua no elige uno por ti.
 - Tope de gasto calculado por Fragua: 2 USD por sesión. Es una estimación propia, no contrastada con una factura, y con el ciclo no cubre las tareas que no son de código. No es el límite de tu factura: pon el tuyo en la consola del proveedor.
 - Todo en español.
 - Lista completa: [limitations.md](limitations.md), [PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md) y [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).

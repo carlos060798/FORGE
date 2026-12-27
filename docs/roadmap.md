@@ -2,7 +2,7 @@
 
 > **Estado (2026-12-06): parcialmente histórico.** El alcance de la beta está al día a 2026-12-05; el resto de la página describe el estado del 2026-11-26 y no se ha vuelto a revisar. Si algo difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md), manda esa página.
 
-Versión del árbol: `5.0.0-beta.1`, beta pública experimental, con un solo mantenedor ([GOVERNANCE.md](../GOVERNANCE.md)). El plan en lenguaje llano, con lo probado y lo que no, está en [PLAN-DE-MEJORAS.md](PLAN-DE-MEJORAS.md).
+Versión del árbol: `5.0.0-beta.3`, beta pública experimental, con un solo mantenedor ([GOVERNANCE.md](../GOVERNANCE.md)). El plan en lenguaje llano, con lo probado y lo que no, está en [PLAN-DE-MEJORAS.md](PLAN-DE-MEJORAS.md).
 
 Esta hoja de ruta es una lista de intenciones ordenadas, **no una promesa de fechas**: no hay plazos comprometidos. Las cifras y los límites detallados están en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md); si algo aquí contradice esa página, manda ella. Las fuentes de cada estado son las especificaciones de `.sdd/especificaciones/` ([.sdd/INDICE.md](https://github.com/carlos060798/FORGE/blob/main/.sdd/INDICE.md)) y [RELEASE-CHECKLIST.md](https://github.com/carlos060798/FORGE/blob/main/RELEASE-CHECKLIST.md).
 
@@ -62,7 +62,7 @@ Spec `2026-11-09-puerta-de-entrada-solo-dev` y ADR-24 (propuesta).
 
 ### Fase 3 — Beta publicada con dist-tag `beta`: **público decidido (beta pública y experimental); publicar es un paso del dueño**
 
-- El paquete está en `5.0.0-beta.1`. El 2026-12-05 el registro de npm respondía `E404` para `fragua` (sin publicar); hay que repetir la consulta el día de publicar. Se publica con la etiqueta `beta`; la primera publicación marcará previsiblemente también `latest` (ver «Qué pasa con `latest`» en la lista de release).
+- El paquete está en `5.0.0-beta.1`, publicada en npm el 2026-12-07 (el 2026-12-05 el registro aún respondía `E404`). Las siguientes versiones preliminares se publican con la etiqueta `beta` (ver «Qué pasa con `latest`» en la lista de release).
 - Los criterios de salida B1 a B5 están en [RELEASE-CHECKLIST.md](https://github.com/carlos060798/FORGE/blob/main/RELEASE-CHECKLIST.md): la CI verde (Fase 1) es B1; B2 está cumplido sin Docker en Windows y falta con Docker y en Linux; B3 (conjunto de tareas reales con su tasa de éxito, con umbral fijado por el dueño) y B4 (gasto calculado frente al facturado) no existen y la beta pública sale con esa brecha declarada; B5 (cuarta revisión independiente) está pendiente.
 - Decisiones y pasos del dueño: publicar y anunciar, comprobar marca y dominio de «Fragua», rotar claves expuestas en conversaciones, aprobar las specs.
 

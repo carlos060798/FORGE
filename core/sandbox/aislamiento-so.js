@@ -25,12 +25,19 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { buscarPrograma } from '../programas.js';
 
 /** Valor de `sandbox.runtime` que pide este nivel. */
 export const MECANISMO_AISLADO_SO = 'aislado-so';
 
 /** Valores de `sandbox.runtime` que nombran un mecanismo de sistema operativo, no un runtime de Docker. */
 export const MECANISMOS_SO = Object.freeze(['srt', MECANISMO_AISLADO_SO]);
+
+/**
+ * AY-08 (decisión 9 del plan de mejoras): `aislado-so` no tiene soporte por ahora. Se avisa al elegirlo, sin
+ * bloquear, para no romper a quien ya lo usa.
+ */
+export const AVISO_AISLADO_SO_SIN_PROBAR = 'sandbox.runtime: aislado-so está sin probar: no usar. No se ha ejecutado de punta a punta en Linux ni en macOS y no tiene soporte; usa Docker (quita sandbox.runtime) si necesitas aislamiento con garantías.';
 
 /** Lo que `aislado-so` NO garantiza (CA-001-03 de la spec de diseño). */
 export const LIMITES_AISLADO_SO = Object.freeze({
@@ -55,25 +62,21 @@ export function errorAislamientoSoNoDisponible(runtime) {
 // ── Disponibilidad ──────────────────────────────────────────────────────────
 
 /**
- * Ruta de un programa en el PATH, o null.
- * @param {string} nombre @param {NodeJS.ProcessEnv} [env]
+ * Ruta de un programa en el PATH, o null. Nunca uno que venga con el proyecto: es el que aísla lo demás.
+ * @param {string} nombre @param {NodeJS.ProcessEnv} [env] @param {string} [proyecto]
  */
-export function buscarBinario(nombre, env = process.env) {
-  for (const carpeta of String(env.PATH ?? '').split(path.delimiter).filter(Boolean)) {
-    const ruta = path.join(carpeta, nombre);
-    try { if (fs.statSync(ruta).isFile()) return ruta; } catch { /* no está aquí */ }
-  }
-  return null;
+export function buscarBinario(nombre, env = process.env, proyecto = undefined) {
+  return buscarPrograma(nombre, { env, proyecto });
 }
 
 /**
  * ¿Hay aislamiento de sistema operativo en esta plataforma? Nunca simula: lo que no existe se dice.
- * @param {{ plataforma?: string, existe?: (nombre: string) => string|null }} [o]
+ * @param {{ plataforma?: string, existe?: (nombre: string) => string|null, proyecto?: string }} [o]
  * @returns {{ ok: true, mecanismo: 'bwrap'|'sandbox-exec', binario: string } | { ok: false, error: string }}
  */
 export function comprobarAisladoSo(o = {}) {
   const plataforma = o.plataforma ?? process.platform;
-  const existe = o.existe ?? buscarBinario;
+  const existe = o.existe ?? ((/** @type {string} */ n) => buscarBinario(n, process.env, o.proyecto));
   const nada = 'No se ejecutó nada, ni con Docker ni sin aislamiento.';
   if (plataforma === 'win32') {
     return { ok: false, error: `El nivel aislado-so (sandbox.runtime: ${MECANISMO_AISLADO_SO}) no está soportado en Windows: no hay un mecanismo equivalente sin instalar nada con permisos de administrador. ${nada} Usa Docker (quita sandbox.runtime de .sdd/sdd.config.yaml) o, si lo eliges en tu especificación, pruebas en tu equipo sin aislamiento.` };

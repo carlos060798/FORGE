@@ -21,17 +21,11 @@ Con el ciclo verificado, `fragua run` no ejecuta cada tarea de código una sola 
 
 ## Cómo activarlo
 
-Es el modo por defecto desde 5.0.0. Para usar el modo de 4.x, que ejecuta las pruebas en tu equipo sin aislamiento, por ejecución:
-
-```bash
-fragua run --motor clasico
-```
-
-O de forma permanente en `.sdd/sdd.config.yaml`:
+No hay que activar nada: desde Fragua 2.0 es el único modo. El motor clásico (`--motor clasico` o `motor.modo: clasico`) se retiró y pedirlo sale con código 7 sin ejecutar nada. Se configura en `.sdd/sdd.config.yaml`:
 
 ```yaml
 motor:
-  modo: ciclo              # ciclo (por defecto) | clasico
+  modo: ciclo              # solo ciclo
   grafo: auto              # auto | propio (langgraph se acepta, con un aviso: se retiró en 5.0.0)
   recuperador: archivos    # fuente de contexto de los agentes: archivos | semantico (ver memoria-semantica.md)
   embeddings: hash         # con semantico: hash | ollama
@@ -112,21 +106,20 @@ llm:
 ## Qué hace con cada tarea
 
 ```
-planner → retriever → qa → coder → sandbox ─┬─ las pruebas pasan ──▶ mutacion ─┬─▶ tarea completada
-                              ▲             ├─ fallan y quedan topes ▶ coder    ├─ exigir y bajo el mínimo ▶ refuerzo ▶ sandbox
-                              └─────────────┘                                   └─ sigue bajo el mínimo ▶ te pregunta
+planner → qa → coder → sandbox ─┬─ las pruebas pasan ──▶ mutacion ─┬─▶ tarea completada
+                  ▲             ├─ fallan y quedan topes ▶ coder    ├─ exigir y bajo el mínimo ▶ refuerzo ▶ sandbox
+                  └─────────────┘                                   └─ sigue bajo el mínimo ▶ te pregunta
                                             └─ tope, gasto o fallo del entorno ▶ te pregunta
 ```
 
 1. **planner** (agente `arquitecto`): descompone la tarea en pasos.
-2. **retriever**: reúne los archivos que declara la tarea y las líneas de la spec que citan sus criterios, sin superar `contexto_max_bytes` (cabeceras incluidas).
-3. **qa** (agente `tester`): escribe las pruebas antes de que exista la implementación y las ejecuta: **tienen que fallar** (ver «Pruebas confiables»).
-4. **coder** (el agente de la tarea): implementa. No puede modificar ni crear pruebas. Por defecto responde con los archivos completos; opcionalmente trabaja por turnos, con herramientas (ver «Implementador por turnos»).
-5. **sandbox**: ejecuta las pruebas en un contenedor.
-6. El **router** decide por el código de salida. El éxito se comprueba antes que los topes: pasar en la quinta ejecución es un éxito.
-7. **mutacion** (sin modelo): tras un pase, mide cuánto detectan las pruebas. Con `motor.mutacion: no` este paso no existe.
-8. **refuerzo** (agente `tester`, solo con `exigir`): añade comprobaciones a partir de lo que las pruebas no detectaron.
-9. **revisar** (agentes `revisor` y `seguridad`, desactivado de serie): tras el pase, un modelo lee el cambio. Ver «Revisión y seguridad».
+2. **qa** (agente `tester`): escribe las pruebas antes de que exista la implementación y las ejecuta: **tienen que fallar** (ver «Pruebas confiables»). Recibe, sin pasar por ningún modelo, lo que declara la tarea y las líneas de la spec que citan sus criterios, sin superar `contexto_max_bytes`.
+3. **coder** (el agente de la tarea): implementa. No puede modificar ni crear pruebas. Por defecto responde con los archivos completos; opcionalmente trabaja por turnos, con herramientas (ver «Implementador por turnos»).
+4. **sandbox**: ejecuta las pruebas en un contenedor.
+5. El **router** decide por el código de salida. El éxito se comprueba antes que los topes: pasar en la quinta ejecución es un éxito.
+6. **mutacion** (sin modelo): tras un pase, mide cuánto detectan las pruebas. Con `motor.mutacion: no` este paso no existe.
+7. **refuerzo** (agente `tester`, solo con `exigir`): añade comprobaciones a partir de lo que las pruebas no detectaron.
+8. **revisar** (agentes `revisor` y `seguridad`, desactivado de serie): tras el pase, un modelo lee el cambio. Ver «Revisión y seguridad».
 
 Las tareas de código se ejecutan de una en una. Las que no son de código (arquitecto, revisor, documentador…) siguen el camino clásico.
 
@@ -166,7 +159,7 @@ Tras un pase, el ciclo hace cambios pequeños y deliberados en los archivos que 
 - **Solo se altera lo que las pruebas ejecutan, y como mucho en 5 archivos.** Con la cobertura de la línea base (`node --test`, `go test`, Python con `coverage` si la imagen ya lo tiene) se descartan los cambios en líneas y archivos que ninguna prueba ejecuta, y se miden como mucho `mutacion_max_archivos` archivos (5), los de más líneas cambiadas. Con jest, vitest u otro ejecutor sin cobertura, la medición se marca **SIN COBERTURA** (en el registro y en `fragua status`) y con `exigir` no cuenta como evidencia: la tarea se pausa.
 - **`exigir` no es una garantía frente a un implementador adversario.** La cobertura mide ejecución, no comprobación: código que llama a funciones con comprobaciones internas que lanzan un error puede dar una puntuación alta con pruebas sin aserciones. Revisa el código si no te fías de quien lo escribe.
 - **La copia es privada y no queda basura.** Vive en una carpeta temporal con permisos `0700` (sin 777 ni 666), marcada como de FORGE; al empezar se barren las `forge-mutacion-*` que dejó un proceso cortado hace más de 6 horas, sin tocar nada que no sea de FORGE.
-- **Si no hay nada que cambiar** (el implementador no escribió código en un lenguaje cubierto, o su código no tiene comparaciones, constantes, condiciones ni valores devueltos), la medición **se omite** y queda anotado (evento `ciclo:mutacion_omitida`). No se inventa una puntuación.
+- **Si no hay nada que cambiar** (el implementador no escribió código en un lenguaje cubierto, o su código no tiene comparaciones, constantes, condiciones, valores devueltos ni enganches de pantalla: escuchar un suceso, pintar un texto o un estado, el manejador de un atributo JSX), la medición **se omite** y queda anotado (evento `ciclo:mutacion_omitida`). No se inventa una puntuación.
 
 El resultado es una **puntuación** (cambios detectados entre cambios probados) y la lista de los no detectados, con archivo, línea y el texto antes y después. Queda en `.sdd/events.jsonl` (un evento `ciclo:mutante` por cambio probado y un `ciclo:mutacion` con el resumen) y `fragua status` la muestra junto a cada tarea: `T1: iteración 1/5 · exito · mutación: 7/10 detectadas (70 %)`.
 
@@ -377,7 +370,7 @@ Con el implementador por turnos se anota cada turno por su posición: la respues
 
 Un punto de guardado dañado se detecta por su huella y se usa el anterior válido. Un punto de otra sesión o de otro proyecto no se obedece. Dos procesos no pueden trabajar a la vez en la misma tarea ni en el mismo proyecto (candados con enlace duro; la retirada de un candado huérfano exige una reclamación aparte). Probado con 2 y con 3 procesos. Un candado de más de 6 horas se considera abandonado aunque su proceso siga vivo, y en sistemas de archivos sin enlaces duros el candado falla en modo seguro (no arranca).
 
-Si una tarea tiene puntos de guardado del ciclo, `fragua resume` la reanuda con el ciclo aunque no lo pidas: relanzarla en modo clásico ejecutaría en tu equipo, sin aislamiento, código que escribió un modelo. Por la misma razón, `fragua run --motor clasico` se niega a ejecutar sobre una sesión del ciclo sin terminar; `--force` lo permite bajo tu responsabilidad.
+Si una tarea tiene puntos de guardado del ciclo, `fragua resume` la reanuda con el ciclo aunque no lo pidas.
 
 `fragua status` muestra la sesión, el gasto y la situación de cada tarea.
 
@@ -400,7 +393,8 @@ Para probar el implementador por turnos, la misma orden con `FORGE_IMPLEMENTADOR
 | 1 | Fallo, o no se puede empezar (etapa, lenguaje, ciclo ya en marcha, decisión no válida) |
 | 3 | Hay tareas que esperan tu decisión |
 | 4 | Docker no está disponible, no tiene el mecanismo de aislamiento pedido en `sandbox.runtime`, o el proyecto pide uno que no autorizaste con `FORGE_RUNTIMES_PERMITIDOS` |
-| 5 | `--motor clasico` en un lenguaje sin runner (Java, Ruby, PHP, C#, Dart o sin manifiesto): no se ejecutó nada |
+| 5 | Reservado: era «lenguaje sin runner» del motor clásico, ya retirado. `fragua verificar` lo sigue usando para «no verificable» |
+| 7 | Se pidió algo retirado (`--motor clasico`, `motor.modo: clasico`, `--parallel-threshold`): no se ejecutó nada |
 | 6 | Falta la clave del proveedor de modelos elegido: no se llamó a ningún modelo. El proveedor de pruebas solo se acepta con `--proveedor stub` o `FRAGUA_LLM_PROVIDER=stub` en tu entorno |
 
 ## Límites conocidos
@@ -450,16 +444,6 @@ Para probar el implementador por turnos, la misma orden con `FORGE_IMPLEMENTADOR
 - **`DockerCli` lento falla cerrado.** Una consulta que no contesta en `FORGE_DOCKER_TIMEOUT_S` (15 s por defecto) se repite una vez; si vuelve a fallar, el ciclo no empieza y el mensaje dice que Docker no contestó, no que no conoce el mecanismo de aislamiento.
 - Rutas de proyecto con espacios o en una unidad distinta de `C:` no se han probado con el montaje de Docker.
 
-## Cambios en el modo clásico
+## El motor clásico se retiró
 
-Activar el ciclo no cambia nada, pero las correcciones previas (spec `2026-10-03-saneamiento`) sí cambiaron el modo clásico respecto a 4.2.0:
-
-- `fragua run` y `fragua resume` leen también las tareas de la spec activa (`.sdd/especificaciones/<id>/.estado-tareas.json`); antes solo `.sdd/estado-tareas.json`.
-- Un flag sin valor ya no se come al siguiente (`--force --motor ciclo`).
-- `fragua run` y `fragua resume` en modo clásico se niegan a ejecutar mientras alguna sesión del proyecto tenga tareas del ciclo sin terminar (el código de un modelo estaría en tu proyecto y el modo clásico lo ejecutaría en tu equipo), salvo `--force`.
-- `fragua resume --decision` sin ninguna tarea esperando una decisión (también sin registro de una ejecución anterior o con todo completado), o `--tarea` sin identificador, se rechazan con código 1.
-- Un error al ejecutar sale con mensaje y código 1, no con una traza.
-- Un `motor.modo`, `motor.grafo` o `motor.embeddings` no válido en `sdd.config.yaml` hace fallar también el modo clásico. Un `motor.recuperador` no válido solo falla al empezar un ciclo.
-- Los agentes leen el `sdd.config.yaml` del proyecto indicado con `--cwd`, no el del directorio actual; el circuit breaker escribe en ese proyecto.
-- La etapa del proyecto se entiende también si la escribieron los comandos `/sdd.*` (`fase_actual`).
-- `fragua run --motor clasico` se niega a ejecutar sobre una sesión del ciclo sin terminar.
+Hasta la beta existía un «motor clásico» que llamaba al modelo, no escribía los archivos y ejecutaba las pruebas en tu equipo, sin aislamiento. Fragua 2.0 lo retira (ADR-92, propuesto), igual que `--parallel-threshold`. Para probar en tu equipo, sin aislamiento, pon `pruebas_en: equipo` en la especificación y apruébala.

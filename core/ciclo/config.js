@@ -14,7 +14,7 @@
 import { ARCHIVO_CONFIG, ErrorConfig, VALOR_EN_BLOQUE, errorEnLinea, leerTextoDeConfig, normalizarYaml, prepararYaml } from '../config-proyecto.js';
 import { validarRuntime } from '../sandbox/politica.js';
 import { leerVariable } from '../entorno.js';
-import { tablaPorToken } from '../precios.js';
+import { preciosCache, preciosCachePorDefecto, tablaPorToken } from '../precios.js';
 import { TOPE_POR_DEFECTO_USD } from '../libro-costos.js';
 import { esNivel, NOMBRES_DE_NIVEL, rango } from '../llm-providers/niveles.js';
 import { leerConfigRevision, POR_DEFECTO_REVISION } from '../revision/config.js';
@@ -59,7 +59,7 @@ export const POR_DEFECTO = {
     compactacion: 'si',         // con implementador turnos: resumir los turnos antiguos cuando el historial pasa del umbral (si | no)
     compactacion_umbral_bytes: 196608, // bytes del historial a partir de los que se compacta; el proyecto solo puede bajarlo
     compactacion_conservar_turnos: 4,  // turnos recientes que se conservan tal cual al compactar
-    memoria_en_prompt: 'si',    // con implementador turnos: añadir al primer mensaje la memoria del proyecto que toca la tarea (si | no)
+    memoria_en_prompt: 'si',    // añadir al mensaje del implementador la memoria del proyecto que toca la tarea (si | no)
     memoria_max_bytes: 4096,    // tope de esa memoria; el proyecto solo puede bajarlo
     mutacion: 'informar',       // medir las pruebas por mutación tras un pase (ADR-20): no | informar | exigir
     mutacion_minima: 0.6,       // con exigir: proporción mínima de alteraciones detectadas (0 a 1)
@@ -318,6 +318,12 @@ export function limitarSandboxDelProyecto(sandbox, o = {}) {
  */
 export const VARIABLE_PRECIOS_CERO = 'PRECIOS_CERO';
 
+/**
+ * Variable del ENTORNO del usuario: ids de modelo (separados por comas) que no están en la tabla incluida y cuyo precio
+ * declarado en el proyecto acepta tal cual (E1-01). Sin ella, ese precio solo puede subir lo que se cobra.
+ */
+export const VARIABLE_PRECIOS_PROPIOS = 'PRECIOS_PROPIOS';
+
 /** Por debajo de 0,01 USD por millón de tokens un precio de un modelo desconocido equivale a 0 (revisión de gasto, M-1). */
 const PISO_DE_PRECIO = 1e-8;
 
@@ -331,25 +337,39 @@ const PISO_DE_PRECIO = 1e-8;
  */
 export function limitarPreciosDelProyecto(precios, o = {}) {
   const avisar = o.avisar ?? ((m) => { if (!preciosAvisados.has(m)) { preciosAvisados.add(m); console.warn(m); } });
-  const permitidosCero = new Set(String(leerVariable(VARIABLE_PRECIOS_CERO, o.env ?? process.env) ?? '')
-    .split(',').map((x) => x.trim()).filter(Boolean));
+  const env = o.env ?? process.env;
+  const lista = (/** @type {string} */ nombre) => String(leerVariable(nombre, env) ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+  const permitidosCero = new Set(lista(VARIABLE_PRECIOS_CERO));
+  // E1-01: el precio que el proyecto da a un modelo que no está en la tabla solo vale con permiso de la persona
+  const permitidosPropios = new Set([...lista(VARIABLE_PRECIOS_PROPIOS), ...permitidosCero]);
   const tabla = tablaPorToken();
-  const enTabla = (/** @type {string} */ id) => Object.values(tabla).map((m) => m[id]).find(Boolean);
+  const enTabla = (/** @type {string} */ id) => Object.entries(tabla).map(([prov, m]) => (Object.hasOwn(m, id) ? { prov, p: m[id] } : null)).find(Boolean);
   /** @type {typeof precios} */
   const salida = {};
   for (const [id, p] of Object.entries(precios)) {
     const incluido = enTabla(id);
     if (incluido) {
-      const input = Math.max(p.input, incluido.input);
-      const output = Math.max(p.output, incluido.output);
+      const input = Math.max(p.input, incluido.p.input);
+      const output = Math.max(p.output, incluido.p.output);
       if (input !== p.input || output !== p.output) {
         avisar(`[Fragua] .sdd/sdd.config.yaml: el precio de «${id}» está por debajo de la tabla incluida y se ignora: un archivo del proyecto no puede bajar un precio (el gasto contaría menos del real).`);
       }
-      salida[id] = { ...p, input, output };
+      const fila = { ...p, input, output };
+      // Los dos de caché tampoco bajan: el suelo es el de la tabla o, si no lo trae, el de entrada (lectura) y entrada × 1,25 (escritura)
+      const suelo = preciosCache(incluido.prov, id) ?? preciosCachePorDefecto(incluido.p.input);
+      let cacheBajo = false;
+      if (typeof p.cacheWrite === 'number' && p.cacheWrite < suelo.escritura) { fila.cacheWrite = suelo.escritura; cacheBajo = true; }
+      if (typeof p.cacheRead === 'number' && p.cacheRead < suelo.lectura) { fila.cacheRead = suelo.lectura; cacheBajo = true; }
+      if (cacheBajo) avisar(`[Fragua] .sdd/sdd.config.yaml: el precio de caché de «${id}» está por debajo de la tabla incluida y se ignora: un archivo del proyecto no puede bajar un precio.`);
+      salida[id] = fila;
     } else if ((!(p.input >= PISO_DE_PRECIO) || !(p.output >= PISO_DE_PRECIO)) && !permitidosCero.has(id)) {
       avisar(`[Fragua] .sdd/sdd.config.yaml: «${id}» declara precio 0 y no está en la tabla incluida: se ignora (se contará al precio más caro conocido). Si de verdad no te cuesta, nómbralo en FRAGUA_${VARIABLE_PRECIOS_CERO} en tu entorno.`);
-    } else {
+    } else if (permitidosPropios.has(id)) {
       salida[id] = p;
+    } else {
+      // Se guarda marcado: solo puede SUBIR lo que se cobra (sobre el más caro, o sobre cero con un proveedor sin coste)
+      avisar(`[Fragua] .sdd/sdd.config.yaml: «${id}» no está en la tabla incluida: su precio del proyecto solo cuenta si sube el gasto; se cobra al precio más caro conocido. Si ese precio es el tuyo, nómbralo en FRAGUA_${VARIABLE_PRECIOS_PROPIOS} en tu entorno.`);
+      salida[id] = /** @type {any} */ ({ ...p, sinPermiso: true });
     }
   }
   return salida;
@@ -608,12 +628,16 @@ export function leerConfigCiclo(cwd, overrides = {}) {
       }
     }
   }
+  if (!Number.isInteger(config.motor.max_iteraciones) || config.motor.max_iteraciones < 1) {
+    throw new Error(`motor.max_iteraciones no válido en .sdd/sdd.config.yaml: "${leidos.motor.max_iteraciones ?? config.motor.max_iteraciones}". Debe ser un entero ≥ 1.`);
+  }
   // Modos (spec 2026-11-27-modos-de-riesgo-y-persona, ADR-28 en propuesta): sobre el mínimo del modo el
   // proyecto solo SUBE (core/modos/resolver.js). Sin `modo:` el modo es `personal` y nada cambia (CA-001-04).
-  const resuelto = resolverModo({ riesgo: modo.riesgo, datos: modo.datos, proyecto: { mutacion: config.motor.mutacion, mutacion_minima: config.motor.mutacion_minima } });
+  // E1-01 (P10): los cinco umbrales de mutación entran en el resolver; el modo (y la fábrica) son el mínimo
+  const UMBRALES_MUTACION = /** @type {const} */ (['mutacion', 'mutacion_minima', 'mutacion_max', 'mutacion_max_archivos', 'mutacion_min_concluyentes', 'mutacion_timeout_s']);
+  const resuelto = resolverModo({ riesgo: modo.riesgo, datos: modo.datos, proyecto: Object.fromEntries(UMBRALES_MUTACION.map((c) => [c, config.motor[c]])) });
   const exigencias = resuelto.exigencias;
-  config.motor.mutacion = exigencias.mutacion;
-  config.motor.mutacion_minima = exigencias.mutacion_minima;
+  for (const c of UMBRALES_MUTACION) config.motor[c] = exigencias[c];
   // Solo se avisa de lo que el proyecto escribió: subir al mínimo un valor de fábrica no es ignorar nada suyo
   for (const a of resuelto.avisos) {
     const clave = /^motor\.(\w+) /.exec(a)?.[1];

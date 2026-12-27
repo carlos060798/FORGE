@@ -1,5 +1,5 @@
 ---
-description: Fase de diseño de Fragua. Orquesta direction picker → product-designer → architecture-designer → wireframe-mvp → critica-diseno. Requiere IR previo en .sdd/ir.json.
+description: Fase de diseño de Fragua. Orquesta el departamento de diseño (entrevista → flujos → director-de-arte → critico-visual → presentar → disenador-de-producto → redactor-de-interfaz → DESIGN.md). Parte de .sdd/ir.json o, sin él, de la idea escrita en .sdd/idea.md.
 allowed-tools: Read, Write, Bash, Agent
 ---
 
@@ -10,17 +10,22 @@ allowed-tools: Read, Write, Bash, Agent
 /sdd.diseñar
 /sdd.diseñar confirmar
 /sdd.diseñar cambiar-direccion
-/sdd.diseñar --sin-critica
+/sdd.diseñar critica
+/sdd.diseñar microtexto
+/sdd.diseñar --brief <archivo> --direcciones 1|3
 ```
 
 ---
 
-## PASO 1 — Verificar IR
+## PASO 1 — Verificar de dónde partimos
 
 ```bash
 if [ ! -f ".sdd/ir.json" ]; then
-  echo "No hay IR todavía. Primero interpreta tu idea:"
-  echo "  /sdd.interpretar [tu idea]"
+  if [ -f ".sdd/idea.md" ] || [ -f ".sdd/diseno/brief.md" ]; then
+    echo "Sin IR: se diseña a partir de .sdd/idea.md y del brief. Sigue con el departamento."
+  else
+    echo "Todavía no hay idea escrita: pídela en una frase, guárdala en .sdd/idea.md y sigue."
+  fi
   exit 0
 fi
 
@@ -71,78 +76,64 @@ Ya tienes un diseño para [product.name].
 ¿Qué quieres hacer?
   1) Ver el diseño actual → /sdd.diseñar ver
   2) Rediseñar (conservar el IR) → /sdd.diseñar rediseñar
-  3) Continuar al código → /sdd.construir
+  3) Seguir con la especificación → /sdd.especificar
 ```
 
 ---
 
-## PASO 2 — Direction Picker
+## Departamento de diseño (orden)
 
-Si no hay `design_direction` en `.sdd/estado.json`, invocar la skill `elegir-direccion`:
+Si el producto va sin pantalla, haz solo los flujos (PASO 3) y termina ahí.
 
-La skill muestra 3 opciones visuales y espera la elección del usuario.
+Cada paso lo hace un agente o una skill distinta y deja su archivo en `.sdd/diseno/`. **Quien crea no revisa.** Anfitrión sin agentes aparte: el modelo principal hace los papeles en este orden, cada uno con su skill, y la crítica en un turno nuevo con contexto limpio (`modo: mismo-modelo-sin-agente-aparte` en `critica.md`).
 
-Después de elegida, guarda en `.sdd/estado.json`:
-```json
-{ "design_direction": "[direction]", "design_system_path": "{{raiz-paquete}}/design-systems/[direction]/DESIGN.md" }
-```
+Coste: unas 6–8 llamadas de diseño por proyecto (2 de nivel alto para direcciones y crítica por ronda). Dilo en una frase antes de empezar.
 
-Si ya hay dirección elegida, saltarla (a menos que sea `cambiar-direccion`).
-
----
-
-## PASO 3 — Invocar Product Designer
-
-Activa el agente `product-designer`.
-
-El agente:
-1. Lee `.sdd/ir.json`
-2. Lee `.sdd/estado.json` (dirección y DESIGN.md)
-3. Lee `{{raiz-paquete}}/craft/anti-ai-slop.md`
-4. Genera el `ProductDesign` JSON
-5. Muestra resumen al usuario
-6. Guarda en `.sdd/product-design.json`
+| # | Quién | Deja |
+|---|---|---|
+| 2 | skill `entrevista-de-diseno` (+ `referencias-visuales`, `marca-desde-cero`) | `brief.md`, `referencias.md` |
+| 3 | skill `diagramas` | `flujos.md` |
+| 4 | agente `director-de-arte` (skill `direccion-de-arte`) | `direcciones/{a,b,c}.md` y `.html` |
+| 5 | agente `critico-visual` (skill `critica-con-ojo-externo`) | `critica.md` |
+| 6 | skill `presentar-diseno`: elegir y prueba de 5 segundos | `index.html`, `decision.md` |
+| 6b | agente `disenador-de-producto` (skill `wireframe-mvp`) | `pantallas.md`, `pantallas/*.html` |
+| 6c | agente `redactor-de-interfaz` (skill `microtexto`) | `microtexto.md` |
+| 6d | agente `critico-visual` y skill `presentar-diseno` otra vez | `critica.md`, `index.html` |
+| 6e | skill `design-md` | `DESIGN.md` en la raíz |
 
 ---
 
-## PASO 4 — Invocar Architecture Designer
+## PASO 2 — Entrevista y referencias
 
-Activa el agente `architecture-designer`.
+Si no existe `.sdd/diseno/brief.md`, usa la skill `entrevista-de-diseno`. En la ruta fácil, tres preguntas (P2, P5, P8). Si la persona manda pantallazos o enlaces, la skill `referencias-visuales` (no se guarda la imagen). Si no tiene marca o trae colores propios, la skill `marca-desde-cero`.
 
-El agente:
-1. Lee `.sdd/ir.json` + `.sdd/product-design.json`
-2. Propone el stack más simple viable
-3. Muestra resumen en lenguaje natural
-4. Agrega el campo `architecture` a `.sdd/product-design.json`
+Ruta técnica: `/sdd.diseñar --brief <archivo>` usa ese brief (formulario técnico) y salta las preguntas. Si el proyecto ya trae un `DESIGN.md` válido, `--direcciones 1` hace una sola dirección.
 
----
+## PASO 3 — Flujos
 
-## PASO 5 — Generar Wireframe (pantalla P0)
+Con la skill `diagramas`, escribe `.sdd/diseno/flujos.md`: un flujo por tarea, cuatro finales (éxito, error, vacío, cancelación o «no-aplica»), cada uno con su criterio, y su versión en texto. Pregunta: «Este es el camino que seguirá quien use tu app. ¿Falta o sobra algún paso?».
 
-Invocar la skill `wireframe-mvp`.
+## PASO 4 — Direcciones y crítica externa
 
-La skill:
-1. Lee `.sdd/product-design.json` (pantalla P0)
-2. Lee el DESIGN.md activo
-3. Lee `{{raiz-paquete}}/craft/anti-ai-slop.md`
-4. Genera el HTML de la pantalla P0
-5. Guarda en `.sdd/diseño/wireframe-pantalla-principal.html` con la tool `Write`
-6. Abre el archivo en el navegador del sistema (`start`/`open`/`xdg-open`)
+Activa el agente `architecture-designer` en paralelo si aún no hay stack (lee `.sdd/ir.json`, o `.sdd/idea.md` si no hay, y añade `architecture` a `.sdd/product-design.json`).
 
-Si se pasa `--sin-critica`, saltar el PASO 6.
+Activa el agente `director-de-arte`: tres direcciones (o una con `--direcciones 1`). Después, el agente `critico-visual`, que solo lee el brief y lo entregado. Si una dirección sale `rehacer`, el director la rehace una vez.
 
----
+Comprobación sin modelo: «diseno comprobar direcciones» de la CLI fragua. **Si la orden no existe** en tu instalación (la prepara otro carril de Fragua), sigue la lista M1–M11 de la skill `direccion-de-arte` a mano y dilo en el resumen. Las bases de `{{raiz-paquete}}/design-systems/` son contraejemplos, no plantillas.
 
-## PASO 6 — Crítica y Refinamiento
+## PASO 5 — Presentar, elegir y 5 segundos
 
-Invocar la skill `critica-diseno`.
+Con la skill `presentar-diseno`: monta `.sdd/diseno/index.html`, enseña las tres direcciones (y su gemelo en texto si no se pueden ver), la persona elige por letra o mezcla y se hace la prueba de los 5 segundos. Todo queda en `.sdd/diseno/decision.md`. No sigas sin la elección de la persona.
 
-La skill:
-1. Lee el wireframe generado
-2. Evalúa en 5 dimensiones (score 1–5 cada una)
-3. Si score < 4 y iteraciones < 3: refina el wireframe y re-evalúa
-4. Si score ≥ 4: aprueba y termina
-5. Muestra el resultado de la crítica al usuario
+## PASO 6 — Pantallas, textos, segunda crítica y DESIGN.md
+
+1. Agente `disenador-de-producto`: `pantallas.md` y un boceto por pantalla en `pantallas/` (skill `wireframe-mvp`), en gris, a 360 y 1280 px, con vacío y error. Guarda también el resumen en `.sdd/product-design.json` (pantallas y flujo) para el resto del ciclo.
+2. Agente `redactor-de-interfaz`: `microtexto.md` (skill `microtexto`).
+3. Agente `critico-visual` sobre pantallas y textos; luego `presentar-diseno` otra vez. Cambios siempre por sección + número + verbo; tras 3 rondas, avisa del coste.
+4. Skill `design-md`: escribe `DESIGN.md` en la raíz con los tokens de la dirección elegida y valida con `fragua diseno comprobar todo` (o a mano si la orden no existe).
+5. La mecánica de la skill `interfaz-base` (contraste, teclado, estados, movimiento reducido) se revisa aquí; lo que no se puede comprobar va a la sección «Lo que falta revisar» de `index.html`.
+
+Subórdenes: `/sdd.diseñar critica` lanza solo el crítico; `/sdd.diseñar microtexto` solo el redactor.
 
 ---
 
@@ -159,8 +150,8 @@ Producto: [product.name]
 Dirección visual: [design_direction]
 Pantallas: [N] pantallas ([nombres P0, P1, P2])
 Stack: [frontend] + [backend] + [database]
-Wireframe: .sdd/diseño/wireframe-pantalla-principal.html
-Score del diseño: [X]/5
+Diseño para revisar: .sdd/diseno/index.html (dirección elegida en .sdd/diseno/decision.md)
+Comprobaciones: pasa [N] de [M] automáticas; [K] quedan para revisión humana
 
 ¿Das por bueno este diseño?
   /sdd.diseñar confirmar   → Sí, seguir adelante
@@ -172,7 +163,7 @@ Actualizar `.sdd/estado.json`:
 ```bash
 node -e "
   const fs = require('fs');
-  const estado = JSON.parse(fs.readFileSync('.sdd/estado.json', 'utf8') || '{}');
+  const estado = JSON.parse((fs.existsSync('.sdd/estado.json') && fs.readFileSync('.sdd/estado.json', 'utf8')) || '{}');
   estado.product_design_generado = true;
   estado.product_design_aprobado = false;
   estado.ultima_actualizacion = new Date().toISOString();
@@ -202,7 +193,7 @@ Solo cuando lo pide la persona: escribe esta orden o responde que sí a la pregu
 node -e "
   const fs = require('fs');
   if (!fs.existsSync('.sdd/product-design.json')) { console.error('No hay un diseño generado que confirmar.'); process.exit(1); }
-  const estado = JSON.parse(fs.readFileSync('.sdd/estado.json', 'utf8') || '{}');
+  const estado = JSON.parse((fs.existsSync('.sdd/estado.json') && fs.readFileSync('.sdd/estado.json', 'utf8')) || '{}');
   estado.product_design_aprobado = true;
   estado.ultima_actualizacion = new Date().toISOString();
   fs.writeFileSync('.sdd/estado.json', JSON.stringify(estado, null, 2));
@@ -210,10 +201,16 @@ node -e "
 ```
 
 ### `/sdd.diseñar cambiar-direccion`
-Vuelve al PASO 2 (direction picker) sin borrar el IR. Regenera todo lo demás.
+Vuelve al PASO 4 (direcciones) sin borrar el brief ni los flujos. Las pantallas y textos se rehacen con la nueva dirección.
+
+### `/sdd.diseñar critica`
+Lanza solo el agente `critico-visual` sobre lo que haya en `.sdd/diseno/`.
+
+### `/sdd.diseñar microtexto`
+Lanza solo el agente `redactor-de-interfaz`.
 
 ### `/sdd.diseñar rediseñar`
-Borra el ProductDesign actual y vuelve a empezar desde el PASO 2, conservando el IR.
+Vuelve a empezar desde el PASO 2, conservando el IR. Lo anterior de `.sdd/diseno/` se mueve a `.sdd/diseno/anterior/`, no se borra.
 
 ---
 
@@ -223,10 +220,20 @@ Borra el ProductDesign actual y vuelve a empezar desde el PASO 2, conservando el
 .sdd/
   product-design.json              ← ProductDesign + ArchitectureDesign
   estado.json                      ← diseño generado; aprobado solo tras tu confirmación
-  diseño/
-    wireframe-pantalla-principal.html  ← Wireframe de P0
-    critica-wireframe.md               ← Resultado de la crítica
+  diseno/
+    brief.md                ← entrevista (y referencias.md, sin imágenes)
+    flujos.md               ← flujos Mermaid con su versión en texto
+    direcciones/{a,b,c}.md  ← fichas de dirección (+ .html sin red)
+    critica.md              ← crítica externa
+    decision.md             ← elección de la persona y prueba de 5 segundos
+    pantallas.md            ← pantallas, tareas y notas por elemento
+    pantallas/*.html        ← bocetos en gris a 360 y 1280 px
+    microtexto.md           ← textos de la interfaz
+    index.html              ← página para enseñar (6 secciones)
+DESIGN.md                   ← tokens, pares de contraste y voz (raíz del proyecto)
 ```
+
+Los proyectos de la beta con `.sdd/diseño/wireframe-pantalla-principal.html` se siguen leyendo; no se borran.
 
 ---
 
@@ -235,7 +242,8 @@ Borra el ProductDesign actual y vuelve a empezar desde el PASO 2, conservando el
 Después de `/sdd.diseñar`:
 
 ```
-/sdd.construir   → Pipeline completo: spec + plan + tareas + código
+/sdd.especificar → criterios comprobables; los de pantalla citan su boceto
+/sdd.planificar  → plan; luego /sdd.tareas, y la firma única antes de construir
 /sdd.exportar    → Exportar bundle del proyecto
 /sdd.estado      → Ver estado del proyecto
 ```

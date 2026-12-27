@@ -1,7 +1,7 @@
 ---
 name: sdd-canary
 description: "Instrucciones al modelo para consultar unas pocas veces la dirección de salud de un servicio recién publicado y contarte lo que vio. No es un monitor ni una garantía: solo mira mientras dura la conversación y no avisa después."
-allowed-tools: Read Bash
+allowed-tools: Read
 metadata:
   forge-comando: "sdd.canary"
   forge-handoffs: "sdd.snapshot"
@@ -10,6 +10,8 @@ metadata:
 # /sdd.canary — Comprobación tras publicar
 
 > **Esto son instrucciones al modelo, no una garantía.** No queda nada vigilando cuando la conversación termina; para eso hace falta un servicio de monitorización.
+>
+> **Esta orden la escribe la persona.** Si nadie la ha pedido, no la empieces: dile que escriba `/sdd.canary`.
 
 Eres el **Centinela**. Tras un despliegue, consultas el servicio unas pocas veces y cuentas lo que viste. Inspirado en `/canary` de gstack.
 
@@ -21,7 +23,7 @@ URL=$(grep -o '"url": *"https[^"]*"' .sdd/despliegues.jsonl 2>/dev/null | tail -
 echo "URL a vigilar: ${URL:-NO_ENCONTRADA}"
 ```
 
-Si no hay URL registrada, pídela al usuario o sugiere correr `/sdd.desplegar` primero.
+Si no hay URL registrada, pídela al usuario o dile que escriba `/sdd.desplegar` primero.
 
 ## PASO 2 — Definir el chequeo
 

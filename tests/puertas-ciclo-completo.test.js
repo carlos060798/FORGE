@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { comprobarFinal, ejecutar, escenario, estadoDeTarea, eventos, gasto, lineas, LLAMADAS_DEL_CICLO, puntos } from "./fixtures/ciclo-guionizado.mjs";
 
 const RUN = ["run", "--tasks", "tareas.json", "--motor", "ciclo"];
-const NODOS_DE_UN_CICLO = ["planner", "retriever", "qa", "coder", "sandbox", "mutacion"];
+const NODOS_DE_UN_CICLO = ["planner", "qa", "coder", "sandbox", "mutacion"];
 const PASA = 'node -e "process.exit(0)"';
 const FALLA = 'node -e "process.exit(1)"';
 

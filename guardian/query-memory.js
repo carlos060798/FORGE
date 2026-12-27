@@ -39,7 +39,7 @@ function main() {
 
   if (!args.agente) {
     process.stderr.write("Error: se requiere --agente <nombre>\n");
-    process.stderr.write("Uso: node query-memory.js --agente arquitecto --ultimas 10\n");
+    process.stderr.write("Uso: fragua memoria consultar --agente arquitecto --ultimas 10\n");
     process.exit(1);
   }
 

@@ -57,9 +57,12 @@ describe('limitarPreciosDelProyecto', () => {
     assert.deepEqual(r['modelo-propio'], { input: 0, output: 0 });
   });
 
-  test('un modelo desconocido con precio positivo se acepta', () => {
+  // E1-01: sin permiso de la persona, el precio de un modelo desconocido solo puede subir lo que se cobra
+  test('un modelo desconocido con precio positivo queda marcado sin permiso; con FRAGUA_PRECIOS_PROPIOS se acepta', () => {
     const r = limitarPreciosDelProyecto({ nuevo: { input: 1e-6, output: 3e-6 } }, { avisar: () => {}, env: {} });
-    assert.deepEqual(r.nuevo, { input: 1e-6, output: 3e-6 });
+    assert.deepEqual(r.nuevo, { input: 1e-6, output: 3e-6, sinPermiso: true });
+    const p = limitarPreciosDelProyecto({ nuevo: { input: 1e-6, output: 3e-6 } }, { avisar: () => {}, env: { FRAGUA_PRECIOS_PROPIOS: 'nuevo' } });
+    assert.deepEqual(p.nuevo, { input: 1e-6, output: 3e-6 });
   });
 
   test('la variable acepta también el nombre antiguo', () => {

@@ -17,7 +17,7 @@ import { leerModoDelProyecto } from './proyecto.js';
 import { resolverModo } from './resolver.js';
 import { detectarDisparadores } from './detectores.js';
 import { leerEstadoDeModo, guardarEstadoDeModo, leerPersona } from './estado.js';
-import { buscarAprobacionDeBajada } from './aprobacion.js';
+import { buscarAprobacionDeBajada } from './bajada-registrada.js';
 
 /**
  * @typedef {{ ok: true, salida: 0, riesgo: string, riesgoEfectivo: string, persona: string, marcas: string[], avisos: string[],

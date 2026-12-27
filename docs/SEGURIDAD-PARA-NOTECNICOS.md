@@ -5,7 +5,7 @@
 
 Este texto es para quien usa Fragua y no es especialista en seguridad. Dice qué impide el software, qué intenta impedir sin garantizarlo y qué no cubre. La versión técnica y las pruebas están en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md), [../SECURITY.md](../SECURITY.md) y [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Si este texto y esas fuentes discrepan, mandan ellas.
 
-La versión anterior de este archivo trataba de tokens de GitHub y Vercel de un producto anterior (SDD-ES). Se retiró entera: no describía el código actual.
+La versión anterior de este archivo trataba de tokens de GitHub y Vercel de un producto anterior. Se retiró entera: no describía el código actual.
 
 ## 1. El contenedor sin red (solo en el ciclo verificado)
 
@@ -46,7 +46,7 @@ Cómo leerlo:
 - **No mira todo:** no evalúa las búsquedas web; de las herramientas de servidores MCP solo mira las órdenes y las rutas de archivo que reconoce por el nombre del campo; y un `Glob` que no nombra archivos sensibles pasa. El agente puede escribir `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.mcp.json` y algunas declaraciones de otras herramientas (`opencode.json`, `.vscode/mcp.json`).
 - **Si instalaste antes**, tu proyecto conserva la copia vieja de las reglas hasta que ejecutes `fragua update`.
 - **Sin Docker, el código generado corre en tu propio equipo**, sin aislamiento: el guardián no lo sustituye.
-- Las reglas por agente (agentes de solo lectura) dependen de saber qué agente actúa: en Claude Code, la variable `CLAUDE_AGENT_NAME`; en las demás herramientas, `FRAGUA_AGENTE` o `--agente`. Si la herramienta no la entrega, el guardián lo avisa y esas reglas quedan desactivadas.
+- Las reglas por agente (agentes de solo lectura) dependen de saber qué agente actúa: en Claude Code, la variable `CLAUDE_AGENT_NAME`; en las demás herramientas, `FRAGUA_AGENTE` o `--agente`; y en cualquiera, el agente que nombra el evento de la herramienta (`agent_type`, si lo manda; no visto en una sesión real). Si la herramienta no la entrega, el guardián lo avisa y esas reglas quedan desactivadas.
 - `FRAGUA_EDITAR_GUARDIAN=1` (o `FORGE_EDITAR_GUARDIAN=1`) apaga la protección de sus propios archivos. Solo debe fijarla una persona al abrir su herramienta.
 - **En otras herramientas** (Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf, opencode) se instala sin pedirlo en Codex, Antigravity y opencode, y en las demás solo con `--con-hooks`. Necesita Node en esa herramienta, no la orden `fragua`. En Gemini CLI y Windsurf, si el hook falla la acción **continúa**; en Codex y Antigravity un error del guardián bloquea, pero si la herramienta no llega a lanzarlo la acción **continúa**; Codex y Gemini CLI además te piden aprobarlo. Kiro, Zed y Goose no tienen guardián. Nadie lo ha visto bloquear dentro de una sesión de esas herramientas ([GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md), [ANFITRIONES.md](ANFITRIONES.md)).
 

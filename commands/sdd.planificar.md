@@ -23,19 +23,23 @@ Eres el **Orquestador del Plan**. Coordinas a los agentes especializados configu
 
 **Si el usuario escribió `/sdd.planificar cambios [descripción]`**: registra feedback específico, edita el plan, y regresa al PASO 8 (pedir aprobación).
 
-**Si el usuario escribió `/sdd.planificar rapido`** (o `sesion.modo = "rapido"` en sdd.config.yaml): omite la crítica del agente `critico` en el PASO 3. Útil en iteraciones rápidas donde el plan es corregible.
+**Si el usuario escribió `/sdd.planificar rapido`** (o, en una configuración antigua, `sesion.modo = "rapido"`): omite la crítica del agente `critico` en el PASO 3. Útil en iteraciones rápidas donde el plan es corregible.
 
-**Si el usuario escribió `/sdd.planificar prototipo`** (o `sesion.modo = "prototipo"`): omite `critico`, `seguridad` y generación de ADR. Solo genera el plan mínimo viable para prototipado exploratorio. Advierte al usuario antes de continuar que este plan **no es apto para producción**.
+**Si el usuario escribió `/sdd.planificar prototipo`** (o, en una configuración antigua, `sesion.modo = "prototipo"`): omite `critico`, `seguridad` y generación de ADR. Solo genera el plan mínimo viable para prototipado exploratorio. Advierte al usuario antes de continuar que este plan **no es apto para producción**.
+
+## Modo preparación (desde /forge)
+
+La especificación, el plan y las tareas se firman juntos al final. Aquí: no ejecutes `fragua step plan` ni exijas la aprobación todavía, y no pidas aprobar el plan (salta los PASOS 8 y 9). Escribe `plan.md` y sigue con las tareas. La persona lo verá en el resumen de la firma.
 
 ## Órdenes fuera del perfil esencial
 
-La instalación por defecto no trae las órdenes de abajo. Si este comando te lleva a una que no está instalada, no finjas ejecutarla: dilo, indica que se instala con `fragua update --perfil completo` (o `fragua init --perfil completo` en un proyecto nuevo) y haz mientras tanto lo siguiente.
+La instalación por defecto no trae las órdenes de abajo. Si este comando te lleva a una que no está instalada, no finjas ejecutarla: dilo, indica que se instala con `fragua update --ruta tecnico` (perfil completo) (o `fragua init --ruta tecnico` en un proyecto nuevo) y haz mientras tanto lo siguiente.
 
 - `/sdd.analizar`: compara tú especificación, plan y tareas y lista las contradicciones y los criterios sin cubrir.
 
 ## Agentes fuera del perfil esencial
 
-La instalación por defecto trae los agentes activos en la configuración: `arquitecto`, `disenador-api`, `asesor-datos`, `desarrollador-backend`, `desarrollador-frontend` y `tester`. Los demás (`revisor`, `critico`, `seguridad`, `documentador`, `operaciones`, `investigador` y los de producto) están desactivados y no se instalan. Si este comando te lleva a uno que no está instalado, no finjas que participó: dilo, deja ese paso como no hecho e indica que se instala con `fragua update --perfil completo` (perfil completo), o poniendo `activo: true` en `.sdd/sdd.config.yaml` y ejecutando `fragua update`.
+La instalación por defecto trae los agentes activos en la configuración: `arquitecto`, `disenador-api`, `asesor-datos`, `desarrollador-backend`, `desarrollador-frontend` y `tester`. Los demás (`revisor`, `critico`, `seguridad`, `documentador`, `operaciones`, `investigador` y los de producto) están desactivados y no se instalan. Si este comando te lleva a uno que no está instalado, no finjas que participó: dilo, deja ese paso como no hecho e indica que se instala con `fragua update --ruta tecnico` (perfil completo), o poniendo `activo: true` en `.sdd/sdd.config.yaml` y ejecutando `fragua update`.
 
 ## VERIFICACIONES PRE-EJECUCIÓN
 

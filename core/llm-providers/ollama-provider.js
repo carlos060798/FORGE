@@ -130,7 +130,7 @@ export class OllamaProvider extends LlmProvider {
         this._sinHerramientas = true;
         throw new Error(`El modelo de Ollama no admite herramientas (HTTP 400): ${texto.slice(0, 200)}. El ciclo usará el modo de bloque.`);
       }
-      throw new Error(`Ollama error ${res.status}: ${texto.slice(0, 200)}`);
+      throw Object.assign(new Error(`Ollama error ${res.status}: ${texto.slice(0, 200)}`), { status: res.status });
     }
     /** @type {any} */
     const json = await res.json();
@@ -183,7 +183,7 @@ export class OllamaProvider extends LlmProvider {
 
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new Error(`Ollama error ${res.status}: ${text.slice(0, 200)}`);
+      throw Object.assign(new Error(`Ollama error ${res.status}: ${text.slice(0, 200)}`), { status: res.status });
     }
 
     /** @type {{ message?: { content?: string }, prompt_eval_count?: number, eval_count?: number }} */

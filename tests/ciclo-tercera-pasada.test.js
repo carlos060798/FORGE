@@ -261,8 +261,8 @@ describe("NUEVO-1 y N8 — el modo clásico no ejecuta código del modelo; las d
 
     assert.deepEqual(tareasSinTerminarEnElProyecto(dir), ["T1"]);
     const r = forge(dir, ["run", "--motor", "clasico", "--tasks", "tareas.json"]);
-    assert.equal(r.status, 1, r.stdout + r.stderr);
-    assert.match(r.stderr, /sin terminar \(T1\)/);
+    assert.equal(r.status, 7, r.stdout + r.stderr);
+    assert.match(r.stderr, /motor clásico .*se retiró/i);
     assert.ok(!existsSync(join(dir, "PWNED_HOST.txt")), "no se ejecutó npm test en el anfitrión");
   });
 

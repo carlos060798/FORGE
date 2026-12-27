@@ -5,7 +5,7 @@
 # Edítalo para personalizar el comportamiento del plugin.
 # ============================================================
 
-# IDIOMA — todos los artefactos generados estarán en este idioma
+# IDIOMA — declarativa: ningún código la lee; anota en qué idioma quieres los documentos
 idioma: español
 
 # ============================================================
@@ -55,7 +55,7 @@ idioma: español
 # ============================================================
 llm:
   # provider: anthropic | openai | ollama | gemini   (sin indicar: ninguno por defecto, ver arriba)
-  model: medio
+  model: medio                  # declarativa: el nivel lo pone cada agente (agents/*.md) y «modelos:»
   cache: true                   # caché de prompts con marca explícita en los proveedores que la admiten; false la desactiva
 
 # PERFIL — cómo se conduce el flujo con el usuario
@@ -68,7 +68,7 @@ llm:
 perfil: guiado
 
 # ============================================================
-# AGENTES — activa/desactiva y asigna modelo a cada agente
+# AGENTES — activa o desactiva cada agente
 # ============================================================
 # Nivel de cada agente (neutral, vale con cualquier proveedor):
 #   - alto       → tareas complejas: razonamiento profundo, revisión, datos, arquitectura
@@ -78,10 +78,12 @@ perfil: guiado
 # Usa el nivel MÁS BAJO que resuelva bien el problema. Subir solo si el agente falla repetidamente.
 # ============================================================
 
+# «modelo» y «descripcion» son una anotación declarativa: ningún código las aplica al ejecutar. El nivel y la descripción
+# que se usan son los de agents/*.md; para cambiar el modelo de un nivel, la sección «modelos:».
 agentes:
   # Preset "lean" por defecto (ADR-24): exactamente los seis agentes activos de presets/lean.yaml, todos en nivel medio.
   # Para más: `fragua init --preset startup|enterprise`, o pon activo: true a los que necesites.
-  # Agentes opcionales (inactivos): revisor, critico, seguridad, documentador, investigador, operaciones, product-designer, architecture-designer
+  # Agentes opcionales (inactivos): revisor, critico, seguridad, documentador, investigador, operaciones, product-designer, architecture-designer, director-de-arte, disenador-de-producto, redactor-de-interfaz, critico-visual
 
   # ── Timeout por agente (opcional) ──────────────────────────────────────────
   # Cada agente puede declarar timeout_ms para sobreescribir el timeout global.
@@ -105,9 +107,30 @@ agentes:
     descripcion: "Recomienda el stack técnico más simple viable: frontend, backend, BD, deploy."
 
   product-designer:
-    activo: false         # Opcional — actívalo para diseño de producto completo (P0/P1/P2)
+    activo: false         # Alias de disenador-de-producto (se retira en la próxima versión mayor)
     modelo: alto          # Recomendado: alto (decisiones de producto son difíciles de revertir)
-    descripcion: "Genera el ProductDesign completo: pantallas P0/P1/P2, user flow, mvp_scope."
+    descripcion: "Alias de disenador-de-producto."
+
+  # ---------- Departamento de diseño (los instala la persona guiada y el perfil completo) ----------
+  director-de-arte:
+    activo: false         # Opcional — tres direcciones visuales de la pantalla principal
+    modelo: medio
+    descripcion: "Tres direcciones visuales que difieren en lo que manda en la pantalla."
+
+  disenador-de-producto:
+    activo: false         # Opcional — flujos con sus finales y bocetos de cada pantalla
+    modelo: medio
+    descripcion: "Flujos con éxito, error, vacío y cancelación, y bocetos en móvil y escritorio."
+
+  redactor-de-interfaz:
+    activo: false         # Opcional — todos los textos de la interfaz
+    modelo: medio
+    descripcion: "Botones, vacíos, errores y avisos con la voz del producto (microtexto.md)."
+
+  critico-visual:
+    activo: false         # Opcional — crítica de diseño sin ver cómo se hizo
+    modelo: medio
+    descripcion: "Ojo externo: revisa direcciones y pantallas contra el brief y lo genérico."
 
   disenador-api:
     activo: true     # Preset lean
@@ -171,7 +194,7 @@ agentes:
 # ============================================================
 # RUTAS — dónde se generan los artefactos SDD
 # ============================================================
-rutas:
+rutas:    # declarativa: el código usa estas rutas fijas; cambiarlas aquí no mueve nada
   raiz_sdd: ".sdd"                           # Raíz del estado SDD
   constitucion: ".sdd/memoria/constitucion.md"
   estado_global: ".sdd/estado.json"
@@ -183,13 +206,12 @@ rutas:
   snapshot: ".sdd/SNAPSHOT.md"
 
 # ============================================================
-# COMPORTAMIENTO — cómo opera el flujo
+# COMPORTAMIENTO — declarativa salvo «marcador_clarificacion», que aplica el código al aprobar. Las órdenes del asistente
+# leen además «numeracion_especificaciones» y «requerir_aprobacion_plan»; el resto no lo lee nadie.
 # ============================================================
 comportamiento:
-  # Detección automática del tamaño del cambio
   deteccion_tamano_automatica: true
 
-  # Para cambios micro (≤3 archivos, <10 líneas), generar spec+plan+tareas en un paso
   ruta_rapida_micro: true
 
   # Marcadores que se insertan cuando la información es ambigua
@@ -197,35 +219,33 @@ comportamiento:
   marcador_pendiente: "[PENDIENTE]"
   marcador_decidir: "[POR_DECIDIR]"
 
-  # Numeración automática de especificaciones
+  # Numeración de especificaciones (la sigue /sdd.especificar)
   numeracion_especificaciones: "fecha"   # "fecha" | "secuencial" | "ambos"
   # fecha:       YYYY-MM-DD-nombre-slug
   # secuencial:  001-nombre-slug
   # ambos:       2026-06-08-001-nombre-slug
 
-  # Confirmación antes de implementar
   requerir_aprobacion_plan: true
   requerir_aprobacion_tareas: false
 
-  # Versionado semántico de la constitución
   versionado_constitucion: true
 
 # ============================================================
 # CONTROL DE VERSIONES — completamente opcional
 # ============================================================
 # SDD-ES NO se acopla a Git, GitLab, ni ningún VCS.
-# Esta sección es solo para que TUS hooks personalizados
-# puedan leer la preferencia.
+# Esta sección es declarativa: ningún código de Fragua la lee. Es para que
+# TUS hooks personalizados puedan leer la preferencia.
 control_versiones:
   sistema: "git"      # "git" | "mercurial" | "ninguno" | "otro"
   crear_ramas: false  # Si tu flujo usa una rama por feature, escribe tu propio hook
   hacer_commits: false
 
 # ============================================================
-# CALIDAD — umbrales que el agente revisor aplica
+# CALIDAD — declarativa salvo «longitud_funcion_maxima», de la que avisa el guardián al escribir
 # ============================================================
 calidad:
-  # DECLARATIVA: se lee, pero ningún código aplica este umbral. Para exigir una cobertura mínima de verdad,
+  # DECLARATIVA: ningún código aplica este umbral. Para exigir una cobertura mínima de verdad,
   # declara una puerta (puertas.cobertura) cuyo comando falle por debajo del umbral.
   cobertura_tests_minima: 80
   permitir_warnings_lint: false
@@ -236,9 +256,9 @@ calidad:
 # ============================================================
 # PROTECCIONES — archivos/comandos que SDD no toca
 # ============================================================
-# Esta sección es DECLARATIVA — los valores son leídos por
-# guardia-seguridad.sh (hooks-ejemplo/guardia-seguridad.sh).
-# Para activar las protecciones, copia ese hook a .sdd/hooks/.
+# Solo «no_tocar_archivos» la aplica el código (el ciclo, fragua verificar y las
+# integraciones). Cada una de las otras tres es declarativa: nadie las lee; el guardián
+# y el hook de ejemplo (hooks-ejemplo/guardia-seguridad.sh) llevan sus propias listas.
 # ============================================================
 protecciones:
   # Archivos que los agentes NUNCA deben leer ni escribir
@@ -254,7 +274,7 @@ protecciones:
     - ".ssh/*"
     - ".sdd/memoria/constitucion.md"   # solo /sdd.constitucion lo edita
 
-  # Comandos que se bloquean sin excepción (nunca se ejecutan)
+  # declarativa: cambiar esta lista no bloquea ni desbloquea nada
   comandos_prohibidos:
     - "rm -rf /"
     - "rm -rf ~"
@@ -266,7 +286,7 @@ protecciones:
     - "git reset --hard"
     - "git clean -fxd"
 
-  # Comandos que requieren confirmación explícita del usuario (escribir "SI")
+  # declarativa: cambiar esta lista no pide ni quita ninguna confirmación
   requerir_confirmacion:
     - "rm -rf"
     - "DROP TABLE"
@@ -283,7 +303,7 @@ protecciones:
     - "helm uninstall"
     - "docker push"
 
-  # Ramas protegidas — requieren confirmación para implementar directamente
+  # declarativa: cambiar esta lista no protege ninguna rama
   ramas_protegidas:
     - main
     - master
@@ -302,7 +322,7 @@ protecciones:
 # Para obtener el file_key: abre el archivo en Figma → URL:
 #   figma.com/file/ESTE_ES_EL_FILE_KEY/nombre-del-archivo
 # ============================================================
-figma:
+figma:    # declarativa: ninguna de estas claves hace nada
   # Declarativa: no activa nada por sí sola
   enabled: false
 
@@ -314,18 +334,16 @@ figma:
   #   componentes: "KEY_DEL_ARCHIVO_DE_COMPONENTES"
   #   pantallas:   "KEY_DEL_ARCHIVO_DE_PANTALLAS"
 
-  # Comportamiento automático en /sdd.implementar
-  auto_analizar_sistema_diseño: true   # Siempre analiza antes de implementar UI
-  auto_mapear_si_file_key: true        # Mapea estilos si file_key está definido
-  bloquear_si_tokens_sin_mapear: false # Si true, pide confirmación antes de continuar
+  auto_analizar_sistema_diseño: true
+  auto_mapear_si_file_key: true
+  bloquear_si_tokens_sin_mapear: false
 
 # ============ MAPAS Y INDEXACIÓN ============
-mapeos:
+mapeos:    # declarativa: ningún código lee estas claves
   enabled: true
   # Modo de actualización: "manual" | "perezoso" | "automático"
   modo_actualizacion: perezoso
   
-  # Detecta archivos nuevos automáticamente
   validacion_perezosa: true
   
   # Lenguajes a indexar
@@ -358,28 +376,26 @@ memoria:
   umbral_bytes: 50000
 
   # Backend de almacenamiento de memoria
-  # "sqlite"   → usa .sdd/memoria/memoria.db (recuperación selectiva, recomendado)
-  # "markdown" → usa .sdd/memoria/agente-{nombre}.md (comportamiento pre-v2.8)
-  backend: "sqlite"
+  # "indice"   → solo .sdd/memoria/indice.jsonl, que se escribe siempre y es lo que se consulta (recomendado)
+  # "sqlite"   → además, una copia en .sdd/memoria/memoria.db (ninguna orden de Fragua la lee)
+  # "markdown" → además, una copia en .sdd/memoria/agente-{nombre}.md
+  backend: "indice"
 
   # Número de entradas a cargar al iniciar sesión (solo aplica con query-memory.js)
   recuperacion_por_defecto: 10
 
 # ============ SESIÓN ============
 sesion:
-  # Modo de trabajo de la sesión actual
-  # "normal"    → flujo completo con crítico, seguridad y ADR
-  # "rapido"    → omite crítico en planificar/implementar (ahorra ~30% tokens)
-  # "prototipo" → omite crítico, seguridad y ADR (prototipado rápido, sin garantías)
+  # declarativa: ningún código la aplica y no cambia ninguna comprobación de «fragua run». Solo la leen
+  # textos de órdenes del asistente (/sdd.especificar, /sdd.planificar y /sdd.modo, retirada): con "rapido"
+  # o "prototipo" le piden saltarse pasos (crítica y, en "prototipo", seguridad y ADR). Valores: normal | rapido | prototipo
   modo: "normal"
 
-  # Pasos individuales que se pueden omitir manualmente (independiente del modo)
-  # Opciones: "checklist", "aclarar", "analizar", "critico", "adr", "seguridad"
+  # declarativa: nadie la lee; escribir un paso aquí no lo omite
   omitir_pasos: []
 
 # ============ COMPRESIÓN DE TOKENS ============
-compresion:
-  # Activar compresión
+compresion:    # declarativa: ningún código lee estas claves (tampoco /sdd.comprimir)
   enabled: true
   
   # Modo global de salida
@@ -413,10 +429,10 @@ compresion:
 
 # ─── Motor Agéntico (ciclo verificado) ───────────────────────────────────────
 # Desde 5.0.0 el ciclo es el modo por defecto: fragua run corrige cada tarea de código hasta que
-# sus pruebas pasan, ejecutándola en un contenedor Docker sin red (exige Docker). "clasico" ejecuta en tu equipo.
+# sus pruebas pasan, ejecutándola en un contenedor Docker sin red (exige Docker). El valor "clasico" se retiró y da error.
 # Ver .sdd/especificaciones/2026-10-03-ciclo-verificado/ y ADR-01 a ADR-11.
 motor:
-  modo: ciclo                   # ciclo | clasico
+  modo: ciclo                   # solo ciclo
   grafo: auto                   # auto | propio (el único motor; langgraph se retiró en 5.0.0 y solo avisa)
   recuperador: archivos         # fuente de contexto de los agentes: archivos | semantico (añade trozos parecidos del repositorio)
   embeddings: hash              # con semantico: hash (local, sin red; léxico, no semántico) | ollama (servidor local, vectores semánticos)

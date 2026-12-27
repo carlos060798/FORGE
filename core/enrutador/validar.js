@@ -178,8 +178,8 @@ export function validarVariante(archivo, perfil, ctx = {}) {
     const m = /(?:^|\/)([^/]+)\/SKILL\.md$/.exec(ruta);
     if (!m) r.errores.push(`la ruta ${ruta} no es <carpeta>/SKILL.md`);
     const carpeta = m ? m[1] : '';
-    // El estándar (modo estricto: solo campos del estándar, compatibility ≤ 500, metadata de cadenas, allowed-tools sin comas)
-    r.errores.push(...validarSkill(carpeta, contenido, { estricto: true }));
+    // El estándar (modo estricto: solo campos del estándar y los propios que el perfil declara, compatibility ≤ 500, metadata de cadenas, allowed-tools sin comas)
+    r.errores.push(...validarSkill(carpeta, contenido, { estricto: true, camposPropios: perfil.skills.campos }));
     const { campos, bloques, cuerpo } = separarCabecera(contenido);
     // El perfil: solo los campos que admite
     const admitidos = new Set(perfil.skills.campos);

@@ -25,7 +25,7 @@ const fuente = (/** @type {string} */ a) => readFileSync(join(ROOT, "agents", `$
 
 describe("CA-003-01: la fuente agents/*.md es neutral", () => {
   test("declara nivel, herramientas y solo_lectura; no declara model, tools ni color", () => {
-    assert.equal(AGENTES.length, 14);
+    assert.equal(AGENTES.length, 18);
     for (const a of AGENTES) {
       const { campos } = separarCabecera(fuente(a));
       assert.ok(NIVELES.includes(String(campos.get("nivel"))), `${a}: nivel «${campos.get("nivel")}»`);

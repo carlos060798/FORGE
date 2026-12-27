@@ -1,6 +1,8 @@
 /**
  * cli/verificar.js — `fragua verificar [--cwd <dir>] [--comando "<pruebas>"] [--json] [--registrar]
  *                      [--mutacion (--archivos <a,b> | --desde <ref>) [--mutacion-minima <0..1>]]`
+ * `fragua verificar --pantalla-vista [--capturas <a.png,b.png>] [--cwd <dir>]` no verifica: anota que una persona vio la
+ * pantalla (CA-001-06), si quiere con dos capturas suyas (CA-001-10).
  *
  * Códigos de salida (los de `fragua run`): 0 pasa · 1 falla, cero pruebas o mutación bajo el mínimo / no
  * concluyente (solo con --mutacion-minima) · 4 sin Docker o infraestructura · 5 no verificable (sin lenguaje cubierto; no se ejecutó nada).
@@ -11,14 +13,16 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { leerConfigCiclo } from '../core/ciclo/config.js';
 
-const CON_VALOR = new Set(['cwd', 'comando', 'archivos', 'desde', 'mutacion-minima', 'rojo-desde']);
-const BOOLEANAS = new Set(['json', 'mutacion', 'registrar', 'comprobar-evidencia', 'exigir-informes', 'comprobar-aprobaciones', 'criterios', 'exigir-cobertura-de-criterios', 'informe-entrega', 'guardar']);
-export const USO = 'Uso: fragua verificar [--cwd <dir>] [--comando "<pruebas>"] [--json] [--registrar] [--rojo-desde <ref>] [--mutacion (--archivos <a,b> | --desde <ref>) [--mutacion-minima <0..1>]]\n       fragua verificar --comprobar-evidencia [--exigir-informes] [--cwd <dir>] [--json]\n       fragua verificar --comprobar-aprobaciones [--cwd <dir>] [--json]\n       fragua verificar --informe-entrega [--guardar] [--cwd <dir>] [--json]';
+const CON_VALOR = new Set(['cwd', 'comando', 'archivos', 'desde', 'mutacion-minima', 'rojo-desde', 'autor-pruebas', 'capturas']);
+const BOOLEANAS = new Set(['json', 'mutacion', 'registrar', 'comprobar-evidencia', 'exigir-informes', 'comprobar-aprobaciones', 'criterios', 'exigir-cobertura-de-criterios', 'informe-entrega', 'guardar', 'garantias', 'revision-estatica', 'pantalla-vista']);
+export const USO = 'Uso: fragua verificar [--cwd <dir>] [--comando "<pruebas>"] [--json] [--registrar] [--rojo-desde <ref>] [--mutacion (--archivos <a,b> | --desde <ref>) [--mutacion-minima <0..1>]] [--autor-pruebas "<quién>"] [--garantias]\n       fragua verificar --criterios [--exigir-cobertura-de-criterios] [--cwd <dir>] [--json]\n       fragua verificar --comprobar-evidencia [--exigir-informes] [--cwd <dir>] [--json]\n       fragua verificar --comprobar-aprobaciones [--cwd <dir>] [--json]\n       fragua verificar --informe-entrega [--guardar] [--cwd <dir>] [--json]\n       fragua verificar --revision-estatica [--archivos <a,b> | --desde <ref>] [--cwd <dir>] [--json]\n       fragua verificar --pantalla-vista [--capturas <a.png,b.png>] [--cwd <dir>]';
+export const USO_COMPROBAR = 'Uso: fragua comprobar [--desde <ref>] [--detalle] [--mutacion] [--cwd <dir>] [--comando "<pruebas>"] [--registrar] [--json]\n       Juzga un cambio que ya tienes, lo haya escrito quien lo haya escrito: tus pruebas tienen que fallar sin él, pasar con él y notar un error puesto a propósito. Avisa si se borraron o debilitaron pruebas.\n       Sin --desde compara con el último commit si hay cambios sin confirmar; si no, con el punto en que tu rama se separó de la principal, o con el commit anterior. --desde <ref> es una rama, etiqueta o commit de antes del cambio.\n       --detalle añade cada garantía con SÍ o NO y la salida de las pruebas. Mismos códigos de salida que «fragua verificar». Sin modelo.';
 const NUMERO_0_1 = /^(?:0(?:\.\d+)?|1(?:\.0+)?|\.\d+)$/;
 
 /**
- * @typedef {{ cwd?: string, comando?: string, json: boolean, registrar: boolean, comprobarEvidencia?: boolean, exigirInformes?: boolean, comprobarAprobaciones?: boolean, rojoDesde?: string, criterios?: { exigir: boolean }, informeEntrega?: { guardar: boolean },
+ * @typedef {{ cwd?: string, comando?: string, json: boolean, registrar: boolean, comprobarEvidencia?: boolean, exigirInformes?: boolean, comprobarAprobaciones?: boolean, rojoDesde?: string, autorPruebas?: string, garantias?: boolean, pantallaVista?: boolean, capturas?: string[], criterios?: { exigir: boolean }, informeEntrega?: { guardar: boolean }, revisionEstatica?: { archivos?: string[], desde?: string },
  *   mutacion?: { archivos?: string[], desde?: string, minima?: number } }} OpcionesCli
  */
 
@@ -47,6 +51,36 @@ export function leerOpciones(argv) {
   if (v.cwd !== undefined) o.cwd = v.cwd;
   if (v.comando !== undefined) o.comando = v.comando;
   if (v['rojo-desde'] !== undefined) o.rojoDesde = v['rojo-desde'];
+  if (v['autor-pruebas'] !== undefined) {
+    // Solo dice algo de una verificación: los modos de lectura no ejecutan nada
+    const lectura = ['informe-entrega', 'comprobar-aprobaciones', 'comprobar-evidencia', 'criterios'].find((n) => activas.has(n));
+    if (lectura) return { error: `--autor-pruebas no se combina con --${lectura}.` };
+    o.autorPruebas = v['autor-pruebas'];
+  }
+  if (v.capturas !== undefined && !activas.has('pantalla-vista')) return { error: '--capturas solo tiene sentido con --pantalla-vista.' };
+  if (activas.has('pantalla-vista')) {
+    // Solo anota la marca de la persona: ni ejecuta, ni se combina con otra cosa
+    const otra = [...[...activas].filter((n) => n !== 'pantalla-vista'), ...Object.keys(v).filter((n) => n !== 'cwd' && n !== 'capturas')][0];
+    if (otra !== undefined) return { error: `--pantalla-vista solo se combina con --cwd y --capturas, no con --${otra}.` };
+    o.pantallaVista = true;
+    if (v.capturas !== undefined) o.capturas = v.capturas.split(',').map((a) => a.trim()).filter(Boolean);
+    return o;
+  }
+  if (activas.has('garantias')) {
+    const lectura = ['informe-entrega', 'comprobar-aprobaciones', 'comprobar-evidencia', 'criterios'].find((n) => activas.has(n));
+    if (lectura) return { error: `--garantias no se combina con --${lectura}: hace falta una verificación.` };
+    o.garantias = true;
+  }
+  if (activas.has('revision-estatica')) {
+    // Solo lee archivos: ni ejecuta, ni registra, ni se combina con otro modo
+    const otras = ['comando', 'mutacion-minima', 'rojo-desde', 'autor-pruebas'].filter((n) => v[n] !== undefined);
+    const modos = [...activas].filter((n) => n !== 'revision-estatica' && n !== 'json');
+    if (otras.length > 0 || modos.length > 0) return { error: `--revision-estatica solo lee archivos: no se combina con --${[...modos, ...otras][0]}.` };
+    o.revisionEstatica = {};
+    if (v.archivos !== undefined) o.revisionEstatica.archivos = v.archivos.split(',').map((a) => a.trim()).filter(Boolean);
+    if (v.desde !== undefined) o.revisionEstatica.desde = v.desde;
+    return o;
+  }
   if (activas.has('guardar') && !activas.has('informe-entrega')) return { error: '--guardar solo tiene sentido con --informe-entrega.' };
   if (activas.has('exigir-informes') && !activas.has('comprobar-evidencia')) return { error: '--exigir-informes solo tiene sentido con --comprobar-evidencia.' };
   if (activas.has('informe-entrega')) {
@@ -109,20 +143,46 @@ export function leerOpciones(argv) {
 
 /**
  * @param {string[]} argv  argumentos tras `verificar`
- * @param {{ cli?: import('../core/sandbox/docker-cli.js').DockerCli, salida?: (t: string) => void, errores?: (t: string) => void }} [deps]
+ * @param {{ cli?: import('../core/sandbox/docker-cli.js').DockerCli, salida?: (t: string) => void, errores?: (t: string) => void,
+ *   opcionDeRojo?: string, pantalla?: (r: any) => string, detalle?: boolean, persona?: Omit<Parameters<typeof import('../core/verificar/pantalla-vista.js').marcarPantalla>[1], 'escribir'> }} [deps]  `persona`: solo para pruebas; `opcionDeRojo`: el nombre con que se pidió el rojo; `pantalla`: la versión corta del resultado, y con `detalle` la larga detrás
  * @returns {Promise<number>} código de salida
  */
 export async function cmdVerificar(argv, deps = {}) {
   const salida = deps.salida ?? ((t) => process.stdout.write(t + '\n'));
-  const errores = deps.errores ?? ((t) => process.stderr.write(t + '\n'));
+  const crudos = deps.errores ?? ((/** @type {string} */ t) => process.stderr.write(t + '\n'));
+  const errores = (/** @type {string} */ t) => crudos(sinControles(t));
   const o = leerOpciones(argv);
-  if ('error' in o) { errores(`✗ ${o.error}`); return 1; }
+  if ('error' in o) return rechazar(argv, o.error, 'uso_invalido', { salida, errores });
 
   const cwd = path.resolve(o.cwd ?? process.cwd());
-  if (!fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) { errores(`✗ --cwd no es una carpeta: ${cwd}`); return 1; }
+  if (!fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) return rechazar(argv, `--cwd no es una carpeta: ${cwd}`, 'uso_invalido', { salida, errores });
+
+  if (o.pantallaVista) {
+    const { marcarPantalla } = await import('../core/verificar/pantalla-vista.js');
+    const m = await marcarPantalla(cwd, { ...deps.persona, capturas: o.capturas, escribir: salida });
+    (m.ok ? salida : errores)(m.texto);
+    return m.ok ? 0 : 1;
+  }
+
+  if (o.revisionEstatica) {
+    const archivos = o.revisionEstatica.archivos ?? await archivosCambiados(cwd, o.revisionEstatica.desde);
+    if (archivos === null) { errores('✗ No se pudo saber qué cambió (hace falta un repositorio de Git y una referencia que exista). Di los archivos con --archivos a,b.'); return 1; }
+    const { revisarEstatico, textoDeRevision } = await import('../core/revision/estatica.js');
+    const r = revisarEstatico(cwd, archivos);
+    salida(o.json ? JSON.stringify({ archivos, ...r }) : `${textoDeRevision(r).trimEnd()}\n  Archivos mirados: ${archivos.length}.`);
+    return r.hallazgos.some((h) => h.gravedad === 'P0' || h.gravedad === 'P1') ? 1 : 0;
+  }
 
   if (o.comprobarAprobaciones) {
-    const { comprobarDelegaciones } = await import('../core/aprobaciones-identidad.js');
+    // E1-08: con un estado ilegible no se da el proyecto por comprobado
+    const { leerEstadoProyecto } = await import('../core/state-store.js');
+    try { leerEstadoProyecto(cwd); } catch (e) {
+      if (!(e instanceof Error) || e.name !== 'ErrorEstadoIlegible') throw e;
+      if (o.json) salida(JSON.stringify({ ok: false, delegaciones: [], errores: [e.message] }));
+      errores(`✗ ${e.message}`);
+      return 1;
+    }
+    const { comprobarDelegaciones } = await import('../core/aprobaciones-registro.js');
     const c = comprobarDelegaciones(cwd);
     if (o.json) salida(JSON.stringify(c));
     else {
@@ -175,9 +235,154 @@ export async function cmdVerificar(argv, deps = {}) {
   // Carga diferida: ni el comando ni sus dependencias se cargan hasta aquí
   const { verificar } = await import('../core/verificar/index.js');
   const { textoDelResultado } = await import('../core/verificar/resultado.js');
-  const r = await verificar({ cwd, comando: o.comando, cli: deps.cli, mutacion: o.mutacion, registrar: o.registrar, rojoDesde: o.rojoDesde });
-  salida(o.json ? JSON.stringify(r) : textoDelResultado(r));
+  let r;
+  try {
+    r = await verificar({ cwd, comando: o.comando, cli: deps.cli, mutacion: o.mutacion, registrar: o.registrar, rojoDesde: o.rojoDesde, autorPruebas: o.autorPruebas });
+  } catch (e) {
+    // E1-08: un estado ilegible detiene la verificación con su mensaje, sin traza. Una configuración que no se puede leer, igual
+    const configuracion = problemaDeConfiguracion(cwd);
+    if (!(e instanceof Error) || (e.name !== 'ErrorEstadoIlegible' && configuracion !== e.message)) throw e;
+    await rechazar(argv, e.message, e.name === 'ErrorEstadoIlegible' ? 'estado_ilegible' : 'configuracion_ilegible', { salida, errores });
+    if (configuracion !== null) errores('  Qué hacer: corrige .sdd/sdd.config.yaml y compruébalo con fragua config validate.');
+    return 1;
+  }
+  if (o.garantias) {
+    // Carga diferida: la tabla solo se calcula si se pide. No cambia el veredicto ni el código de salida
+    const { garantiasDe } = await import('../core/verificar/garantias.js');
+    /** @type {any} */ (r).garantias = garantiasDe(cwd, r, { opcionDeRojo: deps.opcionDeRojo });
+  }
+  if (deps.opcionDeRojo) {
+    // Los textos nombran la opción que la persona escribió (`comprobar --desde`), no la que `verificar` usa por dentro
+    const propia = (/** @type {string} */ t) => t.replaceAll('--rojo-desde', String(deps.opcionDeRojo));
+    if (typeof r.motivo === 'string') r.motivo = propia(r.motivo);
+    if (typeof r.rojoVerde?.motivo === 'string') r.rojoVerde.motivo = propia(r.rojoVerde.motivo);
+    if (Array.isArray(/** @type {any} */ (r).noComprobado)) /** @type {any} */ (r).noComprobado = /** @type {any} */ (r).noComprobado.map(propia);
+  }
+  const corta = !o.json && deps.pantalla ? deps.pantalla(r) : null;
+  salida(o.json ? JSON.stringify(r) : sinControles(corta === null ? textoDelResultado(r) : deps.detalle ? `${corta}\n\n${textoDelResultado(r)}` : corta));
+  if (corta !== null && !deps.detalle) return r.codigoSalida;
+  // E3-03: criterios sin tarea y consumos sin proveedor. Informa; no cambia el veredicto ni el contrato (en --json, por el error estándar)
+  const cobertura = await coberturaDe(cwd);
+  if (cobertura) (o.json ? errores : salida)(cobertura);
+  // CA-001-06: pantalla sin revisar. Igual que la cobertura: informa y no cambia veredicto, código ni JSON
+  const { pantallaDe } = await import('../core/verificar/pantalla-vista.js');
+  const pantalla = pantallaDe(cwd);
+  if (pantalla) (o.json ? errores : salida)(pantalla);
   return r.codigoSalida;
+}
+
+/** Órdenes de lectura: su JSON no es el de una verificación. */
+const DE_LECTURA = ['comprobar-evidencia', 'comprobar-aprobaciones', 'criterios', 'informe-entrega', 'revision-estatica', 'pantalla-vista'];
+
+/**
+ * Un error antes de verificar. Con `--json` sale también por la salida estándar, con la forma del contrato, para que quien
+ * lee el JSON no se quede sin nada (4b). El código es 1, como siempre.
+ * @param {string[]} argv @param {string} motivo @param {string} motivoCodigo
+ * @param {{ salida: (t: string) => void, errores: (t: string) => void }} o
+ * @returns {Promise<number>}
+ */
+async function rechazar(argv, motivo, motivoCodigo, { salida, errores }) {
+  if (argv.includes('--json')) {
+    if (DE_LECTURA.some((m) => argv.includes(`--${m}`))) salida(JSON.stringify({ ok: false, motivo, motivoCodigo }));
+    else {
+      const { crearResultado } = await import('../core/verificar/resultado.js');
+      salida(JSON.stringify(crearResultado({ veredicto: 'falla', motivoCodigo, motivo })));
+    }
+  }
+  errores(`✗ ${motivo}`);
+  return 1;
+}
+
+/** El texto de la comprobación de cobertura del proyecto; null si no hay nada que decir. @param {string} cwd */
+export async function coberturaDe(cwd) {
+  try {
+    const { leerEstadoProyecto } = await import('../core/state-store.js');
+    const estado = leerEstadoProyecto(cwd);
+    const { coberturaDelProyecto, textoCobertura } = await import('../core/ciclo/cobertura.js');
+    const c = coberturaDelProyecto(cwd, estado);
+    return c && c.problemas.length > 0 ? textoCobertura(c) : null;
+  } catch (e) {
+    // CA-001-01: un estado que no se puede leer se dice; no cambia el veredicto ni el código
+    return e instanceof Error && e.name === 'ErrorEstadoIlegible' ? `No se comprobó la cobertura de criterios: ${e.message}` : null;
+  }
+}
+
+/** El motivo por el que no se puede leer la configuración del proyecto, o null si se lee. @param {string} cwd @returns {string|null} */
+function problemaDeConfiguracion(cwd) {
+  try { leerConfigCiclo(cwd); return null; } catch (e) { return e instanceof Error ? e.message : String(e); }
+}
+
+/**
+ * Los archivos que cambiaron respecto de `desde` (por defecto HEAD) más los nuevos sin seguimiento. null: sin Git o sin referencia.
+ * No usa `git diff`: ejecutaría en el equipo los filtros que traiga la configuración del repositorio que se revisa.
+ * @param {string} cwd @param {string} [desde]
+ * @returns {Promise<string[]|null>}
+ */
+async function archivosCambiados(cwd, desde) {
+  const { archivosPresentes, cambiosDesde } = await import('../core/verificar/cambios.js');
+  const c = await cambiosDesde(cwd, desde ?? 'HEAD');
+  // Los demasiado grandes van también: la revisión los da por no comprobados, en vez de callarlos
+  if (c.ok) return [...c.archivos, ...c.demasiadoGrandes];
+  if (desde !== undefined) return null;
+  // Sin ningún commit todo lo que hay es nuevo
+  const p = await archivosPresentes(cwd);
+  return p.ok ? p.archivos : null;
+}
+
+/** Los nombres de pruebas y archivos los pone el proyecto: que no puedan borrar ni falsear la pantalla. @param {string} t */
+const sinControles = (t) => t.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '?');
+
+/**
+ * `fragua comprobar` (E2-10): la verificación de siempre más la tabla de garantías. Para quien ya escribió el código con
+ * su asistente. Mismos códigos de salida que `verificar`, y mismas opciones salvo `--desde` y `--detalle`; no llama a ningún modelo.
+ * @param {string[]} pedido @param {Parameters<typeof cmdVerificar>[1]} [deps]
+ */
+export async function cmdComprobar(pedido, deps) {
+  const detalle = pedido.includes('--detalle');
+  const argv = pedido.filter((a) => a !== '--detalle');
+  const i = argv.findIndex((a) => a === '--desde' || a === '--desde=');
+  if (i !== -1 && (argv[i] === '--desde=' || argv[i + 1] === undefined || argv[i + 1] === '' || argv[i + 1].startsWith('--'))) {
+    return rechazar(argv, '--desde necesita la rama, etiqueta o commit de antes del cambio. Por ejemplo: fragua comprobar --desde main', 'uso_invalido', {
+      salida: deps?.salida ?? ((t) => process.stdout.write(t + '\n')), errores: deps?.errores ?? ((t) => process.stderr.write(t + '\n')),
+    });
+  }
+  const tiene = (/** @type {string} */ n) => argv.some((a) => a === n || a.startsWith(`${n}=`));
+  const valor = (/** @type {string} */ n) => { const k = argv.findIndex((a) => a === n || a.startsWith(`${n}=`)); return k === -1 ? undefined : argv[k] === n ? argv[k + 1] : argv[k].slice(n.length + 1); };
+  const escrita = tiene('--rojo-desde');
+  // Los modos que solo leen no comparan nada
+  if (DE_LECTURA.some((m) => tiene(`--${m}`))) return cmdVerificar([...conRojoDesde(argv), '--garantias'], { ...deps, opcionDeRojo: '--desde' });
+
+  /** @type {{ descripcion: string }|null} */ let base = null;
+  /** @type {string|null} */ let sinBase = null;
+  let completo = argv;
+  const leidas = leerOpciones(tiene('--mutacion') && !tiene('--desde') ? [...argv, '--desde', 'HEAD'] : argv);
+  const cwd = path.resolve(('error' in leidas ? undefined : leidas.cwd) ?? process.cwd());
+  if (tiene('--desde') || escrita) base = { descripcion: String(valor(escrita ? '--rojo-desde' : '--desde')) };
+  else if (!('error' in leidas) && fs.existsSync(cwd) && fs.statSync(cwd).isDirectory()) {
+    const { baseAutomatica } = await import('../core/verificar/cambios.js');
+    const { cuentaSinConfirmar } = await import('../core/verificar/demostracion.js');
+    const b = await baseAutomatica(cwd, cuentaSinConfirmar);
+    if (b.base) { base = b.base; completo = [...argv, '--desde', b.base.referencia]; } else sinBase = b.porque;
+  }
+  const { pantallaDe } = await import('../core/verificar/pantalla.js');
+  if (!tiene('--json')) (deps?.errores ?? ((/** @type {string} */ t) => process.stderr.write(t + '\n')))('Comprobando tu cambio: son varias ejecuciones de tus pruebas en Docker y puede tardar varios minutos.');
+  return cmdVerificar([...conRojoDesde(completo), '--garantias'], { ...deps, detalle, pantalla: (r) => pantallaDe(r, { base, sinBase }), ...(escrita ? {} : { opcionDeRojo: '--desde' }) });
+}
+
+/**
+ * En `comprobar`, `--desde <ref>` pide el rojo contra esa referencia; con --mutacion sirve además para medir. Un
+ * --rojo-desde escrito a mano manda, y con --revision-estatica `--desde` conserva su sentido.
+ * @param {string[]} argv @returns {string[]}
+ */
+function conRojoDesde(argv) {
+  const i = argv.findIndex((a) => a === '--desde' || a.startsWith('--desde='));
+  const tiene = (/** @type {string} */ n) => argv.some((a) => a === n || a.startsWith(`${n}=`));
+  if (i === -1 || tiene('--rojo-desde') || tiene('--revision-estatica')) return argv;
+  const junto = argv[i].startsWith('--desde=');
+  const referencia = junto ? argv[i].slice('--desde='.length) : argv[i + 1];
+  if (!referencia) return argv;   // sin valor: el error lo da el lector de opciones
+  if (tiene('--mutacion')) return [...argv, '--rojo-desde', referencia];
+  return [...argv.slice(0, i), '--rojo-desde', referencia, ...argv.slice(i + (junto ? 1 : 2))];
 }
 
 /**
@@ -195,7 +400,7 @@ function decirSiNoHuboInformes(c, exigir) {
 
 /** @param {import('../core/evidencia/cadena.js').ResultadoComprobacion} c */
 function textoComprobacion(c) {
-  const nivel = { firmada: 'íntegra y firmada', encadenada_sin_firma: 'encadenada, NO firmada', firmas_no_verificables: 'encadenada; las firmas no se pueden comprobar aquí (sin la clave local)', rota: 'ROTA', vacia: 'sin informes encadenados' }[c.nivel];
+  const nivel = { firmada: 'íntegra y firmada', encadenada_sin_firma: 'encadenada, NO firmada', firmas_no_verificables: 'encadenada; las firmas no se pueden comprobar aquí (sin la clave local)', con_ruptura: 'encadenada CON RUPTURA anterior (no vuelve a «firmada»)', rota: 'ROTA', vacia: 'sin informes encadenados' }[c.nivel];
   const l = [`Cadena de evidencia: ${nivel} (${c.informes} informe(s)).`];
   if (c.cabeza) l.push(`Cabeza: ${c.cabeza}`);
   l.push(`Cabeza guardada en tu estado de usuario: ${c.cabezaGuardada}.`);

@@ -5,7 +5,7 @@
 
 > **Estado (2026-12-06): en parte histórico, pendiente de rehacer.** La última revisión completa es la del 2026-11-10. Desfases comprobados contra el código el 2026-12-06 (commit `e11b5509`): (1) la tabla de proveedores y la detección por entorno no recogen `gemini`, que `core/llm-providers/index.js` registra y detecta con `GEMINI_API_KEY`; (2) el texto dice «Si no hay nada, `anthropic`», y hoy sin ninguna señal el motor se detiene y no supone proveedor (cabecera de ese mismo archivo); (3) el ciclo verificado se describe siempre «en un contenedor aislado», y con `pruebas_en: equipo` en una especificación aprobada las pruebas corren en tu equipo, sin aislamiento (`core/ciclo/entorno-pruebas.js`). El resto no se ha vuelto a contrastar. Si difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) o de [referencia-cli.md](referencia-cli.md), mandan esos.
 
-Este documento describe cómo está organizado FORGE (paquete `fragua`): qué piezas hay, cómo se relacionan y por dónde pasan los datos. El inventario por directorio, con los módulos clave y los puntos de extensión, está en [mapa-de-modulos.md](mapa-de-modulos.md). Los conceptos (SDD, IR, constitución, ciclo verificado) están en [core-concepts.md](core-concepts.md). El estado real del proyecto (beta pública experimental, `5.0.0-beta.1`) está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y no se repite aquí.
+Este documento describe cómo está organizado FORGE (paquete `fragua`): qué piezas hay, cómo se relacionan y por dónde pasan los datos. El inventario por directorio, con los módulos clave y los puntos de extensión, está en [mapa-de-modulos.md](mapa-de-modulos.md). Los conceptos (SDD, IR, constitución, ciclo verificado) están en [core-concepts.md](core-concepts.md). El estado real del proyecto (beta pública experimental, `5.0.0-beta.3`) está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y no se repite aquí.
 
 ---
 
@@ -142,7 +142,7 @@ Dos piezas:
 
 ### Agentes
 
-Los 14 agentes están en [agents/](../agents/). Son Markdown: una cabecera (`name`, `description`, `model` entre `opus`, `sonnet`, `haiku`, y `tools`) y un cuerpo que es el prompt de sistema. `AgentRegistry` los carga y los interpreta ([agent-registry.js](../core/agent-registry.js)). Hay dos hechos que se prestan a confusión:
+Los 18 agentes están en [agents/](../agents/). Son Markdown: una cabecera (`name`, `description`, `model` entre `opus`, `sonnet`, `haiku`, y `tools`) y un cuerpo que es el prompt de sistema. `AgentRegistry` los carga y los interpreta ([agent-registry.js](../core/agent-registry.js)). Hay dos hechos que se prestan a confusión:
 
 - **`tools:` es una solicitud, no una concesión.** El ciclo verificado no la impone. Lo que cada rol puede hacer lo fija un *perfil por rol* (`planner`, `qa`, `coder`) en [core/ciclo/perfiles.js](../core/ciclo/perfiles.js); el perfil es del rol del nodo, no del agente, porque el implementador lo elige el repositorio con `tarea.agente`. El proyecto solo puede apretar el perfil.
 - **Siete agentes son de solo lectura en el guardián:** `arquitecto`, `asesor-datos`, `critico`, `seguridad`, `investigador`, `revisor` y `disenador-api` (`READ_ONLY_AGENTS` en [pre-tool-guard.js](../guardian/pre-tool-guard.js)). Esa restricción solo existe cuando el guardián conoce la identidad del agente (en Claude Code, la variable `CLAUDE_AGENT_NAME`; en las demás herramientas, `FRAGUA_AGENTE` o `--agente`; véase [hooks.md](hooks.md)); si falta, el hook lo avisa y las guardas por agente quedan desactivadas.
@@ -202,7 +202,7 @@ sequenceDiagram
     E-->>U: código de salida 0, 1, 3 o 4
 ```
 
-Códigos de salida de `fragua run` y `fragua resume` ([core/engine-cli.js:41](../core/engine-cli.js)): `0` completado, `1` fallo, `3` revisión humana pendiente, `4` aislamiento no disponible, `5` sin runner para el lenguaje (modo clásico), `6` falta la clave del proveedor de modelos. Con el código `3`, `fragua resume --decision continuar|aceptar|abortar` aplica la decisión; sin decisión, no se gasta nada.
+Códigos de salida de `fragua run` y `fragua resume` ([core/engine-cli.js:41](../core/engine-cli.js)): `0` completado, `1` fallo, `3` revisión humana pendiente, `4` aislamiento no disponible, `5` reservado (era del motor clásico, retirado), `6` falta la clave del proveedor de modelos. Con el código `3`, `fragua resume --decision continuar|aceptar|abortar` aplica la decisión; sin decisión, no se gasta nada.
 
 ---
 

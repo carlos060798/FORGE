@@ -11,9 +11,6 @@ import { createInterface } from "node:readline";
 import { PREGUNTAS, PREGUNTA_PROGRAMAS, personaDeRespuesta, recomendarModo } from "../../core/modos/selector.js";
 import { NOMBRES_RIESGO, RIESGOS, rangoRiesgo } from "../../core/modos/tabla.js";
 
-/** Niveles que ofrece el asistente, de más a menos calidad (neutrales: cada proveedor los traduce a su modelo). */
-export const NIVELES_DEL_ASISTENTE = Object.freeze(["alto", "medio", "economico"]);
-
 export class ErrorAsistente extends Error {
   /** @param {string} codigo @param {string} mensaje */
   constructor(codigo, mensaje) {
@@ -46,30 +43,6 @@ export function lectorDeLineas(entrada, salida) {
     cerrar: () => rl.close(),
   };
 }
-
-const PREGUNTA_PERFIL = Object.freeze({
-  texto: "¿Cómo prefieres trabajar?",
-  opciones: [
-    { valor: "experto", texto: "experto — flujo técnico directo" },
-    { valor: "guiado", texto: "guiado — te conducen paso a paso y en lenguaje sencillo" },
-  ],
-});
-const PREGUNTA_NIVEL = Object.freeze({
-  texto: "¿Qué balance calidad/costo prefieres para los agentes?",
-  opciones: [
-    { valor: NIVELES_DEL_ASISTENTE[0], texto: "calidad alta — el nivel más capaz de tu proveedor donde la configuración lo pide (no cambia nada)" },
-    { valor: NIVELES_DEL_ASISTENTE[1], texto: "balanceado — nivel medio como máximo para todos" },
-    { valor: NIVELES_DEL_ASISTENTE[2], texto: "económico — nivel económico para todos" },
-  ],
-});
-const PREGUNTA_SESION = Object.freeze({
-  texto: "¿Modo de sesión por defecto?",
-  opciones: [
-    { valor: "normal", texto: "normal — flujo completo con crítico, seguridad y registro de decisiones" },
-    { valor: "rapido", texto: "rapido — sin crítico (ahorra ~30% tokens)" },
-    { valor: "prototipo", texto: "prototipo — solo implementar, sin revisores" },
-  ],
-});
 
 /**
  * @param {{ detectados?: readonly { dato: string, fuente: string, detalle: string }[], minimo?: string,
@@ -111,8 +84,8 @@ export async function asistenteGuiado(o = {}) {
     escribir("  ║   Fragua — Configuración guiada      ║");
     escribir("  ╚══════════════════════════════════════╝");
     escribir("  Contesta con el número de tu elección. Enter toma la opción marcada. Nada se escribe hasta la última respuesta.");
-    // Las de riesgo, la de programar, la confirmación del nivel y las tres de trabajo
-    escribir(`  Son ${PREGUNTAS.length + 5} preguntas (una más si pides otro nivel de exigencia).`);
+    // Las de riesgo, la de programar (única pregunta sobre la ruta) y la confirmación del nivel
+    escribir(`  Son ${PREGUNTAS.length + 2} preguntas (una más si pides otro nivel de exigencia).`);
 
     /** @type {Record<string, string>} */ const respuestas = {};
     for (const p of PREGUNTAS) respuestas[p.id] = await cerrada(p);
@@ -131,24 +104,19 @@ export async function asistenteGuiado(o = {}) {
       riesgo = /** @type {typeof riesgo} */ (await preguntar("¿Qué nivel?", posibles.map((r) => ({ valor: r, texto: `${NOMBRES_RIESGO[r].es} (${r})` }))));
     }
 
-    // A quien contestó que no programa se le marca la forma guiada
-    const perfil = await preguntar(PREGUNTA_PERFIL.texto, PREGUNTA_PERFIL.opciones, persona === "guiado" ? PREGUNTA_PERFIL.opciones.findIndex((o) => o.valor === "guiado") : 0);
-    const modelo = await preguntar(PREGUNTA_NIVEL.texto, PREGUNTA_NIVEL.opciones);
-    const sesionModo = await preguntar(PREGUNTA_SESION.texto, PREGUNTA_SESION.opciones);
+    // La ruta sale de si programa: no se pregunta dos veces por lo mismo (J-04)
+    const ruta = persona === "experto" ? "tecnico" : "guiado";
 
     escribir("\n  Configuración elegida:");
     escribir(`    Nivel de exigencia: ${NOMBRES_RIESGO[riesgo].es} (${riesgo})`);
-    escribir(`    Persona:            ${persona} (se guarda en tu usuario, no en el proyecto)`);
-    escribir(`    Perfil:             ${perfil}`);
-    escribir(`    Modelo:             ${modelo}`);
-    escribir(`    Modo sesión:        ${sesionModo}`);
+    escribir(`    Ruta:               ${ruta} (cambiar: fragua config set ruta ${ruta === "tecnico" ? "guiado" : "tecnico"})`);
     escribir("");
 
     return {
       persona,
+      ruta,
       modo: { riesgo, datos: recomendacion.datos },
       registro: { version: 1, respuestas, recomendado: recomendacion.modo, motivo: recomendacion.motivo, elegido: riesgo },
-      overrides: { perfil, modelo, sesionModo },
     };
   } finally {
     lector.cerrar();

@@ -3,7 +3,7 @@
 > Tipo: Referencia
 > Última revisión: 2026-12-02 (cabeceras neutrales y configuración); el resto, 2026-11-10 contra el commit 7683f83
 
-Catálogo de los 14 agentes de `agents/`. Cada agente es un archivo Markdown con una cabecera neutral (`name`, `description`, `nivel`, `herramientas`, `solo_lectura`, y a veces `goal` y `backstory`) y el texto de sus instrucciones. Lo que dice este documento sale de esas cabeceras y del código que las usa; el contenido de las instrucciones de cada agente se lee en su archivo. Inventario con hallazgos: [INVENTARIO-AGENTES-Y-SKILLS.md](INVENTARIO-AGENTES-Y-SKILLS.md). Estado del proyecto: [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
+Catálogo de los 18 agentes de `agents/`. Cada agente es un archivo Markdown con una cabecera neutral (`name`, `description`, `nivel`, `herramientas`, `solo_lectura`, y a veces `goal` y `backstory`) y el texto de sus instrucciones. Lo que dice este documento sale de esas cabeceras y del código que las usa; el contenido de las instrucciones de cada agente se lee en su archivo. Inventario con hallazgos: [INVENTARIO-AGENTES-Y-SKILLS.md](INVENTARIO-AGENTES-Y-SKILLS.md). Estado del proyecto: [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
 
 ## Catálogo
 
@@ -12,6 +12,10 @@ Catálogo de los 14 agentes de `agents/`. Cada agente es un archivo Markdown con
 | `arquitecto` | alto | leer, buscar, terminal | sí |
 | `architecture-designer` | medio | leer, escribir | no |
 | `product-designer` | alto | leer, escribir | no |
+| `director-de-arte` | medio | leer, escribir | no |
+| `disenador-de-producto` | medio | leer, escribir | no |
+| `redactor-de-interfaz` | medio | leer, escribir | no |
+| `critico-visual` | medio | leer, escribir | no |
 | `disenador-api` | medio | leer, buscar, terminal | sí |
 | `asesor-datos` | alto | leer, buscar, terminal | sí |
 | `desarrollador-backend` | medio | leer, escribir, buscar, terminal | no |
@@ -27,7 +31,7 @@ Catálogo de los 14 agentes de `agents/`. Cada agente es un archivo Markdown con
 Fuentes de cada columna:
 
 - `nivel` y `herramientas`: cabecera neutral de `agents/<nombre>.md` (spec independencia-del-anfitrion). Claude Code recibe `model` y `tools` generados en `anfitriones/claude/agents/`.
-- Solo lectura: lista `AGENTES_SOLO_LECTURA` de `core/evidencia/guardian-reglas.js`. Con una identidad igual a uno de esos nombres, el guardia detiene las herramientas de escritura. Esa identidad solo la da Claude Code (`CLAUDE_AGENT_NAME`) o quien lanza la herramienta (`FRAGUA_AGENTE`).
+- Solo lectura: lista `AGENTES_SOLO_LECTURA` de `core/evidencia/guardian-reglas.js`. Con una identidad igual a uno de esos nombres, el guardia detiene las herramientas de escritura. Esa identidad la da Claude Code (`CLAUDE_AGENT_NAME`), quien lanza la herramienta (`FRAGUA_AGENTE`) o el agente que nombra el evento de la herramienta (`agent_type`, si lo manda; no visto en una sesión real).
 - Proveedor: ningún agente tiene proveedor fijo. `guardian/model-registry.js` solo da a cada agente su nivel neutral para etiquetar el registro de consumo.
 - Ningún agente declara edición parcial: quien escribe, escribe el archivo entero.
 
@@ -40,6 +44,10 @@ El registro automático (`guardian/agent-memory.js`) actúa **después** de que 
 | `arquitecto` | sí | sí | Nada por el registro automático: no puede escribir |
 | `architecture-designer` | no | no | No deja memoria aunque escribe |
 | `product-designer` | no | no | No deja memoria aunque escribe |
+| `director-de-arte` | no | no | No deja memoria aunque escribe |
+| `disenador-de-producto` | no | no | No deja memoria aunque escribe |
+| `redactor-de-interfaz` | no | no | No deja memoria aunque escribe |
+| `critico-visual` | no | no | No deja memoria aunque escribe |
 | `disenador-api` | sí | sí | Nada por el registro automático: no puede escribir |
 | `asesor-datos` | sí | sí | Nada por el registro automático: no puede escribir |
 | `desarrollador-backend` | sí | no | Se anota lo que escribe |
@@ -54,7 +62,7 @@ El registro automático (`guardian/agent-memory.js`) actúa **después** de que 
 
 **Por qué esta lista.** No consta la razón: la lista es anterior a cualquier especificación o decisión escrita, y los catorce agentes ya existían cuando se creó, así que no se puede saber si la exclusión de cinco fue deliberada. Lo que sí se comprueba:
 
-- De los cinco excluidos, tres son de solo lectura (`revisor`, `seguridad`, `investigador`): aunque estuvieran, el registro automático no tendría nada que anotar. Los otros dos (`architecture-designer`, `product-designer`) sí escriben y quedan sin memoria propia.
+- De los cinco excluidos, tres son de solo lectura (`revisor`, `seguridad`, `investigador`): aunque estuvieran, el registro automático no tendría nada que anotar. Los otros dos (`architecture-designer`, `product-designer`) sí escriben y quedan sin memoria propia. Los cuatro agentes de diseño añadidos el 2026-12-08 (`director-de-arte`, `disenador-de-producto`, `redactor-de-interfaz`, `critico-visual`) tampoco están en la lista: entregan sus archivos en `.sdd/diseno/` y no dejan memoria propia.
 - De los nueve de la lista, cuatro son de solo lectura: el guardián les impide escribir, también anexar a un archivo desde la terminal, así que su memoria automática no se llena. Sus instrucciones les piden devolver en la respuesta lo que haya que recordar.
 - Sin el guardián, o si la herramienta no dice qué agente actúa, esas barreras no existen y el comportamiento depende de lo que el hook consiga saber.
 
@@ -68,7 +76,11 @@ Resumen tomado de la línea `description` de cada cabecera.
 |---|---|
 | `arquitecto` | Arquitecto de software senior: decisiones técnicas de alto nivel, estructuras, trade-offs. Planificador del ciclo verificado (plan técnico, tipos y contratos de cada tarea) |
 | `architecture-designer` | Lee el IR y el diseño de producto y recomienda el stack más simple viable (frontend, backend, BD, despliegue). Actúa antes de la spec; el plan técnico del ciclo es del `arquitecto` |
-| `product-designer` | Toma el IR, la dirección visual y el `DESIGN.md` activo y genera el diseño de producto (pantallas P0/P1/P2, flujo de usuario, alcance del MVP). Consulta `craft/anti-ai-slop.md` |
+| `product-designer` | Alias de `disenador-de-producto`; se retira en la próxima versión mayor |
+| `director-de-arte` | Tres direcciones visuales de la pantalla principal que difieren en lo que manda en la pantalla; no revisa su trabajo ([diseno/estudio.md](diseno/estudio.md)) |
+| `disenador-de-producto` | Flujos con sus cuatro finales y bocetos de cada pantalla en móvil y escritorio, heredando la dirección elegida |
+| `redactor-de-interfaz` | Todos los textos de la interfaz con la voz de la dirección elegida (`microtexto.md`) |
+| `critico-visual` | Ojo externo de diseño: revisa direcciones y pantallas sin ver cómo se hicieron; solo escribe `critica.md` |
 | `disenador-api` | Contratos de API (OpenAPI, GraphQL, gRPC o eventos) durante `/sdd.planificar` |
 | `asesor-datos` | Esquemas, consultas, índices, migraciones y rendimiento de bases de datos |
 | `desarrollador-backend` | Implementador de lógica de servidor, agnóstico al stack; sigue los patrones del proyecto |
@@ -88,7 +100,6 @@ Hay tres formas de ejecución, y no usan los mismos agentes (INVENTARIO-AGENTES-
 | Ejecución | Agentes |
 |---|---|
 | Ciclo verificado (`fragua run`, motor `ciclo`) | `arquitecto` (planifica), `tester` (escribe las pruebas) y el agente que nombre cada tarea (implementa). El resto no se carga |
-| Modo clásico (`--motor clasico`) | Los 14 se cargan desde `agents/*.md` con `core/agent-registry.js` |
 | Flujo SDD en Claude Code | Los comandos `/sdd.*` invocan a los agentes que mencionan (ver abajo) |
 | `fragua verificar` | Ninguno: no llama a modelos |
 

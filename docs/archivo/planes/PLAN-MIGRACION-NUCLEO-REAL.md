@@ -1,5 +1,7 @@
 # Plan de migración — FORGE: framework agnóstico spec-driven (estilo Spec Kit / OpenSpec / Kiro)
 
+> **Documento histórico.** No describe Fragua actual. Sus menciones a Spec Kit u OpenSpec no son promesas: hoy `fragua export` escribe un formato propio, no conforme con ninguno de los dos (ver `docs/referencia-cli.md`).
+
 > **Estado:** propuesta para revisión. No se ha tocado código de implementación.
 > **Fecha:** 2026-06-26
 > **Visión:** FORGE como framework **local-first, agnóstico de host (consola/agente), agnóstico de provider LLM y agnóstico de lenguaje de programación**. El núcleo produce un **contrato de artefactos portable** que cualquier agente (Claude Code, Copilot, Cursor, Gemini CLI, o API directa) puede consumir — el mismo modelo que Spec Kit (GitHub), OpenSpec y Kiro (AWS).

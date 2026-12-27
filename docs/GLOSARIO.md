@@ -21,11 +21,12 @@ La clave de `fragua init --integracion <clave>` que fija el anfitrión de destin
 
 Un **agente** es un rol especializado que ejecuta un modelo de lenguaje. Es un archivo `.md` en `agents/` (instalado en `.claude/agents/`) con nombre, instrucciones de sistema, nivel de modelo (`nivel: alto`, `medio` o `economico`) y lista de herramientas.
 
-FORGE tiene **14 agentes totales**, agrupados por función (nivel de la cabecera: 6 `alto`, 8 `medio`):
+FORGE tiene **18 agentes totales**, agrupados por función (nivel de la cabecera: 6 `alto`, 12 `medio`):
 - 4 estratégicos (alto): arquitecto, critico, revisor, seguridad
 - 2 de diseño (alto): product-designer, asesor-datos
 - 4 de implementación (medio): desarrollador-backend, desarrollador-frontend, tester, operaciones
 - 4 de soporte (medio): disenador-api, architecture-designer, investigador, documentador
+- 4 del departamento de diseño (medio): director-de-arte, disenador-de-producto, redactor-de-interfaz, critico-visual
 
 Siete tienen solo lectura según su cabecera `herramientas:` (`leer`, `buscar` y `terminal`, sin `escribir`): `arquitecto`, `asesor-datos`, `critico`, `disenador-api`, `investigador`, `revisor` y `seguridad`. El ciclo verificado reutiliza tres: `arquitecto` (planifica), `tester` (pruebas) y el agente que declare cada tarea (implementa). Ver [agents.md](agents.md) y [INVENTARIO-AGENTES-Y-SKILLS.md](INVENTARIO-AGENTES-Y-SKILLS.md).
 
@@ -58,7 +59,7 @@ Ver [workflows.md](workflows.md).
 
 ### Skill
 
-Una **skill** es un archivo `SKILL.md` en `skills/<nombre>/` (instalado en `.claude/skills/` o en la carpeta del anfitrión) con instrucciones que el modelo sigue. No es código que Fragua ejecute. Los comandos, los agentes o el propio modelo (por la descripción de la cabecera) la invocan. Hay **30 skills**. Ver [tools.md](tools.md).
+Una **skill** es un archivo `SKILL.md` en `skills/<nombre>/` (instalado en `.claude/skills/` o en la carpeta del anfitrión) con instrucciones que el modelo sigue. No es código que Fragua ejecute. Los comandos, los agentes o el propio modelo (por la descripción de la cabecera) la invocan. Hay **42 skills**. Ver [tools.md](tools.md).
 
 ### Hook
 

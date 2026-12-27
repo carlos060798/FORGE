@@ -9,8 +9,8 @@
 import { bus } from './event-bus.js';
 import { TABLA, preciosCache, preciosCachePorDefecto } from './precios.js';
 import { leerVariableRestrictiva } from './entorno.js';
-import { PRECIOS_POR_PROVEEDOR, PRECIO_DESCONOCIDO, esSinCosto, esRecuentoValido, precioCompletoDe, recuento } from './precio-llamada.js';
-import { TOPE_POR_DEFECTO_USD, esTopeValido } from './libro-costos.js';
+import { PRECIOS_POR_PROVEEDOR, PRECIO_DESCONOCIDO, esSinCosto, esSuscripcion, esRecuentoValido, precioCompletoDe, recuento } from './precio-llamada.js';
+import { TOPE_POR_DEFECTO_USD, esTopeValido, costoDe } from './libro-costos.js';
 
 // Los precios y la regla del coste cero viven en core/precio-llamada.js; se reexportan para no romper a quien los importa de aquí
 export {
@@ -82,14 +82,14 @@ export class SessionBudget {
       const sinCosto = typeof payload.proveedor === 'string' && esSinCosto(payload.proveedor) && !Object.hasOwn(this.precios, payload.modelo);
       if (!sinCosto && (!esRecuentoValido(payload.tokens_input) || !esRecuentoValido(payload.tokens_output))) this.consumos_invalidos++;
       let costo;
-      if (sinCosto) {
+      if (sinCosto || esSuscripcion(payload.proveedor)) {
         costo = 0;
       } else if (typeof payload.proveedor === 'string' && payload.proveedor !== '') {
-        // Con el proveedor y el modelo del evento, como el libro del ciclo (CA-003-01)
-        const p = precioCompletoDe(payload.proveedor, payload.modelo, undefined, this.precios);
-        costo = entrada * p.input + salida * p.output
-          + recuento(payload.tokens_cache_escritura) * p.cacheWrite
-          + recuento(payload.tokens_cache_lectura) * p.cacheRead;
+        // E6-10 (ADR-96): la cifra sale de `costoDe`, como en las otras tres cuentas. Lo que no es un recuento ya contó cero
+        costo = costoDe({
+          proveedor: payload.proveedor, modelo: payload.modelo, inputTokens: entrada, outputTokens: salida,
+          cacheCreationTokens: recuento(payload.tokens_cache_escritura), cacheReadTokens: recuento(payload.tokens_cache_lectura),
+        }, { precios: this.precios });
       } else {
         // Evento sin proveedor (quien lo emite no lo informa): la tabla de siempre
         const configurado = Object.hasOwn(this.precios, payload.modelo) ? precioCompletoDe('', payload.modelo, undefined, this.precios) : null;

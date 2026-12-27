@@ -11,12 +11,13 @@
  */
 
 import * as path from 'node:path';
-import { readFileSync } from 'node:fs';
 import { huellaDeContenido } from './contenido.js';
-import { hashDeArchivo, specActivaDeEstado, specDeEstado } from '../aprobaciones-identidad.js';
+import { hashDeArchivo, specActivaDeEstado, specDeEstado } from '../aprobaciones-registro.js';
+import { huellaDeDocumentos } from '../aprobacion-documentos.js';
 import { crearDirectorio, escribirArchivo, leerArchivo } from '../escritura-segura.js';
 import { redactar } from '../ciclo/redactar.js';
 import { sellar, selloValido } from '../ciclo/sello.js';
+import { leerEstadoProyecto } from '../state-store.js';
 import { leerPuertas } from '../puertas/config.js';
 import { detectStack } from '../stack-detector.js';
 
@@ -55,14 +56,36 @@ export function especificacionVigente(cwd, estado) {
 }
 
 /**
+ * La revisión de los documentos que acompañan a la especificación (E3-10); null si no se pueden leer.
+ * @param {string} cwd @param {Record<string, any>} estado
+ */
+export function revisionVigente(cwd, estado) {
+  try { return huellaDeDocumentos(cwd, estado); } catch { return null; }
+}
+
+/** Evidencia de revisiones anteriores: se conserva para leerla, no abre ni cierra nada. @param {string} cwd @returns {Record<string, any>[]} */
+export function constanciasHistoricas(cwd) {
+  const h = leer(cwd).historicas;
+  return Array.isArray(h) ? h : [];
+}
+
+const MAX_HISTORICAS = 20;
+
+/** Antes de sustituir o retirar una constancia de otra revisión, se guarda. @param {Record<string, any>} guardado @param {'rojo'|'verde'} tipo @param {Record<string, unknown>} nueva */
+function conservar(guardado, tipo, nueva) {
+  const vieja = guardado[tipo];
+  if (!vieja || (vieja.revision === nueva.revision && JSON.stringify(vieja.especificacion) === JSON.stringify(nueva.especificacion))) return;
+  guardado.historicas = [...(Array.isArray(guardado.historicas) ? guardado.historicas : []), vieja].slice(-MAX_HISTORICAS);
+}
+
+/**
  * La foto que se toma ANTES de correr las pruebas.
  * @param {string} cwd
+ * @throws {import('../state-store.js').ErrorEstadoIlegible}  con estado.json ilegible no se supone «sin especificación» (E1-08)
  */
 export function fotografiar(cwd) {
-  /** @type {Record<string, any>} */
-  let estado = {};
-  try { estado = JSON.parse(readFileSync(path.join(cwd, '.sdd', 'estado.json'), 'utf8')) ?? {}; } catch { /* sin estado: sin especificación */ }
-  return { huella: huellaDeContenido(cwd), especificacion: especificacionVigente(cwd, estado) };
+  const estado = leerEstadoProyecto(cwd);
+  return { huella: huellaDeContenido(cwd), especificacion: especificacionVigente(cwd, estado), revision: revisionVigente(cwd, estado) };
 }
 
 /** @param {string} cwd @returns {Record<string, any>} lo anotado; vacío si no hay nada legible */
@@ -128,15 +151,15 @@ export function anotarComprobacion(cwd, hecho) {
       && !hecho.cortePorTiempo && !hecho.cortePorMemoria) || (verde && hecho.rojoComprobado === true);
     const comunes = {
       origen: hecho.origen, nivel: hecho.nivel, especificacion, comando: redactar(hecho.comando.trim()),
-      contenido: huella.contenido, pruebas: huella.pruebas, cuando: new Date().toISOString(),
+      contenido: huella.contenido, pruebas: huella.pruebas, cuando: new Date().toISOString(), revision: hecho.antes.revision,
     };
     const sellada = (/** @type {Record<string, unknown>} */ datos) => ({ ...datos, sello: sellar({ constancia: datos }) });
     const guardado = leer(cwd);
     let cambia = false;
-    if (verde) { guardado.verde = sellada({ tipo: 'verde', ...comunes, codigo: 0, puertas: hecho.puertas ?? [] }); cambia = true; }
+    if (verde) { conservar(guardado, 'verde', comunes); guardado.verde = sellada({ tipo: 'verde', ...comunes, codigo: 0, puertas: hecho.puertas ?? [] }); cambia = true; }
     else if (guardado.verde?.contenido === huella.contenido) { delete guardado.verde; cambia = true; }
     // Rojo→verde comprobado en la misma ejecución: el rojo fue sobre el código anterior, con estas mismas pruebas
-    if (rojo) { guardado.rojo = sellada({ tipo: 'rojo', ...comunes, codigo: verde ? null : hecho.codigoPruebas }); cambia = true; }
+    if (rojo) { conservar(guardado, 'rojo', comunes); guardado.rojo = sellada({ tipo: 'rojo', ...comunes, codigo: verde ? null : hecho.codigoPruebas }); cambia = true; }
     if (cambia) {
       const destino = path.join(cwd, ARCHIVO);
       crearDirectorio(cwd, path.dirname(destino));

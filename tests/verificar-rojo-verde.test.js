@@ -58,7 +58,9 @@ describe("C-04: rojo y verde en la misma ejecución", () => {
     assert.equal(j.rojoVerde.comprobado, true, JSON.stringify(j.rojoVerde));
     assert.equal(j.rojoVerde.rojo, "falla");
     assert.deepEqual(j.rojoVerde.revertidos, ["src/calc.js"]);
-    assert.equal(r.runs.length, 2, "dos ejecuciones en la misma orden");
+    assert.deepEqual(j.rojoVerde.pasadas, { rojos: 2, verdes: 3 }, "se repite antes de afirmarlo");
+    assert.equal(j.rojoVerde.medida.detectados, 1, "y la prueba nota el error puesto a propósito");
+    assert.equal(r.runs.length, 6, "todo en la misma orden");
     assert.equal(readFileSync(join(dir, "src", "calc.js"), "utf8"), NUEVO, "el proyecto real no cambia");
     const texto = verificar(dir, ["--rojo-desde", "base"]);
     assert.match(texto.salida, /Rojo→verde: comprobado/);
@@ -79,6 +81,17 @@ describe("C-04: rojo y verde en la misma ejecución", () => {
     assert.equal(j.veredicto, "falla");
     assert.equal(j.rojoVerde.comprobado, false);
     assert.match(j.motivo, /también pasan/);
+  });
+
+  test("CA-001-11: con el script que deja `npm init` no hay rojo que valga, y se dice por qué", () => {
+    const paquete = JSON.stringify({ name: "d", type: "module", scripts: { test: 'echo "Error: no test specified" && exit 1' } });
+    const dir = repo({ "package.json": paquete, "src/calc.js": VIEJO, "tests/calc.test.js": PRUEBA }, { "src/calc.js": NUEVO });
+    const r = verificar(dir, ["--json", "--rojo-desde", "base"]);
+    const j = JSON.parse(r.salida);
+    assert.equal(j.rojoVerde.comprobado, false, r.salida);
+    assert.match(j.rojoVerde.motivo, /no tiene un script «test»/);
+    assert.equal(j.veredicto, "falla");
+    assert.equal(r.runs.length, 1, "el rojo no llega a ejecutarse");
   });
 
   test("CA-002: sin código de producción cambiado: no comprobado, fallo", () => {

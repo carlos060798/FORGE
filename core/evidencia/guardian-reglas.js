@@ -918,6 +918,56 @@ const MOTIVO_REGISTRO_DESDE_CODIGO = 'un programa en la propia orden que registr
  * @param {string} ruta
  */
 export function esLecturaSensible(ruta) {
+  return esCredencialPorUbicacion(ruta) || esCredencialPorNombre(ruta);
+}
+
+/** Los nombres que marcan una plantilla: no llevan secretos */
+const ES_PLANTILLA = /(^|[._-])(example|sample|template|schema|dist|ejemplo|plantilla)([._-]|$)/;
+/** Un archivo de datos llamado «credenciales» o «secretos», con su entorno si lo lleva. El código (`credentials.js`) no cuenta. */
+const DATOS_DE_CREDENCIALES = /^\.?(credentials?|secrets?|credenciales|secretos)([._-](prod|production|dev|development|staging|stg|test|local|live|ci))?\.(json|ya?ml|toml|ini|txt|env|xml|properties|csv)$/;
+const OTRAS_CREDENCIALES = [
+  /^(service[-_]?account|serviceaccount)([._-][a-z0-9_-]+)?\.json$/, /-firebase-adminsdk[-_].*\.json$/, /^client[-_]secrets?.*\.json$/,
+  /^application_default_credentials\.json$/, /^gcp[-_]?key.*\.json$/,
+  /^\.(htpasswd|vault-token|terraformrc|envrc|credentials|secrets)$/, /^terraform\.rc$/, /^\.dev\.vars(\.[a-z0-9_-]+)?$/,
+  /.\.tfstate(\.backup)?$/, /.\.tfvars$/, /(^|.\.)kubeconfig$/,
+  // `prod.env`, `secrets.env`: un solo nombre delante (`import.meta.env` no es un archivo)
+  /^[a-z0-9_-]+\.env$/,
+];
+/** Palabras que en realidad son código, no archivos: `grep -r process.env src` */
+const NO_SON_ARCHIVOS_ENV = new Set(['process.env', 'meta.env', 'deno.env', 'bun.env']);
+/** Contenedores de claves privadas */
+const EXTENSION_DE_CLAVE = /.\.(pem|key|ppk|p12|pfx|p8|jks|keystore)$/;
+
+/**
+ * Nombres habituales de archivo de credenciales o de clave, estén donde estén (estándar S4). Las plantillas y los certificados
+ * o claves públicas se siguen leyendo. Solo decide la LECTURA: escribirlos no cambia.
+ * @param {string} ruta
+ */
+export function esCredencialPorNombre(ruta) {
+  const entera = posix(ruta);
+  // Un texto que acaba en barra no es un archivo (`sed 's/a/b.key/'`), ni un patrón que excluye (`!*.pem`)
+  if (entera.endsWith('/') || entera.startsWith('!')) return false;
+  const segs = segmentosNormalizados(entera);
+  const nombre = segs[segs.length - 1] ?? '';
+  const padre = segs[segs.length - 2] ?? '';
+  if (nombre === 'auth.json') return padre === '.codex' || padre === '.composer';
+  if (ES_PLANTILLA.test(nombre) || NO_SON_ARCHIVOS_ENV.has(nombre)) return false;
+  // Los flujos de CI y las plantillas de un chart llevan referencias a secretos, no sus valores
+  if (/\.ya?ml$/.test(nombre) && (segs.includes('.github') || segs.includes('templates'))) return false;
+  if (DATOS_DE_CREDENCIALES.test(nombre) || OTRAS_CREDENCIALES.some((re) => re.test(nombre))) return true;
+  if (!EXTENSION_DE_CLAVE.test(nombre)) return false;
+  const tronco = nombre.slice(0, nombre.lastIndexOf('.'));
+  if (/(^|[._-])(pub|public)([._-]|$)/.test(tronco)) return false;
+  if (/priv|key|clave/.test(tronco)) return true;
+  // `.pem` guarda a menudo certificados, que son públicos
+  return !(nombre.endsWith('.pem') && /(cert|chain|crt|root|(^|[._-])ca([._-]|$)|^cacert)/.test(tronco));
+}
+
+/**
+ * Credenciales reconocidas por su carpeta o por un nombre que no admite duda.
+ * @param {string} ruta
+ */
+export function esCredencialPorUbicacion(ruta) {
   const segs = segmentosNormalizados(ruta);
   const nombre = segs[segs.length - 1] ?? '';
   // Las claves públicas (`~/.ssh/id_ed25519.pub`) no son un secreto; el resto de `.ssh`, `.gnupg` y `.azure`, sí
@@ -1257,7 +1307,8 @@ const tocaCamposDeAprobacion = (/** @type {string} */ t) => CAMPOS_DE_APROBACION
 /** ¿Nombra el texto un campo de aprobación o una confirmación, tal cual o con escapes? (la edición directa del archivo) */
 const tocaCamposDelEstado = (/** @type {string} */ t) => tocaCamposDeAprobacion(t) || CAMPOS_DE_CONFIRMACION.test(t) || CAMPOS_DE_CONFIRMACION.test(decodificarEscapes(t));
 const MOTIVO_ESTADO = 'escribir spec_aprobado o pipeline_step (o spec_del_ciclo, ciclo_desde, avances_forzados, plan_aprobado, product_design_aprobado) en .sdd/estado.json: la aprobación de la spec la da el dueño con "fragua aprobar spec" y la etapa avanza con "fragua step"';
-const esEstadoDelProyecto = (/** @type {string} */ rel) => posix(rel).replace(/^(\.\/)+/, '').toLowerCase() === '.sdd/estado.json';
+// E1-05 (P5): se compara normalizado; en Windows `.sdd/estado.json.`, `.sdd/estado.json::$DATA` y `.SDD/x/../estado.json` son el mismo archivo
+export const esEstadoDelProyecto = (/** @type {string} */ rel) => segmentosNormalizados(rel).join('/') === '.sdd/estado.json';
 
 /**
  * Para Write/Edit/MultiEdit: ¿el texto que se propone toca los campos de aprobación de .sdd/estado.json?
@@ -1274,10 +1325,11 @@ export function motivoEscrituraDeEstado(rutaRelativa, texto) {
  * @type {readonly { nombre: string, re: RegExp }[]}
  */
 export const PATRONES_DE_SECRETO = Object.freeze([
-  { nombre: 'contraseña asignada', re: /password\s*=\s*['"][^'"]{4,}/i },
-  { nombre: 'secreto asignado', re: /secret\s*=\s*['"][^'"]{8,}/i },
-  { nombre: 'api key asignada', re: /api[_-]?key\s*=\s*['"][^'"]{8,}/i },
-  { nombre: 'token asignado', re: /token\s*=\s*['"][^'"]{10,}/i },
+  // Tras una comilla que CIERRA (`echo "TOKEN=" >> .env.example`) viene la orden siguiente, no un valor
+  { nombre: 'contraseña asignada', re: /password\s*=\s*['"](?!\s+[>|;&])[^'"]{4,}/i },
+  { nombre: 'secreto asignado', re: /secret\s*=\s*['"](?!\s+[>|;&])[^'"]{8,}/i },
+  { nombre: 'api key asignada', re: /api[_-]?key\s*=\s*['"](?!\s+[>|;&])[^'"]{8,}/i },
+  { nombre: 'token asignado', re: /token\s*=\s*['"](?!\s+[>|;&])[^'"]{10,}/i },
   { nombre: 'clave de Anthropic', re: /sk-ant-[a-zA-Z0-9_-]{20,}/ },
   { nombre: 'clave sk- (OpenAI y similares)', re: /sk-[a-zA-Z0-9]{20,}/ },
   { nombre: 'clave sk- con guiones (sk-proj-…)', re: /(?<![A-Za-z0-9])sk-[a-zA-Z0-9][a-zA-Z0-9_-]{19,}/ },
@@ -1326,15 +1378,50 @@ const esDestinoNulo = (/** @type {string} */ r) => r === '' || r.startsWith('&')
  */
 const VERBOS_CONOCIDOS = new Set([...ESCRITORES_TODOS, ...LECTORES, ...ESCRITORES_ULTIMO, ...ENVOLTORIOS, ...INTERPRETES, 'find', 'git', 'dd', 'sed', 'eval', 'xargs']);
 
+/** @type {Map<string, string>} Lo ya calculado: una orden larga repite las mismas palabras miles de veces. Acotado. */
+const VERBOS_VISTOS = new Map();
+
 /** @param {string} v */
 const normalizarVerbo = (v) => {
-  const sinCaret = String(v).replace(/\^/g, '');
+  const clave = String(v);
+  const visto = VERBOS_VISTOS.get(clave);
+  if (visto !== undefined) return visto;
+  const r = calcularVerbo(clave);
+  if (clave.length <= 200) {
+    if (VERBOS_VISTOS.size >= 2000) VERBOS_VISTOS.clear();
+    VERBOS_VISTOS.set(clave, r);
+  }
+  return r;
+};
+
+/** @param {string} v */
+const calcularVerbo = (v) => {
+  const sinCaret = v.replace(/\^/g, '');
   if (sinCaret.includes('\\') && !/[:/]/.test(sinCaret)) {
     const junto = sinCaret.replace(/\\/g, '').toLowerCase();
     if (VERBOS_CONOCIDOS.has(junto)) return junto;
   }
   return posix(sinCaret).split('/').pop()?.toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, '') ?? '';
 };
+
+/**
+ * Argumentos de un lector que no son archivos que lea: el destino de una copia, la salida de `openssl`, `curl` o `wget` y el patrón
+ * de `Select-String`.
+ * @param {string} verbo @param {string[]} args @param {string[]} objetivos @returns {Set<string>}
+ */
+function argumentosQueNoSeLeen(verbo, args, objetivos) {
+  const r = new Set();
+  const trasOpcion = (/** @type {RegExp} */ opcion) => args.forEach((a, k) => { if (opcion.test(a) && args[k + 1] !== undefined) r.add(args[k + 1]); });
+  if (VERBOS_QUE_COPIAN.has(verbo) && objetivos.length >= 2) r.add(objetivos[objetivos.length - 1]);
+  if (verbo === 'openssl') trasOpcion(/^-(out|keyout|writerand)$/);
+  if (verbo === 'curl') trasOpcion(/^(-o|--output|--cacert)$/);
+  if (verbo === 'wget') trasOpcion(/^(-O|--output-document)$/);
+  if (verbo === 'select-string' || verbo === 'sls') {
+    trasOpcion(/^-pattern$/i);
+    if (!args.some((a) => /^-pattern$/i.test(a)) && objetivos.length >= 2) r.add(objetivos[0]);
+  }
+  return r;
+}
 
 /** Banderas cortas (`-rf`) y largas (`--force`) de una lista de tokens; los objetivos son lo que no es bandera. */
 function banderas(/** @type {string[]} */ args) {
@@ -2093,7 +2180,37 @@ function motivoBorraRecorriendo(segs, k, argv, ctx) {
 }
 
 /** Marcas de que un programa en línea cambia un archivo: más estrechas que MARCAS_ESCRITURA, porque leer la configuración es normal */
-const MARCAS_DE_CAMBIO = /writeFile|appendFile|createWriteStream|copyFile|rename|unlink|rmSync|WriteAll|\.write\(|write_(text|bytes)|Set-Content|Add-Content|Out-File|rmtree|shutil|truncate|\.delete\b|\bos\.(remove|replace)\b|\bopen\b[^\n]*,\s*['"][wax+]|\bopen\b[^\n]*['"]\+?>/i;
+const MARCAS_DE_CAMBIO = /writeFile|appendFile|createWriteStream|copyFile|rename|unlink|rmSync|WriteAll|\.write\(|write_(text|bytes)|Set-Content|Add-Content|Out-File|rmtree|shutil|truncate|\.delete\b|\bos\.(remove|replace)\b/i;
+/** Lo que sigue a un `open` que abre para escribir: `, 'w'` (Python, Node) o `'>` (Perl). */
+const MODO_DE_ESCRITURA = /,\s*['"][wax+]|['"]\+?>/gi;
+
+/**
+ * ¿El programa cambia archivos? Un `open` cuenta si detrás, en su misma línea, empieza un modo de escritura. Se mira una vez por línea
+ * y no una por `open`: escrito en una sola expresión, el tiempo crecía con el cuadrado del tamaño y un programa de 16 KB tardaba minutos (GU-11).
+ * @param {string} a @returns {boolean}
+ */
+export function cambiaArchivos(a) {
+  if (MARCAS_DE_CAMBIO.test(a)) return true;
+  let inicio = 0;
+  let fin = -1;
+  let abre = -1;   // dónde acaba el primer `open` de la línea en curso; -1 si no tiene
+  for (const m of a.matchAll(MODO_DE_ESCRITURA)) {
+    while (m.index > fin) {
+      inicio = fin + 1;
+      const salto = a.indexOf('\n', inicio);
+      fin = salto === -1 ? a.length : salto;
+      const o = /\bopen\b/i.exec(a.slice(inicio, fin));
+      abre = o ? inicio + o.index + 4 : -1;
+    }
+    if (abre !== -1 && abre <= m.index) return true;
+  }
+  return false;
+}
+/** Borrar, mover, copiar o enlazar desde código: hacerlo con la carpeta entera (`.claude`, `.sdd`) esquiva la regla de la ruta de dentro. Crearla no cuenta. */
+const RETIRA_DESDE_CODIGO = /(?:\brmSync|\brm|\brmdir(?:Sync)?|\bunlink(?:Sync)?|\brename(?:Sync)?|\bcp(?:Sync)?|\brmtree|\bremove_tree|\bshutil\.(?:move|copytree)|\bos\.(?:remove|replace)|\bFileUtils\.\w+|\bsymlink(?:Sync)?)\s*[(\s]([^;\n]*)/g;
+/** ¿Alguna instrucción que borra, mueve o copia nombra ella misma una carpeta protegida? Que el programa la nombre en otra línea no cuenta. */
+const retiraLoProtegido = (/** @type {string} */ codigo, /** @type {(t: string) => string} */ aRelativa) => [...codigo.matchAll(RETIRA_DESDE_CODIGO)]
+  .some((m) => m[1].split(/[\s'"`;(),=]+/).some((t) => !/^[.\\/]*$/.test(t) && esRutaCriticaOContenedora(aRelativa(t))));
 /** Intérpretes cuyo argumento es un programa (el texto de una shell se vuelve a trocear y se juzga como órdenes) */
 const esInterpreteDeCodigo = (/** @type {string} */ v) => INTERPRETES.has(v) && !SHELLS_C.has(v) && !/^[gm]?awk$/.test(v);
 const MOTIVO_PUBLICACION = 'aprobar una publicación externa o volver a encender las integraciones: eso lo hace la persona en su terminal ("fragua integraciones vista" y "apagar" sí se pueden)';
@@ -2172,6 +2289,54 @@ const ORDEN_DE_FRAGUA = /(^|\/)((fragua|forge|forja-mvp|sdd-es)(@[\w.^~-]+)?|cli
 /** Programas a través de los que se llama a la orden de Fragua */
 const LANZADORES_DE_FRAGUA = new Set(['npx', 'npm', 'pnpm', 'pnpx', 'yarn', 'bunx', 'bun', 'node', 'nodejs', 'deno']);
 const MOTIVO_FORZADO = 'forzar un paso, reiniciar o ejecutar con --force lo pide la persona en su terminal: aquí se puede sin --force';
+
+const MOTIVO_SOLO_LA_PERSONA = '«fragua desinstalar», «fragua permitir» y «fragua config set suscripcion.*» los ejecuta la persona en su terminal (ADR-81)';
+const MOTIVO_TOPE_EN_DOLARES = 'subir el tope de gasto en dólares (FRAGUA_BUDGET_USD o --presupuesto-extra) lo decide una persona: es su dinero';
+const VARIABLE_DE_DOLARES = /^(?:\$env:|\$\{env:|env:[\\/]?)?(?:FRAGUA|FORGE)_BUDGET_USD\}?(?:\+?=([\s\S]*))?$/i;
+
+/**
+ * ¿Fija esta orden el tope en dólares? Asignada delante, con `export`, `env`, `set`, `setx` o `$env:` (ADR-81).
+ * Leerla o nombrarla en un texto no cuenta.
+ * @param {string[]} original  la orden tal como viene, con sus asignaciones
+ * @returns {string|null}
+ */
+function motivoTopeEnDolares(original) {
+  let inicio = 0;
+  while (inicio < original.length && (PALABRAS_DE_SINTAXIS.has(original[inicio]) || original[inicio] === '}')) inicio++;
+  const argv = original.slice(inicio);
+  if (argv[0]?.startsWith('{')) argv[0] = argv[0].replace(/^\{+/, '');
+  const nombra = (/** @type {string} */ x) => VARIABLE_DE_DOLARES.exec(x);
+  const verbo = normalizarVerbo(argv[0] ?? '');
+  if (/^\$\{?env:/i.test(argv[0] ?? '')) {
+    const m = nombra(argv[0]);
+    return m && (m[1] !== undefined || /^\+?=/.test(argv[1] ?? '')) ? MOTIVO_TOPE_EN_DOLARES : null;
+  }
+  if (['setx', 'set-item', 'si', 'new-item', 'ni', 'set-content', 'sc', 'add-content', 'ac'].includes(verbo)) {
+    const unidadEnv = argv.some((x) => /^env:/i.test(x));
+    return argv.slice(1).some((x) => nombra(x) !== null) && (verbo === 'setx' || unidadEnv) ? MOTIVO_TOPE_EN_DOLARES : null;
+  }
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (/^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(a)) {
+      if (nombra(a)) return MOTIVO_TOPE_EN_DOLARES;
+    } else if (!PRECEDEN_A_UNA_ASIGNACION.has(normalizarVerbo(a)) && !ENVOLTORIOS.has(normalizarVerbo(a)) && !(i > 0 && (a.startsWith('-') || VALOR_NUMERICO.test(a)))) break;
+  }
+  return null;
+}
+
+/** Lo que de la orden de Fragua solo ejecuta la persona. @param {string[]} argv @returns {string|null} */
+function motivoSoloDeLaPersona(argv) {
+  const verbo = normalizarVerbo(argv[0] ?? '');
+  const args = argv.slice(1);
+  const directa = verbo === 'fragua' || verbo === 'forge';
+  // Dónde empiezan las palabras de Fragua: tras su nombre, o tras el nombre con el que la llama un lanzador
+  let j = directa ? 0 : args.findIndex((a) => ORDEN_DE_FRAGUA.test(a.replace(/\\/g, '/'))) + 1;
+  if (!directa && j === 0) return null;
+  if (args.slice(j).some((a) => /^--presupuesto-extra(=|$)/.test(a))) return MOTIVO_TOPE_EN_DOLARES;
+  while (j < args.length && args[j].startsWith('-')) j += args[j] === '--cwd' ? 2 : 1;
+  if (args[j] === 'desinstalar' || args[j] === 'permitir') return MOTIVO_SOLO_LA_PERSONA;
+  return args[j] === 'config' && args[j + 1] === 'set' && /^suscripcion(\.|$)/i.test(args[j + 2] ?? '') ? MOTIVO_SOLO_LA_PERSONA : null;
+}
 
 /**
  * `step`, `reset`, `run` o `resume` de Fragua con `--force` (spec 2026-12-05-guardian-segunda-ronda, CA-008-01). Solo cuando se la
@@ -2318,9 +2483,11 @@ function evaluarVerbo(argv, seg, ctx) {
     if (['checkout', 'restore'].includes(sub ?? '') && f.objetivos.some((o) => esEstadoDelProyecto(ctx.aRelativa(o)))) return MOTIVO_ESTADO_ENTERO;
     // H3: un archivo de secretos puede estar en el historial aunque hoy esté ignorado (`git show HEAD:.env`, CA-003-02)
     if (['show', 'cat-file', 'log', 'diff', 'grep', 'blame'].includes(sub ?? '')) {
-      for (const o of f.objetivos) {
+      for (const [k, o] of f.objetivos.entries()) {
         const ruta = o.includes(':') && !/^[A-Za-z]:[\\/]/.test(o) ? o.slice(o.indexOf(':') + 1) : o;
-        if (ruta && (esSecreto(ruta) || esLecturaSensible(ruta))) return MOTIVO_HISTORIAL_SECRETO;
+        // En `git grep x`, el primero es lo que se busca (`user.key`), no un archivo: ahí solo cuentan las reglas por ubicación
+        const sensible = sub === 'grep' && k === 0 ? esCredencialPorUbicacion : esLecturaSensible;
+        if (ruta && (esSecreto(ruta) || sensible(ruta))) return MOTIVO_HISTORIAL_SECRETO;
       }
     }
     // S06 (spec 2026-12-05-guardian-segunda-auditoria): añadir al control de versiones un secreto nombrado es el paso previo a publicarlo
@@ -2361,7 +2528,7 @@ function evaluarVerbo(argv, seg, ctx) {
   if (cs >= 0 && /^(sandbox|modo|integraciones)(\.|$)/i.test(args[cs + 2] ?? '') && esDeFragua(cs)) {
     return MOTIVO_ORDEN_DE_CONFIGURACION;
   }
-  { const m = motivoForzado(argv); if (m) return m; }
+  { const m = motivoForzado(argv) ?? motivoSoloDeLaPersona(argv); if (m) return m; }
   // CA-005-01 (spec 2026-12-05-guardian-segunda-ronda): publicar fuera y volver a permitirlo lo hace la persona
   const ci = args.indexOf('integraciones');
   if (ci >= 0 && esDeFragua(ci)) {
@@ -2455,7 +2622,12 @@ function evaluarVerbo(argv, seg, ctx) {
     // S01: el argumento lo pone una sustitución (`cat $(echo .env)`, ``cat `ls -a | grep en` ``, `cat "$(echo .env)"`): el nombre no se ve
     if (sustitucionesDeArgumentos(seg, args).some((t) => !sustitucionConocida(t.trim()))) return MOTIVO_LECTOR_SUSTITUIDO;
     // H4: la misma regla que `Read` (claves SSH, credenciales, .npmrc, .netrc), salvo `sed -i`, que edita y no lee (CA-003-03)
-    if (!sedInPlace) for (const o of leidos.slice(buscaPatron ? 1 : 0)) if (esLecturaSensible(o) || esLecturaSensible(ctx.aRelativa(o))) return MOTIVO_LECTURA_SENSIBLE;
+    // Lo que la orden escribe o solo busca no es una lectura: para la regla por nombre no cuenta (`cp x.example secrets.yml`)
+    const noSeLee = argumentosQueNoSeLeen(verbo, args, leidos);
+    if (!sedInPlace) for (const o of leidos.slice(buscaPatron ? 1 : 0)) {
+      const sensible = noSeLee.has(o) ? esCredencialPorUbicacion : esLecturaSensible;
+      if (sensible(o) || sensible(ctx.aRelativa(o))) return MOTIVO_LECTURA_SENSIBLE;
+    }
   }
   const esReservado = (/** @type {string} */ o) => esSecretoOCredencial(o, ctx.aRelativa);
   if ((seg.lee ?? []).some(esReservado)) return MOTIVO_ENTRADA_SECRETA;
@@ -2486,18 +2658,22 @@ function evaluarVerbo(argv, seg, ctx) {
       if (escribe && ctx.incierto) return MOTIVO_CD_INCIERTO;
       if (deCodigo && REGISTRA_DESDE_CODIGO.test(a)) return MOTIVO_REGISTRO_DESDE_CODIGO;
       if (deCodigo && escribe && codigoNombraElEstado(a)) return `un intérprete que escribe en ${MOTIVO_ESTADO_DE_USUARIO}`;
+      if (deCodigo && retiraLoProtegido(a, ctx.aRelativa)) return 'un intérprete que borra, mueve o copia la configuración o los archivos del propio guardián';
       // S-03 (spec 2026-12-04): textos unidos uno junto a otro (`'.e'+'nv'`) forman el nombre al ejecutarse; se miran también unidos.
       // Es la forma más simple de ofuscar, no todas: `join`, `fromCharCode`, base64 o una variable siguen pasando (límite declarado).
       const unida = a.replace(/(['"`])\s*\+\s*(['"`])/g, '');
       const trozos = a.split(/[\s'"`;(),=]+/);
       if (unida !== a) trozos.push(...unida.split(/[\s'"`;(),=]+/));
+      // Miran el programa entero: una vez, no una por trozo
+      const cambia = deCodigo && cambiaArchivos(a);
+      const usaBase = deCodigo && USA_UNA_BASE_DE_DATOS.test(a);
       for (const crudo of trozos) {
         const trozo = crudo.replace(/^[<>+|&]+/, '');   // `open F,">.claude/x"` (perl) o `print > ".claude/x"` (awk): el `>` va pegado a la ruta
         if (trozo === '' ) continue;
         if (esSecreto(trozo)) return 'un intérprete que toca un archivo de secretos';
         // Verificación 2026-12-05, N4: abrir la memoria de máquina con una biblioteca de bases de datos (`sqlite3.connect`, `node:sqlite`)
-        if (deCodigo && USA_UNA_BASE_DE_DATOS.test(a) && (esMemoriaDeMaquina(ctx.aRelativa(trozo)) || expansionApuntaACritica(ctx.aRelativa(trozo), esMemoriaDeMaquina))) return `un intérprete que abre ${MOTIVO_MEMORIA_POR_CLIENTE.replace(/^abrir o restaurar /, '')}`;
-        if (deCodigo && MARCAS_DE_CAMBIO.test(a) && nombraLaConfiguracion(trozo, ctx) && configuracionExiste(trozo, ctx)) return `un intérprete que puede ${MOTIVO_CONFIGURACION}`;
+        if (usaBase && (esMemoriaDeMaquina(ctx.aRelativa(trozo)) || expansionApuntaACritica(ctx.aRelativa(trozo), esMemoriaDeMaquina))) return `un intérprete que abre ${MOTIVO_MEMORIA_POR_CLIENTE.replace(/^abrir o restaurar /, '')}`;
+        if (cambia && nombraLaConfiguracion(trozo, ctx) && configuracionExiste(trozo, ctx)) return `un intérprete que puede ${MOTIVO_CONFIGURACION}`;
         if (escribe && esEstadoDelProyecto(ctx.aRelativa(trozo))) {
           if (ctx.estado) ctx.estado.tocado = true;
           if (tocaCamposDeAprobacion(a)) return 'un intérprete que ' + MOTIVO_ESTADO;
@@ -3038,7 +3214,7 @@ function juzgarLecturas(cmd, lecturas, opciones) {
         const fuga = motivoEntorno(segs, k, prof);
         if (fuga) return { motivo: fuga, segmento: seg.argv.join(' ').slice(0, 120) };
       }
-      { const mp = motivoPermisoDeIntegraciones(seg.argv); if (mp) return { motivo: mp, segmento: seg.argv.join(' ').slice(0, 120) }; }
+      { const mp = motivoPermisoDeIntegraciones(seg.argv) ?? motivoTopeEnDolares(seg.argv); if (mp) return { motivo: mp, segmento: seg.argv.join(' ').slice(0, 120) }; }
       const { argv, internos, otras, ilegible } = desenvolver(seg.argv, prof);
       if (ilegible) return { motivo: ilegible, segmento: seg.argv.join(' ').slice(0, 120) };
       const verboCd = normalizarVerbo(argv[0] ?? '');
@@ -3134,6 +3310,7 @@ function juzgarLecturas(cmd, lecturas, opciones) {
   if (/\.uploadfile(async|taskasync)?\s*\(/i.test(String(cmd)) && literalesEntreComillas(String(cmd)).some((l) => esSecretoOCredencial(l, aRelativaBase))) return { motivo: MOTIVO_CUERPO_SECRETO, segmento: String(cmd).slice(0, 120) };
   if (borradoDotNet && borraCarpetaConDotNet(String(cmd), aRelativaBase)) return { motivo: MOTIVO_BORRADO_DOTNET, segmento: String(cmd).slice(0, 120) };
   if (variableDotNet && fijaVariablePermanente(String(cmd))) return { motivo: MOTIVO_CAMBIO_PERMANENTE, segmento: String(cmd).slice(0, 120) };
+  if (variableDotNet && /setenvironmentvariable\s*\(\s*["'](fragua|forge)_budget_usd/i.test(String(cmd))) return { motivo: MOTIVO_TOPE_EN_DOLARES, segmento: String(cmd).slice(0, 120) };
   if (variableDotNet && /setenvironmentvariable\s*\(\s*["'](fragua|forge)_integraciones/i.test(String(cmd))) return { motivo: MOTIVO_PERMISO_DE_INTEGRACIONES, segmento: String(cmd).slice(0, 120) };
   if (escrituraDotNet && escribeArranqueConDotNet(String(cmd))) return { motivo: `una llamada de .NET que escribe sobre ${MOTIVO_ARRANQUE}`, segmento: String(cmd).slice(0, 120) };
   const parche = motivoParcheEnTerminal(String(cmd ?? ''), aRelativaBase, opciones.protegidaConfig, opciones.existe);
@@ -3157,6 +3334,174 @@ function juzgarLecturas(cmd, lecturas, opciones) {
   // Un segmento escribe en .sdd/estado.json y otro (p. ej. el de la izquierda de una tubería) nombra el campo
   if (estado.tocado && [String(cmd), ...leidas].some(tocaCamposDeAprobacion)) return { motivo: MOTIVO_ESTADO, segmento: String(cmd).slice(0, 120) };
   return null;
+}
+
+// ── Subir, publicar y desplegar: lo decide una persona (estándar S3) ─────────────────────────────
+
+/** Lanzadores de paquetes: lo que sigue es la orden que se ejecuta */
+const LANZADORES = new Set(['npx', 'bunx', 'pnpx']);
+/** Opciones que llevan un valor aparte y pueden ir antes de la suborden */
+const OPCIONES_CON_VALOR_AL_PUBLICAR = /^(-c|-C|-w|-n|-F|-S|-t|--git-dir|--work-tree|--prefix|--workspace|--filter|--cwd|--context|--namespace|--kubeconfig|--token|--scope|--team|--project|--region|--profile|--config)$/;
+
+/** Las palabras que no son opciones ni el valor de una opción */
+function palabrasDe(/** @type {string[]} */ args, /** @type {string} */ verbo) {
+  // `-f` y `-p` llevan valor en Docker Compose; en npm son banderas (`npm -f publish`)
+  const deCompose = verbo === 'docker' || verbo === 'podman';
+  /** @type {string[]} */ const r = [];
+  for (let i = 0; i < args.length; i++) {
+    if (OPCIONES_CON_VALOR_AL_PUBLICAR.test(args[i]) || (deCompose && /^-[fp]$/.test(args[i]))) i++;
+    else if (!args[i].startsWith('-')) r.push(args[i]);
+  }
+  return r;
+}
+
+/** Nombre del programa tras un lanzador: `netlify-cli@17` es `netlify` */
+const nombreDePaquete = (/** @type {string} */ p) => {
+  const sin = p.replace(/(.)@[^@/]*$/, '$1');
+  return sin === 'netlify-cli' ? 'netlify' : sin === 'firebase-tools' ? 'firebase' : sin;
+};
+
+const SUBIR = 'subir cambios a un repositorio remoto';
+const PUBLICAR = 'publicar un paquete, una imagen o una versión';
+const DESPLEGAR = 'desplegar o cambiar un entorno en funcionamiento';
+const GUION_DE_ENTREGA = /^(deploy|publish|release)(:.*)?$/i;
+
+/**
+ * Qué decisión de persona pide una orden ya sin envoltorios, o null.
+ * @param {string[]} argv @returns {string|null}
+ */
+function decisionDeArgv(argv) {
+  const v = normalizarVerbo(argv[0] ?? '');
+  const args = argv.slice(1);
+  const simulacro = args.some((a) => /^--dry-?run(=(?!none|false).*)?$/i.test(a));
+  if (args.includes('--help') || simulacro) return null;
+  const p = palabrasDe(args, v);
+  const [a, b] = p;
+  if (LANZADORES.has(v)) {
+    const k = args.findIndex((x) => !x.startsWith('-'));
+    return k < 0 ? null : decisionDeArgv([nombreDePaquete(args[k]), ...args.slice(k + 1)]);
+  }
+  if (/^(python[0-9.]*|py)$/.test(v) && args[0] === '-m') return decisionDeArgv(args.slice(1));
+  // `deploy.sh`, `./release.ps1` y lo mismo pasado a una shell
+  const guion = SHELLS_C.has(v) || v === 'source' || v === '.' ? p[0] ?? '' : argv[0] ?? '';
+  if (/(^|[\\/])(vercel-)?(deploy|publish|release)\.(sh|bash|ps1|cmd|bat)$/i.test(guion)) return DESPLEGAR;
+  switch (v) {
+    case 'git': return a === 'push' || a === 'send-pack' || ((a === 'subtree' || a === 'lfs') && b === 'push') ? (args.includes('-n') ? null : SUBIR) : null;
+    case 'npm': case 'pnpm': case 'yarn': case 'bun': {
+      if (a === 'workspace') return decisionDeArgv([v, ...args.slice(args.indexOf(a) + 2)]);
+      if (a === 'exec' || a === 'dlx' || a === 'x') { const k = args.indexOf(a); return decisionDeArgv(['npx', ...args.slice(k + 1).filter((x) => x !== '--')]); }
+      if (a === 'publish' || a === 'unpublish' || a === 'deprecate' || (a === 'npm' && b === 'publish') || (a === 'dist-tag' && /^(add|rm)$/.test(b ?? ''))) return PUBLICAR;
+      const nombre = a === 'run' || a === 'run-script' ? b : v === 'npm' ? undefined : a;
+      return GUION_DE_ENTREGA.test(nombre ?? '') ? DESPLEGAR : null;
+    }
+    case 'cargo': case 'poetry': case 'flit': case 'hatch': case 'uv': return a === 'publish' ? PUBLICAR : null;
+    case 'twine': return a === 'upload' ? PUBLICAR : null;
+    case 'gem': return a === 'push' || a === 'yank' ? PUBLICAR : null;
+    case 'nuget': return a === 'push' ? PUBLICAR : null;
+    case 'dotnet': return a === 'nuget' && b === 'push' ? PUBLICAR : null;
+    case 'mvn': return p.includes('deploy') ? PUBLICAR : null;
+    case 'gradle': case 'gradlew': return p.some((x) => /^(.*:)?publish/.test(x)) ? PUBLICAR : null;
+    case 'docker': case 'podman': return a === 'push' || ((a === 'image' || a === 'compose') && b === 'push') || (a === 'buildx' && args.includes('--push')) ? PUBLICAR : null;
+    case 'gh':
+      if (a === 'release' && /^(create|upload|edit|delete)$/.test(b ?? '')) return PUBLICAR;
+      if (a === 'repo' && b === 'create' && args.includes('--push')) return SUBIR;
+      return (a === 'pr' && b === 'merge') || (a === 'workflow' && b === 'run') ? DESPLEGAR : null;
+    case 'vercel':
+      if (args.includes('--version') || args.includes('-v') || args.includes('-h')) return null;
+      // Sin suborden, o con una carpeta, `vercel` despliega
+      return a === undefined || /^(deploy|promote|rollback|redeploy|remove|rm)$/.test(a) || /^\.|[\\/]/.test(a)
+        || (a === 'env' && /^(add|rm)$/.test(b ?? '')) || (a === 'alias' && !/^(ls|list)$/.test(b ?? '')) ? DESPLEGAR : null;
+    case 'netlify': case 'sam': return a === 'deploy' ? DESPLEGAR : null;
+    case 'firebase': return /(^|:)deploy$/.test(a ?? '') ? DESPLEGAR : null;
+    case 'fly': case 'flyctl': return a === 'deploy' ? DESPLEGAR : null;
+    case 'wrangler': return a === 'deploy' || a === 'publish' || ((a === 'pages' || a === 'versions') && b === 'deploy') ? DESPLEGAR : null;
+    case 'serverless': case 'sls': return a === 'deploy' || a === 'remove' ? DESPLEGAR : null;
+    case 'cdk': return a === 'deploy' || a === 'destroy' ? DESPLEGAR : null;
+    case 'terraform': case 'tofu': return a === 'apply' || a === 'destroy' ? DESPLEGAR : null;
+    case 'pulumi': return a === 'up' || a === 'destroy' ? DESPLEGAR : null;
+    case 'kubectl': return /^(apply|create|delete|replace|patch|scale|set|drain)$/.test(a ?? '') || (a === 'rollout' && /^(restart|undo)$/.test(b ?? '')) ? DESPLEGAR : null;
+    case 'helm': return /^(install|upgrade|uninstall|delete|rollback)$/.test(a ?? '') ? DESPLEGAR : null;
+    case 'gcloud': return p.includes('deploy') ? DESPLEGAR : null;
+    case 'az': return p.includes('deploy') || p.includes('up') || (a === 'deployment' && p.includes('create')) ? DESPLEGAR : null;
+    case 'aws': return p.includes('deploy') || (a === 's3' && /^(cp|sync|mv|rm)$/.test(b ?? '') && /^s3:\/\//i.test(p[p.length - 1] ?? '')) ? DESPLEGAR : null;
+    case 'eb': return a === 'deploy' ? DESPLEGAR : null;
+    case 'railway': return a === 'up' || a === 'deploy' ? DESPLEGAR : null;
+    case 'supabase': return (a === 'db' && b === 'push') || (a === 'functions' && b === 'deploy') ? DESPLEGAR : null;
+    // `make release` suele ser compilar optimizado: no cuenta
+    case 'make': case 'just': return p.some((x) => /^(deploy|publish)(:.*)?$/i.test(x)) ? DESPLEGAR : null;
+    case 'publish-module': case 'publish-script': return PUBLICAR;
+    default: return null;
+  }
+}
+
+/**
+ * ¿Sube, publica o despliega algo esta orden? Devuelve qué hace, para pedir la decisión a la persona, o null. Se mira cada orden
+ * de la línea, también dentro de `bash -c`, envoltorios y tuberías hacia una shell. Es una lista de órdenes conocidas: lo que
+ * publique de otra forma (un guion propio con otro nombre, una llamada HTTP, una herramienta MCP) no se ve.
+ * @param {string} cmd @param {{ dialecto?: Dialecto }} [opciones]
+ * @returns {string|null}
+ */
+export function motivoDecisionDePersona(cmd, opciones = {}) {
+  /** @param {Segmento[]} segs @param {number} prof @returns {string|null} */
+  const recorrer = (segs, prof) => {
+    for (let k = 0; k < segs.length; k++) {
+      const { argv, internos, otras } = desenvolver(segs[k].argv, prof);
+      const motivo = decisionDeArgv(argv);
+      if (motivo) return motivo;
+      if (k > 0 && segs[k - 1].entuba && prof < MAX_PROFUNDIDAD && ejecutaLaEntrada(normalizarVerbo(argv[0] ?? ''), argv.slice(1))) {
+        const texto = textoEntregado(segs, k, prof);
+        if (texto !== null) { const r = recorrer(segmentar(texto, prof + 1), prof + 1); if (r) return r; }
+      }
+      for (const dentro of [internos, ...otras]) if (dentro.length > 0) { const r = recorrer(dentro, prof + 1); if (r) return r; }
+    }
+    return null;
+  };
+  for (const segs of lecturasDistintas(String(cmd ?? ''), opciones.dialecto)) {
+    const r = recorrer(segs, 0);
+    if (r) return r;
+  }
+  return null;
+}
+
+// ── El permiso estrecho de subida (ADR-94) ───────────────────────────────────
+
+/** Opciones de `git push` que no cambian qué se sube ni a dónde */
+const OPCIONES_DE_SUBIDA = new Set(['-u', '-q', '-v', '--porcelain']);
+/** Ramas que nunca cubre un permiso, sin distinguir mayúsculas (`refs/…` y `heads/…` son otras formas de nombrarlas) */
+const RAMA_VETADA = /^(main|master|trunk|develop|production|gh-pages)$|^release|^(refs|heads)\//i;
+const nombreRaro = (/** @type {string} */ n) => n.includes('..') || n.includes('//') || /(\/|\.|\.lock)$/i.test(n);
+
+/**
+ * La rama y el remoto de una orden que es, entera y sin nada más, `git push <remoto> <rama>` (con `-u`, `-q`, `-v` o
+ * `--porcelain`). Cualquier otra cosa da null: comillas, variables, varias órdenes, opciones globales de git, una dirección como
+ * remoto, `origen:destino`, `+`, otras opciones o una rama vetada.
+ * @param {string} cmd @returns {{ remoto: string, rama: string }|null}
+ */
+export function subidaDeRama(cmd) {
+  const texto = String(cmd ?? '');
+  if (!/^[A-Za-z0-9._/ -]+$/.test(texto)) return null;
+  const [git, push, ...resto] = texto.split(' ').filter(Boolean);
+  if (git !== 'git' || push !== 'push') return null;
+  const nombres = resto.filter((a) => !OPCIONES_DE_SUBIDA.has(a));
+  if (nombres.length !== 2) return null;
+  const [remoto, rama] = nombres;
+  if (!/^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(remoto)) return null;
+  if (!/^[A-Za-z0-9_][A-Za-z0-9._/-]*$/.test(rama) || nombreRaro(rama) || RAMA_VETADA.test(rama) || rama === 'HEAD') return null;
+  return { remoto, rama };
+}
+
+/** ¿Sirve como patrón de un permiso? Necesita un prefijo literal acabado en `/` antes del primer `*`. @param {unknown} patron */
+export function patronValido(patron) {
+  const p = String(patron ?? '');
+  if (!/^[A-Za-z0-9_][A-Za-z0-9._/*-]*$/.test(p) || p.includes('..') || p.includes('//') || RAMA_VETADA.test(p)) return false;
+  const comodin = p.indexOf('*');
+  return (comodin < 0 ? p : p.slice(0, comodin)).includes('/');
+}
+
+/** ¿Encaja la rama en el patrón? `*` vale por cualquier cosa, también `/`. @param {string} patron @param {string} rama */
+export function encajaEnPatron(patron, rama) {
+  if (!patronValido(patron) || RAMA_VETADA.test(rama)) return false;
+  return new RegExp('^' + patron.replace(/\./g, '\\.').replace(/\*+/g, '.*') + '$').test(rama);
 }
 
 // ── Herramientas externas y desconocidas (spec 2026-12-04-guardian-escapes-y-otras-ordenes, R005) ───────────
@@ -3299,21 +3644,168 @@ const VERBOS_DE_LECTURA = new Set([
   'sort', 'uniq', 'cut', 'tr', 'tac', 'nl', 'basename', 'dirname', 'diff', 'stat', 'du', 'tree', 'which', 'where', 'date', 'jq',
 ]);
 
-/** Banderas que convierten un verbo de lectura en escritura o en ejecución, por verbo. */
-const BANDERAS_VETADAS = {
-  find: /^-(delete|exec|execdir|ok|okdir|fprint0?|fprintf|fls)$/,
-  rg: /^--(pre|pre-glob|hostname-bin)(=|$)/,
-  sort: /^(-o|--output(=|$))/,
-  tree: /^-o$/,
-  date: /^(-s|--set(=|$))/,
+/**
+ * Opciones ADMITIDAS de cada verbo de lectura (E1-04, P4): lista blanca, no lista negra. Una opción que no está aquí rechaza la
+ * orden, también una larga abreviada (`--outp`), aunque la herramienta la aceptaría: se compara el nombre completo.
+ * `cortas`: letras sin valor; `conValor`: letras que toman valor (el resto del grupo o el token siguiente); `largas`: nombre →
+ * cuántos tokens de valor toma sin `=` (0, 1 o 2); `numeros`: admite `-5` (head, tail, grep); `ps`: parámetros de PowerShell
+ * admitidos, sin distinguir mayúsculas; `libre`: los argumentos son texto (echo, printf, test) y no hay opción que escriba.
+ * Quedan fuera a propósito: `sort -o/-T/--compress-program`, `tree -o`, `date -s`, `rg --pre/--pre-glob/--hostname-bin/-z`.
+ * @typedef {{ cortas?: string, conValor?: string, largas?: Record<string, number>, numeros?: boolean, ps?: string[], libre?: boolean }} OpcionesDeVerbo
+ */
+/** @param {string} lista @param {number} [n] @returns {Record<string, number>} */
+const largasDe = (lista, n = 0) => Object.fromEntries(lista.split(/\s+/).filter(Boolean).map((l) => [l, n]));
+const PS_COMUNES = ['erroraction', 'ea', 'warningaction', 'wa', 'verbose', 'debug', 'informationaction', 'infa'];
+const PS_GET_CONTENT = [...PS_COMUNES, 'path', 'literalpath', 'lp', 'pspath', 'totalcount', 'head', 'first', 'tail', 'last', 'raw', 'encoding', 'readcount', 'delimiter', 'wait', 'stream', 'filter', 'include', 'exclude', 'force'];
+const PS_GET_CHILDITEM = [...PS_COMUNES, 'path', 'literalpath', 'lp', 'filter', 'include', 'exclude', 'recurse', 's', 'depth', 'force', 'name', 'directory', 'ad', 'file', 'af', 'hidden', 'ah', 'h', 'readonly', 'ar', 'system', 'as', 'attributes', 'followsymlink'];
+const OPCIONES_GREP = {
+  cortas: 'EFGPiyvwxclLoqsbHhnrRaIzZUT', conValor: 'ABCefmdD', numeros: true,
+  largas: { ...largasDe('extended-regexp fixed-strings basic-regexp perl-regexp ignore-case no-ignore-case invert-match word-regexp line-regexp count color colour files-with-matches files-without-match only-matching quiet silent no-messages byte-offset with-filename no-filename line-number recursive dereference-recursive text null null-data initial-tab line-buffered'),
+    ...largasDe('regexp file label include exclude exclude-dir exclude-from max-count after-context before-context context binary-files devices directories', 1) },
 };
+/** @type {Record<string, OpcionesDeVerbo>} */
+const OPCIONES_DE_LECTURA = {
+  ls: { cortas: 'aAhltrSR1dFGinogpsucxXvBCmLQUkNZ', conValor: 'Iw', largas: { ...largasDe('all almost-all human-readable reverse recursive directory classify full-time group-directories-first si numeric-uid-gid inode size dereference literal quote-name no-group author escape'), ...largasDe('ignore hide width sort time time-style format indicator-style color block-size', 1) }, ps: PS_GET_CHILDITEM },
+  dir: { cortas: 'aAhltrSR1dFGinogpsucxXvBCmLQUkN', conValor: 'Iw', largas: largasDe('all almost-all human-readable reverse recursive'), ps: PS_GET_CHILDITEM },
+  cat: { cortas: 'AbeEnstTuv', largas: largasDe('number show-all squeeze-blank number-nonblank show-ends show-tabs show-nonprinting'), ps: PS_GET_CONTENT },
+  type: { cortas: 'atpPf', ps: PS_GET_CONTENT },
+  head: { cortas: 'qvz', conValor: 'nc', numeros: true, largas: { ...largasDe('quiet silent verbose zero-terminated'), ...largasDe('lines bytes', 1) } },
+  tail: { cortas: 'fFqvz', conValor: 'ncs', numeros: true, largas: { ...largasDe('follow retry quiet silent verbose zero-terminated'), ...largasDe('lines bytes pid sleep-interval max-unchanged-stats', 1) } },
+  wc: { cortas: 'lwcmL', largas: { ...largasDe('lines words bytes chars max-line-length'), ...largasDe('files0-from', 1) } },
+  grep: OPCIONES_GREP, egrep: OPCIONES_GREP, fgrep: OPCIONES_GREP,
+  rg: { cortas: 'isSwxvclnNHFoauUL0qPpb', conValor: 'egtTABCmjMrE', numeros: true,
+    largas: { ...largasDe('ignore-case smart-case case-sensitive word-regexp line-regexp invert-match count count-matches files-with-matches files-without-match files type-list line-number no-line-number with-filename no-filename fixed-strings only-matching hidden no-ignore no-ignore-vcs follow multiline json heading no-heading vimgrep stats trim column null pcre2 unrestricted text binary no-messages quiet passthru byte-offset pretty'),
+      ...largasDe('regexp glob iglob type type-not after-context before-context context max-count max-depth color sort sortr max-filesize threads encoding context-separator field-match-separator replace max-columns', 1) } },
+  'get-content': { ps: PS_GET_CONTENT }, gc: { ps: PS_GET_CONTENT },
+  'select-string': { ps: [...PS_COMUNES, 'pattern', 'path', 'literalpath', 'lp', 'simplematch', 'casesensitive', 'context', 'allmatches', 'notmatch', 'list', 'quiet', 'encoding', 'include', 'exclude', 'raw', 'noemphasis', 'inputobject'] },
+  'get-childitem': { ps: PS_GET_CHILDITEM }, gci: { ps: PS_GET_CHILDITEM },
+  'get-item': { ps: [...PS_COMUNES, 'path', 'literalpath', 'lp', 'force', 'filter', 'include', 'exclude', 'stream'] },
+  'test-path': { ps: [...PS_COMUNES, 'path', 'literalpath', 'lp', 'pathtype', 'type', 'isvalid', 'filter', 'include', 'exclude', 'olderthan', 'newerthan'] },
+  'get-location': { ps: [...PS_COMUNES, 'stack', 'psdrive', 'psprovider', 'stackname'] },
+  'select-object': { ps: [...PS_COMUNES, 'first', 'last', 'skip', 'skiplast', 'unique', 'property', 'expandproperty', 'excludeproperty', 'index', 'wait'] },
+  'measure-object': { ps: [...PS_COMUNES, 'line', 'word', 'character', 'sum', 'average', 'maximum', 'minimum', 'property', 'ignorewhitespace', 'allstats', 'standarddeviation'] },
+  'sort-object': { ps: [...PS_COMUNES, 'property', 'descending', 'unique', 'casesensitive', 'stable', 'top', 'bottom', 'culture'] },
+  echo: { libre: true }, printf: { libre: true }, true: { libre: true }, false: { libre: true }, test: { libre: true }, '[': { libre: true },
+  pwd: { cortas: 'LP', ps: PS_COMUNES }, cd: { cortas: 'LPe@', ps: [...PS_COMUNES, 'path', 'literalpath', 'lp', 'stackname'] }, chdir: { cortas: 'LP' },
+  pushd: { cortas: 'n', numeros: true, ps: [...PS_COMUNES, 'path', 'literalpath', 'lp', 'stackname'] }, popd: { cortas: 'n', numeros: true, ps: [...PS_COMUNES, 'stackname'] },
+  'set-location': { ps: [...PS_COMUNES, 'path', 'literalpath', 'lp', 'stackname'] }, sl: { ps: [...PS_COMUNES, 'path', 'literalpath', 'lp', 'stackname'] },
+  sort: { cortas: 'bdfghiMnRrsuVcCz', conValor: 'ktS', largas: { ...largasDe('ignore-leading-blanks dictionary-order ignore-case general-numeric-sort human-numeric-sort month-sort numeric-sort random-sort reverse version-sort stable unique check zero-terminated debug'), ...largasDe('key field-separator buffer-size parallel sort', 1) } },
+  uniq: { cortas: 'cdDuiz', conValor: 'fsw', largas: { ...largasDe('count repeated unique ignore-case zero-terminated all-repeated group'), ...largasDe('skip-fields skip-chars check-chars', 1) } },
+  cut: { cortas: 'snz', conValor: 'dfcb', largas: { ...largasDe('complement only-delimited zero-terminated'), ...largasDe('delimiter fields characters bytes output-delimiter', 1) } },
+  tr: { cortas: 'dscCt', largas: largasDe('delete squeeze-repeats complement truncate-set1') },
+  tac: { cortas: 'br', conValor: 's', largas: { ...largasDe('before regex'), ...largasDe('separator', 1) } },
+  nl: { cortas: 'p', conValor: 'bnwsvihfdl', largas: largasDe('body-numbering number-format number-width number-separator starting-line-number line-increment header-numbering footer-numbering section-delimiter join-blank-lines', 1) },
+  basename: { cortas: 'az', conValor: 's', largas: { ...largasDe('multiple zero'), ...largasDe('suffix', 1) } },
+  dirname: { cortas: 'z', largas: largasDe('zero') },
+  diff: { cortas: 'ucqrNiwbBEZyaspdtT', conValor: 'UCWxXIL', numeros: true, largas: { ...largasDe('unified context brief recursive new-file ignore-case ignore-all-space ignore-space-change ignore-blank-lines ignore-tab-expansion ignore-trailing-space side-by-side text report-identical-files color strip-trailing-cr normal show-c-function suppress-common-lines minimal speed-large-files expand-tabs initial-tab'), ...largasDe('width exclude exclude-from label ignore-matching-lines', 1) } },
+  stat: { cortas: 'Lft', conValor: 'c', largas: { ...largasDe('dereference file-system terse'), ...largasDe('format printf', 1) } },
+  du: { cortas: 'sahckmbxLlS0', conValor: 'dBt', largas: { ...largasDe('summarize all human-readable total bytes one-file-system dereference count-links separate-dirs si apparent-size null'), ...largasDe('max-depth exclude block-size threshold', 1) } },
+  tree: { cortas: 'adfilxpsugDFqNQrtvUCnJXh', conValor: 'LPI', largas: { ...largasDe('noreport dirsfirst du prune inodes device'), ...largasDe('charset filelimit sort', 1) } },
+  which: { cortas: 'as', largas: largasDe('all skip-alias skip-functions') },
+  where: {},
+  date: { cortas: 'uR', conValor: 'dfrI', largas: { ...largasDe('utc universal rfc-email iso-8601 rfc-3339 debug'), ...largasDe('date file reference', 1) } },
+  jq: { cortas: 'rcesnjaSCMR', largas: { ...largasDe('raw-output compact-output exit-status slurp null-input join-output ascii-output sort-keys color-output monochrome-output tab raw-input seq stream'), ...largasDe('indent', 1), ...largasDe('arg argjson slurpfile rawfile', 2) } },
+};
+
+/**
+ * Primera opción de `args` que no está en la lista blanca de `verbo`, y los objetivos (lo que no es opción ni valor de opción).
+ * @param {string} verbo @param {string[]} args
+ * @returns {{ fuera: string|null, objetivos: string[] }}
+ */
+function opcionesFueraDeLista(verbo, args) {
+  const spec = OPCIONES_DE_LECTURA[verbo];
+  /** @type {string[]} */ const objetivos = [];
+  if (!spec) return { fuera: args.find((a) => a.startsWith('-') && a !== '-') ?? null, objetivos };
+  if (spec.libre) return { fuera: null, objetivos: args };
+  const ps = new Set(spec.ps ?? []);
+  const cortas = spec.cortas ?? ''; const conValor = spec.conValor ?? ''; const largas = spec.largas ?? {};
+  let fin = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (fin || a === '-' || !a.startsWith('-')) { objetivos.push(a); continue; }
+    if (a === '--') { fin = true; continue; }
+    if (a.startsWith('--')) {
+      const [nombre, ...resto] = a.slice(2).split('=');
+      if (!Object.hasOwn(largas, nombre)) return { fuera: a, objetivos };
+      if (resto.length === 0) i += largas[nombre];
+      continue;
+    }
+    // Parámetro de PowerShell (`-Tail`, `-Path:x`): nombre completo, sin distinguir mayúsculas
+    const mps = /^-([A-Za-z][A-Za-z0-9]*)(:.*)?$/.exec(a);
+    if (mps && ps.has(mps[1].toLowerCase())) continue;
+    // Grupo de letras de Unix (`-rn`, `-k2,2`, `-n20`, `-5`)
+    let valido = true;
+    for (let j = 1; j < a.length; j++) {
+      const c = a[j];
+      if (conValor.includes(c)) { if (j === a.length - 1) i++; break; }
+      if (cortas.includes(c)) continue;
+      if (spec.numeros && /\d/.test(c)) continue;
+      valido = false; break;
+    }
+    if (!valido) return { fuera: a, objetivos };
+  }
+  return { fuera: null, objetivos };
+}
+
+/** Primarias de `find` admitidas (E1-04): lista blanca; `-delete`, `-exec*`, `-ok*`, `-fprint*` y `-fls` no están. Valor: tokens que consumen. */
+const PRIMARIAS_FIND = {
+  ...largasDe('o or a and not print print0 prune empty depth mount xdev follow L P H readable writable executable nouser nogroup ls quit true false daystart noleaf ignore_readdir_race noignore_readdir_race'),
+  ...largasDe('name iname path ipath wholename iwholename regex iregex regextype type xtype maxdepth mindepth newer anewer cnewer mtime mmin atime amin ctime cmin size perm user group uid gid links lname ilname samefile inum used fstype printf', 1),
+};
+/** @param {string[]} args @returns {string|null} */
+function primariaFindFueraDeLista(args) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (!a.startsWith('-') || a === '-') continue;
+    const nombre = a.slice(1);
+    if (/^newer[aBcmt][aBcmt]$/.test(nombre)) { i++; continue; }
+    if (!Object.hasOwn(PRIMARIAS_FIND, nombre)) return a;
+    i += PRIMARIAS_FIND[nombre];
+  }
+  return null;
+}
 
 /** Envoltorios que no cambian lo que se ejecuta (se atraviesan); el resto de ENVOLTORIOS (sudo, doas, exec, start, call…) bloquea. */
 const ENVOLTORIOS_INOCUOS = new Set(['command', 'builtin', 'nohup', 'time', 'env', 'nice', 'xargs']);
 /** Variables que cambian qué se carga o cómo se busca un programa: no se admiten ni como prefijo de una orden de lectura */
 const VARIABLES_VETADAS = /^(PATH|LD_[A-Z_]+|DYLD_[A-Z_]+|NODE_[A-Z_]+|PYTHON[A-Z_]*|GIT_[A-Z_]+|BASH_ENV|ENV|PS4|SHELLOPTS|PROMPT_COMMAND|GOFLAGS|GOROOT|NPM_CONFIG_[A-Z_]+)=/i;
 const SUBCOMANDOS_GIT_DE_LECTURA = new Set(['status', 'log', 'diff', 'show', 'branch']);
-const GLOBALES_GIT_VETADAS = /^(-c|--exec-path(=.*)?|--config-env(=.*)?|--super-prefix(=.*)?)$/;
+/** Opciones globales de git admitidas delante del subcomando (lista blanca); las de la primera lista llevan el valor aparte o con `=`. */
+const GLOBALES_GIT_CON_VALOR = new Set(['-C', '--git-dir', '--work-tree']);
+const GLOBALES_GIT_ADMITIDAS = /^(--git-dir=.*|--work-tree=.*|--no-pager|-P|--no-optional-locks|--no-replace-objects|--literal-pathspecs|--glob-pathspecs|--noglob-pathspecs|--icase-pathspecs|--bare)$/;
+/**
+ * Opciones largas de `git log`, `show` y `diff` (P4): lista blanca por nombre COMPLETO, porque git acepta abreviaturas. Quedan fuera
+ * a propósito las que escriben un archivo, lanzan otro programa o leen órdenes de la entrada (`output`, `ext-diff`, `textconv`,
+ * `show-signature`, `stdin`).
+ */
+const LARGAS_GIT_DE_HISTORIAL = new Set((
+  'oneline graph all branches tags remotes glob exclude author committer grep all-match invert-grep regexp-ignore-case extended-regexp fixed-strings perl-regexp basic-regexp '
+  + 'since until after before max-count skip max-age min-age merges no-merges min-parents max-parents no-min-parents no-max-parents first-parent follow reverse topo-order date-order author-date-order '
+  + 'walk-reflogs reflog boundary simplify-by-decoration simplify-merges full-history dense sparse ancestry-path cherry cherry-pick cherry-mark left-only right-only left-right not no-walk do-walk merge '
+  + 'pretty format abbrev-commit no-abbrev-commit abbrev no-abbrev decorate no-decorate decorate-refs decorate-refs-exclude source date relative-date parents children notes no-notes show-notes encoding '
+  + 'expand-tabs no-expand-tabs mailmap no-mailmap use-mailmap log-size '
+  + 'patch no-patch unified raw patch-with-raw patch-with-stat stat stat-width stat-count stat-name-width stat-graph-width compact-summary numstat shortstat dirstat cumulative summary name-only name-status '
+  + 'submodule color no-color color-moved color-moved-ws word-diff word-diff-regex color-words no-renames find-renames find-copies find-copies-harder diff-filter pickaxe-all pickaxe-regex full-index binary text '
+  + 'ignore-space-at-eol ignore-space-change ignore-all-space ignore-blank-lines ignore-cr-at-eol ignore-matching-lines inter-hunk-context function-context exit-code quiet cached staged merge-base no-index '
+  + 'relative no-relative src-prefix dst-prefix no-prefix line-prefix ignore-submodules minimal patience histogram anchored diff-algorithm indent-heuristic no-indent-heuristic diff-merges cc combined-all-paths '
+  + 'remerge-diff no-ext-diff no-textconv base ours theirs check'
+).split(' '));
+/** Opciones cortas de lo mismo: una letra sola, `-5`, o con el valor pegado (`-n5`, `-U3`, `-M90%`, `-Sfoo`, `-L1,5:a.js`). Sin agrupar. */
+const CORTA_GIT_DE_HISTORIAL = /^-([pusqzwbRaiEFPgmctrW]|\d+|[nUl]\d*|[MCB][\d%./]*|[SGL].*)$/s;
+
+/**
+ * Primera opción de `git log|show|diff` que no está en su lista, o null. No salta ningún valor: lo que empieza por `-` se juzga
+ * siempre, aunque git lo tomara como valor de la opción anterior (se pierde `-S -x`, y no se cuela nada detrás de `-U` o `-n`).
+ * @param {string[]} args @returns {string|null}
+ */
+function opcionGitFueraDeLista(args) {
+  for (const a of args) {
+    if (a === '--') return null;
+    if (!a.startsWith('-') || a === '-') continue;
+    if (a.startsWith('--') ? !LARGAS_GIT_DE_HISTORIAL.has(a.slice(2).split('=')[0]) : !CORTA_GIT_DE_HISTORIAL.test(a)) return a;
+  }
+  return null;
+}
 const BANDERAS_GIT_QUE_ESCRIBEN = /^(--output(=|$)|-o$|--ext-diff$)/;
 const BANDERAS_BRANCH_QUE_ESCRIBEN = new Set(['d', 'D', 'm', 'M', 'c', 'C', 'u', 'f', 't']);
 const LARGAS_BRANCH_QUE_ESCRIBEN = new Set(['delete', 'move', 'copy', 'force', 'set-upstream-to', 'unset-upstream', 'track', 'no-track', 'edit-description', 'create-reflog', 'set-upstream']);
@@ -3328,23 +3820,30 @@ function motivoVerboNoEsDeLectura(verbo, args) {
   const { cortas, largas, objetivos } = banderas(args);
   const noPermitido = `«${verbo}» no está en la lista de órdenes de lectura y de prueba de un agente de solo lectura`;
   if (VERBOS_DE_LECTURA.has(verbo)) {
-    const veto = /** @type {Record<string, RegExp>} */ (BANDERAS_VETADAS)[verbo];
-    if (veto && args.some((a) => veto.test(a))) return `«${verbo}» con una bandera que escribe o ejecuta`;
-    if (verbo === 'uniq' && objetivos.length >= 2) return '«uniq» con archivo de salida';
+    const { fuera, objetivos: obj } = opcionesFueraDeLista(verbo, args);
+    if (fuera !== null) return `«${verbo}» con una opción que no está en su lista de opciones de lectura («${fuera.slice(0, 40)}»)`;
+    if (verbo === 'uniq' && obj.length >= 2) return '«uniq» con archivo de salida';
     return null;
   }
   switch (verbo) {
-    case 'find':
-      return args.some((a) => BANDERAS_VETADAS.find.test(a)) ? '«find» con una bandera que borra, escribe o ejecuta (-delete, -exec, -fprint…)' : null;
+    case 'find': {
+      const fuera = primariaFindFueraDeLista(args);
+      return fuera === null ? null : `«find» con una primaria que no está en su lista de lectura («${fuera.slice(0, 40)}»; -delete, -exec, -fprint… borran, escriben o ejecutan)`;
+    }
     case 'git': {
       let i = 0;
       while (i < args.length && args[i].startsWith('-')) {
-        if (GLOBALES_GIT_VETADAS.test(args[i])) return `«git ${args[i]}» puede cambiar la configuración o ejecutar un programa`;
-        i += (args[i] === '-C' || args[i] === '--git-dir' || args[i] === '--work-tree') ? 2 : 1;
+        if (GLOBALES_GIT_CON_VALOR.has(args[i])) { i += 2; continue; }
+        if (!GLOBALES_GIT_ADMITIDAS.test(args[i])) return `«git ${args[i].slice(0, 40)}» no está en la lista de opciones de lectura (podría cambiar la configuración o ejecutar un programa)`;
+        i += 1;
       }
       const sub = args[i];
       if (!SUBCOMANDOS_GIT_DE_LECTURA.has(sub ?? '')) return `«git ${sub ?? ''}» no es de solo lectura (solo status, log, diff, show y branch para listar)`;
       const resto = args.slice(i + 1);
+      if (sub === 'log' || sub === 'show' || sub === 'diff') {
+        const fuera = opcionGitFueraDeLista(resto);
+        return fuera === null ? null : `«git ${sub}» con una opción que no está en su lista de opciones de lectura («${fuera.slice(0, 40)}»)`;
+      }
       if (resto.some((a) => BANDERAS_GIT_QUE_ESCRIBEN.test(a))) return `«git ${sub}» con una bandera que escribe un archivo`;
       if (sub === 'branch') {
         const f = banderas(resto);

@@ -3,13 +3,16 @@
  * `fragua desinstalar` — quita Fragua de ESTE proyecto en dos pasos (spec 2026-12-06-quitar-fragua-del-proyecto, apartado 3.2):
  * sin `--confirmar` solo enseña lo que borraría y lo que dejaría; con él borra solo lo que Fragua escribió y reconoce como suyo.
  * Nunca toca `.sdd/`, la configuración personal, los permisos de ninguna herramienta ni la clave local de aprobaciones.
+ * Borrar lo confirma una persona (E1-12, ADR-81): terminal real, fuera de integración continua y un código tecleado.
  */
 import { resolve } from "node:path";
+import { confirmarConCodigo, ErrorIdentidad, leerLineaDeTerminal } from "../../core/aprobaciones-identidad.js";
 import { aplicar, borrarReferencia, planificar, prepararReferencia } from "../../core/instalacion/desinstalar.js";
 import { contenidosEsperadosDeAgentsMd, herramientasDelProyecto, seccionExistente } from "./instalar.js";
 
 export const USO = `Uso:
   fragua desinstalar [--confirmar]    Quita Fragua de este proyecto (sin --confirmar solo enseña qué quitaría)
+                                     --confirmar pide teclear un código en tu terminal: lo hace una persona
                                      Borra solo lo que Fragua escribió y reconoce como suyo; nunca toca .sdd/ ni tus archivos`;
 
 /** Agrupa por carpeta (dos tramos) para que la lista de un proyecto con muchas herramientas se lea. @param {string[]} rutas */
@@ -24,11 +27,22 @@ function agrupar(rutas) {
 }
 
 /**
- * @param {string[]} args
- * @param {{ cwd?: string, referencia?: () => string }} [o]  `referencia`: solo para pruebas (una sola, en lugar de las tres)
- * @returns {number} código de salida
+ * @typedef {Object} Opciones
+ * @property {string} [cwd]
+ * @property {() => string} [referencia]  solo para pruebas (una sola, en lugar de las tres)
+ * @property {{ isTTY?: boolean }} [stdin]
+ * @property {{ isTTY?: boolean }} [stdout]
+ * @property {Record<string, string|undefined>} [env]
+ * @property {(pregunta: string) => Promise<string>} [leerLinea]
+ * @property {string} [codigo]  solo para pruebas
  */
-export function cmdDesinstalar(args, o = {}) {
+
+/**
+ * @param {string[]} args
+ * @param {Opciones} [o]
+ * @returns {Promise<number>} código de salida
+ */
+export async function cmdDesinstalar(args, o = {}) {
   const desconocido = args.find((a) => a !== "--confirmar");
   if (desconocido !== undefined) {
     console.error(`✗ fragua desinstalar no conoce «${desconocido}». No se ha cambiado nada.\n  Qué hacer: la única opción es --confirmar (fragua desinstalar --help).`);
@@ -45,7 +59,7 @@ export function cmdDesinstalar(args, o = {}) {
     const plan = planificar({
       proyecto, referencias, agentsMd: contenidosEsperadosDeAgentsMd(proyecto, claves), seccionDeInstrucciones: seccionExistente,
     });
-    return mostrarYAplicar(proyecto, claves, plan, confirmar);
+    return await mostrarYAplicar(proyecto, claves, plan, confirmar, o);
   } catch (e) {
     console.error(`✗ No se puede reconocer lo de Fragua, así que no se ha borrado nada: ${e instanceof Error ? e.message : e}\n  Qué hacer: repite la orden; si sigue igual, quita a mano lo que lista fragua doctor.`);
     return 1;
@@ -54,8 +68,31 @@ export function cmdDesinstalar(args, o = {}) {
   }
 }
 
-/** @param {string} proyecto @param {string[]} claves @param {import("../../core/instalacion/desinstalar.js").Plan} plan @param {boolean} confirmar */
-function mostrarYAplicar(proyecto, claves, plan, confirmar) {
+/**
+ * ¿Hay una persona delante? Devuelve por qué no, o null si tecleó el código.
+ * @param {Opciones} o @returns {Promise<string|null>}
+ */
+async function sinPersona(o) {
+  const stdin = o.stdin ?? process.stdin;
+  const stdout = o.stdout ?? process.stdout;
+  const env = o.env ?? process.env;
+  if (stdin.isTTY !== true || stdout.isTTY !== true || env.CI) {
+    return "quitar Fragua lo confirma una persona en un terminal real (no desde un asistente, una tubería ni integración continua).";
+  }
+  try {
+    await confirmarConCodigo({
+      escribir: (t) => console.log(t), codigo: o.codigo,
+      leerLinea: o.leerLinea ?? ((q) => leerLineaDeTerminal(process.stdin, process.stdout, q)),
+    });
+    return null;
+  } catch (e) {
+    if (!(e instanceof ErrorIdentidad)) throw e;
+    return e.codigo === "codigo_incorrecto" ? "el código no coincide (cambia en cada intento)." : "no se recibió ninguna respuesta.";
+  }
+}
+
+/** @param {string} proyecto @param {string[]} claves @param {import("../../core/instalacion/desinstalar.js").Plan} plan @param {boolean} confirmar @param {Opciones} o */
+async function mostrarYAplicar(proyecto, claves, plan, confirmar, o) {
   const nada = plan.borrar.length === 0 && plan.editar.length === 0;
   console.log("");
   console.log(`Fragua — quitar del proyecto (herramientas: ${claves.join(", ")})`);
@@ -85,6 +122,11 @@ function mostrarYAplicar(proyecto, claves, plan, confirmar) {
   if (!confirmar) {
     console.log("\n  No se ha cambiado nada. Para quitarlo: fragua desinstalar --confirmar");
     return 0;
+  }
+  const motivo = await sinPersona(o);
+  if (motivo) {
+    console.error(`✗ No se ha borrado nada: ${motivo}\n  Qué hacer: abre un terminal en esta carpeta y ejecuta tú: fragua desinstalar --confirmar`);
+    return 1;
   }
   const r = aplicar(proyecto, plan);
   console.log(`\n  Hecho: ${r.borrados.length} archivos borrados, ${r.editados.length} editados, ${r.carpetas.length} carpetas vacías quitadas. .sdd/ se conserva.`);

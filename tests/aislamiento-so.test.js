@@ -232,3 +232,23 @@ test('sin red', async () => { await new Promise((ok, mal) => { const s = net.con
 test('buscarBinario no encuentra lo que no existe', () => {
   assert.equal(buscarBinario('fragua-no-existe-' + Date.now()), null);
 });
+
+describe('AY-08: aislado-so se declara «sin probar: no usar», sin bloquear', () => {
+  test('al elegirlo, la comprobación previa trae el aviso y sigue siendo válida', async () => {
+    const prev = process.env.FRAGUA_RUNTIMES_PERMITIDOS;
+    process.env.FRAGUA_RUNTIMES_PERMITIDOS = MECANISMO_AISLADO_SO;
+    try {
+      const r = await comprobarEntorno({ cwd: dir, lenguaje: 'javascript', testCmd: 'npm test', runtime: MECANISMO_AISLADO_SO, plataforma: 'linux', existe: () => '/usr/bin/bwrap' });
+      assert.equal(r.ok, true);
+      assert.match(String(/** @type {any} */ (r).aviso), /sin probar: no usar/);
+    } finally { if (prev === undefined) delete process.env.FRAGUA_RUNTIMES_PERMITIDOS; else process.env.FRAGUA_RUNTIMES_PERMITIDOS = prev; }
+  });
+
+  test('el documento de garantías y doctor lo dicen', async () => {
+    const { readFileSync } = await import('node:fs');
+    const raiz = new URL('..', import.meta.url);
+    assert.match(readFileSync(new URL('docs/GARANTIAS-Y-LIMITES.md', raiz), 'utf8'), /aislado-so[^\n]*sin probar: no usar/);
+    const doctor = readFileSync(new URL('cli/comandos/doctor.js', raiz), 'utf8');
+    assert.match(doctor, /AVISO_AISLADO_SO_SIN_PROBAR/);
+  });
+});

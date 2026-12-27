@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * ast-query.js — CLI de consulta del índice AST
+ * ast-query.js — CLI de consulta del índice AST (cubre JavaScript; TypeScript solo de forma aproximada)
  *
  * Uso:
  *   node guardian/ast-query.js --archivo "src/auth.ts" --tipo exports
@@ -65,6 +65,7 @@ function main() {
     const exports_ = indice.filter((s) => s.tipo === "export").length;
     const imports_ = indice.filter((s) => s.tipo === "import").length;
     const funciones = indice.filter((s) => s.tipo === "funcion").length;
+    console.log("Cubre JavaScript; TypeScript y JSX solo de forma aproximada (lo que no se analiza no aparece).");
     console.log(`Símbolos totales: ${indice.length}`);
     console.log(`Archivos indexados: ${archivos}`);
     console.log(`Exports: ${exports_} | Imports: ${imports_} | Funciones: ${funciones}`);

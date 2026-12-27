@@ -228,6 +228,8 @@ describe("S-07: la memoria global no inventa carpetas fuera del proyecto", () =>
     dir = join(base, "mi-proyecto");
     hogar = join(base, "hogar");
     mkdirSync(join(dir, ".sdd"), { recursive: true });
+    // La copia fuera del proyecto solo se escribe si se pide (spec 2026-12-23-identidad-y-dependencias, CA-001-08)
+    writeFileSync(join(dir, ".sdd", "sdd.config.yaml"), 'memoria:\n  backend: "markdown"\n');
     mkdirSync(join(hogar, ".claude", "projects"), { recursive: true });
   });
 

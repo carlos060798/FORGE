@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diseño de &lt;producto&gt; · para revisar</title>
+<!-- Plantilla de la skill presentar-diseno. Seis secciones con id fijo. Sin red: los bocetos se enlazan como archivos
+     locales relativos y los diagramas van como texto (bloque Mermaid y lista), sin librerías. -->
+<style>
+  :root { --tinta: #1F2A37; --suave: #5B6472; --papel: #FAF7F2; --acento: #B4471F; --linea: #8A6F5C; font-family: system-ui, sans-serif; }
+  body { margin: 0 auto; max-width: 72rem; padding: 1rem; background: var(--papel); color: var(--tinta); line-height: 1.5; font-size: 1rem; }
+  nav ol { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; padding: 0; list-style: none; }
+  a { color: var(--acento); text-underline-offset: 2px; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--tinta); outline-offset: 2px; }
+  section { border-top: 2px solid var(--linea); padding: 1rem 0; }
+  pre { white-space: pre-wrap; background: #fff; border: 1px solid var(--linea); padding: .75rem; overflow-x: auto; }
+  .rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
+  .pieza { background: #fff; border: 1px solid var(--linea); padding: .75rem; }
+  .suave { color: var(--suave); }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+  @media print { nav { display: none; } body { max-width: none; background: #fff; } section { break-inside: avoid; } a::after { content: " (" attr(href) ")"; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>&lt;Producto&gt;: así se verá antes de construirlo</h1>
+  <p class="suave">Mira primero la sección «Direcciones». Para elegir escribe la letra; para cambiar, di qué parte y cómo.</p>
+  <nav aria-label="Secciones">
+    <ol>
+      <li><a href="#producto">1 Producto</a></li>
+      <li><a href="#flujo">2 Flujo</a></li>
+      <li><a href="#direcciones">3 Direcciones</a></li>
+      <li><a href="#pantallas">4 Pantallas</a></li>
+      <li><a href="#microtexto">5 Textos</a></li>
+      <li><a href="#revision-humana">6 Lo que falta revisar</a></li>
+    </ol>
+  </nav>
+</header>
+<main>
+  <section id="producto" aria-labelledby="t-producto">
+    <h2 id="t-producto">1 · El producto</h2>
+    <dl>
+      <dt>Para quién</dt><dd>&lt;persona&gt;</dd>
+      <dt>Qué hace en 5 segundos</dt><dd>&lt;tarea principal&gt;</dd>
+      <dt>Cómo se debe sentir</dt><dd>&lt;tres palabras&gt;</dd>
+      <dt>No incluye</dt><dd>&lt;lo que queda fuera&gt;</dd>
+    </dl>
+  </section>
+  <section id="flujo" aria-labelledby="t-flujo">
+    <h2 id="t-flujo">2 · El camino de quien la usa</h2>
+    <pre>&lt;bloque Mermaid copiado de flujos.md&gt;</pre>
+    <ol><li>&lt;versión en texto, paso a paso, con sus finales: éxito, error, vacío, cancelación&gt;</li></ol>
+  </section>
+  <section id="direcciones" aria-labelledby="t-direcciones">
+    <h2 id="t-direcciones">3 · Tres maneras de verse</h2>
+    <div class="rejilla">
+      <article class="pieza"><h3>A · &lt;nombre&gt;</h3><p>Manda &lt;eje&gt;. &lt;concepto en una frase&gt;</p><p><a href="direcciones/a.html">Abrir A</a> · crítica: &lt;una línea&gt;</p></article>
+      <article class="pieza"><h3>B · &lt;nombre&gt;</h3><p>Manda &lt;eje&gt;. &lt;concepto&gt;</p><p><a href="direcciones/b.html">Abrir B</a> · crítica: &lt;una línea&gt;</p></article>
+      <article class="pieza"><h3>C · &lt;nombre&gt;</h3><p>Manda &lt;eje&gt;. &lt;concepto&gt;</p><p><a href="direcciones/c.html">Abrir C</a> · crítica: &lt;una línea&gt;</p></article>
+    </div>
+  </section>
+  <section id="pantallas" aria-labelledby="t-pantallas">
+    <h2 id="t-pantallas">4 · Las pantallas, en gris</h2>
+    <p class="suave">En gris para que juzgues el orden, no el color. Pide cambios por número: «en la 2, el 4 va arriba».</p>
+    <ul><li><a href="pantallas/01-verbo-objeto.html">01 &lt;Verbo objeto&gt;</a></li></ul>
+  </section>
+  <section id="microtexto" aria-labelledby="t-microtexto">
+    <h2 id="t-microtexto">5 · Así hablará</h2>
+    <ul><li>&lt;8 textos clave de microtexto.md&gt;</li></ul>
+  </section>
+  <section id="revision-humana" aria-labelledby="t-revision">
+    <h2 id="t-revision">6 · Lo que falta revisar a mano</h2>
+    <p>Pasa &lt;N&gt; de &lt;M&gt; comprobaciones automáticas; &lt;K&gt; quedan para revisión humana:</p>
+    <ul><li>&lt;por ejemplo: recorrerla con el teclado; probarla con un lector de pantalla; verla al sol en el móvil&gt;</li></ul>
+  </section>
+</main>
+</body>
+</html>

@@ -13,10 +13,10 @@ Esta página instala la orden `fragua` en tu equipo y la prepara en un proyecto.
 |---|---|---|
 | Windows 10 u 11 | Es la plataforma de referencia de esta beta. Lo ejecutado para esta página fue en Windows 11; Linux es experimental y macOS no se ha probado | — |
 | Node.js 20 o superior | Todo (`engines` de `package.json`: `>=20.0.0`) | `node --version` |
-| Git | Clonar el repositorio mientras el paquete no esté en npm. Además, `fragua init` solo añade líneas a `.gitignore` y `.gitattributes` si el proyecto es un repositorio de Git | `git --version` |
+| Git | Clonar el repositorio (vía B; la 5.0.0-beta.1 está en npm desde el 2026-12-07, lo de la beta.3 aún no). Además, `fragua init` solo añade líneas a `.gitignore` y `.gitattributes` si el proyecto es un repositorio de Git | `git --version` |
 | Claude Code o Codex CLI | Son las dos herramientas objetivo de esta beta. Las demás claves de `--integracion` son experimentales o no se han probado en una sesión real | `claude --version` o `codex --version` |
-| Una clave de API de un proveedor de modelos | **Solo** para `fragua run`, `fragua resume` y `fragua probar-modelo`. Se paga aparte de la suscripción de tu herramienta. Instalar, diagnosticar y `fragua comprobar-sitio` no la necesitan | `fragua doctor` |
-| Docker (opcional) | Solo si una especificación dice `pruebas_en: docker` o no declara el campo | `docker version` |
+| Una clave de API de un proveedor de modelos | **Solo** para `fragua run`, `fragua resume` y `fragua probar-modelo`. Se paga aparte de la suscripción de tu herramienta. En su lugar puedes elegir tu suscripción (experimental): `fragua config set llm.provider suscripcion-claude` o `suscripcion-codex`. Instalar, diagnosticar y `fragua comprobar-sitio` no la necesitan | `fragua doctor` |
+| Docker (opcional) | Para `fragua comprobar` y `fragua verificar`, siempre; en el ciclo, solo si una especificación dice `pruebas_en: docker` o no declara el campo | `docker version` |
 
 ## Dónde se escribe cada orden
 
@@ -33,7 +33,7 @@ Hay tres vías. Las tres dejan la misma orden; elige una.
 
 **Dónde:** TERMINAL.
 
-La publicación en npm es un paso aparte que puede no haberse dado cuando leas esto. Pregúntalo antes:
+`5.0.0-beta.1` se publicó en npm el 2026-12-07. Comprueba antes de instalar que el registro nombra este repositorio:
 
 ```bash
 npm view fragua version
@@ -66,7 +66,7 @@ Instalada así, la orden usa la carpeta `FORGE`: **no la borres ni la muevas** m
 
 ```bash
 npm pack
-npm install -g ./fragua-5.0.0-beta.1.tgz
+npm install -g ./fragua-5.0.0-beta.3.tgz
 ```
 
 `npm pack` crea el archivo `fragua-<versión>.tgz` con lo que viaja en el paquete; después de instalarlo, la orden ya no depende de la carpeta `FORGE`. **No verificado:** ninguna de las dos líneas se ejecutó para esta página. El proyecto tiene un guion (`scripts/pruebas-independientes.mjs`) que empaqueta e instala el `.tgz` en una carpeta de prueba, no de forma global.
@@ -83,7 +83,7 @@ Cualquier orden de esta documentación funciona escribiendo `node <ruta de la ca
 fragua --version
 ```
 
-**Qué deberías ver:** una sola línea con la versión (el 2026-12-06, `5.0.0-beta.1`). Tu salida variará con la versión.
+**Qué deberías ver:** una sola línea con la versión (el 2026-12-06, `5.0.0-beta.3`). Tu salida variará con la versión.
 
 **Esto comprueba** que la terminal encuentra la orden y que Node la ejecuta. **No prueba** que tu herramienta de código la encuentre: una aplicación de escritorio puede tener un PATH distinto del de tu terminal.
 
@@ -95,9 +95,9 @@ fragua --version
 fragua init
 ```
 
-Para Codex CLI: `fragua init --integracion codex`. Varias a la vez: `--integracion claude,codex`.
+Para Codex CLI: `fragua init --integracion codex`. Varias a la vez: `--integracion claude,codex`. En una terminal pregunta primero si quieres una página sencilla o un programa (Intro = programa).
 
-**Qué deberías ver:** un recuadro con el nombre, una línea «Modo: PROYECTO», una lista de líneas con `✓` (hooks del guardián, skills, comandos, agentes, servidor MCP declarado, `.sdd/`, `AGENTS.md`) y avisos con `⚠` seguidos de una línea «Qué hacer:». Termina con un recuadro «Fragua instalado» (Claude Code) o con el resumen «Fragua para Codex CLI — perfil esencial». Tu salida variará: las rutas son las de tu equipo.
+**Qué deberías ver:** un recuadro con el nombre, una línea «Modo: PROYECTO», una lista de líneas con `✓` (hooks del guardián, skills, comandos, agentes, servidor MCP declarado, `.sdd/`, `AGENTS.md`) y avisos con `⚠` seguidos de una línea «Qué hacer:». Con `--integracion` sale además el resumen de lo instalado para esa herramienta. En una terminal termina con un recuadro «Fragua instalado» y tu hoja de ruta. Tu salida variará: las rutas son las de tu equipo.
 
 Dos avisos salen siempre y no son un fallo:
 
@@ -108,11 +108,11 @@ Qué escribe `fragua init` sin opciones, observado el 2026-12-06 en una carpeta 
 
 | Herramienta | Carpetas y archivos |
 |---|---|
-| Claude Code (`fragua init`) | `.claude/` (6 comandos, 6 agentes, 9 skills, hooks y `settings.json`), `.mcp.json`, `.claudeignore`, `CLAUDE.md`, `AGENTS.md`, `.sdd/` |
-| Codex CLI (`fragua init --integracion codex`) | `.agents/skills/` (9 skills propias, 6 de comandos y 6 roles), `.codex/` (6 agentes, `hooks.json`, `config.toml`), `.fragua/guardian/` (copia del guardián), `AGENTS.md`, `.sdd/` |
+| Claude Code (`fragua init`) | `.claude/` (camino principal y diseño: comandos, agentes, skills, hooks y `settings.json`), `.mcp.json`, `.claudeignore`, `CLAUDE.md`, `AGENTS.md`, `.sdd/` |
+| Codex CLI (`fragua init --integracion codex`) | `.agents/skills/` (skills propias, de comandos y de roles), `.codex/` (agentes, `hooks.json`, `config.toml`), `.fragua/guardian/` (copia del guardián), `AGENTS.md`, `.sdd/` |
 | Las dos, solo en un repositorio de Git | 7 líneas en `.gitignore` (archivos locales de cada persona) y líneas en `.gitattributes` (para que Git no cambie el fin de línea de la copia del guardián) |
 
-Es el **perfil esencial**. Todo (38 comandos, 14 agentes, 30 skills): `fragua init --perfil completo`. Las opciones, en [getting-started.md](getting-started.md) y en `fragua init --help`.
+Es la ruta **guiada**: el perfil esencial más el diseño. Todo (38 comandos, 18 agentes, 42 skills): `fragua init --ruta tecnico`. Las opciones, en [getting-started.md](getting-started.md) y en `fragua init --help`.
 
 ## 4. Diagnosticar
 
@@ -122,7 +122,9 @@ Es el **perfil esencial**. Todo (38 comandos, 14 agentes, 30 skills): `fragua in
 fragua doctor
 ```
 
-**Qué deberías ver:** una lista por apartados («Instalación en el proyecto actual», «Verificando hooks», «Verificando la orden fragua», «Verificando el aislamiento», «Diagnosticando conexión con el LLM»), una línea final «Diagnóstico OK — sin problemas críticos» o «N problema(s) detectado(s). Revisa arriba.», y la sección «Siguiente paso». Tu salida variará.
+En un terminal sale un resumen de una pantalla: la instalación, el guardián, las dos formas de usar Fragua (comprobar lo que escribe tu asistente, que no necesita proveedor, y construir con el motor, que sí), Docker, los primeros avisos y el siguiente paso. `fragua doctor --detalle` enseña todo lo comprobado, y es lo que sale cuando la salida va a un archivo, a otra orden o a integración continua. Si estás en una subcarpeta del repositorio, avisa y dice cuál es la raíz.
+
+**Qué deberías ver con `--detalle`:** una lista por apartados («Instalación en el proyecto actual», «Verificando hooks», «Verificando la orden fragua», «Verificando el aislamiento», «Diagnosticando conexión con el LLM»), una línea final «Diagnóstico OK — sin problemas críticos» o «N problema(s) detectado(s). Revisa arriba.», y la sección «Siguiente paso». Tu salida variará.
 
 **Lo que comprueba:** Node, que el paquete está completo, lo instalado en el proyecto, que el guardián responde a un evento benigno y a uno peligroso **simulados**, que la orden `fragua` está en el PATH de esa terminal, Docker y el proveedor de modelos.
 

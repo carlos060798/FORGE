@@ -8,8 +8,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { LlmAgentAdapter, estimarTokens } from '../agent-registry.js';
+import { esSuscripcion } from '../precio-llamada.js';
+import { topesDeSuscripcion } from '../libro-costos.js';
 import { crearProvider, OllamaProvider } from '../llm-providers/index.js';
 import { crearRecuperador } from '../recuperacion/recuperador.js';
+import { leerEstadoProyecto } from '../state-store.js';
 import { GuardadorArchivos } from './checkpoint-archivos.js';
 import { leerConfigCiclo } from './config.js';
 import { nivelDePruebas } from './entorno-pruebas.js';
@@ -79,10 +82,14 @@ export function tareasSinTerminarEnElProyecto(cwd) {
   return [...new Set(pendientes)];
 }
 
-/** @param {string} cwd */
-export function nuevaSesion(cwd) {
+/**
+ * @param {string} cwd
+ * @param {(dirMotor: string) => void} [antes]  lo que la sesión debe tener ya en disco cuando pase a ser la actual (un corte no la deja a medias)
+ */
+export function nuevaSesion(cwd, antes) {
   const sesion = { runId: `run-${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}-${process.pid}`, modo: 'ciclo', creada: new Date().toISOString() };
   fs.mkdirSync(dirMotorBase(cwd), { recursive: true });
+  antes?.(path.join(dirMotorBase(cwd), sesion.runId));
   fs.writeFileSync(path.join(dirMotorBase(cwd), ARCHIVO_SESION), JSON.stringify(sesionSellada(sesion), null, 2), 'utf8');
   return sesion;
 }
@@ -96,6 +103,51 @@ export function nuevaSesion(cwd) {
 export function tienePuntosDeGuardado(cwd, runId, taskId) {
   if (!ID_VALIDO.test(runId)) return false;
   return new GuardadorArchivos(path.join(dirMotorBase(cwd), runId)).ultimo(`${runId}:${taskId}`).punto !== null;
+}
+
+/**
+ * En qué quedó la tarea en esa sesión: esperando una decisión, a medias, o sin punto de guardado.
+ * @param {string} cwd @param {string} runId @param {string} taskId @returns {'revision'|'a_medias'|null}
+ */
+export function puntoDeTarea(cwd, runId, taskId) {
+  if (!ID_VALIDO.test(runId)) return null;
+  const { punto } = new GuardadorArchivos(path.join(dirMotorBase(cwd), runId)).ultimo(`${runId}:${taskId}`);
+  return punto === null ? null : punto.siguiente === REVISION ? 'revision' : 'a_medias';
+}
+
+/** Dónde respalda una sesión los archivos previos de una tarea. */
+const dirRespaldo = (/** @type {string} */ dirMotor, /** @type {string} */ taskId) => path.join(dirMotor, 'respaldo', taskId.replace(/[^\w.-]/g, '_'));
+
+/** Deja los archivos como estaban antes de la tarea, para abortar una que no llegó a pedir la decisión desde el ciclo. */
+export function restaurarTarea(/** @type {string} */ cwd, /** @type {string} */ runId, /** @type {string} */ taskId) {
+  return new Respaldo(cwd, dirRespaldo(path.join(dirMotorBase(cwd), runId), taskId)).restaurar();
+}
+
+/**
+ * Tareas que pidieron otras sesiones desde esa fecha (el nombre de la sesión lleva la suya, en UTC).
+ * @param {string} cwd @param {string|undefined} runId  la sesión actual, que no se mira @param {unknown} desde  `ciclo_desde`
+ * @returns {string[]}
+ */
+export function tareasDeOtrasSesiones(cwd, runId, desde) {
+  const minimo = typeof desde === 'string' ? `run-${desde.replace(/\D/g, '').slice(0, 14)}` : '';
+  try {
+    return fs.readdirSync(dirMotorBase(cwd), { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== runId && d.name >= minimo).flatMap((d) => {
+      try {
+        const t = JSON.parse(fs.readFileSync(path.join(dirMotorBase(cwd), d.name, 'tareas.json'), 'utf8'));
+        return Array.isArray(t) ? t.map((x) => x?.id).filter((id) => typeof id === 'string') : [];
+      } catch { return []; }
+    });
+  } catch { return []; }
+}
+
+/**
+ * ¿En qué sesión del proyecto, distinta de la dada, tiene esta tarea puntos de guardado? La más reciente, o null.
+ * @param {string} cwd @param {string|undefined} runId @param {string} taskId
+ */
+export function otraSesionConPuntos(cwd, runId, taskId) {
+  let nombres = [];
+  try { nombres = fs.readdirSync(dirMotorBase(cwd), { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== runId).map((d) => d.name); } catch { return null; }
+  return nombres.sort().reverse().find((n) => tienePuntosDeGuardado(cwd, n, taskId)) ?? null;
 }
 
 /**
@@ -161,6 +213,16 @@ export function crearLlamador(registry, apiKey, cwd, opciones = {}) {
   };
 }
 
+/** Por suscripción no se mide dinero: se dicen llamadas y tokens contra su tope. @param {{ usd: number, llamadas: number }} gasto @param {number} tope */
+export function lineaDeGasto(gasto, tope) {
+  const s = /** @type {any} */ (gasto);
+  const enDolares = `  Gasto: $${gasto.usd.toFixed(4)} de $${tope.toFixed(2)} · ${gasto.llamadas} llamadas`;
+  if (!s.llamadas_suscripcion) return enDolares;
+  const topes = topesDeSuscripcion();
+  const plan = `  Suscripción: ${s.llamadas_suscripcion} de ${topes.llamadas} llamadas · ${s.tokens_suscripcion} de ${topes.tokens} tokens · importe no medido`;
+  return gasto.llamadas > s.llamadas_suscripcion ? `${enDolares}${String.fromCharCode(10)}${plan}` : plan;
+}
+
 /**
  * Estado del ciclo verificado para `fragua status`. Vacío si no hay sesión.
  * @param {string} cwd
@@ -177,7 +239,7 @@ export function lineasEstadoCiclo(cwd) {
   const tope   = ciclo.libro.tope() ?? tareas[0].presupuesto.tope_usd;
   const lineas = [
     `Ciclo verificado · sesión ${sesion.runId}`,
-    `  Gasto: $${gasto.usd.toFixed(4)} de $${tope.toFixed(2)} · ${gasto.llamadas} llamadas`,
+    lineaDeGasto(gasto, tope),
   ];
   const exentas = tareas.filter((t) => t.exentaDelRojo);
   if (exentas.length > 0) {
@@ -211,7 +273,8 @@ export function lineasEstadoCiclo(cwd) {
  */
 export function textoMutacion(m) {
   if (!m) return '';
-  const descartadas = m.noConcluyentes ? `, ${m.noConcluyentes} descartadas por no compilar o no cargar` : '';
+  const descartadas = (m.noConcluyentes ? `, ${m.noConcluyentes} descartadas por no compilar o no cargar` : '')
+    + (m.tiempoAgotado ? `, ${m.tiempoAgotado} con el tiempo agotado (no cuentan)` : '');
   // N-02: sin cobertura del ejecutor la muestra no está filtrada por lo que ejecutan las pruebas
   if (m.sinCobertura) return ` · mutación: ${m.detectadas}/${m.probadas} detectadas${typeof m.puntuacion === 'number' ? ` (${Math.round(m.puntuacion * 100)} %)` : ''}, SIN COBERTURA: no cuenta como evidencia${descartadas}`;
   if (typeof m.puntuacion !== 'number') {
@@ -228,9 +291,9 @@ export function textoMutacion(m) {
  * @returns {string}
  */
 export function lineaAislamiento(cwd) {
+  // Fuera del try: un estado ilegible no es «configuración no válida» ni «sin elección» (E1-08)
+  const estado = leerEstadoProyecto(cwd);
   try {
-    let estado = {};
-    try { estado = JSON.parse(fs.readFileSync(path.join(cwd, '.sdd', 'estado.json'), 'utf8')); } catch { /* sin estado: no hay elección */ }
     try {
       if (nivelDePruebas(cwd, estado).nivel === 'local') return 'Aislamiento: ninguno; las pruebas corren en tu equipo (pruebas_en: equipo en la especificación activa)';
     } catch (e) {
@@ -303,7 +366,9 @@ export class CicloVerificado {
   _ajustarGasto(presupuesto) {
     const t = this.libro.total();
     const cache = 'tokens_cache_escritura' in t ? { tokens_cache_escritura: t.tokens_cache_escritura, tokens_cache_lectura: t.tokens_cache_lectura } : {};
-    const ajustado = { ...presupuesto, gastado_usd: t.usd, llamadas: t.llamadas, tokens_in: t.tokens_in, tokens_out: t.tokens_out, ...cache };
+    const s = /** @type {any} */ (t);
+    const plan = s.llamadas_suscripcion ? { llamadas_suscripcion: s.llamadas_suscripcion, tokens_suscripcion: s.tokens_suscripcion } : {};
+    const ajustado = { ...presupuesto, gastado_usd: t.usd, llamadas: t.llamadas, tokens_in: t.tokens_in, tokens_out: t.tokens_out, ...cache, ...plan };
     return { ...ajustado, estado: estadoDe(ajustado) };
   }
 
@@ -325,11 +390,11 @@ export class CicloVerificado {
       this._observar(taskId, peticion, r, desde);
       this.diario.anotarIntencion(threadId, clave, abierta, { cerrada: true, ok: Boolean(r?.ok) });
       if (r.ok) {
-        this._anotarCanceladasPrevias(taskId, r);
-        this._anotarRespuesta(taskId, r, estimarTokens(peticion.userPrompt, peticion.extraContext), estimarTokens(r.output));
+        this._anotarCanceladasPrevias(taskId, r, peticion.agente);
+        this._anotarRespuesta(taskId, r, estimarTokens(peticion.userPrompt, peticion.extraContext), estimarTokens(r.output), peticion.agente);
         this.diario.anotar(threadId, clave, r);
       } else {
-        this._anotarAbortada(taskId, r);
+        this._anotarAbortada(taskId, r, peticion.agente);
       }
       return r;
     };
@@ -359,19 +424,19 @@ export class CicloVerificado {
    * sin costo (local) sigue contando cero.
    * @param {string} taskId @param {any} r @param {number} entradaPropia @param {number} salidaPropia
    */
-  _anotarRespuesta(taskId, r, entradaPropia, salidaPropia) {
+  _anotarRespuesta(taskId, r, entradaPropia, salidaPropia, /** @type {string|undefined} */ agente) {
     const conConsumo = esRecuentoValido(r.inputTokens) && esRecuentoValido(r.outputTokens);
     if (conConsumo) {
       // Cada tipo de token a su precio: entrada normal, escritura de caché, lectura de caché y salida
       const usd = costoDe(r, { precios: this.o.config?.precios });
       this.libro.anotar({
-        taskId, usd, inputTokens: r.inputTokens, outputTokens: r.outputTokens,
+        taskId, agente, usd, proveedor: r.proveedor, modelo: r.modelo, inputTokens: r.inputTokens, outputTokens: r.outputTokens,
         cacheCreationTokens: r.cacheCreationTokens, cacheReadTokens: r.cacheReadTokens,
       });
       return;
     }
     if (esSinCosto(r.proveedor)) {
-      this.libro.anotar({ taskId, usd: 0, inputTokens: 0, outputTokens: 0 });
+      this.libro.anotar({ taskId, agente, usd: 0, proveedor: r.proveedor, modelo: r.modelo, inputTokens: 0, outputTokens: 0 });
       return;
     }
     const entrada = esRecuentoValido(r.inputTokens) ? r.inputTokens : (esRecuentoValido(r.tokensEntradaEstimados) ? r.tokensEntradaEstimados : entradaPropia);
@@ -380,7 +445,7 @@ export class CicloVerificado {
     try {
       usd = costoDe({ proveedor: r.proveedor, modelo: r.modelo, inputTokens: entrada, outputTokens: salida }, { precios: this.o.config?.precios });
     } catch { /* un precio roto: el nodo lo trata como error de consumo */ }
-    this.libro.anotar({ taskId, usd, inputTokens: entrada, outputTokens: salida, estimado: true });
+    this.libro.anotar({ taskId, agente, usd, proveedor: r.proveedor, modelo: r.modelo, inputTokens: entrada, outputTokens: salida, estimado: true });
     this.o.log?.append('ciclo:consumo_estimado', {
       modelo: r.modelo, proveedor: r.proveedor, tokensEntrada: entrada, tokensSalida: salida, usdEstimado: usd,
       aviso: 'El proveedor respondió sin datos de consumo válidos. Se anotó una estimación (por lo alto) para que el tope de gasto siga contando; el costo real puede diferir.',
@@ -391,9 +456,9 @@ export class CicloVerificado {
    * Intentos que el adaptador canceló por tiempo antes de una respuesta correcta: pudieron cobrarse.
    * @param {string} taskId @param {any} r
    */
-  _anotarCanceladasPrevias(taskId, r) {
+  _anotarCanceladasPrevias(taskId, r, /** @type {string|undefined} */ agente) {
     if (!(r?.tokensEstimadosCancelados > 0) || !esRecuentoValido(r.tokensEstimadosCancelados) || r.tokensEstimadosCancelados > MAX_TOKENS_ESTIMADOS) return;
-    this._anotarAbortada(taskId, { abortada: true, tokensEstimados: r.tokensEstimadosCancelados, intentosCancelados: r.intentosCancelados, modelo: r.modelo, proveedor: r.proveedor });
+    this._anotarAbortada(taskId, { abortada: true, tokensEstimados: r.tokensEstimadosCancelados, intentosCancelados: r.intentosCancelados, modelo: r.modelo, proveedor: r.proveedor }, agente);
   }
 
   /**
@@ -404,10 +469,10 @@ export class CicloVerificado {
    * @param {string} taskId
    * @param {any} r
    */
-  _anotarAbortada(taskId, r) {
+  _anotarAbortada(taskId, r, /** @type {string|undefined} */ agente) {
     if (r?.abortada !== true || !esRecuentoValido(r.tokensEstimados) || r.tokensEstimados > MAX_TOKENS_ESTIMADOS) return;
     const usd = costoDe({ proveedor: r.proveedor, modelo: r.modelo, inputTokens: r.tokensEstimados, outputTokens: 0 }, { precios: this.o.config?.precios });
-    this.libro.anotar({ taskId, usd, inputTokens: r.tokensEstimados, outputTokens: 0, estimado: true });
+    this.libro.anotar({ taskId, agente, usd, proveedor: r.proveedor, modelo: r.modelo, inputTokens: r.tokensEstimados, outputTokens: 0, estimado: true });
     this.o.log?.append('ciclo:llamada_abortada', {
       modelo: r.modelo, proveedor: r.proveedor, tokensEstimados: r.tokensEstimados, usdEstimado: usd,
       ...(r.intentosCancelados > 1 ? { intentosCancelados: r.intentosCancelados } : {}),
@@ -433,7 +498,7 @@ export class CicloVerificado {
       if (!esRecuentoValido(dato.tokensEntrada) || esSinCosto(dato.proveedor)) continue;
       let usd = 0;
       try { usd = costoDe({ proveedor: dato.proveedor, modelo: dato.modelo, inputTokens: dato.tokensEntrada, outputTokens: 0 }, { precios: this.o.config?.precios }); } catch { /* sin precio válido */ }
-      this.libro.anotar({ taskId, usd, inputTokens: dato.tokensEntrada, outputTokens: 0, estimado: true });
+      this.libro.anotar({ taskId, agente: typeof dato.agente === 'string' ? dato.agente : undefined, usd, proveedor: dato.proveedor, modelo: dato.modelo, inputTokens: dato.tokensEntrada, outputTokens: 0, estimado: true });
       this.o.log?.append('ciclo:llamada_huerfana', {
         modelo: dato.modelo, proveedor: dato.proveedor, tokensEstimados: dato.tokensEntrada, usdEstimado: usd,
         aviso: 'Una ejecución anterior se cortó con esta llamada en vuelo: pudo cobrarse sin que la respuesta llegara. Se anotó una estimación de la entrada; la petición se repite y se pagará de nuevo.',
@@ -444,7 +509,7 @@ export class CicloVerificado {
     const destino = peticion?.proveedorLocal === true
       ? { proveedor: 'ollama', modelo: String(peticion?.modeloAlias ?? '') }
       : (this.o.destino?.(peticion) ?? { proveedor: 'desconocido', modelo: String(peticion?.modeloAlias ?? 'medio') });
-    this.diario.anotarIntencion(threadId, clave, numero, { proveedor: destino.proveedor, modelo: destino.modelo, tokensEntrada });
+    this.diario.anotarIntencion(threadId, clave, numero, { proveedor: destino.proveedor, modelo: destino.modelo, tokensEntrada, ...(peticion?.agente ? { agente: peticion.agente } : {}) });
     return numero;
   }
 
@@ -459,7 +524,7 @@ export class CicloVerificado {
     if (this.o.config?.presupuesto?.sin_precio !== 'rechazar') return null;
     let destino;
     try { destino = this.o.destino?.(peticion); } catch { return null; }
-    if (!destino || !sinPrecioConocido(destino, this.o.config?.precios)) return null;
+    if (!destino || esSuscripcion(destino.proveedor) || !sinPrecioConocido(destino, this.o.config?.precios)) return null;
     return {
       ok: false,
       error: `El modelo "${destino.modelo}" (${destino.proveedor}) no tiene precio conocido y presupuesto.sin_precio es "rechazar": no se llama. Añade ${destino.modelo}_entrada y ${destino.modelo}_salida (USD por millón de tokens) en precios: de sdd.config.yaml; si no cuesta nada, decláralo con 0 en ambas.`,
@@ -486,11 +551,11 @@ export class CicloVerificado {
       this._observar(taskId, peticion, r, desde);
       this.diario.anotarIntencion(threadId, clave, abierta, { cerrada: true, ok: Boolean(r?.ok) });
       if (r.ok) {
-        this._anotarCanceladasPrevias(taskId, r);
-        this._anotarRespuesta(taskId, r, entrada, estimarTokens(JSON.stringify(r.contenido ?? [])));
+        this._anotarCanceladasPrevias(taskId, r, peticion.agente);
+        this._anotarRespuesta(taskId, r, entrada, estimarTokens(JSON.stringify(r.contenido ?? [])), peticion.agente);
         this.diario.anotar(threadId, clave, r);
       } else {
-        this._anotarAbortada(taskId, r);
+        this._anotarAbortada(taskId, r, peticion.agente);
       }
       return r;
     };
@@ -540,7 +605,9 @@ export class CicloVerificado {
         if (!mismoProyecto || punto.estado.runId !== runId || punto.estado.taskId !== tarea.id) {
           throw new Error(`El punto de guardado de "${tarea.id}" no pertenece a esta sesión o a este proyecto: se ignora. Bórralo o inicia una sesión nueva.`);
         }
-        estado = punto.estado;
+        // D2-08 y E3-02: el alcance y la sección del plan son los de la tarea de ahora (corregirlos y continuar debe valer)
+        const seccion = /** @type {any} */ (tarea).seccion_plan;
+        estado = { ...punto.estado, tarea: { ...punto.estado.tarea, archivos: tarea.archivos ?? punto.estado.tarea.archivos, ...(seccion ? { seccion_plan: seccion } : {}) } };
         desde  = punto.siguiente;
       } else {
         estado = estadoInicial(tarea, {
@@ -577,7 +644,7 @@ export class CicloVerificado {
         ajustarGasto: (p) => this._ajustarGasto(p),
         runner: this.o.runner,
         recuperar: this.o.recuperar ?? crearRecuperador(config.motor.recuperador),
-        respaldo: new Respaldo(cwd, path.join(this.dirMotor, 'respaldo', tarea.id.replace(/[^\w.-]/g, '_'))),
+        respaldo: new Respaldo(cwd, dirRespaldo(this.dirMotor, tarea.id)),
         log, config,
         testCmd: this.o.testCmd,
         avanceMutacion: this._avanceMutacion(tarea.id),

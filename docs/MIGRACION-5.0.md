@@ -1,6 +1,6 @@
 # Migración de 4.2.0 a 5.0.0
 
-> Estado: **la 5.0.0 final no existe.** Lo disponible es la beta `5.0.0-beta.1`, que no estaba publicada en npm el 2026-12-05. En npm, `forja-mvp` es el paquete anterior (4.2.0 en `latest`, consultado el 2026-10-10): no contiene esta versión ni sus correcciones.
+> Estado: **la 5.0.0 final no existe.** Lo disponible es la beta `5.0.0-beta.1`, que se publicó en npm el 2026-12-07. En npm, `forja-mvp` es el paquete anterior (4.2.0 en `latest`, consultado el 2026-10-10): no contiene esta versión ni sus correcciones.
 > Cabecera y nombre de las órdenes puestos al día para la beta (2026-12-05; la cabecera anterior describía la rama `feature/motor-agentico` en el commit `82815b4`).
 > La 4.3.0 tampoco se publicó: quien actualiza desde 4.2.0 recibe de una vez sus cambios y los de 5.0.0. Aquí están juntos.
 > Cada punto se comprobó en el código o en una prueba el 2026-10-10; la última columna dice dónde. Lo que no se pudo comprobar está marcado. Lo añadido el 2026-10-12 (punto 7.13 y las integraciones externas) se leyó en el código y en los commits, sin una migración real. **Esas comprobaciones no se han repetido sobre la beta**: los números de línea de la última columna pueden haberse movido.

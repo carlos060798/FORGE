@@ -34,6 +34,8 @@ Observado el 2026-12-06 sobre instalaciones recién hechas en un repositorio de 
 fragua desinstalar --confirmar
 ```
 
+**Lo confirmas tú:** antes de borrar, la orden muestra un código de un solo uso y espera a que lo teclees. Sin un terminal real (un asistente, una tubería o integración continua), o con el código mal tecleado, sale con 1 y no borra nada.
+
 **Qué deberías ver:** las mismas listas con «Se borra», «Se edita» y «Se deja», y una línea final «Hecho: N archivos borrados, N editados, N carpetas vacías quitadas. .sdd/ se conserva.». Tu salida variará.
 
 Repetir la orden después no hace daño: dice «Nada que borrar. No se ha cambiado nada.» o «No queda nada de Fragua que quitar en este proyecto.».

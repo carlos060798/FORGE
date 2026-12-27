@@ -136,6 +136,8 @@
 const CAMPOS_ESTANDAR = Object.freeze(['name', 'description', 'license', 'compatibility', 'metadata']);
 /** Los mismos más `allowed-tools`: solo donde la herramienta lo documenta (nunca es una garantía de seguridad: la sostiene el guardián). */
 const CAMPOS_CON_PERMISOS = Object.freeze([...CAMPOS_ESTANDAR, 'allowed-tools']);
+/** Clave propia de Claude Code: la orden solo la inicia la persona, el modelo no puede invocarla. La fuente la lleva en lo que publica. */
+const CAMPO_SOLO_PERSONA = 'disable-model-invocation';
 
 const SIN_PUENTE = null;
 const NO_GLOBAL_CONFIRMADO = (/** @type {string} */ nombre) => ({ admitido: false, base: null, motivo: `la carpeta personal de ${nombre} para skills no está confirmada en su documentación; instala por proyecto` });
@@ -253,7 +255,7 @@ const FORMATOS = Object.freeze({
     clave: 'claude', nombre: 'Claude Code',
     fuente: 'https://code.claude.com/docs/en/skills', consultado: '2026-12-01',
     invocacion: '/<comando> en Claude Code', ejemplo: '/forge "describe tu idea"', prefijo: '/',
-    skills: { proyecto: '.claude/skills', usuario: '~/.claude/skills', descripcionMax: 1536, cuerpoMaxBytes: null, campos: CAMPOS_CON_PERMISOS },
+    skills: { proyecto: '.claude/skills', usuario: '~/.claude/skills', descripcionMax: 1536, cuerpoMaxBytes: null, campos: Object.freeze([...CAMPOS_CON_PERMISOS, CAMPO_SOLO_PERSONA]) },
     // Los comandos se fusionaron con las skills, pero `.claude/commands/` sigue funcionando y es lo que recibe el plugin
     comandos: { formato: 'md', carpeta: '.claude/commands', extension: '.md', argumentos: '$ARGUMENTS' },
     agentes: { formato: 'claude', carpeta: '.claude/agents' },

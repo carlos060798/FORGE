@@ -27,7 +27,7 @@ const leer = (dir, ruta) => readFileSync(join(dir, ruta), "utf8");
 const PLAN = '{"pasos":["x"],"archivosObjetivo":["src/a.js"]}';
 const PRUEBAS = '```json\n{"archivos":[{"ruta":"tests/a.test.js","contenido":"import \'../src/a.js\';\\n"}]}\n```';
 const BLOQUE = '```json\n{"archivos":[{"ruta":"src/nuevo.js","contenido":"export const n = 1;\\n"}]}\n```';
-const TAREA = { id: "T1", agente: "desarrollador-backend", prompt: "Haz algo", archivos: ["src/a.js"] };
+const TAREA = { id: "T1", agente: "desarrollador-backend", prompt: "Haz algo", archivos: ["src/a.js", "src/"] };
 const PASA = { exitCode: 0, stdout: "# tests 1\n# pass 1\n" };
 const FALLA = { exitCode: 1, stdout: "# tests 1\n# fail 1\n" };
 const MODELO = "claude-sonnet-4-6";
@@ -277,12 +277,12 @@ describe("En el ciclo: lo que el proyecto aprieta se cumple", () => {
 
   test("un tester no escribe fuera de las rutas de pruebas que el perfil le deja (modo de bloque)", async () => {
     const MALA = '```json\n{"archivos":[{"ruta":"src/a.js","contenido":"hack\\n"}]}\n```';
-    const e = entorno({ motor: { implementador: "bloque" }, pruebas: [MALA] });
+    const e = entorno({ motor: { implementador: "bloque" }, pruebas: [MALA, MALA] });
     const r = await e.nuevoCiclo().ejecutar(TAREA);
     assert.equal(r.estado.resultado, "revision_pendiente");
     assert.equal(r.estado.revision?.motivo, "salida_invalida");
     assert.equal(leer(e.cwd, "src/a.js"), "export const a = 1;\n");
-    assert.deepEqual(tipos(e, "ciclo:escritura_rechazada").map((x) => x.payload.motivo), ["no_es_prueba"]);
+    assert.deepEqual(tipos(e, "ciclo:escritura_rechazada").map((x) => x.payload.motivo), ["no_es_prueba", "no_es_prueba"]);
 
     const e2 = entorno({
       motor: { implementador: "bloque" }, yaml: "perfiles:\n  qa_rutas_escribir: tests/unitarias/\n", ejecuciones: [],

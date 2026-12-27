@@ -22,8 +22,8 @@ Nueve pasos, definidos en `core/state-machine.js` (`TRANSITIONS`). Solo existen 
 | `design` | `spec` | `product_design_aprobado` verdadero |
 | `spec` | `plan` | hay spec activa o borrador, y `spec_aprobado` verdadero (se aprueba con `fragua aprobar spec`, que exige un terminal real) |
 | `plan` | `tasks` | `plan.md` escrito en la carpeta de la especificación activa; la orden lo anota en `plan_activo` |
-| `tasks` | `code` | ninguna |
-| `code` | `done` | ninguna |
+| `tasks` | `code` | una prueba en rojo registrada |
+| `code` | `done` | tareas cerradas y una verificación en verde de lo que hay |
 
 ```mermaid
 flowchart LR

@@ -22,8 +22,8 @@
 import { nivelDe } from "../core/llm-providers/niveles.js";
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join, resolve, dirname, sep } from "node:path";
+import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { mdFiles, skillNamesAll, stem, ROOT } from "./helpers.js";
 import { PAQUETE, PAQUETE_ANTIGUO } from "../core/nombres.js";
 import { DOCUMENTOS_DE_USUARIO } from "../core/instalacion/documentos-usuario.js";
@@ -207,7 +207,8 @@ describe("cifras en prosa — las que no son el total", () => {
 
 /** ¿Existe la ruta con las mayúsculas exactas, componente a componente? (existsSync no basta en Windows y macOS) */
 function existeExacta(/** @type {string} */ ruta) {
-  const abs = resolve(ruta);
+  // La carpeta del repositorio, con su nombre completo: en Windows puede llegar con uno corto (`RUNNER~1`), que ningún listado enseña
+  const abs = join(realpathSync.native(ROOT), relative(ROOT, resolve(ruta)));
   const partes = abs.split(sep);
   let cur = partes[0] + sep;
   for (let i = 1; i < partes.length; i++) {

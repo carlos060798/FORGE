@@ -9,7 +9,8 @@ export const CLI = join(ROOT, "cli", "index.js");
 
 /** Ejecuta `forge <args>` con un HOME falso. */
 export function forge(cwd, home, ...args) {
-  const env = { ...process.env, HOME: home, USERPROFILE: home, FORGE_LLM_PROVIDER: "stub", ANTHROPIC_API_KEY: "", CLAUDE_API_KEY: "" };
+  // LOCALAPPDATA: sin ella se leía el estado de la persona que ejecuta las pruebas (su «persona» cambiaba lo instalado)
+  const env = { ...process.env, HOME: home, USERPROFILE: home, LOCALAPPDATA: join(home, "AppData", "Local"), FORGE_LLM_PROVIDER: "stub", ANTHROPIC_API_KEY: "", CLAUDE_API_KEY: "" };
   const r = spawnSync(process.execPath, [CLI, ...args], { cwd, env, encoding: "utf8", timeout: 180_000 });
   return { status: r.status, salida: (r.stdout ?? "") + (r.stderr ?? "") };
 }

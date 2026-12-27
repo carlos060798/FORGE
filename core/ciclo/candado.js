@@ -11,6 +11,8 @@ import * as path from 'path';
 
 /** Un candado más viejo que esto se considera huérfano aunque su pid exista (pid reutilizado). */
 const EDAD_MAXIMA_MS = 6 * 60 * 60 * 1000;
+/** Cada cuánto renueva su marca de tiempo quien lo tiene: una ejecución de más de 6 h no lo pierde. */
+const RENOVAR_CADA_MS = 10 * 60 * 1000;
 
 export class ErrorBloqueado extends Error {
   /** @param {string} que @param {number} pid */
@@ -52,6 +54,22 @@ function leer(archivo) {
   return e.tipo === 'ok' ? { pid: e.pid, ts: e.ts } : null;
 }
 
+/**
+ * Pone la hora actual en un candado propio, de una vez (archivo temporal y cambio de nombre). El de otro no se toca.
+ * @param {string} archivo
+ */
+function renovar(archivo) {
+  if (leer(archivo)?.pid !== process.pid) return;
+  const nuevo = `${archivo}.${process.pid}.renovar`;
+  try {
+    fs.writeFileSync(nuevo, JSON.stringify({ pid: process.pid, ts: Date.now() }), 'utf8');
+    fs.renameSync(nuevo, archivo);
+  } catch {
+    // Windows puede negar el cambio mientras otro lo lee: se reintenta en la vuelta siguiente
+    try { fs.unlinkSync(nuevo); } catch { /* no llegó a crearse */ }
+  }
+}
+
 /** Espera sin ocupar la CPU, de forma sincrona (adquirir es sincrono). */
 function esperar(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -89,9 +107,10 @@ function reclamar(archivo) {
 /**
  * @param {string} archivo  ruta del candado
  * @param {string} [que]    descripción para el mensaje de error
+ * @param {{ renovarCadaMs?: number }} [o]
  * @returns {() => void}    función que lo libera
  */
-export function adquirir(archivo, que = 'El recurso') {
+export function adquirir(archivo, que = 'El recurso', { renovarCadaMs = RENOVAR_CADA_MS } = {}) {
   fs.mkdirSync(path.dirname(archivo), { recursive: true });
   const unico = `${archivo}.${process.pid}.${Math.random().toString(36).slice(2)}`;
   fs.writeFileSync(unico, JSON.stringify({ pid: process.pid, ts: Date.now() }), 'utf8');
@@ -111,7 +130,10 @@ export function adquirir(archivo, que = 'El recurso') {
     for (let intento = 0; intento < 60; intento++) {
       try {
         fs.linkSync(unico, archivo);
-        return soltar;
+        // El temporizador no mantiene vivo el proceso; si este muere, deja de renovar y el pid ya no existe
+        const reloj = setInterval(() => renovar(archivo), renovarCadaMs);
+        reloj.unref();
+        return () => { clearInterval(reloj); soltar(); };
       } catch (e) {
         if (/** @type {any} */ (e).code !== 'EEXIST') throw e;
       }

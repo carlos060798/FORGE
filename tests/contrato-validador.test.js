@@ -56,7 +56,7 @@ describe("validar: palabras clave del subconjunto", () => {
 });
 
 describe("validar: el esquema se rechaza si usa algo fuera del subconjunto", () => {
-  for (const k of ["oneOf", "anyOf", "allOf", "not", "$ref", "patternProperties", "uniqueItems", "if", "prefixItems", "dependentRequired"]) {
+  for (const k of ["$ref", "patternProperties", "uniqueItems", "prefixItems", "dependentRequired", "dependentSchemas", "unevaluatedProperties"]) {
     test(`palabra clave no soportada: ${k}`, () => {
       assert.throws(() => validar({ type: "object", [k]: {} }, {}), /palabra clave no soportada/);
       assert.throws(() => comprobarEsquema({ properties: { a: { [k]: 1 } } }), new RegExp(k.replace("$", "\\$")));

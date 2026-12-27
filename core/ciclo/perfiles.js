@@ -101,8 +101,6 @@ export function intersectar(a, b) {
 function canonico(p) {
   return JSON.stringify({ ...p, herramientas: [...p.herramientas].sort(), rutasEscribir: { clase: p.rutasEscribir.clase, prefijos: p.rutasEscribir.prefijos === null ? null : [...p.rutasEscribir.prefijos].sort() } });
 }
-/** @param {Perfil} a @param {Perfil} b */
-export const mismoPerfil = (a, b) => canonico(a) === canonico(b);
 
 /**
  * Qué campos tiene `despues` más estrechos que `antes`.

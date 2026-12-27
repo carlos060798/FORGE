@@ -17,7 +17,7 @@ import { sesionSellada } from "../core/ciclo/sello.js";
 export const PLAN = '{"pasos":["x"],"archivosObjetivo":["src/a.js"]}';
 export const PRUEBAS = '```json\n{"archivos":[{"ruta":"tests/a.test.js","contenido":"import \'../src/a.js\';\\n"}]}\n```';
 export const BLOQUE = '```json\n{"archivos":[{"ruta":"src/nuevo.js","contenido":"export const n = 1;\\n"}]}\n```';
-export const TAREA = { id: "T1", agente: "desarrollador-backend", prompt: "Haz algo", archivos: ["src/a.js"] };
+export const TAREA = { id: "T1", agente: "desarrollador-backend", prompt: "Haz algo", archivos: ["src/a.js", "src/"] };
 export const PASA = { exitCode: 0, stdout: "# tests 1\n# pass 1\n" };
 export const FALLA = { exitCode: 1, stdout: "# tests 1\n# fail 1\n" };
 export const MODELO = "claude-sonnet-4-6";

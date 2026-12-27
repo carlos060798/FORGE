@@ -28,8 +28,11 @@ const EVIDENCIA = [
   /^Tests run: [1-9]\d*, Failures: 0/m,         // maven (surefire)
 ];
 
-/** Salidas forzadas al comienzo de línea: se ejecutan al importar el módulo. */
-const SALIDA_FORZADA = /^(?:process\.(?:exit|abort|reallyExit|kill)|os\._exit|os\.Exit|os\.kill|sys\.exit|Deno\.exit|exit|quit|raise\s+SystemExit|process\.on\s*\(\s*['"]exit['"])\s*\(?/m;
+/**
+ * Salidas forzadas al comienzo de línea: se ejecutan al importar el módulo. El límite de palabra
+ * final evita acusar nombres que solo empiezan igual (`quitarEspacios(`, `exitoso`).
+ */
+const SALIDA_FORZADA = /^(?:process\.(?:exit|abort|reallyExit|kill)|os\._exit|os\.Exit|os\.kill|sys\.exit|Deno\.exit|exit|quit|raise\s+SystemExit|process\.on\s*\(\s*['"]exit['"])(?![\w$])\s*\(?/m;
 
 /**
  * Pruebas que declaran unos archivos de prueba (JS/TS, Python, Go). Se cuenta por defecto: una prueba

@@ -13,6 +13,7 @@ import * as path from 'path';
 import { crearProvider, leerTimeoutLlmMs } from './llm-providers/index.js';
 import { esNivel } from './llm-providers/niveles.js';
 import { aClaude } from './instalacion/vocabulario-herramientas.js';
+import { ALIAS_RETIRADOS } from './instalacion/catalogo.js';
 
 const DEFAULT_GLOBAL_TIMEOUT_MS = 120_000;
 
@@ -150,9 +151,14 @@ export class AgentRegistry {
     }
   }
 
-  get(name)         { return this.agents.get(name); }
+  /** Un agente retirado se atiende con las instrucciones de su sustituto y conserva su nombre (E6-01). */
+  get(name) {
+    const sustituto = ALIAS_RETIRADOS.find((a) => a.tipo === 'agente' && a.nombre === name)?.sustituto.archivo;
+    const def = sustituto ? this.agents.get(sustituto) : undefined;
+    return def ? { ...def, name } : this.agents.get(name);
+  }
   getOrThrow(name)  {
-    const def = this.agents.get(name);
+    const def = this.get(name);
     if (!def) throw new Error(`Agente no encontrado: "${name}". Registrados: ${[...this.agents.keys()].join(', ')}`);
     return def;
   }
@@ -216,15 +222,27 @@ function datosCancelados(c) {
     : {};
 }
 
-function isRetryable(err) {
-  if (err instanceof Error) {
-    const msg = err.message.toLowerCase();
-    return msg.includes('429') || msg.includes('rate limit') ||
-           msg.includes('timeout') || msg.includes('econnreset') ||
-           msg.includes('enotfound') || msg.includes('503');
-  }
-  return false;
+/** Estados HTTP que se reintentan: demasiadas peticiones, tiempo del servidor y fallos 5xx. */
+const ESTADOS_REINTENTABLES = new Set([408, 429, 500, 502, 503, 504, 529]);
+/** Códigos de error de red que se reintentan (en el error o en su `cause`, como los da `fetch`). */
+const CODIGOS_RED_REINTENTABLES = new Set(['ECONNRESET', 'ENOTFOUND', 'ETIMEDOUT', 'ECONNREFUSED', 'EAI_AGAIN', 'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT']);
+
+/**
+ * AY-09: decide por el estado del error (`status`) o por el código de red, nunca por una palabra
+ * del mensaje (un texto que cite «429» no es un 429).
+ * @param {unknown} err
+ */
+export function esReintentable(err) {
+  if (!(err instanceof Error)) return false;
+  const e = /** @type {any} */ (err);
+  const estado = Number(e.status ?? e.statusCode);
+  if (Number.isInteger(estado) && estado > 0) return ESTADOS_REINTENTABLES.has(estado);
+  // El SDK de Anthropic marca los fallos de conexión por la clase del error, sin estado
+  if (e.name === 'APIConnectionError' || e.name === 'APIConnectionTimeoutError') return true;
+  const codigo = e.code ?? e.cause?.code;
+  return typeof codigo === 'string' && CODIGOS_RED_REINTENTABLES.has(codigo);
 }
+const isRetryable = esReintentable;
 
 export class LlmAgentAdapter {
   /**
@@ -372,9 +390,4 @@ export function createAgentRegistry(forgeRoot) {
   const registry = new AgentRegistry();
   registry.load(path.join(forgeRoot, 'agents'));
   return registry;
-}
-
-/** @param {object} def @param {string} [apiKey] */
-export function createAgent(def, apiKey) {
-  return new LlmAgentAdapter(def, apiKey);
 }

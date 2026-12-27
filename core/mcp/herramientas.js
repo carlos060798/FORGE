@@ -19,6 +19,9 @@ import { cola, redactarFormatos } from '../ciclo/redactar.js';
 import { comoArchivo } from '../ciclo/dato-no-confiable.js';
 import { Respaldo } from '../ciclo/respaldo.js';
 import { clasificar } from '../ciclo/router.js';
+import { detalleDeAlcance, fueraDeAlcance } from '../ciclo/alcance.js';
+import { cargarTareas } from '../tareas.js';
+import { leerEstadoProyecto } from '../state-store.js';
 
 export const MAX_LECTURA_BYTES = 256 * 1024;
 export const MAX_ESCRITURA_BYTES = 1024 * 1024;
@@ -44,6 +47,19 @@ export const MOTIVOS = {
 
 const error = (texto) => ({ texto, error: true });
 
+/**
+ * D2-08 sin que quien llama diga en qué tarea está: si TODAS las tareas abiertas declaran `archivos`, una ruta tiene que
+ * caber en alguna. Con una sin `archivos`, o sin tareas, no hay control. Un estado o una lista que no se pueden leer lanzan.
+ * @param {string} cwd @param {string} ruta
+ * @returns {object|undefined}  la tarea contra la que se juzga la escritura
+ */
+function alcanceDeLaEscritura(cwd, ruta) {
+  const { tareas } = cargarTareas(cwd, leerEstadoProyecto(cwd));
+  const declaran = /** @type {any[]} */ (tareas).filter((t) => Array.isArray(t.archivos) && t.archivos.length > 0);
+  if (declaran.length === 0 || declaran.length < tareas.length) return undefined;
+  return declaran.find((t) => fueraDeAlcance(t, [ruta]).length === 0) ?? declaran[0];
+}
+
 /** @param {string} tipo */
 function ocupado(tipo) {
   return error(`El proyecto está ocupado: ${tipo}. Espera a que termine y vuelve a intentarlo.`);
@@ -59,6 +75,7 @@ function ocupado(tipo) {
  *   crearRunner?: () => Promise<{ test: (cwd: string) => Promise<any> }>,
  *   dirMotor?: string,
  *   vetadas?: string[],
+ *   leerVetadas?: () => string[],
  * }} opciones
  * @returns {import('./protocolo.js').Herramienta[]}
  */
@@ -68,6 +85,12 @@ export function crearHerramientas(opciones) {
   const respaldo = new Respaldo(cwd, path.join(dirMotor, 'respaldo', 'mcp'));
   /** @type {{ test: (cwd: string) => Promise<any> } | null} */
   let runner = opciones.runner ?? null;
+  // Rutas protegidas del proyecto: se leen en cada llamada; si no se pueden leer, no se lee ni se escribe nada
+  const vetadasActuales = () => {
+    if (!opciones.leerVetadas) return { ok: true, vetadas: opciones.vetadas };
+    try { return { ok: true, vetadas: [...(opciones.vetadas ?? []), ...opciones.leerVetadas()] }; } catch { return { ok: false, vetadas: undefined }; }
+  };
+  const SIN_PROTEGIDAS = 'La lista de rutas protegidas de .sdd/sdd.config.yaml no se puede leer entera: no se lee ni se escribe nada. La persona puede ver la línea con «fragua config validate».';
 
   return [
     {
@@ -127,7 +150,9 @@ export function crearHerramientas(opciones) {
         additionalProperties: false,
       },
       async ejecutar({ ruta }) {
-        const v = validarRuta(cwd, ruta, { vetadas: opciones.vetadas });
+        const protegidas = vetadasActuales();
+        if (!protegidas.ok) return error(SIN_PROTEGIDAS);
+        const v = validarRuta(cwd, ruta, { vetadas: protegidas.vetadas });
         let rutaPosix = null;
         if (v.ok === false) {
           // Los manifiestos y la configuración se pueden leer aunque no se puedan escribir
@@ -164,6 +189,7 @@ export function crearHerramientas(opciones) {
         + 'y no aplica cambios en dependencias (package.json, requirements.txt…) ni en configuración que otras herramientas ejecutan solas (.github/, .husky/, conftest.py, *.config.js…): '
         + 'esos cambios requieren revisión humana. '
         + 'El rol "implementacion" (por defecto) no puede escribir archivos de prueba; el rol "pruebas" solo puede escribir archivos de prueba. '
+        + 'Si todas las tareas abiertas declaran "archivos", el código solo se escribe dentro de ellos. '
         + 'Guarda un respaldo del contenido anterior.',
       inputSchema: {
         type: 'object',
@@ -179,13 +205,21 @@ export function crearHerramientas(opciones) {
         if (Buffer.byteLength(contenido, 'utf8') > MAX_ESCRITURA_BYTES) {
           return error(`El contenido supera el máximo de ${MAX_ESCRITURA_BYTES / 1024} KB.`);
         }
+        const protegidas = vetadasActuales();
+        if (!protegidas.ok) return error(SIN_PROTEGIDAS);
+        let alcance;
+        try { alcance = alcanceDeLaEscritura(cwd, ruta); } catch {
+          return error(`No se escribió "${ruta}": no se puede leer .sdd/estado.json para saber qué archivos admiten las tareas abiertas.`);
+        }
         const r = aplicarArchivos(cwd, [{ ruta, contenido }], {
+          ...(alcance ? { alcance } : {}),
           rol: rol === 'pruebas' ? 'qa' : 'coder',
-          vetadas: opciones.vetadas,
+          vetadas: protegidas.vetadas,
           antesDeEscribir: (rutaPosix) => respaldo.registrar(rutaPosix),
         });
         if (r.rechazados.length > 0) {
           const { motivo } = r.rechazados[0];
+          if (motivo === 'alcance') return error(`No se escribió "${ruta}". ${detalleDeAlcance([ruta])}`);
           return error(`No se escribió "${ruta}": ${MOTIVOS[motivo] ?? motivo}.${r.requiereRevision ? ' Pide a una persona que lo revise y lo aplique.' : ''}`);
         }
         const [e] = r.escritos;

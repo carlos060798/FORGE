@@ -1,19 +1,73 @@
+---
+version: alpha
+name: Bold Brutalist
+colors:
+  fondo: "#0A0A0A"
+  superficie: "#141414"
+  texto: "#F5F5F5"
+  texto-secundario: "#A0A0A0"
+  acento: "#F0E040"
+  texto-sobre-acento: "#0A0A0A"
+  borde-campo: "#808080"
+  foco: "#F5F5F5"
+  error: "#FF6B6B"
+  exito: "#39FF14"
+colors-dark:
+  fondo: "#000000"
+  superficie: "#101010"
+  texto: "#FFFFFF"
+  texto-secundario: "#B3B3B3"
+  acento: "#F0E040"
+  texto-sobre-acento: "#000000"
+  borde-campo: "#8C8C8C"
+  foco: "#FFFFFF"
+  error: "#FF6B6B"
+  exito: "#39FF14"
+typography:
+  principal: "'Space Grotesk', system-ui, sans-serif"
+  apoyo: "'Space Mono', ui-monospace, monospace"
+  cuerpo: 16px
+  ratio: 1.333
+  interlineado: 1.5
+spacing:
+  base: 4px
+  escala: [4, 8, 16, 32, 48, 64, 80]
+rounded:
+  control: 0px
+  contenedor: 0px
+contrast-pairs:
+  - [texto, fondo, 4.5]
+  - [texto, superficie, 4.5]
+  - [texto-secundario, fondo, 4.5]
+  - [texto-sobre-acento, acento, 4.5]
+  - [acento, fondo, 4.5]
+  - [borde-campo, fondo, 3]
+  - [foco, fondo, 3]
+fonts:
+  - familia: "Space Grotesk"
+    licencia: "OFL-1.1"
+    url-licencia: "https://github.com/google/fonts/blob/main/ofl/spacegrotesk/OFL.txt"
+  - familia: "Space Mono"
+    licencia: "OFL-1.1"
+    url-licencia: "https://github.com/google/fonts/blob/main/ofl/spacemono/OFL.txt"
+---
+
 # DESIGN SYSTEM: Bold Brutalist
 
 > **Dirección**: Impactante, directo, sin adornos. Colores saturados, tipografía masiva, estructura visible. Honesto sobre lo que es.
 
----
-
-## 1. Visual Theme & Atmosphere
+## Resumen (Overview)
 
 El diseño no esconde nada. Estructura visible, bordes duros, peso tipográfico máximo.
 No busca gustar — busca impactar. Funcional y agresivamente visual.
 
 **Palabras clave**: impactante · directo · audaz · sin excusas · estructural · honesto
 
----
+### Instrucciones para quien genera la pantalla
 
-## 2. Color Palette & Roles
+> Usa el sistema Bold Brutalist: fondo casi negro (#0A0A0A), texto casi blanco (#F5F5F5), acento amarillo brillante (#F0E040) solo en 1–2 elementos. Space Grotesk para headings (700–900 weight, UPPERCASE), Space Mono para UI y labels. Bordes duros (border-radius: 0), offset shadows en botones y cards (4–8px sin blur). Sin gradientes. Sin bordes redondeados. Sin fuentes serif. El diseño se siente como un cartel de propaganda bien ejecutado: impactante, directo, sin decoración innecesaria.
+
+## Colores (Colors)
 
 ```css
 /* Fondos */
@@ -25,7 +79,7 @@ No busca gustar — busca impactar. Funcional y agresivamente visual.
 /* Texto */
 --text-primary:  #F5F5F5;   /* casi blanco */
 --text-secondary:#A0A0A0;   /* gris medio */
---text-muted:    #5A5A5A;   /* deshabilitados */
+--text-muted:    #909090;   /* deshabilitados */
 --text-inverse:  #0A0A0A;   /* sobre fondos claros */
 
 /* Acento — uno solo, saturado */
@@ -36,7 +90,7 @@ No busca gustar — busca impactar. Funcional y agresivamente visual.
 /* Estado */
 --success:       #39FF14;   /* verde neón */
 --warning:       #FF6B00;   /* naranja */
---error:         #FF2D2D;   /* rojo */
+--error:         #FF544B;   /* rojo */
 --info:          #00BFFF;   /* azul cielo */
 
 /* Bordes — el alma del brutalismo */
@@ -45,9 +99,9 @@ No busca gustar — busca impactar. Funcional y agresivamente visual.
 --border-accent: #F0E040;   /* borde amarillo para acción */
 ```
 
----
+Los valores que mandan son los tokens de arriba (`colors` y `colors-dark`), con sus pares de contraste calculados; el bloque anterior es la paleta de trabajo. El tema base de esta dirección ya es oscuro; `colors-dark` es la variante en negro puro.
 
-## 3. Typography Rules
+## Tipografía (Typography)
 
 ```css
 /* Fuentes — pesadas, directas */
@@ -77,9 +131,51 @@ No busca gustar — busca impactar. Funcional y agresivamente visual.
 - Labels/UI: Space Mono, 12px, uppercase, letter-spacing 0.1em
 - Nunca itálica (el brutalismo es recto)
 
----
+Escala fluida: título `clamp(2rem, 1rem + 6vw, 5rem)`; el cuerpo no baja de 16px.
 
-## 4. Component Stylings
+## Composición (Layout)
+
+- **Grid**: 12 columnas, gutter 20px, max-width 1280px (más amplio que lo usual)
+- **Bordes como estructura**: los contenedores usan `border: 2px solid` para delimitar secciones, no padding ni colores de fondo
+- **Asimetría intencional**: hero con texto gigante izquierda + elemento visual derecha sin margen entre ellos
+- **Espaciado**: mínimo 32px entre secciones, máximo 80px — no tan generoso como editorial
+- **Columnas de texto**: max 60 caracteres por línea (legibilidad en texto masivo)
+
+### Anchos
+
+```
+Desktop  (≥1024px): layout full-width, headings masivos, offset shadows completos
+Tablet   (640–1023px): headings reducidos (max 40px), shadows más pequeños
+Mobile   (<640px): 1 col, headings 28–32px, sin offset shadow (tap targets), padding lateral 16px
+```
+
+## Elevación y profundidad (Elevation & Depth)
+
+```css
+/* El offset shadow ES la profundidad en brutalismo */
+--shadow-offset-sm: 3px 3px 0;    /* elementos pequeños */
+--shadow-offset-md: 6px 6px 0;    /* cards, modales */
+--shadow-offset-lg: 8px 8px 0;    /* elementos hero */
+
+/* Color del shadow: blanco sobre negro, amarillo para accent */
+/* Nunca sombras difusas (box-shadow blur > 0 es raro) */
+```
+
+## Formas (Shapes)
+
+Radio 0 en todo; bordes de 2 px y sombra desplazada sin difuminado.
+
+## Movimiento (Motion & Micro-interaction)
+
+Pulsar un botón recorta su sombra en 100 ms; no hay fundidos ni deslizamientos.
+
+Con `prefers-reduced-motion: reduce` no hay desplazamientos: el cambio de estado es instantáneo o un fundido corto.
+
+## Voz y contenido (Voice & Content Strategy)
+
+Directa, en imperativo y sin adornos; titulares de tres a cinco palabras.
+
+## Componentes (Components)
 
 ### Botones — el elemento más característico
 ```css
@@ -177,33 +273,7 @@ No busca gustar — busca impactar. Funcional y agresivamente visual.
 }
 ```
 
----
-
-## 5. Layout Principles
-
-- **Grid**: 12 columnas, gutter 20px, max-width 1280px (más amplio que lo usual)
-- **Bordes como estructura**: los contenedores usan `border: 2px solid` para delimitar secciones, no padding ni colores de fondo
-- **Asimetría intencional**: hero con texto gigante izquierda + elemento visual derecha sin margen entre ellos
-- **Espaciado**: mínimo 32px entre secciones, máximo 80px — no tan generoso como editorial
-- **Columnas de texto**: max 60 caracteres por línea (legibilidad en texto masivo)
-
----
-
-## 6. Depth & Elevation
-
-```css
-/* El offset shadow ES la profundidad en brutalismo */
---shadow-offset-sm: 3px 3px 0;    /* elementos pequeños */
---shadow-offset-md: 6px 6px 0;    /* cards, modales */
---shadow-offset-lg: 8px 8px 0;    /* elementos hero */
-
-/* Color del shadow: blanco sobre negro, amarillo para accent */
-/* Nunca sombras difusas (box-shadow blur > 0 es raro) */
-```
-
----
-
-## 7. Do's and Don'ts
+## Sí y no (Do's and Don'ts)
 
 **✅ Hacer:**
 - Headings en UPPERCASE masivos (56px+)
@@ -221,19 +291,3 @@ No busca gustar — busca impactar. Funcional y agresivamente visual.
 - Itálica
 - Imágenes de stock genéricas (mejor sin imagen que con una mala)
 - Fondos claros (este sistema es dark-first)
-
----
-
-## 8. Responsive Behavior
-
-```
-Desktop  (≥1024px): layout full-width, headings masivos, offset shadows completos
-Tablet   (640–1023px): headings reducidos (max 40px), shadows más pequeños
-Mobile   (<640px): 1 col, headings 28–32px, sin offset shadow (tap targets), padding lateral 16px
-```
-
----
-
-## 9. Agent Prompt Guide
-
-> Usa el sistema Bold Brutalist: fondo casi negro (#0A0A0A), texto casi blanco (#F5F5F5), acento amarillo brillante (#F0E040) solo en 1–2 elementos. Space Grotesk para headings (700–900 weight, UPPERCASE), Space Mono para UI y labels. Bordes duros (border-radius: 0), offset shadows en botones y cards (4–8px sin blur). Sin gradientes. Sin bordes redondeados. Sin fuentes serif. El diseño se siente como un cartel de propaganda bien ejecutado: impactante, directo, sin decoración innecesaria.

@@ -39,6 +39,42 @@ export class ErrorSdkAusente extends Error {
   }
 }
 
+/** La vía por suscripción necesita el programa oficial de la herramienta y no se encuentra. */
+export class ErrorProgramaAusente extends ErrorSdkAusente {
+  /** @param {string} proveedor @param {string} programa @param {string} variable */
+  constructor(proveedor, programa, variable) {
+    super(proveedor, programa);
+    this.message = `"${proveedor}" usa tu suscripción a través del programa «${programa}», y no se encuentra. No se llamó a ningún modelo. ` +
+      `Instálalo e inicia sesión en él, indica su ruta con ${variable} en tu entorno, o elige otra forma (fragua config set llm.provider <nombre>).`;
+    this.name = 'ErrorProgramaAusente';
+  }
+}
+
+/** La suscripción no se puede usar ahora: falta el permiso de la persona o se alcanzó el tope. */
+export class ErrorSuscripcion extends Error {}
+
+/** Se alcanzó el tope del día de la vía por suscripción. */
+export class ErrorTopeDeSuscripcion extends ErrorSuscripcion {
+  /** @param {string} detalle */
+  constructor(detalle) {
+    super();
+    this.message = `Tope de la suscripción alcanzado: ${detalle}. No se llamó a ningún modelo. ` +
+      'Sigue mañana, o súbelo tú en tu terminal (te pedirá un código): fragua config set suscripcion.llamadas_dia <N> (o suscripcion.tokens_dia).';
+    this.name = 'ErrorTopeDeSuscripcion';
+  }
+}
+
+/** El proyecto pide la suscripción y la persona no la ha elegido en este equipo: no se gasta. */
+export class ErrorSuscripcionSinPermiso extends ErrorSuscripcion {
+  /** @param {string} proveedor */
+  constructor(proveedor) {
+    super();
+    this.message = `Este proyecto pide «${proveedor}», que gasta TU suscripción, y no lo has elegido en este equipo. No se llamó a ningún modelo. ` +
+      `Si lo quieres, ejecuta tú en tu terminal (te pedirá un código): fragua config set llm.provider ${proveedor}`;
+    this.name = 'ErrorSuscripcionSinPermiso';
+  }
+}
+
 /**
  * No hay proveedor configurado ni credenciales de ninguno: se detiene en vez de elegir uno por su cuenta (Principio III: ningún
  * módulo fija un proveedor; decisión D4 del dueño, spec 2026-12-01-independencia-del-anfitrion).
@@ -46,8 +82,8 @@ export class ErrorSdkAusente extends Error {
 export class ErrorProveedorNoConfigurado extends Error {
   constructor() {
     super(
-      'No hay proveedor de modelos configurado ni credencial, así que no se llamó a ningún modelo. Fragua no elige uno por ti.\n' +
-      'Qué hacer: fragua config set llm.provider <anthropic|openai|ollama|gemini> (o FRAGUA_LLM_PROVIDER en tu entorno), o define ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY u OLLAMA_BASE_URL.',
+      'No hay proveedor de modelos configurado ni credencial: no se llamó a ninguno y Fragua no elige por ti.' + String.fromCharCode(10) +
+      'Qué hacer: fragua config set llm.provider <suscripcion-claude|suscripcion-codex|anthropic|openai|gemini|ollama> (o FRAGUA_LLM_PROVIDER), o define ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY u OLLAMA_BASE_URL.',
     );
     this.name = 'ErrorProveedorNoConfigurado';
     this.code = 'proveedor_no_configurado';

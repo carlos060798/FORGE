@@ -4,7 +4,7 @@
  * Cubre CA-002-01 a CA-002-05 de la spec 2026-10-09-validacion-modelo-real.
  */
 
-import { test, describe } from "node:test";
+import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -58,6 +58,9 @@ describe("lector de secciones — claves con guiones, puntos y comillas", () => 
 });
 
 describe("CA-002-01: modelos y precios de la configuración mandan sobre la lista incluida", () => {
+  // E1-01: el precio propio de un modelo fuera de la tabla solo vale con el permiso de la persona en su entorno
+  before(() => { process.env.FRAGUA_PRECIOS_PROPIOS = "modelo-nuevo-1.0"; });
+  after(() => { delete process.env.FRAGUA_PRECIOS_PROPIOS; });
   const YAML = [
     "modelos:",
     "  sonnet: claude-sonnet-5-5",

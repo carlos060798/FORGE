@@ -74,10 +74,11 @@ describe("F5.3 — implementador (rol coder): cinco herramientas, sin escribir p
   });
 
   test("en bloque no reescribe las pruebas del tester: se rechaza como prueba inmutable", async () => {
-    const e = entorno({ motor: { implementador: "bloque" }, bloque: ['```json\n{"archivos":[{"ruta":"tests/a.test.js","contenido":"// cambiado\\n"}]}\n```'], ejecuciones: [FALLA] });
+    const e = entorno({ motor: { implementador: "bloque" }, bloque: ['```json\n{"archivos":[{"ruta":"tests/a.test.js","contenido":"// cambiado\\n"}]}\n```', '```json\n{"archivos":[{"ruta":"tests/a.test.js","contenido":"// cambiado\\n"}]}\n```'], ejecuciones: [FALLA] });
     const r = await e.nuevoCiclo().ejecutar(TAREA);
     assert.equal(r.estado.revision?.motivo, "salida_invalida");
-    assert.deepEqual(tipos(e, "ciclo:escritura_rechazada").map((/** @type {any} */ x) => x.payload.motivo), ["prueba_inmutable"]);
+    assert.deepEqual(tipos(e, "ciclo:escritura_rechazada").map((/** @type {any} */ x) => x.payload.motivo), ["prueba_inmutable", "prueba_inmutable"]);
+    assert.match(String(r.estado.revision?.detalle), /2 veces seguidas/);
     assert.ok(!leer(e.cwd, "tests/a.test.js").includes("// cambiado"), "la prueba no cambió");
   });
 

@@ -243,19 +243,18 @@ function fragua(cwd, args, input = "") {
   return { codigo: r.status, salida: `${r.stdout ?? ""}\n${r.stderr ?? ""}` };
 }
 
-/** Las seis de riesgo y la confirmación con Enter; `programas` es la séptima. Perfil, nivel y sesión, Enter. */
-const respuestas = (/** @type {string} */ programas) => ["", "", "", "", "", "", programas, "", "", "", ""].map((l) => `${l}\n`).join("");
+/** Las seis de riesgo con Enter; `programas` es la séptima. Confirmación y nivel, Enter. */
+const respuestas = (/** @type {string} */ programas) => ["", "", "", "", "", "", programas, "", ""].map((l) => `${l}\n`).join("");
 
 describe("CA-003: quien no programa", () => {
-  for (const [programas, perfil] of /** @type {const} */ ([["3", "guiado"], ["1", "experto"], ["", "experto"]])) {
-    test(`CA-003-01: con la respuesta «${programas || "Enter"}» a si programa, Enter deja el perfil ${perfil}`, () => {
+  for (const [programas, perfil] of /** @type {const} */ ([["3", "guiado"], ["1", "tecnico"], ["", "guiado"]])) {
+    test(`CA-003-01: con la respuesta «${programas || "Enter"}» a si programa, la ruta queda en ${perfil}`, () => {
       const dir = temporal("panel-guiado-");
       const r = fragua(dir, ["init", "--guided"], respuestas(programas));
       assert.equal(r.codigo, 0, r.salida);
-      assert.match(r.salida, new RegExp(`Perfil:\\s+${perfil}`));
-      assert.match(readFileSync(join(dir, ".sdd", "sdd.config.yaml"), "utf8"), new RegExp(`^perfil: ${perfil}`, "m"));
-      const pregunta = r.salida.slice(r.salida.indexOf("¿Cómo prefieres trabajar?"), r.salida.indexOf("¿Qué balance"));
-      assert.doesNotMatch(pregunta, /\/sdd(?![.\w])/, pregunta);
+      assert.match(r.salida, new RegExp(`Ruta:\\s+${perfil}`));
+      assert.match(readFileSync(join(dir, ".sdd", "sdd.config.yaml"), "utf8"), new RegExp(`^ruta: ${perfil}`, "m"));
+      assert.doesNotMatch(r.salida, /¿Cómo prefieres trabajar\?/);
     });
   }
 });

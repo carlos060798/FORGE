@@ -39,6 +39,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { fijarVariable } from '../core/entorno.js';
 import { INTEGRACIONES } from '../core/instalacion/herramientas-destino.js';
 import { validarSkill } from '../core/instalacion/skills-de-comandos.js';
 import { FORMATOS_NATIVOS } from '../core/instalacion/agentes-nativos.js';
@@ -88,6 +89,8 @@ function correr(args, cwd, env) {
 /** Entorno con HOME falso y `fragua` simulado (apunta a este árbol) en el PATH. */
 function entornoDe(home, bin) {
   const env = { ...process.env, HOME: home, USERPROFILE: home, FORGE_LLM_PROVIDER: 'stub', ANTHROPIC_API_KEY: '', CLAUDE_API_KEY: '', FRAGUA_AGENTE: '', FORGE_AGENTE: '', CLAUDE_AGENT_NAME: '' };
+  // J-03: el estado del usuario (claves, modos, persona) tampoco va al real; en Windows no basta con cambiar HOME
+  fijarVariable('HOME', join(home, '..', 'estado-del-usuario'), env);
   const clavePath = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? 'PATH';
   env[clavePath] = bin + (process.platform === 'win32' ? ';' : ':') + (env[clavePath] ?? '');
   return env;

@@ -15,6 +15,7 @@
  */
 
 import { spawn, spawnSync } from 'node:child_process';
+import { ENTORNO_DE_BUSQUEDA, buscarPrograma, rutaDeSistema } from '../programas.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -94,10 +95,11 @@ export function descendientes(tabla, raiz) {
   return [...vistos];
 }
 
-/** La tabla de procesos en POSIX: `ps` o, si no está, `/proc`. Vacía si no se puede leer. @returns {[number, number][]} */
-function tablaDeProcesos() {
-  const r = spawnSync('ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8', timeout: 5000 });
-  if (r.status === 0) {
+/** La tabla de procesos en POSIX: `ps` o, si no está, `/proc`. Vacía si no se puede leer. @param {string} [proyecto] @returns {[number, number][]} */
+function tablaDeProcesos(proyecto) {
+  const ps = buscarPrograma('ps', { proyecto });
+  const r = ps === null ? null : spawnSync(ps, ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8', timeout: 5000 });
+  if (r?.status === 0) {
     return r.stdout.split('\n').map((l) => l.trim().split(/\s+/).map(Number)).filter((f) => f.length === 2 && f.every(Number.isInteger)).map((f) => [f[0], f[1]]);
   }
   /** @type {[number, number][]} */
@@ -124,15 +126,15 @@ function senalar(pid, senal) {
  * Termina el proceso y todos los que lanzó, mientras el proceso aún existe.
  * Windows: `taskkill /t` recorre el árbol por el padre. POSIX: el proceso encabeza su propio grupo, pero un descendiente
  * puede haberse puesto en otro; antes de matar se detiene el grupo (para que no nazcan más) y se buscan por el padre.
- * @param {number} pid
+ * @param {number} pid @param {string} [proyecto]
  */
-function terminarArbol(pid) {
+function terminarArbol(pid, proyecto) {
   if (process.platform === 'win32') {
-    spawnSync('taskkill', ['/pid', String(pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' });
+    spawnSync(rutaDeSistema('taskkill.exe'), ['/pid', String(pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' });
     return;
   }
   senalar(-pid, 'SIGSTOP');
-  const otros = descendientes(tablaDeProcesos(), pid);
+  const otros = descendientes(tablaDeProcesos(proyecto), pid);
   for (const otro of otros) senalar(otro, 'SIGSTOP');
   senalar(-pid, 'SIGKILL');
   for (const otro of otros) senalar(otro, 'SIGKILL');
@@ -232,7 +234,7 @@ function activarEntorno(env, entorno) {
 
 /**
  * @param {string[]} partes  ejecutable y argumentos
- * @param {{ cwd: string, env: Record<string, string>, timeoutMs: number, salidaMaxBytes: number }} o
+ * @param {{ cwd: string, env: Record<string, string>, timeoutMs: number, salidaMaxBytes: number, proyecto?: string }} o
  * @returns {Promise<{ exitCode: number|null, stdout: string, stderr: string, timedOut: boolean, infraError: boolean }>}
  */
 function ejecutarEnEquipo(partes, o) {
@@ -250,7 +252,7 @@ function ejecutarEnEquipo(partes, o) {
         return Promise.resolve({ exitCode: null, stdout: '', stderr: 'El comando de pruebas tiene comillas, % o saltos de línea que no se pueden pasar con seguridad en Windows.', timedOut: false, infraError: true });
       }
       const linea = [ruta, ...argumentos].map((a) => `"${a.replace(/\\+$/, '$&$&')}"`).join(' ');
-      ejecutable = process.env.ComSpec ?? 'cmd.exe';
+      ejecutable = process.env.ComSpec ?? rutaDeSistema('cmd.exe');
       argumentos = ['/d', '/s', '/c', `"${linea}"`];
       literal = true;
     }
@@ -268,7 +270,7 @@ function ejecutarEnEquipo(partes, o) {
     let agotado = false;
     let terminado = false;
     /** @type {NodeJS.Timeout|undefined} */ let gracia;
-    const reloj = setTimeout(() => { if (marcha?.proceso.cortado) return; agotado = true; if (hijo.pid) terminarArbol(hijo.pid); }, o.timeoutMs);
+    const reloj = setTimeout(() => { if (marcha?.proceso.cortado) return; agotado = true; if (hijo.pid) terminarArbol(hijo.pid, o.proyecto ?? o.cwd); }, o.timeoutMs);
     const fin = (/** @type {number|null} */ codigo, /** @type {string} */ error = '') => {
       if (terminado) return;
       terminado = true;
@@ -320,7 +322,7 @@ export class RunnerLocal extends SandboxRunner {
       try {
         crearCopia(cwd, copia, { excluir: this.o.excluir, privada: true });
         const propio = enlazarDependencias(proyecto, copia);
-        env = entornoSinCredenciales(process.env, path.join(proyecto, 'node_modules', '.bin'));
+        env = { ...entornoSinCredenciales(process.env, path.join(proyecto, 'node_modules', '.bin')), ...ENTORNO_DE_BUSQUEDA };
         if (propio) env = activarEntorno(env, propio);
         partes = dividirComando(this.o.testCmd);
         if (partes.length === 0) throw new Error('No hay comando de pruebas');
@@ -328,7 +330,7 @@ export class RunnerLocal extends SandboxRunner {
         return devolver({ exitCode: null, stderr: `No se pudieron preparar las pruebas: ${e instanceof Error ? e.message : e}`, infraError: true });
       }
       return devolver(await ejecutarEnEquipo(partes, {
-        cwd: copia,
+        cwd: copia, proyecto: cwd,
         env,
         timeoutMs: this.o.timeoutMs ?? 120_000,
         salidaMaxBytes: this.o.salidaMaxBytes ?? 1_048_576,

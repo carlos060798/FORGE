@@ -48,7 +48,7 @@ describe("init --modo y --persona (CA-001)", () => {
     assert.equal(leerModoDeYaml(config(cwd)).riesgo, "mvp");
     assert.equal(JSON.parse(readFileSync(join(u.home, "persona.json"), "utf8")).persona, "individual");
     assert.doesNotMatch(config(cwd), /^\s*persona\s*:/m);
-    assert.equal(commandos(cwd), 6);
+    assert.equal(commandos(cwd), 7); // camino principal + /sdd.diseñar (ruta guiada)
   });
 
   test("CA-001-05: la persona «experto» instala todas las órdenes", () => {
@@ -60,8 +60,9 @@ describe("init --modo y --persona (CA-001)", () => {
   });
 
   for (const [nombre, args, patron] of /** @type {[string, string[], RegExp][]} */ ([
-    ["un modo que no existe", ["--modo", "gigante"], /prototipo.*personal.*mvp/],
-    ["--modo sin valor", ["--modo"], /prototipo.*personal.*mvp/],
+    // E1-11: el boceto («prototipo») no se ofrece al instalar, así que no se anuncia como valor válido
+    ["un modo que no existe", ["--modo", "gigante"], /Valores: personal.*mvp/],
+    ["--modo sin valor", ["--modo"], /Valores: personal.*mvp/],
     ["el boceto, que aún no se ofrece", ["--modo", "prototipo"], /Qué hacer/],
     ["una persona que no existe", ["--persona", "jefe"], /guiado.*individual.*experto/],
     ["--modo junto con --guided", ["--modo", "mvp", "--guided"], /Qué hacer/],
@@ -99,7 +100,7 @@ describe("init --modo y --persona (CA-001)", () => {
     assert.equal(leerModoDeYaml(config(cwd)).riesgo, "mvp");
     assert.ok(commandos(cwd) > 30);
     assert.match(r.salida, /--preset startup[^\n]*--modo mvp/);
-    assert.match(r.salida, /--perfil completo[^\n]*--persona experto/);
+    assert.match(r.salida, /--perfil completo[^\n]*--ruta tecnico/);
     assert.ok(!existsSync(join(u.home, "persona.json")), "el alias no escribe en el estado del usuario");
   });
 
@@ -159,7 +160,7 @@ describe("graduación (CA-002-02)", () => {
     const cwd = conConfig("modo:\n  riesgo: personal\n");
     const r = ejecutar(cwd, ["doctor"]);
     assert.equal(r.status, 0, r.salida);
-    assert.match(r.salida, /Modo: personal[^\n]*persona: individual/);
+    assert.match(r.salida, /Modo: personal/);
     assert.match(r.salida, /Para pasar a «MVP serio» \(mvp\)/);
     assert.match(r.salida, /\[existe\]/);
     assert.match(r.salida, /\[falta\]/);

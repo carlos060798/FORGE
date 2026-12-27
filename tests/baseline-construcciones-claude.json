@@ -1,6 +1,13 @@
 {
   "_nota": "Baseline de construcciones propias de Claude Code en el fuente (commands/, agents/, skills/). Trinquete de tests/adaptacion-garantias.test.js (CA-N03): una construcción nueva o una cuenta que sube falla; si baja, se actualiza este archivo a propósito. Medido el 2026-12-03 con tests/ayudas/medir-construcciones.js.",
   "archivos": {
+    "agents/arquitecto.md": {},
+    "agents/asesor-datos.md": {},
+    "agents/critico.md": {},
+    "agents/disenador-api.md": {},
+    "agents/seguridad.md": {
+      "$ARGUMENTS": 1
+    },
     "commands/compact.md": {
       "allowed-tools:": 1
     },
@@ -120,13 +127,6 @@
       "Task(": 1,
       "allowed-tools:": 1
     },
-    "agents/arquitecto.md": {},
-    "agents/asesor-datos.md": {},
-    "agents/critico.md": {},
-    "agents/disenador-api.md": {},
-    "agents/seguridad.md": {
-      "$ARGUMENTS": 1
-    },
     "skills/adr-indexer/SKILL.md": {
       "agent-memory.js": 2,
       "allowed-tools:": 1
@@ -135,6 +135,9 @@
       "allowed-tools:": 1
     },
     "skills/constitucion-constraint/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/critica-con-ojo-externo/SKILL.md": {
       "allowed-tools:": 1
     },
     "skills/critica-diseno/SKILL.md": {
@@ -149,16 +152,31 @@
     "skills/descubrir-idea/SKILL.md": {
       "allowed-tools:": 1
     },
+    "skills/design-md/SKILL.md": {
+      "allowed-tools:": 1
+    },
     "skills/deteccion-stack/SKILL.md": {
       "allowed-tools:": 1
     },
+    "skills/diagramas/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/direccion-de-arte/SKILL.md": {
+      "allowed-tools:": 1
+    },
     "skills/effort-router/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/eleccion-tecnologia/SKILL.md": {
       "allowed-tools:": 1
     },
     "skills/elegir-direccion/SKILL.md": {
       "allowed-tools:": 1
     },
     "skills/enrutador-agentes/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/entrevista-de-diseno/SKILL.md": {
       "allowed-tools:": 1
     },
     "skills/explicame/SKILL.md": {
@@ -176,7 +194,13 @@
     "skills/indexar-proyecto/SKILL.md": {
       "allowed-tools:": 1
     },
+    "skills/interfaz-base/SKILL.md": {
+      "allowed-tools:": 1
+    },
     "skills/interpretar-idea/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/marca-desde-cero/SKILL.md": {
       "allowed-tools:": 1
     },
     "skills/mejorar-prompt/SKILL.md": {
@@ -184,6 +208,9 @@
     },
     "skills/memory-compactor/SKILL.md": {
       "agent-memory.js": 1,
+      "allowed-tools:": 1
+    },
+    "skills/microtexto/SKILL.md": {
       "allowed-tools:": 1
     },
     "skills/modo-guiado/SKILL.md": {
@@ -198,6 +225,12 @@
     },
     "skills/orquestacion-ptc/SKILL.md": {
       "subagente": 4,
+      "allowed-tools:": 1
+    },
+    "skills/presentar-diseno/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/referencias-visuales/SKILL.md": {
       "allowed-tools:": 1
     },
     "skills/resource-selector/SKILL.md": {
@@ -216,6 +249,9 @@
       "allowed-tools:": 1
     },
     "skills/verificador-implementacion/SKILL.md": {
+      "allowed-tools:": 1
+    },
+    "skills/web-moderna/SKILL.md": {
       "allowed-tools:": 1
     },
     "skills/wireframe-mvp/SKILL.md": {

@@ -1,5 +1,7 @@
 # 2. Cómo está organizado el repositorio
 
+> **Foto del 2026-11-28:** lo que este capítulo dice del paquete, de ramas y de pruebas es de esos días. La 5.0.0-beta.1 está en npm desde el 2026-12-07; la 5.0.0-beta.3 no está publicada.
+>
 > **Estado (2026-12-06): guía histórica del 2026-11-28, conservada en el paquete como referencia. No es el punto de entrada y, por ahora, no se recomienda a quien llega** (decisión provisional, pendiente de la persona titular: T-18). Para empezar, lee [QUE-ES-FRAGUA.md](../QUE-ES-FRAGUA.md) y el [índice de la documentación](../0-INDICE.md). Las cifras, recuentos y estados de este capítulo son de su fecha (hoy hay, por ejemplo, 14 agentes, 38 comandos y 30 skills: [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md)); lo que cubre y lo que no, en [GARANTIAS-Y-LIMITES.md](../GARANTIAS-Y-LIMITES.md). Fragua es una beta experimental, no apta para producción: las herramientas objetivo son Claude Code y Codex CLI, las demás son experimentales o no se han probado en una sesión real, y Windows es la referencia.
 > Las menciones de este capítulo a la rama local `tmp/unificar`, a `origin/desarrollo` y a otra sesión de trabajo son ramas y commits de aquellos días (2026-11-28 a 2026-12-01): no son referencias vigentes. El estado actual está en [ESTADO-ACTUAL.md](../ESTADO-ACTUAL.md) y [PROBLEMAS-CONOCIDOS.md](../PROBLEMAS-CONOCIDOS.md).
 
@@ -178,7 +180,6 @@ Nota sobre los 39 comandos: son 39 archivos, no 39 funciones distintas. Muchos s
 |---|---|
 | `core/ciclo/` | El ciclo verificado: grafo de nodos (`grafo.js`), decisiones de ruta (`router.js`), los nodos (`nodos.js`), estado y puntos de guardado sellados, presupuesto, perfiles por rol. |
 | `core/sandbox/` | Aislamiento: convierte una política en argumentos de `docker run` (`politica.js`) y ejecuta las pruebas en el contenedor (`sandbox-runner.js`). |
-| `core/runners/` | Un ejecutor de pruebas por lenguaje: Node, Python, Go, Rust. |
 | `core/verificar/` | `fragua verificar`: veredicto sobre código existente, sin modelo. |
 | `core/evidencia/` | Cadena de informes firmados, matriz criterio-prueba, reglas del guardián. |
 | `core/puertas/` | Puertas de calidad declarables en la configuración. |
@@ -216,7 +217,7 @@ Qué se debe ver: dos fuentes distintas (texto y código) que escriben en el mis
 
 ## 2.4 Qué crea `fragua init` en un proyecto
 
-Esta sección se obtuvo ejecutando el comando. Se creó una carpeta temporal fuera del repositorio con un solo archivo, `package.json` (`{"name":"demo","version":"1.0.0"}`), y se ejecutó `node cli/index.js init` desde allí. El paquete no está publicado, por eso se invocó el archivo directamente en lugar de `npx fragua`.
+Esta sección se obtuvo ejecutando el comando. Se creó una carpeta temporal fuera del repositorio con un solo archivo, `package.json` (`{"name":"demo","version":"1.0.0"}`), y se ejecutó `node cli/index.js init` desde allí. El paquete no estaba publicado en esa fecha, por eso se invocó el archivo directamente en lugar de `npx fragua`.
 
 ### Resultado real: árbol del proyecto tras `init` (perfil esencial, Claude Code)
 
@@ -505,7 +506,7 @@ La estructura tiene decisiones razonables y también fricciones reales. Esta sec
 - El producto es **Fragua** desde 2026-10-13, pero el código, los mensajes y gran parte de la documentación dicen **FORGE**. El propio `.sdd/INDICE.md` avisa de que los documentos anteriores a esa fecha «no se reescriben».
 - Hay **una sola orden de terminal**, `fragua` (las otras dos se retiraron en la 5.0.0).
 - El paquete de npm es `fragua`, pero el plugin de Claude Code se llama `forge` (`.claude-plugin/plugin.json`). Antes se llamó `forja-mvp`. El `settings.json` del propio repositorio (`.claude/settings.json`, el que usa quien desarrolla Fragua) dejó de mencionar `forge-sdd` el 2026-12-06; la plantilla que se instala en un proyecto ajeno (`.claude-plugin/.claude/settings.json`) ya no lleva permisos de desarrollo desde la fase 2A.
-- Hay un riesgo concreto derivado de esto (DOFA, A7): la ayuda y varios documentos recomiendan `npx forge ...` y `npx fragua ...` mientras el paquete no está publicado. `npx` ejecutaría lo que exista en npm con ese nombre. El README ya avisa de que `npx forge` descarga otro paquete.
+- Hay un riesgo concreto derivado de esto (DOFA, A7): la ayuda y varios documentos recomiendan `npx forge ...` y `npx fragua ...` mientras el paquete no estaba publicado. `npx` ejecutaría lo que exista en npm con ese nombre. El README ya avisa de que `npx forge` descarga otro paquete.
 
 ### 39 comandos frente a 6
 

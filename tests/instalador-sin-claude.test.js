@@ -41,7 +41,7 @@ describe("init para otra herramienta no habla de Claude Code", () => {
 });
 
 describe("la ayuda no manda a abrir Claude Code a todo el mundo", () => {
-  const ayuda = () => instalar(["help"]);
+  const ayuda = () => instalar(["help", "--todo"]);
   test("explica el flujo para Claude Code y para otras herramientas", () => {
     const s = ayuda();
     assert.doesNotMatch(s, /Tras instalar, abre Claude Code y escribe/);

@@ -1,0 +1,6 @@
+{
+  "_": "Lo que el modo guiado puede ofrecer (E4-06): solo lenguajes con una construcción completa registrada, cada uno con su evidencia. No se añade una entrada sin una construcción real escrita en ese documento.",
+  "construcciones": [
+    { "lenguaje": "javascript", "caso": "Sistema de notas", "evidencia": "docs/EVIDENCIA-DE-PRUEBAS.md" }
+  ]
+}

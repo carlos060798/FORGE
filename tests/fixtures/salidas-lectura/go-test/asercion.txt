@@ -1,0 +1,37 @@
+# Salida real de un ejecutor de pruebas en el entorno aislado de FORGE. NO editar a mano:
+# se regenera con `node tests/fixtures/salidas-ejecutores/capturar.mjs --lectura`.
+ejecutor: go-test
+situacion: asercion
+descripcion: una prueba con nombre falla por una aserción
+version: go version go1.23.12 linux/amd64
+imagen: forge-sbx:go-a22f1736a87d579a (base golang:1.23-alpine@sha256:383395b794dffa5b53012a212365d40c8e37109a626ca30d6151c8348d380b5f; sha256:fe4c3cc0f20ef4265effb209f8889a72610fae7b1123ee73c799e99fe13627c3)
+comando: go test ./...
+lenguaje: go
+archivo_alterado: calc.go
+fecha: 2026-12-26
+codigo_salida: 1
+tiempo_agotado: false
+memoria_agotada: false
+duracion_ms: 13518
+=====STDOUT=====
+{"Time":"2026-12-26T21:13:52.99077465Z","Action":"start","Package":"demo"}
+{"Time":"2026-12-26T21:13:53.053716518Z","Action":"run","Package":"demo","Test":"TestSuma"}
+{"Time":"2026-12-26T21:13:53.053799424Z","Action":"output","Package":"demo","Test":"TestSuma","Output":"=== RUN   TestSuma\n"}
+{"Time":"2026-12-26T21:13:53.055596401Z","Action":"output","Package":"demo","Test":"TestSuma","Output":"    calc_test.go:7: suma\n"}
+{"Time":"2026-12-26T21:13:53.058005061Z","Action":"output","Package":"demo","Test":"TestSuma","Output":"--- FAIL: TestSuma (0.00s)\n"}
+{"Time":"2026-12-26T21:13:53.05809385Z","Action":"fail","Package":"demo","Test":"TestSuma","Elapsed":0}
+{"Time":"2026-12-26T21:13:53.058109602Z","Action":"run","Package":"demo","Test":"TestEsPar"}
+{"Time":"2026-12-26T21:13:53.05811492Z","Action":"output","Package":"demo","Test":"TestEsPar","Output":"=== RUN   TestEsPar\n"}
+{"Time":"2026-12-26T21:13:53.058122938Z","Action":"output","Package":"demo","Test":"TestEsPar","Output":"--- PASS: TestEsPar (0.00s)\n"}
+{"Time":"2026-12-26T21:13:53.058134686Z","Action":"pass","Package":"demo","Test":"TestEsPar","Elapsed":0}
+{"Time":"2026-12-26T21:13:53.058141348Z","Action":"run","Package":"demo","Test":"TestFormatea"}
+{"Time":"2026-12-26T21:13:53.058146321Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"=== RUN   TestFormatea\n"}
+{"Time":"2026-12-26T21:13:53.058152566Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"--- PASS: TestFormatea (0.00s)\n"}
+{"Time":"2026-12-26T21:13:53.05815732Z","Action":"pass","Package":"demo","Test":"TestFormatea","Elapsed":0}
+{"Time":"2026-12-26T21:13:53.058162069Z","Action":"output","Package":"demo","Output":"FAIL\n"}
+{"Time":"2026-12-26T21:13:53.063853084Z","Action":"output","Package":"demo","Output":"FAIL\tdemo\t0.072s\n"}
+{"Time":"2026-12-26T21:13:53.063922819Z","Action":"fail","Package":"demo","Elapsed":0.073}
+
+=====STDERR=====
+
+=====FIN=====

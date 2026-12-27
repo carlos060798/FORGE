@@ -450,6 +450,7 @@ describe('F5.2 ningún camino lleva del modelo a una operación de red (RF-001, 
       join('core', 'ciclo', 'turnos.js'),
       join('core', 'mcp', 'herramientas.js'),
       join('core', 'mcp', 'servidor.js'),
+      join('core', 'mcp', 'herramientas-estado.js'),
     ];
     assert.ok(objetivos.length >= 19);
     const PROHIBIDO = [
@@ -511,7 +512,7 @@ describe('F5.2 ningún camino lleva del modelo a una operación de red (RF-001, 
     assert.equal(m.gh.escrituras().length, 0);
   });
 
-  test('(c) el servidor MCP propio solo expone sus tres herramientas, ninguna de integraciones', () => {
+  test('(c) el servidor MCP propio solo expone sus cuatro herramientas, ninguna de integraciones', () => {
     const cwd = mkdtempSync(join(tmpdir(), 'forge-e2e-mcp-'));
     mkdirSync(join(cwd, '.sdd'), { recursive: true });
     writeFileSync(join(cwd, '.sdd', 'sdd.config.yaml'), YAML);
@@ -523,7 +524,7 @@ describe('F5.2 ningún camino lleva del modelo a una operación de red (RF-001, 
     assert.ok(r.error === undefined, String(r.error));
     const respuesta = r.stdout.split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((x) => x.id === 2);
     const nombres = respuesta.result.tools.map((/** @type {any} */ t) => t.name).sort();
-    assert.deepEqual(nombres, ['ejecutar_pruebas', 'escribir_archivo', 'leer_archivo']);
+    assert.deepEqual(nombres, ['ejecutar_pruebas', 'escribir_archivo', 'estado', 'leer_archivo']);
     assert.doesNotMatch(JSON.stringify(respuesta), /integracion|FORGE_[A-Z_]*TOKEN|atlassian|"(?:github|gitlab|jira)/i);
     // Y llamar a una operación de integraciones por este canal es un error de protocolo
     const intento = spawnSync(process.execPath, [CLI, 'mcp', '--cwd', cwd], {
@@ -638,15 +639,18 @@ describe('HU-005 con la integración ausente o apagada, `forge run` no nota nada
     const dir = mkdtempSync(join(tmpdir(), 'forge-e2e-hu5-'));
     mkdirSync(join(dir, '.sdd'), { recursive: true });
     writeFileSync(join(dir, '.sdd', 'estado.json'), JSON.stringify({ pipeline_step: 'code' }));
-    if (extra !== null) writeFileSync(join(dir, '.sdd', 'sdd.config.yaml'), `motor:\n  modo: clasico\n${extra}`);
+    if (extra !== null) writeFileSync(join(dir, '.sdd', 'sdd.config.yaml'), extra);
+    // Sin Docker: la persona eligió probar en su equipo y lo aprobó. «arquitecto» y «analista» no escriben: no se llama a ningún modelo
+    mkdirSync(join(dir, '.sdd', 'especificaciones', 's1'), { recursive: true });
+    writeFileSync(join(dir, '.sdd', 'especificaciones', 's1', 'spec.md'), '---\npruebas_en: equipo\n---\n# spec de prueba\n');
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'demo', scripts: { test: 'node --test' } }));
-    writeFileSync(join(dir, 'tareas.json'), JSON.stringify([{ id: 'T1', agente: 'arquitecto', prompt: 'Planifica la suma' }, { id: 'T2', agente: 'tester', prompt: 'Escribe las pruebas de la suma' }]));
+    writeFileSync(join(dir, 'tareas.json'), JSON.stringify([{ id: 'T1', agente: 'arquitecto', prompt: 'Planifica la suma' }, { id: 'T2', agente: 'arquitecto', prompt: 'Revisa el plan' }]));
     aprobarSpecDePrueba(dir);
     return dir;
   }
 
   /**
-   * `forge run --motor clasico` con el proveedor de pruebas (sin Docker, sin modelo real).
+   * `forge run` con el proveedor de pruebas (sin Docker, sin modelo real).
    * @param {string} dir @param {string[]} imports URLs de precargas
    */
   function correr(dir, imports) {
@@ -654,12 +658,12 @@ describe('HU-005 con la integración ausente o apagada, `forge run` no nota nada
     writeFileSync(traza, '');
     const entorno = { ...process.env, ...VARIABLES, FORGE_LLM_PROVIDER: 'stub', ANTHROPIC_API_KEY: '', FORGE_TRAZA_INTEGRACIONES: traza };
     delete entorno.NODE_TEST_CONTEXT;
-    const r = spawnSync(process.execPath, [...imports.flatMap((i) => ['--import', i]), CLI, 'run', '--motor', 'clasico', '--tasks', 'tareas.json'], { cwd: dir, encoding: 'utf8', env: entorno, timeout: 120_000 });
-    const normal = (/** @type {string} */ t) => t.split(dir.split('\\').join('\\\\')).join('<DIR>').split(dir).join('<DIR>').split(dir.split('\\').join('/')).join('<DIR>').replace(/\d+(?:\.\d+)?s\b/g, '<T>s');
+    const r = spawnSync(process.execPath, [...imports.flatMap((i) => ['--import', i]), CLI, 'run', '--tasks', 'tareas.json'], { cwd: dir, encoding: 'utf8', env: entorno, timeout: 120_000 });
+    const normal = (/** @type {string} */ t) => t.split(dir.split('\\').join('\\\\')).join('<DIR>').split(dir).join('<DIR>').split(dir.split('\\').join('/')).join('<DIR>').replace(/\d+(?:\.\d+)? ?s\b/g, '<T>s').replace(/run-[0-9a-z]+(?:-[0-9a-z]+)*/gi, '<RUN>').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, '<TS>');
     const eventos = existsSync(join(dir, '.sdd', 'events.jsonl'))
       ? readFileSync(join(dir, '.sdd', 'events.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => { const e = JSON.parse(l); delete e.id; delete e.ts; return normal(JSON.stringify(e)); })
       : [];
-    const arbol = archivosDe(dir).filter((f) => f !== 'tareas.json' && f !== '.sdd/sdd.config.yaml');
+    const arbol = archivosDe(dir).filter((f) => f !== 'tareas.json' && f !== '.sdd/sdd.config.yaml').map((f) => f.replace(/run-[0-9a-z]+(?:-[0-9a-z]+)*/i, 'run'));
     const lineas = readFileSync(traza, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
     return { estado: r.status, salida: normal(r.stdout), error: normal(r.stderr), eventos, arbol, traza: lineas };
   }
@@ -670,8 +674,8 @@ describe('HU-005 con la integración ausente o apagada, `forge run` no nota nada
     const apagado = correr(proyecto(APAGADO), [PRECARGA]);
     const sinArchivo = correr(proyecto(null), [PRECARGA]);
 
-    assert.equal(sinModulo.estado, 0, sinModulo.error + sinModulo.salida);
-    assert.match(sinModulo.salida, /Pipeline completado: 2 tareas/);
+    assert.equal(sinModulo.estado, 3, sinModulo.error + sinModulo.salida);
+    assert.match(sinModulo.salida, /esperan tu decisión/);
     for (const [nombre, x] of /** @type {const} */ ([['sin sección', sinSeccion], ['todo apagado', apagado], ['sin archivo', sinArchivo]])) {
       assert.deepEqual(x.traza, [], `${nombre}: la traza (fetch, tokens, módulos) debe estar vacía`);
       assert.equal(x.estado, sinModulo.estado, nombre);

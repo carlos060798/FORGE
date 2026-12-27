@@ -9,7 +9,25 @@
 > Type: Tutorial
 > Last reviewed (Spanish original): 2026-12-06 (scope, requirements, "Reference" notice, "If it fails" and dates); coding tools and providers, 2026-12-02; the rest, 2026-11-10 against commit 55a9dd9, not re-checked since
 
-Fragua is a specification-driven development framework in Spanish: a person approves the specification, a different role writes the tests, the verdict comes from the exit code and a spending cap limits the calls to the model. Reference: Claude Code on Windows; the other tools are experimental. "Reference" means where it has been checked the most, not that it works proven end to end with a model. This beta's target tools are Claude Code and Codex CLI; the others (Gemini CLI, Antigravity, Cursor, GitHub Copilot and other coding tools) are experimental or have not been tried in a real session. This guide is for people who already use one of those two in a terminal and can read the output of a test run; people who do not program cannot follow it without help. None of them, Claude Code and Codex CLI included, has been tested end to end with a model in this version; what was checked in each one is in [docs/ANFITRIONES.md](docs/ANFITRIONES.md) and [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md). It has a cycle that accepts a task as good only if its tests pass: on your computer, **with no isolation** (the code the model writes runs with your permissions), if the specification says `pruebas_en: equipo` (what the assistant proposes if you do not choose; to isolate it, choose `pruebas_en: docker`), or in a Docker container with no network if it says `pruebas_en: docker` or does not declare the field. What it does and does not do (in Spanish): [docs/QUE-ES-FRAGUA.md](docs/QUE-ES-FRAGUA.md). Version 5.0.0-beta.1, a **public experimental beta**: [try it with no key and no cost](docs/PROBAR-EN-5-MINUTOS.md) and [tell us what happened](https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md).
+Fragua is a specification-driven development framework in Spanish: a person approves the specification, a different role writes the tests, the verdict comes from the exit code and a spending cap limits the calls to the model. Reference: Claude Code on Windows; the other tools are experimental. "Reference" means where it has been checked the most, not that it works proven end to end with a model. This beta's target tools are Claude Code and Codex CLI; the others (Gemini CLI, Antigravity, Cursor, GitHub Copilot and other coding tools) are experimental or have not been tried in a real session. This guide is for people who already use one of those two in a terminal and can read the output of a test run; people who do not program cannot follow it without help. None of them, Claude Code and Codex CLI included, has been tested end to end with a model in this version; what was checked in each one is in [docs/ANFITRIONES.md](docs/ANFITRIONES.md) and [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md). It has a cycle that accepts a task as good only if its tests pass: on your computer, **with no isolation** (the code the model writes runs with your permissions), if the specification says `pruebas_en: equipo` (what the assistant proposes if you do not choose; to isolate it, choose `pruebas_en: docker`), or in a Docker container with no network if it says `pruebas_en: docker` or does not declare the field. What it does and does not do (in Spanish): [docs/QUE-ES-FRAGUA.md](docs/QUE-ES-FRAGUA.md). Version 5.0.0-beta.3, a **public experimental beta**: [try it with no key and no cost](docs/PROBAR-EN-5-MINUTOS.md) and [tell us what happened](https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md).
+
+## Start here: five steps
+
+This is the guided route, the one `fragua init` installs. It starts with `/forge` (in Codex, `$forge`).
+
+1. **Install** (TERMINAL): the steps in "Install", below, with `fragua init` and `fragua doctor`.
+2. **Define** (CHAT): `/forge "your idea in one sentence"`. It walks you through the idea, the specification, the design if there is a screen, the plan and the tasks, and stops to ask for your signature.
+3. **Approve** (TERMINAL): `fragua aprobar spec`, you, after reading the summary and the specification.
+4. **Build** (CHAT): say you have signed; the assistant goes on with `/sdd.implementar`.
+5. **Check**: `/sdd.estado` in the CHAT, or `fragua verificar` in the TERMINAL (needs Docker).
+
+`/forge` does not remove the need to read a specification and its verdicts, nor does it make the result right the first time: you have to review it.
+
+### Technical route
+
+If you would rather drive each step yourself, in the CHAT: `/sdd.especificar "your idea in one sentence"`; then, in the TERMINAL, `fragua aprobar spec`; and back in the CHAT `/sdd.planificar`, `/sdd.tareas` and `/sdd.implementar`. Approve again after the tasks: the signature covers them.
+
+The modes (with a key, with your subscription, check only, light path) are in the [README table, in Spanish](README.md#modos).
 
 ## Requirements
 
@@ -28,17 +46,17 @@ npm install
 npm install -g .
 fragua --version
 cd /path/to/my-project
-fragua init        # essential profile (6 commands) and lean preset
+fragua init        # guided route (main path and design) and lean preset
 fragua doctor      # diagnosis; ends with "Next step"
 ```
 
-**What you should see:** `fragua --version` answers with the version and `fragua doctor` ends with a "Siguiente paso" (next step) section; your output will vary. That checks that the command is installed and that the pieces are in place; it does not prove that your tool runs the hooks or that the cycle works with a model. The terminal command is `fragua`. Options of `init` (`--perfil completo`, `--preset`, `--template`, `--integracion`): [docs/getting-started.md](docs/getting-started.md).
+**What you should see:** `fragua --version` answers with the version and `fragua doctor` ends with a "Siguiente paso" (next step) section; your output will vary. That checks that the command is installed and that the pieces are in place; it does not prove that your tool runs the hooks or that the cycle works with a model. The terminal command is `fragua`. Options of `init` (`--ruta tecnico`, `--modo`, `--template`, `--integracion`): [docs/getting-started.md](docs/getting-started.md).
 
 ## First use
 
 Want to see the whole path first, with no key and no spend? In the folder you cloned: `npm run demostracion` (no real model; the cycle needs Docker). [What it shows](docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md#2-el-camino-completo-en-una-orden-sin-clave-y-sin-gasto).
 
-Follow [docs/PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md). In the tool's CHAT: `/sdd.especificar`, `/sdd.planificar`, `/sdd.tareas`, `/sdd.implementar`, `/sdd.estado`. In a real TERMINAL, after specifying: `fragua aprobar spec`. With a real model this path spends from your key, and nobody has measured how long it takes.
+In the tool's CHAT, `/forge`. In a real TERMINAL, when it asks for your signature: `fragua aprobar spec`. The command-by-command path, the technical route, is in [docs/PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md). With a real model it costs money, and nobody has measured how long it takes.
 
 ## Most frequently used terminal commands
 
@@ -81,7 +99,7 @@ npm uninstall -g fragua         # removes the command from your computer (only i
 |---|---|---|
 | PowerShell says "running scripts is disabled on this system" | The settings Windows ships with do not allow running `npm` or `fragua` | Type `npm.cmd` and `fragua.cmd`, or use Command Prompt |
 | `npm view fragua version` answers `E404` | The package is not published on npm | Install from the repository, as above |
-| `fragua run` ends with exit code 12 and "No hay proveedor de modelos configurado ni credencial, así que no se llamó a ningún modelo" (no model provider configured and no credential, so no model was called) | No provider chosen and no key in your environment | `fragua config set llm.provider anthropic` (or another) and define its key in your environment |
+| `fragua run` ends with exit code 12 and "No hay proveedor de modelos configurado ni credencial: no se llamó a ninguno y Fragua no elige por ti." (no model provider configured and no credential, so no model was called) | No provider chosen and no key in your environment | `fragua config set llm.provider anthropic` (or another) and define its key in your environment |
 | `fragua run` ends with exit code 4 | The specification asks for Docker and Docker does not answer | Start Docker, or choose `pruebas_en: equipo` (no isolation) and approve the specification again |
 
 More cases (in Spanish): [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).

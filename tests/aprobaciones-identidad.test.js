@@ -81,7 +81,7 @@ describe('forge aprobar: exige terminal real', () => {
       assert.match(r.salida, /Opción desconocida/);
     }
     assert.equal(JSON.parse(readFileSync(join(cwd, '.sdd', 'estado.json'), 'utf8')).spec_aprobado, false);
-    assert.doesNotMatch(readFileSync(join(RAIZ, 'core', 'aprobaciones-identidad.js'), 'utf8'), /'--sin-tty'|"--sin-tty"/);
+    for (const f of ['aprobaciones-identidad.js', 'confirmacion-persona.js']) assert.doesNotMatch(readFileSync(join(RAIZ, 'core', f), 'utf8'), /'--sin-tty'|"--sin-tty"/);
   });
 
   test('delegacion sin TTY también se rechaza', () => {

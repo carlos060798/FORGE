@@ -1,0 +1,21 @@
+# Salida real de un ejecutor de pruebas en el entorno aislado de FORGE. NO editar a mano:
+# se regenera con `node tests/fixtures/salidas-ejecutores/capturar.mjs --lectura`.
+ejecutor: go-test
+situacion: importacion
+descripcion: el código bajo prueba importa un módulo que no existe
+version: go version go1.23.12 linux/amd64
+imagen: forge-sbx:go-a22f1736a87d579a (base golang:1.23-alpine@sha256:383395b794dffa5b53012a212365d40c8e37109a626ca30d6151c8348d380b5f; sha256:fe4c3cc0f20ef4265effb209f8889a72610fae7b1123ee73c799e99fe13627c3)
+comando: go test ./...
+lenguaje: go
+archivo_alterado: calc.go
+fecha: 2026-12-26
+codigo_salida: 1
+tiempo_agotado: false
+memoria_agotada: false
+duracion_ms: 10589
+=====STDOUT=====
+
+=====STDERR=====
+calc.go:5:2: package demo/noexiste is not in std (/usr/local/go/src/demo/noexiste)
+
+=====FIN=====

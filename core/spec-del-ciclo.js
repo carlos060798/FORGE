@@ -7,7 +7,7 @@
  * Solo lee y transforma el estado. `spec_del_ciclo` y `ciclo_desde` son campos de `.sdd/estado.json`: quien pueda escribir
  * ese archivo puede quitarlos. La aprobación firmada y la evidencia siguen siendo de cada especificación.
  */
-import { specActivaDeEstado } from './aprobaciones-identidad.js';
+import { specActivaDeEstado } from './aprobaciones-registro.js';
 
 /** Las etapas que ya son de una especificación concreta. */
 export const ETAPAS_DE_CICLO = Object.freeze(['plan', 'tasks', 'code', 'done']);

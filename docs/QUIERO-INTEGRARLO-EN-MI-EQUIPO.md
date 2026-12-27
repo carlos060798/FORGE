@@ -49,6 +49,12 @@ Sobre un proyecto desechable en una carpeta temporal: instala, diagnostica, ense
 
 <!-- primer-resultado -->
 
+### Solo el rojo, el bloqueo y el verde
+
+Para ver en tres líneas qué hace distinto al ciclo, en la carpeta que clonaste: `node scripts/demostracion-rojo-verde.mjs`. Sin modelo ni clave, y sin red si Docker ya tiene la imagen. Termina con código 0 y escribe, en este orden: **ROJO** (las pruebas fallan antes de que exista el código), **BLOQUEO** (el implementador intenta reescribir las pruebas y el ciclo rechaza la escritura) y **VERDE** (las mismas pruebas pasan: código de salida 0). Las tres líneas salen del registro del proyecto desechable, no del guion.
+
+El intento de reescribir las pruebas está en el guion de respuestas: se enseña qué hace el programa cuando ocurre, no que un modelo vaya a intentarlo. No aprueba nada (usa `--force`, que queda registrado) y solo habla del ciclo verificado, no de lo que haga tu asistente fuera de él. Sin Docker termina con código 4. Probado en Windows con un Docker simulado; con Docker real no se ha repetido para esta versión.
+
 ## 3. En un repositorio tuyo, todavía sin modelo
 
 **Dónde:** TERMINAL. Desde la carpeta `FORGE`, instala la orden y úsala en tu proyecto (otras vías: `docs/INSTALAR.md`):
@@ -61,7 +67,7 @@ fragua doctor
 fragua verificar
 ```
 
-**Qué deberías ver:** `init` lista con `✓` lo que copia y termina con «Fragua instalado» (Claude Code) o con el resumen «Fragua para Codex CLI — perfil esencial»; `doctor` termina con «Diagnóstico OK — sin problemas críticos» o «N problema(s) detectado(s). Revisa arriba.» y la sección «Siguiente paso»; `verificar` da el veredicto de tus pruebas, o sale con código 4 si Docker no responde. Tu salida variará.
+**Qué deberías ver:** `init` lista con `✓` lo que copia y dice qué se instaló para tu herramienta y, en una terminal, termina con el recuadro «Fragua instalado» y tu hoja de ruta (antes pregunta si quieres una página o un programa: elige programa); `doctor` termina con «Diagnóstico OK — sin problemas críticos» o «N problema(s) detectado(s). Revisa arriba.» y la sección «Siguiente paso»; `verificar` da el veredicto de tus pruebas, o sale con código 4 si Docker no responde. Tu salida variará.
 
 `<clave>` es la de tu herramienta: `claude` o `codex` son las dos objetivo; las demás (`gemini`, `cursor`, `copilot`…) son experimentales. Admite varias separadas por comas. `fragua verificar` ejecuta las pruebas de tu proyecto en un contenedor sin red, sin llamar a ningún modelo; el ciclo aislado cubre JavaScript o TypeScript, Python y Go. `fragua doctor` sale con 0 aunque encuentre problemas (`--estricto` sale con 1) y, si hay una clave de proveedor en tu entorno, hace una llamada mínima real al modelo. Ejecuta `fragua init` con el control de versiones limpio: así ves qué archivos añade. En un repositorio de Git añade además líneas a `.gitignore` (los archivos locales de cada persona) y a `.gitattributes` (para que Git no cambie el fin de línea de la copia del guardián).
 
@@ -104,6 +110,24 @@ Qué quita, y solo si lo reconoce como suyo (igual a lo que escribe esta versió
 | `.claudeignore` y las líneas de `.gitignore` y de `.gitattributes` que añadió `init` | en la raíz del proyecto |
 
 Qué no toca nunca: `.sdd/` entero (especificaciones, memoria, decisiones, configuración y los registros con tus datos: ver el apartado 6 de [Primeros pasos](PRIMEROS-15-MINUTOS.md)), el plugin de Claude Code si lo instalaste como plugin (se quita desde Claude Code), la clave de API de tu entorno, tus hooks y servidores en esos mismos archivos, tus permisos, nada de tu carpeta personal y la clave local de aprobaciones (vive fuera del proyecto). Un archivo que cambiaste, o que escribió otra versión de Fragua, se deja y se lista: ejecuta antes `fragua update` si quieres que se reconozca. La tercera línea quita también la orden `fragua` del equipo (solo si la instalaste global). Sin probar en una herramienta real: lo comprobado es el efecto sobre los archivos en un proyecto temporal con Windows.
+
+## 6. Comprobar un proyecto hecho con otro método
+
+Si tus especificaciones las llevas con otra herramienta, o no llevas ninguna, puedes usar Fragua solo como comprobación: tu asistente escribe como siempre y Fragua ejecuta las pruebas del proyecto y dice qué comprobó. Fragua **no lee** la especificación de otro método, no la convierte ni la compara con el código.
+
+Hace falta Docker en marcha y un proyecto en JavaScript o TypeScript, Python o Go con pruebas (si la orden no se detecta, `--comando "<pruebas>"`). No usa ningún modelo ni clave.
+
+**Dónde:** TERMINAL, en la carpeta del proyecto.
+
+```bash
+fragua verificar                    # veredicto: PASA o FALLA, por el código de salida de las pruebas
+fragua verificar --registrar        # lo mismo, y guarda el registro en .sdd/verificaciones/
+fragua verificar --informe-entrega  # qué se comprobó y qué no; no ejecuta nada
+```
+
+**Qué deberías ver:** las dos primeras empiezan por `PASA` o `FALLA` y terminan con código 0 solo si pasa. El informe tiene una línea «No se comprobó:». En un proyecto así incluye quién aprobó lo pedido y que el programa haga lo que se pidió, y la orden termina con código 1 y el aviso de que **no se puede dar por entregado**: no hay una aprobación que Fragua pueda comprobar. No es un fallo de las pruebas.
+
+Lo que escribe en tu proyecto es la carpeta `.sdd/`. Que las pruebas pasen solo dice que pasan esas pruebas. `fragua comprobar` va más lejos: comprueba que esas pruebas fallan sin tu cambio, pasan con él y notan un error puesto a propósito. Elige sola contra qué comparar, o se lo dices con `--desde <ref>`; con `--detalle` lista cada garantía con SÍ o NO.
 
 ## Si falla
 

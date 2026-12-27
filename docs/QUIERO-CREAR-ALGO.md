@@ -5,7 +5,7 @@
 > Tipo: Tutorial
 > Última revisión: 2026-12-06. Los pasos 3 y 5 y «Para quitarlo» se ejecutaron ese día en Windows 11, en una carpeta nueva. El paso 2 (instalar) y el paso 4 (pedir la página a un asistente) **no** se ejecutaron para esta revisión.
 
-Esta puerta es para ti si **no programas** y quieres una **página web sencilla**: para tus clases, tu negocio o una presentación. Hoy eso es lo que puedes crear con Fragua sin conocimientos técnicos. Para una aplicación con cuentas, datos guardados o pagos necesitas a alguien que programe.
+Para quien **no programa**, quiere una **página web sencilla** y tiene quien maneje la terminal. **No prometemos que puedas hacerlo sin ayuda.** Una aplicación con cuentas, datos o pagos pide alguien que programe.
 
 **Antes de empezar, la verdad:** Fragua es una **beta pública experimental**: cualquiera puede probarla y decir qué le falla. Este camino es lo menos rodado: **no se ha probado con personas** ni de principio a fin con un asistente real. La comprobación del final sí está probada, en Windows. La parte difícil es instalar: pide ayuda a alguien la primera vez.
 
@@ -55,7 +55,9 @@ cd mi-pagina
 fragua init --integracion claude
 ```
 
-**Qué deberías ver:** un recuadro con el nombre de Fragua, una lista de líneas que empiezan por `✓` y un recuadro final que dice «Fragua instalado». También salen dos o tres líneas con `⚠` seguidas de «Qué hacer:»: son avisos, no fallos, y para este recorrido no hay que hacer nada con ellos. Tu salida variará.
+Primero pregunta si quieres una página sencilla o un programa: escribe `1` (página) y pulsa Intro.
+
+**Qué deberías ver:** un recuadro con el nombre de Fragua, una lista de líneas que empiezan por `✓` y un recuadro final que dice «Fragua instalado», seguido de tus tres pasos. También salen dos o tres líneas con `⚠` seguidas de «Qué hacer:»: son avisos, no fallos, y para este recorrido no hay que hacer nada con ellos. Tu salida variará.
 
 Si tu asistente es Codex, escribe `codex` donde dice `claude`.
 
@@ -85,6 +87,17 @@ Si lo automático está bien, la última línea dirá **PENDIENTE DE REVISIÓN H
 <!-- primer-resultado -->
 
 **Ya tienes tu primer resultado:** una página en tu ordenador y un informe que separa lo que comprobó el programa de lo que te toca a ti.
+
+## Cómo ponerla en internet
+
+Fragua no publica la página: lo haces tú, en el servicio que elijas. Sirve cualquiera que admita **páginas estáticas** (archivos que solo se leen, sin programa detrás); algunos son gratuitos y piden una cuenta.
+
+1. Termina el paso 5: sin errores y con las preguntas pendientes respondidas.
+2. Mira que en la carpeta no haya nada privado. Lo que subas lo puede leer cualquiera.
+3. Sube la página: el archivo `index.html`, con ese nombre y en la carpeta principal, y sus imágenes y estilos. La carpeta `.sdd/`, las de tu asistente (`.claude/`, `.agents/`, `.codex/`) y los archivos `CLAUDE.md` y `AGENTS.md` no son parte de la página: no los subas.
+4. Abre la dirección que te dé el servicio, también en un móvil, y prueba los enlaces.
+
+Si te pierdes en la web del servicio, díselo al asistente en el CHAT: di cuál elegiste y qué ves. No le des tu contraseña.
 
 ## Si falla
 

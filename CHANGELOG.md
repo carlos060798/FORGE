@@ -7,11 +7,332 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ## [Unreleased]
 
-Nada fuera de la 5.0.0-beta.1: todo lo pendiente de publicar está en su bloque, aquí debajo.
+Nada fuera de la 5.0.0-beta.3: todo lo pendiente de publicar está en su bloque, aquí debajo. La 5.0.0-beta.2, que va justo después, lleva solo seguridad.
 
-## [5.0.0-beta.1] — Sin publicar
+## [5.0.0-beta.3] — Sin publicar
 
-> **Esta es una beta y aún no está publicada.** Se publicará con la etiqueta de npm `beta`; al ser la primera publicación, npm le pondrá además `latest` (lo explica `RELEASE-CHECKLIST.md` en el repositorio). Su base es el contenido preparado como 5.0.0; los cambios posteriores van primero.
+> **Esta es una beta y aún no está publicada.** Se publicará con la etiqueta de npm `beta`. No será la primera publicación del paquete: `fragua@5.0.0-beta.1` está en npm desde el 2026-12-07. Qué versión entrega `fragua` sin etiqueta se consulta con `npm view fragua dist-tags`. Su base es el contenido preparado como 5.0.0; los cambios posteriores van primero.
+
+#### Fragua 2.0 (sin publicar y sin aprobar; 2026-12-08 y 2026-12-09)
+
+Nada de esto se ha probado con un modelo real, en una sesión real de ninguna herramienta ni en Linux.
+
+##### Un «sí» que se sostiene (2026-12-26)
+
+Al comprobar un cambio (`comprobar --desde` y también `verificar --rojo-desde`), bastaba con que algo fallara sin él. Ahora:
+
+- Las **mismas** pruebas tienen que fallar dos veces sin el cambio y pasar tres con él.
+- Se ponen hasta cinco errores a propósito en las líneas cambiadas, y esas pruebas tienen que notar alguno. Si solo cambiaste valores fijos y no los nota, el «sí» lleva un aviso.
+- Cuesta más que antes. Dos ejecuciones de tus pruebas si también pasan sin el cambio; en los demás casos, normalmente de cinco a once, y alguna más si varios errores no sirven para medir.
+
+**Órdenes que terminaban en 0 y ahora terminan en 1** (también en integración continua):
+
+| Caso | `motivoCodigo` |
+|---|---|
+| Todas las pruebas saltadas, con o sin `--desde` | `todas_saltadas` |
+| Los archivos de pruebas no contienen ninguna, con o sin `--desde` | `archivos_sin_pruebas` |
+| El código cierra el proceso antes de que corran las pruebas, con o sin `--desde` | `pruebas_cortadas` |
+| La prueba nueva está vacía o solo mira que la función existe | `errores_no_detectados`, `sin_comprobaciones` o `no_medido` |
+| Los errores puestos a propósito rompen la prueba sin que falle una comprobación, nadie ejecuta lo cambiado o no dio tiempo | `no_medido` |
+| El resultado cambia de una ejecución a otra | `resultado_inestable` |
+| El código solo cambia en comentarios o espacios, o solo cambian ayudas de las pruebas | `no_aplicable` |
+| A la vez cambió la configuración o un enlace simbólico | `cambio_sin_reponer` |
+| No se sabe leer qué pruebas fallaron (un ejecutor que no sea node --test, jest, vitest, pytest, unittest o go test) | `salida_no_reconocida` |
+
+El código de salida sigue siendo 1 y el veredicto `falla` (o `sin_pruebas`); el título dice «NO DEMOSTRADO» o «NO CONCLUYENTE». Un «sí» con aviso sale con 0 y `motivoCodigo` `solo_constantes` o `sin_errores_que_medir`.
+
+##### `fragua comprobar` responde en doce líneas (2026-12-26)
+
+- **Sin `--desde` ahora compara**, y por eso puede terminar en 1 donde antes terminaba en 0: con el último commit si hay cambios sin confirmar; si no, con el punto en que la rama se separó de la principal; en la principal, con el commit anterior. Sin git o sin nada con lo que comparar sigue terminando en 0 y la primera línea dice que no se comprobó el cambio. `fragua verificar` no cambia: solo compara si se lo pides.
+- Enseña la respuesta, el motivo, contra qué se comparó y qué hacer. La tabla de garantías y la salida de las pruebas pasan a `--detalle`. **Si lees el texto desde un programa, cambia**; `--json` trae lo mismo que antes, más `rojoVerde` cuando se compara.
+- **Cuatro «sí» que no lo eran**, encontrados al revisar: archivos de git-lfs o con la marca `$Id$` que parecían cambiados sin estarlo; una prueba vacía añadida a un archivo que ya tenía otras (ahora se ejecuta también la versión anterior entera, y lo que ya pasaba no cuenta); un archivo en otra codificación, donde cualquier error puesto parecía detectado; y un archivo de datos nuevo como única causa del fallo, que ahora sale con aviso.
+- **Un «sí» dice más de lo que no sabe.** Sale con aviso si ninguna prueba ejecuta parte de lo que cambiaste (con archivo y línea), si lo único que notan es que se deje de devolver un valor, si algún archivo no se pudo medir, o si no contienen ninguna comprobación y el fallo puede venir de un `assert` del propio código.
+- **Un repositorio que git no puede leer** (de otro usuario, estropeado o con un formato que no admite) ya no se trata como «sin git»: sale 1 con el error de git.
+- Una prueba `todo` que falla ya no da «no concluyente». Con `--mutacion-minima` sin alcanzar, `rojoVerde.comprobado` es `false`.
+- Avisa por la salida de errores de que puede tardar varios minutos (no con `--json`).
+- Los nombres de pruebas y archivos, y los mensajes de error, ya no pueden meter controles de terminal en la pantalla.
+- El banco de cambios sembrados pasa de 9 a 25 casos, con jest, vitest, pytest y go test de verdad.
+
+##### Carpetas ajenas: lo que la beta.2 dejó abierto (2026-12-26)
+
+- **Cierra los tres huecos bajos que conserva la 5.0.0-beta.2.** Si tu `PATH` ya nombraba una carpeta del proyecto ajeno, la beta.2 aún podía tomar un programa de ella con un repositorio dentro de otro, con un proyecto abierto por un enlace o unión, y en algunas órdenes con `--cwd`.
+- La construcción con tu suscripción busca el programa de tu herramienta con el mismo criterio que los demás: nunca en `node_modules/.bin`, en el repositorio que contiene al proyecto ni a través de un enlace hacia él.
+- El permiso para subir una rama lanza `git` por su ruta completa, fuera del proyecto, y sin descargar objetos que falten. Llega a los proyectos con el guardián copiado al ejecutar `fragua update`.
+
+##### Contrato 1.9 (2026-12-26)
+
+- El esquema de `verificar --json` declara `rojoVerde`: el código ya lo emitía y un validador estricto rechazaba la salida.
+- **Un error antes de verificar ya no deja el JSON vacío.** Con `--json`, una opción mal escrita, una referencia que no existe o una configuración ilegible salen con la forma del contrato y su `motivoCodigo`: `uso_invalido`, `referencia_invalida`, `estado_ilegible` o `configuracion_ilegible`. Si las pruebas también pasan sin el cambio, `rojo_no_demostrado`; `rojoVerde` dice además cuántas veces se repitió, qué pruebas lo demuestran y qué pasó con los errores puestos a propósito. El código de salida sigue siendo 1. Con el estado o la configuración ilegibles, el objeto `{ ok, motivo }` de antes se sustituye por el del contrato.
+- `status --json` 1.2: se declara la acción `comprobar_sitio`.
+##### Publicar lo pide la persona (2026-12-26)
+
+- En Claude Code, el asistente ya no puede lanzar por su cuenta `/sdd.desplegar`, `/sdd.release`, `/sdd.canary` ni la skill `vercel-deploy` (`disable-model-invocation`): las escribes tú. En las demás herramientas es una instrucción, no un bloqueo.
+- Esas órdenes, y el alias `deploy-vercel`, ya no traen la terminal (`Bash`) autorizada de antemano: tu herramienta puede pedirte permiso para cada orden.
+- `/forge`, `/sdd`, `/sdd.crear-app`, `/sdd.crear-mcp`, `/sdd.qa` y `/sdd.verificar` te dicen qué escribir para publicar en vez de empezar ellas.
+- Límite: no impide que el asistente ejecute la orden de publicación de un servicio en la terminal durante otra tarea, si tú o tu configuración se lo permiten. No se ha visto en una sesión real.
+
+##### Correcciones del segundo consenso (2026-12-25)
+
+- **Seguridad.** Un repositorio preparado (clon parcial al que le falta un objeto) podía hacer que Git lanzara en tu equipo el programa que dijera su configuración al usar `comprobar --desde`, `verificar` con una referencia o con `--registrar`, o `dora registrar`. Ahora Git no busca objetos fuera ni usa ningún transporte.
+- **Rojo falso.** Al comprobar que las pruebas fallan sin el cambio, los archivos de código borrados o movidos no se reponían: las pruebas fallaban porque faltaba un archivo y salía «SÍ». Ahora se reponen, y si no se puede (más de 4 MB, más de 200 archivos), el rojo no se ejecuta y no se da por demostrado.
+- `comprobar` avisa también de pruebas marcadas con `only`, de pruebas que ya existían y se modificaron, de instantáneas regeneradas, de archivos de prueba borrados en otros lenguajes, de un rojo que solo falla porque el código anterior no carga y de una orden que termina bien sin que se vea ninguna prueba. No cambian el veredicto; en el último caso, la garantía de que las pruebas pasan sale con NO.
+- `fragua init` recuerda que elegiste una página: `status` y `doctor` muestran sus pasos y no piden proveedor.
+- `fragua doctor` en una carpeta sin instalar termina en `fragua init`, y nombra la suscripción de Claude Code o Codex entre las formas de construir. Los textos de `comprobar` dicen `--desde`.
+
+##### Primeros pasos sin callejones (2026-12-24)
+
+- Con una persona delante, `fragua init` pregunta primero si quieres una página sencilla o un programa. Para una página no pide proveedor ni firma y enseña tres pasos. Sin terminal no cambia.
+- Tras `fragua aprobar spec` se dice el paso que toca según lo que ya está escrito, y en la ruta guiada `fragua status` prepara el plan y las tareas antes de pedir la firma.
+- `fragua init --guided` ya no pregunta por calidad y costo: son 8 preguntas. El nivel se cambia en `.sdd/sdd.config.yaml`.
+- Una prueba comprueba que ninguna orden que Fragua sugiere deje de existir.
+
+##### Estabilidad (2026-12-24)
+
+- `fragua verificar --revision-estatica` ya no ejecuta los filtros que traiga la configuración de Git del repositorio que revisa: antes buscaba lo cambiado con `git diff`. Los archivos de más de 4 MB salen como «no comprobado».
+- Sin Docker, `fragua comprobar` pide repetir `fragua comprobar`, no `fragua verificar`.
+- El guardián ya no tarda minutos con un programa largo escrito en una sola orden: 72 KB se juzgan en menos de 1 s. Decide lo mismo que antes (GU-11).
+- `fragua doctor` cuenta como problema que falte el guardián en una instalación por defecto de Codex, Antigravity u opencode, salvo con `--sin-hooks` (AN-3).
+- La pausa por «ninguna prueba válida» dice qué se rechazó, por qué y qué hacer (SU-5).
+
+##### Comprobar un cambio que ya existe (2026-12-24)
+
+Con Docker real, en Windows 11, acertó en los ocho cambios sembrados de `npm run banco:comprobar` (2026-12-25, Docker 29.7.2). Son casos pequeños en JavaScript: no miden cuántos errores reales detecta.
+
+- `fragua comprobar --desde <ref>` comprueba en una sola orden que las pruebas pasan con el cambio y fallan sin él. Con `--mutacion`, la misma referencia sirve para las dos cosas.
+- Con una referencia, `comprobar` y `verificar` avisan si el cambio borró archivos de prueba, saltó pruebas o quitó pruebas o comprobaciones. Es un aviso: no cambia el veredicto ni el código. Sale también sin Docker.
+- En Windows, un archivo que solo difiere en los finales de línea ya no cuenta como cambio. Antes, con `core.autocrlf`, contaban todos, y con más de 200 el rojo→verde fallaba sin motivo.
+- El título de un resultado con código 1 distingue si las pruebas fallan, si no se ejecutó ninguna, si falló una puerta o si pasan sin quedar demostrado lo pedido. Los veredictos y los códigos son los mismos.
+- `scripts/banco-comprobar.mjs`: ocho cambios sembrados con resultado conocido, para saber si la orden acierta.
+
+##### Identidad del agente y tareas pendientes (2026-12-23, especificación en borrador)
+
+- El guardián y la memoria usan también el agente que nombra el evento de la herramienta (`agent_type`). Solo puede añadir límites. No se ha visto en una sesión real.
+- `run` y `resume` se detienen ante dependencias en círculo o inexistentes, no inician una tarea cuya previa no se completó y ya no salen con éxito si queda alguna sin iniciar por eso. Si abortas tú una tarea, la salida nombra las que quedaron sin iniciar, y no es un éxito si otra falló.
+- `resume` cuenta y ejecuta las tareas que nunca empezaron, salvo que haya una esperando tu decisión. No retoma las de una especificación anterior, ni da por hecha una tarea nueva porque la anterior tuviera otra con el mismo identificador, ni las que ya no están en la lista de la que salieron. Con `--decision abortar` no inicia ninguna otra. Cada tarea se retoma con su propia definición; si falta, se nombra y la salida no es un éxito. Decidir sobre una tarea que quedó en revisión en una sesión anterior se rechaza sin cambiar nada (antes la siguiente llamada la relanzaba).
+- `resume` decide qué hace con cada tarea en un solo sitio y nombra toda la que no ejecuta, con su motivo. Con una tarea esperando tu decisión relanza lo que falló o se cortó, pero no empieza nada nuevo. Una decisión que no se puede aplicar se dice, sale con 1 y la tarea sigue en revisión.
+- `run --tasks` ejecuta lo que se le pide aunque otra lista tenga cerrada una tarea con el mismo nombre, y rechaza una lista vacía (antes ejecutaba la del proyecto).
+- `fragua step done` no cierra con tareas de `--tasks` en revisión ni, si no hay lista de tareas, con otras fallidas, cortadas o sin empezar.
+- Las plantillas de proyecto dejan de pedir copias de la memoria en markdown.
+- La memoria del proyecto llega al implementador también en modo bloque (antes solo por turnos), y se fija al planificar para que reanudar no pague dos veces. El contrato `estado-ciclo` pasa a 1.4 (campo opcional e interno `memoria`).
+- La memoria se guarda por defecto solo en `.sdd/memoria/indice.jsonl`, con la ruta del proyecto. **Cambia la conducta:** `memoria.db` y `agente-*.md` ya solo se escriben si pides `memoria.backend: sqlite` o `markdown`; los que ya existan no se borran. La copia en la carpeta personal de Claude Code tampoco se escribe ya salvo con `markdown`.
+- `fragua mantenimiento` cuenta como fallo las pausas repetidas de una tarea (menos las de presupuesto) y deja de contar como regresión una comprobación en verde.
+- `gasto.jsonl` anota agente, proveedor y modelo de cada llamada, y `fragua logs` suma el gasto por agente y modelo.
+- Retirados `utils/episodic-memory.js` y `utils/hybrid-indexer.js`, que ninguna orden usaba. Una prueba impide ciclos de importación y módulos sin uso nuevos.
+- El agente `critico` ya no intenta escribir en la memoria compartida: es de solo lectura y propone el bloque en su respuesta. `investigador` ya no pide órdenes que el guardián le bloquea (intérpretes y linters).
+
+##### Barrido de órdenes, ganchos y configuración (2026-12-24)
+
+- **Cambia la conducta:** `logs`, `ui`, `status`, `update` y `mantenimiento` salen con 1 ante una opción que no conocen (antes la ignoraban), y `logs --last` exige un entero mayor que 0. Una orden mal escrita sugiere la más parecida.
+- **Cambia la conducta:** `config set` rechaza un valor que después detendría `run` y deja el archivo como estaba; `motor.max_iteraciones` tiene que ser un entero mayor que 0; `motor.modo: clasico` lo señalan `config set` y `config validate`, no solo `run`.
+- El guardián detiene que un programa de una línea borre, mueva o copie la carpeta `.claude` o `.sdd` entera, y deja de tomar por secreto una asignación vacía como `echo "TOKEN=" >> .env.example`.
+- Los ganchos de memoria, contexto y convenciones de Claude Code funcionan también desde una subcarpeta. `fragua update` pasa a la forma nueva los que escribió una versión anterior. No se ha visto en una sesión real.
+- El registro de consumo nombra al agente del evento y cuenta los tokens de caché.
+- `fragua doctor` ya no anota como bloqueo real su propia comprobación del guardián.
+- `fragua verificar` con una configuración que no se puede leer da el motivo en una línea, también con `--json`, en vez de una traza.
+- `fragua logs` ordena juntas las dos fuentes, con fecha, rutas del proyecto y cuatro decimales.
+- `fragua mantenimiento` deja de contar las regresiones de una tarea que ya acabó bien, y no repite un borrador sin novedades.
+- El panel enseña la memoria de cada agente desde el índice.
+
+##### Antes de actualizar: lo que cambia la conducta
+
+- **Un solo modo de ejecución.** El motor clásico (`--motor clasico`, `motor.modo: clasico`) y `--parallel-threshold` se retiraron: pedirlos sale con código 7 y no ejecuta nada (ADR-92). Para probar sin Docker, `pruebas_en: equipo` en la especificación aprobada.
+- **Subir, publicar y desplegar** los decide una persona: el guardián ya no solo avisa.
+- **`fragua run` se detiene** antes de llamar a un modelo si un criterio no tiene tarea, si una tarea consume algo que ninguna anterior provee o si un dato está mal escrito (`--force` lo omite y queda registrado).
+- **El implementador no escribe fuera** de los `archivos` que declare su tarea.
+- **Hay una sola ruta**, `guiado` (por defecto) o `tecnico`; la instalación guiada trae el diseño y ya no trae las skills de despliegue.
+- **`fragua export`** escribe la especificación y el plan tal como están y falla si no hay qué exportar o la carpeta ya está ocupada.
+- Tras actualizar, ejecuta `fragua update` en cada proyecto para renovar la copia del guardián.
+
+##### Regresiones y pantallas sin revisar (2026-12-23)
+
+- **Cambia la conducta:** `fragua import` no fija la etapa que trae el archivo sin que una persona la confirme en su terminal con un código, y sin etapa en el archivo conserva la que tenía el proyecto. Si el archivo trae otra etapa y no se fija (sin terminal, en integración continua, con un código erróneo o con una etapa desconocida), importa lo demás, lo dice y **sale con 1** (E1-12).
+- `fragua verificar` avisa «pantalla sin revisar» cuando la especificación activa tiene pantalla. La persona la marca con `--pantalla-vista` (terminal y código). No cambia el veredicto, el código de salida ni el JSON (E5-08, en parte).
+- `fragua verificar --pantalla-vista --capturas a.png,b.png` admite dos capturas hechas por la persona (PNG o JPEG, de anchos distintos). La marca firmada guarda su huella y su ancho, y `verificar` avisa si faltan o cambian. Fragua no las toma ni comprueba qué muestran: la captura automática sigue pendiente de ADR-90.
+- `fragua verificar --help` lista `--criterios` y `--exigir-cobertura-de-criterios`.
+- Un `.sdd/estado.json` ilegible ya no hace desaparecer la decisión de tecnología ni se toma por vacío en la matriz de criterios, los traspasos, la firma o la cobertura: se dice (E1-08).
+- **Cambia la conducta:** `fragua medidas` y `fragua verificar --comprobar-aprobaciones`, con un estado ilegible, lo dicen y salen con 1 (antes salían con 0), también con `--json` (E1-08).
+- En modo por turnos, el mismo rechazo de escritura dos veces seguidas detiene la tarea sin pagar otro turno (E2-01).
+- La medición por mutación altera también los `<script>` en línea de un HTML; los que no puede analizar se dicen y no cuentan como probados (E5-07).
+- La constitución, «crear app» y el agente de arquitectura eligen tecnología con la skill `eleccion-tecnologia`; ya no proponen una pila por defecto; «crear app» ya no pregunta por su cuenta quién la usa: lo pregunta la skill, y solo en guiado. La constitución tampoco lo repite, y ni «crear app» ni el agente de arquitectura proponen un alojamiento por defecto (E4-02).
+- Los ADR 81, 86, 90, 91, 92, 94 y 95 vuelven a «propuesta»: no hubo aceptación humana. Nuevo ADR-99 (cómo se marca una tarea de pantalla), en propuesta.
+- **Cambia la conducta:** `fragua run` y `verificar --rojo-desde` ya no toman por rojo un `npm test` sin script de pruebas (o con el de `npm init`): `run` se detiene, dice por qué y no llama al implementador; `verificar` anota que no hay rojo comprobado y sigue (E2-03).
+- **Cambia la conducta:** `requirements.txt` ya no admite `--index-url`, `--extra-index-url`, `--find-links`, `--trusted-host`, `--pre`, `-e` ni `--no-binary`, tampoco en su forma corta, ni `--only-binary :none:`; se dice el motivo. Quien use un índice de paquetes propio no puede preparar la imagen (E2-05).
+- **Cambia la conducta:** `fragua comprobar-sitio --marcar` pide terminal real, fuera de integración continua, y un código tecleado; sin ellos no marca y sale con 1 (E1-12).
+- **Cambia la conducta:** `fragua` sin argumentos sale con 1 si `.sdd/estado.json` no se puede leer (E1-08).
+- La configuración de ejemplo dice qué claves no aplica ningún código; entre ellas, `agentes.*.modelo` y `sesion.modo`. Esta última solo la leen los textos de algunas órdenes del asistente y no cambia ninguna comprobación de `fragua run` (J-04, en parte).
+- La constitución ya no propone un proveedor para publicar ni pide claves: pregunta si quieres publicar y remite a `/sdd.desplegar`.
+- La regla de subida y bajada de herramientas está en `MAINTAINERS.md`, como propuesta (E6-07).
+- El permiso de subir (ADR-94) tiene sus límites escritos en los documentos de garantías y su prueba en la puerta.
+- El inicio corto presenta primero la ruta guiada (`/forge`) y aparte la técnica.
+- Regla interna I1: un cambio que no altera el árbol sintáctico pasa sin tocar `tests/`; lo demás pide una dispensa firmada por la persona en `tests/i1-dispensas.json`.
+
+##### Integración de la beta.3 (2026-12-09 a 2026-12-14)
+
+**Motor y firma**
+
+- **Cambiado:** una sola firma. `fragua aprobar spec` cubre ahora también el plan, la constitución, los archivos de diseño, el proveedor de modelos, el tope de gasto y el aislamiento (ADR-93). Si algo de eso, las tareas o la configuración cambian, `run` y `resume` no construyen, **también con Docker**, dicen la orden para volver a firmar y **salen con código 17**. Hay que firmar de nuevo cuando ya existen el plan y las tareas. `fragua step done` se niega si esos documentos cambiaron después de la firma o de la verificación, y cada cierre queda archivado en `.sdd/historial/`. Con bocetos en `.sdd/diseno/pantallas/`, no se firma un diseño sin trazabilidad.
+- El motivo de un rechazo llega al reintento, y el mismo rechazo dos veces seguidas detiene la tarea (E2-01).
+- Un archivo que no se envió entero no se pide entero: la tarea se pausa con `ARCHIVO-NO-CABE` (E2-03).
+- El plan citado, los criterios completos, lo que una tarea provee y consume, la constitución resumida y la orden de pruebas llegan a los roles que los usan; si faltan o no caben, la tarea se pausa con un código, sin gastar en el modelo. Las tareas de pantalla reciben un resumen del diseño.
+- **Cambia la conducta:** una tarea que declara archivos o `Pantalla:` y junta servidor y pantalla se pausa con `HUMO-SIN-ORDEN` hasta declarar `humo:` / `orden:` en `.sdd/sdd.config.yaml`. `no_cambiar` funciona en proyectos Go y en Python con `unittest`.
+- La medición por mutación altera también la unión entre pantalla y lógica: enganches, texto pintado y manejadores JSX (E5-07).
+- Python y Go dicen lenguaje, marco y datos a los tres roles, y la decisión de tecnología manda sobre lo que se adivine (E4-05).
+- **Paso preparar (E4-04, ADR-98):** con la tecnología decidida y la carpeta sin manifiesto, `fragua run` crea el mínimo, sin dependencias y sin modelo.
+
+**Decisiones de la persona**
+
+- `fragua permitir subir --rama "agente/*"`: permiso estrecho y con caducidad para que el asistente suba ramas de trabajo (ADR-94). Publicar y desplegar no tienen excepción.
+- El guardián bloquea desde el agente `fragua desinstalar`, `fragua permitir`, `fragua config set suscripcion.*`, fijar `FRAGUA_BUDGET_USD` y pasar `--presupuesto-extra`.
+- **Guardián, solo lectura:** un agente de solo lectura usa en `git log`, `show` y `diff` solo las opciones de lectura conocidas. Los bloqueos de una copia dañada o del plugin que no carga quedan en el registro. Corregido: si al hook le faltaba un módulo, no bloqueaba.
+- `fragua desinstalar --confirmar` lo ejecuta una persona en un terminal real y teclea un código; desde un asistente, una tubería o integración continua sale con 1 y no borra nada.
+- `fragua update` añade el diseño a instalaciones anteriores sin ruta guardada, una vez y diciéndolo (ADR-95). `fragua doctor` muestra un resumen de una pantalla (`--detalle` enseña todo), dice cuándo una herramienta no tiene guardián y avisa si estás en una subcarpeta del repositorio.
+- `fragua init` anota `ruta: guiado` en la configuración cuando instala el diseño, para que el primer `fragua update` no lo anuncie como recién añadido.
+- El paquete incluye `licencias/Apache-2.0.txt`. Nuevo `MAINTAINERS.md` con el estado de cada área.
+
+**Modos y diseño**
+
+- `decision-tecnica.yaml` entra en la firma; `run` se detiene con `TEC-DECISION-CHOCA` o `TEC-DECISION-ILEGIBLE` (ADR-97). La firma avisa cuando el lenguaje elegido no tiene una construcción completa registrada.
+- `product-designer` pasa a llamarse `disenador-de-producto`.
+- **Contrato 1.8:** la evidencia anota `anfitrion` y `ejecutor`; el informe de entrega dice quién participó y si lo verificado sigue vigente, y con `--informe-entrega` sale con 1 si la especificación cambió.
+- Recorrido «cambio pequeño», declarado en la especificación firmada: menos documentos y las mismas comprobaciones.
+- Skill nueva `eleccion-tecnologia`. Los alias `elegir-direccion` y `critica-diseno` salen del perfil de diseño.
+- Orden nueva `fragua medidas`: cifras desde los registros locales, sin enviar nada. `comprobar-sitio` avisa (`foto_sin_credito`) de fotos sin crédito. Los colores de las paletas de trabajo pasan el contraste 4,5 y hay un `base.css` de partida.
+
+**Otros**
+
+- Imagen de Docker para Python: `requirements.txt` ya no admite `-r`, `-c`, `-e`, direcciones git o sdist, rutas locales ni opciones fuera de la lista cerrada.
+- MCP: `escribir_archivo` (implementación) solo escribe en los `archivos` de las tareas abiertas cuando todas los declaran; con el estado ilegible, rechaza.
+- Un ciclo de más de 6 horas ya no pierde el candado. La cuenta diaria de la suscripción no se pisa entre ejecuciones simultáneas. Retirado `core/runners/`.
+- El índice de código ya no se borra entero al indexar un archivo o una carpeta.
+
+##### Guardián y seguridad
+
+- **Tres huecos cerrados.** Subir cambios (`git push`), publicar y desplegar: en Claude Code, con un modo que pregunta, la herramienta te pide la decisión; en los demás modos y en las demás herramientas con hook se bloquea y tienes que ejecutar tú la orden. Reconoce una lista de órdenes habituales, no cualquier forma de publicar. El agente ya no lee los archivos de credenciales y claves de nombre habitual (las plantillas y los certificados públicos sí). Los bloqueos quedan en el registro, sin guardar secretos.
+- Lista de comprobaciones del estándar de seguridad agéntica (S1–S13, I1–I8) como pruebas, y su mapa en `docs/SEGURIDAD-AGENTICA.md`; lo que no se cumple queda como pendiente a la vista.
+
+**Fragua 2.0, guardián, MCP e instalación (2026-12-08; fichas E1-04 a E1-07, sin aprobar):**
+- **Solo lectura (E1-04):** cada orden de lectura admite solo sus opciones conocidas; una opción desconocida o una larga abreviada se rechaza (`sort -uo`, `sort --out=`, `tree -ofile`, `date -us`, `rg -z`). `find` pasa a lista blanca de primarias. Un agente de solo lectura que use una opción rara verá un bloqueo nuevo.
+- **Rutas del estado (E1-05):** `.sdd/estado.json.` y `.sdd/estado.json::$DATA` se tratan como `.sdd/estado.json`.
+- **MCP (E1-06):** los campos de un objeto se validan con sus tamaños (`guardian_evaluar` rechaza 3 MB); un `tools/call` sin `id` ya no ejecuta nada; por stdio con saludo `initialize`, `notifications/cancelled` corta la herramienta y la petición cancelada no recibe respuesta (antes la respuesta llegaba igual).
+- **Instalación (E1-07):** un gancho propio con un nombre parecido (`my-pre-tool-guard-lint.js`) ya no se toma por el guardián: el guardián se añade igualmente. Un gancho ajeno que ejecute otro `entrada.js` (`node tools/entrada.js`) ya no se sobrescribe; solo se reconoce el de `.fragua/guardian/`. Si `--con-hooks` no puede registrar el guardián, `fragua init` sale con 1.
+
+##### Motor, tareas y gasto
+
+- **Datos de tarea (E3-01, E3-03).** Cada tarea puede declarar en `.estado-tareas.json` sus `archivos`, la `seccion_plan` que cita, qué `provee` y qué `consume`; `/sdd.tareas` produce esos campos. Sin ellos nada cambia. La aprobación de la especificación los cubre. Las listas que no declaran `cubre_cas` solo reciben un aviso.
+- **Alcance por tarea (D2-08).** Si una tarea declara `archivos`, escribir fuera de ellos la pausa con `ALCANCE-FUERA`.
+- **El agente puede decir «falta contexto» o «no puedo» (E2-02):** la tarea se pausa con `FALTA-CONTEXTO` o `NO-PUEDO`, sin reintentar.
+- **Gasto a la vista (E2-15, J-05).** `fragua run` y `resume` imprimen una línea por tarea y, en cada pausa, el gasto acumulado y el porcentaje del tope.
+- En el ciclo, una alteración que agota el tiempo ya no cuenta como detectada. Un estado ilegible se dice como tal en `verificar`, `status` y las constancias. El control de destinos mira también las líneas que empiezan por `;` en `go.mod` y `go.work`.
+
+**Fragua 2.0, carril de dinero y configuración (E1-01, E1-02):** el proyecto solo puede endurecer. **Cambia la conducta:** los precios de caché de un modelo de la tabla no bajan de los de la tabla; un modelo fuera de la tabla se cobra al más caro conocido y su precio del proyecto solo cuenta si sube el gasto, salvo que lo nombres en `FRAGUA_PRECIOS_PROPIOS`; `mutacion_max`, `mutacion_max_archivos`, `mutacion_min_concluyentes` y `mutacion_timeout_s` solo se pueden subir (bajarlos se ignora con aviso); quitar o cambiar `puertas:` después de aprobar la especificación impide cerrar (`done`) hasta volver a aprobar. Con el ciclo verificado, las tareas que no son de código también se anotan en el libro de gasto de la sesión y las para el mismo tope.
+
+**Fragua 2.0, topes de la suscripción (E1-12, ADR-81):** **cambia la conducta:** `FRAGUA_BUDGET_CALLS` y `FRAGUA_BUDGET_TOKENS` ya solo pueden **bajar** el tope diario de la suscripción; subirlo se hace en tu terminal con `fragua config set suscripcion.llamadas_dia <N>` (o `suscripcion.tokens_dia`) tecleando un código, y queda guardado fuera del proyecto. Sin terminal, la orden sale con 1 y lo dice.
+
+**Fragua 2.0, suscripción (E1-16, experimental):** el programa de la suscripción tiene un tiempo máximo propio por llamada (15 min; en Windows se detiene su árbol de procesos) y recibe además las variables de Windows y Linux que necesita para hallar su sesión (adenda de ADR-80).
+
+**Fragua 2.0, motor y varios (2026-12-08; carril L4: E1-09, E1-11, AY-07, AY-08 y AY-09; sin aprobar):**
+- **Reintentos (AY-09):** una llamada al modelo se reintenta por el estado HTTP del error (408, 429, 5xx) o por el código de red (`ECONNRESET`, `ENOTFOUND`…), no por palabras del mensaje. **Cambia cuántas veces se reintenta:** un 429 cuyo texto no dice «429» ahora se reintenta, y un error cuyo texto cita «503» sin serlo ya no. Ollama pone ya el estado en el error, y OpenAI y Gemini conservan el código de red al ocultar la clave en el mensaje.
+- **Paso a plan sin aprobar (AY-07):** `fragua step plan` rechazado por una guarda ya no propone `--force --motivo` como salida; dice solo qué hacer (`fragua aprobar spec`). `--force --motivo` sigue existiendo y está en la ayuda. Cambia el ejemplo de `README.md`, `README.en.md` y `docs-site/assets/data.js`.
+- **Tareas de agentes que no escriben (E1-09, P11):** con el ciclo verificado, una tarea asignada a un agente que no escribe código (`arquitecto`, `disenador-api`, `asesor-datos`…) ya no se manda al modelo ni sale «completada»: queda en revisión (motivo `salida_invalida`) y `fragua run` se detiene ahí. **Cambia la conducta** de listas antiguas que tengan esas tareas: hay que reasignarlas. `/sdd.tareas` deja de proponer esos agentes para el motor.
+- **Correcciones directas (E1-11, parte):** `fragua logs` muestra también el gasto que anota el motor (`.sdd/motor/*/gasto.jsonl`); `fragua config validate` con errores, `config get` de una clave que no existe y un subcomando desconocido salen con 1 (antes, 0); `--help` de una orden interna ya no la ejecuta y el de `config`, `guardian`, `dora` e `import` muestra todas sus formas; `fragua doctor` ya no imprime trozos de la clave, dice «declarado» (no «disponible») de un MCP y, sin proveedor, no dice «Diagnóstico OK»; el guardián lee Prettier por clave (`{"useTabs":false,"singleQuote":true}` ya no exige tabulaciones) y se retira de `agent-memory` la carga muerta del almacén de decisiones.
+- **Aislamiento por sistema operativo (AY-08):** `sandbox.runtime: aislado-so` se declara «sin probar: no usar». `fragua run` y `fragua verificar` lo avisan al usarlo y `fragua doctor` ya no lo marca con ✓; no se bloquea a quien ya lo eligió. Lo dice también `docs/GARANTIAS-Y-LIMITES.md`.
+
+##### Veredicto, evidencia, contrato y exportación
+
+- **Exportación (J-06, E2-08).** `fragua export` escribe `spec.md` y `plan.md` tal como están; el resumen del producto pasa a `producto.md`. Falla sin escribir nada si no hay qué exportar, si el plan es de otra especificación, si un JSON está roto o si la carpeta ya tiene esos archivos. El JSON propio se llama `fragua-export.json` y ya no lleva `openspec_version`; `openspec.json` se sigue escribiendo como alias durante una versión. `fragua import` lee también lo exportado antes y dice lo que no restaura.
+- **Veredicto (E2-04).** `fragua verificar` añade qué no comprobó y quién escribió las pruebas (`--autor-pruebas` para declararlo). Con `--mutacion`, un cambio que agota el tiempo ya no cuenta como detectado (**cambia la puntuación**) y «0 variantes» se avisa.
+- **Garantías (E2-10).** `fragua verificar --garantias` y `fragua comprobar` listan cada garantía con SÍ o NO. `verificar --revision-estatica` revisa con reglas fijas los archivos cambiados, y `verificar` añade al final la cobertura de la especificación (informativa: no cambia el veredicto).
+- **Contrato 1.7:** `resultado-verificar` gana `noComprobado`, `autorPruebas`, `garantias` y `mutacion.tiempoAgotado`.
+
+**Fragua 2.0, evidencia, estado y contrato (2026-12-08; fichas E1-03, E1-08 y E1-10 del plan 2.0; condiciones P3, P9, P12 y P13):**
+- **Cadena de evidencia (E1-03):** una cadena rota (informes borrados o sustituidos) ya no vuelve a salir `firmada` al registrar otra verificación encima, ni aunque se borren todos los informes. El primer informe registrado sobre la ruptura lleva dentro del sello un bloque `evidencia.ruptura`, y la cabeza guardada en el estado del usuario conserva una marca firmada `rota`. `--comprobar-evidencia` da el nivel nuevo `con_ruptura` (sale con 0: lo registrado después está encadenado) y el informe de entrega lo dice. Una cabeza solo desfasada (escritura interrumpida, ningún informe falta) se llama ahora `desfasada` en lugar de `truncada` y no deja marca. Una cabeza ilegible sin ningún informe es error (antes, «vacía»). Un `SELLO.json` del guardián que no cubre ningún archivo es `modificada`, no `al-dia`. **Cambia la conducta visible:** una cadena que ya tuviera un informe con `omitidos.cadenaPrevia` sale `con_ruptura`.
+- **Estado ilegible (E1-08):** `.sdd/estado.json` roto, con un valor suelto, una lista o `null` detiene `status`, `step`, `reset`, `state`, `aprobar`, `export` y el motor (salida 1) y el archivo queda intacto: escribir encima de un estado ilegible se niega. Antes `status`/`step` lo tomaban como vacío y la siguiente escritura lo pisaba, y `export` lo exportaba vacío. Con marca de orden de bytes (BOM) se lee bien. Todas leen por `leerEstadoProyecto`/`leerEstadoDeRuta` de `core/state-store.js`. El panel responde a `/estado` con 500 y `{ error }` en lugar de `{}`.
+- **Contrato 1.6 (E1-10):** `resultado-verificar` sube a 1.6 y `veredicto` a 1.2. Nuevo veredicto `ocupado` con código de salida **16** cuando otra verificación del mismo proyecto está en curso (antes `infraestructura`, 4: **incompatible**; cabe porque el contrato es preliminar hasta 5.0.0). No se registra. Campo opcional `motivoCodigo` (lista abierta; hoy `verificacion_en_curso`). El esquema ata cada veredicto a su código con `allOf`/`if`/`then`, y el validador propio (`core/contrato/validar.js`) entiende `allOf`, `anyOf`, `oneOf`, `not`, `if`, `then` y `else`. El número 16 está pendiente de confirmación del dueño.
+
+##### Estado, panel y ayuda
+
+- `fragua` sin argumentos dice dónde estás y un solo siguiente paso, y quién lo da. `fragua --help` es corta y depende de la ruta; la completa es `fragua ayuda --todo`.
+- `fragua status` dice «Paso N de 5»; `--json` imprime el contrato `estado-cambio` 1.0 (E2-06).
+- Ruta única `guiado` o `tecnico` (`fragua config set ruta ...`): cambia palabras, ayuda y piezas instaladas, no garantías.
+- MCP: `verificar` devuelve además `structuredContent`; el perfil `completo` suma la herramienta de solo lectura `estado` (E2-07, ADR-86).
+- Panel: vista «Pasos» sin porcentajes, con aprobación, última constancia y siguiente paso; tema claro y oscuro; solo lee bajo `.sdd/`; el detalle de un agente ya no muestra la cabecera de su definición.
+
+##### Instalación
+
+**Fragua 2.0, la primera instalación (O2-NUE; sin aprobar):** **cambia la conducta:** hay un solo eje, la **ruta** (`guiado`, la de por defecto, o `tecnico`), en `init`, `update`, `doctor`, el asistente, la ayuda y `diseno comprobar`. La ruta guiada instala siempre las piezas de diseño (antes solo con `--persona guiado`), así que una instalación nueva trae 11 agentes y no 6, y `update` las añade a una instalación anterior sin ruta guardada. `--ruta tecnico` instala el perfil completo; `--persona`, `--preset` y `--perfil` siguen funcionando como alias ocultos. El asistente hace una pregunta menos y ya no escribe `sesion.modo`; `/sdd.modo` y `/compact` quedan como retirados. Se publican `fragua comprobar`, `fragua diseno pagina` y `fragua verificar --revision-estatica` (solo lectura), y `verificar` añade al final la cobertura de la especificación (informativa: no cambia el veredicto). `desinstalar` quita la línea `@AGENTS.md` que Fragua puso en un archivo de instrucciones ajeno cuando no queda `AGENTS.md`; si queda, lo dice. El paquete incluye `CREDITOS-TERCEROS.md`.
+
+- Instalar el paquete, quitarlo y repetir no toca la configuración ajena (E2-13). El paquete incluye `CREDITOS-TERCEROS.md`.
+
+**Fragua 2.0, textos y salidas que dicen lo que pasa (E1-11, segunda parte):** **cambia la conducta:** `fragua doctor` rechaza opciones que no conoce (salida 1), anuncia la llamada real de prueba al modelo, la anota en el libro de gasto (`.sdd/motor/diagnostico/`) y permite quitarla con `--sin-ping`; el tamaño de `CLAUDE.md` ya no se cuenta como problema. `init --sin-hooks` se recuerda en las actualizaciones siguientes y la salida ya no dice que instaló hooks que no registró. `guardian` acepta `--anfitrion=<x>`. Los simulacros de `guardian probar` se anotan en `dlq-simulacros.jsonl`, no en el registro de bloqueos. La herramienta `buscar` del motor oculta los formatos de credencial en sus resultados. Mensajes de presupuesto, comandos y agentes corregidos donde prometían algo que no pasa.
+
+##### Diseño
+
+- `comprobar-sitio`, si el proyecto tiene un `DESIGN.md` con tokens, añade avisos (contraste, paleta, zoom, nombres de controles, encabezados, estado solo por color, movimiento, créditos de fuentes, rasgos de plantilla) y dice «N de M; K para revisión humana». Sin ese archivo responde igual que antes.
+- «diseno comprobar» compara la paleta con las bases y entre direcciones (aviso); «todo» valida además `DESIGN.md` y el formulario técnico del brief. Las cinco bases de `design-systems/` pasan a formato `DESIGN.md` con tema oscuro y se añaden tres gramáticas. `AGENTS.md` generado remite a `DESIGN.md` antes de tocar pantallas.
+- El revisor gana especialidades y la sección «Simplificar». ADR-90 (navegador para comprobar pantallas) queda propuesto: no hay navegador en esta versión.
+
+**Fragua 2.0, comprobador de diseño:** **cambia la conducta:** «diseno comprobar» mide el contraste de cada texto de las direcciones y las pantallas (heredado, en otra regla o por defecto del navegador; lo que no se puede saber queda «sin comprobar»), avisa de textos de relleno en la propia pantalla (también en inglés dentro de una página en otro idioma), no toma el marco de un teléfono dibujado por una tarjeta y, en «todo», comprueba la trazabilidad entre flujos, criterios `[pantalla]` y bocetos. El aviso de paleta parecida exige ahora acento y fondo cercanos a la vez (ADR-91 propuesto).
+
+**Fragua 2.0, carril de diseño D2 (2026-12-08; fichas D2-B1 a D2-B7 del estudio de diseño, sin aprobar):**
+- **Orden nueva `fragua diseno comprobar <direcciones|pantallas|microtexto|todo>`:** comprueba sin modelo, sin red y sin ejecutar nada los archivos de `.sdd/diseno/` (ficha de dirección, contraste de los pares legibles, composición y ejes distintos, rasgos de plantilla, estados vacío y error, microtexto, recursos de red, movimiento sin alternativa reducida). En la ruta fácil una dirección con fallos de ficha, contraste, plantilla, estados, red o movimiento no se presenta como buena: «regenerar» y, tras 2 intentos, «no supera». El desborde a 360 y 390 px sale «sin comprobar» (no hay navegador). Solo lee; no cambia ninguna orden existente.
+
+**Fragua 2.0, departamento de diseño, carril D1 (2026-12-08; consenso3 340 y 330, fichas D1-B1 a D1-B8 y parte de D1-01 a D1-13; sin aprobar):**
+- **Agentes:** nuevos `director-de-arte`, `redactor-de-interfaz` y `critico-visual`; `disenador-de-producto` sustituye a `product-designer`, que queda como alias hasta la versión mayor. Son 18 agentes. `desarrollador-frontend` lee `DESIGN.md`, el boceto y `microtexto.md` antes de escribir pantalla.
+- **Skills nuevas (41 en total):** `entrevista-de-diseno`, `referencias-visuales`, `marca-desde-cero`, `direccion-de-arte`, `presentar-diseno`, `microtexto`, `critica-con-ojo-externo`, `interfaz-base` (estándar comprobable de UI/UX), `web-moderna` (texto propio con atribución), `diagramas` (Mermaid con versión en texto) y `design-md`. `elegir-direccion` y `critica-diseno` quedan como alias; `wireframe-mvp` dibuja cada pantalla a 360 y 1280 px con vacío y error.
+- **`/sdd.diseñar`** encadena el departamento (entrevista → flujos → direcciones → crítica externa → presentar → pantallas → textos → DESIGN.md) y escribe en `.sdd/diseno/`; los proyectos con `.sdd/diseño/` se siguen leyendo. **Cambia la conducta visible**: ya no puntúa el diseño de 1 a 5.
+- **Instalación:** la persona `guiado` recibe además `/sdd.diseñar`, los agentes y las skills de diseño en todos los anfitriones; el perfil esencial no cambia.
+- **Plantillas:** `plantillas/diseno/` (brief, referencias, ficha de dirección, flujos, pantallas, boceto, microtexto, decisión, página para enseñar); `DESIGN.md` pasa a frontmatter con tokens, pares de contraste y diez secciones; especificación y plan piden diagramas cuando aplica.
+- Las skills nombran la orden «diseno comprobar» de la CLI fragua y dan además la revisión manual.
+
+##### DevOps mínimo (J-08)
+
+- **Despliegue opcional.** La instalación por defecto ya no trae skills de despliegue (`fragua update --ruta tecnico` las añade; actualizar no borra las que ya tienes). `vercel-deploy` es la guía de despliegue y reversión para cualquier destino, con guion solo para Vercel.
+- **`deploy-vercel` retirada** como skill propia; queda como alias hasta la próxima versión mayor.
+- La plantilla del plan incluye el contrato de despliegue y `/sdd.desplegar` lo lee.
+- Todas las skills se validan contra el formato Agent Skills en las pruebas.
+
+##### Documentos y adopción
+
+- Las portadas abren con «Empieza aquí»: cinco pasos y tabla de modos. Ya no se promete que alguien que no programa pueda usarlo sin ayuda.
+- Nuevos `scripts/demostracion-rojo-verde.mjs` (necesita Docker; solo probado con un doble) y `scripts/medir-primer-verde.mjs` (sin ninguna medición real todavía).
+- Receta para comprobar con `fragua verificar` un proyecto hecho con otro método.
+- Las pruebas apartan el estado del usuario y fijan sus variables (J-03).
+
+##### Cambios «aplicables ya»
+
+**Fragua 2.0, cambios «aplicables ya» (2026-12-08; fichas AY-01 a AY-05, AY-10 y AY-11; spec `2026-12-08-fragua-2-aplicables-ya`, en borrador y sin aprobar: se aplicaron antes de aprobarla y el dueño decide si se conservan):**
+- **Contrato (AY-01):** `resultado-verificar` sube a 1.5 y `veredicto` a 1.1 para admitir `no_verificable` con el código 5. No cambia ninguna conducta: **se documenta una incompatibilidad ya publicada** (desde la beta.1 `fragua verificar` ya emitía `no_verificable` y salía con 5, cuando el esquema solo admitía cuatro veredictos y los códigos 0, 1 y 4). Copias congeladas nuevas en `tests/fixtures/contrato/v1.5/` y `v1.1/`.
+- **`fragua aprobar` (AY-02):** un `.sdd/estado.json` que no es un objeto (valor suelto, lista o nulo) sale con 1 y un aviso, en vez de un error sin tratar; el aviso ya no invita a borrar el archivo.
+- **`fragua decisions` (AY-03):** carga solo el módulo del paquete; ya no ejecuta un `core/decisions/` que traiga el proyecto.
+- **Servidor MCP, perfil `completo` (AY-04):** `leer_archivo` y `escribir_archivo` aplican `protecciones.no_tocar_archivos` de `.sdd/sdd.config.yaml` con el mismo lector que `verificar`. **Cambia la conducta:** una ruta protegida ya no se lee ni se escribe por MCP, y si esa lista no se puede leer el servidor no lee ni escribe nada hasta que se corrija.
+- **Textos de exportación (AY-05):** `fragua export`, `fragua import`, el adaptador `speckit` y la documentación dejan de prometer compatibilidad con Spec Kit u OpenSpec: es un formato propio, no conforme. Cambian los mensajes de las dos órdenes y el `README.md` que escribe la exportación; los valores `speckit` y `openspec` de las opciones y los nombres de archivo no cambian.
+- **`fragua ui` (AY-10):** valida `--port` (entero de 0 a 65535; 0 elige uno libre) y sale con 1 si no vale; anuncia `http://127.0.0.1:<puerto real>` cuando ya escucha (antes, `localhost` y el puerto pedido); si no puede abrir el navegador avisa en vez de caerse.
+- **Detector de éxito sospechoso (AY-11):** una línea que empieza por un nombre como `quitarEspacios(` o `exitoso` ya no se toma por una salida forzada.
+
+## [5.0.0-beta.2] — Preparada, solo seguridad
+
+Solo seguridad y pruebas sobre la beta.1. Conviene actualizar.
+
+#### Seguridad
+
+- Fragua ya no ejecuta programas que vengan con la carpeta en la que trabajas. `git`, `docker`, `node` y los demás se buscan por su ruta completa en las carpetas del `PATH` que están fuera del proyecto y del repositorio que lo contiene, y nunca en `node_modules/.bin`.
+- git ya no descarga por su cuenta objetos que falten en el repositorio.
+- `fragua decisions` y las órdenes del recorrido cargan solo el código del paquete instalado, nunca el de una carpeta `core/` o `dist/core/` del proyecto.
+- **Límite que queda en Windows:** el lanzador que crea npm. Qué hacer: [SECURITY.md](SECURITY.md#carpetas-ajenas).
+
+#### Cambia
+
+- Si tu `git`, `docker` o `node` están solo dentro del proyecto o de su repositorio (por ejemplo, un gestor de entornos por carpeta), Fragua dirá que no los encuentra. Instálalos fuera o ponlos en otra carpeta del `PATH`.
+- En Windows, con `pruebas_en: equipo`, la orden de pruebas ya no encuentra por su nombre suelto un `.cmd` o `.exe` de la carpeta del proyecto: escríbelo con `.\`.
+
+#### Pruebas
+
+- Tres pruebas dejan de fallar en la integración continua de Windows y Linux: el panel instalado, las rutas temporales cortas de Windows y las carpetas con «ñ» en Node 22. La última solo la puede confirmar GitHub.
+
+## [5.0.0-beta.1] — Identificada en `main` (`6933c7cd`); publicada en npm el 2026-12-07
+
+#### Entradas anteriores de la beta
+
 
 > **Cierre de textos de la beta (2026-12-06; fichas F-01 a F-15 del plan de cierre):** solo texto, configuración de paquete y pruebas; no cambia el comportamiento del producto. Se corrigen las referencias archivo:línea de `docs/GARANTIAS-Y-LIMITES.md`; Codex y Antigravity dejan de describirse como «fallan cerrados» (la herramienta deja pasar si el hook falla y es la orden de Fragua la que lo convierte en bloqueo); se declaran el guardián plantado en una subcarpeta, lo que el tope de gasto no cubre en modo ciclo, seis límites que antes solo decía el código y los límites de la aprobación; `SECURITY.md` ya no dice que el análisis interno «no se publica»; `docs/cadena-de-evidencia.md` describe bien el bloque `aprobador`; «feature complete» y «estable» salen del vocabulario de versión (la forma es «preliminar» hasta 5.0.0); se define la delegación de aprobaciones, el estado de los ADR (nacen en «propuesta») y la lista única de comprobaciones de publicación; se añade `NOTICE` por el contenido de `craft/` adoptado de un proyecto con licencia Apache-2.0; la guía desde cero pasa a «guía histórica» y la orden `fragua guardian` aparece en la ayuda de la CLI. La cifra de la suite en Linux de abajo se midió el 2026-10-31, no sobre este commit.
 
@@ -617,7 +938,7 @@ Integración de las ramas de trabajo del equipo de cierre de brechas. El alcance
 - **Proveedor Gemini (spec 2026-10-13 HU-007, ADR-27 en propuesta; borrador, sin ratificar por el dueño).** `GeminiProvider` (`core/llm-providers/gemini-provider.js`): `complete` y `conversar` con herramientas por HTTP directo a `generateContent`, con `fetch` y sin SDK ni dependencias nuevas. Nombres `gemini` y `google`; clave en `GEMINI_API_KEY` o `GOOGLE_API_KEY`, servidor en `GEMINI_BASE_URL`. Ids propios por llamada de herramienta cuando la API no los trae, firma de pensamiento (`thoughtSignature`) devuelta en su parte, nombres de herramienta adaptados a los caracteres admitidos, caché separada de la entrada y razonamiento contado como salida. Niveles `alto`, `medio` y `economico` → `gemini-3.1-pro-preview`, `gemini-3.6-flash`, `gemini-3.1-flash-lite`; precios en `core/precios.js` (revisados el 2026-11-26, con fuente). Pasa la batería común contra un servidor falso. **Sin probar con la API real** (sin confirmar: el encabezado `x-goog-api-key`, `parametersJsonSchema` y que los modelos por defecto respondan). **Cambia el comportamiento**: con `GEMINI_API_KEY` y ninguna otra señal de proveedor, la detección elige `gemini` en vez del respaldo `anthropic` (va después de Anthropic, OpenAI y Ollama). `gemini` ya no es un nombre desconocido; `ErrorProveedorDesconocido` sigue valiendo para el resto. `scripts/pruebas-independientes.mjs` todavía no acepta `--proveedor gemini`.
 - **Skills solo de Claude Code (spec 2026-11-10, CA-004-05/06).** Fuera de Claude Code ya no se instalan `indexar-proyecto`, `compresion-tokens`, `cache-audit`, `effort-router` ni `sdd-crear-agente` (dependen de scripts de `claude-hooks/` o del esfuerzo de Claude) y los identificadores `claude-opus-4-8` del texto pasan a niveles neutrales. El resumen del instalador las nombra. Claude Code no cambia. Sin ratificar por el dueño.
 - **Proveedor no fijado (spec 2026-11-12, borrador).** El asistente guiado de `init --guided` ofrece los niveles neutrales alto, medio y economico y ahora aplica su elección (antes no se escribía nunca); `doctor` acepta cualquier modelo con precio en las tablas y los niveles neutrales; `probar-modelo` funciona con solo `OPENAI_API_KEY` u Ollama; el último recurso de `session-budget` pasa a ser el precio más caro conocido (un modelo desconocido adelanta el aviso de gasto, que no es un tope).
-- **Roles `rol-*`.** Con `--integracion` distinta de `claude`, `init` instala cada uno de los 14 agentes como una skill `rol-<agente>` (nivel neutral `alto`/`medio`/`economico` en `metadata`), porque esas herramientas no tienen los subagentes de Claude Code.
+- **Roles `rol-*`.** Con `--integracion` distinta de `claude`, `init` instala cada uno de los 14 agentes como una skill `rol-<agente>` (nivel neutral `alto`/`medio`/`economico` en `metadata`), porque esas herramientas no tienen los agentes aparte de Claude Code.
 - **Adaptación de comandos y skills a otras herramientas.** Al instalar en una integración que no es Claude Code, las órdenes `/sdd.x` se reescriben a la forma de invocar de esa herramienta, se quita `allowed-tools` y «Claude Code» del texto, y se antepone una nota con las equivalencias de `Task`, `TodoWrite`, `/effort` y los hooks. Módulo nuevo: `core/instalacion/adaptar-anfitrion.js`. Las fuentes de `commands/`, `agents/` y `skills/` y lo que recibe Claude Code no cambian.
 - **Guardián en otras herramientas.** `fragua guardian evaluar --anfitrion cursor|copilot|gemini|codex` traduce el evento de cada herramienta al contrato y aplica el mismo guardián. `forge init --integracion <x> --con-hooks` registra la orden en el hook de esa herramienta (nunca pisa un archivo existente). Nueva clave de integración `codex`. Sin probar en una instalación real; Gemini y Codex fallan abiertos.
 - **Agentes nativos.** `init --integracion <x>` instala los 14 agentes en el formato de Copilot, Cursor, Codex, opencode y Kiro, y 6 en el de Gemini, además de los roles `rol-*`. La lista de herramientas traducida nunca es más permisiva que la original. Sin probar en las herramientas reales.

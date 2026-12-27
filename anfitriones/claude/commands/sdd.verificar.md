@@ -135,7 +135,6 @@ Si retorna `RECHAZADO` → la verificación global queda `RECHAZADA` independien
 Si retorna `OBSERVACIONES` → se documentan en el reporte de verificación bajo "Hallazgos 🟡 Importantes".
 Si retorna `APROBADO` → continúa normalmente.
 
-> **Nota**: si el agente `seguridad` ya fue invocado durante `sdd.implementar` (paso 6.3 o revisión paralela del paso 4.5), sus resultados se reutilizan y no se invoca de nuevo — se indica en el reporte: `"Seguridad: resultado reutilizado de implementación (fecha/hora)"`.
 
 ## PASO 5 — Verificar requisitos no funcionales
 
@@ -325,7 +324,6 @@ Si el argumento contiene `pm`, `arq` o `dev`, adapta el reporte final:
 
 ✅ Verificación completada.
 
-¿Continúo con `/sdd.desplegar`?
-- **`sí`** → inicio el despliegue automáticamente
-- **`no`** → me detengo (puedes hacer ajustes o ir a `/sdd.snapshot`)
-- **`[instrucción]`** → corrijo algo antes de desplegar
+Para publicarlo, escribe `/sdd.desplegar`: publicar lo pides tú, yo no lo empiezo por mi cuenta.
+- ¿Algo que corregir antes? Dímelo y lo corrijo.
+- Para cerrar aquí, `/sdd.snapshot` actualiza el estado del producto.

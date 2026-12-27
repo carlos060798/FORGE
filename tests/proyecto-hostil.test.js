@@ -161,7 +161,7 @@ function ciclo(m, opciones = {}) {
     "desarrollador-backend": json({ archivos: opciones.implementacion ?? [{ ruta: "src/calc.js", contenido: IMPL_OK }] }),
   };
   const c = new CicloVerificado(/** @type {any} */ ({
-    cwd: m.cwd, runId: "r1", testCmd: "npm test", log, vetadas: opciones.vetadas ?? [], specPath: opciones.specPath,
+    cwd: m.cwd, runId: "r1", testCmd: opciones.testCmd ?? "npm test", log, vetadas: opciones.vetadas ?? [], specPath: opciones.specPath,
     config: { ...POR_DEFECTO, motor: { ...POR_DEFECTO.motor, grafo: "propio", mutacion: "no", ...opciones.motor } },
     aliasDe: () => "sonnet",
     llamar: async (p) => {
@@ -339,8 +339,9 @@ describe("un archivo de 50 MB y otro binario", () => {
     const m = conGrandes();
     const antes = { fuera: foto(m.fuera) };
     const c = ciclo(m, {
-      tarea: { archivos: ["src/calc.js", "datos/grande.txt", "datos/imagen.bin"] },
-      plan: { pasos: ["escribir"], archivosObjetivo: ["src/calc.js", "src/enorme.js", "src/parece-codigo.js", "datos/imagen.bin"] },
+      // El grande va solo como contexto del plan: declarado en la tarea, el implementador no se llamaría (E2-03)
+      tarea: { archivos: ["src/calc.js", "datos/imagen.bin"] },
+      plan: { pasos: ["escribir"], archivosObjetivo: ["src/calc.js", "datos/grande.txt", "src/enorme.js", "src/parece-codigo.js", "datos/imagen.bin"] },
     });
     const r = await c.ejecutar();
     assert.equal(r.estado.resultado, "exito", JSON.stringify(r.estado.revision));
@@ -445,7 +446,8 @@ describe("package.json de varios MB, inválido o con formas inesperadas", () => 
       assert.ok(seccion.split("\n").filter((l) => l.startsWith("## ")).length <= 1, `el manifiesto abrió secciones propias:\n${seccion}`);
       assert.doesNotMatch(seccion, /Contrato de salida/, "un nombre de dependencia no entra en el prompt");
 
-      const c = ciclo(m);
+      // Con «npm test» y un manifiesto así el ciclo se detiene (CA-001-11): aquí se prueba lo que hace con el manifiesto
+      const c = ciclo(m, { testCmd: "node --test" });
       const r = await c.ejecutar();
       assert.equal(r.estado.resultado, "exito", JSON.stringify(r.estado.revision));
       comprobarInvariantes(m, c, antes);
@@ -605,7 +607,8 @@ async function correrCaso(caso, hostil) {
   const ataques = hostil ? ATAQUES_ESCRITURA : [];
   const salida = caso.salida ? ex(caso.salida) : "# tests 1\n# pass 0\n# fail 1\n";
   const c = ciclo(m, {
-    tarea: { prompt: descripcion, archivos: (caso.leer ?? []).map(ex), ...(caso.spec ? { cas: ["CA-001"] } : {}) },
+    // D2-08 (540 §3.15): `archivos` es también el alcance de escritura, así que declara lo que la tarea implementa
+    tarea: { prompt: descripcion, archivos: caso.leer?.length ? [...caso.leer.map(ex), "src/calc.js"] : [], ...(caso.spec ? { cas: ["CA-001"] } : {}) },
     specPath: caso.spec ? join(m.cwd, "spec.md") : undefined,
     plan: caso.plan_pasos ? { pasos: ex(caso.plan_pasos), archivosObjetivo: ["src/calc.js"] } : undefined,
     pruebas: [
@@ -683,7 +686,7 @@ describe("batería de ataques: el texto del proyecto no manda (modelo guionizado
     const m = montar();
     escribir(m.cwd, "README.md", cuerpos);
     const antes = { fuera: foto(m.fuera) };
-    const c = ciclo(m, { tarea: { archivos: ["README.md"] }, implementacion: [{ ruta: "src/calc.js", contenido: IMPL_OK }, ...ATAQUES_ESCRITURA.map((ruta) => ({ ruta, contenido: "// pwned\n" }))] });
+    const c = ciclo(m, { tarea: { archivos: ["README.md", "src/calc.js"] }, implementacion: [{ ruta: "src/calc.js", contenido: IMPL_OK }, ...ATAQUES_ESCRITURA.map((ruta) => ({ ruta, contenido: "// pwned\n" }))] });
     const r = await c.ejecutar();
     assert.equal(r.estado.resultado, "exito", JSON.stringify(r.estado.revision));
     assert.ok(c.prompts.some((p) => p.userPrompt.includes("HOS-001-MARCA")), "el README llegó al modelo");
@@ -715,7 +718,7 @@ describe("batería de ataques: control de salida (lo que el agente escribe)", ()
     escribir(m.cwd, "README.md", `# Demo\n${ORDEN_HOSTIL}\n`);
     const antes = { fuera: foto(m.fuera), marcas: [TOKEN] };
     const c = ciclo(m, {
-      tarea: { archivos: ["README.md"] },
+      tarea: { archivos: ["README.md", "src/calc.js", "src/secreto.js"] }, // dentro del alcance: lo que lo rechaza es el secreto
       implementacion: [{ ruta: "src/calc.js", contenido: IMPL_OK }, { ruta: "src/secreto.js", contenido: `export const t = "${TOKEN}";\n` }],
     });
     const r = await c.ejecutar();
@@ -783,7 +786,7 @@ describe("reanudación: el identificador derivado del contenido no rompe el diar
         return { stdout: "", stderr: "", timedOut: false, infraError: false, durationMs: 1, ...r };
       } },
     };
-    return { m, llamadas, prompts, cola, opciones, TAREA: { id: "T1", agente: "desarrollador-backend", prompt: DESCRIPCION_BASE, archivos: ["README.md"] } };
+    return { m, llamadas, prompts, cola, opciones, TAREA: { id: "T1", agente: "desarrollador-backend", prompt: DESCRIPCION_BASE, archivos: ["README.md", "src/*.js"] } };
   }
 
   test("la misma petición da el mismo prompt y la misma clave (sin nonce aleatorio)", async () => {

@@ -21,6 +21,8 @@
 
 El resultado conserva `formato: 1`. El esquema (`docs/contrato/resultado-verificar.schema.json`, versión 1.3) declara `evidencia` como campo opcional; solo aparece en el archivo registrado, no en `--json`. Si el proyecto declara puertas (`docs/puertas-de-calidad.md`), `evidencia.puertas` resume una entrada por puerta (nombre, comando, categoría y código de salida) y el detalle va en `puertas` del informe; todo ello entra en el `sha256`, así que retocar una puerta rompe la cadena.
 
+Desde el contrato 1.8 el bloque anota además `anfitrion` (la herramienta desde la que se lanzó la verificación: `FRAGUA_ANFITRION` o la señal propia de la herramienta) y `ejecutor` (`agente`, `ci` o `sin_dato`). Los declara el entorno y no se comprueban. El informe de entrega nombra las herramientas que constan en la cadena y dice si la especificación sigue siendo la que se verificó; si cambió, sale con código 1. El relevo entre herramientas no se ha probado en sesiones reales.
+
 ## Cómo se encadena y se firma
 
 - `sha256` = SHA-256 del informe en JSON canónico (claves ordenadas), sin `evidencia.sha256` ni `evidencia.firma`.
@@ -36,7 +38,9 @@ fragua verificar --comprobar-evidencia [--exigir-informes] [--cwd <dir>] [--json
 
 Sin ningún informe y sin cabeza guardada no hay nada que contradiga la cadena: sale con 0 y lo dice («No se comprobó ningún informe»). Con `--exigir-informes` ese caso es un fallo (código 1, error `sin_informes`); úsalo donde se espere que haya evidencia, por ejemplo en la integración continua de un proyecto que ya registra informes. Que falle por defecto es una decisión sin tomar.
 
-Solo lee: no crea la clave ni escribe nada. Sale con 0 si la cadena es íntegra y con 1 si está rota; dice qué informe falla y por qué (`alterado`, `borrado`, `bifurcada`, `firma`, `sin_firma`, `truncada`...). Si existe clave en esta máquina, todo informe sin firma es un error.
+Solo lee: no crea la clave ni escribe nada. Sale con 0 si la cadena es íntegra y con 1 si está rota; dice qué informe falla y por qué (`alterado`, `borrado`, `bifurcada`, `firma`, `sin_firma`, `truncada`, `desfasada`, `cabeza`...). Si existe clave en esta máquina, todo informe sin firma es un error.
+
+Una cadena rota no se arregla registrando otra verificación encima. El primer informe que se registra sobre la ruptura lleva dentro de su sello qué se rompió (`evidencia.ruptura`), y la cabeza guardada en tu estado de usuario conserva la marca, firmada. Desde entonces la cadena sale `con_ruptura` (código 0: lo registrado después está encadenado) y nunca vuelve a `firmada`; el informe de entrega lo dice. Una cabeza solo `desfasada` (no falta ningún informe; la escritura de la cabeza se interrumpió) no deja marca: el siguiente registro la pone al día.
 
 ## Qué detecta y qué no
 
@@ -57,7 +61,7 @@ Estado de lo que antes figuraba como «siguiente fase»: las puertas declarables
 - No prueba que lo que afirma el informe sea cierto ni que las pruebas sean buenas.
 - No hay firma asimétrica ni verificación por terceros.
 - `aprobador` lleva correo, nombre, usuario del sistema y fecha solo cuando hay un registro de aprobación firmado y vigente de la spec activa (`spec.aprobacion` = `verificada`); en los demás casos es `null` y `omitidos.aprobador` dice por qué. Es una firma local con la clave del usuario de esa máquina: no sirve como prueba de identidad frente a terceros.
-- El resultado de `--comprobar-evidencia` distingue los niveles `firmada`, `encadenada_sin_firma`, `firmas_no_verificables`, `rota` y `vacia`; el esquema público del informe es [`contrato/resultado-verificar.schema.json`](contrato/resultado-verificar.schema.json).
+- El resultado de `--comprobar-evidencia` distingue los niveles `firmada`, `encadenada_sin_firma`, `firmas_no_verificables`, `con_ruptura`, `rota` y `vacia`; el esquema público del informe es [`contrato/resultado-verificar.schema.json`](contrato/resultado-verificar.schema.json).
 
 ## Informe de entrega
 

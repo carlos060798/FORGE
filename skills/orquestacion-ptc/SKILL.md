@@ -89,7 +89,7 @@ El fallback es transparente; el resultado final es idéntico, solo más lento y 
 
 Antes de PTC: observar tokens de entrada en la respuesta con `/sdd.estado` + `--verbose`.
 Después de PTC: comparar para la misma spec con 3+ tareas independientes.
-Ahorro esperado: −70 a −85% en tokens de entrada del orquestador.
+Ahorro de referencia externa, no medido por Fragua: −70 a −85% en tokens de entrada del orquestador.
 
 ---
 

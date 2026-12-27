@@ -71,62 +71,23 @@ find . -maxdepth 3 -type d \
 ls test/ tests/ __tests__/ spec/ 2>/dev/null
 ```
 
-## PASO 3 — Detectar el perfil del usuario (AUTO-DETECCIÓN)
+## PASO 3 — Saber el perfil del usuario
 
 Antes de recopilar valores, determina el **perfil** con el que se conducirá todo el flujo. Esto cambia el tono y cuánto se le pide al usuario, pero NO cambia el rigor del producto generado.
 
-**Lógica de detección automática:**
+No se adivina por las palabras que use la persona:
 
-Si el argumento de la orden llega vacío o sin sustituir (no todas las herramientas de código lo sustituyen: puede aparecer el marcador tal cual, sin el texto de la persona), no sigas con un valor vacío: pregunta al usuario, en texto, qué quiere construir y usa su respuesta como `USER_INPUT`.
+1. Lee la clave `perfil:` de `.sdd/sdd.config.yaml`. Si dice `guiado` o `experto`, usa ese.
+2. Si no está, usa `guiado` y dilo en una frase: «Voy a ir en modo guiado; si prefieres decidir tú las tecnologías, dilo».
+3. Solo si la persona lo pide, usa `experto`. La pregunta se hace en el chat y se espera su respuesta; no hay ninguna orden de terminal que la haga.
 
-```bash
-# Capturar descripción del usuario (si viene en parámetros o preguntarla)
-USER_INPUT="$(echo "{{argumentos}}" | tr '[:upper:]' '[:lower:]')"
+Si el argumento de la orden llega vacío o sin sustituir (no todas las herramientas de código lo sustituyen: puede aparecer el marcador tal cual, sin el texto de la persona), no sigas con un valor vacío: pregunta, en texto, qué quiere construir.
 
-# Palabras clave = "guiado" (usuario describe funcionalidad)
-GUIADO_KEYWORDS="app|web|sitio|herramienta|bot|automatización|tienda|lista|formulario|chat|galería|blog|carrito|perfil|dashboard"
-
-# Palabras clave = "experto" (usuario menciona tecnología)
-EXPERTO_KEYWORDS="react|vue|angular|typescript|node|python|rust|go|java|fastapi|django|postgres|mysql|mongodb|docker|kubernetes|nextjs|nestjs|express"
-
-# Contar coincidencias
-GUIADO_COUNT=$(echo "$USER_INPUT" | grep -io "\(${GUIADO_KEYWORDS}\)" | wc -l)
-EXPERTO_COUNT=$(echo "$USER_INPUT" | grep -io "\(${EXPERTO_KEYWORDS}\)" | wc -l)
-
-# Decisión
-if [ $GUIADO_COUNT -gt 0 ] && [ $EXPERTO_COUNT -eq 0 ]; then
-  PERFIL="guiado"
-elif [ $EXPERTO_COUNT -gt 0 ] && [ $GUIADO_COUNT -le 1 ]; then
-  PERFIL="experto"
-elif [ $EXPERTO_COUNT -gt 0 ] && [ $GUIADO_COUNT -gt 0 ]; then
-  # Perfil mixto: preguntar explícitamente
-  PERFIL="mixto"
-  echo "📋 Veo que tienes ideas técnicas además de funcionales."
-  echo "¿Prefieres modo EXPERTO (controlas las decisiones técnicas)"
-  echo "o modo GUIADO (yo las decido por ti, solo confirmas pasos)?"
-  read PERFIL_CHOICE
-  [ "$PERFIL_CHOICE" = "experto" ] && PERFIL="experto" || PERFIL="guiado"
-else
-  # Default ante la duda
-  PERFIL="guiado"
-fi
-
-echo "✅ PERFIL DETECTADO: $PERFIL"
-```
-
-**Ejemplos de detección:**
-
-| Input usuario | Palabras clave | Perfil |
-|---------------|----------------|--------|
-| "una tienda donde vendo productos" | app, tienda (guiado) | **guiado** |
-| "React + Node + MongoDB" | react, node, mongodb (experto) | **experto** |
-| "app de chat con Python" | app (guiado) + python (experto) | **mixto** → preguntar |
-| "necesito un bot que alertas" | bot (guiado) | **guiado** |
-| "un formulario en Next.js" | formulario (guiado) + nextjs (experto) | **mixto** → preguntar |
+Argumento recibido: {{argumentos}}
 
 **En perfil `guiado`:**
 
-El stack se **elige automáticamente** según lo que el usuario quiere construir. Aquí está el proceso:
+La tecnología se elige con la skill `eleccion-tecnologia`, la única tabla de Fragua: **léela y síguela**. Aquí no hay pila por defecto.
 
 1. El usuario describe su idea EN PALABRAS SIMPLES:
    - Ejemplos válidos:
@@ -134,23 +95,14 @@ El stack se **elige automáticamente** según lo que el usuario quiere construir
      - "una app para que mi equipo de 5 personas coordine tareas diarias"
      - "un bot que me avise cuando alguien menciona mi marca en redes sociales"
      - "una comunidad online donde mis clientes comparten fotos de sus compras"
-   
-2. Recomendarás el stack AUTOMÁTICAMENTE sin que el usuario tenga que elegir. Usa estos defaults sensatos:
-   - "app web" / "página" / "sitio" → Node + Vite + SQLite
-   - "API" / "backend" / "servicio" → Node + Express + SQLite
-   - "bot" / "automatización" / "script" → Python
-   - "herramienta para mi asistente / agente / integración" → servidor MCP en Node (ver `/sdd.crear-mcp`)
-   - Si no encaja exactamente, elige el más simple que cumpla.
 
-3. **Explicar la recomendación en lenguaje simple**, no técnico. Ejemplo:
-   - ❌ "Detectado: Node.js + Express + PostgreSQL"
-   - ✅ "Para tu tienda online, recomiendo: JavaScript (es el lenguaje más accesible para empezar), SQLite para guardar productos y pedidos (es gratis, confiable y no necesita instalar nada extra), y Node.js en el servidor (es lo más rápido para tener algo funcionando)."
-   
-4. Preguntar de forma amigable: "¿Te parece bien? ¿Hay algo que quieras cambiar?"
+2. Aplica su modo guiado: sus preguntas de necesidad, una por mensaje y omitiendo las que la descripción ya conteste, y su tabla de decisión. La persona no tiene que escoger tecnologías.
+
+3. **Explica la recomendación en lenguaje simple** con el texto de «Lo que ve la persona» de la skill y espera su respuesta.
 
 - Activa la skill `modo-guiado` para el resto de la conversación (lenguaje sin jerga, confirmar antes de actuar, nunca pedir que edite archivos a mano).
 
-**En perfil `experto`:** sigue el flujo técnico normal (el usuario define o confirma el stack).
+**En perfil `experto`:** sigue el modo técnico de la skill `eleccion-tecnologia`: decide la persona.
 
 Guarda el perfil elegido — se persiste en `.sdd/sdd.config.yaml` (`perfil: guiado|experto`) en el PASO 6.5 y en `estado.json` en el PASO 7.
 
@@ -161,11 +113,11 @@ Si la constitución **NO existe**, conduce una conversación corta y eficiente. 
 Preguntas obligatorias (haz una a la vez, o agrupadas):
 
 1. **Propósito**: ¿Cuál es el propósito del proyecto en 1-2 frases?
-2. **Audiencia**: ¿Quién usa esto? (equipo interno, clientes, otros desarrolladores, etc.)
+2. **Audiencia** (dato del documento, sin pregunta propia): en perfil `guiado` usa lo que la persona ya dijo en la descripción o en la P1 de la skill `eleccion-tecnologia`; en perfil `experto` tómala de la descripción o del propósito y, si no está, escríbela como «por aclarar». Si en `guiado` tampoco está, escríbela como suposición y dilo.
 3. **No-negociables**: ¿Qué estándares son innegociables? (tests obligatorios, sin warnings, tipado estricto, etc.)
 4. **Restricciones**: ¿Hay algo que NUNCA hay que hacer en este proyecto? (no agregar dependencias sin justificación, no romper API pública, etc.)
 
-> **En perfil `guiado`**, NO hagas las preguntas 3 y 4 con jerga técnica. En su lugar fija defaults profesionales por debajo (tests obligatorios, lint estricto, sin secretos en el código) y solo confirma el propósito y para quién es. Aplicas los estándares altos sin cargarle la decisión al usuario. Si dice algo como "no entiendo", "explícame", o "no sé qué significa eso", **pausa inmediatamente**, explica con una analogía simple del mundo real (ve la Regla 7 en `skills/modo-guiado/SKILL.md`), y continúa.
+> **En perfil `guiado`**, NO hagas las preguntas 3 y 4 con jerga técnica. En su lugar fija defaults profesionales por debajo (tests obligatorios, lint estricto, sin secretos en el código) y solo confirma el propósito. Aplicas los estándares altos sin cargarle la decisión al usuario. Si dice algo como "no entiendo", "explícame", o "no sé qué significa eso", **pausa inmediatamente**, explica con una analogía simple del mundo real (ve la Regla 7 en `skills/modo-guiado/SKILL.md`), y continúa.
 
 Si la constitución **YA existe**, lee los placeholders pendientes y pregunta solo por esos. Determina el tipo de cambio para el versionado:
 
@@ -203,38 +155,22 @@ echo "Si cambias de idea, pídeme «conéctame a GitHub»"
 
 ---
 
-## PASO 4.5 — Vercel Deploy (solo si perfil == guiado)
+## PASO 4.5 — Publicar más adelante (solo si perfil == guiado)
 
-**Solo en perfil `guiado`**, ofrecer de forma amigable desplegar en Vercel:
+> ¿Quieres publicarla en internet cuando esté lista?
 
-> ¿Quieres que tu app esté en internet cuando esté lista? 
-> Vercel es como un servidor en la nube: gratis hasta cierto límite, y tu app estará accesible desde cualquier lugar.
+Anota la respuesta. No propongas un proveedor por defecto, no publiques nada ahora y **no pidas claves ni las aceptes en el chat**.
 
-**Si el usuario responde que sí:**
-
-1. Para publicar hará falta un token de Vercel **en su entorno** (`VERCEL_TOKEN`, se crea en https://vercel.com/account/tokens). **No le pidas que lo pegue en el chat** ni lo guardes en ningún archivo.
-2. No publiques ahora. Cuando la app esté lista, usa la skill `vercel-deploy`, que pide confirmación antes de publicar.
-
-**Si el usuario responde que no:**
-
-```bash
-echo "✅ No hay problema. Puedes publicarla después si quieres."
-echo ""
-echo "Si cambias de idea, ejecuta: /sdd.configurar"
-```
+Si dice que sí: cuando la app esté lista, escribirá ella `/sdd.desplegar`, que pide confirmación antes; tú no la lanzas. Esa orden no viene en la instalación guiada (sí en la completa): si no está, dilo en lugar de prometer la publicación.
 
 ---
 
 ## PASO 5 — Guardar perfil y configuración persistente
 
 ```bash
-# Guardar el perfil detectado en .sdd/sdd.config.yaml
-# para que comandos posteriores lo respeten
-
-echo "perfil: $PERFIL" >> .sdd/sdd.config.yaml
-
-# Guardar en estado.json también (se fusiona con node: añadir texto con >> deja el JSON inválido)
-PERFIL="$PERFIL" node -e "
+# La clave perfil: de .sdd/sdd.config.yaml se escribe en el PASO 7.5.
+# Aquí se guarda en estado.json (se fusiona con node: añadir texto con >> deja el JSON inválido)
+PERFIL="[PERFIL]" node -e "
   const fs = require('fs');
   const p = '.sdd/estado.json';
   let e = {};
@@ -340,7 +276,7 @@ TODOs diferidos:
 ### Estructura
 [Cómo se organizan los directorios y módulos]
 
-## Proceso de Cambios (Flujo SDD-ES)
+## Proceso de Cambios (Flujo de Fragua)
 
 1. Todo cambio empieza con `/sdd.especificar`
 2. La spec se clarifica con `/sdd.aclarar` si hay ambigüedad

@@ -2,7 +2,27 @@
 
 > Tipo: Referencia · Última revisión: 2026-12-06
 
-> **Estado (2026-12-06): vigente.** Esta beta tiene **dos herramientas objetivo: Claude Code y Codex CLI**, con Windows 10 y 11 como referencia (todas las mediciones son de Windows 11). Todas las demás son **experimentales o no se han probado en una sesión real**. **Ninguna herramienta, tampoco las dos objetivo, se ha probado de extremo a extremo con un modelo**, y **nadie ha visto bloquear al guardián dentro de una sesión real** de ninguna. Si algo difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md), manda ese. El detalle de cada fila está en [ANFITRIONES.md](ANFITRIONES.md); los límites del guardián, en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md) y [PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md).
+> **Estado (2026-12-09): vigente.** Mientras no haya una sesión real registrada, todas las herramientas, también las dos objetivo, son experimentales. Esta beta tiene **dos herramientas objetivo: Claude Code y Codex CLI**, con Windows 10 y 11 como referencia (todas las mediciones son de Windows 11). Todas las demás son **experimentales o no se han probado en una sesión real**. **Ninguna herramienta, tampoco las dos objetivo, se ha probado de extremo a extremo con un modelo**, y **nadie ha visto bloquear al guardián dentro de una sesión real** de ninguna. Si algo difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md), manda ese. El detalle de cada fila está en [ANFITRIONES.md](ANFITRIONES.md); los límites del guardián, en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md) y [PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md).
+
+## Compatibilidad, generada
+
+Esta tabla no se escribe a mano: la rehace `node scripts/compatibilidad-anfitriones.mjs` desde la copia del repositorio. «Casos del guardián en simulación» son las órdenes de prueba que se envían al guardián que instala `init`; la herramienta no interviene. Una sesión real se registra en [uso-real](uso-real/PLANTILLA.md).
+
+<!-- compatibilidad:inicio -->
+| Clave | Herramienta | Casos del guardián en simulación | Sesión real registrada | Estado |
+|---|---|---|---|---|
+| `claude` | Claude Code | 3 de 3 | Ninguna | Experimental |
+| `codex` | Codex CLI | 3 de 3 | Ninguna | Experimental |
+| `gemini` | Gemini CLI | Ninguno ejecutado | Ninguna | Experimental |
+| `antigravity` | Antigravity | 3 de 3 | Ninguna | Experimental |
+| `copilot` | GitHub Copilot | Ninguno ejecutado | Ninguna | Experimental |
+| `cursor` | Cursor | Ninguno ejecutado | Ninguna | Experimental |
+| `windsurf` | Windsurf | Ninguno ejecutado | Ninguna | Experimental |
+| `opencode` | opencode | 3 de 3 | Ninguna | Experimental |
+| `kiro` | Kiro | Ninguno ejecutado | Ninguna | Experimental |
+| `zed` | Zed | Ninguno ejecutado | Ninguna | Experimental |
+| `goose` | Goose | Ninguno ejecutado | Ninguna | Experimental |
+<!-- compatibilidad:fin -->
 
 ## Antes de empezar
 

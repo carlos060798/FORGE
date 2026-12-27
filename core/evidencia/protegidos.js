@@ -4,7 +4,7 @@
  * Spike `configuracion-protegida.md` (spec 2026-10-14-puertas-de-calidad-y-evidencia): hoy
  * `clasificarRuta` (core/ciclo/protocolo-archivos.js) deja escribir `tsconfig.json`, `mypy.ini`,
  * `ruff.toml`, `biome.json`... y con ellas un implementador puede aflojar la puerta que lo juzga
- * (quitar `strict`, añadir `exclude`). Esta lista es la que habrá que sumar a `CONFIGURACION`.
+ * (quitar `strict`, añadir `exclude`). Esta lista los nombra.
  *
  * CABLEADO (F6.6, F1.5): `clasificarRuta` (core/ciclo/protocolo-archivos.js) la consulta y devuelve
  * `configuracion`, de modo que el implementador no la escribe (ni `aplicarArchivos`, ni el servidor MCP, ni la

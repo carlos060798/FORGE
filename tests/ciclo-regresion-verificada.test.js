@@ -28,11 +28,22 @@ import { sesionSellada } from "../core/ciclo/sello.js";
 const PLAN = '{"pasos":["x"],"archivosObjetivo":["src/a.js"]}';
 const PRUEBAS = '```json\n{"archivos":[{"ruta":"tests/a.test.js","contenido":"import \'../src/a.js\';\\n"}]}\n```';
 const BLOQUE = '```json\n{"archivos":[{"ruta":"src/nuevo.js","contenido":"export const n = 1;\\n"}]}\n```';
-const TAREA = { id: "T1", agente: "desarrollador-backend", prompt: "Haz algo", archivos: ["src/a.js"] };
+const TAREA = { id: "T1", agente: "desarrollador-backend", prompt: "Haz algo", archivos: ["src/a.js", "src/nuevo.js"] };
 const PASA = { exitCode: 0, stdout: "# tests 1\n# pass 1\n" };
 const FALLA = { exitCode: 1, stdout: "# tests 1\n# fail 1\n" };
 const MODELO = "claude-sonnet-4-6";
 const sha = (/** @type {string} */ t) => createHash("sha256").update(t).digest("hex");
+// E2-02 añadió a propósito a los contratos el párrafo de «falta contexto» y «no puedo»: se quita antes de comparar, para que
+// todo lo demás se siga comparando byte a byte con la referencia
+// E3-04 añadió, también a propósito, la orden de pruebas al planificador y al implementador (el de pruebas ya la tenía)
+const sinOrden = (/** @type {any} */ p, /** @type {string} */ t) => (p.agente === "tester" ? t : t.replace("\n\n## Comando de pruebas del proyecto\nnpm test", ""));
+const sinEstados = (/** @type {any} */ p) => ({
+  ...p,
+  ...(typeof p.extraContext === "string" ? { extraContext: p.extraContext.replace(/\n\nSi no puedes hacer la tarea[^]*?"por qué" \}/, "") } : {}),
+  // D2-08 añadió, también a propósito, la lista de archivos que el implementador puede escribir
+  ...(typeof p.userPrompt === "string" ? { userPrompt: sinOrden(p, p.userPrompt).replace(/\n\n## Archivos que puedes escribir[^]*?y la tarea se pausa\./, "") } : {}),
+  ...(typeof p.clavePrompt === "string" ? { clavePrompt: sinOrden(p, p.clavePrompt).replace(/\n\n## Archivos que puedes escribir[^]*?y la tarea se pausa\./, "") } : {}),
+});
 
 let ids = 0;
 const uso = (nombre, entrada = {}) => ({ tipo: "uso_herramienta", id: `uso_${++ids}`, nombre, entrada });
@@ -68,7 +79,7 @@ function entorno({ turnos = [], ejecuciones = [], implementador, guionCoder = [B
         llamar: async (/** @type {any} */ p) => {
           const s = e.guion[p.agente]?.shift();
           if (s === undefined) throw new Error(`guion agotado para ${p.agente}`);
-          e.llamadas.push({ agente: p.agente, sha256: sha(JSON.stringify(p)) });
+          e.llamadas.push({ agente: p.agente, sha256: sha(JSON.stringify(sinEstados(p))) });
           return { ok: true, output: s, inputTokens: 100, outputTokens: 10, modelo: MODELO, proveedor: "anthropic" };
         },
         admiteHerramientas: () => true,
@@ -169,7 +180,7 @@ describe("Regresión del ciclo verificado: mismo resultado antes y después de l
   });
 });
 
-/** Valores tomados del código previo a los perfiles (commit 8424922). */
+/** Valores tomados del código previo a los perfiles (commit 8424922); E1-11 quitó el evento del nodo `retriever`. */
 const ESPERADO = {
   turnos: {
     veredicto: {"resultado":"exito","revision":null,"iteracion":1},
@@ -179,7 +190,7 @@ const ESPERADO = {
     llamadas: ["arquitecto","tester"],
     prompts: ["f8809ff07efac3fd1eddeec1731a74cb356c65fe50e8e1421d5c769d0378b807","18dec58219a0005fe275366c1468269d632f61ec5e5fea27aa51efe4d90a90d7"],
     herramientasOfrecidas: [["leer_archivo","listar","buscar","editar","ejecutar_pruebas"],["leer_archivo","listar","buscar","editar","ejecutar_pruebas"],["leer_archivo","listar","buscar","editar","ejecutar_pruebas"]],
-    eventos: ["ciclo:nodo_completado","ciclo:nodo_completado","ciclo:rojo","ciclo:nodo_completado","ciclo:historial","ciclo:turno","ciclo:herramienta","ciclo:historial","ciclo:turno","ciclo:herramienta","ciclo:historial","ciclo:turno","ciclo:nodo_completado","ciclo:ejecucion","ciclo:nodo_completado"],
+    eventos: ["ciclo:nodo_completado","ciclo:rojo","ciclo:nodo_completado","ciclo:historial","ciclo:turno","ciclo:herramienta","ciclo:historial","ciclo:turno","ciclo:herramienta","ciclo:historial","ciclo:turno","ciclo:nodo_completado","ciclo:ejecucion","ciclo:nodo_completado"],
   },
   bloque: {
     veredicto: {"resultado":"exito","revision":null,"iteracion":1},
@@ -189,7 +200,7 @@ const ESPERADO = {
     llamadas: ["arquitecto","tester","desarrollador-backend"],
     prompts: ["f8809ff07efac3fd1eddeec1731a74cb356c65fe50e8e1421d5c769d0378b807","18dec58219a0005fe275366c1468269d632f61ec5e5fea27aa51efe4d90a90d7","574d2c8269ed03c4101189cfdee2590b57a28f03bf94b09d086a752e66f6567c"],
     herramientasOfrecidas: [],
-    eventos: ["ciclo:nodo_completado","ciclo:nodo_completado","ciclo:rojo","ciclo:nodo_completado","ciclo:nodo_completado","ciclo:ejecucion","ciclo:nodo_completado"],
+    eventos: ["ciclo:nodo_completado","ciclo:rojo","ciclo:nodo_completado","ciclo:nodo_completado","ciclo:ejecucion","ciclo:nodo_completado"],
   },
   busqueda: {
     veredicto: {"resultado":"exito","revision":null,"iteracion":1},
@@ -199,6 +210,6 @@ const ESPERADO = {
     llamadas: ["arquitecto","tester"],
     prompts: ["f8809ff07efac3fd1eddeec1731a74cb356c65fe50e8e1421d5c769d0378b807","18dec58219a0005fe275366c1468269d632f61ec5e5fea27aa51efe4d90a90d7"],
     herramientasOfrecidas: [["leer_archivo","listar","buscar","editar","ejecutar_pruebas"],["leer_archivo","listar","buscar","editar","ejecutar_pruebas"],["leer_archivo","listar","buscar","editar","ejecutar_pruebas"]],
-    eventos: ["ciclo:nodo_completado","ciclo:nodo_completado","ciclo:rojo","ciclo:nodo_completado","ciclo:historial","ciclo:turno","ciclo:herramienta","ciclo:herramienta","ciclo:historial","ciclo:turno","ciclo:herramienta","ciclo:historial","ciclo:turno","ciclo:nodo_completado","ciclo:ejecucion","ciclo:nodo_completado"],
+    eventos: ["ciclo:nodo_completado","ciclo:rojo","ciclo:nodo_completado","ciclo:historial","ciclo:turno","ciclo:herramienta","ciclo:herramienta","ciclo:historial","ciclo:turno","ciclo:herramienta","ciclo:historial","ciclo:turno","ciclo:nodo_completado","ciclo:ejecucion","ciclo:nodo_completado"],
   },
 };

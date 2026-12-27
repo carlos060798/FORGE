@@ -1,16 +1,27 @@
 // @ts-check
 /**
- * ui/src/pipeline.js es un módulo de navegador (importa "/src/sse.js") y no se puede cargar en Node:
- * se comprueba su texto. La vista de pipeline debe leer los dos nombres del campo de la spec activa.
+ * La vista de pasos pinta `estado-cambio` (E2-09): los dos nombres del campo de la especificación activa los lee el
+ * lector común, así que aquí se comprueba el comportamiento y no el texto del módulo del panel.
  */
-import { test } from "node:test";
+import "./helpers-sin-residuos.js";
+import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ROOT } from "./helpers.js";
+import { estadoCambio } from "../core/estado-local.js";
+import { usarHomeDePrueba } from "./helpers-spec-aprobada.js";
 
-test("ui/src/pipeline.js lee spec_activa y especificacion_activa", () => {
-  const src = readFileSync(join(ROOT, "ui", "src", "pipeline.js"), "utf8");
-  assert.match(src, /spec_activa/);
-  assert.match(src, /especificacion_activa/);
-});
+usarHomeDePrueba();
+const creadas = [];
+after(() => { for (const d of creadas) rmSync(d, { recursive: true, force: true }); });
+
+for (const campo of ["spec_activa", "especificacion_activa"]) {
+  test(`estado-cambio lee ${campo}`, async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fragua-spec-activa-"));
+    creadas.push(dir);
+    mkdirSync(join(dir, ".sdd"), { recursive: true });
+    writeFileSync(join(dir, ".sdd", "estado.json"), JSON.stringify({ pipeline_step: "spec", [campo]: "s1" }));
+    assert.equal((await estadoCambio(dir)).cambio, "s1");
+  });
+}

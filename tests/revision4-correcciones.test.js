@@ -310,10 +310,13 @@ describe("N4-08 — import/export no escriben a través de enlaces", () => {
     assert.ok(existsSync(join(cwd, ".sdd", "estado.json")));
   });
 
+  /** E2-08: sin datos, `export` falla antes de mirar la carpeta de salida. */
+  const conDatos = (cwd) => { mkdirSync(join(cwd, ".sdd")); writeFileSync(join(cwd, ".sdd", "ir.json"), JSON.stringify({ product: { name: "X" } })); };
+
   test("export: la carpeta de salida dentro del proyecto es una unión hacia fuera: no escribe fuera", async (t) => {
     const base = mkdtempSync(join(tmpdir(), "forge-exp-"));
     const cwd = join(base, "proy"); const fuera = join(base, "fuera");
-    mkdirSync(cwd); mkdirSync(fuera);
+    mkdirSync(cwd); mkdirSync(fuera); conDatos(cwd);
     if (!union(fuera, join(cwd, "salida"))) return noVerificado(t, "no se pudo crear ni enlace simbólico ni unión de directorio");
     await assert.rejects(silencio(() => cmdExport(["--format=openspec", "--out=salida"], cwd)), /enlace|unión|fuera/i);
     assert.deepEqual(readdirSync(fuera), []);
@@ -322,7 +325,7 @@ describe("N4-08 — import/export no escriben a través de enlaces", () => {
   test("export normal: escribe openspec.json en la carpeta pedida", async () => {
     const base = mkdtempSync(join(tmpdir(), "forge-exp-"));
     const cwd = join(base, "proy");
-    mkdirSync(cwd);
+    mkdirSync(cwd); conDatos(cwd);
     await silencio(() => cmdExport(["--format=openspec", "--out=salida"], cwd));
     assert.ok(existsSync(join(cwd, "salida", "openspec.json")));
   });

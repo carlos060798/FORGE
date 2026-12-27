@@ -304,16 +304,16 @@ describe("verificar: dos verificaciones simultáneas del mismo proyecto", () => 
       if (j.veredicto === "pasa") { assert.equal(r.codigo, 0); ok.push(j); }
       else {
         // La otra encontró el candado del proyecto: se rechaza con claridad, sin tocar nada
-        assert.equal(j.veredicto, "infraestructura", r.salida);
-        assert.equal(r.codigo, 4);
+        assert.equal(j.veredicto, "ocupado", r.salida);
+        assert.equal(r.codigo, 16);
         assert.match(j.motivo, /ya está en curso/);
       }
     }
     assert.ok(ok.length >= 1, "al menos una terminó");
     const archivos = readdirSync(join(dir, ".sdd", "verificaciones"));
-    assert.equal(archivos.length, 2, "ambas dejaron su registro, con ids distintos");
+    assert.equal(archivos.length, ok.length, "cada verificación que se hizo dejó su registro, con id distinto; la ocupada, ninguno");
     const eventos = readFileSync(join(dir, ".sdd", "events.jsonl"), "utf8").split("\n").filter(Boolean);
-    assert.equal(eventos.length, 2);
+    assert.equal(eventos.length, ok.length);
     for (const l of eventos) JSON.parse(l);
     assert.deepEqual(readdirSync(ra.temporal).filter((x) => x.startsWith("forge-verificar-")), [], "el temporal quedó limpio");
   });

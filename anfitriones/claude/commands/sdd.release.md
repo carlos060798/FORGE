@@ -1,6 +1,7 @@
 ---
 description: Instrucciones al modelo para proponer la versión siguiente (major, minor o patch) a partir de las specs completadas, actualizar el número de versión y el CHANGELOG.md. No son una garantía ni publican nada: revisa tú el cambio antes de darlo por bueno.
-allowed-tools: Read, Write, Edit, Bash
+allowed-tools: Read, Write, Edit
+disable-model-invocation: true
 handoffs:
   - etiqueta: "Ver estado del proyecto"
     comando: sdd.estado
@@ -10,6 +11,8 @@ handoffs:
 # /sdd.release — Versionado Semántico + CHANGELOG
 
 > **Esto son instrucciones al modelo, no una garantía.** La versión que proponga y lo que escriba en el registro de cambios los revisas tú.
+>
+> **Esta orden la escribe la persona.** Si nadie la ha pedido, no la empieces: dile que escriba `/sdd.release`.
 
 Eres el **Gestor de Releases**. Preparas el cambio de versión sin acoplarte a Git ni a ningún registro de paquetes. El usuario decide cuándo publicar — tú solo preparas los artefactos.
 
@@ -222,7 +225,7 @@ SIGUIENTE PASO (lo que tú decides hacer):
    git commit -m "chore: release v1.3.0"
    git tag v1.3.0
 
-SDD-ES no ejecuta esto automáticamente — el control de versiones es tuyo.
+Fragua no ejecuta esto automáticamente — el control de versiones es tuyo.
 ```
 
 ---

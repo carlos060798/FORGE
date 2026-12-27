@@ -6,15 +6,19 @@
  */
 
 import { spawnSync } from 'node:child_process';
+import { rutaDePrograma } from '../programas.js';
 import { PREFIJO_GIT, entornoGit } from '../verificar/cambios.js';
 
 const MAX_CAMBIOS = 2000;
+const SIN_GIT = 'no se encuentra git en las carpetas del PATH que están fuera del proyecto (¿está instalado?)';
 
 /** @param {string} cwd @param {string[]} args */
 function git(cwd, args) {
-  const r = spawnSync('git', [...PREFIJO_GIT, ...args], { cwd, env: entornoGit(), encoding: 'utf8', timeout: 30_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  let programa;
+  try { programa = rutaDePrograma('git', { proyecto: cwd }); } catch { return { codigo: null, salida: '', error: SIN_GIT }; }
+  const r = spawnSync(programa, [...PREFIJO_GIT, ...args], { cwd, env: entornoGit(cwd), encoding: 'utf8', timeout: 30_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   const sinGit = /** @type {any} */ (r.error)?.code === 'ENOENT';
-  return { codigo: r.error ? null : r.status, salida: String(r.stdout ?? ''), error: sinGit ? 'git no está instalado' : 'git no pudo leer el repositorio' };
+  return { codigo: r.error ? null : r.status, salida: String(r.stdout ?? ''), error: sinGit ? SIN_GIT : 'git no pudo leer el repositorio' };
 }
 
 /**

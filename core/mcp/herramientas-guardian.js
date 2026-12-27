@@ -74,6 +74,9 @@ export function crearHerramientaGuardian(opciones) {
       for (const [k, v] of Object.entries(entrada)) {
         if (!['file_path', 'path', 'content', 'command'].includes(k) || typeof v !== 'string') return respuesta({ decision: 'no_evaluada', motivo: `tool_input.${k} no se acepta.` }, true);
         if (/\0/.test(v)) return respuesta({ decision: 'no_evaluada', motivo: `tool_input.${k} contiene un carácter nulo.` }, true);
+        // E1-06: el tamaño se comprueba aquí también; el esquema anuncia estos topes y quien llama puede saltarse el esquema
+        const tope = k === 'content' ? MAX_CONTENIDO : k === 'command' ? MAX_COMANDO : 1024;
+        if (v.length > tope) return respuesta({ decision: 'no_evaluada', motivo: `tool_input.${k} supera el máximo de ${tope} caracteres.` }, true);
       }
 
       const hook = opciones.ejecutarHook ?? (await import('../../cli/comandos/guardian.js')).ejecutarHook;

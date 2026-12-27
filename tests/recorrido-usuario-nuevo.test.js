@@ -84,17 +84,17 @@ describe("las órdenes con motivo se pueden copiar tal cual (CA-002-01)", () => 
     assert.deepEqual(cortos, []);
   });
 
-  test("la orden que propone el rechazo funciona al copiarla", () => {
+  test("el rechazo propone aprobar, no forzar (AY-07); el forzado de la ayuda sigue funcionando", () => {
     const e = entorno();
     mkdirSync(join(e.cwd, ".sdd", "especificaciones", "suma"), { recursive: true });
     writeFileSync(join(e.cwd, ".sdd", "especificaciones", "suma", "spec.md"), "# Suma\n\nHace falta sumar dos números.\n");
     writeFileSync(join(e.cwd, ".sdd", "estado.json"), JSON.stringify({ pipeline_step: "spec", spec_activa: "suma", spec_aprobado: false }));
     const rechazo = e.fragua("step", "plan");
     assert.equal(rechazo.codigo, 1, rechazo.salida);
-    const motivo = /fragua step plan --force --motivo "([^"]*)"/.exec(rechazo.salida)?.[1];
-    assert.ok(motivo !== undefined, rechazo.salida);
-    const copiada = e.fragua("step", "plan", "--force", "--motivo", motivo);
-    assert.equal(copiada.codigo, 0, copiada.salida);
+    assert.match(rechazo.salida, /fragua aprobar spec/);
+    assert.doesNotMatch(rechazo.salida, /--force/);
+    const forzada = e.fragua("step", "plan", "--force", "--motivo", "escribe aquí el motivo");
+    assert.equal(forzada.codigo, 0, forzada.salida);
   });
 });
 
@@ -270,7 +270,7 @@ describe("la instalación no ignora lo que no entiende (CA-005)", () => {
   test("CA-005-02: lo que la ayuda ofrece, con sus dos formas de dar el valor, se sigue aceptando", async () => {
     const { argumentoDesconocido } = await import("../cli/comandos/argumentos-init.js");
     const ofrecidas = [...new Set(entorno().fragua("init", "--help").out.match(/(?<![\w-])--[a-z]+(?:-[a-z]+)*/g) ?? [])];
-    assert.ok(ofrecidas.length >= 12, ofrecidas.join(" "));
+    assert.ok(ofrecidas.length >= 11, ofrecidas.join(" "));
     for (const o of ofrecidas) assert.equal(argumentoDesconocido([o]), null, o);
     assert.equal(argumentoDesconocido(["--preset", "lean", "--template=api-rest", "--integracion", "agents,codex", "--perfil=completo", "--carpeta-skills", "mis/skills", "--modo", "personal", "--persona=experto", "-g", "--guided", "--ui", "--con-hooks", "--sin-hooks", "--con-mcp"]), null);
   });

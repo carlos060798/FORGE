@@ -61,8 +61,16 @@ agentes:
     activo: true
     modelo: sonnet
   product-designer:
+    activo: false         # alias retirado de disenador-de-producto
+  director-de-arte:
+    activo: false         # departamento de diseño: lo instala la persona guiada
+  disenador-de-producto:
     activo: true
     modelo: sonnet
+  redactor-de-interfaz:
+    activo: false
+  critico-visual:
+    activo: false
   architecture-designer:
     activo: true
     modelo: opus          # decisiones de arquitectura → opus

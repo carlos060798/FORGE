@@ -65,10 +65,59 @@ export function comprobarProyecto(cwd, lenguaje, testCmd) {
   }
   // Elegir pytest sin que la imagen lo instale gastaría todas las iteraciones en un fallo que nadie puede arreglar
   if (lenguaje === 'python') {
-    const problema = problemaConPytest(cwd, testCmd);
+    const problema = problemaConPytest(cwd, testCmd) ?? requisitosDelProyecto(cwd);
     if (problema) return problema;
   }
   return null;
+}
+
+// Lo único que se admite en requirements.txt (E2-05). pip aplica las opciones del archivo DESPUÉS de las de la orden: un
+// `--no-binary` anula `--only-binary=:all:` y construye desde el código fuente, que ejecuta `setup.py` con red. Lista cerrada
+// (y nombres completos, porque pip acepta abreviaturas): lo que no se reconoce, no se construye.
+// `--only-binary :none:` vacía la lista que pone la orden, así que tampoco vale
+const OPCION_ADMITIDA = /^--only-binary[= \t]+(?!\S*:none:)\S+$|^(--require-hashes|--prefer-binary|--no-index)$/;
+/** CA-001-14 (decisión 540 §3.17): por qué no se admite cada una; el resto recibe el motivo general. @type {[RegExp, string][]} */
+const MOTIVOS_DE_RECHAZO = [
+  [/^(-i|--index-url|--extra-index-url|-f|--find-links)/, 'cambia de dónde se descargan los paquetes'],
+  [/^--trusted-host/, 'deja de comprobar el certificado de ese servidor'],
+  [/^--pre(\s|$)/, 'permite instalar versiones preliminares'],
+  [/^(-e|--editable)/, 'instala en modo editable, construyendo el código de esa carpeta o repositorio'],
+  [/^(--no-binary|--only-binary)/, 'obliga o permite construir desde el código fuente, que ejecuta setup.py con red'],
+];
+const REQUISITO = /^[A-Za-z0-9][A-Za-z0-9._-]*[ \t]*(\[[A-Za-z0-9._, \t-]*\])?[ \t]*(\(?[ \t]*([<>=!~]{1,3}[ \t]*[A-Za-z0-9.*+!_]+[ \t]*,?[ \t]*)+\)?)?[ \t]*(;[^@]*)?$/;
+/** Una rueda ya construida por dirección: no ejecuta nada al instalarse. */
+const RUEDA = /^[A-Za-z0-9][A-Za-z0-9._-]*[ \t]*(\[[A-Za-z0-9._, \t-]*\])?[ \t]*@[ \t]*https?:\/\/\S+\.whl(#sha256=[0-9a-f]+)?[ \t]*(;[^@]*)?$/;
+/** pip corta las líneas con las mismas marcas que Python, no solo con el salto de línea. */
+const FIN_DE_LINEA = /\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/;
+
+/**
+ * @param {string} texto  contenido de requirements.txt
+ * @returns {string|null} qué línea no se admite, o null si todas valen
+ */
+export function problemaConRequisitos(texto) {
+  const lineas = texto.replace(/^\uFEFF/, '').split(FIN_DE_LINEA);
+  const no = (/** @type {number} */ i, /** @type {string} */ por) => `requirements.txt, línea ${i + 1}: ${por}. La imagen solo instala paquetes ya construidos (--only-binary): quita esa línea o deja un requisito normal («nombre==versión»).`;
+  for (let i = 0; i < lineas.length; i++) {
+    if (i < 2 && /^[ \t\f]*#.*coding[:=][ \t]*(?!utf-?8)[-\w.]+/i.test(lineas[i])) return no(i, 'declara otra codificación y pip leería un texto distinto del que se ve');
+    let linea = lineas[i];
+    const inicio = i;
+    while (linea.endsWith('\\') && !/^\s*#/.test(linea) && i + 1 < lineas.length) linea = linea.slice(0, -1) + lineas[++i];
+    linea = linea.replace(/(^|\s+)#.*$/, '').trim();
+    if (!linea) continue;
+    if (linea.startsWith('-')) {
+      if (!OPCION_ADMITIDA.test(linea)) return no(inicio, `es una opción de pip que no se admite${MOTIVOS_DE_RECHAZO.filter(([re]) => re.test(linea)).map(([, motivo]) => `: ${motivo}`)[0] ?? ''}`);
+      continue;
+    }
+    const sinHashes = linea.replace(/[ \t]+--hash[= ]sha(256|384|512):[0-9a-f]+/g, '').trim();
+    if (!REQUISITO.test(sinHashes) && !RUEDA.test(sinHashes)) return no(inicio, 'no es un requisito por nombre y versión ni una rueda (.whl)');
+  }
+  return null;
+}
+
+/** @param {string} cwd @returns {string|null} */
+function requisitosDelProyecto(cwd) {
+  const ruta = path.join(cwd, 'requirements.txt');
+  return fs.existsSync(ruta) ? problemaConRequisitos(fs.readFileSync(ruta, 'utf8')) : null;
 }
 
 /** @param {string} lenguaje */
@@ -154,6 +203,8 @@ export async function prepararImagen(opciones) {
   if (!lenguajeCubierto(lenguaje)) {
     throw new ErrorPreparacion(`El ciclo verificado no cubre todavía proyectos en "${lenguaje}" (solo ${SOPORTADOS}).`);
   }
+  const problema = lenguaje === 'python' ? requisitosDelProyecto(cwd) : null;
+  if (problema) throw new ErrorPreparacion(problema);
   const base      = opciones.base ?? IMAGENES_BASE[lenguaje];
   const presentes = manifiestosPresentes(cwd, lenguaje);
 

@@ -230,17 +230,11 @@ skills:
         - num_tareas > 6    # evaluado en tiempo de ejecución
 
   # --- Skills de despliegue ---
-  deploy-vercel:
+  vercel-deploy:   # despliegue y reversión; opcional (perfil completo)
     activacion:
       todos_de:
         - deploy == true
         - destino_vercel: true   # evaluado de sdd.config.yaml
-
-  vercel-deploy:
-    activacion:
-      todos_de:
-        - deploy == true
-        - destino_vercel: true
 
   github-connect:
     activacion:

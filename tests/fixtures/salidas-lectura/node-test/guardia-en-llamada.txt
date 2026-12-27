@@ -1,0 +1,65 @@
+# Salida real de un ejecutor de pruebas en el entorno aislado de FORGE. NO editar a mano:
+# se regenera con `node tests/fixtures/salidas-ejecutores/capturar.mjs --lectura`.
+ejecutor: node-test
+situacion: guardia-en-llamada
+descripcion: el código bajo prueba lanza una excepción propia (cable trampa) cuando la prueba lo llama (N-02)
+version: v22.23.4
+imagen: node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 (base node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202; sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202)
+comando: npm test
+lenguaje: javascript
+archivo_alterado: src/calc.js
+fecha: 2026-12-26
+codigo_salida: 1
+tiempo_agotado: false
+memoria_agotada: false
+duracion_ms: 8166
+=====STDOUT=====
+TAP version 13
+# Subtest: suma dos numeros
+# marca-de-captura {"a":"tests/calc.test.js","n":"suma dos numeros","e":"pasa","c":false,"f":false,"h":false}
+ok 1 - suma dos numeros
+  ---
+  duration_ms: 3.302809
+  type: 'test'
+  ...
+# Subtest: esPar reconoce los pares
+# marca-de-captura {"a":"tests/calc.test.js","n":"esPar reconoce los pares","e":"pasa","c":false,"f":false,"h":false}
+ok 2 - esPar reconoce los pares
+  ---
+  duration_ms: 1.919768
+  type: 'test'
+  ...
+# Subtest: formatea un numero
+# marca-de-captura {"a":"tests/calc.test.js","n":"formatea un numero","e":"falla","c":false,"f":false,"h":false}
+not ok 3 - formatea un numero
+  ---
+  duration_ms: 1.604223
+  type: 'test'
+  location: '/deps/work/tests/calc.test.js:11:1'
+  failureType: 'testCodeFailure'
+  error: 'trampa'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    formatea (file:///deps/work/src/calc.js:10:9)
+    TestContext.<anonymous> (file:///deps/work/tests/calc.test.js:12:16)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 2
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 497.574352
+# marca-de-captura {"fin":3,"cortados":[]}
+
+=====STDERR=====
+
+=====FIN=====

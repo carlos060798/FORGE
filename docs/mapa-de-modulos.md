@@ -15,8 +15,8 @@ Qué hay en cada directorio del repositorio, qué hace cada módulo clave y dón
 | `cli/` | La CLI `fragua`. `cli/index.js` despacha; cada comando vive en `cli/comandos/` o en un archivo propio |
 | `guardian/` | Los hooks (guardián de herramientas, memoria de agentes, convenciones, contexto) de Claude Code y, con la copia autónoma de `.fragua/guardian/`, de otras herramientas. Autónomos: se copian al proyecto del usuario |
 | `commands/` | Los 38 comandos (`/forge`, `/compact`, `/sdd` y las 35 etapas `/sdd.<nombre>`), en Markdown. Son la fuente de las skills generadas |
-| `agents/` | Los 14 agentes, un Markdown con cabecera cada uno |
-| `skills/` | Las 30 skills propias. `skills-generadas/` guarda una skill por comando, generada con `npm run generar-skills` |
+| `agents/` | Los 18 agentes, un Markdown con cabecera cada uno |
+| `skills/` | Las 42 skills propias. `skills-generadas/` guarda una skill por comando, generada con `npm run generar-skills` |
 | `plantillas/` | Plantillas de los artefactos SDD: especificación, plan, tareas, ADR, constitución |
 | `presets/`, `configuracion-ejemplo/` | Los presets `lean`, `startup` y `enterprise`, y el `sdd.config.yaml` que se instala |
 | `docs/`, `docs-site/` | La documentación vigente (`docs/`) y el código fuente del sitio web (`docs-site/`), que no viaja en el paquete, no se anuncia con esta beta. Se reescribió el 2026-12-06: las 12 páginas que llevaban el aviso de pendiente de actualizar ya no lo llevan |
@@ -93,7 +93,6 @@ Con `motor.mutacion: no` el nodo de mutación no existe y un pase termina en éx
 | `core/sandbox/crear-sandbox.js` | Comprobaciones previas y construcción del ejecutor, compartidas por `fragua run` y `fragua verificar` |
 | `core/sandbox/runner-local.js` | Ejecuta las pruebas en el equipo, **sin aislamiento**, solo si la persona lo eligió en su especificación aprobada (ADR-65) |
 | `core/sandbox/aislamiento-so.js`, `runner-aislado-so.js` | Nivel `aislado-so` (`sandbox.runtime: aislado-so`): aislamiento de sistema operativo sin contenedor, solo si el usuario lo autoriza (ADR-47 y ADR-78, en propuesta) |
-| `core/runners/` | Un runner por lenguaje: Node, Python, Go y Rust. El ciclo verificado solo tiene imagen base para JavaScript, TypeScript, Python y Go (`core/sandbox/preparar-imagen.js`) |
 
 ## `core/`: evidencia, verificación y puertas
 
@@ -103,6 +102,7 @@ Con `motor.mutacion: no` el nodo de mutación no existe y un pase termina en éx
 | `core/evidencia/` | Cadena de informes firmados, matriz criterio a prueba, reglas del guardián y lista de configuración protegida. También `etapas.js` y `constancias.js` (la evidencia que exigen `step code` y `step done`) y `entrega.js` (informe de entrega en lenguaje llano) |
 | `core/puertas/` | Puertas de calidad declarables en `sdd.config.yaml`, ejecutadas en el mismo contenedor sin red |
 | `core/aprobaciones-identidad.js` | Aprobaciones con terminal real, código de un solo uso y registro firmado |
+| `core/confirmacion-persona.js` | Terminal real y código de un solo uso, compartido por todo lo que solo hace la persona |
 | `core/estado-usuario.js` | Estado que un repositorio no puede fabricar: vive fuera del árbol del proyecto |
 
 ## `core/`: modelos, memoria y servidores
@@ -170,6 +170,6 @@ Con `motor.mutacion: no` el nodo de mutación no existe y un pase termina en éx
 | Un proveedor de modelo | `core/llm-providers/` y su registro en `index.js` | La batería de conformidad de proveedores; guía en [guia-anadir-proveedor.md](guia-anadir-proveedor.md) |
 | Una puerta de calidad | La sección `puertas:` de `sdd.config.yaml`, validada por `core/puertas/config.js` | `tests/puertas-*.test.js`; guía en [puertas-de-calidad.md](puertas-de-calidad.md) |
 | Una plataforma de trabajo | Un adaptador en `core/integraciones/proveedores/` que cumpla `puerto.js` | `tests/integraciones-*.test.js` |
-| Un lenguaje para el ciclo | Un runner en `core/runners/` y su imagen base en `core/sandbox/preparar-imagen.js` | `tests/sandbox-*.test.js` |
+| Un lenguaje para el ciclo | Su imagen base y sus manifiestos en `core/sandbox/preparar-imagen.js` | `tests/sandbox-*.test.js` |
 
 Antes de cualquier cambio, el método del repositorio: especificación en `.sdd/especificaciones/`, pruebas primero y un ADR si la decisión no es trivial. Detalle en [CONTRIBUTING.md](../CONTRIBUTING.md).

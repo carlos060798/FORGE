@@ -8,8 +8,6 @@
 
 import { ejecutarGrafo } from './propio.js';
 
-export const MOTORES = ['auto', 'langgraph', 'propio'];
-
 /**
  * @param {string} [preferencia]
  * @param {(mensaje: string) => void} [avisar]

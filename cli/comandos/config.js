@@ -116,7 +116,7 @@ const CLAVES_CREABLES = /** @type {Record<string, readonly string[]>} */ ({
   presupuesto: Object.keys(POR_DEFECTO.presupuesto),
   modelos: ["alto", "medio", "economico", "opus", "sonnet", "haiku"],
   sesion: ["modo"],
-  instalacion: ["perfil", "integracion", "integraciones", "carpeta_skills", "con_hooks", "con_mcp"],
+  instalacion: ["perfil", "integracion", "integraciones", "carpeta_skills", "con_hooks", "con_mcp", "tipo"],
 });
 
 /**
@@ -177,8 +177,9 @@ async function problemasDeLectura(cwd) {
   const { ROLES_DE_PERFIL, resolverPerfil } = await import("../../core/ciclo/perfiles.js");
   const { leerTimeoutLlmMs } = await import("../../core/llm-providers/index.js");
   const { leerPuertas } = await import("../../core/puertas/config.js");
+  const { MOTOR_CLASICO_RETIRADO } = await import("../../core/orchestrator.js");
   const lectores = [
-    () => leerConfigCiclo(cwd),
+    () => { if (leerConfigCiclo(cwd).motor.modo !== "ciclo") problemas.add(MOTOR_CLASICO_RETIRADO); },
     () => leerRutasProtegidas(cwd),
     () => ROLES_DE_PERFIL.forEach((rol) => resolverPerfil(rol, { cwd, usuario: {} })),
     () => leerTimeoutLlmMs(cwd),
@@ -199,7 +200,7 @@ async function validar(cwd) {
   const cerrar = (/** @type {boolean} */ ok) => {
     console.log("");
     if (ok) info("sdd.config.yaml válido ✓");
-    else aviso("Hay errores en sdd.config.yaml — revisa arriba", "corrige cada punto de arriba y repite fragua config validate.");
+    else { aviso("Hay errores en sdd.config.yaml — revisa arriba", "corrige cada punto de arriba y repite fragua config validate."); process.exitCode = 1; }
   };
   let yaml;
   try {
@@ -259,7 +260,7 @@ export async function cmdConfig(args) {
 
   if (sub === "get") {
     const clave = args[1];
-    if (!clave) { error("Uso: fragua config get <clave>  (ej: sesion.modo)"); }
+    if (!clave) { error("Uso: fragua config get <clave>  (ej: ruta)"); }
     const yaml = leerConfigYaml();
     const valor = yamlGet(yaml, clave);
     const donde = localizar(yaml.split(/\r?\n/), clave);
@@ -267,6 +268,7 @@ export async function cmdConfig(args) {
       aviso(`"${clave}" es una sección, no una clave`, `mírala entera con fragua config show ${clave}.`);
     } else if (valor === null) {
       aviso(`Clave "${clave}" no encontrada en sdd.config.yaml`, "mira las claves que hay con fragua config show.");
+      process.exitCode = 1;
     } else {
       console.log(`${clave}: ${c.verde(valor)}`);
     }
@@ -277,8 +279,9 @@ export async function cmdConfig(args) {
     const clave = args[1];
     const valor = args[2];
     if (!clave || valor === undefined) {
-      error("Uso: fragua config set <clave> <valor>  (ej: sesion.modo rapido)");
+      error("Uso: fragua config set <clave> <valor>  (ej: llm.provider ollama)");
     }
+    if (clave === "suscripcion.llamadas_dia" || clave === "suscripcion.tokens_dia") return subirTopeDeSuscripcion(clave, valor);
     if (/[\r\n]/.test(valor)) error("El valor no puede llevar saltos de línea.");
     if (/(^|\.)api_key$/i.test(clave)) {
       aviso(`"${clave}" es una credencial: no se escribe en .sdd/sdd.config.yaml, que suele compartirse con el proyecto.`,
@@ -315,6 +318,7 @@ export async function cmdConfig(args) {
       const actual = yamlGet(yaml.replace(/^\uFEFF/, ""), clave);
       if (actual === valor) {
         info(`"${clave}" ya tiene el valor "${valor}" — sin cambios.`);
+        await pedirPermisoDeGasto(clave, valor);
         return;
       }
       const marca = yaml.startsWith("\uFEFF") ? "\uFEFF" : "";
@@ -323,28 +327,74 @@ export async function cmdConfig(args) {
       yamlNuevo = marca + cambiado;
       console.log(`${c.amarillo("~")}  ${clave}: ${c.rojo(actual ?? "(vacío)")} → ${c.verde(valor)}`);
     }
+    const antes = new Set(await problemasDeLectura(process.cwd()));
     // Por escritura segura: si `.sdd` o el archivo son un enlace (o un enlace duro a otro lugar), no se escribe a través de él
     if (!escribirSeguro(configPath, /** @type {string} */ (yamlNuevo))) {
       error("No se cambió nada: el archivo de configuración o su carpeta es un enlace.");
     }
+    // La misma lectura que hace la ejecución: un valor que detendría `run` no se queda en el archivo. Lo que ya estaba mal no cuenta
+    const nuevos = (await problemasDeLectura(process.cwd())).filter((p) => !antes.has(p));
+    if (nuevos.length > 0) {
+      if (!escribirSeguro(configPath, yaml)) error("El valor no es válido y no se pudo restaurar .sdd/sdd.config.yaml: revísalo con fragua config validate.");
+      aviso(`"${valor}" no vale para "${clave}": no se cambió nada. ${nuevos.join(" ")}`, "mira los valores que admite en .sdd/docs/configuration.md.");
+      process.exit(1);
+    }
     info(`Actualizado en .sdd/sdd.config.yaml`);
+    await pedirPermisoDeGasto(clave, valor);
     return;
   }
 
   if (sub === "validate") return validar(process.cwd());
 
-  // subcomando desconocido
+  // subcomando desconocido: se muestra el uso y sale con 1 (con --help o help, con 0)
+  if (!["help", "--help", "-h", "ayuda"].includes(sub)) { console.error(`✗ Subcomando desconocido: "${sub}"`); process.exitCode = 1; }
   console.log(`
 Uso: fragua config <subcomando>
 
   show [sección]         Muestra la config completa o solo una sección
                          Ej: fragua config show agentes
   get <clave>            Obtiene el valor de una clave
-                         Ej: fragua config get sesion.modo
+                         Ej: fragua config get ruta
   set <clave> <valor>    Cambia el valor de una clave; una clave que Fragua conoce y falta se crea en su sección
                          Ej: fragua config set llm.provider ollama
-                         Ej: fragua config set sesion.modo rapido
+                         Ej: fragua config set ruta tecnico
                          Ej: fragua config set memoria.umbral_bytes 40000
   validate               Valida la estructura del archivo
 `);
+}
+
+/**
+ * E1-12 (ADR-81): el tope diario de la suscripción no vive en el proyecto ni en una variable (que solo puede bajarlo): lo fija
+ * la persona en su terminal tecleando un código. Sin terminal sale con 1 y lo dice.
+ * @param {string} clave @param {string} valor
+ */
+async function subirTopeDeSuscripcion(clave, valor) {
+  if (!/^\d+$/.test(valor)) error(`${clave} tiene que ser un entero ≥ 0.`);
+  const { subirTopesConPersona } = await import("../../core/llm-providers/permiso-suscripcion.js");
+  const { leerLineaDeTerminal } = await import("../../core/aprobaciones-identidad.js");
+  const topes = clave === "suscripcion.llamadas_dia" ? { llamadas: Number(valor) } : { tokens: Number(valor) };
+  const hecho = await subirTopesConPersona({
+    cwd: process.cwd(), topes, stdin: process.stdin, stdout: process.stdout,
+    escribir: (t) => process.stdout.write(t), leerLinea: (p) => leerLineaDeTerminal(process.stdin, process.stdout, p),
+  });
+  if (hecho) { info("Tope guardado en este equipo, fuera del proyecto."); return; }
+  aviso("No se cambió el tope: hace falta una terminal real y teclear el código.", `ejecuta tú, en tu propia terminal: fragua config set ${clave} ${valor}`);
+  process.exitCode = 1;
+}
+
+/** Elegir la suscripción no basta para gastarla: la persona confirma en su terminal (ADR-80). */
+async function pedirPermisoDeGasto(clave, valor) {
+  const proveedor = String(valor).toLowerCase();
+  if (clave !== "llm.provider" || !proveedor.startsWith("suscripcion-")) return;
+  const { concederConPersona, suscripcionPermitida } = await import("../../core/llm-providers/permiso-suscripcion.js");
+  if (suscripcionPermitida(process.cwd(), proveedor)) return;
+  const { leerLineaDeTerminal } = await import("../../core/aprobaciones-identidad.js");
+  const concedido = await concederConPersona({
+    cwd: process.cwd(), proveedor, stdin: process.stdin, stdout: process.stdout,
+    escribir: (t) => process.stdout.write(t), leerLinea: (p) => leerLineaDeTerminal(process.stdin, process.stdout, p),
+  });
+  if (concedido) { info("Permiso concedido en este equipo."); return; }
+  aviso("Proveedor guardado, pero SIN permiso de gasto: no se llamará a ningún modelo.",
+    `ejecuta tú, en tu propia terminal: fragua config set llm.provider ${proveedor}`);
+  process.exitCode = 1;
 }

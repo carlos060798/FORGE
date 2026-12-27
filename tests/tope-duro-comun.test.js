@@ -255,86 +255,7 @@ describe("HU-004 — el gasto del clásico sobrevive a la reanudación", () => {
 
 // ── HU-002 (orquestador y CLI) ───────────────────────────────────────────────
 
-describe("HU-002 — el motor clásico se detiene en el tope", () => {
-  const T = (id, dep) => ({ id, agente: "arquitecto", prompt: `Tarea ${id}`, dependencias: dep ? [dep] : [] });
-
-  function proyecto(tareas, yaml = "") {
-    const dir = tmp("forge-tope-run-");
-    mkdirSync(join(dir, ".sdd"), { recursive: true });
-    writeFileSync(join(dir, ".sdd", "estado.json"), JSON.stringify({ pipeline_step: "code" }));
-    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "demo", scripts: { test: "node --test" } }));
-    writeFileSync(join(dir, ".sdd", "estado-tareas.json"), JSON.stringify({ tareas }));
-    if (yaml) writeFileSync(join(dir, ".sdd", "sdd.config.yaml"), yaml);
-    // La CLI exige la aprobación firmada de la spec en `code`: con la clave del FORGE_HOME temporal de este archivo
-    aprobarSpecDePrueba(dir, { FORGE_HOME: HOME });
-    return dir;
-  }
-  /** El proveedor de pruebas responde y declara un millón de tokens de entrada por llamada. */
-  function guion(dir) {
-    const f = join(dir, "guion.json");
-    writeFileSync(f, JSON.stringify({ completar: [{ si: ".", salida: "hecho", inputTokens: 1_000_000, outputTokens: 0 }] }));
-    return f;
-  }
-  const forge = (dir, args, { FRAGUA_BUDGET_USD: tope, ...env } = {}) => {
-    const entorno = { ...process.env, FORGE_LLM_PROVIDER: 'stub', ANTHROPIC_API_KEY: '', FORGE_HOME: HOME, ...env };
-    delete entorno.FRAGUA_BUDGET_USD; delete entorno.FORGE_BUDGET_USD;
-    if (tope !== undefined) entorno.FRAGUA_BUDGET_USD = tope;
-    return spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: 'utf8', timeout: 120_000, env: entorno });
-  };
-  const tipos = (dir) => readFileSync(join(dir, ".sdd", "events.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
-  // opus a 1 USD por millón: cada llamada del guion cuesta 1,00 USD
-  const PRECIOS = "precios:\n  stub-opus_entrada: 1\n  stub-opus_salida: 1\n";
-
-  test("CA-002-01 / CA-002-04: con el tope alcanzado no se inicia la siguiente llamada; sale con 3 y lo dice", () => {
-    const dir = proyecto([T("T1"), T("T2", "T1"), T("T3", "T2")], PRECIOS);
-    const r = forge(dir, ["run", "--motor", "clasico"], { FORGE_STUB_GUION: guion(dir), FRAGUA_BUDGET_USD: "1.5" });
-    // Tras T1 (1,00) queda holgura; T2 llega a 2,00 > 1,50 y T3 ya no arranca
-    assert.equal(r.status, 3, r.stdout + r.stderr);
-    const ev = tipos(dir);
-    assert.equal(ev.filter((e) => e.type === "task_completed").length, 2);
-    assert.equal(ev.filter((e) => e.type === "agent_invoked").length, 2, "la tercera llamada no se hizo");
-    const parada = ev.find((e) => e.type === "task_paused");
-    assert.ok(parada, "queda constancia de la parada en el registro de eventos");
-    assert.equal(parada.taskId, "T3");
-    assert.equal(parada.payload.motivo, "presupuesto");
-    assert.ok(parada.payload.gastado_usd >= 1.5 && parada.payload.tope_usd === 1.5);
-    assert.match(r.stdout, /tope de gasto/);
-    assert.match(r.stdout, /2\.00/);
-    assert.match(r.stdout, /1\.50/);
-    assert.match(r.stdout, /--presupuesto-extra/);
-  });
-
-  test("CA-002-01: con tope 0 no se hace ni una llamada", () => {
-    const dir = proyecto([T("T1")]);
-    const r = forge(dir, ["run", "--motor", "clasico"], { FRAGUA_BUDGET_USD: "0" });
-    assert.equal(r.status, 3, r.stdout + r.stderr);
-    assert.ok(!tipos(dir).some((e) => e.type === "agent_invoked"));
-  });
-
-  test("Escenario 1: con holgura la llamada se hace y su costo queda en el libro común", () => {
-    const dir = proyecto([T("T1")], PRECIOS);
-    const r = forge(dir, ["run", "--motor", "clasico"], { FORGE_STUB_GUION: guion(dir), FRAGUA_BUDGET_USD: "5" });
-    assert.equal(r.status, 0, r.stdout + r.stderr);
-    const reabierto = abrirLibroClasico(dir, { nueva: false });
-    assert.equal(reabierto.presupuesto.llamadas, 1);
-    assert.equal(reabierto.presupuesto.gastado_usd, 1);
-  });
-
-  test("CA-004-01 / CA-004-02: forge resume parte de lo gastado y --presupuesto-extra reabre", () => {
-    const dir = proyecto([T("T1"), T("T2", "T1")], PRECIOS);
-    const env = { FORGE_STUB_GUION: guion(dir), FRAGUA_BUDGET_USD: "1" };
-    const r1 = forge(dir, ["run", "--motor", "clasico"], env);
-    assert.equal(r1.status, 3, r1.stdout + r1.stderr);
-    // Sin ampliar, reanudar no reinicia el tope
-    const r2 = forge(dir, ["resume", "--motor", "clasico", "--decision", "continuar"], env);
-    assert.equal(r2.status, 3, r2.stdout + r2.stderr);
-    assert.equal(tipos(dir).filter((e) => e.type === "agent_invoked").length, 1, "no se gastó más");
-    // Con una ampliación explícita se completa
-    const r3 = forge(dir, ["resume", "--motor", "clasico", "--decision", "continuar", "--presupuesto-extra", "5"], env);
-    assert.equal(r3.status, 0, r3.stdout + r3.stderr);
-    assert.equal(tipos(dir).filter((e) => e.type === "task_completed").length, 2);
-  });
-
+describe("HU-002 — el orquestador se detiene en el tope", () => {
   test("CA-002-01: el orquestador con un libro agotado no inicia la tarea (unidad)", async () => {
     const { Orchestrator } = await import("../core/orchestrator.js");
     const { EventLog } = await import("../core/event-log.js");
@@ -343,7 +264,7 @@ describe("HU-002 — el motor clásico se detiene en el tope", () => {
     const l = new libro.LibroDeSesion({ tope_usd: 0 });
     let consultas = 0;
     const registry = { get: () => { consultas++; return { name: "x" }; } };
-    const orq = new Orchestrator(registry, null, log, null, { cwd: dir, libro: l });
+    const orq = new Orchestrator(registry, null, log, null, { cwd: dir, ciclo: {}, libro: l });
     const r = await orq.run([{ id: "A", agente: "x", prompt: "p" }], undefined);
     assert.equal(r.ok, false);
     assert.equal(r.presupuestoAgotado?.taskId, "A");
