@@ -5,7 +5,7 @@
  * usuario, atado a este proyecto; el guardián lo lee (guardian/shared/permiso-subir.js).
  */
 import { createHmac } from "node:crypto";
-import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { confirmarConCodigo, ErrorIdentidad, leerLineaDeTerminal } from "../../core/aprobaciones-identidad.js";
 import { claveLocal, directorioDeEstado } from "../../core/estado-usuario.js";
@@ -20,9 +20,12 @@ export const USO = `Uso:
   fragua permitir --quitar    Retira el permiso
   fragua permitir             Enseña el permiso que hay`;
 
+/** Como el guardián: con la ruta larga, aunque la carpeta se haya abierto por su nombre corto de Windows. @param {string} p */
+const rutaLarga = (p) => { try { return realpathSync.native(resolve(p)); } catch { return resolve(p); } };
+
 /** La línea que enseñan `status`, `doctor` y esta orden; null si no hay permiso. @param {string} proyecto @param {Record<string, string|undefined>} [env] */
 export function lineaDelPermiso(proyecto, env = process.env) {
-  const l = leerPermiso(proyecto, { env });
+  const l = leerPermiso(rutaLarga(proyecto), { env });
   if (l.estado === "ninguno") return null;
   if (l.estado === "ilegible") return "Permiso de subida: hay un archivo de permiso que no se puede leer o no es de este proyecto: no vale (fragua permitir --quitar).";
   if (!("permiso" in l)) return null;
@@ -53,7 +56,7 @@ const fallo = (/** @type {string} */ que, /** @type {string} */ hacer) => { cons
  * @returns {Promise<number>} código de salida
  */
 export async function cmdPermitir(args, o = {}) {
-  const proyecto = resolve(o.cwd ?? process.cwd());
+  const proyecto = rutaLarga(o.cwd ?? process.cwd());
   const env = o.env ?? process.env;
   try {
     if (args.length === 0) {

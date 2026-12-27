@@ -29,6 +29,14 @@ const recortado = (t) => limpio(t).split('\n').map((l) => (l.length > 1000 ? l.s
 const conBarras = (/** @type {string} */ r) => r.replace(/\\+/g, '/').replace(/^\.\//, '');
 const ES_ARCHIVO = /\.(?:[cm]?[jt]sx?)$/i;
 
+/** Node 20 nombra el archivo con su ruta completa, la del contenedor: el final más largo que es una prueba del proyecto. @param {string} n @param {(ruta: string) => boolean} esPrueba */
+function delProyecto(n, esPrueba) {
+  if (!ES_ARCHIVO.test(n) || !/^(?:\/|[a-z]:\/)/i.test(n) || esPrueba(n)) return n;
+  const partes = n.split('/');
+  for (let i = 1; i < partes.length; i++) { const r = partes.slice(i).join('/'); if (r && esPrueba(r)) return r; }
+  return n;
+}
+
 // ── Lectura de la salida normal ──────────────────────────────────────────────
 
 /**
@@ -58,7 +66,7 @@ export function leerResumen(salida, esPrueba = (ruta) => ES_ARCHIVO.test(ruta)) 
       if (spec !== undefined && !grupos.has(spec)) nombres.push(conBarras(spec));
       if (tap !== undefined && !lineas.slice(i + 1, i + 5).some((x) => /^ {2}type: '?suite/.test(x))) nombres.push(conBarras(tap));
     });
-    const sinPruebas = nombres.filter((n) => ES_ARCHIVO.test(n) && esPrueba(n));
+    const sinPruebas = nombres.map((n) => delProyecto(n, esPrueba)).filter((n) => ES_ARCHIVO.test(n) && esPrueba(n));
     const saltadas = (cifra('skipped') ?? 0) + (cifra('todo') ?? 0);
     return { total, saltadas, ejecutadas: Math.max(0, total - saltadas - sinPruebas.length), sinPruebas };
   }

@@ -57,6 +57,13 @@ describe("un código 0 sin pruebas ejecutadas no es un éxito (casos D, H e I)",
     assert.equal(r.veredicto, "sin_pruebas", r.salida);
     assert.equal(r.motivoCodigo, "archivos_sin_pruebas");
   });
+  test("Node 20 nombra el archivo con su ruta completa: se reconoce igual, y una ruta ajena no", () => {
+    const tap = (/** @type {string} */ ruta) => `TAP version 13\n# Subtest: ${ruta}\nok 1 - ${ruta}\n  ---\n  duration_ms: 31.9\n  ...\n1..1\n# tests 1\n# pass 1\n# fail 0\n# skipped 0\n# todo 0\n`;
+    const esPrueba = (/** @type {string} */ r) => r === "tests/a.test.js";
+    assert.equal(pruebasQueNoCorrieron(tap("/work/copia/tests/a.test.js"), () => true, esPrueba)?.motivoCodigo, "pruebas_cortadas");
+    assert.equal(pruebasQueNoCorrieron(tap("/work/copia/tests/a.test.js"), () => false, esPrueba)?.motivoCodigo, "archivos_sin_pruebas");
+    assert.equal(pruebasQueNoCorrieron(tap("/work/copia/otra/a.test.js"), () => true, esPrueba), null);
+  });
   test("D: el código cierra el proceso al cargarse", () => {
     const r = verificar(proyecto({ "src/a.js": "export const a = 1;\nprocess.exit(0);\n", "tests/a.test.js": `${T}import { a } from "../src/a.js";\ntest("a", () => { assert.equal(a, 2); });\n` }));
     assert.equal(r.veredicto, "sin_pruebas", r.salida);

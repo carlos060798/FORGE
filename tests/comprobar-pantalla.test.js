@@ -152,6 +152,12 @@ describe("la respuesta cabe en doce líneas", () => {
     assert.match(r.salida, /Qué hacer: /);
   });
 
+  test("con la salida TAP del contenedor se nombra igual, y una pendiente que falla no se cuenta", () => {
+    const salida = "TAP version 13\n# Subtest: suma\nnot ok 1 - suma\n  ---\n  ...\nnot ok 2 - falta # TODO\n1..2\n# fail 1\n";
+    const l = pantallaDe({ veredicto: "falla", codigoSalida: 1, codigoPruebas: 1, salida, avisos: [] }, { base: { descripcion: "x" } });
+    assert.match(l, /Motivo: fallan ✖ suma$/m);
+  });
+
   test("solo cambió una prueba: no aplicable, y propone otra referencia", () => {
     const dir = carpeta(); confirmar(dir, { ...PAQUETE, "src/calc.js": NUEVO });
     escribir(dir, { "tests/calc.test.js": PRUEBA });

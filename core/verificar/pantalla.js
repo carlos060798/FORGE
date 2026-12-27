@@ -83,8 +83,8 @@ export function pantallaDe(r, o = {}) {
 
 /** Las líneas de la salida que nombran lo que falló. @param {any} r */
 function fallos(r) {
-  const l = String(r.salida ?? '').split('\n').filter((/** @type {string} */ x) => /^\s*(?:✖ (?!failing)|✕ |× |FAILED |ERROR |--- FAIL|not ok |● |(?:FAIL|ERROR): )/.test(x)).map((/** @type {string} */ x) => x.trim());
-  const unicas = [...new Set(l.map((/** @type {string} */ x) => x.replace(/ \([\d.]+ ?m?s\)$/, '')))];
+  const l = String(r.salida ?? '').split('\n').filter((/** @type {string} */ x) => !/^\s*not ok .*# (?:TODO|SKIP)\b/i.test(x) && /^\s*(?:✖ (?!failing)|✕ |× |FAILED |ERROR |--- FAIL|not ok |● |(?:FAIL|ERROR): )/.test(x)).map((/** @type {string} */ x) => x.trim());
+  const unicas = [...new Set(l.map((/** @type {string} */ x) => x.replace(/ \([\d.]+ ?m?s\)$/, '').replace(/^not ok \d+ - /, '✖ ')))];
   if (r.cortePorTiempo) return ['Motivo: se cortaron por tiempo.'];
   if (r.cortePorMemoria) return ['Motivo: se cortaron por memoria.'];
   return [corta(`Motivo: ${unicas.length > 0 ? `fallan ${lista(unicas)}` : `la orden terminó con código ${r.codigoPruebas}`}`)];

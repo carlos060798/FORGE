@@ -8,7 +8,7 @@ import "./helpers-sin-residuos.js";
 import { before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 
 import { RAIZ, temporal } from "./helpers-estandar.js";
@@ -37,7 +37,7 @@ const git = (/** @type {string} */ cwd, /** @type {string[]} */ ...args) => exec
 function proyecto() {
   const remoto = temporal("fragua-permiso-remoto-");
   git(remoto, "init", "--bare", "-q");
-  const dir = temporal("fragua-permiso-");
+  const dir = realpathSync.native(temporal("fragua-permiso-"));
   mkdirSync(join(dir, ".sdd"));
   git(dir, "init", "-q", "-b", "main");
   git(dir, "config", "user.email", "a@example.invalid");
@@ -320,6 +320,17 @@ describe("ADR-94: falla cerrado", () => {
       assert.ok(elegido && isAbsolute(elegido) && !trampas.includes(dirname(elegido)), String(elegido));
       assert.ok(permiteSubir(o), "con el git de verdad después, el permiso vale");
     } finally { process.env[clave] = previo; }
+  });
+
+  test("concedido desde el nombre corto de Windows, vale desde el corto y desde el largo", { skip: process.platform !== "win32" }, async (t) => {
+    const dir = proyecto();
+    const corta = execFileSync(process.env.ComSpec ?? "C:\\Windows\\System32\\cmd.exe", ["/d", "/c", "for %I in (.) do @echo %~sI"], { cwd: dir, encoding: "utf8" }).trim();
+    if (corta.toLowerCase() === dir.toLowerCase()) return t.skip("este disco no crea nombres cortos");
+    await concedido(corta);
+    pasa(corta, PERMITIDA);
+    pasa(dir, PERMITIDA);
+    assert.equal((await permitir(corta, ["--quitar"])).codigo, 0);
+    detenida(dir, PERMITIDA);
   });
 
   test("un agente de solo lectura no sube aunque haya permiso", async () => {
