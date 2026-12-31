@@ -7,6 +7,18 @@
 
 Esta es una **beta pública experimental**: cualquiera puede probarla y opinar. Qué está probado, qué no y qué viene: [PLAN-DE-MEJORAS.md](PLAN-DE-MEJORAS.md).
 
+## Qué problema ataca
+
+Un asistente de código escribe rápido, pero se examina a sí mismo. Fragua separa tres papeles que hoy suelen estar juntos: **el asistente propone y escribe, las pruebas dicen si pasan y la persona acuerda y decide.**
+
+| Lo que pasa con un asistente de código | Qué hace Fragua | Qué queda sin resolver |
+|---|---|---|
+| Escribe el código, escribe las pruebas y dice «listo» | Quien implementa no puede tocar las pruebas, y estas tienen que fallar antes. Decide el código de salida | Unas pruebas mal pensadas siguen siendo malas: se mide con errores puestos a propósito, y por defecto solo avisa |
+| Construye algo distinto de lo que pediste | Una persona firma la especificación antes de construir. Si lo firmado cambia, la firma deja de valer | Que lo escrito sea lo que imaginabas |
+| Ejecuta en tu equipo código que nadie ha leído | Las pruebas pueden correr en un contenedor sin red | Si eliges `pruebas_en: equipo`, no hay aislamiento |
+| Corrige y reintenta sin que nadie mire el gasto | Un tope por sesión y un máximo de intentos. Al llegar, se para y te pregunta | El importe es una estimación propia, y lo que gastas en el chat no se cuenta |
+| Nadie sabe después qué se comprobó | Todo queda en `.sdd/`, y `fragua pedido` lo compara con lo que pediste | Lo que ninguna prueba mira sale como «sin comprobar» |
+
 ## La idea
 
 Fragua es un método de trabajo, con una orden de terminal (`fragua`), para construir software con un asistente de código de modo que una persona apruebe antes y unas pruebas decidan después:
@@ -16,6 +28,24 @@ Fragua es un método de trabajo, con una orden de terminal (`fragua`), para cons
 3. se escriben pruebas que **fallan**, y después el código;
 4. la tarea se da por buena según el **código de salida de las pruebas**, no según lo que opine un modelo;
 5. todo queda en archivos dentro de la carpeta `.sdd/` de tu proyecto.
+
+El mismo recorrido, con quién decide en cada punto:
+
+```mermaid
+flowchart TB
+    A["Persona: cuenta la idea"] --> B["Asistente: escribe especificación, plan y tareas"]
+    B --> C{"Persona: ¿la firma?"}
+    C -->|"no: se corrige"| B
+    C -->|"sí, en su terminal"| D["Rol de pruebas: escribe pruebas que fallan"]
+    D --> E["Rol que implementa: escribe el código"]
+    E --> F{"Código de salida de las pruebas"}
+    F -->|"fallan"| E
+    F -->|"pasan"| G["Errores a propósito: ¿los notan las pruebas?"]
+    F -->|"sin progreso o tope alcanzado"| H["Pausa: decide la persona"]
+    G --> I["Tarea completada, con su registro en .sdd/"]
+```
+
+Los rombos son las dos decisiones que no toma un modelo. Cómo está hecho por dentro: [architecture.md](architecture.md#la-arquitectura-en-cuatro-diagramas).
 
 ## Qué puedes hacer hoy
 

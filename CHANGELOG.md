@@ -38,6 +38,8 @@ Ejemplos que una persona acuerda antes del cambio (especificación `2026-12-29-e
 
 Documentación para probar esta versión. No cambia ninguna orden:
 
+- `docs/QUE-ES-FRAGUA.md` empieza por el problema que ataca y lo que queda sin resolver, con un diagrama de quién decide en cada punto. `docs/architecture.md` abre con cuatro diagramas: contexto, ciclo de una tarea, escritura controlada y `comprobar`.
+- `docs/ESTADO-ACTUAL.md` recoge la primera integración continua en verde sobre la beta.4: Linux, Windows y Docker real.
 - `docs/ACTUALIZAR.md` explica qué trae la beta.4, qué cambia y sus límites, y `docs/PROBAR-EN-5-MINUTOS.md` trae tres tareas para quien no programa y tres para quien programa.
 - Las guías de primeros pasos, las preguntas frecuentes, los casos de uso, el glosario, el catálogo y los problemas conocidos nombran las opciones de esta versión y sus límites. Las preguntas frecuentes ya no dicen que exista el modo clásico, retirado en la 5.0.0.
 

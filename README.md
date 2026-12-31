@@ -250,6 +250,8 @@ No es una versión estable. Cifras, fechas y commits: [ESTADO-ACTUAL.md](docs/ES
 
 ## Cómo funciona
 
+**Qué resuelve.** Un asistente de código escribe rápido, pero se examina a sí mismo. Fragua separa los papeles: el asistente propone, las pruebas dicen si pasan y la persona acuerda y decide. Problema a problema, con lo que queda sin resolver: [qué ataca](docs/QUE-ES-FRAGUA.md#qué-problema-ataca). Por dentro: [la arquitectura en cuatro diagramas](docs/architecture.md#la-arquitectura-en-cuatro-diagramas).
+
 ```
 idea → discovery → ir → design → spec → [aprobación humana] → plan → tasks → code → done
 ```

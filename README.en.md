@@ -252,6 +252,8 @@ It is not a stable release. Figures, dates and commits: [ESTADO-ACTUAL.md](docs/
 
 ## How it works
 
+**What it solves.** A coding assistant writes fast, but it marks its own exam. Fragua separates the roles: the assistant proposes, the tests say whether they pass, and the person agrees and decides. Problem by problem, with what stays unsolved: [what it tackles](docs/QUE-ES-FRAGUA.md#qué-problema-ataca) (in Spanish). Inside: [the architecture in four diagrams](docs/architecture.md#la-arquitectura-en-cuatro-diagramas) (in Spanish).
+
 ```
 idea → discovery → ir → design → spec → [human approval] → plan → tasks → code → done
 ```

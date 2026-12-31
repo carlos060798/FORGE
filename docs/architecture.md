@@ -5,13 +5,98 @@
 
 Si algo difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) o de [referencia-cli.md](referencia-cli.md), mandan esos.
 
-Este documento describe cómo está organizado FORGE (paquete `fragua`): qué piezas hay, cómo se relacionan y por dónde pasan los datos. El inventario por directorio, con los módulos clave y los puntos de extensión, está en [mapa-de-modulos.md](mapa-de-modulos.md). Los conceptos (SDD, IR, constitución, ciclo verificado) están en [core-concepts.md](core-concepts.md). El estado real del proyecto (beta pública experimental, `5.0.0-beta.4`, preparada y sin publicar) está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y no se repite aquí.
+Este documento describe cómo está organizada Fragua (paquete `fragua`; antes FORGE): qué piezas hay, cómo se relacionan y por dónde pasan los datos. El inventario por directorio, con los módulos clave y los puntos de extensión, está en [mapa-de-modulos.md](mapa-de-modulos.md). Los conceptos (SDD, IR, constitución, ciclo verificado) están en [core-concepts.md](core-concepts.md). El estado real del proyecto (beta pública experimental, `5.0.0-beta.4`, preparada y sin publicar) está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y no se repite aquí.
+
+---
+
+## La arquitectura en cuatro diagramas
+
+Qué problema resuelve cada decisión está en [QUE-ES-FRAGUA.md](QUE-ES-FRAGUA.md#qué-problema-ataca). Aquí, cómo lo hace.
+
+### 1. Contexto: quién habla con quién
+
+```mermaid
+flowchart TB
+    P(["Persona"])
+    subgraph H["Tu asistente de código"]
+        CH["Chat con comandos, skills y agentes"]
+        GU["Guardián: intenta frenar acciones peligrosas"]
+    end
+    subgraph F["Fragua, en tu equipo"]
+        CLI["Orden fragua"]
+        CI["Ciclo verificado"]
+        VE["comprobar y verificar"]
+    end
+    SDD[("Carpeta .sdd/ de tu proyecto")]
+    LLM["Proveedor de modelos: API, local o suscripción"]
+    DK["Contenedor Docker sin red"]
+    P -->|"cuenta la idea"| CH
+    P -->|"firma y decide en la terminal"| CLI
+    CH -->|"sus acciones pasan por"| GU
+    CH -->|"escribe especificación y tareas"| SDD
+    CLI --> CI
+    CLI --> VE
+    CI -->|"pide archivos"| LLM
+    CI -->|"ejecuta las pruebas"| DK
+    VE -->|"ejecuta las pruebas"| DK
+    CI -->|"guarda estado y registro"| SDD
+```
+
+`comprobar` y `verificar` no usan ningún modelo: valen para un cambio hecho con cualquier método. Con `pruebas_en: equipo`, o con `comprobar --sin-aislar`, el contenedor se sustituye por tu equipo, **sin aislamiento**.
+
+### 2. El ciclo de una tarea
+
+```mermaid
+flowchart LR
+    PL["planner: divide la tarea"] --> QA["qa: escribe las pruebas"]
+    QA -->|"tienen que fallar"| CO["coder: implementa"]
+    CO --> SB["sandbox: ejecuta las pruebas"]
+    SB -->|"fallan y quedan intentos"| CO
+    SB -->|"pasan"| MU["mutacion: siembra errores"]
+    MU -->|"suficiente, o solo informa"| FI(["Tarea completada"])
+    MU -->|"exigir y bajo el mínimo"| RE["refuerzo: mejores pruebas"]
+    RE --> SB
+    SB -->|"tope, gasto o fallo del entorno"| HU{{"revision_humana: fragua resume"}}
+    MU -->|"sigue bajo el mínimo"| HU
+```
+
+Cada flecha la decide el estado y un código de salida, nunca el texto de una respuesta. Entre `mutacion` y el final puede haber una revisión por un segundo modelo, apagada por defecto. Cualquier nodo puede acabar en `revision_humana`. Detalle: [ciclo-verificado.md](ciclo-verificado.md#qué-hace-con-cada-tarea).
+
+### 3. Lo que propone un modelo y lo que llega al disco
+
+```mermaid
+flowchart LR
+    MO["Respuesta del modelo: archivos en JSON"] --> AP{"aplicarArchivos"}
+    AP -->|"ruta fuera del proyecto o vetada"| NO["Se rechaza"]
+    AP -->|"pruebas tocadas por quien implementa"| NO
+    AP -->|"contiene un secreto"| NO
+    AP -->|"dependencia, configuración ejecutable o red nueva"| PE["Se detiene y pregunta a la persona"]
+    AP -->|"dentro del alcance de la tarea"| DI["Se escribe en el proyecto"]
+    DI --> SB["Pruebas en el contenedor, sobre una copia"]
+```
+
+Es la única puerta de escritura de los agentes del ciclo ([protocolo-archivos.js](../core/ciclo/protocolo-archivos.js)). En el chat no existe: ahí solo está el guardián, que se puede esquivar.
+
+### 4. Qué exige `fragua comprobar` para decir «demostrado»
+
+```mermaid
+flowchart LR
+    CA["Un cambio con sus pruebas"] --> A{"Sin el cambio, ¿fallan?"}
+    A -->|"sí"| B{"Con el cambio, ¿pasan?"}
+    B -->|"sí"| C{"¿Notan un error puesto a propósito?"}
+    C -->|"sí"| D(["DEMOSTRADO, salvo aviso grave"])
+    A -->|"no"| N["Dice qué falta"]
+    B -->|"no"| N
+    C -->|"no"| N
+```
+
+«Demostrado» habla de las pruebas, no de que el código haga lo que pediste.
 
 ---
 
 ## Dos formas de usarlo, un mismo contenido
 
-FORGE tiene dos superficies que comparten los artefactos de `.sdd/` pero no el mecanismo de ejecución:
+Fragua tiene dos superficies que comparten los artefactos de `.sdd/` pero no el mecanismo de ejecución:
 
 | Superficie | Qué la ejecuta | Qué aporta | Qué la protege |
 |---|---|---|---|

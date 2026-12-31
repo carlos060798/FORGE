@@ -14,18 +14,18 @@ Esta guía explica cómo ejecutar la suite de Fragua en Linux sin salir de Windo
   - **Finales de línea:** un `\r\n` roto en un script de shell.
   - **Separadores de ruta:** `\` frente a `/`.
 
-## Lo que no se ha ejecutado en Linux (2026-12-30)
+## Qué se ha ejecutado en Linux y qué no (2026-12-31)
 
-**La suite completa no consta ejecutada en Linux ni para la 5.0.0-beta.3 ni para la 5.0.0-beta.4.** De la beta.4 solo constan archivos sueltos de pruebas, en un contenedor `node:22` el 2026-12-30: los de `comprobar --sin-aislar`, comprobar al terminar, `defecto` y `vigente` (en el `verificacion.md` de sus especificaciones). En macOS, nada. En particular, la prueba de compatibilidad con la beta publicada (E1-14, `tests/compat-beta.test.js`) solo se ha ejecutado en Windows. La pasada de la sección siguiente es anterior.
+**La suite completa de la 5.0.0-beta.4 pasa en la integración continua**, en Ubuntu con Node 20 y 22, y también sus pruebas con Docker real ([cifras](ESTADO-ACTUAL.md#cifras)). De la beta.3 no consta. En un contenedor lanzado desde Windows, de la beta.4 solo constan archivos sueltos de pruebas, en un contenedor `node:22` el 2026-12-30: los de `comprobar --sin-aislar`, comprobar al terminar, `defecto` y `vigente` (en el `verificacion.md` de sus especificaciones). En macOS (sin probar por personas), solo la suite automática. En particular, la prueba de compatibilidad con la beta publicada (E1-14, `tests/compat-beta.test.js`) solo consta ejecutada en Windows. La pasada de la sección siguiente es anterior.
 
-Dos cosas lo comprobarían:
+Para repetirlo:
 
 - `npm run probar:linux`: necesita Docker Desktop en marcha y prueba el último commit, no los cambios sin guardar.
-- La integración continua: `.github/workflows/ci.yml` tiene un trabajo que ejecuta la suite completa en `ubuntu-latest` (Node 20 y 22), además de otros en Ubuntu con Docker real. Necesita subir la rama (`push`), y eso lo decide la persona dueña.
+- La integración continua: `.github/workflows/ci.yml` tiene un trabajo que ejecuta la suite completa en `ubuntu-latest` (Node 20 y 22), además de otros en Ubuntu con Docker real. Necesita subir la rama (`push`), y eso lo decide la persona dueña. La última pasada es del 2026-12-31.
 
 ## Última pasada medida en Linux (2026-12-05)
 
-Contenedor en Docker Desktop sobre Windows 11 (imágenes `node:22` y `node:20`, Debian), `CI=true`, sin Docker dentro, con la suite completa (`npm ci && npm test`) sobre copias de commits. **No es la integración continua de GitHub**, que no se ha comprobado sobre la beta.
+Contenedor en Docker Desktop sobre Windows 11 (imágenes `node:22` y `node:20`, Debian), `CI=true`, sin Docker dentro, con la suite completa (`npm ci && npm test`) sobre copias de commits. **No es la integración continua de GitHub**, que pasa sobre la beta.4 desde el 2026-12-31.
 
 | Pasada | Commit y usuario | Pruebas | Pasan | Fallan | Saltadas | Por hacer |
 |---|---|---|---|---|---|---|
@@ -144,7 +144,7 @@ El script copia el último commit a `~/fragua-prueba` dentro de la distro (siemp
 
 ## Qué NO prueba
 
-- **macOS:** otro sistema, otras diferencias (sistema de archivos que no distingue mayúsculas por defecto, otro `sed`/`tar`). La CI tiene un trabajo `test-macos` que **no bloquea y no se ha ejecutado nunca**: macOS sigue sin probar.
+- **macOS:** otro sistema, otras diferencias (sistema de archivos que no distingue mayúsculas por defecto, otro `sed`/`tar`). La CI tiene un trabajo `test-macos` que **no bloquea** y pasa sobre la beta.4 (2026-12-31); macOS sigue sin probar por personas.
 - **Herramientas reales:** las pruebas usan el proveedor de pruebas y dobles; no llaman a modelos de pago ni a las herramientas instaladas de verdad.
 - **Cambios sin commitear:** se prueba `HEAD`, no el árbol de trabajo.
 - **Docker real dentro del contenedor**, salvo con `--con-docker-real`.

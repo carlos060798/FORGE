@@ -52,7 +52,7 @@ Límites de lo que añade la 5.0.0-beta.4 (por diseño o sin comprobar):
 
 ## Antes de nada
 
-1. **Docker real solo está medido en Windows 11** (Docker Desktop). En Linux la beta solo se ha medido dentro de un contenedor sin Docker dentro, y en macOS no se ha ejecutado nada (A-1, PL-1).
+1. **Docker real solo está medido en un equipo con Windows 11** (Docker Desktop). En Linux, sus pruebas pasan en la integración continua (2026-12-31), pero nadie lo ha usado en su equipo. En macOS solo ha pasado la suite automática, sin Docker (A-1, PL-1).
 2. **El gasto que muestra Fragua nunca se ha comparado con una factura** (G-1).
 3. **Las pruebas que pasan no demuestran que el código sea correcto.** Con el valor por defecto, unas pruebas que no comprueban resultados terminan en éxito (P-1), y un implementador puede falsear un pase (C-2). Revisa el diff y ejecuta las pruebas tú.
 4. **Ningún modelo real se ha medido con la beta.** La evidencia con un modelo real es anterior: ejecuciones sueltas en tareas pequeñas, casi todas con Anthropic (24 en dos días, 2026-10-09 y 10; EVID, rondas 1 a 8) y dos con Gemini por la vía compatible con OpenAI, transcritas a mano ([PRUEBAS-INDEPENDIENTES.md](PRUEBAS-INDEPENDIENTES.md)).
@@ -696,7 +696,7 @@ El motor clásico ya no existe; lo que sigue describe la versión anterior. Hoy 
 
 ### PL-1 · Fuera de Windows 11, experimental o sin probar (sin comprobar)
 
-- **Qué pasa.** Las mediciones de la beta son de Windows 11 (Node 24) y de un contenedor Linux lanzado desde ese equipo. Sobre `f6e56c4` (2026-12-05): en Windows, `npm test`, 7598 pruebas, 7552 pasan, 0 fallan, 40 saltadas y 6 por hacer; en Linux (`npm run probar:linux`, imagen `node:22`, usuario sin privilegios, sin Docker dentro), 7594, 7559, 0, 29 y 6. Eso **no es la integración continua**, que no se ha comprobado sobre la beta. Windows 10 está admitido, pero no consta ninguna medición en él. **En macOS no se ha ejecutado nada**: hay un trabajo `test-macos`, que no bloquea, y no ha corrido nunca.
+- **Qué pasa.** Las mediciones de la beta son de Windows 11 (Node 24) y de un contenedor Linux lanzado desde ese equipo. Sobre `f6e56c4` (2026-12-05): en Windows, `npm test`, 7598 pruebas, 7552 pasan, 0 fallan, 40 saltadas y 6 por hacer; en Linux (`npm run probar:linux`, imagen `node:22`, usuario sin privilegios, sin Docker dentro), 7594, 7559, 0, 29 y 6. Desde el 2026-12-31 la integración continua pasa sobre la copia pública de la beta.4 en Ubuntu y Windows, con Docker real en Ubuntu ([cifras](ESTADO-ACTUAL.md#cifras)). Windows 10 está admitido, pero no consta ninguna medición en él. **En macOS solo ha pasado la suite automática**, en un trabajo que no bloquea: está sin probar por personas.
 - **A quién afecta.** Linux, macOS y Windows 10.
 - **Cómo evitarlo hoy.** Ejecuta `npm test` en tu equipo antes de usarlo.
 - **Evidencia.** [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md), [PRUEBAS-EN-LINUX.md](PRUEBAS-EN-LINUX.md) y `.github/workflows/ci.yml`.

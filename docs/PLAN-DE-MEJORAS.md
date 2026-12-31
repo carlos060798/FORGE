@@ -34,8 +34,8 @@ Probado con pruebas automáticas, casi todo solo en **Windows 11**. Windows 10 e
 | Asunto | Cómo está |
 |---|---|
 | Un **modelo real** | **No se ha medido ninguno**: no sabemos cuántas tareas resuelve, cuánto tarda ni si el gasto calculado coincide con la factura. Hubo ejecuciones sueltas, anteriores a la beta, en tareas pequeñas |
-| **Linux** | Experimental. Las pruebas automáticas se pasaron el 2026-12-05 en un contenedor, sin Docker dentro; no se ha usado de verdad ni se ha visto la integración continua sobre esta beta |
-| **macOS** | Sin probar. Hay un trabajo de integración continua preparado que no bloquea y no se ha ejecutado |
+| **Linux** | Experimental. Las pruebas automáticas se pasaron el 2026-12-05 en un contenedor, sin Docker dentro; la integración continua pasa sobre la beta.4 desde el 2026-12-31, también con Docker real. No se ha usado de verdad |
+| **macOS** | Sin probar por personas. La suite automática pasa en la integración continua (2026-12-31), en un trabajo que no bloquea |
 | Herramientas de código | **Ninguna probada de principio a fin con un modelo.** El guardián de Claude Code solo se vio actuar en sesiones sin interfaz |
 | GitHub, GitLab y Jira | Solo contra servicios **simulados**. Ninguna cuenta real |
 | Camino para quien no programa | No se ha probado con personas |
@@ -57,7 +57,7 @@ Hay partes que declaramos expresamente como experimentales, entre ellas la integ
 | F4. Herramientas y conexiones | Conexión con otras aplicaciones por red según el protocolo vigente, y puesta al día de lo que se instala para cada herramienta de código | Incluida; la conexión se probó en local y las herramientas se contrastaron con su documentación, **sin ejecutarlas** |
 | F5. Integraciones | GitLab, permisos limitados en Jira, historias como incidencias de GitHub | Incluida, **solo probada con servicios simulados** |
 | F6. Método y medición | No aprobar con dudas abiertas; revisión opcional del cambio y trazas para observabilidad (apagadas de serie); métricas de entrega con los datos que tú anotes; guía para Scrum y Kanban | Incluida; sin probar con un modelo real ni con un equipo |
-| F7. Calidad y otras plataformas | Código más ordenado, Linux completo y pruebas en macOS | **No se ha hecho** en lo principal: las funciones centrales del guardián y del diagnóstico siguen sin partir ni caracterizar, las reglas del guardián han crecido mucho, el tipado estricto apenas mejoró (de 918 a 905 avisos al preparar la beta; 800 el 2026-12-30) y macOS sigue sin ejecutar. Sí se midió Linux, solo en un contenedor |
+| F7. Calidad y otras plataformas | Código más ordenado, Linux completo y pruebas en macOS | **No se ha hecho** en lo principal: las funciones centrales del guardián y del diagnóstico siguen sin partir ni caracterizar, las reglas del guardián han crecido mucho, el tipado estricto apenas mejoró (de 918 a 905 avisos al preparar la beta; 800 el 2026-12-30) y macOS sigue sin probar por personas. Sí se midió Linux, solo en un contenedor |
 
 La idea es publicar versiones beta sucesivas a medida que las fases se cierren. El orden puede cambiar.
 

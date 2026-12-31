@@ -51,7 +51,7 @@ Spec `2026-11-09-ci-verde-y-cuarentena` (borrador, sin aprobar).
 
 - Hecho: jobs `test` (Node 20 y 22), `test-windows`, `tipos`, `evidencia`, `aislamiento`, `pruebas-docker` y `cuarentena` (no bloqueante) en `.github/workflows/ci.yml`; acciones fijadas por SHA.
 - Hecho en Windows 11, en local, el 2026-11-10 y sobre un commit anterior a la beta: pasadas de la suite sin fallos y una pasada con Docker real. Las cifras de la beta, y que no son tres pasadas seguidas sobre un mismo commit, están en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
-- Pendiente: comprobar la CI de GitHub en Linux sobre los commits de la beta. Consta una pasada entera en verde el 2026-11-28 sobre `9689619` y el commit publicado siguiente quedó en rojo (el detalle, en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)); la comprobación del 2026-11-09 tenía en rojo `Tests (Node 22)`, `Aislamiento con Docker real` y `Pruebas con Docker real`. Leer los registros de la CI exige la sesión de GitHub del dueño (tarea T8). Tres pasadas con Docker real (hoy una) y el aislamiento en Linux siguen sin medirse.
+- Hecho el 2026-12-31 sobre la copia pública de la beta.4: verde en Ubuntu, Windows, macOS (experimental, no bloquea) y con Docker real. Pendiente: lo mismo sobre `main`. Historia: consta una pasada entera en verde el 2026-11-28 sobre `9689619` y el commit publicado siguiente quedó en rojo (el detalle, en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)); la comprobación del 2026-11-09 tenía en rojo `Tests (Node 22)`, `Aislamiento con Docker real` y `Pruebas con Docker real`. Leer los registros de la CI exige la sesión de GitHub del dueño (tarea T8). Tres pasadas con Docker real (hoy una) y el aislamiento en Linux siguen sin medirse.
 
 ### Fase 2 — Puerta de entrada corta: **en curso**
 
