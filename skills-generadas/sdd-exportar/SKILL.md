@@ -149,7 +149,7 @@ try {
     '## Cómo usarlo',
     '',
     '1. Copia la carpeta `.sdd/` de este paquete a la raíz del proyecto de destino.',
-    '2. Instala Fragua en ese proyecto: `fragua init --perfil completo`.',
+    '2. Instala Fragua en ese proyecto: `fragua init --ruta tecnico`.',
     '3. La carpeta `fragua/` es una copia de consulta de las piezas usadas; no sustituye a la instalación.',
     '',
     fs.existsSync(path.join(parcial, '.sdd', 'diseño', 'wireframe-pantalla-principal.html'))

@@ -4,6 +4,7 @@
  * Cubre CA-008-01, CA-008-02, CA-008-04, CA-005-03 y los códigos de salida.
  */
 
+import "../helpers-como-persona.js";
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { aprobarSpecDePrueba, usarHomeDePrueba } from "../helpers-spec-aprobada.js";
@@ -24,6 +25,12 @@ import { CicloVerificado } from "../../core/ciclo/index.js";
 import { POR_DEFECTO } from "../../core/ciclo/config.js";
 import { circuitBreaker } from "../../core/execution-context.js";
 import { DockerCli } from "../../core/sandbox/docker-cli.js";
+
+// Quién decide queda registrado: la prueba representa a la persona, también si la suite la corre un agente
+delete process.env.CLAUDECODE;
+delete process.env.CLAUDE_CODE_ENTRYPOINT;
+// En integración continua el autor sería «la integración continua» (core/actor.js)
+delete process.env.CI;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CLI  = join(ROOT, "cli", "index.js");
@@ -68,7 +75,7 @@ function montar({ fallan = [], conCiclo = true } = {}) {
   const registry = { get: (n) => ({ name: n, systemPrompt: "", model: "sonnet" }) };
   const fsm = new PipelineStateMachine(/** @type {any} */ (store), log);
   const orch = new Orchestrator(/** @type {any} */ (registry), fsm, log, /** @type {any} */ (store), {
-    cwd, parallelThreshold: 2, stopOnFailure: true, ciclo: conCiclo ? ciclo : undefined,
+    cwd, stopOnFailure: true, ciclo: conCiclo ? ciclo : undefined,
   });
   const tarea = (id, deps = []) => ({ id, agente: "desarrollador-backend", prompt: `Tarea ${id}`, dependencias: deps });
   return { cwd, log, orch, orden, tarea, maxSimultaneas: () => maxSimultaneas };
@@ -86,7 +93,7 @@ describe("orquestador con ciclo verificado", () => {
     assert.equal(readFileSync(join(m.cwd, "src", "A.js"), "utf8"), "// impl");
   });
 
-  test("CA-008-04: nunca dos tareas a la vez, aunque el umbral de paralelismo lo permita", async () => {
+  test("CA-008-04: nunca dos tareas a la vez, aunque sean independientes", async () => {
     circuitBreaker.reset();
     const m = montar();
     const r = await m.orch.run([m.tarea("A"), m.tarea("B"), m.tarea("C")]);
@@ -116,7 +123,7 @@ describe("orquestador con ciclo verificado", () => {
     // Abortar es una decisión, no un fallo: no figura entre las fallidas y el resultado es correcto
     assert.deepEqual(r.failedTasks, []);
     assert.equal(r.ok, true);
-    assert.deepEqual(r.abortedTasks.map((t) => [t.taskId, t.error]), [["A", "Abortada por decisión humana; los archivos se restauraron"]]);
+    assert.deepEqual(r.abortedTasks.map((t) => [t.taskId, t.error]), [["A", "Abortada por decisión de la persona; los archivos se restauraron"]]);
     assert.ok(!existsSync(join(m.cwd, "src", "A.js")), "abortar restauró los archivos");
   });
 });
@@ -141,7 +148,7 @@ describe("CLI — forge run / resume con el ciclo", () => {
 
   test("CA-008-02: el ciclo no se ejecuta fuera de la etapa de construcción", () => {
     const dir = proyecto({ pipeline_step: "plan" });
-    const r = forge(dir, "run", "--tasks", "tareas.json", "--motor", "ciclo");
+    const r = forge(dir, "run", "--tasks", "tareas.json", "--motor", "ciclo", "--detalle");
     assert.equal(r.status, 1, r.stdout + r.stderr);
     assert.match(r.stderr, /solo se ejecuta en la etapa "code"/);
     assert.ok(!existsSync(join(dir, ".sdd", "motor")), "no se creó ninguna sesión");
@@ -157,7 +164,8 @@ describe("CLI — forge run / resume con el ciclo", () => {
     const dir = proyecto({ pipeline_step: "code" }, [["task_started", {}], ["task_paused", { motivo: "presupuesto" }]]);
     const r = forge(dir, "resume");
     assert.equal(r.status, 3, r.stdout + r.stderr);
-    assert.match(r.stdout, /T1: se alcanzó el tope de gasto/);
+    assert.match(r.stdout, /Tarea T1\. Se paró para no gastar más\.\s+Por qué: Se alcanzó el tope de gasto/);
+    assert.match(forge(dir, "resume", "--detalle").stdout, /T1: se alcanzó el tope de gasto/);
     assert.match(r.stdout, /--decision continuar/);
     assert.ok(!existsSync(join(dir, ".sdd", "motor")), "ni sesión ni llamadas");
   });
@@ -169,10 +177,11 @@ describe("CLI — forge run / resume con el ciclo", () => {
     assert.match(r.stderr, /Decisión no válida/);
   });
 
-  test("CA-008-01: con --motor clasico, forge run se comporta como en 4.x", () => {
+  test("E2-12: con --motor clasico, forge run lo dice y no ejecuta nada", () => {
     const dir = proyecto({ pipeline_step: "plan" });
     const r = forge(dir, "run", "--tasks", "tareas.json", "--motor", "clasico");
-    assert.ok(!(r.stdout + r.stderr).includes("ciclo verificado"), r.stdout + r.stderr);
+    assert.equal(r.status, 7, r.stdout + r.stderr);
+    assert.match(r.stderr, /motor clásico .*se retiró/i);
     assert.ok(!existsSync(join(dir, ".sdd", "motor")));
   });
 
@@ -195,20 +204,21 @@ describe("CLI — forge run / resume con el ciclo", () => {
   test("recorrido real: run en modo ciclo, pausa, status y abortar", { skip: !dockerActivo && "requiere FORGE_TEST_DOCKER=1 y Docker en marcha" }, () => {
     // El proveedor stub no produce el formato pedido: el ciclo debe pausar pidiendo revisión
     const dir = proyecto({ pipeline_step: "code" });
-    const run = forge(dir, "run", "--tasks", "tareas.json", "--motor", "ciclo");
+    const run = forge(dir, "run", "--tasks", "tareas.json", "--motor", "ciclo", "--detalle");
     assert.equal(run.status, 3, run.stdout + run.stderr);
     assert.match(run.stdout, /Motor: ciclo verificado/);
     assert.match(run.stdout, /un agente no devolvió una salida utilizable/);
 
-    const status = forge(dir, "status");
+    const status = forge(dir, "status", "--detalle");
     assert.match(status.stdout, /Ciclo verificado · sesión run-/);
     assert.match(status.stdout, /T1: iteración 0\/5 · espera decisión \(salida_invalida\)/);
 
     assert.equal(forge(dir, "resume").status, 3);
 
     const abortar = forge(dir, "resume", "--decision", "abortar");
-    assert.match(abortar.stdout, /Abortada por decisión humana/);
-    assert.equal(forge(dir, "status").stdout.includes("abortada"), true);
+    assert.match(abortar.stdout, /Abortada por decisión de la persona/);
+    assert.match(forge(dir, "status").stdout, /T1: descartada/);
+    assert.match(forge(dir, "status", "--detalle").stdout, /abortada/);
   });
 });
 

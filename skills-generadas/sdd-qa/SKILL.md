@@ -4,7 +4,7 @@ description: "Prueba el producto en un navegador real generando casos E2E a part
 allowed-tools: Read Write Edit Bash
 metadata:
   forge-comando: "sdd.qa"
-  forge-handoffs: "sdd.verificar, sdd.desplegar"
+  forge-handoffs: "sdd.verificar"
 ---
 
 # /sdd.qa — QA en Navegador Real
@@ -105,6 +105,8 @@ echo "CAs en spec: $N_CAS · CAs cubiertos por QA: $N_CASOS"
 ```
 
 Cada CA debe tener al menos un caso de QA. Si falta cobertura, genera los casos restantes.
+
+Con todo en verde, no publiques tú: si la persona quiere publicar, dile que escriba `/sdd.desplegar`.
 
 ---
 **HOOK:** `.sdd/hooks/despues_qa.sh`

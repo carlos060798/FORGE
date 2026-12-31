@@ -14,6 +14,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { actorActual } from './actor.js';
 import { CicloVerificado, sesionActual } from './ciclo/index.js';
 import { cola } from './ciclo/redactar.js';
 import { leerVariable, sinVariable } from './entorno.js';
@@ -27,19 +28,25 @@ const TAREA = {
   prompt: 'Crea src/suma.js con `export const suma = (a, b) => a + b;` y pruebas con node:test en tests/suma.test.js que comprueben suma(1, 2) === 3 y suma(-1, 1) === 0.',
 };
 
+/** El tope de la prueba si no se pide otro, en dólares. Más que esto lo decide una persona. */
+export const TOPE_DE_LA_PRUEBA = 0.5;
+
 /**
  * @param {{ tope?: number, conservar?: boolean, permitirStub?: boolean, timeoutMs?: number, env?: NodeJS.ProcessEnv }} [opciones]
  * @returns {Promise<{ ok: boolean, motivoNoEjecutada?: string, dir?: string, codigoSalida?: number|null, resultado?: string, iteraciones?: number, motivoRevision?: string|null, gasto?: { usd: number, llamadas: number }, tope?: number, salida?: string, aprobacionOmitida?: boolean }>}
  */
 export async function probarModelo(opciones = {}) {
   const env = { ...process.env, ...opciones.env };
-  const tope = opciones.tope ?? 0.5;
+  const tope = opciones.tope ?? TOPE_DE_LA_PRUEBA;
   const proveedor = leerVariable('LLM_PROVIDER', env) || proveedorPorCredenciales(env) || 'stub';
   if (proveedor === 'stub' && !opciones.permitirStub) {
     return { ok: false, motivoNoEjecutada: 'No hay ningún proveedor de modelos real: define la clave de tu proveedor (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY u OLLAMA_BASE_URL) o FRAGUA_LLM_PROVIDER. Con el proveedor de pruebas no se demuestra nada.' };
   }
   if (!Number.isFinite(tope) || tope <= 0 || tope > 20) {
     return { ok: false, motivoNoEjecutada: 'El tope debe ser un número de dólares entre 0 y 20.' };
+  }
+  if (tope > TOPE_DE_LA_PRUEBA && actorActual(env).tipo === 'agente') {
+    return { ok: false, motivoNoEjecutada: `Subir el tope por encima de ${TOPE_DE_LA_PRUEBA} USD lo decide una persona, no un agente. No se llamó a ningún modelo. Ejecútalo tú en tu terminal: fragua probar-modelo --tope ${tope}` };
   }
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-probar-modelo-'));

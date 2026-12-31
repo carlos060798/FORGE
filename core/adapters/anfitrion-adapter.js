@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { ForgeAdapter } from './adapter-interface.js';
 import { perfilDe } from '../enrutador/perfiles.js';
 import { esHerramienta } from '../instalacion/invocacion.js';
+import { leerEstadoProyecto } from '../state-store.js';
 
 /**
  * Clave de integración guardada en `.sdd/sdd.config.yaml` (`instalacion:` → `integracion:`), o `null` si no hay archivo,
@@ -78,11 +79,10 @@ export class AnfitrionAdapter extends ForgeAdapter {
     const cwd = tarea.cwd ?? process.cwd();
 
     // Leer estado actual del pipeline
-    const estadoPath = join(cwd, '.sdd', 'estado.json');
-    let estadoActual = null;
-    if (existsSync(estadoPath)) {
-      try { estadoActual = JSON.parse(readFileSync(estadoPath, 'utf8')); } catch { /* ignorar */ }
-    }
+    /** @type {any} */ let estadoActual = null;
+    try {
+      if (existsSync(join(cwd, '.sdd', 'estado.json'))) estadoActual = leerEstadoProyecto(cwd);
+    } catch (e) { return this.error(/** @type {Error} */ (e).message); }
 
     const herramienta = this.herramientas(cwd).join(', ') || 'tu herramienta de código';
     // La herramienta es el motor real: se construye el contexto que el agente necesita para ejecutar la tarea

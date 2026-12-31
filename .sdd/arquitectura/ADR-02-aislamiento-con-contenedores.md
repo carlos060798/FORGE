@@ -54,6 +54,27 @@ Spec `2026-10-09-puesta-al-dia` (HU-004). `sandbox.runtime` añade `--runtime <v
 
 **Actualización (revisión independiente de la fase 9, H-05).** El valor lo escribe `.sdd/sdd.config.yaml`, que puede venir de un repositorio ajeno, y un mecanismo registrado en el daemon es código de confianza que recibe el contenedor. La política pasa a ser: `runc` y no indicar nada se aceptan siempre; cualquier otro valor exige estar en `FORGE_RUNTIMES_PERMITIDOS` (variable de entorno del usuario, lista separada por comas, comparación exacta). Sin autorización el ciclo no empieza (código 4), igual que con un mecanismo que Docker no conoce. Se descartó un archivo `~/.forge/config.yaml` porque FORGE no tiene hoy ninguna configuración de usuario y crear una para un solo valor ampliaba la superficie; la variable se puede mover a un archivo el día que exista esa configuración.
 
+## Adenda 2026-12-30: un contenedor por medición (propuesta, sin aprobar)
+
+Spec `2026-12-29-un-contenedor-por-medicion`. Medir las pruebas las ejecuta decenas de veces, y abrir un contenedor cada vez costaba más que las pruebas. Una medición abre uno con los mismos argumentos (`argvRun`) y cada ejecución entra con `docker exec` (`core/sandbox/contenedor-medicion.js`). El resto del ciclo sigue con un contenedor por ejecución.
+
+**Qué lo hace seguro.**
+
+- El proceso principal es un vigilante con otro usuario (65533). Las pruebas no pueden matarlo, depurarlo ni escribir por él, y no hizo falta dar privilegios a nadie.
+- Antes de cada ejecución, la carpeta montada vuelve a ser el código original (`core/sandbox/copia-viva.js`): se borra lo añadido y se reescribe lo que cambió. Un cambio se reconoce por la fecha interna del archivo (`ctime`), que un programa no puede fijar.
+- Dentro, antes de arrancar código ajeno, se comprueba que se ve así todo lo que haya cambiado alguna vez (Docker Desktop podría servir contenido antiguo) y que siguen los límites, las capacidades y el filtro de llamadas al sistema.
+- Después se matan los procesos y se vacía `/tmp`. El vigilante compara el número de tareas del grupo de control con el inicial (cuenta hilos y procesos sin recoger, así que nada se esconde de él) y mira `/tmp`, colas, memoria compartida, sockets, permisos de la carpeta y muertes por memoria.
+- Con un resto, tiempo agotado o memoria agotada, el contenedor se descarta. Tras dos seguidos sin aprovechar, el resto de la medición usa uno por ejecución. Si el mecanismo falla, esa ejecución se repite en un contenedor propio.
+- El vigilante lee de la entrada que mantiene abierta Fragua: si Fragua muere, termina y `--rm` borra el contenedor. Lleva las mismas etiquetas que los demás para el barrido.
+
+**Alternativas descartadas.** Reiniciar el contenedor entre errores (2,8 s medidos una vez, además de la ejecución). Rehacer y comprobar la copia entera cada vez (con 600 archivos, 27 a 52 s por error: más lento que antes). Limpiar con `docker exec --privileged` (da privilegios que hoy no existen). Quitar la espera de los puertos con un ajuste del núcleo (cambia cómo se cierran las conexiones y, con ello, lo que ven las pruebas).
+
+**Límites conocidos.**
+
+- Las pruebas que dejan conexiones cerradas recientes no se benefician: el sistema recuerda el puerto un minuto.
+- El proceso de las pruebas ya no es el número 1 de su contenedor. Una prueba que dependa de eso se comportaría distinto en la medición.
+- Un código hostil puede notar que el contenedor no es nuevo (los números de proceso crecen). No gana nada: ya podía falsear su propio resultado (docs/PROBLEMAS-CONOCIDOS.md).
+
 ## Cuándo revisitar
 
 - Si el spike T002 muestra que los montajes no son fiables en Windows: usar `docker create` + `docker cp` + `docker start -a`.

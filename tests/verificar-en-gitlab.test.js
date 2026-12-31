@@ -118,7 +118,7 @@ describe("veredicto en un registro de GitLab", () => {
     return {
       ...c,
       env: /** @type {Record<string, string>} */ ({
-        VEREDICTO_PLATAFORMA: "gitlab", VEREDICTO_PROYECTO: c.proyecto,
+        VEREDICTO_PLATAFORMA: "gitlab", VEREDICTO_PROYECTO: c.proyecto, VEREDICTO_DEMOSTRAR: "false",
         VEREDICTO_INFORME: join(c.dir, "informe.json"), VEREDICTO_RESUMEN: join(c.dir, "resumen.md"), VEREDICTO_DOTENV: join(c.dir, "veredicto.env"),
         GITHUB_OUTPUT: join(c.dir, "no-debe.txt"), GITHUB_STEP_SUMMARY: join(c.dir, "no-debe.md"),
       }),
@@ -159,7 +159,7 @@ describe("preparación del trabajo", () => {
     for (const [cuerpo, codigo, esperado] of /** @type {const} */ ([[PASA, 0, "pasa"], [FALLA, 1, "falla"]])) {
       const c = proyectoDeCi(cuerpo);
       const f = lanzadorFalso(c);
-      const r = await principal({ ...process.env, VEREDICTO_PROYECTO: c.proyecto }, { lanzar: f.lanzar, usuario: null, escribir: () => {} });
+      const r = await principal({ ...process.env, VEREDICTO_PROYECTO: c.proyecto, VEREDICTO_DEMOSTRAR: "false" }, { lanzar: f.lanzar, usuario: null, escribir: () => {} });
       assert.equal(r, codigo, f.registro());
       const salida = join(c.proyecto, "fragua-veredicto");
       assert.deepEqual(readdirSync(salida).sort(), ["informe.json", "resumen.md", "veredicto.env"]);

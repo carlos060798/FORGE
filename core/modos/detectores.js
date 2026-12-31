@@ -27,7 +27,7 @@ const DEPENDENCIAS = Object.freeze({
   auth: ['passport*', 'next-auth', '@auth/', 'jsonwebtoken', 'jose', 'bcrypt', 'bcryptjs', 'argon2', '@clerk/', 'auth0', '@auth0/', 'lucia', 'better-auth', 'firebase-admin', '@supabase/auth-helpers*',
     'django-allauth', 'pyjwt', 'authlib', 'flask-login', 'python-jose', 'passlib'],
 });
-const ENTORNO = Object.freeze({ pagos: /^(STRIPE|PAYPAL|BRAINTREE|MERCADOPAGO|ADYEN)_/i, auth: /(AUTH|JWT_|OAUTH|SESSION_SECRET)/i });
+const ENTORNO = Object.freeze({ pagos: /^(STRIPE|PAYPAL|BRAINTREE|MERCADOPAGO|ADYEN)_/i, auth: /(AUTH(?!ORS?(?:_|$))|JWT_|OAUTH(?!ORS?(?:_|$))|SESSION_SECRET)/i });
 const PLANTILLAS_ENTORNO = Object.freeze(['.env.example', '.env.sample', '.env.template']);
 const DESPLIEGUE = Object.freeze(['vercel.json', 'netlify.toml', 'fly.toml', 'render.yaml', 'app.yaml', 'Procfile']);
 const CARPETAS_MIGRACIONES = Object.freeze(['migrations', 'migration', join('db', 'migrations')]);

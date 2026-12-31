@@ -17,7 +17,7 @@ import { leerModoDelProyecto } from './proyecto.js';
 import { resolverModo } from './resolver.js';
 import { detectarDisparadores } from './detectores.js';
 import { leerEstadoDeModo, guardarEstadoDeModo, leerPersona } from './estado.js';
-import { buscarAprobacionDeBajada } from './aprobacion.js';
+import { buscarAprobacionDeBajada } from './bajada-registrada.js';
 
 /**
  * @typedef {{ ok: true, salida: 0, riesgo: string, riesgoEfectivo: string, persona: string, marcas: string[], avisos: string[],
@@ -82,11 +82,12 @@ export function comprobarModo(cwd, o = {}) {
 
 /**
  * Para la línea de órdenes: si el modo no permite seguir, escribe el motivo y sale con su código propio.
- * @param {string} cwd
+ * @param {string} cwd @param {(salida: number, mensaje: string) => void} [alParar]  quien llama lo dice a su manera y sale él
  */
-export function exigirModo(cwd) {
+export function exigirModo(cwd, alParar) {
   const r = comprobarModo(cwd, { registrar: true });
   if (r.ok === false) {
+    alParar?.(r.salida, r.mensaje);
     console.error(`✗ ${r.mensaje}`);
     process.exit(r.salida);
   }

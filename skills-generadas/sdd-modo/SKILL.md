@@ -1,12 +1,14 @@
 ---
 name: sdd-modo
-description: "Cambia o muestra el modo de trabajo de la sesión (normal/rapido/prototipo). Modifica sesion.modo en sdd.config.yaml para que todos los comandos lo lean automáticamente."
+description: "Retirada, por compatibilidad. Cambia o muestra el modo de trabajo de la sesión (normal/rapido/prototipo). Modifica sesion.modo en sdd.config.yaml para que todos los comandos lo lean automáticamente."
 allowed-tools: Read Edit Bash
 metadata:
   forge-comando: "sdd.modo"
 ---
 
 # /sdd.modo — Modo de sesión
+
+> **Retirada.** Se conserva por compatibilidad para quien ya tiene `sesion.modo` en su configuración; la instalación ya no lo pregunta. Para cambiar cómo te habla Fragua usa `fragua config set ruta guiado|tecnico`. Dilo a la persona en una frase antes de hacer nada.
 
 Eres el **gestor de modo de sesión**. Lees y escribes `sesion.modo` en `.sdd/sdd.config.yaml`.
 
@@ -62,11 +64,11 @@ if ! grep -q "^sesion:" "$CONFIG"; then
 fi
 ```
 
-Edita la línea `modo:` **solo dentro de la sección `sesion:`**. `motor.modo` (`ciclo` o `clasico`) es otro ajuste, con el mismo nombre de clave, y este comando no lo toca:
+Edita la línea `modo:` **solo dentro de la sección `sesion:`**. `motor.modo` (solo `ciclo`) es otro ajuste, con el mismo nombre de clave, y este comando no lo toca:
 
 ```bash
 # El rango va desde "sesion:" hasta la siguiente clave de primer nivel; fuera de él no se reemplaza nada
-sed -i '/^sesion:/,/^[^ #]/ s/^  modo: .*/  modo: "NUEVO_MODO"/' "$CONFIG"
+sed -i.bak '/^sesion:/,/^[^ #]/ s/^  modo: .*/  modo: "NUEVO_MODO"/' "$CONFIG" && rm -f "$CONFIG.bak"
 ```
 
 `sesion.modo` es un ajuste que leen los textos de los comandos: no tiene efecto en el motor (`fragua run`), que se rige por `motor.modo` y por los ejes `modo.riesgo`, `modo.persona` y `modo.datos` (ADR-28; ADR-42).

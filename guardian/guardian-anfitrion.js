@@ -14,7 +14,8 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { agenteActivo, fijarVariable } from "./shared/entorno.js";
+import { dlqAppend } from "./shared/config.js";
+import { agenteActivo, fijarVariable, raizDelProyecto } from "./shared/entorno.js";
 import { ANFITRIONES_CON_HOOK, adaptarSalida, traducirEventoV2 } from "./shared/hooks-anfitrion.js";
 
 /**
@@ -34,16 +35,38 @@ export const HOOKS = Object.freeze({ guardian: "pre-tool-guard.js", memoria: "ag
  */
 export function ejecutarHook(cual, entrada, { dirScripts, cwd = process.cwd(), env = process.env, argumentos = [] }) {
   // Falla cerrado: un evento que no se puede leer no se deja pasar (CA-001-03). Los hooks posteriores no son una barrera: 1.
-  try { JSON.parse(entrada); } catch { return { codigo: cual === "guardian" ? 2 : 1, stderr: "Fragua detuvo esta acción: el evento no es un JSON válido (se espera el contrato de docs/contrato/evento-herramienta.md).\n" }; }
+  try { JSON.parse(entrada); } catch {
+    if (cual === "guardian") anotarBloqueo("el evento no es un JSON válido", { cwd, env, argumentos });
+    return { codigo: cual === "guardian" ? 2 : 1, stderr: "Fragua detuvo esta acción: el evento no es un JSON válido (se espera el contrato de docs/contrato/evento-herramienta.md).\n" };
+  }
   const script = join(dirScripts, HOOKS[cual]);
-  if (!existsSync(script)) return { codigo: 2, stderr: `Fragua detuvo esta acción: falta ${HOOKS[cual]} (instalación incompleta).\n` };
+  if (!existsSync(script)) {
+    if (cual === "guardian") anotarBloqueo("instalación del guardián incompleta", { cwd, env, argumentos });
+    return { codigo: 2, stderr: `Fragua detuvo esta acción: falta ${HOOKS[cual]} (instalación incompleta).\n` };
+  }
+  // Aquí solo se mira el código de salida: el guardián no puede contestar «ask», tiene que bloquear
+  if (cual === "guardian") argumentos = [...argumentos, "--sin-preguntar"];
   const agente = agenteActivo(env);
   // `CLAUDE_AGENT_NAME` solo se rellena si venía vacía: el guardián compara TODAS las identidades (T10, la más restrictiva) y
   // pisarla con la de FRAGUA_AGENTE borraría la de `--agente` o la de Claude Code.
   const r = spawnSync(process.execPath, [script, ...argumentos], { cwd, input: entrada, encoding: "utf8", timeout: 30_000, env: { ...env, ...(agente && String(env.CLAUDE_AGENT_NAME ?? "").trim() === "" ? { CLAUDE_AGENT_NAME: agente } : {}) } });
   // Falla cerrado: si el guardián no pudo ejecutarse, se bloquea
-  if (r.error || r.status === null) return { codigo: cual === "guardian" ? 2 : 1, stderr: `No se pudo ejecutar ${HOOKS[cual]}: ${r.error?.message ?? "terminó sin código"}\n` };
+  if (r.error || r.status === null) {
+    if (cual === "guardian") anotarBloqueo("el guardián no se pudo ejecutar", { cwd, env, argumentos });
+    return { codigo: cual === "guardian" ? 2 : 1, stderr: `No se pudo ejecutar ${HOOKS[cual]}: ${r.error?.message ?? "terminó sin código"}\n` };
+  }
   return { codigo: r.status, stderr: r.stderr ?? "" };
+}
+
+/**
+ * Deja en el registro de bloqueos los que se deciden aquí, antes de llegar al guardián. Solo el motivo: nunca el evento, que no se
+ * ha podido leer y podría llevar un secreto. Sin `.sdd/` no se crea nada.
+ * @param {string} motivo @param {{ cwd: string, env: Record<string,string|undefined>, argumentos: string[] }} p
+ */
+function anotarBloqueo(motivo, { cwd, env, argumentos }) {
+  const raiz = raizDelProyecto(env) || cwd;
+  if (argumentos.includes("--sin-registro") || !existsSync(join(raiz, ".sdd"))) return;
+  dlqAppend(raiz, { hook: "guardian-anfitrion", tool: "desconocida", input: null, error: motivo, retryable: false });
 }
 
 /**
@@ -62,6 +85,7 @@ export function evaluarEvento({ cual, anfitrion = "claude", entrada, dirScripts,
   // Otra herramienta: se traduce su evento al contrato; basta que uno de los eventos bloquee
   let eventos;
   try { eventos = traducirEventoV2(anfitrion, JSON.parse(texto)); } catch {
+    if (cual === "guardian") anotarBloqueo("el evento de la herramienta no se puede traducir", { cwd, env, argumentos });
     return { codigo: cual === "guardian" ? 2 : 0, stderr: "El evento no es un JSON válido.\n" }; // un hook posterior nunca bloquea fuera de Claude Code
   }
   let codigo = 0;

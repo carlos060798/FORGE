@@ -82,8 +82,8 @@ describe("init para otra herramienta deja un AGENTS.md que explica el flujo en e
   function instalar(args, { dos = false } = {}) {
     const cwd = temporal("forge-agm-"), home = temporal("forge-agm-home-");
     try {
-      const primera = forge(cwd, home, "init", ...args);
-      const segunda = dos ? forge(cwd, home, "init", ...args) : null;
+      const primera = forge(cwd, home, "init", "--detalle", ...args);
+      const segunda = dos ? forge(cwd, home, "init", "--detalle", ...args) : null;
       const leer = (r) => (existsSync(join(cwd, r)) ? readFileSync(join(cwd, r), "utf8") : null);
       return { salida: primera.salida, segunda: segunda?.salida ?? "", agents: leer("AGENTS.md") ?? "", propuesta: existsSync(join(cwd, ".sdd", "AGENTS.propuesto.md")) };
     } finally { rmSync(cwd, { recursive: true, force: true }); rmSync(home, { recursive: true, force: true }); }

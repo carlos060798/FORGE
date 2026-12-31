@@ -64,6 +64,12 @@ export const DATOS_QUE_EXIGEN_MVP = congelar(/** @type {Dato[]} */ (['personales
 export const CAMPOS = congelar({
   mutacion: { tipo: 'orden', orden: ['no', 'informar', 'exigir'], clave: 'motor.mutacion', aplicado: 'core/ciclo/config.js' },
   mutacion_minima: { tipo: 'mayor', clave: 'motor.mutacion_minima', aplicado: 'core/ciclo/config.js' },
+  // E1-01 (P10): los otros cuatro umbrales de la medición por mutación; menos alteraciones, menos archivos, menos
+  // concluyentes o menos tiempo es una medición más floja, así que el proyecto solo puede subirlos
+  mutacion_max: { tipo: 'mayor', clave: 'motor.mutacion_max', aplicado: 'core/ciclo/config.js' },
+  mutacion_max_archivos: { tipo: 'mayor', clave: 'motor.mutacion_max_archivos', aplicado: 'core/ciclo/config.js' },
+  mutacion_min_concluyentes: { tipo: 'mayor', clave: 'motor.mutacion_min_concluyentes', aplicado: 'core/ciclo/config.js' },
+  mutacion_timeout_s: { tipo: 'mayor', clave: 'motor.mutacion_timeout_s', aplicado: 'core/ciclo/config.js' },
   tope_proyecto_usd: { tipo: 'menor', clave: 'presupuesto.tope_usd', aplicado: 'core/ciclo/config.js (techo de lo que el proyecto declara; el entorno del usuario lo sube como hoy)' },
   puertas_obligatorias: { tipo: 'conjunto', clave: 'puertas.*', aplicado: 'core/puertas/config.js' },
   // Reservado para la spec «aislamiento-opcional» (modo directo, sin Docker): `directo` < `contenedor`. Hoy solo
@@ -86,7 +92,8 @@ export const UMBRALES_NV = congelar({
 });
 
 /**
- * @typedef {{ mutacion: 'no'|'informar'|'exigir', mutacion_minima: number, tope_proyecto_usd: number,
+ * @typedef {{ mutacion: 'no'|'informar'|'exigir', mutacion_minima: number, mutacion_max: number, mutacion_max_archivos: number,
+ *   mutacion_min_concluyentes: number, mutacion_timeout_s: number, tope_proyecto_usd: number,
  *   puertas_obligatorias: readonly string[], aislamiento: 'directo'|'contenedor',
  *   piso_nivel_qa: 'ninguno'|'economico'|'medio'|'alto', aprobacion_plan: boolean, tope_duro: boolean }} Exigencias
  */
@@ -95,6 +102,11 @@ export const UMBRALES_NV = congelar({
 export const SUELO_NUCLEO = congelar(/** @type {Exigencias} */ ({
   mutacion: 'no',
   mutacion_minima: 0,
+  // Los valores de fábrica de core/ciclo/config.js (POR_DEFECTO.motor): ningún proyecto los baja
+  mutacion_max: 10,
+  mutacion_max_archivos: 5,
+  mutacion_min_concluyentes: 3,
+  mutacion_timeout_s: 300,
   tope_proyecto_usd: UMBRALES_NV.tope_proyecto_usd,
   puertas_obligatorias: [],
   aislamiento: 'directo',

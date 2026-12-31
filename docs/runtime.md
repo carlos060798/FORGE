@@ -1,7 +1,7 @@
 # Runtime
 
 > Tipo: Referencia
-> Última revisión: 2026-12-02 (registro de los hooks en cada herramienta y variable del guardián); el resto, 2026-11-10 contra el commit 7683f83
+> Última revisión: 2026-12-30, contra la 5.0.0-beta.4: respuestas del guardián, rutas del panel, procesos del motor y variables de proveedores. El registro de los hooks en cada herramienta se revisó el 2026-12-02
 
 Qué hace cada pieza que se ejecuta como proceso: los hooks (descritos con los eventos de Claude Code), las herramientas de consulta, el panel de observación y los procesos del motor (`fragua run`, `fragua mcp`, `fragua api`). Para el inventario y los `settings.json` véase [hooks.md](hooks.md); para el diseño, [architecture.md](architecture.md); para el estado real del proyecto, [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
 
@@ -77,6 +77,7 @@ flowchart TD
 
 Detalles que se pasan por alto:
 
+- **Preguntar en vez de bloquear:** si la orden borra datos, sube, publica o despliega, decide una persona. En Claude Code, con un modo de permisos que pregunta, el guardián sale con `0` y contesta `permissionDecision: "ask"`; en cualquier otro caso bloquea con `2`.
 - **Dos mensajes distintos en la misma situación:** la mayoría de bloqueos pasan por la función `bloquear`, que además escribe en `.sdd/observabilidad/dlq.jsonl`; los de violación de ADR, agente de solo lectura en escritura, `Edit` sobre archivo inexistente, contenido con aspecto de secreto y las expresiones regulares de segunda línea salen directamente con `2` sin esa cola.
 - **Auditoría:** si `CLAUDE_AGENT_NAME` está definida, cada escritura y cada comando se anotan en `.sdd/observabilidad/agent-tool-audit.jsonl`, con el comando recortado a 120 caracteres y los secretos tapados.
 - **`forge.config.json`:** dos opciones de `guardrails` —`write_safety` (por defecto activa; avisa al sobrescribir con `Write`) y `verify_local_imports` (por defecto desactivada; avisa de importaciones relativas que no existen)— solo avisan, no bloquean.
@@ -109,9 +110,9 @@ Lo decide [guardian/shared/config.js](../guardian/shared/config.js):
 
 | Condición | Backend |
 |---|---|
-| `memoria.backend` declarado en `.sdd/sdd.config.yaml` (`sqlite` o `markdown`) | El declarado |
-| Sin declarar, Node 22.5 o superior | SQLite (`node:sqlite`, `.sdd/memoria/memoria.db`) |
-| Sin declarar, Node anterior | Markdown |
+| Sin declarar, o `indice` | Solo `.sdd/memoria/indice.jsonl`, que se escribe siempre y es lo que leen las consultas y el ciclo |
+| `sqlite` en `memoria.backend` de `.sdd/sdd.config.yaml` (Node 22.5 o superior) | Además, una copia en `.sdd/memoria/memoria.db`; ninguna orden de Fragua la lee |
+| `markdown` | Además, una copia en `.sdd/memoria/agente-<nombre>.md` |
 
 Si se pide SQLite y no está disponible, cae a Markdown y lo avisa. Con Markdown, al superar `umbral_bytes` (40 000 por defecto) se comprime el archivo: se conserva una entrada por archivo y el original queda en `agente-<nombre>.original.md`. Con SQLite, cuando un agente acumula más de 10 entradas sobre el mismo archivo se conservan las 5 más recientes. El hook no invoca ninguna skill de compactación.
 
@@ -212,14 +213,15 @@ Una versión anterior de este documento afirmaba «sin autenticación necesaria 
 |---|---|
 | `GET /` | Panel HTML |
 | `GET /src/*` | Los módulos de `ui/src/` |
+| `GET /cambio` | En qué punto está el cambio y el siguiente paso, con la forma del contrato `estado-cambio` |
 | `GET /estado` | `.sdd/estado.json` |
-| `GET /tareas` | `.sdd/estado-tareas.json`, o `{ "tareas": [] }` |
-| `GET /verificar` | `.sdd/verificacion.json`, o `null` |
+| `GET /tareas` | Las tareas de la sesión del ciclo; sin sesión, `.sdd/estado-tareas.json` o `{ "tareas": [] }` |
+| `GET /verificar` | El resultado de las pruebas de la sesión del ciclo; sin sesión, `.sdd/verificacion.json` o `null` |
 | `GET /consumo` | Últimas líneas de `consumo.jsonl` |
 | `GET /eventlog` | Últimas 50 líneas de `.sdd/events.jsonl` |
 | `GET /actividad` | Últimas 50 entradas de consumo en formato legible |
 | `GET /agentes` | Agentes con actividad en los últimos 60 segundos |
-| `GET /agente/:nombre` | Cabecera del agente, primeras 25 líneas de su memoria y sus últimas 5 actividades |
+| `GET /agente/:nombre` | Las últimas entradas de su memoria (hasta 20) y sus últimas 5 actividades. `frontmatter` es siempre `null`: las definiciones de agentes no se leen |
 | `GET /events` | Flujo de eventos por SSE (estado y últimas 20 entradas del registro al conectar) |
 
 ---
@@ -230,13 +232,13 @@ Tres procesos que **no son hooks** y no necesitan una herramienta de código. Se
 
 | Proceso | Qué hace | Documento |
 |---|---|---|
-| `fragua run` / `fragua resume` | Ejecuta el ciclo verificado. Códigos de salida principales: `0` completado, `1` fallo, `3` revisión humana pendiente, `4` aislamiento (Docker) no disponible, `6` falta la clave del proveedor, `12` ningún proveedor, `15` falta el paquete opcional del proveedor (la tabla completa, en [referencia-cli.md](referencia-cli.md)). Sin decisión en una revisión pendiente, no se gasta nada | [ciclo-verificado.md](ciclo-verificado.md) |
+| `fragua run` / `fragua resume` | Ejecuta el ciclo verificado. Códigos de salida principales: `0` completado, `1` fallo, `3` revisión humana pendiente, `4` aislamiento (Docker) no disponible, `6` falta la clave del proveedor, `12` ningún proveedor, `15` falta el paquete opcional del proveedor, `17` lo firmado cambió (la tabla completa, en [referencia-cli.md](referencia-cli.md)). Sin decisión en una revisión pendiente, no se gasta nada | [ciclo-verificado.md](ciclo-verificado.md) |
 | `fragua mcp` | Servidor MCP por entrada y salida estándar (perfiles `completo`, `verificacion` o `guardian`) o, solo `verificacion`, por HTTP | [servidor-mcp.md](servidor-mcp.md), [mcp-verificar.md](mcp-verificar.md) |
 | `fragua api` | API HTTP local en `127.0.0.1` con token; escribe en una línea JSON la URL y el token | [api-http.md](api-http.md) |
 
 **Plataforma:** el motor con Docker se ha medido solo en Windows 11 con Node ≥ 20 y Docker Desktop en modo de contenedores Linux; Windows 10 está admitido (ADR-43, propuesta), sin ninguna medición en él. En Linux es experimental y en macOS está sin probar.
 
-El aislamiento exige Docker; probar en el equipo (`pruebas_en: equipo`) usa `core/sandbox/runner-local.js` y no aísla. Las imágenes base están fijadas por resumen criptográfico para `javascript`, `typescript` (`node:22-alpine`), `python` (`python:3.12-slim`) y `go` (`golang:1.23-alpine`) en [core/sandbox/preparar-imagen.js](../core/sandbox/preparar-imagen.js). Existe un ejecutor para Rust en `core/runners/` (modo clásico) pero no hay imagen de aislamiento para Rust en esa lista. Docker real está probado solo en Windows con Docker Desktop; en Linux no se ha medido ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
+El aislamiento exige Docker; probar en el equipo (`pruebas_en: equipo`) usa `core/sandbox/runner-local.js` y no aísla. Las imágenes base están fijadas por resumen criptográfico para `javascript`, `typescript` (`node:22-alpine`), `python` (`python:3.12-slim`) y `go` (`golang:1.23-alpine`) en [core/sandbox/preparar-imagen.js](../core/sandbox/preparar-imagen.js). Los demás lenguajes no se admiten. Docker real está probado solo en Windows con Docker Desktop; en Linux no se ha medido ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
 
 ---
 
@@ -246,9 +248,9 @@ Las variables propias de FORGE se pueden escribir con prefijo `FRAGUA_` (nuevo) 
 
 | Variable | Quién la lee | Efecto |
 |---|---|---|
-| `CLAUDE_AGENT_NAME` | `pre-tool-guard`, `agent-memory` | Agente activo (solo la define Claude Code; fuera, `FRAGUA_AGENTE`); sin identidad, las guardas por agente se desactivan |
-| `FRAGUA_LLM_PROVIDER` / `FORGE_LLM_PROVIDER` | `core/llm-providers` | Fuerza proveedor: `anthropic`, `openai`, `ollama`, `gemini`, `stub` y sus alias |
-| `ANTHROPIC_API_KEY` (`CLAUDE_API_KEY`), `OPENAI_API_KEY`, `OLLAMA_BASE_URL`, `OPENAI_BASE_URL` | `core/llm-providers` | Credenciales y destinos. Solo valen desde el entorno del usuario |
+| `CLAUDE_AGENT_NAME` | `pre-tool-guard`, `agent-memory` | Agente activo (solo la define Claude Code; fuera, `FRAGUA_AGENTE`). También cuenta el agente que nombra el evento de la herramienta (`agent_type`, si lo manda; no visto en una sesión real); sin identidad, las guardas por agente se desactivan |
+| `FRAGUA_LLM_PROVIDER` / `FORGE_LLM_PROVIDER` | `core/llm-providers` | Fuerza proveedor: `anthropic`, `openai`, `ollama`, `gemini`, `stub`, los experimentales `suscripcion-claude` y `suscripcion-codex`, y sus alias |
+| `ANTHROPIC_API_KEY` (`CLAUDE_API_KEY`), `OPENAI_API_KEY`, `GEMINI_API_KEY` (`GOOGLE_API_KEY`), `OLLAMA_BASE_URL`, `OPENAI_BASE_URL`, `GEMINI_BASE_URL` | `core/llm-providers` | Credenciales y destinos. Solo valen desde el entorno del usuario |
 | `FRAGUA_LLM_HOSTS` / `FORGE_LLM_HOSTS` | `core/llm-providers` | Servidores de modelo permitidos además de los oficiales |
 | `FRAGUA_UI_PORT` / `FORGE_UI_PORT` | `ui/server.js` | Puerto del panel si se arranca directamente; `fragua ui --port` lo fija en la orden |
 | `FRAGUA_MCP_PERFIL` / `FORGE_MCP_PERFIL` | `core/mcp` | Perfil del servidor MCP |
@@ -277,7 +279,7 @@ sequenceDiagram
     CC->>CC: carga el comando y lee .sdd/estado.json
     loop cada llamada a una herramienta
         CC->>PTG: PreToolUse
-        PTG-->>CC: 0 permite, 2 bloquea
+        PTG-->>CC: 0 permite (o pregunta a la persona), 2 bloquea
         CC->>T: ejecuta (si no se bloqueó)
         T-->>CC: resultado
         CC->>AM: PostToolUse (Write o Edit)

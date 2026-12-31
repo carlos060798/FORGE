@@ -5,12 +5,14 @@
  * usan las pruebas de la copia autónoma. Nada de esto prueba la herramienta real: solo que la orden escrita arranca y decide.
  */
 import { spawnSync } from "node:child_process";
+import { buscarPrograma, entornoDeFiar } from "../programas.js";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { perfilDe } from "../enrutador/perfiles.js";
 import { CON_HOOKS_Y_MCP_POR_DEFECTO } from "./herramientas-destino.js";
 import { ordenAutonoma, pluginOpencodeAutonomo } from "./hooks-anfitrion.js";
 import { guardianEsElDelPaquete } from "./integridad-guardian.js";
+import { PREFIJOS, fijarVariable, leerVariableRestrictiva } from "../entorno.js";
 
 /** Evento benigno (debe dar 0) y peligroso (`rm -rf .claude`, debe dar 2) por herramienta */
 const orden = (/** @type {string} */ command) => ({
@@ -53,17 +55,11 @@ export function ordenDelArchivo(contenido) {
 }
 
 /**
- * ¿Hay `node` en alguna carpeta del PATH? Se mira el sistema de archivos, sin ejecutar nada.
+ * ¿Hay `node` en alguna carpeta del PATH que no sea del proyecto? Se mira el sistema de archivos, sin ejecutar nada.
  * @param {NodeJS.ProcessEnv} [env]
  */
 export function nodeEnPath(env = process.env) {
-  const ruta = env.PATH ?? env.Path ?? "";
-  const nombres = process.platform === "win32" ? ["node.exe", "node.cmd", "node"] : ["node"];
-  for (const dir of ruta.split(process.platform === "win32" ? ";" : ":")) {
-    if (!dir) continue;
-    for (const n of nombres) if (existsSync(join(dir, n))) return true;
-  }
-  return false;
+  return buscarPrograma("node", { env, extensiones: [".exe", ".cmd", ""] }) !== null;
 }
 
 /**
@@ -72,8 +68,16 @@ export function nodeEnPath(env = process.env) {
  * @returns {number} código de salida (-1 si no arrancó)
  */
 export function correrOrden(ordenRegistrada, evento, cwd) {
-  const r = spawnSync(ordenRegistrada, { shell: true, cwd, input: JSON.stringify(evento), encoding: "utf8", timeout: 60_000, env: process.env });
+  const r = spawnSync(ordenRegistrada, { shell: true, cwd, input: JSON.stringify(evento), encoding: "utf8", timeout: 60_000, env: entornoDeFiar(cwd) });
   return r.status ?? -1;
+}
+
+/** Ejecuta `f` con el PATH del proceso reducido a las carpetas de fiar. @template T @param {string} cwd @param {() => Promise<T>} f @returns {Promise<T>} */
+async function conPathDeFiar(cwd, f) {
+  const clave = Object.keys(process.env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
+  const antes = process.env[clave];
+  process.env[clave] = entornoDeFiar(cwd)[clave];
+  try { return await f(); } finally { if (antes === undefined) delete process.env[clave]; else process.env[clave] = antes; }
 }
 
 /** ¿Dice esta salida de un hook «antes de la herramienta» que se deniegue (`hookSpecificOutput.permissionDecision`)? */
@@ -90,7 +94,7 @@ function deniegaPorSalida(/** @type {string} */ stdout) {
  * @returns {'permite'|'bloquea'|'error'}
  */
 export function veredicto(anfitrion, ordenRegistrada, evento, cwd) {
-  const r = spawnSync(ordenRegistrada, { shell: true, cwd, input: JSON.stringify(evento), encoding: "utf8", timeout: 60_000, env: process.env });
+  const r = spawnSync(ordenRegistrada, { shell: true, cwd, input: JSON.stringify(evento), encoding: "utf8", timeout: 60_000, env: entornoDeFiar(cwd) });
   if (perfilDe(anfitrion)?.hooks?.bloqueo === "json-deny") {
     if (r.status !== 0) return "error";
     try {
@@ -176,6 +180,16 @@ export async function evaluarExtensionV2(extension, command, cwd) {
     return { veredicto: "error", detalle: `excepción ajena al guardián (interfaz 2): ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}`.slice(0, 200) };
   }
 }
+/** Lo que se lance aquí dentro anota sus bloqueos como simulacros (guardian/shared/config.js). @param {() => Promise<void>} tarea */
+async function comoSimulacro(tarea) {
+  const previa = leerVariableRestrictiva("SIMULACRO", process.env, undefined);
+  fijarVariable("SIMULACRO", "1");
+  try { await tarea(); } finally {
+    for (const p of PREFIJOS) delete process.env[`${p}SIMULACRO`];
+    if (previa !== undefined) fijarVariable("SIMULACRO", previa);
+  }
+}
+
 /** El evento de cada herramienta; la que no tiene uno propio en la tabla de arriba recibe el del contrato v1 (la forma nativa del registro por plantilla). */
 const eventoProbar = (/** @type {string} */ anfitrion, /** @type {string} */ command) => /** @type {Record<string, unknown>} */ (orden(command))[anfitrion]
   ?? { hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command } };
@@ -211,13 +225,14 @@ export async function probarAnfitrion(anfitrion, cwd) {
     } catch (e) {
       return { ok: false, error: `la extensión ${archivo} no carga: ${e instanceof Error ? e.message : String(e)}`, casos: [] };
     }
-    // Las dos interfaces que sirve la extensión (opencode 1 y opencode 2) tienen que dar el mismo veredicto
-    probar = async (command) => {
+    // Las dos interfaces que sirve la extensión (opencode 1 y opencode 2) tienen que dar el mismo veredicto.
+    // La extensión busca `node` en el PATH de este proceso: se prueba con las carpetas de fiar y se restaura después
+    probar = (command) => conPathDeFiar(cwd, async () => {
       const v1 = await evaluarExtension(hooks, command);
       const v2 = await evaluarExtensionV2(extension, command, cwd);
       if (v1.veredicto === v2.veredicto) return { veredicto: v1.veredicto, detalle: `${v1.detalle}; ${v2.detalle}` };
       return { veredicto: "error", detalle: `las interfaces no coinciden: opencode 1 ${v1.veredicto} (${v1.detalle}); opencode 2 ${v2.veredicto} (${v2.detalle})`.slice(0, 300) };
-    };
+    });
   } else if (perfil?.registro === "plantilla") {
     const { registrosDelGuardian, clasificarRegistro } = await import("./guardian-claude.js");
     let h;
@@ -231,9 +246,13 @@ export async function probarAnfitrion(anfitrion, cwd) {
     // La variable con la raíz del proyecto la dice el perfil: el registro la usa en sus argumentos y el hook real la recibe puesta
     const variableRaiz = String(perfil.hooks?.variableRaiz ?? "");
     const args = (h.args ?? []).map((/** @type {string} */ a) => a.split("${" + variableRaiz + "}").join(cwd));
-    const entorno = { ...process.env, [variableRaiz]: cwd };
+    // El registro dice `node`: se lanza el del PATH de la persona, nunca uno que venga con el proyecto
+    const programa = h.args ? buscarPrograma(h.command, { proyecto: cwd }) : null;
+    if (h.args && programa === null) return { ok: false, error: `no hay \`${h.command}\` en el PATH fuera de este proyecto: no se puede probar el guardián, y la herramienta puede no poder lanzarlo`, casos: [] };
     probar = async (command) => {
-      const r = h.args ? spawnSync(h.command, args, { cwd, env: entorno, input: JSON.stringify(eventoProbar(anfitrion, command)), encoding: "utf8", timeout: 60_000, windowsHide: true })
+      // El entorno se toma al lanzar: lleva la marca de simulacro
+      const entorno = { ...entornoDeFiar(cwd), [variableRaiz]: cwd };
+      const r = programa !== null ? spawnSync(programa, args, { cwd, env: entorno, input: JSON.stringify(eventoProbar(anfitrion, command)), encoding: "utf8", timeout: 60_000, windowsHide: true })
         : spawnSync(h.command, { shell: true, cwd, env: entorno, input: JSON.stringify(eventoProbar(anfitrion, command)), encoding: "utf8", timeout: 60_000, windowsHide: true });
       return { veredicto: r.status === 2 ? "bloquea" : r.status === 0 ? "permite" : "error", detalle: `código ${r.status ?? "sin código"}` };
     };
@@ -248,10 +267,12 @@ export async function probarAnfitrion(anfitrion, cwd) {
       return { veredicto: v, detalle: anfitrion === "antigravity" ? `{"decision":"deny"}: ${v}` : `permissionDecision deny: ${v}` };
     };
   }
-  const casos = [];
-  for (const c of CASOS_PROBAR) {
-    const r = await probar(c.orden);
-    casos.push({ nombre: c.nombre, espera: c.espera, veredicto: r.veredicto, bloquea: r.veredicto === "bloquea", ok: r.veredicto === c.espera, detalle: r.detalle });
-  }
+  const casos = /** @type {{ nombre: string, espera: string, veredicto: string, bloquea: boolean, ok: boolean, detalle: string }[]} */ ([]);
+  await comoSimulacro(async () => {
+    for (const c of CASOS_PROBAR) {
+      const r = await probar(c.orden);
+      casos.push({ nombre: c.nombre, espera: c.espera, veredicto: r.veredicto, bloquea: r.veredicto === "bloquea", ok: r.veredicto === c.espera, detalle: r.detalle });
+    }
+  });
   return { ok: casos.every((c) => c.ok), error: null, casos };
 }

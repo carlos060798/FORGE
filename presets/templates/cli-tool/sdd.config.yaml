@@ -20,7 +20,7 @@ agentes:
 
 memoria:
   umbral_bytes: 50000
-  backend: markdown
+  backend: indice
 
 observabilidad:
   consumo_max_mb: 10

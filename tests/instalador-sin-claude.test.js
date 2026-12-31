@@ -25,7 +25,10 @@ function instalar(args) {
 describe("init para otra herramienta no habla de Claude Code", () => {
   for (const [clave, nombre] of [["codex", "Codex CLI"], ["cursor", "Cursor"], ["gemini", "Gemini CLI"], ["kiro", "Kiro"]]) {
     test(`${clave}: rótulo neutro, «Modo» con la herramienta y sin el aviso de la CLI de Claude`, () => {
-      const s = instalar(["init", "--integracion", clave]);
+      const corta = instalar(["init", "--integracion", clave]);
+      assert.match(corta, new RegExp(`Fragua instalado para ${nombre} en `));
+      assert.doesNotMatch(corta, /Claude Code|\.claude/);
+      const s = instalar(["init", "--integracion", clave, "--detalle"]);
       assert.match(s, /Fragua — Desarrollo guiado por especificaciones/);
       assert.match(s, new RegExp(`Modo: PROYECTO \\(${nombre}\\)`));
       assert.doesNotMatch(s, /Tu equipo técnico en Claude Code/);
@@ -34,14 +37,14 @@ describe("init para otra herramienta no habla de Claude Code", () => {
     });
   }
   test("con Claude Code (sin opciones) se conserva la carpeta .claude en «Modo»", () => {
-    const s = instalar(["init"]);
+    const s = instalar(["init", "--detalle"]);
     assert.match(s, /Fragua — Desarrollo guiado por especificaciones/);
     assert.match(s, /Modo: PROYECTO \([^)]*\.claude\)/);
   });
 });
 
 describe("la ayuda no manda a abrir Claude Code a todo el mundo", () => {
-  const ayuda = () => instalar(["help"]);
+  const ayuda = () => instalar(["help", "--todo"]);
   test("explica el flujo para Claude Code y para otras herramientas", () => {
     const s = ayuda();
     assert.doesNotMatch(s, /Tras instalar, abre Claude Code y escribe/);

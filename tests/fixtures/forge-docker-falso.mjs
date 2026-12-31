@@ -15,6 +15,8 @@
  *   FALSO_REGISTRO           archivo JSONL donde se anota cada llamada a «docker»
  *   FALSO_PARAR_EN_EJECUCION N: la ejecución número N de este proceso no termina nunca (el test lo mata ahí)
  *   FALSO_DEMORA_MS          espera antes de cada ejecución (para que dos procesos coincidan)
+ *   FALSO_ILEGIBLE           1: Docker no puede leer la carpeta montada (la sonda sale con su código reservado)
+ *   FALSO_PERSONA            1: hay una persona en el terminal y teclea bien el código (para `resume --decision aceptar`)
  */
 
 import { appendFileSync } from "node:fs";
@@ -40,7 +42,7 @@ const ejecutar = (args) => new Promise((resolver) => {
 
   // La sonda de lectura de la copia (E-03) no es una ejecución de pruebas: aquí la copia siempre se lee
   const nombre = String(args[args.indexOf("--name") + 1]);
-  if (nombre.endsWith("-sonda")) { anotar({ orden: "sonda", nombre }); return resolver({ ...base }); }
+  if (nombre.endsWith("-sonda")) { anotar({ orden: "sonda", nombre }); return resolver({ ...base, code: process.env.FALSO_ILEGIBLE === "1" ? 74 : 0 }); }
   const n = ++ejecuciones;
   const montaje = String(args[args.indexOf("--mount") + 1]);
   const copia = /source=(.*),target=/.exec(montaje)?.[1] ?? "";
@@ -69,4 +71,9 @@ const ejecutar = (args) => new Promise((resolver) => {
 });
 
 process.argv = [process.argv[0], process.argv[1], ...process.argv.slice(2)];
-main({ cli: new DockerCli({ ejecutar }) }).catch((e) => { console.error(e); process.exit(1); });
+// Una persona simulada: solo la puede dar quien importa el motor, nunca la orden `fragua`
+const persona = process.env.FALSO_PERSONA === "1"
+  ? { stdin: { isTTY: true }, stdout: { isTTY: true }, codigo: "QX7K", leerLinea: async () => "QX7K" }
+  : undefined;
+if (persona) for (const v of ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_AGENT_NAME", "FRAGUA_AGENTE", "FORGE_AGENTE"]) delete process.env[v];
+main({ cli: new DockerCli({ ejecutar }), persona }).catch((e) => { console.error(e); process.exit(1); });

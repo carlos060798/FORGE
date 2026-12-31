@@ -16,7 +16,6 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 import { detectStack } from "../core/stack-detector.js";
-import { createPythonRunner } from "../core/runners/python-runner.js";
 import { clasificar, sinPruebasEjecutadas } from "../core/ciclo/router.js";
 import { limitarNivel } from "../core/ciclo/presupuesto.js";
 import { leerConfigCiclo, POR_DEFECTO } from "../core/ciclo/config.js";
@@ -43,7 +42,6 @@ describe("H1 — pytest declarado fuera de pyproject.toml", () => {
       escribir(cwd, "requirements.txt", "requests\n");
       escribir(cwd, archivo, contenido);
       assert.equal(detectStack(cwd).test_cmd, "python -m pytest");
-      assert.equal(createPythonRunner(cwd).testCmd, "python -m pytest");
     });
   }
 
@@ -51,7 +49,6 @@ describe("H1 — pytest declarado fuera de pyproject.toml", () => {
     const cwd = tmp("forge-vmr-py-");
     escribir(cwd, "requirements.txt", "requests\n");
     assert.equal(detectStack(cwd).test_cmd, "python -m unittest discover");
-    assert.equal(createPythonRunner(cwd).testCmd, "python -m unittest discover");
   });
 });
 
@@ -364,7 +361,6 @@ describe("R1 — pytest: se elige por líneas reales y no se empieza si la image
     ]) {
       const cwd = py(archivos);
       assert.equal(detectStack(cwd).test_cmd, "python -m unittest discover", JSON.stringify(archivos));
-      assert.equal(createPythonRunner(cwd).testCmd, "python -m unittest discover");
     }
     assert.equal(requierePytest("pytest\n"), true);
     assert.equal(requierePytest("pytest>=8,<9\n"), true);

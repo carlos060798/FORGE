@@ -16,6 +16,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { SEGMENTOS_VETADOS, canonica, esVetada, validarRuta } from '../ciclo/protocolo-archivos.js';
 import { similitud } from './embeddings.js';
+import { raizDeSdd } from '../copia/raiz.js';
 
 const VERSION_INDICE = 1;
 const LINEAS_POR_TROZO = 40;
@@ -94,7 +95,7 @@ export class IndiceVectorial {
     this.cwd = path.resolve(o.cwd);
     this.embedder = o.embedder;
     this.vetadas = o.vetadas ?? [];
-    this.archivo = path.join(this.cwd, '.sdd', 'indice', sanear(o.embedder.nombre) + '.json');
+    this.archivo = path.join(raizDeSdd(this.cwd), '.sdd', 'indice', sanear(o.embedder.nombre) + '.json');
     /** @type {{ version: number, embedder: string, archivos: Record<string, { size: number, mtimeMs: number, trozos: { ini: number, fin: number, vec: number[] }[] }> }} */
     this.datos = this._leer();
   }

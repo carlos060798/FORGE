@@ -1,8 +1,9 @@
 name: Veredicto de Fragua (reutilizable)
 
 # Otro repositorio lo llama para que una solicitud de cambio, escrita con cualquier agente de código o a mano,
-# reciba el veredicto de `fragua verificar`: las pruebas del proyecto, en un contenedor sin red, sin modelo y sin
-# secretos. Uso, límites y qué está sin comprobar: docs/verificar-en-ci.md. Spec 2026-12-04-veredicto-en-solicitudes-de-cambio.
+# reciba el veredicto de `fragua comprobar`: si las pruebas del proyecto demuestran el cambio (fallan sin él y pasan con
+# él), en un contenedor sin red, sin modelo y sin secretos. Uso, límites y qué está sin comprobar: docs/verificar-en-ci.md.
+# Specs 2026-12-04-veredicto-en-solicitudes-de-cambio y 2026-12-29-veredicto-que-demuestra.
 on:
   workflow_call:
     inputs:
@@ -25,6 +26,11 @@ on:
         required: false
         type: string
         default: ""
+      demostrar:
+        description: "Exige que las pruebas demuestren el cambio, comparando con la base de la solicitud. Con false solo se ejecutan"
+        required: false
+        type: boolean
+        default: true
       mutacion-minima:
         description: "Entre 0 y 1: exige detectar esa proporción de cambios deliberados en lo que la solicitud cambia"
         required: false
@@ -37,10 +43,10 @@ on:
         default: 20
     outputs:
       veredicto:
-        description: "pasa, falla, sin_pruebas o infraestructura"
+        description: "pasa, falla, sin_pruebas, infraestructura, no_verificable u ocupado: el mismo de fragua comprobar --json. Además, no_aplicable si solo cambia documentación"
         value: ${{ jobs.verificar.outputs.veredicto }}
       codigo:
-        description: "0 pasa; 1 falla o sin pruebas; 4 sin aislamiento"
+        description: "0 pasa o no aplicable; 1 falla o sin pruebas; 4 sin aislamiento; 5 lenguaje sin cubrir; 16 ocupado"
         value: ${{ jobs.verificar.outputs.codigo }}
 
 permissions:
@@ -48,7 +54,7 @@ permissions:
 
 jobs:
   verificar:
-    name: fragua verificar
+    name: fragua comprobar
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.minutos }}
     outputs:
@@ -72,8 +78,8 @@ jobs:
         with:
           path: proyecto
           persist-credentials: false
-          # La historia solo hace falta para saber qué cambió respecto a la base
-          fetch-depth: ${{ inputs.mutacion-minima != '' && '0' || '1' }}
+          # Toda la historia: sin ella no se sabe qué cambió respecto a la base
+          fetch-depth: 0
 
       - name: Copiar Fragua en el commit pedido
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -100,7 +106,9 @@ jobs:
           VEREDICTO_DIRECTORIO: ${{ inputs.directorio }}
           VEREDICTO_COMANDO: ${{ inputs.comando }}
           VEREDICTO_MUTACION_MINIMA: ${{ inputs.mutacion-minima }}
+          VEREDICTO_DEMOSTRAR: ${{ inputs.demostrar }}
           VEREDICTO_BASE: ${{ github.event.pull_request.base.sha }}
+          VEREDICTO_CABEZA: ${{ github.event.pull_request.head.sha }}
           VEREDICTO_INFORME: ${{ runner.temp }}/veredicto-fragua.json
         run: node fragua/scripts/verificar-en-ci.mjs
 

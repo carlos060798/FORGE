@@ -9,6 +9,7 @@
  *  - JavaScript se analiza con `acorn` (nunca se toca una cadena ni un comentario). TypeScript que
  *    acorn no entiende, Python y Go usan patrones de texto conservadores sobre una copia del código
  *    con las cadenas y los comentarios tapados.
+ *  - En un HTML solo se altera el JavaScript de los `<script>` en línea; lo que no se puede analizar se dice (E5-07).
  *  - La ejecución ocurre sobre una COPIA del proyecto, con el ejecutor aislado de siempre. El
  *    proyecto real no se modifica y nada se ejecuta en el equipo anfitrión.
  *  - No llama a ningún modelo.
@@ -23,9 +24,10 @@ import { clasificar } from './router.js';
 import { redactar, cola } from './redactar.js';
 import { validarRuta } from './protocolo-archivos.js';
 import { crearCopia, eliminarCopia } from '../sandbox/staging.js';
+import { conUnContenedor } from '../sandbox/contenedor-medicion.js';
 import { dividirComando } from '../sandbox/sandbox-runner.js';
 
-export const OPERADORES = ['comparacion', 'constante', 'condicion', 'retorno'];
+export const OPERADORES = ['comparacion', 'constante', 'condicion', 'retorno', 'pantalla'];
 
 /** Comparaciones y su contraria. */
 const INVERSA = { '<': '>=', '>=': '<', '>': '<=', '<=': '>', '===': '!==', '!==': '===', '==': '!=', '!=': '==' };
@@ -36,7 +38,7 @@ const MAX_TEXTO_LINEA = 160;
  * @typedef {Object} Alteracion
  * @property {string} ruta       ruta relativa (posix) del archivo alterado
  * @property {number} linea      línea (desde 1) donde empieza el cambio
- * @property {'comparacion'|'constante'|'condicion'|'retorno'} operador
+ * @property {'comparacion'|'constante'|'condicion'|'retorno'|'pantalla'} operador
  * @property {string} antes      la línea original, recortada
  * @property {string} despues    la misma línea con el cambio aplicado
  * @property {number} inicio     posición del primer carácter sustituido
@@ -46,7 +48,7 @@ const MAX_TEXTO_LINEA = 160;
 
 /**
  * @param {string} ruta
- * @returns {'javascript'|'typescript'|'python'|'go'|null}
+ * @returns {'javascript'|'typescript'|'python'|'go'|'html'|null}
  */
 export function lenguajeDe(ruta) {
   const m = /\.([a-z]+)$/i.exec(ruta);
@@ -55,6 +57,7 @@ export function lenguajeDe(ruta) {
   if (['ts', 'mts', 'cts', 'tsx'].includes(ext)) return 'typescript';
   if (ext === 'py') return 'python';
   if (ext === 'go') return 'go';
+  if (ext === 'html' || ext === 'htm') return 'html';
   return null;
 }
 
@@ -71,7 +74,7 @@ export function aplicarAlteracion(contenido, alteracion) {
  * secreto partido por el recorte perdería su cabecera y pasaría (H-09). Va al registro, a la
  * revisión y al prompt del agente de pruebas.
  */
-function lineaDe(texto, n) {
+function lineaDe(/** @type {string} */ texto, /** @type {number} */ n) {
   const linea = redactar((texto.split('\n')[n - 1] ?? '').replace(/\r$/, '').trim());
   return linea.length > MAX_TEXTO_LINEA ? linea.slice(0, MAX_TEXTO_LINEA) + '…' : linea;
 }
@@ -138,7 +141,7 @@ function recorrer(nodo, padre, visitar) {
 }
 
 /** Valor que sustituye al devuelto: siempre distinto del original. */
-function retornoJs(texto) {
+function retornoJs(/** @type {string} */ texto) {
   if (texto === 'true') return 'false';
   if (texto === 'false') return 'true';
   if (texto === 'null') return '1';
@@ -156,6 +159,8 @@ function crudasJs(contenido) {
   const crudas = [];
 
   recorrer(ast, null, (n, padre) => {
+    const enlace = enlaceDePantalla(contenido, n);
+    if (enlace) crudas.push(enlace);
     if (n.type === 'BinaryExpression' && INVERSA[n.operator]) {
       // El operador es el token que queda entre los dos operandos (los comentarios no son tokens)
       const tk = tokens.find((t) => t.start >= n.left.end && t.end <= n.right.start && t.value === n.operator);
@@ -180,6 +185,108 @@ function crudasJs(contenido) {
     }
   });
   return crudas;
+}
+
+// ── Unión entre pantalla y lógica (E5-07) ────────────────────────────────────
+// Sin esto, el código que solo engancha y pinta no tiene comparaciones ni retornos y daba «0 variantes».
+
+/** Llamadas sueltas que enganchan o pintan: quitarlas lo tiene que notar alguna prueba. */
+const LLAMADAS_DE_PANTALLA = new Set(['addEventListener', 'appendChild', 'append', 'prepend', 'replaceChildren', 'setAttribute', 'removeAttribute', 'preventDefault']);
+const TEXTO_PINTADO = new Set(['textContent', 'innerText', 'innerHTML', 'value']);
+const ESTADO_PINTADO = new Set(['checked', 'disabled', 'hidden']);
+
+/** @returns {{ operador: string, inicio: number, fin: number, texto: string } | null} */
+function enlaceDePantalla(contenido, n) {
+  if (n.type === 'ExpressionStatement' && n.expression.type === 'CallExpression') {
+    const f = n.expression.callee;
+    if (f.type !== 'MemberExpression' || f.computed) return null;
+    const enClases = f.object.type === 'MemberExpression' && f.object.property?.name === 'classList';
+    return LLAMADAS_DE_PANTALLA.has(f.property.name) || enClases
+      ? { operador: 'pantalla', inicio: n.expression.start, fin: n.expression.end, texto: 'void 0' } : null;
+  }
+  if (n.type !== 'AssignmentExpression' || n.operator !== '=' || n.left.type !== 'MemberExpression' || n.left.computed) return null;
+  const propiedad = n.left.property.name;
+  const valor = contenido.slice(n.right.start, n.right.end);
+  const texto = TEXTO_PINTADO.has(propiedad) ? (/^(""|'')$/.test(valor) ? null : '""')
+    : ESTADO_PINTADO.has(propiedad) ? `!(${valor})`
+      : /^on[a-z]+$/.test(propiedad) && valor !== 'null' ? 'null' : null;
+  return texto === null ? null : { operador: 'pantalla', inicio: n.right.start, fin: n.right.end, texto };
+}
+
+/**
+ * Lo mismo por patrones, para lo que acorn no analiza: el manejador de un atributo JSX y, en TypeScript, la línea que
+ * engancha un suceso o pinta un texto. Se busca en el código tapado y se aplica sobre el original.
+ * @param {string} contenido @param {boolean} sentencias  además de los atributos JSX
+ */
+function crudasPantalla(contenido, sentencias) {
+  const tapado = enmascarar(contenido, 'typescript');
+  const crudas = [];
+  for (const m of tapado.matchAll(/(?<=\s)on[A-Z]\w*=\{([^{}\n]+)\}/dg)) {
+    const [inicio, fin] = /** @type {any} */ (m).indices[1];
+    if (contenido.slice(inicio, fin).trim() !== 'undefined') crudas.push({ operador: 'pantalla', inicio, fin, texto: 'undefined' });
+  }
+  if (!sentencias) return crudas;
+  let base = 0;
+  for (const linea of tapado.split('\n')) {
+    const enganche = /^\s*([\w$]+(?:[?!]?\.[\w$]+)*[?!]?\.addEventListener\(.*\))\s*;?\s*$/d.exec(linea);
+    const pintado = /^\s*[\w$]+(?:[?!]?\.[\w$]+)*[?!]?\.(?:textContent|innerText|innerHTML)\s*=(?!=)\s*([^;]*[^;\s])\s*;?\s*$/d.exec(linea);
+    for (const [m, texto] of /** @type {[any, string][]} */ ([[enganche, 'void 0'], [pintado, '""']])) {
+      if (!m) continue;
+      const [inicio, fin] = m.indices[1];
+      if (equilibrado(linea.slice(inicio, fin)) && !/^(""|'')$/.test(contenido.slice(base + inicio, base + fin))) crudas.push({ operador: 'pantalla', inicio: base + inicio, fin: base + fin, texto });
+    }
+    base += linea.length + 1;
+  }
+  return crudas;
+}
+
+// ── Scripts en línea de un HTML (E5-07) ──────────────────────────────────────
+
+/** Valores de `type` que el navegador ejecuta como JavaScript. Lo demás (JSON, plantillas…) no se toca. */
+const TIPOS_JS = new Set(['', 'module', 'text/javascript', 'application/javascript', 'text/ecmascript', 'application/ecmascript']);
+/** Un comentario, o una etiqueta de apertura o cierre con sus atributos (un «>» entre comillas no la cierra). */
+const MARCA_HTML = /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-zA-Z][^\s/>]*)((?:=\s*"[^"]*"|=\s*'[^']*'|=(?!\s*["'])|[^>=])*)>/g;
+/** Elementos cuyo contenido es texto: dentro no hay etiquetas. */
+const DE_TEXTO = new Set(['script', 'style', 'textarea', 'title']);
+
+/**
+ * @param {string} html
+ * @returns {{ inicio: number, codigo: string, cerrado: boolean }[]}  los `<script>` en línea que son JavaScript
+ */
+function scriptsEnLinea(html) {
+  const marca = new RegExp(MARCA_HTML);
+  const salida = [];
+  for (let m = marca.exec(html); m; m = marca.exec(html)) {
+    const nombre = m[2]?.toLowerCase();
+    if (m[1] !== '' || !DE_TEXTO.has(nombre)) continue;
+    const cierre = new RegExp(`</${nombre}(?=[\\s/>])`, 'ig');
+    cierre.lastIndex = marca.lastIndex;
+    const fin = cierre.exec(html);
+    const inicio = marca.lastIndex;
+    marca.lastIndex = fin ? fin.index : html.length;
+    if (nombre !== 'script') continue;
+    const atributos = new Map([...m[3].matchAll(/([^\s"'=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?/g)]
+      .map((a) => [a[1].toLowerCase(), a[2] ?? a[3] ?? a[4] ?? '']));
+    if (atributos.has('src') || !TIPOS_JS.has(String(atributos.get('type') ?? '').trim().toLowerCase())) continue;
+    salida.push({ inicio, codigo: html.slice(inicio, marca.lastIndex), cerrado: fin !== null });
+  }
+  return salida;
+}
+
+/**
+ * Líneas (desde 1) donde empieza un script en línea que no se puede analizar o que no se cierra.
+ * @param {string} html @returns {number[]}
+ */
+export function scriptsSinAnalizar(html) {
+  return scriptsEnLinea(html)
+    .filter((s) => s.codigo.trim() !== '' && (!s.cerrado || analizar(s.codigo) === null))
+    .map((s) => html.slice(0, s.inicio).split('\n').length);
+}
+
+/** Las alteraciones de cada script, con las posiciones del documento entero. @param {string} html */
+function crudasHtml(html) {
+  return scriptsEnLinea(html).filter((s) => s.cerrado)
+    .flatMap((s) => (crudasJs(s.codigo) ?? []).map((c) => ({ ...c, inicio: c.inicio + s.inicio, fin: c.fin + s.inicio })));
 }
 
 // ── Patrones de texto (Python, Go y TypeScript con tipos) ────────────────────
@@ -378,10 +485,15 @@ function retornoTexto(original, lenguaje) {
 export function generarAlteraciones(ruta, contenido) {
   const lenguaje = lenguajeDe(ruta);
   if (!lenguaje || typeof contenido !== 'string' || contenido === '') return [];
+  if (lenguaje === 'html') return completar(ruta, contenido, crudasHtml(contenido));
   let crudas = null;
   if (lenguaje === 'javascript' || lenguaje === 'typescript') crudas = crudasJs(contenido);
   // JavaScript que acorn no entiende (JSX, sintaxis rota) no se altera a ciegas; TypeScript con tipos sí, por patrones
-  if (crudas === null) crudas = lenguaje === 'javascript' ? [] : crudasTexto(contenido, /** @type {any} */ (lenguaje));
+  if (crudas === null) {
+    crudas = lenguaje === 'javascript' ? [] : crudasTexto(contenido, /** @type {any} */ (lenguaje));
+    if (lenguaje === 'typescript') crudas.push(...crudasPantalla(contenido, true));
+    else if (/\.jsx$/i.test(ruta)) crudas = crudasPantalla(contenido, false);
+  }
   return completar(ruta, contenido, crudas);
 }
 
@@ -765,7 +877,7 @@ function senalGo(salida) {
 
 /**
  * @param {string} salida
- * @param {'javascript'|'typescript'|'python'|'go'|null} lenguaje
+ * @param {'javascript'|'typescript'|'python'|'go'|'html'|null} lenguaje  un HTML se prueba con el ejecutor de JavaScript
  * @returns {SenalDeFallo}
  */
 export function senalDeFallo(salida, lenguaje) {
@@ -790,19 +902,17 @@ export const esMuerteDeEntorno = (ejecucion) => Boolean(ejecucion?.oomKilled) ||
  * Qué dice una ejecución con la alteración puesta. `categoria` es la de `clasificar` (ni `infra_error`,
  * que corta la medición antes de llegar aquí).
  *
- * Decisión sobre el tiempo agotado: cuenta como detectada solo si el ejecutor lo clasificó como
- * tiempo agotado de las pruebas (`timedOut`, sin error de entorno). Un cambio que provoca un bucle
- * infinito es una diferencia de comportamiento real, y la copia sin alterar ya demostró (línea
- * base) que las pruebas terminan a tiempo con el código original.
+ * Tiempo agotado (E2-04): ninguna prueba falló, así que no es un cambio detectado ni un superviviente.
+ * No entra en la puntuación y se cuenta aparte (`tiempoAgotado`).
  *
  * @param {any} ejecucion
  * @param {'pass'|'fail'|'timeout'} categoria
- * @param {'javascript'|'typescript'|'python'|'go'|null} lenguaje
+ * @param {'javascript'|'typescript'|'python'|'go'|'html'|null} lenguaje
  * @returns {Juicio}
  */
 export function juzgar(ejecucion, categoria, lenguaje) {
   if (categoria === 'pass') return { veredicto: 'sobrevive' };
-  if (categoria === 'timeout') return { veredicto: 'detectada', motivo: 'tiempo_agotado' };
+  if (categoria === 'timeout') return { veredicto: 'no_concluyente', motivo: 'tiempo_agotado' };
   if (esMuerteDeEntorno(ejecucion)) return { veredicto: 'no_concluyente', motivo: 'entorno' };
   const salida = `${ejecucion?.stdout ?? ''}\n${ejecucion?.stderr ?? ''}`;
   const senal = senalDeFallo(salida, lenguaje);
@@ -854,21 +964,16 @@ export function procesoVivo(pid) {
   catch (e) { return /** @type {any} */ (e)?.code === 'EPERM'; }
 }
 const PATRON_COPIA = /^forge-mutacion-[A-Za-z0-9]{6}$/;
-const SEIS_HORAS = 6 * 60 * 60 * 1000;
 
 /**
  * Borra las carpetas `forge-mutacion-*` que dejó un proceso cortado (SIGKILL, corte de luz).
  * Solo borra carpetas con el nombre exacto que crea FORGE, que contienen su marca, que no son
- * enlaces y que, o bien las creó un proceso que ya no existe (el pid de la marca), o bien llevan más
- * de `antiguedadMs` sin tocarse. No toca nada de otra herramienta ni la copia de una medición que
- * siga en marcha, aunque sea de otro proyecto.
+ * enlaces y que las creó un proceso que ya no existe (el pid de la marca). La antigüedad no cuenta: no
+ * toca nada de otra herramienta ni la copia de una medición que siga en marcha, aunque sea de otro proyecto.
  * @param {string} [dir]  carpeta temporal (por defecto la del sistema)
- * @param {{ antiguedadMs?: number, ahora?: () => number }} [opciones]
  * @returns {number} carpetas borradas
  */
-export function barrerMutacionesHuerfanas(dir = os.tmpdir(), opciones = {}) {
-  const antiguedadMs = opciones.antiguedadMs ?? SEIS_HORAS;
-  const ahora = opciones.ahora ?? Date.now;
+export function barrerMutacionesHuerfanas(dir = os.tmpdir()) {
   let nombres;
   try { nombres = fs.readdirSync(dir); } catch { return 0; }
   let borradas = 0;
@@ -884,7 +989,6 @@ export function barrerMutacionesHuerfanas(dir = os.tmpdir(), opciones = {}) {
       // Un proceso VIVO no pierde su copia nunca por antigüedad (equipo suspendido, medición lenta): N4-02.
       // Un pid reutilizado por otro programa solo retrasa el barrido hasta que ese programa termine.
       if (procesoVivo(marca.pid)) continue;
-      void antiguedadMs; void ahora;
       if (eliminarCopia(abs)) borradas++;
     } catch { /* otro proceso la tocó a la vez: se deja */ }
   }
@@ -1147,6 +1251,7 @@ export const MAX_ARCHIVOS = 5;
  * @property {number} probadas              alteraciones CONCLUYENTES (detectadas + sobrevivientes): el denominador de la puntuación
  * @property {number} detectadas
  * @property {number} noConcluyentes        alteraciones que no se pueden juzgar (no compilan, no cargan, entorno): fuera del denominador
+ * @property {number} [tiempoAgotado]        cambios que agotaron el tiempo: ni detectados ni supervivientes (solo si hubo alguno)
  * @property {number|null} puntuacion       detectadas / probadas; null si no hubo ninguna concluyente
  * @property {boolean} parcial              no se probaron todas las alteraciones posibles
  * @property {'tope_alteraciones'|'tiempo'|'infraestructura'|'linea_base'} [motivoParcial]
@@ -1160,6 +1265,7 @@ export const MAX_ARCHIVOS = 5;
  * @property {{ ruta: string, probadas: number, detectadas: number }[]} [porArchivo]  cómo se reparten las alteraciones concluyentes entre los archivos
  * @property {{ ruta: string, linea: number, operador: string, antes: string, despues: string }[]} sobrevivientes
  * @property {{ ruta: string, motivo: string }[]} [rechazadas]  rutas que no se midieron por no ser válidas
+ * @property {{ ruta: string, linea: number }[]} [sinAnalizar]  scripts de un HTML que no se pudieron analizar: no cuentan como probados
  * @property {string} [detalleInfra]        cola del error del entorno o de la línea base, si lo hubo
  * @property {boolean} [copiaSinBorrar]     la copia temporal no se pudo borrar del todo
  * @property {number} [huerfanasBorradas]   copias de mediciones cortadas que se barrieron al empezar
@@ -1211,9 +1317,15 @@ export const MAX_ARCHIVOS = 5;
  *   ahora?: () => number,
  *   dirTemporal?: string,
  * }} entrada
- * @returns {Promise<ResultadoMutacion|null>}  null si no hay ninguna alteración posible
+ * @returns {Promise<ResultadoMutacion|null>}  null si no hay ninguna alteración posible y nada quedó sin analizar
  */
-export async function medirMutacion(entrada) {
+export function medirMutacion(entrada) {
+  // Con Docker, la línea base, la cobertura y todos los errores comparten un contenedor (adenda a ADR-02)
+  return conUnContenedor(entrada.runner, (runner) => medir({ ...entrada, runner }));
+}
+
+/** @param {Parameters<typeof medirMutacion>[0]} entrada @returns {Promise<ResultadoMutacion|null>} */
+async function medir(entrada) {
   const { cwd, runner } = entrada;
   const max       = entrada.max ?? 10;
   const timeoutMs = entrada.timeoutMs ?? 300_000;
@@ -1251,7 +1363,21 @@ export async function medirMutacion(entrada) {
   if (alcances.size > 0) {
     entrada.alAcotar?.({ candidatas: candidatas.length, fueraDeLoCambiado, archivos: [...alcances].map(([ruta, lineas]) => ({ ruta, lineas: lineas.size })) });
   }
-  if (candidatas.length === 0) return null;
+  // E5-07: un script sin analizar se dice; en un archivo que ya existía, solo si la tarea lo tocó
+  const sinAnalizar = fuentes.filter((f) => lenguajeDe(f.ruta) === 'html').flatMap((f) => scriptsSinAnalizar(f.contenido)
+    .filter((linea) => {
+      const alcance = alcances.get(f.ruta);
+      if (!alcance) return true;
+      const desde = f.contenido.split('\n').slice(linea - 1).join('\n');
+      const hasta = linea + desde.split(/<\/script/i)[0].split('\n').length - 1;
+      return [...alcance].some((l) => l >= linea && l <= hasta);
+    })
+    .map((linea) => ({ ruta: f.ruta, linea })));
+  if (candidatas.length === 0) {
+    return sinAnalizar.length === 0 ? null : {
+      probadas: 0, detectadas: 0, noConcluyentes: 0, puntuacion: null, parcial: false, lineaBase: 'no_medida', candidatas: 0, sobrevivientes: [], sinAnalizar,
+    };
+  }
 
   const contenidoDe = new Map(fuentes.map((f) => [f.ruta, f.contenido]));
   const lenguajes = new Map(fuentes.map((f) => [f.ruta, lenguajeDe(f.ruta)]));
@@ -1277,7 +1403,7 @@ export async function medirMutacion(entrada) {
   // Un avance guardado solo vale si se midió exactamente lo mismo: mismo código, mismas pruebas, mismos topes
   const hash = (dato) => createHash('sha256').update(JSON.stringify(dato)).digest('hex');
   const claveBase = hash({
-    v: 4,
+    v: 5,
     fuentes: fuentes.map((f) => [f.ruta, createHash('sha256').update(f.contenido).digest('hex')]),
     pruebas: entrada.huellasPruebas ?? [],
     max, maxArchivos,
@@ -1300,7 +1426,8 @@ export async function medirMutacion(entrada) {
       for (const [ruta, v] of Object.entries(inst.archivos ?? {})) {
         mapa.set(ruta, v ? { ...(v.sin ? { sin: new Set(v.sin) } : {}), ...(v.ej ? { ej: new Set(v.ej) } : {}) } : null);
       }
-      filtradas = candidatas.filter((c) => lineaEjecutada(mapa.get(c.ruta), c.linea));
+      // La cobertura del ejecutor no ve los scripts de un HTML: no se descartan por ella
+      filtradas = candidatas.filter((c) => lenguajes.get(c.ruta) === 'html' || lineaEjecutada(mapa.get(c.ruta), c.linea));
     }
     const fueraDeCobertura = candidatas.length - filtradas.length;
     const conAlteraciones = [...new Set(filtradas.map((c) => c.ruta))]
@@ -1334,6 +1461,7 @@ export async function medirMutacion(entrada) {
     candidatas: candidatas.length, sobrevivientes: [],
     ...(fueraDeLoCambiado > 0 ? { fueraDeLoCambiado } : {}),
     ...(rechazadas.length ? { rechazadas } : {}),
+    ...(sinAnalizar.length ? { sinAnalizar } : {}),
   };
   const aplicarPlan = () => {
     if (!plan) return;
@@ -1349,7 +1477,11 @@ export async function medirMutacion(entrada) {
   const anotar = (indice, h, reutilizada) => {
     const p = /** @type {NonNullable<typeof plan>} */ (plan);
     const a = p.secuencia[indice];
-    if (h.veredicto === 'no_concluyente') {
+    // Por el motivo y no por el veredicto: un avance guardado antes de E2-04 los trae como «detectada»
+    const agotado = h.motivo === 'tiempo_agotado';
+    if (agotado) {
+      r.tiempoAgotado = (r.tiempoAgotado ?? 0) + 1;
+    } else if (h.veredicto === 'no_concluyente') {
       r.noConcluyentes++;
     } else {
       r.probadas++;
@@ -1360,7 +1492,7 @@ export async function medirMutacion(entrada) {
       reparto.set(a.ruta, c);
     }
     entrada.alProbar?.({
-      indice, total: p.elegidas.length, alteracion: a, resultado: h.veredicto, categoria: h.categoria,
+      indice, total: p.elegidas.length, alteracion: a, resultado: agotado ? 'no_concluyente' : h.veredicto, categoria: h.categoria,
       ...(h.motivo ? { motivo: h.motivo } : {}), durationMs: h.durationMs ?? 0, reutilizada,
     });
   };
@@ -1387,7 +1519,8 @@ export async function medirMutacion(entrada) {
       let packageJson = null;
       try { packageJson = fs.readFileSync(path.join(cwd, 'package.json'), 'utf8'); } catch { /* sin package.json */ }
       const propio = /** @type {any} */ (runner);
-      const lenguaje = propio?.o?.lenguaje ?? lenguajes.get(fuentes[0]?.ruta) ?? undefined;
+      const primero = lenguajes.get(fuentes[0]?.ruta);
+      const lenguaje = propio?.o?.lenguaje ?? (primero === 'html' ? 'javascript' : primero) ?? undefined;
       const c = comandoConCobertura({ lenguaje, testCmd: propio?.o?.testCmd, packageJson });
       if ('motivo' in c) return sin(c.motivo);
       try { ejecutor = ejecutorConComando(runner, c.comando); } catch (e) { return sin(`no se pudo preparar el ejecutor con cobertura: ${e instanceof Error ? e.message : e}`); }
@@ -1508,7 +1641,7 @@ export async function medirMutacion(entrada) {
     }
   }
 
-  if (!r.motivoParcial && plan && plan.finales.length > r.probadas + r.noConcluyentes) {
+  if (!r.motivoParcial && plan && plan.finales.length > r.probadas + r.noConcluyentes + (r.tiempoAgotado ?? 0)) {
     r.parcial = true;
     r.motivoParcial = 'tope_alteraciones';
   }

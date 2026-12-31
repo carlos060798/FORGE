@@ -10,6 +10,7 @@
  */
 
 import { DockerCli } from './docker-cli.js';
+import { PUERTA } from '../instalacion/puerta-de-entrada.js';
 import { nombresDe, ordenDe } from '../instalacion/invocacion.js';
 import { IMAGENES_BASE } from './preparar-imagen.js';
 
@@ -57,7 +58,7 @@ export function clasificarFalloDocker(error, plataforma = process.platform) {
         : 'Docker está instalado pero el demonio no responde: arráncalo (p. ej. `sudo systemctl start docker`, o abre Docker Desktop) y vuelve a ejecutar fragua doctor',
     };
   }
-  return { causa: 'otro', accion: 'Sin Docker el ciclo verificado no empieza (código de salida 4). Para trabajar sin aislamiento, con aviso: fragua run --motor clasico' };
+  return { causa: 'otro', accion: 'Sin Docker el ciclo verificado no empieza (código de salida 4). Para probar en tu equipo, sin aislamiento: pon pruebas_en: equipo en la cabecera de la especificación y apruébala (fragua aprobar spec)' };
 }
 
 /**
@@ -114,28 +115,34 @@ const CAMINO = Object.freeze([
  * Texto de la sección «Siguiente paso» de `fragua doctor` (CA-002-01): el camino de cinco comandos y qué
  * hacer si falta Docker. Nombra las herramientas instaladas y escribe cada comando como ellas lo invocan
  * (spec 2026-12-02-salidas-y-textos-instalados-honestos, CA-002-01). Puro, para probarlo sin ejecutar el diagnóstico.
- * @param {{ dockerOk: boolean, rutaGuia?: string | null, herramientas?: import('../enrutador/perfiles.js').Perfil[], sinEquipo?: string | null }} estado
+ * @param {{ dockerOk: boolean, rutaGuia?: string | null, herramientas?: import('../enrutador/perfiles.js').Perfil[], sinEquipo?: string | null, siguiente?: { actor: string, orden: string, texto: string } | null }} estado
+ *   `siguiente`: en la ruta guiada, el mismo siguiente paso que dicen `fragua` y `status`; sin él, el camino de la ruta técnica
  *   `sinEquipo`: por qué este proyecto no admite pruebas fuera de Docker (null: las admite)
  * @returns {string[]}
  */
-export function textoSiguientePaso({ dockerOk, rutaGuia = null, herramientas = [], sinEquipo = null }) {
+export function textoSiguientePaso({ dockerOk, rutaGuia = null, herramientas = [], sinEquipo = null, siguiente = null }) {
   const varias = herramientas.length > 1;
   // Con varias herramientas la lista usa el nombre del comando y debajo va la forma de cada una
   const orden = (/** @type {string} */ c) => (varias ? c : ordenDe(herramientas[0] ?? null, c));
   const ancho = Math.max(...CAMINO.map(([c]) => orden(c).length));
   const donde = varias ? `tu herramienta (${nombresDe(herramientas)})` : nombresDe(herramientas);
-  const lineas = [
+  const lineas = siguiente ? [
+    `${siguiente.actor === 'persona' ? 'En tu terminal' : 'En el chat de tu asistente'}: ${siguiente.orden}`,
+    siguiente.texto,
+  ] : [
     `Abre ${donde} en este proyecto y sigue el camino de cinco comandos:`,
     ...CAMINO.map(([c, para]) => `  ${orden(c).padEnd(ancho)}  → ${para}`),
   ];
-  if (varias) {
+  if (!siguiente) lineas.push(`Antes de construir ${PUERTA.tecnico.resumen}.`);
+  if (varias && !siguiente) {
     lineas.push('Cómo se pide en cada una:');
     for (const p of herramientas) lineas.push(`  ${p.nombre}: ${CAMINO.map(([c]) => ordenDe(p, c)).join(' → ')}`);
   }
   if (!dockerOk) {
+    const construir = siguiente ? 'construir' : orden('sdd.implementar');
     lineas.push(sinEquipo === null
-      ? `Sin Docker, ${orden('sdd.implementar')} funciona si tu spec aprobada dice pruebas_en: equipo (sin aislamiento); si pide Docker, no arranca (código 4). Sin pasar por la spec: fragua run --motor clasico`
-      : `Sin Docker, ${orden('sdd.implementar')} no arranca en este proyecto (código 4), porque ${sinEquipo}.`);
+      ? `Sin Docker, ${construir} funciona si tu spec aprobada dice pruebas_en: equipo (sin aislamiento); si pide Docker, no arranca (código 4)`
+      : `Sin Docker, ${construir} no arranca en este proyecto (código 4), porque ${sinEquipo}.`);
   }
   // La ruta que se cita tiene que existir en el proyecto: si no se copió, se dice dónde está de verdad
   lineas.push(rutaGuia ? `Guía: ${rutaGuia}` : 'Guía: docs/PRIMEROS-15-MINUTOS.md del repositorio de Fragua (no se copió a este proyecto)');

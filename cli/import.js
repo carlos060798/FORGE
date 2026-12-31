@@ -1,14 +1,21 @@
 /**
  * cli/import.js — Importador simétrico al export.js
  *
- * Lee artefactos portables (Spec Kit o OpenSpec) y los traduce de vuelta
+ * Lee lo que escribió `fragua export` (formato propio «speckit» u «openspec»; no lee
+ * proyectos reales de Spec Kit ni de OpenSpec) y lo traduce de vuelta
  * al formato .sdd/ interno de FORGE, permitiendo retomar el trabajo
  * desde cualquier host que produjo o modificó la spec.
  *
  * Uso:
  *   fragua import --from=speckit --dir=./speckit-export
- *   fragua import --from=openspec --file=./openspec.json
+ *   fragua import --from=openspec --file=./fragua-export.json
  *   fragua import --from=speckit --dir=./speckit-export --merge   ← no sobreescribe lo que exista
+ *
+ * Restaura el resumen del producto, el plan, las decisiones y (JSON) las tareas. NO restaura la especificación, las
+ * aprobaciones ni la evidencia (E2-08).
+ *
+ * La etapa que trae el archivo solo la fija una persona (E1-12, ADR-81): terminal real, fuera de integración continua y un
+ * código tecleado. Sin ellos se importa lo demás, la etapa se queda como estaba y la orden sale con 1.
  */
 
 import {
@@ -17,6 +24,19 @@ import {
 import { join, resolve } from 'node:path';
 import { validateArtefacto } from '../core/schemas/index.js';
 import { crearDirectorio, escribirArchivo } from '../core/escritura-segura.js';
+import { leerEstadoDeRuta, leerEstadoProyecto } from '../core/state-store.js';
+import { confirmarConCodigo, ErrorIdentidad, leerLineaDeTerminal } from '../core/aprobaciones-identidad.js';
+
+const ETAPAS = ['idea', 'discovery', 'ir', 'design', 'spec', 'plan', 'tasks', 'code', 'done'];
+
+/**
+ * @typedef {Object} Opciones
+ * @property {Record<string, string|undefined>} [env]
+ * @property {{ isTTY?: boolean }} [stdin]
+ * @property {{ isTTY?: boolean }} [stdout]
+ * @property {(pregunta: string) => Promise<string>} [leerLinea]
+ * @property {string} [codigo]  solo para pruebas
+ */
 
 
 // ── Parsers de Spec Kit ────────────────────────────────────────────────────────
@@ -87,7 +107,7 @@ function parsearSpecMd(contenido) {
     }
   }
 
-  ir.raw_input = `Importado desde Spec Kit: ${ir.product.name}`;
+  ir.raw_input = `Importado de una exportación «speckit» de Fragua: ${ir.product.name}`;
   // Normalizar tipo
   const tiposValidos = ['saas', 'mobile', 'web', 'api', 'cli', 'other'];
   if (!tiposValidos.includes(ir.product.type)) ir.product.type = 'other';
@@ -167,16 +187,55 @@ function escribirADRs(cwd, adrs, merge) {
   escribirArchivo(cwd, path, adrs.map(a => JSON.stringify(a)).join('\n') + '\n');
 }
 
+/** La etapa pedida no se fija: lo demás se importa igual, pero la orden sale con 1. @param {string} texto */
+function noSeFija(texto) {
+  console.log(texto);
+  process.exitCode = 1;
+}
+
+/**
+ * La etapa que queda tras importar; `undefined`: no se escribe ninguna (sigue la inicial).
+ * @param {string|null} traida  la que dice el archivo; null si no trae ninguna
+ * @param {string|undefined} previa @param {Opciones} o @returns {Promise<string|undefined>}
+ */
+async function etapaAFijar(traida, previa, o) {
+  if (traida === null) return previa ?? 'ir';
+  if (traida === (previa ?? 'ir')) return traida;
+  const sigue = `El proyecto sigue en «${previa ?? 'idea'}».`;
+  if (!ETAPAS.includes(traida)) {
+    noSeFija(`⚠️  Lo que trae el archivo en pipeline_step no es una etapa de Fragua: no se ha fijado. ${sigue}`);
+    return previa;
+  }
+  const stdin = o.stdin ?? process.stdin;
+  const stdout = o.stdout ?? process.stdout;
+  const env = o.env ?? process.env;
+  const noFijada = `⚠️  La etapa que trae el archivo («${traida}») no se ha fijado`;
+  if (stdin.isTTY !== true || stdout.isTTY !== true || env.CI) {
+    noSeFija(`${noFijada}: la fija una persona en un terminal real tecleando un código. ${sigue}\n   Para fijarla, ejecuta tú la misma orden en tu terminal.`);
+    return previa;
+  }
+  console.log(`El archivo dice que el proyecto va en la etapa «${traida}» (ahora: «${previa ?? 'idea'}»).`);
+  try {
+    await confirmarConCodigo({
+      escribir: (t) => console.log(t), codigo: o.codigo,
+      leerLinea: o.leerLinea ?? ((q) => leerLineaDeTerminal(process.stdin, process.stdout, q)),
+    });
+    return traida;
+  } catch (e) {
+    if (!(e instanceof ErrorIdentidad)) throw e;
+    noSeFija(`${noFijada}: el código no coincide o no hubo respuesta. ${sigue}`);
+    return previa;
+  }
+}
+
 function actualizarEstado(cwd, pipeline_step, ir) {
   const path = join(cwd, '.sdd', 'estado.json');
-  const estadoActual = existsSync(path)
-    ? JSON.parse(readFileSync(path, 'utf8'))
-    : { schemaVersion: '1.0' };
+  const estadoActual = { schemaVersion: '1.0', ...leerEstadoDeRuta(path) };
 
   const actualizado = {
     ...estadoActual,
     schemaVersion: '1.0',
-    pipeline_step: pipeline_step ?? estadoActual.pipeline_step ?? 'ir',
+    ...(pipeline_step === undefined ? {} : { pipeline_step }),
     ir_generado: true,
     ir_path: '.sdd/ir.json',
     ultima_actualizacion: new Date().toISOString(),
@@ -188,30 +247,43 @@ function actualizarEstado(cwd, pipeline_step, ir) {
   escribirArchivo(cwd, path, JSON.stringify(actualizado, null, 2));
 }
 
+/** Lo que la importación no devuelve: se dice siempre. */
+const NO_SE_RESTAURA = 'No se restaura: la especificación, las aprobaciones ni la evidencia (hay que copiar o escribir la especificación y volver a aprobar).';
+
 // ── Importar desde Spec Kit ───────────────────────────────────────────────────
 
 async function importarSpecKit(dir, cwd, merge) {
+  // Un estado ilegible detiene la importación antes de escribir nada
+  const estadoPrevio = leerEstadoProyecto(cwd);
   const specPath = join(dir, 'spec.md');
-  if (!existsSync(specPath)) {
+  const productoPath = join(dir, 'producto.md');
+  const readmePath = join(dir, 'README.md');
+  // Desde E2-08, `spec.md` es la especificación del proyecto y el resumen del producto va en `producto.md`.
+  // En una exportación anterior, `spec.md` ERA el resumen.
+  const nueva = existsSync(productoPath)
+    || (existsSync(readmePath) && readFileSync(readmePath, 'utf8').includes('<!-- fragua-export:2 -->'));
+  if (!nueva && !existsSync(specPath)) {
     throw new Error(`No se encontró spec.md en: ${dir}`);
   }
-
-  const ir = parsearSpecMd(readFileSync(specPath, 'utf8'));
+  const resumen = nueva ? (existsSync(productoPath) ? productoPath : null) : specPath;
+  const ir = resumen ? parsearSpecMd(readFileSync(resumen, 'utf8')) : null;
 
   // Validar resultado
-  const v = validateArtefacto('ir', ir);
-  if (!v.valid) {
-    console.warn('⚠️  IR importado tiene advertencias:', v.errors.join('; '));
+  if (ir) {
+    const v = validateArtefacto('ir', ir);
+    if (!v.valid) {
+      console.warn('⚠️  IR importado tiene advertencias:', v.errors.join('; '));
+    }
   }
 
   crearDirectorio(cwd, join(cwd, '.sdd'));
-  escribirIR(cwd, ir, merge);
+  if (ir) escribirIR(cwd, ir, merge);
 
   // Importar plan.md si existe y hay contenido real
   const planPath = join(dir, 'plan.md');
   if (existsSync(planPath)) {
-    const planContent = readFileSync(planPath, 'utf8');
-    const esVacio = planContent.includes('no ha sido generado');
+    const planContent = readFileSync(planPath);
+    const esVacio = !nueva && planContent.includes('no ha sido generado');
     if (!esVacio) {
       crearDirectorio(cwd, join(cwd, '.sdd', 'arquitectura'));
       const planDest = join(cwd, '.sdd', 'arquitectura', `plan-importado.md`);
@@ -232,34 +304,42 @@ async function importarSpecKit(dir, cwd, merge) {
     }
   }
 
-  actualizarEstado(cwd, 'ir', ir);
+  if (ir) actualizarEstado(cwd, await etapaAFijar(null, estadoPrevio.pipeline_step, {}), ir);
 
-  console.log(`✅ Importado desde Spec Kit → .sdd/`);
-  console.log(`   Producto: ${ir.product.name}`);
-  console.log(`   Features core: ${ir.features.core.length}`);
-  console.log(`   ir.json · estado.json actualizados`);
+  console.log(`✅ Importado de la exportación «speckit» → .sdd/`);
+  if (ir) {
+    console.log(`   Producto: ${ir.product.name}`);
+    console.log(`   Features core: ${ir.features.core.length}`);
+    console.log(`   ir.json · estado.json actualizados`);
+  } else console.log('   La exportación no trae datos del producto: ir.json y estado.json no se tocan.');
+  console.log(`   ${NO_SE_RESTAURA} Tampoco las tareas de tasks.md.`);
   if (merge) console.log('   (modo --merge: datos existentes preservados)');
   return ir;
 }
 
 // ── Importar desde OpenSpec ───────────────────────────────────────────────────
 
-async function importarOpenSpec(filePath, cwd, merge) {
+async function importarOpenSpec(filePath, cwd, merge, o) {
+  const estadoPrevio = leerEstadoProyecto(cwd);
   if (!existsSync(filePath)) {
     throw new Error(`No se encontró: ${filePath}`);
   }
 
   const data = JSON.parse(readFileSync(filePath, 'utf8'));
 
-  if (!data.openspec_version) {
-    throw new Error('El archivo no parece ser un OpenSpec válido (falta openspec_version)');
+  // J-06: el archivo propio lleva `fragua_export_version`; `openspec_version` es el de las exportaciones antiguas
+  const version = data.fragua_export_version ?? data.openspec_version;
+  if (!version) {
+    throw new Error('El archivo no parece una exportación «openspec» de Fragua (falta fragua_export_version)');
   }
 
-  const ir = {
+  // Una exportación nueva de un proyecto sin datos del producto los trae a null: no se fabrica un ir.json vacío
+  const sinProducto = data.fragua_export_version !== undefined && !data.product;
+  const ir = sinProducto ? null : {
     schemaVersion: '1.0',
     id: data.meta?.ir_id ?? `imported-openspec-${Date.now()}`,
     created_at: data.exported_at ?? new Date().toISOString(),
-    raw_input: `Importado desde OpenSpec: ${data.product?.name ?? 'desconocido'}`,
+    raw_input: `Importado de una exportación «openspec» de Fragua: ${data.product?.name ?? 'desconocido'}`,
     confidence: data.confidence ?? 0.7,
     product: data.product ?? { name: '', type: 'other', tagline: '', value_proposition: '', target_users: '' },
     features: data.features ?? { core: [], nice_to_have: [] },
@@ -270,13 +350,13 @@ async function importarOpenSpec(filePath, cwd, merge) {
     questions_for_user: [],
   };
 
-  const v = validateArtefacto('ir', ir);
+  const v = ir ? validateArtefacto('ir', ir) : { valid: true, errors: [] };
   if (!v.valid) {
     console.warn('⚠️  IR OpenSpec tiene advertencias:', v.errors.join('; '));
   }
 
   crearDirectorio(cwd, join(cwd, '.sdd'));
-  escribirIR(cwd, ir, merge);
+  if (ir) escribirIR(cwd, ir, merge);
 
   // Importar ADRs si existen
   if (data.adrs?.length) {
@@ -293,18 +373,25 @@ async function importarOpenSpec(filePath, cwd, merge) {
     }
   }
 
-  actualizarEstado(cwd, data.pipeline_step ?? 'ir', ir);
+  if (ir) {
+    const traida = data.pipeline_step === undefined || data.pipeline_step === null ? null : String(data.pipeline_step);
+    actualizarEstado(cwd, await etapaAFijar(traida, estadoPrevio.pipeline_step, o), ir);
+  }
 
-  console.log(`✅ Importado desde OpenSpec v${data.openspec_version} → .sdd/`);
-  console.log(`   Producto: ${ir.product.name}`);
-  console.log(`   Features core: ${ir.features.core.length}`);
+  console.log(`✅ Importado de la exportación «openspec» v${version} → .sdd/`);
+  if (ir) {
+    console.log(`   Producto: ${ir.product.name}`);
+    console.log(`   Features core: ${ir.features.core.length}`);
+  } else console.log('   La exportación no trae datos del producto: ir.json y estado.json no se tocan.');
+  console.log(`   ${NO_SE_RESTAURA}`);
   if (merge) console.log('   (modo --merge: datos existentes preservados)');
   return ir;
 }
 
 // ── Punto de entrada ──────────────────────────────────────────────────────────
 
-export async function cmdImport(args, cwd = process.cwd()) {
+/** @param {string[]} args @param {string} [cwd] @param {Opciones} [o] */
+export async function cmdImport(args, cwd = process.cwd(), o = {}) {
   const from = args.find(a => a.startsWith('--from='))?.split('=')[1];
   const dirArg = args.find(a => a.startsWith('--dir='))?.split('=')[1];
   const fileArg = args.find(a => a.startsWith('--file='))?.split('=')[1];
@@ -329,7 +416,7 @@ export async function cmdImport(args, cwd = process.cwd()) {
       console.error('✗ OpenSpec requiere --file=<archivo.json>');
       process.exit(1);
     }
-    await importarOpenSpec(resolve(cwd, fileArg), cwd, merge);
+    await importarOpenSpec(resolve(cwd, fileArg), cwd, merge, o);
     return;
   }
 

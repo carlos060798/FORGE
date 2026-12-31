@@ -157,7 +157,10 @@ describe("R003: la elección no baja nada sin permiso", () => {
 
   test("CA-003-05: sin la elección se exige Docker como antes y se dice cómo elegir", async () => {
     const e = conSpec(null);
-    const r = await ejecutar(e, RUN, { real: true, env: SIN_DOCKER });
+    const claro = await ejecutar(e, RUN, { real: true, env: SIN_DOCKER });
+    assert.equal(claro.codigo, 4, claro.salida);
+    assert.match(claro.salida, /elegir probar en tu equipo sin esa separación/);
+    const r = await ejecutar(e, [...RUN, "--detalle"], { real: true, env: SIN_DOCKER });
     assert.equal(r.codigo, 4, r.salida);
     assert.match(r.salida, /pruebas_en: equipo/);
   });

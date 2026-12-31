@@ -5,7 +5,7 @@
  *   listar             el contenido de una carpeta
  *   buscar             un texto literal en los archivos del proyecto
  *   editar             sustituir un fragmento exacto y único, o escribir un archivo entero
- *   ejecutar_pruebas   las pruebas del proyecto, en el entorno aislado
+ *   ejecutar_pruebas   las pruebas del proyecto, en el entorno aprobado (contenedor o el equipo)
  *   leer_skill         una skill del paquete o del proyecto, por nombre (skills-coder.js)
  *
  * Son funciones de este proceso, sin protocolo intermedio (ADR-15). No hay una segunda
@@ -53,10 +53,11 @@ const MOTIVOS = {
   marcador_de_dato: 'el contenido lleva un marcador de dato («<<<forge-dato:…»), que no es parte de ningún archivo',
   adr_prohibido: 'el contenido usa un patrón que una decisión de arquitectura aceptada (.sdd/arquitectura) prohíbe: usa la alternativa que el ADR indica',
   fuera_de_perfil: 'tu perfil de implementador no permite escribir en esa ruta',
+  alcance: 'la tarea no declara ese archivo en sus «archivos»: no se escribe fuera de ellos',
 };
 
 /** Rechazos que detienen el trabajo para que lo mire una persona. */
-const MOTIVOS_DE_REVISION = ['dependencias', 'configuracion', 'destino_nuevo', 'contenido_ilegible'];
+const MOTIVOS_DE_REVISION = ['dependencias', 'configuracion', 'destino_nuevo', 'contenido_ilegible', 'alcance'];
 
 const RUTA = { type: 'string', maxLength: 1024, description: 'Ruta relativa a la raíz del proyecto, con "/"' };
 
@@ -130,7 +131,7 @@ export const ESQUEMAS_HERRAMIENTAS = [
   {
     nombre: 'ejecutar_pruebas',
     descripcion:
-      'Ejecuta las pruebas del proyecto en el entorno aislado (sin red y con límites) y devuelve si pasan, el código de salida y el final de la salida. '
+      'Ejecuta las pruebas del proyecto en el entorno que aprobó la persona (un contenedor aislado o su equipo) y devuelve si pasan, el código de salida y el final de la salida. '
       + 'No acepta parámetros ni comandos: ejecuta el comando de pruebas del proyecto. '
       + 'Tiene un número máximo de usos por intento. Sirve para comprobar tu trabajo; el resultado de la tarea lo decide la ejecución final que hace el ciclo cuando terminas.',
     esquema: { type: 'object', properties: {}, additionalProperties: false },
@@ -229,13 +230,14 @@ function recortarLineas(lineas, maxBytes) {
  *   maxPruebas?: number,
  *   pruebasEjecutadas?: number,
  *   perfil?: { herramientas: string[], rutasEscribir: string[]|null },
+ *   alcance?: unknown,
  *   skills?: import('./skills-coder.js').Skill[],
  * }} opciones
  *   `skills`: catálogo de `leer_skill` (skills-coder.js); sin él, la herramienta no encuentra ninguna.
  *   `pruebas`: rutas de las pruebas de la tarea, inmutables. `maxPruebas`: tope de ejecuciones de
  *   pruebas de este intento. `pruebasEjecutadas`: las ya hechas antes de un corte.
  *   `perfil` (perfiles.js): las herramientas que se ofrecen y se ejecutan (las demás no existen para el modelo, aunque las pida)
- *   y los prefijos donde `editar` puede escribir. Sin perfil, las cinco y cualquier ruta permitida.
+ *   y los prefijos donde `editar` puede escribir. Sin perfil, todas y cualquier ruta permitida.
  */
 export function crearHerramientasCoder(opciones) {
   // Copias propias: nada de lo que ocurra después (ni lo que lea el modelo) cambia reglas ni topes
@@ -405,7 +407,10 @@ export function crearHerramientasCoder(opciones) {
         const ocultas = contenido.includes('PRIVATE KEY') ? ocultarCuerposDeClave(partes).ocultas : new Set();
         for (let i = 0; i < partes.length; i++) {
           if (!partes[i].includes(texto) || ocultas.has(i)) continue;
-          const linea = `${a.ruta}:${i + 1}: ${partes[i].trim().slice(0, MAX_LINEA_BUSQUEDA)}`;
+          // N8: se redacta antes de buscar y de recortar (un token cortado pierde el patrón, y acertar o fallar lo delata)
+          const limpia = redactarFormatos(partes[i]);
+          if (!limpia.includes(texto)) continue;
+          const linea = `${a.ruta}:${i + 1}: ${limpia.trim().slice(0, MAX_LINEA_BUSQUEDA)}`;
           bytes += Buffer.byteLength(linea, 'utf8') + 1;
           if (lineas.length >= tope || bytes > MAX_RESULTADO_BYTES) { hayMas = true; break busqueda; }
           lineas.push(linea);
@@ -480,6 +485,7 @@ export function crearHerramientasCoder(opciones) {
       // El único camino de escritura: el mismo que el modo de bloque (ADR-07)
       const aplicado = aplicarArchivos(cwd, [{ ruta, contenido: nuevo }], {
         rol: 'coder', pruebas: [...pruebas], vetadas: [...vetadas], atomica: true,
+        ...(opciones.alcance ? { alcance: opciones.alcance } : {}),
         ...(rutasEscribir ? { rutasEscribir: [...rutasEscribir] } : {}),
         ...(opciones.politicaDestinos !== undefined ? { politicaDestinos: [...opciones.politicaDestinos] } : {}),
         antesDeEscribir: (rutaPosix) => opciones.respaldo.registrar(rutaPosix),
@@ -507,7 +513,7 @@ export function crearHerramientasCoder(opciones) {
         pass: 'Las pruebas PASAN.',
         fail: 'Las pruebas FALLAN.',
         timeout: 'Las pruebas superaron el tiempo máximo.',
-        infra_error: 'El entorno aislado no pudo ejecutar las pruebas (no es un fallo de tu código).',
+        infra_error: 'El entorno de pruebas no pudo ejecutarlas (no es un fallo de tu código).',
       }[categoria];
       const salida = cola(`${r.stdout ?? ''}${r.stderr ? `\n${r.stderr}` : ''}`, 8192);
       return {

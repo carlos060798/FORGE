@@ -78,7 +78,7 @@ for (const [clave, ruta] of Object.entries(DESTINOS)) {
         if (!ausentes.length) return;
         const seccion = apartado(texto);
         assert.ok(seccion, `${comando} cita ${ausentes.join(", ")} y no tiene el apartado «${APARTADO}»`);
-        assert.match(seccion, /--perfil completo/, `${comando}: el apartado no dice cómo instalarlas`);
+        assert.match(seccion, /--ruta tecnico/, `${comando}: el apartado no dice cómo instalarlas`);
         const declaradas = ordenesCitadasComoDestino(seccion);
         assert.deepEqual(ausentes.filter((c) => !declaradas.has(c)), [], `${comando}: faltan en el apartado`);
       });
@@ -102,7 +102,9 @@ describe("CA-002-02: la puerta de entrada resuelve con lo instalado", () => {
     assert.match(forgeMd, /### Camino ligero[\s\S]*comprobar-sitio [^\n]*--registrar[\s\S]*--pruebas-manuales[\s\S]*confirmaci[oó]n expl[ií]cita/i);
     assert.match(fila("sdd.interpretar"), /\/sdd\.especificar/);
     assert.ok(fila("sdd.ayuda"), "falta la fila de ayuda");
-    assert.match(fila("sdd.desplegar"), /deploy-vercel/);
+    // La skill de despliegue tampoco viene en la instalación por defecto: la salida no puede depender de ella
+    assert.doesNotMatch(fila("sdd.desplegar"), /vercel/i);
+    assert.match(fila("sdd.desplegar"), /confirmación explícita/);
     assert.match(fila("sdd.verificar"), /fragua verificar/);
     assert.match(fila("sdd.configurar"), /fragua config/);
   });

@@ -6,6 +6,7 @@
  *
  *   evidencia = { version, fragua, spec, commit, pruebas, imagen, modelos, garantia, honestidad, aprobador, omitidos,
  *                 firmado, anterior, sha256, firma }   (garantia y honestidad desde la versión 2)
+ *                 anfitrion y ejecutor (E6-04): lo que declara el entorno; los informes anteriores no los llevan
  *
  *   sha256 = SHA-256 de canonico(informe SIN evidencia.sha256 ni evidencia.firma)
  *   firma  = HMAC-SHA256 con la clave local del usuario de canonico(informe SIN evidencia.firma, CON sha256)
@@ -37,17 +38,21 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { entornoDeFiar, rutaDePrograma } from '../programas.js';
 import { fileURLToPath } from 'node:url';
 import { canonico, claveLocal, directorioDeEstado, existeEstado, firmar, firmaValida, rutaDeEstado } from '../estado-usuario.js';
 import { PREFIJO_GIT, entornoGit } from '../verificar/cambios.js';
 import { adquirir, ErrorBloqueado } from '../ciclo/candado.js';
 import { bloqueDeGarantia } from '../modos/evidencia.js';
 import { GARANTIAS } from '../modos/garantia.js';
+import { quienEjecuta } from './ejecutor.js';
+import { recorridoDeSpec } from '../modos/recorrido.js';
 
 /** Espera síncrona corta (el registro es síncrono como el resto de la cadena). @param {number} ms */
 function esperarMs(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
 import { leerArchivo } from '../escritura-segura.js';
-import { buscarAprobacion, specActivaDeEstado } from '../aprobaciones-identidad.js';
+import { buscarAprobacion, specActivaDeEstado } from '../aprobaciones-registro.js';
+import { raizDeSdd } from '../copia/raiz.js';
 
 // 2: campos `garantia` (G0-G3, obligatorio) y `honestidad` (spec 2026-11-27-nivel-de-garantia-en-evidencia; core/modos/evidencia.js)
 export const VERSION_EVIDENCIA = 2;
@@ -92,11 +97,12 @@ function idSeguro(v) {
  * @returns {{ valor: Record<string, any>|null, motivo: string|null, aprobador: Record<string, any>|null }}
  */
 function leerSpec(cwd, env) {
+  cwd = raizDeSdd(cwd);
   let estado;
   try {
     const t = leerArchivo(cwd, path.join(cwd, '.sdd', 'estado.json'), { maxBytes: 1024 * 1024 });
     if (t === null) return { valor: null, motivo: 'el proyecto no tiene .sdd/estado.json', aprobador: null };
-    estado = JSON.parse(t);
+    estado = JSON.parse(t.replace(/^\uFEFF/, ''));
   } catch (e) { return { valor: null, motivo: `no se pudo leer .sdd/estado.json: ${texto(e instanceof Error ? e.message : String(e), 120)}`, aprobador: null }; }
   const id = idSeguro(specActivaDeEstado(estado));
   if (id === null) return { valor: null, motivo: 'no hay spec activa válida en .sdd/estado.json', aprobador: null };
@@ -109,7 +115,7 @@ function leerSpec(cwd, env) {
   try { registro = buscarAprobacion(cwd, { tipo: 'spec', id, sha256: hash }, env); } catch { registro = null; }
   const declarada = typeof estado.spec_aprobado === 'boolean' ? 'declarada' : 'sin_dato';
   /** @type {Record<string, any>} */
-  const valor = { id, sha256: hash, aprobacion: registro ? 'verificada' : declarada, fecha: texto(estado.ultima_actualizacion, 64) };
+  const valor = { id, sha256: hash, aprobacion: registro ? 'verificada' : declarada, fecha: texto(estado.ultima_actualizacion, 64), recorrido: recorridoDeSpec(contenido) };
   let aprobador = null;
   if (registro) {
     const q = registro.quien ?? {};
@@ -125,13 +131,13 @@ function leerSpec(cwd, env) {
  */
 function leerCommit(cwd) {
   try {
-    const out = execFileSync('git', [...PREFIJO_GIT, 'rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}'], {
-      cwd, env: entornoGit(), timeout: 15_000, maxBuffer: 1024 * 1024, windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    const out = execFileSync(rutaDePrograma('git', { proyecto: cwd }), [...PREFIJO_GIT, 'rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}'], {
+      cwd, env: entornoGit(cwd), timeout: 15_000, maxBuffer: 1024 * 1024, windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
     return /^[0-9a-f]{40,64}$/.test(out) ? { valor: out, motivo: null } : { valor: null, motivo: 'git devolvió un identificador inesperado' };
   } catch (e) {
     const sinGit = /** @type {any} */ (e)?.code === 'ENOENT';
-    return { valor: null, motivo: sinGit ? 'git no está instalado' : 'no es un repositorio git o no tiene commits' };
+    return { valor: null, motivo: sinGit ? 'no se encuentra git en las carpetas del PATH que están fuera del proyecto' : 'no es un repositorio git o no tiene commits' };
   }
 }
 
@@ -177,19 +183,19 @@ function hashDePruebas(cwd) {
 
 /**
  * Identidad de la imagen LOCAL: `Id` y `RepoDigests` (vacía si se construyó aquí; no se inventa un digest).
- * @param {string|null} etiqueta @param {string} bin
+ * @param {string|null} etiqueta @param {string} bin @param {string} cwd
  * @returns {{ valor: { etiqueta: string, id: string|null, repoDigests: string[] }|null, motivo: string|null }}
  */
-function identidadDeImagen(etiqueta, bin) {
+function identidadDeImagen(etiqueta, bin, cwd) {
   const et = texto(etiqueta, 200);
   if (et === null || et === '' || et.startsWith('-')) return { valor: null, motivo: 'la verificación no usó una imagen' };
   try {
-    const out = execFileSync(bin, ['image', 'inspect', '--format', '{{.Id}}|{{json .RepoDigests}}', et], {
-      timeout: 15_000, maxBuffer: 1024 * 1024, windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    const out = execFileSync(rutaDePrograma(bin, { proyecto: cwd }), ['image', 'inspect', '--format', '{{.Id}}|{{json .RepoDigests}}', et], {
+      env: entornoDeFiar(cwd), timeout: 15_000, maxBuffer: 1024 * 1024, windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
     }).trim().split(/\r?\n/)[0] ?? '';
     const i = out.indexOf('|');
     const id = i > 0 ? out.slice(0, i) : out;
-    let repo = [];
+    /** @type {string[]} */ let repo = [];
     try { const j = JSON.parse(i > 0 ? out.slice(i + 1) : '[]'); if (Array.isArray(j)) repo = j.filter((x) => typeof x === 'string').slice(0, 20).map((x) => texto(x, 300) ?? ''); } catch { /* sin digests */ }
     if (!/^(sha256:)?[0-9a-f]{12,128}$/i.test(id)) return { valor: { etiqueta: et, id: null, repoDigests: [] }, motivo: 'docker devolvió un identificador de imagen que no se reconoce' };
     return { valor: { etiqueta: et, id, repoDigests: repo }, motivo: null };
@@ -227,6 +233,7 @@ const firmaDeInforme = (/** @type {Buffer} */ clave, /** @type {Record<string, a
  * @returns {{ clave: Buffer|null, dir: string|null, motivo: string|null }}
  */
 function claveExistente(cwd, env) {
+  cwd = raizDeSdd(cwd);
   try {
     if (!existeEstado(cwd, env)) return { clave: null, dir: null, motivo: 'no hay estado de usuario para este proyecto' };
     const dir = rutaDeEstado(cwd, env);
@@ -237,6 +244,7 @@ function claveExistente(cwd, env) {
 
 /** Clave local, CREÁNDOLA si hace falta (solo al registrar). @param {string} cwd @param {Record<string, string|undefined>} env */
 function claveParaFirmar(cwd, env) {
+  cwd = raizDeSdd(cwd);
   try {
     const dir = directorioDeEstado(cwd, env);
     return { clave: claveLocal(dir), dir, motivo: null };
@@ -251,7 +259,7 @@ function claveParaFirmar(cwd, env) {
  * @returns {{ informes: Array<{ nombre: string, json: any }>, ilegibles: string[], error: string|null }}
  */
 function leerInformes(cwd) {
-  const raiz = path.resolve(cwd);
+  const raiz = path.resolve(raizDeSdd(cwd));
   const dir = path.join(raiz, '.sdd', 'verificaciones');
   /** @type {Array<{ nombre: string, json: any }>} */ const informes = [];
   /** @type {string[]} */ const ilegibles = [];
@@ -278,6 +286,13 @@ const idDe = (j) => (typeof j?.id === 'string' ? j.id : '');
 /** @param {any} j */
 const evDe = (j) => (j && typeof j.evidencia === 'object' && j.evidencia !== null && !Array.isArray(j.evidencia) ? j.evidencia : null);
 
+/**
+ * Lo que firma la cabeza. `rota` (E1-03) solo existe si la cadena se rompió alguna vez; las cabezas anteriores no lo
+ * llevan y su firma sigue valiendo igual.
+ * @param {any} c
+ */
+const cuerpoDeCabeza = (c) => ({ cabeza: c.cabeza, id: c.id, n: c.n, ...(typeof c.rota === 'string' ? { rota: c.rota } : {}) });
+
 /** Cabeza guardada en el estado del usuario. @param {string|null} dir @param {Buffer|null} clave */
 function leerCabeza(dir, clave) {
   if (dir === null) return { estado: /** @type {const} */ ('ausente'), cabeza: null };
@@ -291,8 +306,9 @@ function leerCabeza(dir, clave) {
   try {
     const c = JSON.parse(t);
     if (typeof c?.cabeza !== 'string' || !HEX64.test(c.cabeza) || !Number.isInteger(c.n) || c.n < 1) return { estado: /** @type {const} */ ('invalida'), cabeza: null };
+    if (c.rota !== undefined && (typeof c.rota !== 'string' || c.rota.length > 400)) return { estado: /** @type {const} */ ('invalida'), cabeza: null };
     if (clave === null) return { estado: /** @type {const} */ ('sin_clave'), cabeza: c };
-    return firmaValida(clave, { cabeza: c.cabeza, id: c.id, n: c.n }, c.firma)
+    return firmaValida(clave, cuerpoDeCabeza(c), c.firma)
       ? { estado: /** @type {const} */ ('valida'), cabeza: c }
       : { estado: /** @type {const} */ ('invalida'), cabeza: null };
   } catch { return { estado: /** @type {const} */ ('invalida'), cabeza: null }; }
@@ -300,9 +316,11 @@ function leerCabeza(dir, clave) {
 
 /**
  * @typedef {{ tipo: string, id: string|null, detalle: string }} Hallazgo
- * @typedef {{ ok: boolean, nivel: 'firmada'|'encadenada_sin_firma'|'firmas_no_verificables'|'rota'|'vacia',
+ * `con_ruptura` (E1-03): la cadena se rompió alguna vez (informes borrados o sustituidos) y luego se siguió registrando.
+ * Lo registrado desde entonces está encadenado, pero la marca no se quita y la cadena no vuelve a salir «firmada».
+ * @typedef {{ ok: boolean, nivel: 'firmada'|'encadenada_sin_firma'|'firmas_no_verificables'|'con_ruptura'|'rota'|'vacia',
  *   informes: number, cabeza: string|null, cabezaGuardada: 'coincide'|'no_coincide'|'ausente'|'invalida'|'no_comprobable',
- *   rotura: Hallazgo|null, errores: Hallazgo[], avisos: string[] }} ResultadoComprobacion
+ *   rotura: Hallazgo|null, ruptura: { id: string|null, detalle: string }|null, errores: Hallazgo[], avisos: string[] }} ResultadoComprobacion
  */
 
 /**
@@ -329,7 +347,10 @@ function recorrer(cwd, opciones = {}) {
     // Con cabeza guardada y ninguna cadena: todo borrado
     const h = leerCabeza(dir, clave);
     if (h.estado === 'valida' || h.estado === 'sin_clave') errores.push({ tipo: 'truncada', id: null, detalle: 'hay una cabeza guardada en tu estado de usuario pero no queda ningún informe encadenado: la cadena se borró' });
-    return { ok: errores.length === 0, nivel: errores.length ? 'rota' : 'vacia', informes: 0, cabeza: null, cabezaGuardada: h.estado === 'ausente' ? 'ausente' : 'no_coincide', rotura: errores[0] ?? null, errores, avisos, tip: null };
+    // N13: una cabeza ilegible sin informes no es «vacía»: algo hubo y no se puede leer
+    if (h.estado === 'invalida') errores.push({ tipo: 'cabeza', id: null, detalle: 'la cabeza guardada en tu estado de usuario es inválida o su firma no vale, y no queda ningún informe encadenado' });
+    const cg = h.estado === 'ausente' ? 'ausente' : h.estado === 'invalida' ? 'invalida' : 'no_coincide';
+    return { ok: errores.length === 0, nivel: errores.length ? 'rota' : 'vacia', informes: 0, cabeza: null, cabezaGuardada: cg, rotura: errores[0] ?? null, ruptura: null, errores, avisos, tip: null };
   }
 
   // 1) integridad de cada informe
@@ -409,22 +430,34 @@ function recorrer(cwd, opciones = {}) {
     else {
       cabezaGuardada = 'no_coincide';
       const pos = orden.findIndex((j) => evDe(j).sha256 === c.cabeza);
-      errores.push({
-        tipo: 'truncada', id: null,
-        detalle: pos >= 0
-          ? `la cabeza guardada es el informe n.º ${pos + 1} de ${orden.length}: hay ${orden.length - pos - 1} informe(s) más reciente(s) que ella (cabeza desfasada, p. ej. por una escritura interrumpida; vuelve a registrar)`
-          : `la cabeza guardada (${String(c.cabeza).slice(0, 12)}) no está en la cadena: se borraron o sustituyeron los últimos informes`,
-      });
+      // `desfasada`: no falta ningún informe, solo la cabeza se quedó atrás (escritura interrumpida). Registrar de nuevo la
+      // pone al día sin marcar ruptura. `truncada`: faltan o se sustituyeron informes; registrar de nuevo NO la borra (E1-03)
+      errores.push(pos >= 0
+        ? { tipo: 'desfasada', id: null, detalle: `la cabeza guardada es el informe n.º ${pos + 1} de ${orden.length}: hay ${orden.length - pos - 1} informe(s) más reciente(s) que ella (cabeza desfasada, p. ej. por una escritura interrumpida). No falta ningún informe: el próximo registro la pone al día` }
+        : { tipo: 'truncada', id: null, detalle: `la cabeza guardada (${String(c.cabeza).slice(0, 12)}) no está en la cadena: se borraron o sustituyeron los últimos informes. Registrar de nuevo no lo borra: la cadena quedará marcada como «con ruptura»` });
     }
     if (cabezaGuardada === 'coincide' && orden.length < c.n) errores.push({ tipo: 'truncada', id: null, detalle: `la cabeza dice ${c.n} informes y hay ${orden.length}` });
   }
 
+  // 5) marca de ruptura (E1-03): la lleva dentro del sello el primer informe registrado sobre una cadena rota, y la cabeza
+  // firmada desde entonces. Ninguna de las dos se puede quitar sin romper un hash o una firma.
+  /** @type {ResultadoComprobacion['ruptura']} */
+  let ruptura = null;
+  for (const j of orden) {
+    const ev = evDe(j);
+    const d = typeof ev.ruptura?.detalle === 'string' ? ev.ruptura.detalle : typeof ev.omitidos?.cadenaPrevia === 'string' ? ev.omitidos.cadenaPrevia : null;
+    if (d !== null) { ruptura = { id: texto(idDe(j), 80) || null, detalle: texto(d, 400) ?? '' }; break; }
+  }
+  const cabezaRota = /** @type {any} */ (h.cabeza)?.rota;
+  if (ruptura === null && typeof cabezaRota === 'string' && (h.estado === 'valida' || h.estado === 'sin_clave')) ruptura = { id: null, detalle: texto(cabezaRota, 400) ?? '' };
+
   const hayErrores = errores.length > 0;
   /** @type {ResultadoComprobacion['nivel']} */
-  const nivel = hayErrores ? 'rota' : clave !== null && firmados === porHash.size ? 'firmada' : encadenados.some((i) => typeof evDe(i.json).firma === 'string') ? 'firmas_no_verificables' : 'encadenada_sin_firma';
+  const nivel = hayErrores ? 'rota' : ruptura !== null ? 'con_ruptura' : clave !== null && firmados === porHash.size ? 'firmada' : encadenados.some((i) => typeof evDe(i.json).firma === 'string') ? 'firmas_no_verificables' : 'encadenada_sin_firma';
+  if (nivel === 'con_ruptura') avisos.push(`la cadena se rompió antes y se siguió registrando: no vuelve a salir «firmada» (${/** @type {any} */ (ruptura).detalle})`);
   if (nivel === 'encadenada_sin_firma') avisos.push(`encadenada, NO firmada (${motivoClave ?? 'sin clave'}): quien tenga el repositorio puede reconstruirla`);
   if (nivel === 'firmas_no_verificables') avisos.push('hay firmas pero esta máquina no tiene la clave: no se pueden comprobar');
-  return { ok: !hayErrores, nivel, informes: orden.length, cabeza, cabezaGuardada, rotura: errores[0] ?? null, errores, avisos, tip };
+  return { ok: !hayErrores, nivel, informes: orden.length, cabeza, cabezaGuardada, rotura: errores[0] ?? null, ruptura, errores, avisos, tip };
 }
 
 /**
@@ -433,7 +466,7 @@ function recorrer(cwd, opciones = {}) {
  * @returns {ResultadoComprobacion}
  */
 export function comprobarEvidencia(cwd, opciones = {}) {
-  const { ultimo: _u, ...r } = leerCadena(cwd, opciones);
+  const { ultimo: _u, anfitriones: _a, ...r } = leerCadena(cwd, opciones);
   return r;
 }
 
@@ -441,17 +474,35 @@ export function comprobarEvidencia(cwd, opciones = {}) {
  * La comprobación junto con el último informe de la cadena, leídos a la vez (lo usa el informe de entrega). Solo lectura.
  * `ultimo` es null si la cadena está rota o vacía: nada se deriva de un informe que no pasó la comprobación.
  * @param {string} cwd @param {{ env?: Record<string, string|undefined> }} [opciones]
- * @returns {ResultadoComprobacion & { ultimo: Record<string, any>|null }}
+ * @returns {ResultadoComprobacion & { ultimo: Record<string, any>|null, anfitriones: string[] }}
  */
 export function leerCadena(cwd, opciones = {}) {
   // F6.7: la cabeza y los informes se leen bajo el candado del registro, el mismo que usa el registro para
   // escribir un informe y luego la cabeza. Sin él, una lectura entre las dos escrituras vería una cadena
   // desfasada que no existe. Sin carpeta de informes no hay registro en curso ni nada que leer: no se crea nada.
-  const liberar = fs.existsSync(path.join(path.resolve(cwd), DIRECTORIO_INFORMES)) ? tomarCerrojoDeRegistro(cwd) : null;
+  const liberar = fs.existsSync(path.join(path.resolve(raizDeSdd(cwd)), DIRECTORIO_INFORMES)) ? tomarCerrojoDeRegistro(cwd) : null;
   try {
     const { tip, ...r } = recorrer(cwd, opciones);
-    return { ...r, ultimo: r.ok ? tip : null };
+    return { ...r, ultimo: r.ok ? tip : null, anfitriones: r.ok ? anfitrionesDe(cwd) : [] };
   } finally { liberar?.(); }
+}
+
+/** Los anfitriones que constan en la cadena, sin repetir y en orden de nombre de informe (fecha). @param {string} cwd */
+function anfitrionesDe(cwd) {
+  return [...new Set(leerInformes(cwd).informes.map((i) => texto(evDe(i.json)?.anfitrion, 40)).filter((a) => typeof a === 'string' && a !== ''))];
+}
+
+/**
+ * ¿La especificación que se verificó es la que hay ahora? `null`: el registro no dice cuál fue o ya no se puede leer.
+ * @param {string} cwd @param {any} spec  `evidencia.spec`
+ * @returns {boolean|null}
+ */
+export function specSigueIgual(cwd, spec) {
+  const id = idSeguro(spec?.id);
+  if (id === null || !HEX64.test(String(spec?.sha256 ?? ''))) return null;
+  let contenido = null;
+  try { contenido = leerArchivo(raizDeSdd(cwd), path.join(path.resolve(raizDeSdd(cwd)), '.sdd', 'especificaciones', id, 'spec.md')); } catch { /* ilegible */ }
+  return contenido === null ? null : sha(contenido) === spec.sha256;
 }
 
 /**
@@ -461,10 +512,10 @@ export function leerCadena(cwd, opciones = {}) {
  * @returns {() => void}
  */
 function tomarCerrojoDeRegistro(cwd) {
-  const cerrojo = path.join(path.resolve(cwd), '.sdd', 'verificaciones', 'registro.lock');
+  const cerrojo = path.join(path.resolve(raizDeSdd(cwd)), '.sdd', 'verificaciones', 'registro.lock');
   const limite = Date.now() + 15_000;
   for (;;) {
-    try { return adquirir(cerrojo, 'El registro de evidencia'); }
+    try { return adquirir(cerrojo, 'El registro de evidencia', { breve: true }); }
     catch (e) { if (Date.now() > limite || !(e instanceof ErrorBloqueado)) throw e; esperarMs(20 + Math.floor(Math.random() * 40)); }
   }
 }
@@ -499,7 +550,7 @@ function resumenDePuertas(p) {
  * `guardarCabeza`. Si no hay clave, no se firma y se dice.
  * @param {string} cwd @param {string} id @param {Record<string, any>} resultado  ya redactado
  * @param {{ env?: Record<string, string|undefined>, modelos?: unknown, dockerBin?: string, rojoVerde?: boolean }} [opciones]
- * @returns {{ informe: Record<string, any>, clave: Buffer|null, estadoDir: string|null }}
+ * @returns {{ informe: Record<string, any>, clave: Buffer|null, estadoDir: string|null, ruptura: string|null }}
  */
 export function construirInforme(cwd, id, resultado, opciones = {}) {
   const env = opciones.env ?? process.env;
@@ -517,7 +568,10 @@ export function construirInforme(cwd, id, resultado, opciones = {}) {
   const { clave, dir, motivo: motivoClave } = claveParaFirmar(raiz, env);
   const previa = recorrer(raiz, { env });
   const anterior = previa.tip ? evDe(previa.tip).sha256 : null;
-  if (previa.tip && !previa.ok) omitidos.cadenaPrevia = 'la cadena anterior no pasa la comprobación: este informe se encadena al último informe legible';
+  // E1-03: registrar sobre una cadena rota no la arregla. El informe lleva dentro del sello qué se rompió, y la cadena
+  // sale «con ruptura» para siempre. Una cabeza solo desfasada (no falta ningún informe) no cuenta como ruptura.
+  const rotura = previa.ok ? null : previa.errores.find((e) => e.tipo !== 'desfasada') ?? null;
+  if (rotura) omitidos.cadenaPrevia = 'la cadena anterior no pasa la comprobación: este informe se encadena al último informe legible';
   // Nivel de garantía calculado por el código a partir de hechos del motor (nunca declarado): core/modos/evidencia.js
   // rojoVerde: hecho que aporta el verificador al llamar (nunca el resultado ni el proyecto): C-04
   const g = bloqueDeGarantia(raiz, resultado, { env, modelos, rojoVerde: /** @type {any} */ (opciones).rojoVerde === true });
@@ -525,13 +579,16 @@ export function construirInforme(cwd, id, resultado, opciones = {}) {
 
   const leidaSpec = leerSpec(raiz, env);
   if (leidaSpec.aprobador) delete omitidos.aprobador;
+  const quien = quienEjecuta(env);
+  if (quien.anfitrion === null) omitidos.anfitrion = 'el entorno no dice desde qué herramienta se lanzó';
   const ev = {
     version: VERSION_EVIDENCIA,
+    ...quien,
     fragua: versionDeFragua(),
     spec: nota('spec', leidaSpec),
     commit: nota('commit', leerCommit(raiz)),
     pruebas: nota('pruebas', hashDePruebas(raiz)),
-    imagen: nota('imagen', identidadDeImagen(typeof resultado.imagen === 'string' ? resultado.imagen : null, opciones.dockerBin ?? 'docker')),
+    imagen: nota('imagen', identidadDeImagen(typeof resultado.imagen === 'string' ? resultado.imagen : null, opciones.dockerBin ?? 'docker', cwd)),
     modelos,
     ...(sinModeloReal ? { sin_modelo_real: true } : {}),
     ...resumenDePuertas(resultado.puertas),
@@ -539,6 +596,7 @@ export function construirInforme(cwd, id, resultado, opciones = {}) {
     honestidad: g.honestidad,
     aprobador: leidaSpec.aprobador,
     omitidos,
+    ...(rotura ? { ruptura: { tipo: rotura.tipo, detalle: texto(rotura.detalle, 300) } } : {}),
     firmado: clave !== null,
     anterior,
     sha256: /** @type {string|undefined} */ (undefined),
@@ -549,18 +607,22 @@ export function construirInforme(cwd, id, resultado, opciones = {}) {
   const informe = { id, ...resultado, evidencia: ev };
   ev.sha256 = hashDeInforme(informe);
   if (clave !== null) ev.firma = firmaDeInforme(clave, informe);
-  return { informe, clave, estadoDir: dir };
+  // La marca que debe heredar la cabeza: la de este informe o la que ya traía la cadena
+  const marca = rotura ? `${rotura.tipo}: ${texto(rotura.detalle, 300)}` : previa.ruptura ? texto(previa.ruptura.detalle, 380) : null;
+  return { informe, clave, estadoDir: dir, ruptura: marca };
 }
 
 /**
  * Guarda la cabeza (firmada) en el estado del usuario. Sin clave no se guarda nada.
+ * `rota` (E1-03): marca de ruptura que la cabeza conserva desde que la cadena se rompió; va dentro de la firma.
  * @param {string|null} dir @param {Buffer|null} clave @param {Record<string, any>} informe @param {number} n  largo de la cadena con este informe
+ * @param {string|null} [rota]
  * @returns {{ ok: boolean, motivo: string|null }}
  */
-export function guardarCabeza(dir, clave, informe, n) {
+export function guardarCabeza(dir, clave, informe, n, rota = null) {
   if (dir === null || clave === null) return { ok: false, motivo: 'sin clave local: no se guarda la cabeza' };
   try {
-    const cuerpo = { cabeza: informe.evidencia.sha256, id: informe.id, n };
+    const cuerpo = cuerpoDeCabeza({ cabeza: informe.evidencia.sha256, id: informe.id, n, ...(typeof rota === 'string' ? { rota: rota.slice(0, 400) } : {}) });
     const ruta = path.join(dir, ARCHIVO_CABEZA);
     const tmp = `${ruta}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify({ ...cuerpo, firma: firmar(clave, cuerpo) }) + '\n', { flag: 'w', mode: 0o600 });
@@ -581,10 +643,10 @@ export function registrarEncadenado(cwd, id, resultado, crear, opciones = {}) {
   // del registro: cada informe se encadena a la cabeza anterior REAL, tomada bajo el candado.
   const liberar = tomarCerrojoDeRegistro(cwd);
   try {
-    const { informe, clave, estadoDir } = construirInforme(cwd, id, resultado, opciones);
+    const { informe, clave, estadoDir, ruptura } = construirInforme(cwd, id, resultado, opciones);
     if (crear(informe) !== true) throw new Error(`No se pudo crear el informe ${texto(id, 80)}: ya existe.`);
     const total = recorrer(cwd, { env: opciones.env });
-    const cabeza = guardarCabeza(estadoDir, clave, informe, total.informes);
+    const cabeza = guardarCabeza(estadoDir, clave, informe, total.informes, ruptura);
     return { informe, firmado: clave !== null, cabeza };
   } finally { liberar(); }
 }

@@ -1,7 +1,7 @@
-# Veredicto de Fragua en una solicitud de fusión de GitLab: las pruebas del proyecto, en un contenedor sin red, sin
-# modelo y sin variables del trabajo. Otro proyecto lo incluye con `include:` y fija `fragua-ref`.
+# Veredicto de Fragua en una solicitud de fusión de GitLab: si las pruebas del proyecto demuestran el cambio (fallan sin
+# él y pasan con él), en un contenedor sin red, sin modelo y sin variables del trabajo. Otro proyecto lo incluye con `include:` y fija `fragua-ref`.
 # Uso, límites y qué está sin comprobar: docs/verificar-en-ci.md. Esta plantilla no se ha ejecutado en GitLab.
-# Spec 2026-12-05-integraciones-gitlab-jira-historias (ADR-72).
+# Specs 2026-12-05-integraciones-gitlab-jira-historias (ADR-72) y 2026-12-29-veredicto-que-demuestra.
 spec:
   inputs:
     fragua-ref:
@@ -21,6 +21,10 @@ spec:
       description: "Orden de pruebas, si no vale la que se detecta"
       type: string
       default: ""
+    demostrar:
+      description: "Exige que las pruebas demuestren el cambio, comparando con la base de la solicitud. Con false solo se ejecutan"
+      type: boolean
+      default: true
     mutacion-minima:
       description: "Entre 0 y 1: exige detectar esa proporción de cambios deliberados en lo que la solicitud cambia"
       type: string
@@ -75,11 +79,16 @@ fragua-veredicto:
     VEREDICTO_COMANDO:
       value: "$[[ inputs.comando ]]"
       expand: false
+    VEREDICTO_DEMOSTRAR:
+      value: "$[[ inputs.demostrar ]]"
+      expand: false
     VEREDICTO_MUTACION_MINIMA:
       value: "$[[ inputs.mutacion-minima ]]"
       expand: false
     VEREDICTO_PROYECTO: $CI_PROJECT_DIR
     VEREDICTO_BASE: $CI_MERGE_REQUEST_DIFF_BASE_SHA
+    # Solo la hay cuando GitLab copia la unión de prueba (canalizaciones de resultados fusionados)
+    VEREDICTO_CABEZA: $CI_MERGE_REQUEST_SOURCE_BRANCH_SHA
   before_script:
     - apk add --no-cache git docker-cli
     # Solo un commit completo fija qué código juzga: se copia ese y se comprueba

@@ -7,6 +7,7 @@
  * antes de pedir el terminal, así que una spec limpia llega hasta la exigencia del terminal y una con marcas, no.
  */
 import "./helpers-sin-residuos.js";
+import "./helpers-como-persona.js";
 import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

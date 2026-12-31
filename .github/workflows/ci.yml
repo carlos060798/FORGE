@@ -68,6 +68,12 @@ jobs:
           path: prueba-linux.log
           if-no-files-found: ignore
 
+      # Regla I8: lo que se integra es lo guardado. Tras las pruebas no puede quedar nada suelto, salvo su registro.
+      - name: El árbol sigue limpio después de las pruebas
+        run: |
+          rm -f prueba-linux.log
+          node scripts/arbol-limpio.mjs
+
   # La misma suite en Windows (los usuarios del MVP están en Windows; las pruebas de rutas con `\` y mayúsculas
   # solo tienen sentido aquí). Sin Docker real. Los runners de Windows son más lentos: tiempo máximo mayor.
   # Spec 2026-11-09-ci-verde-y-cuarentena, CA-002-01.
@@ -116,6 +122,12 @@ jobs:
           name: registro-windows
           path: prueba-windows.log
           if-no-files-found: ignore
+
+      - name: El árbol sigue limpio después de las pruebas
+        shell: bash
+        run: |
+          rm -f prueba-windows.log
+          node scripts/arbol-limpio.mjs
 
   # La misma suite en macOS, sin Docker real. AÚN NO SE HA EJECUTADO y no consta ninguna pasada en ese sistema: no bloquea
   # (continue-on-error) ni debe ser comprobación requerida hasta verlo en verde. Spec 2026-12-05-linux-en-verde, CA-002-01.

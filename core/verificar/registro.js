@@ -15,6 +15,7 @@ import { jsonRedactado } from '../ciclo/redactar.js';
 import { crearArchivo, crearDirectorio, verificarRuta, ErrorEnlace } from '../escritura-segura.js';
 import { registrarEncadenado } from '../evidencia/cadena.js';
 import { anotarComprobacion, marcaDePuerta } from '../evidencia/constancias.js';
+import { raizDeSdd } from '../copia/raiz.js';
 
 /**
  * @param {string} cwd
@@ -24,13 +25,14 @@ import { anotarComprobacion, marcaDePuerta } from '../evidencia/constancias.js';
  * @returns {{ ok: true, id: string, archivo: string, eventos: string, garantia: string, sinModeloReal?: true, sinConstancia?: string } | { ok: false, error: string }}
  */
 export function registrarVerificacion(cwd, resultado, opciones = {}) {
-  const raiz = path.resolve(cwd);
+  const codigo = path.resolve(cwd);
+  const raiz = raizDeSdd(codigo);   // verificada en la copia de trabajo, la evidencia es del proyecto (ADR-100)
   const id = `${new Date().toISOString().replace(/[-:.]/g, '').replace('T', '-').slice(0, 19)}-${randomBytes(4).toString('hex')}`;
   const archivo = path.posix.join('.sdd', 'verificaciones', `${id}.json`);
   const eventos = path.posix.join('.sdd', 'events.jsonl');
   try {
     // Bloque `evidencia` (cadena de hashes + firma si hay clave local): core/evidencia/cadena.js
-    const { informe } = registrarEncadenado(raiz, id, resultado, (informe) => crearArchivo(raiz, path.join(raiz, archivo), JSON.stringify(informe, null, 2) + '\n'), { env: opciones.env ?? process.env, modelos: opciones.modelos, rojoVerde: opciones.rojoVerde === true });
+    const { informe } = registrarEncadenado(codigo, id, resultado, (informe) => crearArchivo(raiz, path.join(raiz, archivo), JSON.stringify(informe, null, 2) + '\n'), { env: opciones.env ?? process.env, modelos: opciones.modelos, rojoVerde: opciones.rojoVerde === true });
 
     const destino = verificarRuta(raiz, path.join(raiz, eventos));
     crearDirectorio(raiz, path.dirname(destino));
@@ -45,6 +47,11 @@ export function registrarVerificacion(cwd, resultado, opciones = {}) {
         id, archivo,
         veredicto: resultado.veredicto, codigoSalida: resultado.codigoSalida, comando: resultado.comando,
         lenguaje: resultado.lenguaje, duracionMs: resultado.duracionMs,
+        ...(resultado.motivoCodigo ? { motivoCodigo: resultado.motivoCodigo } : {}),
+        ...(resultado.avisosGraves ? { avisosGraves: resultado.avisosGraves.map((/** @type {any} */ g) => g.codigo) } : {}),
+        ...(resultado.sinAislar ? { aislada: false, sinAislar: resultado.sinAislar } : {}),
+        ...(resultado.aceptacion ? { aceptacion: resultado.aceptacion } : {}),
+        ...(resultado.ejemplos ? { ejemplos: { procedencia: resultado.ejemplos.procedencia, firma: resultado.ejemplos.firma, total: resultado.ejemplos.total, cumplen: resultado.ejemplos.cumplen } } : {}),
         ...(resultado.mutacion ? { mutacion: {
           veredicto: resultado.mutacion.veredicto, probadas: resultado.mutacion.probadas,
           detectadas: resultado.mutacion.detectadas, puntuacion: resultado.mutacion.puntuacion,
@@ -53,7 +60,7 @@ export function registrarVerificacion(cwd, resultado, opciones = {}) {
       },
     };
     fs.appendFileSync(destino, jsonRedactado(evento) + '\n', { encoding: 'utf8', flag: 'a' });
-    const sinConstancia = !opciones.antes ? null : anotarComprobacion(raiz, {
+    const sinConstancia = !opciones.antes ? null : anotarComprobacion(codigo, {
       antes: opciones.antes, origen: 'verificar', nivel: opciones.antes.nivel ?? 'aislado', veredicto: resultado.veredicto, codigoPruebas: resultado.codigoPruebas,
       comando: String(resultado.comando ?? ''), cortePorTiempo: resultado.cortePorTiempo, cortePorMemoria: resultado.cortePorMemoria,
       puertas: (resultado.puertas?.resultados ?? []).filter((/** @type {any} */ p) => p.categoria === 'pass').map((/** @type {any} */ p) => marcaDePuerta(p.nombre, p.comando)),

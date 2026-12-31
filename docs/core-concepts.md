@@ -1,13 +1,13 @@
 # Conceptos fundamentales
 
 > Tipo: Explicación
-> Última revisión: 2026-11-10 contra el commit 7683f83
+> Última revisión: 2026-12-30, contra la 5.0.0-beta.4: ciclo verificado, estado del pipeline, ruta y modos, paralelismo y ADR. El IR, la constitución y la memoria de agentes son de la revisión del 2026-11-10
 
-> **Estado (2026-12-06): en parte histórico, pendiente de rehacer.** La última revisión completa es la del 2026-11-10. Desfase comprobado contra el código el 2026-12-06 (commit `e11b5509`): el apartado del ciclo verificado dice que las pruebas corren siempre en un contenedor y que `fragua run` «no degrada a ejecutar en el equipo»; hoy la especificación puede declarar `pruebas_en: equipo` y, si está aprobada, las pruebas corren en tu equipo, sin aislamiento (`core/ciclo/entorno-pruebas.js`). El resto no se ha vuelto a contrastar. Si difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) o de [referencia-cli.md](referencia-cli.md), mandan esos.
+Si algo difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) o de [referencia-cli.md](referencia-cli.md), mandan esos.
 
 Este documento explica los conceptos sobre los que se apoya FORGE (paquete y orden `fragua`): qué es una especificación, cómo se avanza por el pipeline, qué hace distinto al ciclo verificado y qué papel tienen los hooks. Es una explicación, no una referencia: los formatos exactos están en los esquemas de [contrato/](contrato/) y en [api-reference.md](api-reference.md).
 
-El estado real del proyecto (beta pública experimental, `5.0.0-beta.1`, qué está probado y qué no) está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Aquí no se repiten sus cifras.
+El estado real del proyecto (beta pública experimental, `5.0.0-beta.4`, qué está probado y qué no) está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Aquí no se repiten sus cifras.
 
 ---
 
@@ -117,7 +117,7 @@ Cuando la constitución prohíbe algo, la forma fiable de que se cumpla es expre
 
 ## Etapas, comandos y estados
 
-Tres niveles de granularidad distintos usan palabras parecidas. Conviene separarlos.
+Tres niveles de granularidad distintos usan palabras parecidas. Conviene separarlos. La ruta de un vistazo, con quién hace qué, está en [workflows.md](workflows.md#la-forma-de-trabajo).
 
 ### Etapas (conceptuales)
 
@@ -158,7 +158,7 @@ Particularidades comprobadas en el código:
 
 ## El estado del pipeline
 
-El estado del pipeline es la fuente de verdad sobre dónde está el proyecto: `.sdd/estado.json`. Campos del esquema (todos opcionales salvo `schemaVersion`): `pipeline_step`, `ultima_actualizacion`, `ir_generado`, `ir_path`, `product_design_generado`, `product_design_aprobado`, `product_design_path`, `design_direction`, `design_system_path`, `spec_draft_path`, `spec_activa`, `plan_activo` y `artefactos_sesion` (con `ir_confidence`, `stack_decidido`, `complejidad_estimada`, `agentes_activos_ultimo_plan`).
+El estado del pipeline es la fuente de verdad sobre dónde está el proyecto: `.sdd/estado.json`. Campos del esquema (todos opcionales salvo `schemaVersion`): `pipeline_step`, `ultima_actualizacion`, `ir_generado`, `ir_path`, `product_design_generado`, `product_design_aprobado`, `product_design_path`, `design_direction`, `design_system_path`, `spec_draft_path`, `spec_activa`, `especificacion_activa`, `plan_activo` y `artefactos_sesion` (con `ir_confidence`, `stack_decidido`, `complejidad_estimada`, `agentes_activos_ultimo_plan`).
 
 Hay además dos estados de tareas con propósito distinto:
 
@@ -169,16 +169,16 @@ Hay además dos estados de tareas con propósito distinto:
 
 ## El ciclo verificado
 
-Es el cambio central de la serie 5.0. En vez de pedir una vez al modelo que escriba una tarea, `fragua run` repite un ciclo hasta que las pruebas pasan o hasta que hace falta una persona. Desde 5.0.0 es el modo por defecto (`motor.modo: ciclo` en [core/ciclo/config.js](../core/ciclo/config.js)); el modo antiguo exige pedirlo (`--motor clasico`) y avisa de que ejecuta en el equipo, sin aislamiento.
+Es el cambio central de la serie 5.0. En vez de pedir una vez al modelo que escriba una tarea, `fragua run` repite un ciclo hasta que las pruebas pasan o hasta que hace falta una persona. Es el único modo (`motor.modo: ciclo` en [core/ciclo/config.js](../core/ciclo/config.js)): el motor clásico se retiró, y pedirlo (`--motor clasico`) sale con el código 7 sin ejecutar nada.
 
 Las ideas que lo definen:
 
 1. **El veredicto lo decide un código de salida, no un modelo.** Las rutas del grafo salen de funciones puras sobre el código de salida y el estado ([core/ciclo/router.js](../core/ciclo/router.js)). Esa es una restricción del proyecto ([AGENTS.md](https://github.com/carlos060798/FORGE/blob/main/AGENTS.md)).
-2. **El código generado se ejecuta aislado.** Las pruebas corren en un contenedor sin red, sin privilegios y con límites ([core/sandbox/](../core/sandbox/)). Si Docker no está disponible, `fragua run` se detiene con el código 4; no degrada a ejecutar en el equipo.
+2. **El código generado se ejecuta aislado.** Las pruebas corren en un contenedor sin red, sin privilegios y con límites ([core/sandbox/](../core/sandbox/)). Si Docker no está disponible, `fragua run` se detiene con el código 4: no pasa a ejecutar en el equipo por su cuenta. Solo lo hace si la persona lo eligió en la especificación que firmó (`pruebas_en: equipo`, [core/ciclo/entorno-pruebas.js](../core/ciclo/entorno-pruebas.js)), y entonces corre sin aislamiento.
 3. **Rojo obligatorio.** El agente de pruebas escribe las pruebas y se comprueba que *fallan* sin implementación. Unas pruebas que ya pasan se rehacen una vez; si siguen pasando, se pide revisión.
 4. **Medición de las pruebas por mutación.** Tras un pase se alteran líneas del código escrito y se mide cuántas alteraciones detectan las pruebas. Con `motor.mutacion: informar` (valor por defecto) solo se registra; con `exigir` un resultado bajo manda a reforzar las pruebas y, si no basta, a revisión humana.
-5. **Puertas de calidad opcionales.** Tipos, linter, seguridad y cobertura se declaran en `sdd.config.yaml`; si una falla, la tarea vuelve al implementador ([puertas-de-calidad.md](puertas-de-calidad.md)).
-6. **Revisión humana explícita.** Un tope de iteraciones, el gasto agotado, un fallo del entorno o un «pase sospechoso» detienen el ciclo hasta que alguien decide `continuar`, `aceptar` o `abortar` (`fragua resume --decision ...`). Mientras no hay decisión no se gasta nada.
+5. **Más comprobaciones tras las pruebas.** Las puertas de tipos, linter, seguridad y cobertura que declares ([puertas-de-calidad.md](puertas-de-calidad.md)), los ejemplos que una persona acordó antes (`fragua ejemplos`) y, si la tarea une servidor y pantalla, una prueba de humo. Si una falla, la tarea vuelve al implementador.
+6. **Revisión humana explícita.** Un tope de iteraciones, el gasto agotado, un fallo del entorno o un «pase sospechoso» detienen el ciclo hasta que alguien decide `continuar`, `aceptar` o `abortar` (`fragua resume --decision ...`), o aporta el dato que falta (`fragua resume --nota`). Mientras no hay decisión no se gasta nada.
 7. **Tope de gasto por sesión**, con los precios de una lista interna ([core/precios.js](../core/precios.js)). La comparación del gasto calculado con la factura real no se ha hecho ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
 
 El diagrama de nodos y transiciones, leído de [core/ciclo/grafo.js](../core/ciclo/grafo.js), está en [mapa-de-modulos.md](mapa-de-modulos.md#core-el-ciclo-verificado). La descripción de uso, en [ciclo-verificado.md](ciclo-verificado.md). Lo que se declara y lo que no, en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
@@ -213,7 +213,7 @@ El hook `agent-memory.js` (`PostToolUse` sobre `Write|Edit`) guarda, tras cada e
 3. Extrae los comentarios `ADR: {...}` del contenido escrito (véase [ADR](#registros-de-decisiones-de-arquitectura-adr)).
 4. Solo para nueve agentes (`arquitecto`, `asesor-datos`, `disenador-api`, `critico`, `desarrollador-backend`, `desarrollador-frontend`, `tester`, `documentador`, `operaciones`): actualiza el índice `.sdd/memoria/indice.jsonl` y la memoria del agente. Cuatro de los nueve (`arquitecto`, `asesor-datos`, `disenador-api`, `critico`) son de solo lectura: donde el guardián está activo no pueden escribir, así que su memoria automática no se llena (tabla en [agents.md](agents.md)).
 
-La memoria del agente tiene dos soportes, elegidos por [guardian/shared/config.js](../guardian/shared/config.js): SQLite (`.sdd/memoria/memoria.db`) si Node es 22.5 o superior, o Markdown (`.sdd/memoria/agente-<nombre>.md`) en caso contrario. Se puede forzar con `memoria.backend` en `sdd.config.yaml`. Si SQLite falla se cae a Markdown con un aviso. El hook comprime una memoria Markdown cuando supera `umbral_bytes` (40 000 por defecto): conserva la última entrada por archivo y guarda el original en `.original.md`. La versión anterior de este documento decía que invocaba una skill `memory-compactor` y que el umbral por defecto era 50 000: ninguna de las dos cosas es cierta.
+La memoria vive en el índice `.sdd/memoria/indice.jsonl`. Con `memoria.backend` en `sdd.config.yaml` se puede pedir además una copia en SQLite (`.sdd/memoria/memoria.db`, Node 22.5 o superior) o en Markdown (`.sdd/memoria/agente-<nombre>.md`); lo decide [guardian/shared/config.js](../guardian/shared/config.js). Si SQLite falla se cae a Markdown con un aviso. El hook comprime una memoria Markdown cuando supera `umbral_bytes` (40 000 por defecto): conserva la última entrada por archivo y guarda el original en `.original.md`. La versión anterior de este documento decía que invocaba una skill `memory-compactor` y que el umbral por defecto era 50 000: ninguna de las dos cosas es cierta.
 
 Las consultas selectivas (`query-memory.js`) funcionan sobre el índice JSONL. La recuperación semántica del ciclo es otra cosa: véase [memoria-semantica.md](memoria-semantica.md).
 
@@ -233,14 +233,14 @@ El guardián se describe a sí mismo como una **red de seguridad, no un límite*
 
 ## Perfiles y modos de sesión
 
-Hay dos ejes independientes, ambos en `sdd.config.yaml` ([configuracion-ejemplo/sdd.config.yaml](../configuracion-ejemplo/sdd.config.yaml)):
+Hay dos ajustes independientes, ambos en `sdd.config.yaml` ([configuracion-ejemplo/sdd.config.yaml](../configuracion-ejemplo/sdd.config.yaml)):
 
-- **`perfil`**: `guiado` (por defecto si no se declara) o `experto`. Según el comentario del archivo de ejemplo, el perfil guiado no programa por la persona: el sistema decide lo técnico, explica sin jerga y confirma antes de actuar; el rigor no cambia. Lo establece `/sdd.constitucion`. Quién lo aplica: las instrucciones de los comandos y los agentes, no el motor.
-- **`sesion.modo`**: `normal`, `rapido` o `prototipo`, que se cambia con `/sdd.modo` o `fragua config set sesion.modo rapido`. Según el texto de [commands/sdd.modo.md](../commands/sdd.modo.md): `rapido` omite el agente `critico`; `prototipo` omite `critico`, `seguridad` y los ADR. Los lee el texto de los comandos; no hay en `core/` código que lea `sesion.modo`. La cifra de ahorro de tokens que cita el comando («~30 %») no está medida: no verificado.
+- **`ruta`**: `guiado` (por defecto) o `tecnico`. La ruta guiada no programa por la persona: el sistema decide lo técnico, explica sin jerga y confirma antes de actuar; el rigor no cambia. La escribe `fragua init` y se cambia con `fragua config set ruta tecnico`. La aplican los mensajes de la CLI ([core/ruta-del-proyecto.js](../core/ruta-del-proyecto.js)) y las instrucciones de los comandos. `perfil: guiado | experto` es su nombre anterior y se sigue leyendo.
+- **`sesion.modo`**: `normal`, `rapido` o `prototipo`, que se cambia con `fragua config set sesion.modo rapido`. `/sdd.modo` está retirada y se conserva por compatibilidad; según su texto ([commands/sdd.modo.md](../commands/sdd.modo.md)): `rapido` omite el agente `critico`; `prototipo` omite `critico`, `seguridad` y los ADR. Los lee el texto de los comandos; no hay en `core/` código que lea `sesion.modo`. La cifra de ahorro de tokens que cita el comando («~30 %») no está medida: no verificado.
 
-`sesion.modo` es un ajuste de texto de los comandos, sin efecto en el motor: lo que `fragua run` aplica son `motor.modo` (`ciclo` o `clasico`) y `modo.riesgo` y `modo.datos` del proyecto (ADR-28; la persona es el otro eje, vive en el estado de tu usuario y no cambia ninguna exigencia). `/sdd.modo` solo cambia la línea `modo:` de la sección `sesion:` y no toca `motor.modo` (ADR-42, propuesta; la unión real de los ejes queda para un ADR posterior).
+`sesion.modo` es un ajuste de texto de los comandos, sin efecto en el motor: lo que `fragua run` aplica son el motor `ciclo` (el único; el clásico se retiró) y `modo.riesgo` y `modo.datos` del proyecto (ADR-28; la persona es el otro eje, vive en el estado de tu usuario y no cambia ninguna exigencia). `/sdd.modo` solo cambia la línea `modo:` de la sección `sesion:` y no toca `motor.modo` (ADR-42, propuesta; la unión real de los ejes queda para un ADR posterior).
 
-Ninguno de los dos modos desactiva el aislamiento ni las pruebas del ciclo verificado: esos controles no dependen de `perfil` ni de `sesion.modo`.
+Ninguno de los dos modos desactiva el aislamiento ni las pruebas del ciclo verificado: esos controles no dependen de `ruta` ni de `sesion.modo`.
 
 ---
 
@@ -248,13 +248,13 @@ Ninguno de los dos modos desactiva el aislamiento ni las pruebas del ciclo verif
 
 **PTC (Programmatic Tool Calling)** es un patrón descrito en la skill [orquestacion-ptc](../skills/orquestacion-ptc/SKILL.md): el orquestador despacha en paralelo agentes independientes con la herramienta `Task` de Claude Code y agrega solo un resultado mínimo por agente (en herramientas sin subagentes, los roles se ejecutan en secuencia en la misma conversación) (pasa o falla más un diff pequeño), en vez de leer cada conversación entera. Aplica cuando hay tres o más tareas independientes y no cuando un paso depende del anterior o hay una acción irreversible.
 
-Es un patrón de instrucciones para el modelo, no una función del motor. La reducción de tokens que anuncia la skill («~85 %», citada de una referencia externa) **no está medida en este repositorio**: no verificado. El motor de `fragua run` tiene su propio umbral de paralelismo para tareas que no usan el ciclo (`parallelThreshold: 3` en [core/orchestrator.js](../core/orchestrator.js)); con el ciclo verificado activo las tareas de código se ejecutan en secuencia.
+Es un patrón de instrucciones para el modelo, no una función del motor. La reducción de tokens que anuncia la skill («~85 %», citada de una referencia externa) **no está medida en este repositorio**: no verificado. `fragua run` ejecuta las tareas en secuencia: su ejecución en paralelo (`--parallel-threshold`) se retiró ([core/orchestrator.js](../core/orchestrator.js)).
 
 ---
 
 ## Registros de decisiones de arquitectura (ADR)
 
-Un **ADR** registra por qué se tomó una decisión técnica, qué alternativas había y qué consecuencias tiene. En este repositorio están en [.sdd/arquitectura/](https://github.com/carlos060798/FORGE/tree/main/.sdd/arquitectura) con el formato `ADR-NN-slug.md` y la fecha en la cabecera (ADR-01 a ADR-24 en esta revisión). La plantilla es [plantillas/decision-arquitectura.md](../plantillas/decision-arquitectura.md).
+Un **ADR** registra por qué se tomó una decisión técnica, qué alternativas había y qué consecuencias tiene. En este repositorio están en [.sdd/arquitectura/](https://github.com/carlos060798/FORGE/tree/main/.sdd/arquitectura) con el formato `ADR-NN-slug.md` y la fecha en la cabecera (de ADR-01 a ADR-103 en esta revisión, con números sin usar). La plantilla es [plantillas/decision-arquitectura.md](../plantillas/decision-arquitectura.md).
 
 Hay tres vías, y no hacen lo mismo:
 

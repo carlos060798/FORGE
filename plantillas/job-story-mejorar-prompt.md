@@ -4,7 +4,7 @@ tipo: job-story
 estado: aprobada
 fecha: 2026-06-14
 versión: 1.0.0
-autor: SDD-ES
+autor: Fragua
 ---
 
 # Job Story — Mejorar Prompts

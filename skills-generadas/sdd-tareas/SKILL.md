@@ -21,34 +21,40 @@ Una buena tarea:
 - **Ordenable**: sus dependencias están claras.
 - **Asignable**: tiene un agente responsable.
 
+## Modo preparación (desde /forge)
+
+Las tareas se escriben antes de la firma. Aquí: no exijas `plan_aprobado` (basta con que exista `plan.md`), no ejecutes `fragua step tasks` ni los PASOS que avanzan de etapa, y no pidas una aprobación aparte: la firma única las cubre en el resumen. Al terminar, vuelve al resumen de `/forge`.
+
 ## Órdenes fuera del perfil esencial
 
-La instalación por defecto no trae las órdenes de abajo. Si este comando te lleva a una que no está instalada, no finjas ejecutarla: dilo, indica que se instala con `fragua update --perfil completo` (o `fragua init --perfil completo` en un proyecto nuevo) y haz mientras tanto lo siguiente.
+La instalación por defecto no trae las órdenes de abajo. Si este comando te lleva a una que no está instalada, no finjas ejecutarla: dilo, indica que se instala con `fragua update --ruta tecnico` (perfil completo) (o `fragua init --ruta tecnico` en un proyecto nuevo) y haz mientras tanto lo siguiente.
 
 - `/sdd.analizar`: comprueba tú que cada criterio de la especificación tiene al menos una tarea y que ninguna tarea sobra.
 
 ## Agentes fuera del perfil esencial
 
-La instalación por defecto trae los agentes activos en la configuración: `arquitecto`, `disenador-api`, `asesor-datos`, `desarrollador-backend`, `desarrollador-frontend` y `tester`. Los demás (`revisor`, `critico`, `seguridad`, `documentador`, `operaciones`, `investigador` y los de producto) están desactivados y no se instalan. Si este comando te lleva a uno que no está instalado, no finjas que participó: dilo, deja ese paso como no hecho e indica que se instala con `fragua update --perfil completo` (perfil completo), o poniendo `activo: true` en `.sdd/sdd.config.yaml` y ejecutando `fragua update`.
+La instalación por defecto trae los agentes activos en la configuración: `arquitecto`, `disenador-api`, `asesor-datos`, `desarrollador-backend`, `desarrollador-frontend` y `tester`. Los demás (`revisor`, `critico`, `seguridad`, `documentador`, `operaciones`, `investigador` y los de producto) están desactivados y no se instalan. Si este comando te lleva a uno que no está instalado, no finjas que participó: dilo, deja ese paso como no hecho e indica que se instala con `fragua update --ruta tecnico` (perfil completo), o poniendo `activo: true` en `.sdd/sdd.config.yaml` y ejecutando `fragua update`.
 
 ## PASO 1 — Verificar prerequisitos
 
 ```bash
-[ -f ".sdd/hooks/antes_tareas.sh" ] && bash .sdd/hooks/antes_tareas.sh
+if [ -f ".sdd/hooks/antes_tareas.sh" ]; then bash .sdd/hooks/antes_tareas.sh; fi
 
 SPEC_ID=$(grep -o '"especificacion_activa": "[^"]*"' .sdd/estado.json | cut -d'"' -f4)
 SPEC_DIR=".sdd/especificaciones/${SPEC_ID}"
 
-# Verificar que el plan está aprobado
-APROBADO=$(grep -o '"plan_aprobado": [a-z]*' .sdd/estado.json | cut -d' ' -f2)
-if [ "$APROBADO" != "true" ]; then
-  echo "El plan no está aprobado. Ejecuta /sdd.planificar primero."
-  exit 1
-fi
-
 cat "${SPEC_DIR}/spec.md"
 cat "${SPEC_DIR}/plan.md"
 cat .sdd/memoria/constitucion.md
+```
+
+Fuera del modo preparación (en él, sáltate este bloque), comprueba que el plan está aprobado:
+
+```bash
+if ! grep -q '"plan_aprobado": *true' .sdd/estado.json; then
+  echo "El plan no está aprobado. Ejecuta /sdd.planificar primero."
+  exit 1
+fi
 ```
 
 ## PASO 2 — Orden estándar de tareas
@@ -90,14 +96,20 @@ Genera tareas siguiendo este orden por defecto (cada paso puede omitirse si no a
 18. Documentación
 19. Limpieza de dead code
 
+### Pulido visual (proyectos con pantalla)
+
+Si alguna tarea toca una pantalla, la última tarea que escribe código es **Pulido visual**, de `desarrollador-frontend`, con **una sola vuelta**: comparar cada pantalla a 360 y 1280 px con su boceto y `DESIGN.md`, y corregir. Sin funciones nuevas. En `.estado-tareas.json` lleva `"parte_de_codigo_existente": true` y los criterios `[pantalla]` en `cubre_cas`; su verificación es que las pruebas sigan en verde. En un proyecto sin pantalla no se crea.
+
 ## PASO 3 — Asignar agente responsable
 
 Cada tarea debe asignarse al agente correcto. Lee `.sdd/sdd.config.yaml` para ver qué agentes están activos.
 
+**Solo escriben archivos** `desarrollador-backend`, `desarrollador-frontend` y `tester`: son los únicos que el motor (`fragua run`) ejecuta. Una tarea asignada a otro agente (`arquitecto`, `disenador-api`, `asesor-datos`…) no se ejecuta ni sale «completada»: el motor la deja en revisión. Tipos, contratos y migraciones son código: asígnalos a quien escribe y, si quieres, consulta antes al agente de diseño en la conversación.
+
 | Tipo de tarea | Agente |
 |--------------|--------|
-| Tipos, interfaces, contratos | arquitecto o disenador-api |
-| Migraciones, esquemas BD | asesor-datos |
+| Tipos, interfaces, contratos | desarrollador-backend (o desarrollador-frontend si son de la interfaz) |
+| Migraciones, esquemas BD | desarrollador-backend |
 | Servicios backend, controllers | desarrollador-backend |
 | Componentes UI, estado | desarrollador-frontend |
 | Tests unitarios/integración | tester o el dev que escribió la lógica |
@@ -142,9 +154,12 @@ generado: {FECHA}
 ## T001 — [Nombre descriptivo]
 
 **Fase:** A (Fundamentos)
-**Agente:** arquitecto
-**Modelo recomendado:** opus  (según config: `agentes.arquitecto.modelo`)
+**Agente:** desarrollador-backend
+**Modelo recomendado:** sonnet  (según config: `agentes.desarrollador-backend.modelo`)
 **Archivos:** `ruta/nuevo.ext` (CREAR)
+**Sección del plan:** [título de la sección de plan.md, tal cual]
+**Provee:** [lo que deja disponible a otras tareas, p. ej. `servicio-gastos`]
+**Consume:** [lo que necesita de una tarea anterior, con el mismo nombre]
 **Depende de:** —
 **Estado:** ⬜ pendiente
 **Tiempo estimado:** S/M/L (small/medium/large)
@@ -221,16 +236,24 @@ Crea `.sdd/especificaciones/{ID}/.estado-tareas.json`:
   "tareas": {
     "T001": {
       "estado": "pendiente",
-      "agente": "arquitecto",
-      "modelo": "opus",
+      "agente": "desarrollador-backend",
+      "modelo": "sonnet",
       "depende_de": [],
-      "cubre_cas": ["CA-001-01", "CA-001-02"]
+      "cubre_cas": ["CA-001-01", "CA-001-02"],
+      "archivos": ["ruta/nuevo.ext"],
+      "seccion_plan": "Modelo de datos",
+      "provee": ["modelo-gasto"],
+      "consume": []
     },
     "T002": { ... }
   },
   "ultima_actualizacion": "{FECHA}"
 }
 ```
+
+Los datos de cada tarea (los comprueba el motor antes de arrancar, sin modelo): `archivos`, rutas relativas sin «(CREAR)»; `seccion_plan`, el título de la sección tal cual, o una lista de títulos si la tarea necesita varias (quien escribe las pruebas solo ve esas); `provee` y `consume`, con el mismo nombre en quien lo da y en quien lo usa. Omite el que no aplique; no inventes valores para rellenar.
+
+Al corregir un fallo o cambiar código que ya tiene pruebas, añade a la tarea `"no_cambiar": ["ruta/de/la/prueba-existente"]`: archivos de prueba que ya existen y que el motor comprueba en verde antes y después del cambio.
 
 ## PASO 6 — Verificar cobertura
 
@@ -239,10 +262,13 @@ Antes de finalizar, valida internamente:
 1. ¿Cada CA tiene al menos una tarea que lo cubre?
 2. ¿Cada archivo del plan tiene al menos una tarea asociada?
 3. ¿Cada riesgo del plan tiene una tarea de mitigación o se acepta?
+4. ¿Todo lo que una tarea consume (`consume`) lo provee (`provee`) una tarea anterior?
 
 Si hay huecos, añade tareas faltantes o documéntalos.
 
 ## PASO 7 — Actualizar estado global
+
+Fuera del modo preparación: en él, sáltate este paso.
 
 La etapa no se escribe a mano (el guardián lo impide): la avanza el motor, que comprueba que la especificación activa tiene su plan escrito (`plan.md`) y lo anota.
 
@@ -281,10 +307,10 @@ COBERTURA:
 SIGUIENTES PASOS:
    /sdd.analizar          — verificar consistencia spec/plan/tareas (RECOMENDADO)
    /sdd.implementar       — ejecutar todas las tareas
-   /sdd.implementar T001  — ejecutar una tarea específica
 
-Si la especificación dice pruebas_en: equipo: antes de implementar, vuelve a aprobar
-en tu terminal (fragua aprobar spec). La aprobación cubre las tareas.
+Si ya habías aprobado la especificación, antes de implementar vuelve a aprobar en tu
+terminal (fragua aprobar spec): la firma cubre también el plan y las tareas, se prueben
+en tu equipo o en Docker.
 ```
 
 ## VALIDACIÓN DE SALIDA
@@ -301,12 +327,13 @@ ESTADO_FILE=".sdd/especificaciones/${SPEC_ID}/.estado-tareas.json"
 [ -f "$ESTADO_FILE" ] || echo "FALTA: .estado-tareas.json no se generó"
 
 # Debe haber al menos una tarea
-TOTAL_TAREAS=$(grep -c "^## T[0-9]" "$TAREAS_FILE" 2>/dev/null || echo 0)
-[ "$TOTAL_TAREAS" -eq 0 ] && echo "ERROR: no se generó ninguna tarea"
+TOTAL_TAREAS=$(grep -c "^## T[0-9]" "$TAREAS_FILE" 2>/dev/null)
+TOTAL_TAREAS=${TOTAL_TAREAS:-0}
+if [ "$TOTAL_TAREAS" -eq 0 ]; then echo "ERROR: no se generó ninguna tarea"; fi
 
 # Cada tarea debe tener criterio de verificación
-TAREAS_SIN_VERIFICACION=$(grep -B20 "^## T[0-9]" "$TAREAS_FILE" 2>/dev/null | grep -c "Criterio de verificación" || echo 0)
-[ "$TAREAS_SIN_VERIFICACION" -lt "$TOTAL_TAREAS" ] && echo "ADVERTENCIA: alguna tarea no tiene criterio de verificación"
+CON_VERIFICACION=$(grep -c "^### Criterio de verificación" "$TAREAS_FILE" 2>/dev/null)
+if [ "${CON_VERIFICACION:-0}" -lt "$TOTAL_TAREAS" ]; then echo "ADVERTENCIA: alguna tarea no tiene criterio de verificación"; fi
 
 # La matriz de cobertura de CAs debe existir
 grep -q "Matriz de Cobertura" "$TAREAS_FILE" || echo "FALTA: Matriz de Cobertura de CAs"

@@ -68,6 +68,7 @@ export function construirInforme(o) {
       errores: recorte(c.errores), avisos: recorte(c.avisos),
       excluido: (c.excluido ?? []).slice(0, MAX_HALLAZGOS),
       omitidos: Math.max(0, c.errores.length - MAX_HALLAZGOS) + Math.max(0, c.avisos.length - MAX_HALLAZGOS),
+      ...(c.estandares ? { estandares: c.estandares } : {}),
     },
     revisionHumana: { ...revision, aviso: o.manuales.aviso, casillas: o.manuales.casillas },
     estadoGlobal,
@@ -109,6 +110,7 @@ export function textoDelInforme(inf) {
       if (h.comoArreglarlo) l.push(`      Cómo arreglarlo: ${h.comoArreglarlo}`);
     }
   };
+  if (c.estandares) l.push(`  Frente a DESIGN.md, sin fallos detectables leyendo el código: ${c.estandares.pasan} de ${c.estandares.total}; ${c.estandares.humana} quedan para revisión humana.`);
   lista('Errores', c.errores);
   lista('Avisos', c.avisos);
   if (c.omitidos > 0) l.push(`  (${c.omitidos} hallazgo(s) más no se muestran)`);
@@ -127,10 +129,11 @@ export function textoDelInforme(inf) {
   const declaradas = r.casillas.filter((x) => x.estado === 'declarada');
   const rechazadas = r.casillas.filter((x) => x.estado === 'rechazada');
   const faltan = r.casillas.filter((x) => x.estado === 'pendiente' || x.estado === 'caducada');
+  const vio = (/** @type {import('./manuales.js').CasillaLeida} */ x) => (x.visto ? `. Vio: «${x.visto}»` : '');
   l.push('', 'REVISADO POR LA PERSONA');
   if (confirmadas.length === 0 && rechazadas.length === 0) l.push('  Nada todavía.');
-  for (const x of confirmadas) l.push(`  - ${x.pregunta} → confirmada por la persona (sin firma): ${x.quien}, ${x.cuando}`);
-  for (const x of rechazadas) l.push(`  - ${x.pregunta} → la persona respondió que NO${x.origen === 'chat' ? ' en el chat' : ''}: ${x.quien}, ${x.cuando}`);
+  for (const x of confirmadas) l.push(`  - ${x.pregunta} → confirmada por la persona (sin firma): ${x.quien}, ${x.cuando}${vio(x)}`);
+  for (const x of rechazadas) l.push(`  - ${x.pregunta} → la persona respondió que NO${x.origen === 'chat' ? ' en el chat' : ''}: ${x.quien}, ${x.cuando}${vio(x)}`);
   if (r.aviso) l.push(`  Aviso: ${r.aviso}`);
   if (declaradas.length > 0) {
     l.push('', 'DECLARADO POR LA PERSONA EN EL CHAT (sin comprobar, sin firma)');
@@ -139,9 +142,10 @@ export function textoDelInforme(inf) {
   }
   l.push('', 'PENDIENTE');
   if (faltan.length === 0) l.push('  Nada pendiente.');
-  for (const x of faltan) l.push(`  - [${x.id}] ${x.pregunta}${x.estado === 'caducada' ? ' (caducó: el sitio cambió desde que se respondió)' : ''}`);
+  for (const x of faltan) l.push(`  - [${x.id}] ${x.pregunta}${x.estado === 'caducada' ? ' (caducó: el sitio cambió desde que se respondió)' : x.dicho === 'no_hecha' ? ' (respondiste que aún no lo has comprobado)' : x.dicho === 'no_se' ? ' (respondiste que no lo sabes)' : ''}`);
   if (faltan.length > 0) {
-    l.push('  Para responder en un terminal: fragua comprobar-sitio --marcar <casilla> --si|--no --quien "<tu nombre>".');
+    l.push('  Para responderlas todas seguidas, tú y en tu terminal: fragua comprobar-sitio --responder');
+    l.push('  Para responder solo una en un terminal: fragua comprobar-sitio --marcar <casilla> --si|--no --quien "<tu nombre>".');
     l.push('  Sin terminal, tu asistente puede anotar tu respuesta con --declarar, pero solo después de preguntártelo y copiando lo que tú dijiste; queda marcada como declarada, sin comprobar.');
   }
   l.push('', `Estado: ${ESTADO_GLOBAL_TEXTO[inf.estadoGlobal] ?? inf.estadoGlobal}`);

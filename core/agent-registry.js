@@ -11,35 +11,21 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { crearProvider, leerTimeoutLlmMs } from './llm-providers/index.js';
+import { ErrorTopeDeSuscripcion } from './llm-providers/errores.js';
 import { esNivel } from './llm-providers/niveles.js';
 import { aClaude } from './instalacion/vocabulario-herramientas.js';
+import { ALIAS_RETIRADOS } from './instalacion/catalogo.js';
+import { estimarTokens } from './tokens-estimados.js';
+
+export { estimarTokens };
 
 const DEFAULT_GLOBAL_TIMEOUT_MS = 120_000;
+/** Con suscripción el programa de la herramienta tarda más en responder (decisión D3). */
+const TIMEOUT_SUSCRIPCION_MS = 600_000;
+const porSuscripcion = (/** @type {any} */ p) => p?.esSuscripcion === true;
 
 /** @param {number} ms @param {number} [intentos] */
-const mensajeCortada = (ms, intentos = 1) => `la llamada superó el tiempo máximo (${Math.round(ms / 1000)} s) y se canceló${intentos > 1 ? ` (${intentos} intentos cancelados por tiempo; cada uno pudo cobrarse)` : ''}`;
-
-/**
- * Tokens de entrada de una petición, por lo alto. Solo se usa cuando no hay consumo real (llamada
- * cancelada por tiempo o respuesta sin consumo válido): el proveedor pudo cobrarla.
- *
- * ASCII: tres caracteres por token. No se baja a 3,5: el código y el JSON, con muchos símbolos,
- * rondan 3 y una estimación que se queda corta deja el gasto por debajo de lo cobrado (Principio VIII).
- * Fuera de ASCII (CJK, emoji, acentos): la mitad de los bytes UTF-8 del tramo, porque un carácter CJK
- * ocupa 3 bytes y suele costar 1 o 2 tokens, y un emoji 4 bytes y 2 o 3 tokens.
- * @param {...unknown} textos
- */
-export function estimarTokens(...textos) {
-  let ascii = 0;
-  let bytesNoAscii = 0;
-  for (const t of textos) {
-    const s = String(t ?? '');
-    const resto = s.replace(/[\x00-\x7f]/g, '');
-    ascii += s.length - resto.length;
-    if (resto.length > 0) bytesNoAscii += Buffer.byteLength(resto, 'utf8');
-  }
-  return Math.ceil(ascii / 3) + Math.ceil(bytesNoAscii / 2);
-}
+const mensajeCortada = (ms, intentos = 1) => `la llamada superó el tiempo máximo (${Math.round(ms / 1000)} s) y se canceló${intentos > 1 ? ` (${intentos} intentos cancelados por tiempo; cada uno pudo cobrarse)` : ''}; el tiempo se cambia con llm.timeout_s en .sdd/sdd.config.yaml`;
 
 /** Por encima de este tamaño de petición (caracteres) el tiempo por intento crece, 1 s por cada 1000. */
 const CARACTERES_SIN_RECARGO = 30_000;
@@ -150,9 +136,14 @@ export class AgentRegistry {
     }
   }
 
-  get(name)         { return this.agents.get(name); }
+  /** Un agente retirado se atiende con las instrucciones de su sustituto y conserva su nombre (E6-01). */
+  get(name) {
+    const sustituto = ALIAS_RETIRADOS.find((a) => a.tipo === 'agente' && a.nombre === name)?.sustituto.archivo;
+    const def = sustituto ? this.agents.get(sustituto) : undefined;
+    return def ? { ...def, name } : this.agents.get(name);
+  }
   getOrThrow(name)  {
-    const def = this.agents.get(name);
+    const def = this.get(name);
     if (!def) throw new Error(`Agente no encontrado: "${name}". Registrados: ${[...this.agents.keys()].join(', ')}`);
     return def;
   }
@@ -164,13 +155,14 @@ export class AgentRegistry {
 /**
  * Ejecuta `intento` con tiempo máximo POR INTENTO, cada uno con su propio AbortController (la señal
  * de un intento cancelado no sirve para el siguiente). El tiempo total queda acotado a dos intentos.
- * Una cancelación por tiempo se reintenta como mucho una vez; cada intento cancelado pudo cobrarse,
+ * Una cancelación por tiempo se reintenta como mucho una vez (ninguna con `reintentarTrasTiempo: false`); cada intento cancelado pudo cobrarse,
  * así que se estima su entrada con `estimarEntrada` y se devuelve acumulada.
  * @param {(signal: AbortSignal) => Promise<any>} intento
- * @param {{ porIntentoMs: number, estimarEntrada: () => number, maxIntentos?: number, backoffMs?: number }} o
+ * @param {{ porIntentoMs: number, estimarEntrada: () => number, maxIntentos?: number, backoffMs?: number, reintentarTrasTiempo?: boolean, antesDeReintentar?: () => boolean }} o
+ *   `antesDeReintentar`: la cancelada pudo cobrarse; `false` si repetirla ya no cabe en el tope de gasto
  * @returns {Promise<any>}
  */
-async function conReintentos(intento, { porIntentoMs, estimarEntrada, maxIntentos = 3, backoffMs = 1000 }) {
+async function conReintentos(intento, { porIntentoMs, estimarEntrada, maxIntentos = 3, backoffMs = 1000, reintentarTrasTiempo = true, antesDeReintentar }) {
   const inicio = Date.now();
   const totalMs = porIntentoMs * 2;
   let canceladas = 0;
@@ -196,7 +188,8 @@ async function conReintentos(intento, { porIntentoMs, estimarEntrada, maxIntento
       if (cortada) {
         canceladas++;
         tokensCancelados += estimarEntrada();
-        if (canceladas > 1) break;          // un solo reintento tras tiempo agotado
+        if (canceladas > 1 || !reintentarTrasTiempo) break;   // como mucho un reintento tras tiempo agotado
+        if (antesDeReintentar?.() === false) break;
       } else {
         if (!isRetryable(err) || n === maxIntentos) break;
         espera = backoffMs * n;
@@ -209,22 +202,35 @@ async function conReintentos(intento, { porIntentoMs, estimarEntrada, maxIntento
   return { ok: false, error, ultimaCortada, canceladas, tokensCancelados };
 }
 
-/** Campos que acompañan a un resultado cuando hubo intentos cancelados por tiempo. */
+/** Campos que acompañan a un resultado cuando hubo intentos cancelados por tiempo, o si no se llamó por el tope del día. */
 function datosCancelados(c) {
-  return c.canceladas > 0
-    ? { abortada: true, tokensEstimados: c.tokensCancelados, intentosCancelados: c.canceladas }
-    : {};
+  return {
+    ...(c.canceladas > 0 ? { abortada: true, tokensEstimados: c.tokensCancelados, intentosCancelados: c.canceladas } : {}),
+    ...(c.error instanceof ErrorTopeDeSuscripcion ? { topeAlcanzado: true } : {}),
+  };
 }
 
-function isRetryable(err) {
-  if (err instanceof Error) {
-    const msg = err.message.toLowerCase();
-    return msg.includes('429') || msg.includes('rate limit') ||
-           msg.includes('timeout') || msg.includes('econnreset') ||
-           msg.includes('enotfound') || msg.includes('503');
-  }
-  return false;
+/** Estados HTTP que se reintentan: demasiadas peticiones, tiempo del servidor y fallos 5xx. */
+const ESTADOS_REINTENTABLES = new Set([408, 429, 500, 502, 503, 504, 529]);
+/** Códigos de error de red que se reintentan (en el error o en su `cause`, como los da `fetch`). */
+const CODIGOS_RED_REINTENTABLES = new Set(['ECONNRESET', 'ENOTFOUND', 'ETIMEDOUT', 'ECONNREFUSED', 'EAI_AGAIN', 'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT']);
+
+/**
+ * AY-09: decide por el estado del error (`status`) o por el código de red, nunca por una palabra
+ * del mensaje (un texto que cite «429» no es un 429).
+ * @param {unknown} err
+ */
+export function esReintentable(err) {
+  if (!(err instanceof Error)) return false;
+  const e = /** @type {any} */ (err);
+  const estado = Number(e.status ?? e.statusCode);
+  if (Number.isInteger(estado) && estado > 0) return ESTADOS_REINTENTABLES.has(estado);
+  // El SDK de Anthropic marca los fallos de conexión por la clase del error, sin estado
+  if (e.name === 'APIConnectionError' || e.name === 'APIConnectionTimeoutError') return true;
+  const codigo = e.code ?? e.cause?.code;
+  return typeof codigo === 'string' && CODIGOS_RED_REINTENTABLES.has(codigo);
 }
+const isRetryable = esReintentable;
 
 export class LlmAgentAdapter {
   /**
@@ -237,13 +243,14 @@ export class LlmAgentAdapter {
   constructor(definition, apiKey, globalTimeoutMs, cwd, provider) {
     this.definition      = definition;
     this.cwd             = cwd ?? process.cwd();
-    // `llm.timeout_s` de sdd.config.yaml (validado); sin él, 120 s
-    this.globalTimeoutMs = globalTimeoutMs ?? leerTimeoutLlmMs(this.cwd) ?? DEFAULT_GLOBAL_TIMEOUT_MS;
+    // `llm.timeout_s` de sdd.config.yaml (validado); sin él, 120 s, o 600 s con suscripción
+    const propio = globalTimeoutMs ?? leerTimeoutLlmMs(this.cwd);
     // El provider se crea una vez y se reutiliza por instancia
     this._provider = provider ?? crearProvider({
       cwd: this.cwd,
       config: apiKey ? { api_key: apiKey } : {},
     });
+    this.globalTimeoutMs = propio ?? (porSuscripcion(this._provider) ? TIMEOUT_SUSCRIPCION_MS : DEFAULT_GLOBAL_TIMEOUT_MS);
   }
 
   async execute(ctx) {
@@ -274,8 +281,10 @@ export class LlmAgentAdapter {
         userPrompt:   ctx.userPrompt,
         maxTokens:    8192,
         signal,
+        // Quien lanza un programa lo usa para no cortarlo antes que esta señal
+        tiempoMs:     porIntentoMs,
       }),
-      { porIntentoMs, estimarEntrada },
+      { porIntentoMs, estimarEntrada, reintentarTrasTiempo: !porSuscripcion(this._provider), antesDeReintentar: ctx.antesDeReintentar },
     );
 
     if (c.ok) {
@@ -319,7 +328,7 @@ export class LlmAgentAdapter {
  * prompt de sistema, mismo tiempo máximo y mismos reintentos, pero con la lista de mensajes y
  * las herramientas en lugar de un único mensaje.
  * @this {LlmAgentAdapter}
- * @param {{ mensajes: any[], herramientas: any[], extraContext?: string }} ctx
+ * @param {{ mensajes: any[], herramientas: any[], extraContext?: string, antesDeReintentar?: () => boolean }} ctx
  */
 LlmAgentAdapter.prototype.conversar = async function conversar(ctx) {
   const start = Date.now();
@@ -347,7 +356,7 @@ LlmAgentAdapter.prototype.conversar = async function conversar(ctx) {
       model: modelAlias, systemPrompt,
       mensajes: ctx.mensajes, herramientas: ctx.herramientas, maxTokens: 8192, signal,
     }),
-    { porIntentoMs, estimarEntrada },
+    { porIntentoMs, estimarEntrada, reintentarTrasTiempo: !porSuscripcion(this._provider), antesDeReintentar: ctx.antesDeReintentar },
   );
   if (c.ok) {
     const result = c.result;
@@ -372,9 +381,4 @@ export function createAgentRegistry(forgeRoot) {
   const registry = new AgentRegistry();
   registry.load(path.join(forgeRoot, 'agents'));
   return registry;
-}
-
-/** @param {object} def @param {string} [apiKey] */
-export function createAgent(def, apiKey) {
-  return new LlmAgentAdapter(def, apiKey);
 }

@@ -1,0 +1,58 @@
+﻿INSTALAR FRAGUA EN WINDOWS
+
+Fragua es experimental: no la uses con trabajo que no puedas perder.
+Este instalador no se ha probado todavía en un Windows recién instalado ni con
+personas que no usen la terminal. Si algo no se entiende, el fallo es nuestro:
+cuéntalo en https://github.com/carlos060798/FORGE/issues
+
+CÓMO SE USA
+
+1. Si descargaste un .zip, pulsa sobre él con el botón derecho y elige
+   «Extraer todo». No lo abras desde dentro del .zip.
+2. Haz doble clic en «Instalar Fragua».
+3. Lee cada paso y responde. Escribe S para sí o N para no, y pulsa Intro.
+4. Al terminar tendrás en el escritorio un acceso «Fragua - (tu carpeta)».
+   Ábrelo para seguir.
+
+Hace falta internet, también si el paquete de Fragua viene en esta carpeta.
+Necesitas además un asistente de código, con tu cuenta: Claude Code o Codex.
+El instalador no lo pone.
+
+SI WINDOWS MUESTRA UN AVISO
+
+Es normal que diga «Windows protegió su PC» o que no conoce al editor. El
+instalador no está firmado: firmar demuestra quién hizo un programa, y este
+proyecto todavía no tiene esa firma. El aviso dice la verdad: Windows no puede
+saber si es de fiar, y nosotros tampoco podemos demostrártelo desde aquí.
+
+Antes de seguir:
+- Comprueba que lo descargaste de https://github.com/carlos060798/FORGE
+- Si te llegó por correo, por un chat o desde otra página, no lo abras.
+- Si quieres mirarlo o pedir a alguien que lo mire, son archivos de texto: botón
+  derecho, «Editar» o «Abrir con», Bloc de notas.
+
+Si decides seguir, el aviso tiene «Más información» y después «Ejecutar de
+todas formas». Si dudas, elige «No ejecutar» y pide ayuda.
+No desactives SmartScreen, el antivirus ni ninguna otra protección. Si tu
+Windows no ofrece la opción de seguir, o el equipo es del trabajo o de estudios,
+no lo fuerces: usa otro equipo o habla con quien lo administra.
+
+QUÉ HACE Y QUÉ NO
+
+- Si falta Node.js (el programa que Fragua necesita), te lo explica y te
+  pregunta. Node.js sí puede pedir permiso de administrador.
+- Instala Fragua solo para tu usuario. La versión es la 5.0.0-beta.3, descargada
+  de npm (el almacén público de donde sale). Antes de instalarla comprueba que
+  es exactamente la que se esperaba.
+- Si en esta carpeta hay un paquete fragua-(versión).tgz con su archivo .sha256,
+  usa ese. Esa huella detecta un archivo estropeado; no demuestra quién lo hizo,
+  porque viaja con él.
+- Prepara la carpeta que elijas. No borra tus archivos.
+- No cambia la seguridad del equipo, el registro ni el PATH. Windows bloquea por
+  defecto los guiones de PowerShell; este se abre con permiso solo para su
+  ventana.
+
+QUITARLA
+
+Doble clic en «Desinstalar Fragua». Pregunta carpeta por carpeta y no borra tu
+trabajo. Node.js se queda. Si borraste estos archivos, descárgalos otra vez.

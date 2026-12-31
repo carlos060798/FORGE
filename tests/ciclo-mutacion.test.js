@@ -372,7 +372,7 @@ function ejecutorFalso() {
 }
 
 function proyecto(pruebas = "// FUERTE\n", extra = {}) {
-  return escribir(tmp("forge-mut-"), { "package.json": "{\"type\":\"module\"}", "src/suma.js": IMPL, "tests/suma.test.js": pruebas, ...extra });
+  return escribir(tmp("forge-mut-"), { "package.json": "{\"type\":\"module\",\"scripts\":{\"test\":\"node --test\"}}", "src/suma.js": IMPL, "tests/suma.test.js": pruebas, ...extra });
 }
 
 describe("medirMutacion", () => {
@@ -440,11 +440,12 @@ describe("medirMutacion", () => {
     assert.deepEqual(huellas(cwd), antes);
   });
 
-  test("detectada es fallo o tiempo agotado; un pase es un sobreviviente", async () => {
+  test("detectada es un fallo de prueba; el tiempo agotado se cuenta aparte (E2-04); un pase es un sobreviviente", async () => {
     const guion = [{ ...PASE }, { ...FALLO }, { exitCode: null, timedOut: true, stdout: "", stderr: "" }, { ...PASE }, { ...FALLO, exitCode: 2 }, { ...PASE }, { ...FALLO }];
     const r = await medirMutacion({ cwd: proyecto(), archivos: ["src/suma.js"], runner: { test: async () => guion.shift() } });
-    assert.equal(r?.probadas, 6);
-    assert.equal(r?.detectadas, 4);
+    assert.equal(r?.probadas, 5);
+    assert.equal(r?.detectadas, 3);
+    assert.equal(r?.tiempoAgotado, 1);
     assert.equal(r?.sobrevivientes.length, 2);
     assert.equal(r?.parcial, false);
   });
@@ -722,8 +723,9 @@ describe("configuración — motor.mutacion*", () => {
   });
 
   test("se leen del archivo", () => {
-    const m = leerConfigCiclo(conYaml("motor:\n  mutacion: exigir   # estricto\n  mutacion_minima: 0.8\n  mutacion_max: 4\n  mutacion_timeout_s: 60\n")).motor;
-    assert.deepEqual([m.mutacion, m.mutacion_minima, m.mutacion_max, m.mutacion_timeout_s], ["exigir", 0.8, 4, 60]);
+    const m = leerConfigCiclo(conYaml("motor:\n  mutacion: exigir   # estricto\n  mutacion_minima: 0.8\n  mutacion_max: 14\n  mutacion_timeout_s: 600\n")).motor;
+    // E1-01 (P10): los umbrales solo suben; bajarlos se ignora (tests/solo-endurece.test.js)
+    assert.deepEqual([m.mutacion, m.mutacion_minima, m.mutacion_max, m.mutacion_timeout_s], ["exigir", 0.8, 14, 600]);
     assert.equal(leerConfigCiclo(conYaml("motor:\n  mutacion: no\n")).motor.mutacion, "no");
     assert.equal(leerConfigCiclo(conYaml("motor:\n  mutacion_minima: 1\n")).motor.mutacion_minima, 1);
     assert.equal(leerConfigCiclo(conYaml("motor:\n  mutacion_minima: 0\n")).motor.mutacion_minima, 0);
@@ -748,13 +750,15 @@ const pruebas = (marca) => bloque("tests/suma.test.js", `// ${marca}\n`);
  * @param {{ tester: string[], coder?: string[], motor?: any, runner?: any, uso?: any, presupuesto?: any }} o
  */
 function entorno(o) {
-  const cwd = escribir(tmp("forge-mut-ciclo-"), { "package.json": "{\"type\":\"module\"}" });
+  const cwd = escribir(tmp("forge-mut-ciclo-"), { "package.json": "{\"type\":\"module\",\"scripts\":{\"test\":\"node --test\"}}" });
   const llamadas = [];
   const eventos = [];
   const guion = { arquitecto: [PLAN], tester: [...o.tester], "desarrollador-backend": [...(o.coder ?? [bloque("src/suma.js", IMPL)])] };
   const runner = o.runner ?? ejecutorFalso();
   const opciones = {
     cwd, runId: "r1", testCmd: "npm test",
+    // Quién responde: decide cuánto se aparta antes de cada llamada (como mucho, unos 0,13 USD)
+    destino: () => ({ proveedor: "anthropic", modelo: "claude-sonnet-4-6" }),
     config: { ...POR_DEFECTO, motor: { ...POR_DEFECTO.motor, grafo: "propio", ...o.motor }, presupuesto: { ...POR_DEFECTO.presupuesto, ...o.presupuesto } },
     log: { append: (type, payload, meta) => eventos.push({ type, payload, meta }) },
     aliasDe: () => "sonnet",
@@ -777,7 +781,7 @@ describe("ciclo completo — modo informar (por defecto)", () => {
 
     assert.equal(r.status, "completada");
     assert.equal(r.estado.resultado, "exito");
-    assert.deepEqual(e.nodos(), ["planner", "retriever", "qa", "coder", "sandbox", "mutacion"]);
+    assert.deepEqual(e.nodos(), ["planner", "qa", "coder", "sandbox", "mutacion"]);
     assert.equal(r.estado.mutacion?.puntuacion, 1);
     assert.equal(r.estado.mutacion?.probadas, 6);
     assert.equal(r.estado.mutacion?.refuerzos, 0);
@@ -890,7 +894,7 @@ describe("ciclo completo — modo no (CA-003-01)", () => {
     const e = entorno({ tester: [pruebas("nada")], motor: { mutacion: "no" } });
     const r = await e.ciclo().ejecutar(TAREA);
     assert.equal(r.estado.resultado, "exito");
-    assert.deepEqual(e.nodos(), ["planner", "retriever", "qa", "coder", "sandbox"]);
+    assert.deepEqual(e.nodos(), ["planner", "qa", "coder", "sandbox"]);
     assert.equal(r.estado.mutacion, null);
     assert.equal(e.runner.vistas.length, 2, "la previa de qa y la ejecución del ciclo");
     assert.ok(e.eventos.every((x) => !x.type.startsWith("ciclo:mut")));
@@ -905,7 +909,7 @@ describe("ciclo completo — modo exigir", () => {
     const r = await e.ciclo().ejecutar(TAREA);
     assert.equal(r.estado.resultado, "exito");
     assert.deepEqual(e.agentes(), ["arquitecto", "tester", "desarrollador-backend"]);
-    assert.deepEqual(e.nodos(), ["planner", "retriever", "qa", "coder", "sandbox", "mutacion"]);
+    assert.deepEqual(e.nodos(), ["planner", "qa", "coder", "sandbox", "mutacion"]);
   });
 
   test("CA-003-03: bajo el mínimo, el agente de pruebas recibe la lista de no detectados y refuerza una vez; si basta, éxito", async () => {
@@ -913,7 +917,7 @@ describe("ciclo completo — modo exigir", () => {
     const r = await e.ciclo().ejecutar(TAREA);
 
     assert.equal(r.estado.resultado, "exito");
-    assert.deepEqual(e.nodos(), ["planner", "retriever", "qa", "coder", "sandbox", "mutacion", "refuerzo", "sandbox", "mutacion"]);
+    assert.deepEqual(e.nodos(), ["planner", "qa", "coder", "sandbox", "mutacion", "refuerzo", "sandbox", "mutacion"]);
     assert.deepEqual(e.agentes(), ["arquitecto", "tester", "desarrollador-backend", "tester"]);
     assert.equal(r.estado.mutacion?.puntuacion, 1);
     assert.equal(r.estado.mutacion?.refuerzos, 1);
@@ -980,7 +984,7 @@ describe("ciclo completo — modo exigir", () => {
     const r = await e.ciclo().ejecutar(TAREA);
 
     assert.equal(r.estado.resultado, "exito");
-    assert.deepEqual(e.nodos(), ["planner", "retriever", "qa", "coder", "sandbox", "mutacion", "refuerzo", "sandbox", "coder", "sandbox", "mutacion"]);
+    assert.deepEqual(e.nodos(), ["planner", "qa", "coder", "sandbox", "mutacion", "refuerzo", "sandbox", "coder", "sandbox", "mutacion"]);
     assert.deepEqual(r.estado.ejecuciones.map((x) => x.categoria), ["pass", "fail", "pass"]);
     assert.equal(r.estado.iteracion, 3);
     assert.equal(readFileSync(join(e.cwd, "src/suma.js"), "utf8"), IMPL_V2);
@@ -1039,9 +1043,9 @@ describe("ciclo completo — modo exigir", () => {
   });
 
   test("el refuerzo cuenta para el presupuesto, y no se inicia con el tope agotado", async () => {
-    // Cada llamada cuesta 0,03 USD: con un tope de 0,09 el refuerzo (la cuarta) ya no cabe
-    const uso = { inputTokens: 10_000, outputTokens: 0 };
-    const e = entorno({ tester: [pruebas("MEDIA"), pruebas("FUERTE")], motor: exigir, uso, presupuesto: { tope_usd: 0.09, umbral_degradacion_usd: 0.09 } });
+    // Cada llamada cuesta 0,12 USD: con un tope de 0,42 el refuerzo (la cuarta) ya no cabe
+    const uso = { inputTokens: 40_000, outputTokens: 0 };
+    const e = entorno({ tester: [pruebas("MEDIA"), pruebas("FUERTE")], motor: exigir, uso, presupuesto: { tope_usd: 0.42, umbral_degradacion_usd: 0.42 } });
     const r = await e.ciclo().ejecutar(TAREA);
     assert.equal(r.estado.revision?.motivo, "presupuesto");
     assert.equal(r.estado.revision?.reanudarEn, "refuerzo");
@@ -1050,7 +1054,7 @@ describe("ciclo completo — modo exigir", () => {
     const seguido = await e.ciclo().ejecutar(TAREA, { decision: "continuar", presupuestoExtra: 1 });
     assert.equal(seguido.estado.resultado, "exito");
     assert.equal(seguido.estado.presupuesto.llamadas, 4);
-    assert.ok(Math.abs(seguido.estado.presupuesto.gastado_usd - 0.12) < 1e-9);
+    assert.ok(Math.abs(seguido.estado.presupuesto.gastado_usd - 0.48) < 1e-9);
   });
 
   test("si el entorno falla al medir, se pregunta; «continuar» repite la medición sin llamar a ningún modelo", async () => {

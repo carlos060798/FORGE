@@ -28,6 +28,7 @@ function proyecto(yaml) {
 const BASE_MOTOR = { modo: 'ciclo', grafo: 'auto', recuperador: 'archivos', embeddings: 'hash', embeddings_modelo: 'nomic-embed-text', nivel_maximo: 'opus', max_iteraciones: 5, sin_progreso: 3, contexto_max_bytes: 65536, implementador: 'bloque', turnos_max: 30, turnos_pruebas_max: 5, mutacion: 'informar', mutacion_minima: 0.6, mutacion_max: 10, mutacion_max_archivos: 5, mutacion_min_concluyentes: 3, mutacion_timeout_s: 300,
   // Añadidas después por la spec 2026-12-06-agnosticismo-y-contexto-medible (compactación del historial y memoria en el prompt): claves
   // nuevas con valor de serie; escritas a mano para que cambiar el valor rompa la caracterización.
+  trabajar_en: 'carpeta',   // ADR-100: construir en una copia es opcional
   compactacion: 'si', compactacion_umbral_bytes: 196608, compactacion_conservar_turnos: 4, memoria_en_prompt: 'si', memoria_max_bytes: 4096 };
 const BASE_SANDBOX = { cpus: 1, memoria: '512m', pids: 256, timeout_s: 120, salida_max_bytes: 1048576, runtime: '' };
 // Añadida después por la spec 2026-12-05-revision-y-seguridad-en-el-ciclo (ADR-74): sección nueva, apagada sin `revision:`

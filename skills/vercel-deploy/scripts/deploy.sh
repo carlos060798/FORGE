@@ -44,7 +44,7 @@ PERFIL=${PERFIL//[!A-Za-z0-9._-]/}
 command -v git > /dev/null || fallar 4 "git no está instalado"
 command -v vercel > /dev/null || fallar 4 "la CLI de Vercel no está instalada (npm i -g vercel)"
 git rev-parse --is-inside-work-tree > /dev/null 2>&1 || fallar 4 "este directorio no es un repositorio git"
-if [ -L .sdd ] || [ -L "$REGISTRO_DESPLIEGUES" ]; then fallar 4 "«$REGISTRO_DESPLIEGUES» es un enlace: no se escribe a través de él"; fi
+if [ -L .sdd ] || [ -L "$REGISTRO_DESPLIEGUES" ]; then fallar 4 "«${REGISTRO_DESPLIEGUES}» es un enlace: no se escribe a través de él"; fi
 
 # ── Comprobaciones previas ───────────────────────────────────────────────────
 paso "Comprobaciones previas"

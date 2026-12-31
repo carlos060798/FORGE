@@ -29,12 +29,14 @@ describe("los cinco datos del perfil: forma en todos los perfiles", () => {
     });
   }
 
-  test("solo Claude Code declara los datos que son suyos; en las demás herramientas no hay nada (ausente o null)", () => {
+  test("los datos propios de Claude Code no aparecen en las demás herramientas (salvo las señales de entorno de Codex)", () => {
     for (const clave of CLAVES_PERFIL.filter((c) => c !== "claude")) {
       const p = /** @type {any} */ (PERFILES[clave]);
       assert.ok(p.hooks?.plantillaPaquete == null, `${clave}: hooks.plantillaPaquete`);
       assert.ok(p.hooks?.versionMinima == null, `${clave}: hooks.versionMinima`);
-      assert.deepEqual([...(p.senalesDeEntorno ?? [])], [], `${clave}: senalesDeEntorno`);
+      // Codex tiene las suyas: sin ellas sus órdenes contaban como de una persona
+      const suyas = clave === "codex" ? ["CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED", "CODEX_THREAD_ID"] : [];
+      assert.deepEqual([...(p.senalesDeEntorno ?? [])], suyas, `${clave}: senalesDeEntorno`);
       assert.deepEqual([...(p.senalesEnHooks ?? [])], [], `${clave}: senalesEnHooks`);
       assert.ok(p.identidadAgente == null, `${clave}: identidadAgente`);
       assert.deepEqual([...(p.mcp?.rutasAntiguas ?? [])], [], `${clave}: mcp.rutasAntiguas`);

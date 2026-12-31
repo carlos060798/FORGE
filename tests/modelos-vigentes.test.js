@@ -65,7 +65,7 @@ describe("R002: la tabla de precios", () => {
 
 describe("R003: documentación y ejemplos", () => {
   test("CA-003-01: runtime, architecture, guía y effort-router listan los nuevos como valores por defecto", () => {
-    for (const r of ["docs/runtime.md", "docs/architecture.md", "docs/guia-desde-cero/06-ejemplos.md", "skills/effort-router/SKILL.md"]) {
+    for (const r of ["docs/runtime.md", "docs/architecture.md", "skills/effort-router/SKILL.md"]) {
       // Una skill puede llevar la tabla en un documento de referencia: cuenta el conjunto de SKILL.md y lo que enlaza en references/
       // (spec 2026-12-02-salidas-y-textos-instalados-honestos, CA-001-02). Los identificadores viejos no pueden estar en ninguno
       const t = conReferencias(r);

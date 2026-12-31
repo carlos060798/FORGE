@@ -9,6 +9,10 @@ agentes_participantes: []
 
 # Plan Técnico: [TITULO_SPEC]
 
+<!-- Cada tarea cita la sección de este plan que necesita por su título (campo `seccion_plan`, p. ej.
+     «8. Contratos de API», o una lista de títulos): no repitas títulos y no los cambies sin actualizar las tareas.
+     Quien escribe las pruebas ve solo las secciones citadas: deja ahí los formatos que necesita. -->
+
 ## 1. Resumen Ejecutivo
 
 [3-5 frases. Qué se va a construir técnicamente, con qué tecnología, en qué archivos principales.]
@@ -25,6 +29,25 @@ agentes_participantes: []
 ## 3. Enfoque Técnico
 
 [2-4 párrafos del enfoque elegido y por qué.]
+
+### Diagramas (si aplica)
+<!-- Si el plan toca varios componentes o un modelo de datos, añade los diagramas (skill diagramas), cada uno con su
+     versión en texto debajo. Si no aplica, borra esta subsección. -->
+
+**Arquitectura:**
+```mermaid
+flowchart LR
+  cliente[Cliente] -->|pide| servicio[Servicio]
+  servicio -->|lee y guarda| datos[(Datos)]
+```
+En texto: [quién llama a quién y para qué].
+
+**Datos:**
+```mermaid
+erDiagram
+  ENTIDAD_A ||--o{ ENTIDAD_B : tiene
+```
+En texto: [entidades, relaciones y cardinalidad].
 
 ## 4. Decisiones Técnicas
 
@@ -150,3 +173,25 @@ agentes_participantes: []
 
 ### Seguridad
 [Consideraciones]
+
+## 18. Contrato de despliegue
+
+<!-- Rellénalo si el plan publica algo. Si no se publica nada, borra esta sección. -->
+
+| Campo | Valor |
+|-------|-------|
+| Entornos | [nombres; cuál es producción] |
+| Criterio de éxito | [comprobable: dirección que responde, orden que sale con 0] |
+| Vuelta atrás | [orden o pasos exactos; si se ha probado; qué datos no se recuperan] |
+| Señales a vigilar | [errores, tiempos o registros, y durante cuánto] |
+| Secretos | [nombre y dónde vive cada uno; nunca su valor] |
+| Quién confirma | [persona que autoriza cada acción sobre producción] |
+
+## 19. Cómo se abre
+
+<!-- Lo lee `fragua abrir` para enseñar lo construido. Orden: una sola, sin «&&». Dirección: solo si el programa no
+     usa la variable PORT ni escribe su dirección al arrancar. Una página con index.html, una biblioteca o una
+     herramienta de terminal no lo necesitan: borra esta sección. -->
+
+- **Orden para arrancar:** `[npm start, python app.py…]`
+- **Dirección:** `[http://localhost:3000]`

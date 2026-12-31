@@ -223,7 +223,7 @@ export class GeminiProvider extends LlmProvider {
       return await llamar(url, { method: 'POST', headers, body: JSON.stringify(cuerpo), signal, redirect: 'error' });
     } catch (e) {
       // El mensaje de un fallo de red no debe llevar la clave
-      if (e instanceof Error && e.message !== this._redactar(e.message)) throw new Error(this._redactar(e.message));
+      if (e instanceof Error && e.message !== this._redactar(e.message)) throw Object.assign(new Error(this._redactar(e.message)), { code: /** @type {any} */ (e).code ?? /** @type {any} */ (e).cause?.code });
       throw e;
     }
   }

@@ -182,5 +182,8 @@ describe('stub inconfundible y metadatos de honestidad (HU-004, HU-005)', () => 
     const res = crearResultado({ veredicto: 'pasa', comando: 'npm test' });
     res.registro = { id: r.id, archivo: r.archivo, garantia: r.garantia };
     assert.match(textoDelResultado(res), /Garantía: G1 local · firma local, no verificable por terceros/);
+    const claro = textoDelResultado(res, { claro: true });
+    assert.match(claro, /Hasta dónde llega: Las pruebas se ejecutaron de verdad, con alguna garantía de menos\./);
+    assert.doesNotMatch(claro, /\bG1\b/);
   });
 });

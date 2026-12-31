@@ -25,7 +25,7 @@ const hayBash = spawnSync("bash", ["-c", "exit 0"]).status === 0;
 describe("CA-008-06: /sdd.modo no altera motor.modo y sale con el código correcto", () => {
   const md = leer("commands/sdd.modo.md");
   const verificacion = bloquesBash(md).find((b) => /grep -q "\^sesion:"/.test(b));
-  const cambio = bloquesBash(md).find((b) => /sed -i/.test(b));
+  const cambio = bloquesBash(md).find((b) => /sed -i\.bak/.test(b));
 
   /** @param {string} configTexto @param {string} modo */
   function correr(configTexto, modo) {

@@ -434,7 +434,7 @@ describe("sandbox.runtime con Docker real", { skip: !activo && "requiere FORGE_T
     const r = spawnSync(process.execPath, [CLI, "run"], { cwd: dir, encoding: "utf8", env: { ...process.env, FORGE_LLM_PROVIDER: "stub", ANTHROPIC_API_KEY: "", FORGE_RUNTIMES_PERMITIDOS: "forge-runtime-que-no-existe" }, timeout: 120_000 });
     assert.equal(r.status, 4, r.stdout + r.stderr);
     assert.match(r.stderr, /forge-runtime-que-no-existe/);
-    assert.match(r.stderr, /no empieza con un aislamiento distinto/);
+    assert.match(r.stderr, /no usa otro distinto sin decírtelo/);
     assert.ok(!existsSync(join(dir, ".sdd", "events.jsonl")), "no se ejecutó ninguna tarea");
     assert.ok(!existsSync(join(dir, ".sdd", "motor")), "no se creó sesión ni se gastó nada");
   });

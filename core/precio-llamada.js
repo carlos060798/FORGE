@@ -21,6 +21,11 @@ const TABLA_POR_TOKEN = tablaPorToken();
  */
 const PROVEEDORES_DE_PRUEBAS = new Set(['stub']);
 
+/** Vías por suscripción: no se facturan por llamada. No son «gratis»: gastan el cupo del plan y tienen su tope en tokens y llamadas. */
+const POR_SUSCRIPCION = new Set(['suscripcion-claude', 'suscripcion-codex']);
+/** @param {unknown} proveedor */
+export function esSuscripcion(proveedor) { return POR_SUSCRIPCION.has(String(proveedor)); }
+
 /** Destino de cada proveedor de modelos locales visto en esta sesión. Un destino remoto manda sobre uno local. */
 const DESTINOS = new Map();
 
@@ -74,6 +79,13 @@ export const recuento = (n) => (esRecuentoValido(n) ? n : 0);
 /** Precios de la lista incluida por proveedor y modelo, en USD por token (datos: core/precios.js). */
 export const PRECIOS_POR_PROVEEDOR = TABLA_POR_TOKEN;
 
+/**
+ * ¿Es un precio del proyecto para un modelo fuera de la tabla que la persona no permitió? (E1-01; lo marca
+ * `limitarPreciosDelProyecto`). Ese precio solo puede subir lo que se cobra y no hace «conocido» al modelo.
+ * @param {unknown} p
+ */
+const sinPermiso = (p) => /** @type {any} */ (p)?.sinPermiso === true;
+
 /** Precio que se aplica a un modelo desconocido: el más caro de la lista incluida. */
 export const PRECIO_DESCONOCIDO = precioMasCaro();
 
@@ -86,7 +98,7 @@ export const PRECIO_DESCONOCIDO = precioMasCaro();
  */
 export function tienePrecio(proveedor, modelo, configurados = {}) {
   return esSinCosto(proveedor)
-    || Object.hasOwn(configurados, modelo)
+    || (Object.hasOwn(configurados, modelo) && !sinPermiso(configurados[modelo]))
     || Object.hasOwn(PRECIOS_POR_PROVEEDOR[proveedor] ?? {}, modelo);
 }
 
@@ -100,7 +112,14 @@ export function tienePrecio(proveedor, modelo, configurados = {}) {
  * @returns {{ input: number, output: number }}
  */
 export function precioDe(proveedor, modelo, desconocido, configurados = {}) {
-  if (Object.hasOwn(configurados, modelo)) return configurados[modelo];
+  if (Object.hasOwn(configurados, modelo)) {
+    const p = configurados[modelo];
+    if (!sinPermiso(p)) return p;
+    // E1-01: un precio del proyecto sin permiso de la persona solo sube lo que se cobra
+    if (esSinCosto(proveedor)) return { input: p.input, output: p.output };
+    const caro = desconocido ?? precioMasCaro(configurados);
+    return { input: Math.max(p.input, caro.input), output: Math.max(p.output, caro.output) };
+  }
   if (esSinCosto(proveedor)) return { input: 0, output: 0 };
   const incluidos = PRECIOS_POR_PROVEEDOR[proveedor] ?? {};
   if (Object.hasOwn(incluidos, modelo)) return incluidos[modelo];
@@ -126,6 +145,9 @@ export function precioCompletoDe(proveedor, modelo, desconocido, configurados = 
   const defecto = preciosCachePorDefecto(base.input);
   if (Object.hasOwn(configurados, modelo)) {
     const cfg = configurados[modelo];
+    if (sinPermiso(cfg) && !esSinCosto(proveedor)) {
+      return { input: base.input, output: base.output, cacheWrite: Math.max(cfg.cacheWrite ?? 0, defecto.escritura), cacheRead: Math.max(cfg.cacheRead ?? 0, defecto.lectura) };
+    }
     return { input: base.input, output: base.output, cacheWrite: cfg.cacheWrite ?? defecto.escritura, cacheRead: cfg.cacheRead ?? defecto.lectura };
   }
   if (esSinCosto(proveedor)) return { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };

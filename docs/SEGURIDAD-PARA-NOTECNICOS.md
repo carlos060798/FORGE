@@ -1,17 +1,19 @@
 # Qué protege Fragua y qué no (sin jerga)
 
 > Tipo: Explicación
-> Última revisión: 2026-12-02 (sección 2 y herramientas; el resto, 2026-11-10 contra el commit 55a9dd9)
+> Última revisión: 2026-12-30 (dónde corren las pruebas y órdenes que detiene el guardián, contra el código de la 5.0.0-beta.4); herramientas, 2026-12-02; el resto, 2026-11-10 contra el commit 55a9dd9
 
 Este texto es para quien usa Fragua y no es especialista en seguridad. Dice qué impide el software, qué intenta impedir sin garantizarlo y qué no cubre. La versión técnica y las pruebas están en [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md), [../SECURITY.md](../SECURITY.md) y [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Si este texto y esas fuentes discrepan, mandan ellas.
 
-La versión anterior de este archivo trataba de tokens de GitHub y Vercel de un producto anterior (SDD-ES). Se retiró entera: no describía el código actual.
+La versión anterior de este archivo trataba de tokens de GitHub y Vercel de un producto anterior. Se retiró entera: no describía el código actual.
 
 ## 1. El contenedor sin red (solo en el ciclo verificado)
 
 **Primero, lo importante:** si tu especificación dice `pruebas_en: equipo` (lo que proponen las especificaciones nuevas), el código que escribe el modelo se ejecuta **en tu ordenador, sin ningún contenedor**, y puede leer y cambiar tus archivos. Lo que sigue solo vale si eliges aislarlas.
 
-Con `pruebas_en: docker` (o sin el campo), y siempre con `fragua verificar`, las pruebas del código generado corren dentro de un contenedor Docker. Los argumentos con los que se lanza están en `argvRun` (`core/sandbox/politica.js`), y una prueba los compara sin necesitar Docker. Entre ellos:
+Lo mismo pasa con `fragua comprobar --sin-aislar`: las pruebas corren en tu ordenador, con tus permisos y con red. Lo eliges tú cada vez, con un código en tu terminal; un agente solo puede usarlo si la especificación que aprobaste ya dice `pruebas_en: equipo`.
+
+Con `pruebas_en: docker` (o sin el campo), con `fragua comprobar` sin esa opción y siempre con `fragua verificar`, las pruebas del código generado corren dentro de un contenedor Docker. Los argumentos con los que se lanza están en `argvRun` (`core/sandbox/politica.js`), y una prueba los compara sin necesitar Docker. Entre ellos:
 
 | Argumento | Efecto |
 |---|---|
@@ -35,6 +37,7 @@ Qué NO cubre:
 El guardián es un programa (`guardian/pre-tool-guard.js`, con las reglas en `core/evidencia/guardian-reglas.js`) que revisa cada acción del agente antes de que se ejecute y puede bloquearla. En Claude Code, Codex, Antigravity y opencode se activa solo; en las demás herramientas, solo si lo pides al instalar con `--con-hooks` (abajo). Bloquea, entre otras cosas (lista completa en [hooks.md](hooks.md)):
 
 - Comandos destructivos: borrados recursivos de la raíz, de tu carpeta personal o del directorio actual, `git push` forzado, `git reset --hard`, `chmod 777`.
+- Borrados de datos que reconoce por su texto: vaciar o eliminar una base de datos, un volumen de Docker, un almacén en la nube o un repositorio de GitHub. Según la orden y la herramienta, te pregunta o la bloquea. No ve lo que borra un programa o un archivo de órdenes que se ejecuta después.
 - Escribir en archivos de secretos (`.env`, salvo `.env.example`) o en la clave de estado de usuario.
 - Escribir en su propia configuración (sus archivos, el registro de hooks y lo que puede apagarlo en cada herramienta, las carpetas de agentes, comandos y skills, `.git`) y en la configuración de calidad protegida (por ejemplo `tsconfig.json`).
 - Todo `Bash` o `PowerShell` si el nivel de ejecución es `sandbox`.
@@ -42,11 +45,11 @@ El guardián es un programa (`guardian/pre-tool-guard.js`, con las reglas en `co
 Cómo leerlo:
 
 - **Falla cerrado solo en tres casos**: si no puede leer el evento, si no carga sus módulos o si el evento no trae el nombre de la herramienta, bloquea (`fallarCerrado`). Sin Node 20 o superior, la versión `.sh` también bloquea. Fuera de esos casos no hay garantía general.
-- **Analiza texto.** El propio archivo dice que es «una RED DE SEGURIDAD, no un límite». Alias, funciones de shell, `eval` o un script que se ejecuta después y hace el daño no se resuelven. Tampoco resuelve una variable usada como comando, un comando decodificado al ejecutarse, ni un comodín sobre un archivo secreto (`cat .en*` pasa).
+- **Analiza texto.** El propio archivo dice que es «una RED DE SEGURIDAD, no un límite». Alias, funciones de shell, `eval` o un script que se ejecuta después y hace el daño no se resuelven. Tampoco resuelve una variable usada como comando ni un comando decodificado al ejecutarse.
 - **No mira todo:** no evalúa las búsquedas web; de las herramientas de servidores MCP solo mira las órdenes y las rutas de archivo que reconoce por el nombre del campo; y un `Glob` que no nombra archivos sensibles pasa. El agente puede escribir `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.mcp.json` y algunas declaraciones de otras herramientas (`opencode.json`, `.vscode/mcp.json`).
 - **Si instalaste antes**, tu proyecto conserva la copia vieja de las reglas hasta que ejecutes `fragua update`.
 - **Sin Docker, el código generado corre en tu propio equipo**, sin aislamiento: el guardián no lo sustituye.
-- Las reglas por agente (agentes de solo lectura) dependen de saber qué agente actúa: en Claude Code, la variable `CLAUDE_AGENT_NAME`; en las demás herramientas, `FRAGUA_AGENTE` o `--agente`. Si la herramienta no la entrega, el guardián lo avisa y esas reglas quedan desactivadas.
+- Las reglas por agente (agentes de solo lectura) dependen de saber qué agente actúa: en Claude Code, la variable `CLAUDE_AGENT_NAME`; en las demás herramientas, `FRAGUA_AGENTE` o `--agente`; y en cualquiera, el agente que nombra el evento de la herramienta (`agent_type`, si lo manda; no visto en una sesión real). Si la herramienta no la entrega, el guardián lo avisa y esas reglas quedan desactivadas.
 - `FRAGUA_EDITAR_GUARDIAN=1` (o `FORGE_EDITAR_GUARDIAN=1`) apaga la protección de sus propios archivos. Solo debe fijarla una persona al abrir su herramienta.
 - **En otras herramientas** (Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf, opencode) se instala sin pedirlo en Codex, Antigravity y opencode, y en las demás solo con `--con-hooks`. Necesita Node en esa herramienta, no la orden `fragua`. En Gemini CLI y Windsurf, si el hook falla la acción **continúa**; en Codex y Antigravity un error del guardián bloquea, pero si la herramienta no llega a lanzarlo la acción **continúa**; Codex y Gemini CLI además te piden aprobarlo. Kiro, Zed y Goose no tienen guardián. Nadie lo ha visto bloquear dentro de una sesión de esas herramientas ([GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md), [ANFITRIONES.md](ANFITRIONES.md)).
 

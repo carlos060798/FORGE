@@ -11,8 +11,6 @@ import { join, relative, sep } from "node:path";
 
 import { bus } from "../core/event-bus.js";
 import { SessionBudget, PRECIO_DESCONOCIDO, PRECIOS_POR_PROVEEDOR } from "../core/session-budget.js";
-import { esNivel } from "../core/llm-providers/niveles.js";
-import { NIVELES_DEL_ASISTENTE, aplicarNivelAlYaml } from "../cli/comandos/instalar.js";
 import { modeloValido } from "../cli/comandos/doctor.js";
 import { ROOT } from "./instalacion-ayudas.js";
 
@@ -108,60 +106,6 @@ describe("HU-002: doctor valida con los niveles neutrales", () => {
 
   test("CA-002-02: un valor que no es ninguno de ellos no es válido", () => {
     for (const v of ["inventado-9", "", "claude", "SONNET "]) assert.equal(modeloValido(v), false, JSON.stringify(v));
-  });
-});
-
-describe("HU-003: el asistente guiado ofrece niveles neutrales", () => {
-  const YAML = [
-    "agentes:",
-    "  arquitecto:",
-    "    modelo: opus  # decisiones difíciles",
-    "  tester:",
-    "    modelo: sonnet",
-    "  documentador:",
-    "    modelo: haiku",
-    "  otro:",
-    "    modelo: gpt-4o   # identificador directo",
-    "  neutro:",
-    "    modelo: alto",
-    "",
-  ].join("\n");
-
-  test("CA-003-01: los niveles que ofrece son neutrales y ninguno es un modelo", () => {
-    assert.deepEqual([...NIVELES_DEL_ASISTENTE], ["alto", "medio", "economico"]);
-    for (const n of NIVELES_DEL_ASISTENTE) { assert.ok(esNivel(n), n); assert.ok(!/claude/i.test(n), n); }
-  });
-
-  test("CA-003-02: `alto` no cambia nada", () => {
-    assert.equal(aplicarNivelAlYaml(YAML, "alto"), YAML);
-  });
-
-  test("CA-003-02: `medio` baja lo que está por encima, conserva el juego de nombres y los comentarios", () => {
-    const r = aplicarNivelAlYaml(YAML, "medio");
-    assert.match(r, /modelo: sonnet {2}# decisiones difíciles/);
-    assert.match(r, /modelo: sonnet\n/);
-    assert.match(r, /modelo: haiku\n/);
-    assert.match(r, /modelo: medio\n/, "un nivel neutral se baja con nombre neutral");
-    assert.match(r, /modelo: gpt-4o {3}# identificador directo/, "un identificador directo no se toca");
-  });
-
-  test("CA-003-02: `economico` lo baja todo lo que es un nivel", () => {
-    const r = aplicarNivelAlYaml(YAML, "economico");
-    assert.equal((r.match(/modelo: haiku/g) ?? []).length, 3);
-    assert.match(r, /modelo: economico\n/);
-    assert.match(r, /modelo: gpt-4o/);
-  });
-
-  test("CA-003-02: sobre la configuración de ejemplo real, `economico` no deja ningún nivel por encima", () => {
-    const real = readFileSync(join(ROOT, "configuracion-ejemplo", "sdd.config.yaml"), "utf8");
-    const r = aplicarNivelAlYaml(real, "economico");
-    const valores = [...r.matchAll(/^\s*modelo:\s*([\w.-]+)/gm)].map((m) => m[1]).filter(esNivel);
-    assert.ok(valores.length > 0);
-    assert.ok(valores.every((v) => v === "haiku" || v === "economico"), valores.join(","));
-  });
-
-  test("un nivel desconocido no cambia nada", () => {
-    assert.equal(aplicarNivelAlYaml(YAML, "supremo"), YAML);
   });
 });
 

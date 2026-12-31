@@ -145,7 +145,7 @@ function estiloDeComentario(rutaPosix, tipo) {
   if (tipo === 'dependencias') {
     if (/\.(?:gradle|kts)$|^go\./i.test(base)) { linea.push('//', '#'); bloque.push(['/*', '*/']); }
     else linea.push('#');
-    if (!/^(?:requirements|constraints|cargo|go\\.)/i.test(base)) ambiguos.push(';');
+    if (!/^(?:requirements|constraints|cargo|go\.)/i.test(base)) ambiguos.push(';');
     return { linea, bloque, ambiguos };
   }
   if (EXT_MARCAS.test(base)) bloque.push(['<!--', '-->']);

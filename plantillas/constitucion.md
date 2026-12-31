@@ -86,7 +86,7 @@ TODOs diferidos:
 ### Estructura
 [Cómo se organizan los directorios y módulos]
 
-## Proceso de Cambios (Flujo SDD-ES)
+## Proceso de Cambios (Flujo de Fragua)
 
 1. Todo cambio empieza con `/sdd.especificar`
 2. La spec se clarifica con `/sdd.aclarar` si hay ambigüedad

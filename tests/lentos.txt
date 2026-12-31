@@ -3,6 +3,7 @@
 # Para volver a medir: node --test <archivo> y mirar 'duration_ms'. Un archivo por línea; '#' comenta.
 tests/agent-memory.test.js
 tests/agents-md.test.js
+tests/beta4-cerrar-ciclo.test.js
 tests/ciclo-hallazgos.test.js
 tests/ciclo-motor.test.js
 tests/ciclo-mutacion.test.js
@@ -15,7 +16,9 @@ tests/concurrencia.test.js
 tests/contrato-publico.test.js
 tests/corte-real.test.js
 tests/demostracion.test.js
+tests/demostrar-en-ci-y-mcp.test.js
 tests/higiene-ejecutable.test.js
+tests/monorepos.test.js
 tests/doctor-banner-mcp.test.js
 tests/doctor-instalacion.test.js
 tests/doctor-mcp-perfil.test.js
@@ -46,3 +49,13 @@ tests/pruebas-por-fases.test.js
 tests/copia-publica-probada.test.js
 tests/quitar-fragua.test.js
 tests/instalacion-gitignore.test.js
+tests/e3-05-humo.test.js
+tests/comprobar-borrados-y-repositorio-ajeno.test.js
+tests/abrir.test.js
+tests/resume-sin-proveedor.test.js
+tests/instalador-doble-clic.test.js
+tests/copia-de-trabajo.test.js
+tests/comprobar-sin-aislar.test.js
+tests/comprobar-al-terminar.test.js
+tests/pedido-navegador.test.js
+tests/ejemplos-acordados.test.js

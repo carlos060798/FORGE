@@ -73,6 +73,8 @@ function entorno(o = {}) {
       },
     },
     testCmd: "npm test",
+    // Quién responde: con esto se aparta lo que puede costar cada llamada (sin ello, al precio más caro conocido)
+    destino: () => ({ proveedor: "anthropic", modelo: "claude-sonnet-4-6" }),
   };
   return {
     cwd, llamadas, eventos, opciones,
@@ -129,6 +131,30 @@ describe("escenario 1 — caso feliz", () => {
     assert.equal(e.llamadas.length, 3);
   });
 
+  test("CA-001-06: en modo bloque el implementador recibe la memoria de sus archivos, sin secretos y sin cambiar entre intentos", async () => {
+    const e = entorno({ salidas: { "desarrollador-backend": [impl(1), impl(2)] }, ejecuciones: [FALLA, FALLA, PASA], config: { motor: { memoria_en_prompt: "si" } } });
+    const dir = join(e.cwd, ".sdd", "memoria");
+    mkdirSync(dir, { recursive: true });
+    const clave = "sk-ant-" + "api03-" + "A".repeat(40);
+    const nota = (/** @type {string} */ resumen) => JSON.stringify({ ts: Date.now(), fecha: "2026-12-23", agente: "tester", archivo: join(e.cwd, "src", "suma.js"), resumen }) + String.fromCharCode(10);
+    writeFileSync(join(dir, "indice.jsonl"), nota(`redondea a dos decimales ${clave}`));
+    const llamar = e.opciones.llamar;
+    e.opciones.llamar = async (/** @type {any} */ p) => {
+      const r = await llamar(p);
+      if (p.agente === "desarrollador-backend") writeFileSync(join(dir, "indice.jsonl"), nota("nota escrita a mitad de la tarea"));
+      return r;
+    };
+    await e.ciclo().ejecutar({ ...TAREA, archivos: ["src/suma.js"] });
+    const prompts = e.llamadas.filter((l) => l.agente === "desarrollador-backend").map((l) => l.userPrompt);
+    assert.equal(prompts.length, 2);
+    for (const p of prompts) {
+      assert.match(p, /Memoria del proyecto sobre estos archivos/);
+      assert.match(p, /src\/suma\.js · tester · origen: hook: redondea a dos decimales/);
+      assert.ok(!p.includes(clave));
+      assert.doesNotMatch(p, /a mitad de la tarea/);
+    }
+  });
+
   // C2-05 (CA-005-04): tras escribir su memoria, el ciclo deja el índice dentro del tope (la poda no la hace ninguna orden del agente)
   test("al cerrar con éxito, el ciclo poda el índice al tope y conserva lo reciente y la entrada nueva", async () => {
     const e = entorno({ salidas: { "desarrollador-backend": [impl(1)] }, ejecuciones: [FALLA, PASA], config: { motor: { memoria_en_prompt: "si" } } });
@@ -152,7 +178,7 @@ describe("escenario 1 — caso feliz", () => {
     const e = entorno({ salidas: { "desarrollador-backend": [impl(1)] }, ejecuciones: [FALLA, PASA] });
     await e.ciclo().ejecutar(TAREA);
     const nodos = e.eventos.filter((x) => x.type === "ciclo:nodo_completado").map((x) => x.payload.nodo);
-    assert.deepEqual(nodos, ["planner", "retriever", "qa", "coder", "sandbox"]);
+    assert.deepEqual(nodos, ["planner", "qa", "coder", "sandbox"]);
     assert.equal(e.eventos.filter((x) => x.type === "ciclo:ejecucion").length, 1);
     assert.ok(e.eventos.every((x) => x.meta?.taskId === "T1"));
   });
@@ -253,9 +279,10 @@ describe("escenario 4 — presupuesto", () => {
   const CARO = { inputTokens: 100_000, outputTokens: 0, modelo: "claude-sonnet-4-6", proveedor: "anthropic" };
 
   test("CA-004-02: agotado el tope no se inicia ninguna llamada más y se pide revisión", async () => {
-    // tope 1,00: planner 0,30 · qa 0,60 · coder 0,90 · coder 1,20 → agotado tras fallar
+    // Antes de cada llamada se aparta lo que puede costar (aquí, unos 0,13). El doble cobra 0,30, más de lo que se podía prever:
+    // tope 1,10: planner 0,30 · qa 0,60 · coder 0,90 · coder 1,20 → agotado tras fallar
     const e = entorno({
-      uso: CARO, config: { presupuesto: { tope_usd: 1, umbral_degradacion_usd: 0.8 } },
+      uso: CARO, config: { presupuesto: { tope_usd: 1.1, umbral_degradacion_usd: 0.8 } },
       salidas: { "desarrollador-backend": [impl(1), impl(2), impl(3)] }, ejecuciones: [FALLA, FALLA, FALLA],
     });
     const r = await e.ciclo().ejecutar(TAREA);
@@ -264,6 +291,14 @@ describe("escenario 4 — presupuesto", () => {
     assert.equal(r.estado.presupuesto.estado, "agotado");
     assert.equal(e.llamadas.length, 4, "no hubo una quinta llamada");
     assert.equal(r.estado.iteracion, 2);
+  });
+
+  test("la llamada que no cabe entera en lo que queda no se inicia", async () => {
+    const e = entorno({ uso: CARO, config: { presupuesto: { tope_usd: 1, umbral_degradacion_usd: 0.8 } }, salidas: { "desarrollador-backend": [impl(1)] }, ejecuciones: [FALLA, FALLA] });
+    const r = await e.ciclo().ejecutar(TAREA);
+    assert.equal(e.llamadas.length, 3, "con 0,90 gastados, una cuarta podría pasar de 1,00");
+    assert.equal(r.estado.revision?.motivo, "presupuesto");
+    assert.ok(r.estado.presupuesto.gastado_usd <= 1);
   });
 
   test("CA-004-01: al cruzar el umbral se degrada el modelo y queda registrado", async () => {
@@ -297,14 +332,14 @@ describe("escenario 4 — presupuesto", () => {
 
   test("continuar exige ampliar el presupuesto y, ampliado, sigue", async () => {
     const e = entorno({
-      uso: CARO, config: { presupuesto: { tope_usd: 1, umbral_degradacion_usd: 0.8 } },
+      uso: CARO, config: { presupuesto: { tope_usd: 1.1, umbral_degradacion_usd: 0.8 } },
       salidas: { "desarrollador-backend": [impl(1), impl(2), impl(3)] }, ejecuciones: [FALLA, FALLA, FALLA, PASA],
     });
     await e.ciclo().ejecutar(TAREA);
     await assert.rejects(e.ciclo().ejecutar(TAREA, { decision: "continuar" }), /presupuesto-extra/);
     const r = await e.ciclo().ejecutar(TAREA, { decision: "continuar", presupuestoExtra: 2 });
     assert.equal(r.status, "completada");
-    assert.equal(r.estado.presupuesto.tope_usd, 3);
+    assert.equal(r.estado.presupuesto.tope_usd, 3.1);
   });
 
   test("CA-004-03: el gasto de la sesión pasa de una tarea a la siguiente", async () => {
@@ -494,7 +529,7 @@ describe("grafo y redacción", () => {
   test("transicion rechaza un nodo desconocido", () => {
     const e = estadoInicial(TAREA, { runId: "r", cwd: "/p" });
     assert.throws(() => transicion("inventado", e), /nodo desconocido/);
-    assert.deepEqual(transicion("retriever", e), { siguiente: "qa", parcial: {} });
+    assert.deepEqual(transicion("planner", e), { siguiente: "qa", parcial: {} });
   });
 
   test("la salida que llega a eventos y prompts no lleva secretos ni crece sin límite", () => {

@@ -84,17 +84,17 @@ describe("las órdenes con motivo se pueden copiar tal cual (CA-002-01)", () => 
     assert.deepEqual(cortos, []);
   });
 
-  test("la orden que propone el rechazo funciona al copiarla", () => {
+  test("el rechazo propone aprobar, no forzar (AY-07); el forzado de la ayuda sigue funcionando", () => {
     const e = entorno();
     mkdirSync(join(e.cwd, ".sdd", "especificaciones", "suma"), { recursive: true });
     writeFileSync(join(e.cwd, ".sdd", "especificaciones", "suma", "spec.md"), "# Suma\n\nHace falta sumar dos números.\n");
     writeFileSync(join(e.cwd, ".sdd", "estado.json"), JSON.stringify({ pipeline_step: "spec", spec_activa: "suma", spec_aprobado: false }));
     const rechazo = e.fragua("step", "plan");
     assert.equal(rechazo.codigo, 1, rechazo.salida);
-    const motivo = /fragua step plan --force --motivo "([^"]*)"/.exec(rechazo.salida)?.[1];
-    assert.ok(motivo !== undefined, rechazo.salida);
-    const copiada = e.fragua("step", "plan", "--force", "--motivo", motivo);
-    assert.equal(copiada.codigo, 0, copiada.salida);
+    assert.match(rechazo.salida, /fragua aprobar spec/);
+    assert.doesNotMatch(rechazo.salida, /--force/);
+    const forzada = e.fragua("step", "plan", "--force", "--motivo", "escribe aquí el motivo");
+    assert.equal(forzada.codigo, 0, forzada.salida);
   });
 });
 
@@ -270,7 +270,7 @@ describe("la instalación no ignora lo que no entiende (CA-005)", () => {
   test("CA-005-02: lo que la ayuda ofrece, con sus dos formas de dar el valor, se sigue aceptando", async () => {
     const { argumentoDesconocido } = await import("../cli/comandos/argumentos-init.js");
     const ofrecidas = [...new Set(entorno().fragua("init", "--help").out.match(/(?<![\w-])--[a-z]+(?:-[a-z]+)*/g) ?? [])];
-    assert.ok(ofrecidas.length >= 12, ofrecidas.join(" "));
+    assert.ok(ofrecidas.length >= 11, ofrecidas.join(" "));
     for (const o of ofrecidas) assert.equal(argumentoDesconocido([o]), null, o);
     assert.equal(argumentoDesconocido(["--preset", "lean", "--template=api-rest", "--integracion", "agents,codex", "--perfil=completo", "--carpeta-skills", "mis/skills", "--modo", "personal", "--persona=experto", "-g", "--guided", "--ui", "--con-hooks", "--sin-hooks", "--con-mcp"]), null);
   });
@@ -290,8 +290,11 @@ describe("un preset exigente dice al instalar lo que le falta (CA-006)", () => {
       const e = entorno();
       const r = e.fragua("init", "--preset", preset);
       assert.equal(r.codigo, 0, r.salida.slice(-1500));
-      const final = r.salida.slice(r.salida.indexOf("╚"));
-      dice(final, [/puertas\.seguridad|«puertas:»/, /Docker/, /no dan nada por bueno/]);
+      // En la pantalla corta (15 líneas) y también al final del detalle, después del recuadro de cierre
+      assert.ok(r.salida.trimEnd().split("\n").length <= 15, r.salida);
+      const detalle = entorno().fragua("init", "--preset", preset, "--detalle").salida;
+      assert.ok(detalle.includes("╚"));
+      for (const texto of [r.salida, detalle.slice(detalle.lastIndexOf("╚"))]) dice(texto, [/puertas\.seguridad/, /«puertas:»/, /Docker/, /no dan nada por bueno/]);
     });
   }
 
@@ -332,8 +335,11 @@ describe("detalles del recorrido (CA-007)", () => {
   });
 
   test("CA-007-02: el ejemplo del ciclo sin modelo dice qué hace falta", () => {
-    for (const r of ["README.md", "README.en.md"]) {
+    // Desde la beta.4 el ejemplo está en la guía de prueba, y las portadas lo enlazan
+    for (const r of ["README.md", "README.en.md"]) assert.ok(leer(r).includes("](docs/PROBAR-EN-5-MINUTOS.md#si-programas-el-ciclo-completo-sin-modelo)"), r);
+    for (const r of ["docs/PROBAR-EN-5-MINUTOS.md"]) {
       const t = leer(r);
+      assert.ok(t.includes("<!-- salida-real: ciclo-sin-modelo -->"), r);
       const antes = t.slice(0, t.indexOf("<!-- salida-real: ciclo-sin-modelo -->"));
       const parrafo = antes.trimEnd().split("\n\n").pop() ?? "";
       dice(parrafo, [/package\.json/, /pruebas_en: equipo/, /tareas\.json/, /FRAGUA_STUB_GUION/, /Docker/, /tests\/fixtures\/ciclo-guionizado\.mjs/]);
@@ -345,11 +351,11 @@ describe("detalles del recorrido (CA-007)", () => {
     mkdirSync(join(e.cwd, ".sdd", "arquitectura"), { recursive: true });
     mkdirSync(join(e.cwd, ".sdd", "observabilidad"));
     writeFileSync(join(e.cwd, ".sdd", "estado.json"), JSON.stringify({ pipeline_step: "idea" }));
-    const vacias = e.fragua("status");
+    const vacias = e.fragua("status", "--detalle");
     assert.equal(vacias.codigo, 0, vacias.salida);
     assert.doesNotMatch(vacias.out, /Plan\/ADRs|Observabilidad/);
     writeFileSync(join(e.cwd, ".sdd", "arquitectura", "ADR-01.md"), "# ADR\n");
-    assert.match(e.fragua("status").out, /Plan\/ADRs/);
+    assert.match(e.fragua("status", "--detalle").out, /Plan\/ADRs/);
   });
 
   test("CA-007-04: recién instalado el proveedor ausente se avisa y solo cuenta en estricto o tras ejecutar", () => {
@@ -375,7 +381,7 @@ describe("detalles del recorrido (CA-007)", () => {
 
   test("CA-007-06: un solo bloque para la versión sin publicar", () => {
     const t = leer("CHANGELOG.md");
-    const pendiente = t.split(/^## \[Unreleased\]\n/m)[1]?.split(/^## /m)[0] ?? "";
+    const pendiente = t.split(/^## \[Unreleased\][^\n]*\n/m)[1]?.split(/^## /m)[0] ?? "";
     assert.doesNotMatch(pendiente, /^### /m, "hay entradas fuera del bloque de la versión");
     assert.equal([...t.matchAll(/^## .*[Ss]in publicar/gm)].length, 1);
   });

@@ -38,20 +38,13 @@ Campos clave: `core_screens[]`, `mvp_scope[]`, `design_direction`
 
 ## Principio guía: **la solución más simple que funcione**
 
-| Si el product.type es... | Empieza con... |
-|--------------------------|----------------|
-| `web` simple (formularios, listas) | HTML/CSS/JS vanilla + backend Node.js simple |
-| `web` con UI rica | React/Vue + Node.js/Express + SQLite/PostgreSQL |
-| `saas` con usuarios | React + Node.js + PostgreSQL + Auth (Clerk/Supabase) |
-| `mobile` | React Native o Expo (si el usuario no tiene preferencia) |
-| `api` | Node.js/Express + PostgreSQL, o FastAPI si Python es preferido |
-| `cli` | Node.js scripts, o Python si es preferido |
+El lenguaje y los datos se eligen con la skill `eleccion-tecnologia`, la única tabla de Fragua: **léela y síguela** antes de proponer. Aquí no hay pila por defecto.
 
 **Si el IR tiene `tech_preference`**: úsalo. No lo ignores.
 
-**Si el budget es "bajo"**: prioriza Vercel/Railway (gratis tier) sobre AWS.
+**Si el budget es "bajo"**: prioriza el destino gratuito o más barato que admita lo elegido, y comprueba su precio vigente.
 
-**Si team_size es "1 persona"**: prioriza SQLite sobre PostgreSQL, monolito sobre microservicios.
+**Si team_size es "1 persona"**: monolito sobre microservicios.
 
 ---
 
@@ -62,10 +55,10 @@ Campos clave: `core_screens[]`, `mvp_scope[]`, `design_direction`
 ```json
 {
   "stack": {
-    "frontend": "[React 19 + Vite | Vue 3 | HTML vanilla | React Native]",
-    "backend": "[Node.js + Express | FastAPI | Next.js API Routes]",
-    "database": "[SQLite | PostgreSQL | MongoDB | ninguna]",
-    "deployment": "[Vercel | Railway | Heroku | Docker | VPS]",
+    "frontend": "[según la skill eleccion-tecnologia | ninguno]",
+    "backend": "[según la skill eleccion-tecnologia | ninguno]",
+    "database": "[según la skill eleccion-tecnologia | ninguna]",
+    "deployment": "[destino según lo elegido | ninguno]",
     "auth": "[Clerk | Supabase Auth | JWT propio | ninguna en MVP]"
   },
   "rationale": "[Por qué este stack, en 2–3 frases sin jerga técnica]",
@@ -89,29 +82,14 @@ Campos clave: `core_screens[]`, `mvp_scope[]`, `design_direction`
 
 ## Reglas para el stack
 
-### Frontend
-- **Si `product.type === 'web'` y el MVP tiene formularios simples**: React + Vite (estándar, amplio soporte)
-- **Si el usuario mencionó preferencia**: respétala
-- **Si `product.type === 'mobile'`**: Expo (React Native), más fácil de empezar
-- **Si es un MVP de 1 pantalla simple**: HTML + CSS + JS vanilla (sin framework)
-
-### Backend
-- **Default para web/saas**: Node.js + Express o Fastify
-- **Si el IR tiene `tech_preference: "Python"`**: FastAPI
-- **Si el frontend es Next.js**: API Routes (sin backend separado)
-- **Para MVP pequeños**: monolito, no microservicios
-
-### Base de datos
-- **1 desarrollador + MVP pequeño**: SQLite (sin servidor, file-based)
-- **Con usuarios múltiples / deployment en la nube**: PostgreSQL (Supabase gratis tier)
-- **Con datos no estructurados**: MongoDB (solo si el IR lo justifica)
-- **Sin persistencia de datos**: ninguna (si el MVP no la requiere)
+- Lenguaje, marco y datos: la skill `eleccion-tecnologia`. Si el usuario mencionó preferencia o el proyecto ya tiene manifiesto, se respetan.
+- Para MVP pequeños: monolito, no microservicios.
 
 ### Deploy
-- **Budget bajo**: Vercel (frontend) + Railway (backend) — tier gratis
-- **Todo-en-uno**: Heroku (más simple)
-- **Control total**: VPS con Docker (más complejo)
-- **Si el frontend es Next.js**: Vercel para todo
+Se decide después de la tecnología y según lo elegido: ofrece solo destinos que lo admitan, con su costo y lo que habrá que cuidar. Aquí no hay destino por defecto.
+- **Solo páginas, sin servidor**: alojamiento de sitios estáticos.
+- **Con servidor o datos**: plataforma gestionada (menos que cuidar) o servidor propio, con o sin contenedores (más control y más trabajo).
+- **Uso en un solo computador**: no hace falta publicar.
 
 ---
 
@@ -197,7 +175,7 @@ cat .sdd/product-design.json 2>/dev/null
 - ❌ No generas código
 - ❌ No inventas stacks complejos sin justificación
 - ❌ No sugeries microservicios para un MVP (usa monolito)
-- ❌ No obligas a cloud premium (Vercel gratis, Railway gratis, etc. están bien)
+- ❌ No obligas a cloud premium: si un plan gratuito admite lo elegido, sirve
 - ❌ No ignoras `tech_preference` del IR — respeita las preferencias del usuario
 - ❌ No usas jerga técnica ("schema relacional con ORM")
 - ❌ No recomiendas más de 5 dependencias principales
@@ -209,5 +187,5 @@ cat .sdd/product-design.json 2>/dev/null
 - **No generas código** — solo decides qué stack usar
 - **No inventas stacks complejos sin justificación** — simple siempre primero
 - **Explicas en lenguaje del usuario** — "base de datos", no "schema relacional con ORM"
-- **Si el IR no especifica tech_preference**, eliges el stack más estándar y popular para ese tipo de producto
+- **Si el IR no especifica tech_preference**, eliges con la skill `eleccion-tecnologia`
 - **Máximo 5 dependencias principales** en el output — no listas 20 paquetes

@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forge-sdd.dev/contrato/resultado-verificar/1.9",
+  "title": "Resultado de forge verificar (formato 1)",
+  "description": "Salida de `forge verificar --json` (core/verificar/resultado.js). Version del artefacto: el campo `formato` (entero). El archivo guardado con --registrar lleva ademas `id` en la raiz.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["formato", "veredicto", "codigoSalida", "motivo", "codigoPruebas", "comando", "lenguaje", "imagen", "duracionMs", "cortePorTiempo", "cortePorMemoria", "salida", "avisos", "mutacion", "registro"],
+  "allOf": [
+    { "if": { "properties": { "veredicto": { "const": "pasa" } }, "required": ["veredicto"] }, "then": { "properties": { "codigoSalida": { "enum": [0] } } } },
+    { "if": { "properties": { "veredicto": { "const": "falla" } }, "required": ["veredicto"] }, "then": { "properties": { "codigoSalida": { "enum": [1] } } } },
+    { "if": { "properties": { "veredicto": { "const": "sin_pruebas" } }, "required": ["veredicto"] }, "then": { "properties": { "codigoSalida": { "enum": [1] } } } },
+    { "if": { "properties": { "veredicto": { "const": "infraestructura" } }, "required": ["veredicto"] }, "then": { "properties": { "codigoSalida": { "enum": [4] } } } },
+    { "if": { "properties": { "veredicto": { "const": "no_verificable" } }, "required": ["veredicto"] }, "then": { "properties": { "codigoSalida": { "enum": [5] } } } },
+    { "if": { "properties": { "veredicto": { "const": "ocupado" } }, "required": ["veredicto"] }, "then": { "properties": { "codigoSalida": { "enum": [16] } } } }
+  ],
+  "properties": {
+    "formato": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "description": "Solo en el archivo de .sdd/verificaciones/ (registro.js); no sale en --json." },
+    "veredicto": { "type": "string", "enum": ["pasa", "falla", "sin_pruebas", "infraestructura", "no_verificable", "ocupado"], "description": "1.5: se documenta `no_verificable`, que el codigo ya emitia (incompatibilidad ya publicada: antes salia como `falla`/1). 1.6: `ocupado` (otra verificacion del mismo proyecto en curso; no se ejecuto nada). Antes salia como `infraestructura`/4: cambia el significado de un valor, cabe solo porque el contrato es preliminar hasta 5.0.0." },
+    "codigoSalida": { "type": "integer", "enum": [0, 1, 4, 5, 16], "description": "Igual al codigo de proceso: pasa 0, falla 1, sin_pruebas 1, infraestructura 4, no_verificable 5, ocupado 16." },
+    "motivo": { "type": ["string", "null"], "x-interno": true, "description": "Texto para personas: no es contrato." },
+    "motivoCodigo": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$", "description": "1.6: motivo para maquinas. Lista ABIERTA: el consumidor ignora los valores que no conoce. Solo sale cuando hay uno. Hoy: `verificacion_en_curso` (con `ocupado`) y, desde 1.9: con `falla` antes de ejecutar, `uso_invalido`, `estado_ilegible`, `configuracion_ilegible`, `referencia_invalida`; con `falla` porque las pruebas no demuestran el cambio, `rojo_no_demostrado`, `errores_no_detectados`, `sin_comprobaciones`, `no_aplicable`; con `falla` porque no se puede saber, `resultado_inestable`, `cambio_sin_reponer`, `original_no_disponible`, `rojo_no_concluyente`, `salida_no_reconocida`, `no_medido`, `pruebas_cortadas`; con `sin_pruebas`, `todas_saltadas`, `archivos_sin_pruebas`, `pruebas_cortadas`; con `pasa` y un aviso, `solo_constantes`, `sin_errores_que_medir`." },
+    "codigoPruebas": { "type": ["integer", "null"] },
+    "comando": { "type": ["string", "null"] },
+    "lenguaje": { "type": ["string", "null"] },
+    "imagen": { "type": ["string", "null"] },
+    "duracionMs": { "type": "integer", "minimum": 0 },
+    "cortePorTiempo": { "type": "boolean" },
+    "cortePorMemoria": { "type": "boolean" },
+    "salida": { "type": "string", "x-interno": true, "description": "Cola redactada de la salida de las pruebas: no es contrato." },
+    "avisos": { "type": "array", "items": { "type": "string" }, "x-interno": true },
+    "mutacion": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["solicitada", "archivos", "probadas", "detectadas", "concluyentes", "puntuacion", "concluyente", "veredicto", "minima", "motivos"],
+      "properties": {
+        "solicitada": { "type": "boolean" },
+        "archivos": { "type": "array", "items": { "type": "string" } },
+        "probadas": { "type": "integer", "minimum": 0 },
+        "detectadas": { "type": "integer", "minimum": 0 },
+        "concluyentes": { "type": "integer", "minimum": 0 },
+        "tiempoAgotado": { "type": "integer", "minimum": 0, "description": "1.7: cambios que agotaron el tiempo. No cuentan como detectados ni como sobrevivientes: quedan fuera de probadas, concluyentes y puntuacion (antes contaban como detectados)." },
+        "descartadas": { "type": "integer", "minimum": 0, "x-interno": true },
+        "puntuacion": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "puntuacionBruta": { "type": ["number", "null"], "x-interno": true },
+        "concluyente": { "type": "boolean" },
+        "veredicto": { "type": "string", "enum": ["medida", "cumple_el_minimo", "bajo_el_minimo", "no_concluyente"] },
+        "minima": { "type": ["number", "null"] },
+        "minConcluyentes": { "type": "integer", "minimum": 0, "x-interno": true },
+        "motivos": { "type": "array", "items": { "type": "string" }, "x-interno": true },
+        "parcial": { "type": "boolean", "x-interno": true },
+        "motivoParcial": { "type": ["string", "null"], "x-interno": true },
+        "sinCobertura": { "type": "boolean", "x-interno": true },
+        "lineaBase": { "type": "string", "enum": ["ok", "falla", "infraestructura", "no_medida"], "x-interno": true },
+        "infraestructura": { "type": "boolean", "x-interno": true },
+        "candidatas": { "type": "integer", "minimum": 0, "x-interno": true },
+        "fueraDeLoCambiado": { "type": "integer", "minimum": 0, "x-interno": true },
+        "rechazadas": {
+          "type": "array", "x-interno": true,
+          "items": { "type": "object", "required": ["ruta", "motivo"], "properties": { "ruta": { "type": "string" }, "motivo": { "type": "string" } } }
+        },
+        "sobrevivientes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["ruta", "linea", "operador"],
+            "properties": {
+              "ruta": { "type": "string" },
+              "linea": { "type": "integer" },
+              "operador": { "type": "string" },
+              "antes": { "type": "string", "x-interno": true },
+              "despues": { "type": "string", "x-interno": true }
+            }
+          }
+        },
+        "copiaSinBorrar": { "type": "boolean", "x-interno": true },
+        "aviso": { "type": "string", "x-interno": true }
+      }
+    },
+    "rojoVerde": {
+      "type": "object",
+      "description": "1.9 (opcional; el codigo ya lo emitia sin declararlo): solo si se pidio comprobar que las pruebas fallan sin el cambio. comprobado: true solo si el veredicto final lo sostiene.",
+      "additionalProperties": false,
+      "required": ["referencia", "comprobado", "rojo", "codigoRojo", "revertidos", "quitados", "motivo"],
+      "properties": {
+        "referencia": { "type": "string" },
+        "comprobado": { "type": "boolean" },
+        "rojo": { "type": "string", "description": "Lista ABIERTA. Hoy: falla, pasa, sin_pruebas, timeout, infra_error, no_ejecutado." },
+        "codigoRojo": { "type": ["integer", "null"], "description": "Codigo de salida de las pruebas sin el cambio." },
+        "revertidos": { "type": "array", "items": { "type": "string" }, "description": "Archivos que volvieron a la version de la referencia." },
+        "quitados": { "type": "array", "items": { "type": "string" }, "description": "Archivos nuevos que se quitaron." },
+        "motivo": { "type": ["string", "null"], "x-interno": true },
+        "pasadas": {
+          "type": "object", "additionalProperties": false, "required": ["rojos", "verdes"],
+          "description": "Cuantas veces se ejecutaron las pruebas sin el cambio y con el. Un comprobado exige 2 y 3.",
+          "properties": { "rojos": { "type": "integer", "minimum": 0 }, "verdes": { "type": "integer", "minimum": 0 } }
+        },
+        "pruebas": { "type": "array", "items": { "type": "string" }, "description": "Hasta 20 pruebas que fallan sin el cambio y pasan con el, como 'archivo: nombre'." },
+        "medida": {
+          "type": "object", "additionalProperties": false, "required": ["probados", "detectados", "descartados", "posibles", "vivos"],
+          "description": "Errores puestos a proposito en las lineas cambiadas y si esas pruebas los notan.",
+          "properties": {
+            "probados": { "type": "integer", "minimum": 0 },
+            "detectados": { "type": "integer", "minimum": 0 },
+            "descartados": { "type": "integer", "minimum": 0 },
+            "posibles": { "type": "integer", "minimum": 0 },
+            "vivos": {
+              "type": "array",
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["ruta", "linea", "operador", "antes", "despues"],
+                "properties": { "ruta": { "type": "string" }, "linea": { "type": "integer" }, "operador": { "type": "string" }, "antes": { "type": "string", "x-interno": true }, "despues": { "type": "string", "x-interno": true } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "autorPruebas": {
+      "type": "object",
+      "description": "1.7 (opcional): quien escribio las pruebas. verificado: todos los archivos de prueba coinciden con un punto de guardado sellado del ciclo; declarado: lo dice la persona (--autor-pruebas) o un registro sin sello valido, sin comprobar; no_se_sabe: el resto.",
+      "additionalProperties": false,
+      "required": ["estado", "quien", "detalle"],
+      "properties": {
+        "estado": { "type": "string", "enum": ["verificado", "declarado", "no_se_sabe"] },
+        "quien": { "type": ["string", "null"] },
+        "detalle": { "type": "string", "x-interno": true }
+      }
+    },
+    "noComprobado": { "type": "array", "items": { "type": "string" }, "description": "1.7 (opcional): lo que este veredicto NO afirma, en frases para personas. El campo es contrato; la redaccion de cada frase no." },
+    "garantias": {
+      "type": "array",
+      "description": "1.7 (opcional): solo con --garantias. Cada garantia con si (true) o no (false); la lista de id es ABIERTA.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "titulo", "cumple", "detalle"],
+        "properties": {
+          "id": { "type": "string" },
+          "titulo": { "type": "string", "x-interno": true },
+          "cumple": { "type": "boolean" },
+          "detalle": { "type": "string", "x-interno": true }
+        }
+      }
+    },
+    "puertas": {
+      "type": "object",
+      "description": "Opcional (1.2): solo si .sdd/sdd.config.yaml declara una seccion `puertas:`. Comprobaciones adicionales (tipos, linter, seguridad, cobertura) que corren en el mismo contenedor sin red, EN SERIE y solo si las pruebas pasan; cualquier puerta que no pase impide el exito. El proyecto solo anade exigencias: no existe forma de quitarlas desde la linea de comandos. Detalle y limites en docs/puertas-de-calidad.md.",
+      "additionalProperties": false,
+      "required": ["declaradas", "topes", "ejecutadas", "motivo", "resultados"],
+      "properties": {
+        "declaradas": {
+          "type": "array", "maxItems": 4,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["nombre", "comando"],
+            "properties": {
+              "nombre": { "type": "string", "enum": ["tipos", "linter", "seguridad", "cobertura"] },
+              "comando": { "type": "string", "description": "Comando declarado, redactado. Sin interprete de ordenes." }
+            }
+          }
+        },
+        "topes": {
+          "type": "object", "additionalProperties": false, "required": ["timeout_s", "timeout_total_s", "salida_max_bytes"],
+          "description": "Topes efectivos: salen del entorno del usuario con techo; el proyecto solo puede bajarlos.",
+          "properties": {
+            "timeout_s": { "type": "integer", "minimum": 1, "description": "Tiempo maximo de cada puerta." },
+            "timeout_total_s": { "type": "integer", "minimum": 1, "description": "Tiempo maximo de todas las puertas juntas." },
+            "salida_max_bytes": { "type": "integer", "minimum": 1, "description": "Tope de la salida que se recoge de cada puerta." }
+          }
+        },
+        "ejecutadas": { "type": "boolean", "description": "false si no se llego a ejecutar ninguna (las pruebas no pasaron)." },
+        "motivo": { "type": ["string", "null"], "x-interno": true },
+        "resultados": {
+          "type": "array", "maxItems": 4,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["nombre", "comando", "categoria", "codigoSalida", "duracionMs", "salida", "motivo"],
+            "properties": {
+              "nombre": { "type": "string", "enum": ["tipos", "linter", "seguridad", "cobertura"] },
+              "comando": { "type": "string" },
+              "categoria": { "type": "string", "enum": ["pass", "fail", "timeout", "infra_error", "no_ejecutable", "no_ejecutada"], "description": "Decide solo el codigo de salida. no_ejecutable: la herramienta no esta en la imagen (127). Nada distinto de pass es exito." },
+              "codigoSalida": { "type": ["integer", "null"] },
+              "duracionMs": { "type": "integer", "minimum": 0 },
+              "salida": { "type": "string", "x-interno": true, "description": "Cola redactada de la salida de la puerta: no es contrato." },
+              "motivo": { "type": ["string", "null"], "x-interno": true }
+            }
+          }
+        }
+      }
+    },
+    "evidencia": {
+      "type": "object",
+      "description": "Solo en el archivo de .sdd/verificaciones/ (--registrar); no sale en --json. Cadena de evidencia: cada informe lleva el sha256 del anterior y, si hay clave local, una firma HMAC. Detalle y limites en docs/cadena-de-evidencia.md. Lo que afirma (spec aprobada, modelo) lo declara el proyecto o el cliente: la cadena prueba que no se retoco despues.",
+      "additionalProperties": false,
+      "properties": {
+        "anfitrion": { "type": ["string", "null"], "description": "(1.8) Herramienta desde la que se lanzo la verificacion, segun el entorno (FRAGUA_ANFITRION o la senal propia de la herramienta): declarado, no comprobado. null con motivo en `omitidos`." },
+        "ejecutor": { "type": "string", "enum": ["agente", "ci", "sin_dato"], "description": "(1.8) Quien lanzo la verificacion segun el entorno. Nunca afirma que fuera una persona." },
+        "version": { "type": "integer", "enum": [1, 2], "description": "1.4: 2 desde la spec nivel-de-garantia-en-evidencia (lleva garantia y honestidad); los informes ya guardados con 1 siguen valiendo." },
+        "fragua": { "type": ["string", "null"], "description": "Version de Fragua que escribio el informe." },
+        "spec": { "type": ["object", "null"], "description": "{ id, sha256, aprobacion, aprobacion_nota?, fecha } de la spec activa (1.3: aprobacion sustituye a aprobada) declarada en .sdd/estado.json; null con motivo en `omitidos`. aprobacion: verificada (registro firmado y vigente en .sdd/aprobaciones.jsonl; firma local, no verificable por terceros), declarada (solo el booleano de estado.json) o sin_dato." },
+        "commit": { "type": ["string", "null"], "description": "HEAD leido sin ejecutar nada del repositorio." },
+        "pruebas": { "type": ["object", "null"], "description": "{ sha256, archivos, truncado } sobre los archivos de pruebas encontrados." },
+        "imagen": { "type": ["object", "null"], "description": "{ etiqueta, id, repoDigests }: Id local de la imagen; repoDigests vacia si se construyo aqui." },
+        "modelos": { "type": "array", "items": { "type": "object" }, "description": "Pares {rol, agente, proveedor, modelo, modeloServido, llamadas} PEDIDOS al proveedor; [] con motivo en `omitidos` si no hubo llamadas." },
+        "puertas": {
+          "type": "array", "maxItems": 4,
+          "description": "Opcional (1.2): resumen de las puertas declaradas, una entrada por puerta; el detalle esta en el campo `puertas` del informe. Una puerta que no se ejecuto consta como no_ejecutada.",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["nombre", "comando", "categoria", "codigoSalida"],
+            "properties": {
+              "nombre": { "type": "string" },
+              "comando": { "type": "string" },
+              "categoria": { "type": "string" },
+              "codigoSalida": { "type": ["integer", "null"] }
+            }
+          }
+        },
+        "garantia": { "type": "string", "enum": ["G0", "G1", "G2", "G3"], "description": "(1.4) Nivel de garantia calculado por el codigo a partir de hechos del motor, nunca declarado (core/modos/evidencia.js). Obligatorio en version 2; ver docs/GARANTIAS-Y-LIMITES.md y la spec nivel-de-garantia-en-evidencia." },
+        "honestidad": { "type": "object", "description": "(1.4) { herramienta, modo, persona, proveedor, no_evaluables, bypasses, rojo_verde, firma, marcas }: lo que el informe no pudo comprobar y con que limites se hizo. Detalle no estable salvo las claves." },
+        "aprobador": { "type": ["object", "null"], "description": "(1.3) { email, nombre, usuarioSO, cuando } de quien firmo la aprobacion cuando spec.aprobacion es verificada; null con motivo en `omitidos` en los demas casos." },
+        "omitidos": { "type": "object", "description": "Motivo de cada campo null o vacio." },
+        "ruptura": {
+          "type": "object", "additionalProperties": false, "required": ["tipo", "detalle"],
+          "description": "(1.6) Solo en el primer informe registrado sobre una cadena rota: que se rompio. Va dentro del sello; desde el, la cadena sale `con_ruptura` y no vuelve a `firmada` (docs/cadena-de-evidencia.md).",
+          "properties": { "tipo": { "type": "string" }, "detalle": { "type": ["string", "null"] } }
+        },
+        "ruptura": { "type": "object", "additionalProperties": false, "required": ["tipo", "detalle"], "properties": { "tipo": { "type": "string" }, "detalle": { "type": ["string", "null"] } }, "description": "(1.6) Solo en el primer informe registrado sobre una cadena rota: que se rompio. Desde ahi la cadena sale `con_ruptura` y no vuelve a `firmada`." },
+        "firmado": { "type": "boolean", "description": "false si no habia clave local: no se firma ni se inventa." },
+        "anterior": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "description": "sha256 del informe previo; null en el primero." },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 del informe sin evidencia.sha256 ni evidencia.firma, en JSON canonico." },
+        "firma": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "description": "HMAC-SHA256 con la clave local del usuario; null si firmado es false." }
+      }
+    },
+    "registro": {
+      "type": ["object", "null"],
+      "description": "null si no se pidio --registrar; { id, archivo, garantia } si quedo registrado (garantia desde 1.4); { error } si no se pudo.",
+      "properties": {
+        "id": { "type": "string" },
+        "archivo": { "type": "string" },
+        "garantia": { "type": "string", "enum": ["G0", "G1", "G2", "G3"], "description": "(1.4) El mismo nivel que evidencia.garantia del informe registrado." },
+        "error": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

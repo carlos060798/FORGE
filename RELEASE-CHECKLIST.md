@@ -1,6 +1,6 @@
 # Checklist de release de Fragua
 
-> Las secciones «Pre-publish», «Publish» y «Post-publish» son las de la versión **estable** (`5.0.0`, etiqueta `latest`). La **beta** (`5.0.0-beta.1`) sigue la «Secuencia del dueño», más abajo. El paquete declara hoy `5.0.0-beta.1` y nada se ha publicado en npm. Los pasos que escriben fuera del equipo (subir, publicar, etiquetar, anunciar) los hace el dueño.
+> Las secciones «Pre-publish», «Publish» y «Post-publish» son las de la versión **estable** (`5.0.0`, etiqueta `latest`). El paquete declara hoy `5.0.0-beta.4`, preparada y sin publicar; en npm está la `5.0.0-beta.3` desde el 2026-12-28 (la `beta.2` no llegó a publicarse). **Para la beta.4:** los pasos 1 a 3 de la «Secuencia del dueño», «Textos que cambian en el commit que se publica» y «Publicar con procedencia» (`publicar.yml` sobre la etiqueta `v5.0.0-beta.4`). Los pasos 5 y 7 de esa secuencia, los de la primera publicación (`5.0.0-beta.1`), quedan como registro. Los pasos que escriben fuera del equipo (subir, publicar, etiquetar, anunciar) los hace el dueño.
 
 ## Pre-publish
 - [ ] `npm run typecheck` — sin errores (`npm run build` es un `echo` y no comprueba nada)
@@ -10,7 +10,7 @@
 - [ ] `npm audit` — anotar el resultado y la fecha (el 2026-12-04, sobre `package-lock.json`: 0 vulnerabilidades; al instalar desde cero puede variar, `docs/PROBLEMAS-CONOCIDOS.md`, PL-6)
 - [x] `fragua probar-modelo` ejecutado con un modelo real y el informe revisado (2026-10-09, anterior a la beta: `.sdd/especificaciones/2026-10-09-validacion-modelo-real/evidencia-2026-10-09.md`)
 - [ ] Gasto calculado comparado con el facturado por el proveedor (la lista de `core/precios.js` se contrastó el 2026-10-09 con la tarifa publicada, no con una factura)
-- [ ] Versión en package.json, plugin.json, marketplace.json y README coinciden en la versión del paso que se ejecuta (`5.0.0-beta.1` para la beta; `5.0.0` solo para la estable), también `docs-site/assets/data.js` y `docs-site/index.html`
+- [ ] Versión en package.json, plugin.json, marketplace.json y README coinciden en la versión del paso que se ejecuta (`5.0.0-beta.4` para la beta; `5.0.0` solo para la estable), también `docs-site/assets/data.js` y `docs-site/index.html`
 - [ ] CHANGELOG.md actualizado
 - [ ] Branch mergeada a main
 
@@ -19,7 +19,7 @@
 - [ ] Publicar con `publicar.yml` (etiqueta `latest`). Si se publica a mano: `npm publish --tag latest --access public`. **El `--tag latest` es necesario**: `publishConfig` fija `beta` y sin él la estable saldría como beta
 
 ## Post-publish
-- [ ] `npx -p fragua@latest fragua init` en proyecto de prueba (el paquete es `fragua`; `npx forge@latest` descargaría otro paquete de npm llamado `forge`. Hasta el 2026-10-14 `npm view fragua name` dio 404: el nombre está libre; repítelo el día de publicar, S0.3 de `.sdd/especificaciones/2026-10-13-renombrar-a-fragua/`. El paquete anterior, `forja-mvp`, conserva las 4.x)
+- [ ] `npx -p fragua@latest fragua init` en proyecto de prueba (el paquete es `fragua`; `npx forge@latest` descargaría otro paquete de npm llamado `forge`. Hasta el 2026-10-14 `npm view fragua name` dio 404; el nombre lo ocupa este paquete desde el 2026-12-07. S0.3 de `.sdd/especificaciones/2026-10-13-renombrar-a-fragua/`. El paquete anterior, `forja-mvp`, conserva las 4.x)
 - [ ] `fragua doctor` sin errores críticos
 - [ ] Tag git: `git tag v5.0.0 && git push --tags`
 
@@ -29,7 +29,7 @@
 
 Una beta es una versión para que la prueben otras personas. Se publica con la etiqueta `beta` de npm. Eso **no impide** que la primera publicación la reciba también quien instala `fragua` sin más (ver «Qué pasa con `latest`»). El paquete anterior, `forja-mvp`, es otro nombre y no cambia.
 
-Nada de lo que publica se ha ejecutado. Publicar y cambiar la versión del paquete son decisiones del dueño. Los criterios de la tabla se escribieron antes de que el dueño decidiera, el 2026-12-04, salir como beta pública experimental sin medir con un modelo real: B3 y B4 quedan como brecha declarada, no como cumplidos.
+La `5.0.0-beta.1` se publicó en npm el 2026-12-07; el flujo `publicar.yml` no se ha ejecutado. Publicar y cambiar la versión del paquete son decisiones del dueño. Los criterios de la tabla se escribieron antes de que el dueño decidiera, el 2026-12-04, salir como beta pública experimental sin medir con un modelo real: B3 y B4 quedan como brecha declarada, no como cumplidos.
 
 **Decisión pendiente de la persona titular: B2 y B5.** Hoy no están cumplidos y la persona titular no ha declarado por escrito que sean brecha, a diferencia de B3 y B4 (no consta esa decisión). Este documento no la toma por ella: mientras no se cumplan o no se declaren brecha con fecha y firma, la regla de abajo («los seis sobre el mismo commit») los cuenta como no cumplidos.
 
@@ -44,7 +44,7 @@ Los seis tienen que cumplirse sobre **el mismo commit**, que es el que se public
 | B3 | **Conjunto de tareas reales con su tasa de éxito** | Una lista fija de tareas guardada en el repositorio (propuesta: al menos 20; los tres lenguajes cubiertos; al menos la mitad sobre código que ya existe y alguna de varios archivos). Cada una se ejecuta una vez con los niveles de modelo por defecto y un tope de gasto fijo. Se anota por tarea: resultado, iteraciones, gasto y motivo de la pausa si la hubo. Tasa de éxito = tareas que terminan en `exito` sin ninguna decisión humana, entre el total. **El umbral lo fija el dueño antes de ejecutar** (propuesta: 80 %), y se publica la tasa obtenida sea cual sea | ❌ **No cumplido (brecha declarada).** Hay un conjunto de 31 tareas en `evals/tareas/`, con su arnés; no se ha contrastado que cumpla lo que pide este criterio y no se ha medido con ningún modelo real (`evals/LEEME.md`) |
 | B4 | **Gasto calculado dentro del 5 % del facturado** | Con una clave usada solo para esto: suma del gasto de `.sdd/motor/<sesión>/gasto.jsonl` de las sesiones de B3, frente a lo que muestra la consola del proveedor para esa clave y ese periodo. Diferencia = \|calculado − facturado\| ÷ facturado ≤ 0,05 | ❌ **No cumplido (brecha declarada).** Sin medir |
 | B5 | **Revisión independiente de las últimas correcciones sin hallazgos altos ni bloqueantes** | Un revisor que no haya escrito esas correcciones revisa las que son posteriores a la revisión anterior. La tercera (2026-10-11) cubrió `90596cb`, `fa0f342`, `230317f`, `de73eb7` y `95102cb`; la cuarta tiene que cubrir `1aaf169`, `f70e641` y `27ea407`, más lo confirmado después. El informe se guarda junto a los anteriores, con veredicto y la tabla de riesgos | ⚠️ **No cumplido sobre la beta; brecha pendiente de decisión de la persona titular.** La cuarta revisión (2026-10-12, sobre lo confirmado hasta `82815b4`) aprobó con observaciones, sin hallazgos altos nuevos; N-02 seguía abierto como alto conocido (hoy mitigado: `docs/PROBLEMAS-CONOCIDOS.md`, P-10). Lo posterior, beta incluida, solo tiene autoevaluaciones y revisiones por agentes (Claude); **ninguna revisión humana** |
-| B6 | **0 errores de tipos** | `npm run typecheck` termina con código 0, y el job `tipos` de CI en verde | ⚠️ Local: `npm run typecheck` terminó con 0 sobre `f6e56c4` (2026-12-05). CI: el job `tipos` no se ha comprobado sobre la beta. El modo estricto no está en cero: la línea base admite 891 errores (`tipos-estrictos.base.json`, commit `52fa5232` del 2026-12-06) |
+| B6 | **0 errores de tipos** | `npm run typecheck` termina con código 0, y el job `tipos` de CI en verde | ⚠️ Local: `npm run typecheck` terminó con 0 sobre `f6e56c4` (2026-12-05). CI: el job `tipos` no se ha comprobado sobre la beta. El modo estricto no está en cero: la línea base admitía 891 errores ese día (`tipos-estrictos.base.json`, commit `52fa5232` del 2026-12-06) y 800 el 2026-12-30 (`521b5631`) |
 
 Además, antes de anunciarla: `docs/PROBLEMAS-CONOCIDOS.md`, `docs/MIGRACION-5.0.md` y `docs/COBERTURA.md` revisados contra ese commit, con su fecha puesta al día (hoy: `PROBLEMAS-CONOCIDOS.md` revisado el 2026-12-05 contra el árbol que parte de `c99422e`; `MIGRACION-5.0.md` actualizó ese día su cabecera y sus órdenes, y sus comprobaciones son en su mayoría de octubre; `COBERTURA.md` sigue siendo del 2026-10-10 sobre `9180814`).
 
@@ -81,6 +81,8 @@ Las tres filas del 2026-10-24 (`f195354`, `1d728f5`, `be747d6`) se lanzaron una 
 
 ### Qué pasa con `latest`
 
+Lo que sigue se escribió antes de la publicación del 2026-12-07 y aquí no se ha vuelto a comprobar: el estado de las etiquetas se consulta con `npm view fragua dist-tags`.
+
 - **La primera publicación marcará también `latest`**, aunque se publique con `--tag beta`: quien haga `npm install fragua` recibirá la beta experimental. Hay que contar con ello.
 - En qué se apoya: la documentación del registro de npm dice «Every package will have a `latest` tag defined» (https://github.com/npm/registry/blob/main/docs/responses/package-metadata.md) y en la primera publicación solo hay una versión. La documentación del cliente dice que publicar pone `latest` «unless the `--tag` option is used» (https://docs.npmjs.com/cli/v11/commands/npm-dist-tag) y **no describe el caso de la primera publicación**. Ambas consultadas el 2026-12-04. El cliente 11.19.0 solo envía la etiqueta pedida: lo de `latest` lo haría el registro. Es una deducción de esas fuentes, **no comprobada publicando**; se confirma en el paso 5.
 - En las publicaciones siguientes con la etiqueta `beta`, `latest` no se mueve: se queda en la primera hasta que se publique con `latest`.
@@ -100,7 +102,7 @@ Un asistente cerró estos actos que no eran suyos (lista y motivo en `docs/ESTAD
 
 ### Secuencia del dueño
 
-Nada de esto se ha ejecutado. Antes de empezar: el commit que se publica está confirmado y la versión (`5.0.0-beta.1`) coincide en `package.json`, `.claude-plugin/plugin.json` y `.claude-plugin/marketplace.json` (lo comprueba `scripts/version-verificable.mjs`), en la insignia del `README.md` y en `docs-site/`.
+Se escribió para la primera publicación: la `5.0.0-beta.1` ya está en npm desde el 2026-12-07, así que los pasos 5 y 7 no se repiten. Para la beta.4 valen los pasos 1 a 3 (con la rama `pruebas/beta-4`) y después «Publicar con procedencia». Este documento no deja constancia de qué otros pasos se dieron. Antes de empezar: el commit que se publica está confirmado y la versión (`5.0.0-beta.4`) coincide en `package.json`, `.claude-plugin/plugin.json` y `.claude-plugin/marketplace.json` (lo comprueba `scripts/version-verificable.mjs`), en la insignia del `README.md` y en `docs-site/`.
 
 1. **Generar la copia y subirla a una rama pública.** Nunca se sube una rama local: llevan informes internos.
 
@@ -117,12 +119,12 @@ Nada de esto se ha ejecutado. Antes de empezar: el commit que se publica está c
 2. **Revisar la integración continua de esa rama.** En verde: `Tests (Node 20)`, `Tests (Node 22)`, `Tests (Windows, Node 22)`, `Tipos (Node 22)`, `Criterios y evidencia (sin modelo)`, `Aislamiento con Docker real` y `Pruebas con Docker real`. La cuarentena no bloquea. Si algo falla, se corrige en local y se repite el paso 1.
 3. **Avanzar `main` a ese mismo commit.** `git push origin <commit>:refs/heads/main` (avanza sin reescribir: su padre es el `main` anterior). El historial público conserva lo que `main` ya tenía.
 
-   - [ ] Con `main` ya avanzado, abre los enlaces a `main/docs/archivo/` (`docs/0-INDICE.md` y `docs/FORGE-5.0-GUIA.md`) y comprueba que resuelven: `docs/archivo/` va a la copia pública pero no al paquete, así que esos enlaces solo funcionan una vez subida la copia. Dependen además de que no cambie el nombre del repositorio ni el de la cuenta; si cambian, hay que editarlos.
+   - [ ] Con `main` ya avanzado, abre los enlaces a `main/docs/archivo/` (`docs/0-INDICE.md`) y comprueba que resuelven: `docs/archivo/` va a la copia pública pero no al paquete, así que esos enlaces solo funcionan una vez subida la copia. Dependen además de que no cambie el nombre del repositorio ni el de la cuenta; si cambian, hay que editarlos.
 4. **Activar avisos privados, code scanning y Discussions.** En la configuración del repositorio: aviso privado de vulnerabilidades, grafo de dependencias, Dependabot y Discussions. El análisis de código lo pone `.github/workflows/codeql.yml`: no actives además la configuración por defecto de code scanning. Comprueba que ese flujo termina.
 5. **Publicar en npm desde tu equipo.** La primera vez no puede ser con publicación de confianza (se configura sobre un paquete que ya existe) y **no lleva procedencia**. En una carpeta aparte, con el commit de `main` limpio:
 
    ```bash
-   npm view fragua                        # se espera 404: el nombre está libre
+   npm view fragua                        # antes de la primera publicación respondía 404
    npm ci --ignore-scripts
    npm audit
    node scripts/generar-skills.mjs --verificar && node scripts/generar-anfitriones.mjs --verificar   # lo generado está al día
@@ -150,7 +152,7 @@ Escrito y **sin ejecutar nunca** (spec `2026-12-04-publicacion-con-procedencia`;
 
 La publicación de confianza exige npm 11.5.1 o posterior, Node 22.14.0 o posterior, un ejecutor alojado por GitHub, un repositorio público y que `repository.url` de `package.json` coincida con él (https://docs.npmjs.com/trusted-publishers, consultada el 2026-12-04). `publishConfig` no fija `provenance` a propósito: fuera de una integración continua admitida, npm falla al pedirla.
 
-**Firma de la etiqueta.** El paso 7 de la secuencia crea la etiqueta con `-a` (anotada, sin firma). Para que quien clone pueda comprobar que la puso el dueño, se firma: `git tag -s v5.0.0-beta.1 -m "Fragua 5.0.0-beta.1"` y se comprueba con `git tag -v v5.0.0-beta.1`. Necesita una clave de firma del dueño (GPG o SSH) registrada en GitHub, que hoy no consta que exista. Con la procedencia de npm y la etiqueta firmada el proyecto se acercaría a lo que la insignia OpenSSF Best Practices espera de los lanzamientos (no se contrastó criterio por criterio en esta redacción); ninguna de las dos cosas está hecha.
+**Firma de la etiqueta.** El paso 7 de la secuencia crea la etiqueta con `-a` (anotada, sin firma). Para que quien clone pueda comprobar que la puso el dueño, se firma: `git tag -s v5.0.0-beta.4 -m "Fragua 5.0.0-beta.4"` y se comprueba con `git tag -v v5.0.0-beta.4`. Necesita una clave de firma del dueño (GPG o SSH) registrada en GitHub, que hoy no consta que exista. Con la procedencia de npm y la etiqueta firmada el proyecto se acercaría a lo que la insignia OpenSSF Best Practices espera de los lanzamientos (no se contrastó criterio por criterio en esta redacción); ninguna de las dos cosas está hecha.
 
 ### Preparar la copia pública
 
@@ -161,6 +163,25 @@ node scripts/copia-publica.mjs --padre <commit de la entrega anterior>
 ```
 
 Imprime un commit nuevo sin lo listado y marcado como copia (`docs/COPIA-PUBLICA.txt`). No mueve ramas ni envía nada: enviarlo es una decisión del dueño. Sale con 1 si un documento publicable enlaza algo de la lista. Solo entra lo confirmado.
+
+### Textos que cambian en el commit que se publica
+
+En la beta.4, antes de poner la etiqueta, y no después (el paquete lleva dentro el README y el CHANGELOG):
+
+- [ ] `CHANGELOG.md`: «preparada, sin publicar» del título de la 5.0.0-beta.4 → la fecha; quitar «No está en npm» del aviso de debajo.
+- [ ] `tests/beta4-cierre.test.js` y los documentos que dicen que la beta.4 está preparada: ponerlos al día.
+- [ ] `README.md` y `README.en.md`, fila «Paquete en npm» de la tabla de estado: qué versiones están publicadas y cuándo.
+- [ ] `docs/ESTADO-ACTUAL.md`: título, «Fecha», segundo párrafo y las cifras de la suite sobre el commit que se publica.
+- [ ] Buscar lo que quede: `git grep -n "sin publicar\|not published\|preparada" -- README.md README.en.md CHANGELOG.md docs/ESTADO-ACTUAL.md docs/INSTALAR.md SECURITY.md`.
+
+### El instalador de doble clic, después de publicar
+
+`instalador/version.json` fija la versión de npm que se instala, así que solo puede apuntar a una ya publicada. Tras publicar:
+
+- [ ] Copiar de `npm view fragua@<versión> version dist.integrity` los dos valores a `instalador/version.json`, y la versión a `instalador/LEEME.txt` y a `docs/INSTALAR.md`.
+- [ ] Probarlo en un Windows limpio.
+
+Para repartir una versión sin publicar: copia la carpeta `instalador/`, añade el `.tgz` de `npm pack` y un archivo `<nombre>.tgz.sha256` con su huella (`Get-FileHash`), y comprímela.
 
 ### Preparar y comprobar un paquete sin publicarlo
 
@@ -184,6 +205,6 @@ El archivo de firmantes autorizados tiene una línea por persona: correo y clave
 
 ### Después de la beta
 
-- **Otra beta:** `5.0.0-beta.2` con «Publicar con procedencia». La etiqueta `beta` pasa a la nueva; `latest` sigue en la primera.
+- **Otra beta:** la siguiente es la `5.0.0-beta.4`, con «Publicar con procedencia». La etiqueta `beta` pasa a la nueva; publicar con `beta` no mueve `latest`.
 - **Retirar una beta defectuosa:** `npm deprecate fragua@5.0.0-beta.1 "motivo"` y, si hace falta, `npm dist-tag rm fragua beta`. Si `latest` apunta a ella, muévela a una versión corregida con `npm dist-tag add fragua@<versión> latest`. No cuentes con `npm unpublish`.
 - **Pasar a estable:** la sección «Pre-publish» de arriba entera, versión `5.0.0` y publicación con la etiqueta `latest` (a mano, `npm publish --tag latest --access public`).

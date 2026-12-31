@@ -15,6 +15,8 @@ import { crearArchivo, crearDirectorio } from '../escritura-segura.js';
 import { CARPETAS_AJENAS, EXT_TEXTO, LIMITES_POR_DEFECTO, ErrorSitio, contieneSecreto, esArchivoSensible, resolverSitio } from './comprobar.js';
 
 export const DIRECTORIO_COPIAS = '.sdd/sitio/copias';
+/** Al lado, una nota por copia: de qué carpeta era y qué se dejó fuera. La necesita `fragua volver` para no quitar lo que no se copió. */
+export const DIRECTORIO_NOTAS = '.sdd/sitio/notas-de-copias';
 
 /**
  * @param {string} raiz
@@ -60,6 +62,8 @@ export function copiaDeSeguridad(raiz, opciones = {}) {
       if (!crearArchivo(raiz, path.join(raiz, ...carpeta.split('/'), ...rel.split('/')), buf)) throw new Error(`ya existía ${rel} en la copia`);
       copiados++;
     }
+    const nota = { sitio: path.relative(fs.realpathSync(raiz), base).split(path.sep).join('/') || '.', omitidos: omitidos.map((x) => x.archivo) };
+    crearArchivo(raiz, path.join(raiz, ...DIRECTORIO_NOTAS.split('/'), `${path.posix.basename(carpeta)}.json`), JSON.stringify(nota));
     return { ok: true, carpeta, archivos: copiados, omitidos };
   } catch (e) {
     try { fs.rmSync(path.join(raiz, ...carpeta.split('/')), { recursive: true, force: true }); } catch { /* la copia a medias es nuestra */ }

@@ -9,11 +9,12 @@
  *  - `usaPytest`: señales de que el proyecto quiere pytest. Se leen líneas reales, no subcadenas:
  *    un comentario «# no usar pytest» o un `exclude = .pytest_cache` no cuentan.
  *  - `instalaPytest`: `requirements.txt` tiene una línea de requisito cuyo paquete es exactamente
- *    `pytest`. Es lo único que garantiza que la imagen lo tendrá.
+ *    `pytest`. Es lo que garantiza que la imagen lo tendrá si no se instala desde uv.lock o poetry.lock (preparar-imagen.js).
  */
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { bloqueoTrae } from './sandbox/instalacion-python.js';
 
 const ARCHIVOS_DE_REQUISITOS = ['requirements.txt', 'requirements-dev.txt', 'requirements-test.txt', 'dev-requirements.txt'];
 
@@ -140,6 +141,8 @@ export function usaPytest(cwd) {
   if (ARCHIVOS_DE_REQUISITOS.some((f) => leerConInclusiones(cwd, f).some(requierePytest))) return true;
   if (lineas(leer(cwd, 'setup.cfg')).some((l) => /^\[tool:pytest\]$/i.test(l))) return true;
   if (lineas(leer(cwd, 'tox.ini')).some((l) => /^\[pytest\]$/i.test(l))) return true;
+  // uv y Poetry: pytest está entre lo bloqueado
+  if (['uv.lock', 'poetry.lock'].some((f) => existe(f) && bloqueoTrae(cwd, f, 'pytest'))) return true;
   // pyproject.toml: una sección de configuración de pytest o una dependencia llamada pytest
   return lineas(leer(cwd, 'pyproject.toml')).some((l) => /^\[tool\.pytest\b/i.test(l) || /^["']?pytest(["'\s<>=!~\[,]|$)/i.test(l) || /^pytest\s*=/.test(l));
 }

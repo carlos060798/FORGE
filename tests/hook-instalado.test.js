@@ -6,7 +6,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +20,8 @@ describe("hook instalado en un proyecto", () => {
       const init = spawnSync(process.execPath, [join(RAIZ, "cli", "index.js"), "init"], { cwd: proyecto, encoding: "utf8", timeout: 120_000 });
       assert.equal(init.status, 0, init.stdout + init.stderr);
 
+      // Crear el que no existe se permite (spec 2026-12-28-beta4-tanda-4, CA-002-05): se protege el que ya está
+      writeFileSync(join(proyecto, "tsconfig.json"), "{}");
       const copia = join(proyecto, ".claude", "hooks", "shared", "protegidos.js");
       assert.ok(existsSync(copia), "falta shared/protegidos.js");
       const texto = readFileSync(copia, "utf8");

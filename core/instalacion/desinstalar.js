@@ -16,8 +16,9 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PERFILES } from "../enrutador/perfiles.js";
 import { verificarCopia } from "../evidencia/sello-guardian.js";
-import { clasificarRegistro } from "./guardian-claude.js";
+import { clasificarRegistro, posteriorRegistrado } from "./guardian-claude.js";
 import { ordenLegada } from "./hooks-anfitrion.js";
+import { rutaEnDisco } from "./nombres-unicode.js";
 import { quitarLineasLocales } from "./gitignore.js";
 import { quitarLineasDeCopias } from "./gitattributes.js";
 import { ANFITRIONES_PROBABLES, esExtensionDeFragua, esOrdenDeFragua } from "./prueba-guardian.js";
@@ -68,7 +69,7 @@ function ordenDeFragua(orden) {
 function manejadorDeFragua(h) {
   if (!esObj(h) || Array.isArray(h.hooks)) return false;
   const tipo = clasificarRegistro(h).tipo;
-  if (tipo === "actual" || tipo === "anterior") return true;
+  if (tipo === "actual" || tipo === "anterior" || posteriorRegistrado(h) !== null) return true;
   return typeof h.command === "string" && h.args === undefined && ordenDeFragua(h.command);
 }
 
@@ -252,8 +253,10 @@ export function planificar({ proyecto, referencias, agentsMd = [], seccionDeInst
     }
   }
 
-  for (const rel of listar(referencia)) {
-    if (rel.startsWith(".fragua/guardian/")) continue; // lo trata su sello, arriba
+  for (const deReferencia of listar(referencia)) {
+    if (deReferencia.startsWith(".fragua/guardian/")) continue; // lo trata su sello, arriba
+    // El mismo nombre puede estar en el proyecto con la eñe o la tilde en la otra forma Unicode
+    const rel = rutaEnDisco(raiz, deReferencia) ?? deReferencia;
     const ruta = join(raiz, ...rel.split("/"));
     let st;
     try { st = lstatSync(ruta); } catch { continue; }
@@ -263,8 +266,8 @@ export function planificar({ proyecto, referencias, agentsMd = [], seccionDeInst
     if (!st.isFile()) { plan.dejar.push({ ruta: rel, motivo: "no es un archivo normal" }); continue; }
     let actual, ref;
     /** @type {string[]} */ const otros = [];
-    for (const r of referencias.slice(1)) { try { otros.push(readFileSync(join(r, ...rel.split("/")), "utf8")); } catch { /* no está en esa referencia */ } }
-    try { actual = readFileSync(ruta, "utf8"); ref = readFileSync(join(referencia, ...rel.split("/")), "utf8"); } catch { plan.dejar.push({ ruta: rel, motivo: "no se pudo leer" }); continue; }
+    for (const r of referencias.slice(1)) { try { otros.push(readFileSync(join(r, ...deReferencia.split("/")), "utf8")); } catch { /* no está en esa referencia */ } }
+    try { actual = readFileSync(ruta, "utf8"); ref = readFileSync(join(referencia, ...deReferencia.split("/")), "utf8"); } catch { plan.dejar.push({ ruta: rel, motivo: "no se pudo leer" }); continue; }
 
     /** @type {{ accion: "borrar"|"editar"|"dejar", texto?: string, quita?: string[], motivo?: string }} */
     let d;
@@ -288,6 +291,8 @@ export function planificar({ proyecto, referencias, agentsMd = [], seccionDeInst
     else plan.dejar.push({ ruta: rel, motivo: d.motivo ?? "no es de Fragua" });
   }
 
+  quitarPuente(raiz, plan);
+
   // .gitignore: solo las líneas que añadió Fragua
   const gi = join(raiz, ".gitignore");
   try {
@@ -305,6 +310,21 @@ export function planificar({ proyecto, referencias, agentsMd = [], seccionDeInst
     }
   } catch { /* sin .gitattributes */ }
   return plan;
+}
+
+/**
+ * La línea @AGENTS.md que Fragua pone al principio de un archivo de instrucciones ajeno (E2-13). Si AGENTS.md se borra o no
+ * existe, la importación quedaría colgando y se quita; si AGENTS.md se queda, no se puede saber quién la escribió: se dice.
+ * @param {string} raiz @param {Plan} plan
+ */
+function quitarPuente(raiz, plan) {
+  const seQueda = existsSync(join(raiz, "AGENTS.md")) && !plan.borrar.some((b) => b.ruta === "AGENTS.md");
+  const puente = /^(\uFEFF?)@AGENTS\.md\r?\n(\r?\n)?/;
+  for (const e of plan.editar) {
+    if (!ARCHIVOS_DE_INSTRUCCIONES.has(e.ruta) || !puente.test(e.texto)) continue;
+    if (seQueda) plan.dejar.push({ ruta: e.ruta + " (línea @AGENTS.md)", motivo: "importa tu AGENTS.md y no se puede saber si la escribiste tú: bórrala si no la quieres" });
+    else { e.texto = e.texto.replace(puente, "$1"); e.quita.push("la línea @AGENTS.md"); }
+  }
 }
 
 /** Rutas de los archivos de configuración que Fragua comparte con la persona (los demás se comparan enteros). */

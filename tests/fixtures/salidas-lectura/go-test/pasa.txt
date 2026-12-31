@@ -1,0 +1,36 @@
+# Salida real de un ejecutor de pruebas en el entorno aislado de FORGE. NO editar a mano:
+# se regenera con `node tests/fixtures/salidas-ejecutores/capturar.mjs --lectura`.
+ejecutor: go-test
+situacion: pasa
+descripcion: las pruebas pasan
+version: go version go1.23.12 linux/amd64
+imagen: forge-sbx:go-a22f1736a87d579a (base golang:1.23-alpine@sha256:383395b794dffa5b53012a212365d40c8e37109a626ca30d6151c8348d380b5f; sha256:fe4c3cc0f20ef4265effb209f8889a72610fae7b1123ee73c799e99fe13627c3)
+comando: go test ./...
+lenguaje: go
+archivo_alterado: calc.go
+fecha: 2026-12-26
+codigo_salida: 0
+tiempo_agotado: false
+memoria_agotada: false
+duracion_ms: 12557
+=====STDOUT=====
+{"Time":"2026-12-26T21:13:42.562099296Z","Action":"start","Package":"demo"}
+{"Time":"2026-12-26T21:13:42.653883187Z","Action":"run","Package":"demo","Test":"TestSuma"}
+{"Time":"2026-12-26T21:13:42.653982193Z","Action":"output","Package":"demo","Test":"TestSuma","Output":"=== RUN   TestSuma\n"}
+{"Time":"2026-12-26T21:13:42.657471595Z","Action":"output","Package":"demo","Test":"TestSuma","Output":"--- PASS: TestSuma (0.00s)\n"}
+{"Time":"2026-12-26T21:13:42.657564763Z","Action":"pass","Package":"demo","Test":"TestSuma","Elapsed":0}
+{"Time":"2026-12-26T21:13:42.657580131Z","Action":"run","Package":"demo","Test":"TestEsPar"}
+{"Time":"2026-12-26T21:13:42.657585152Z","Action":"output","Package":"demo","Test":"TestEsPar","Output":"=== RUN   TestEsPar\n"}
+{"Time":"2026-12-26T21:13:42.657597287Z","Action":"output","Package":"demo","Test":"TestEsPar","Output":"--- PASS: TestEsPar (0.00s)\n"}
+{"Time":"2026-12-26T21:13:42.657602555Z","Action":"pass","Package":"demo","Test":"TestEsPar","Elapsed":0}
+{"Time":"2026-12-26T21:13:42.657608307Z","Action":"run","Package":"demo","Test":"TestFormatea"}
+{"Time":"2026-12-26T21:13:42.657613003Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"=== RUN   TestFormatea\n"}
+{"Time":"2026-12-26T21:13:42.657619194Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"--- PASS: TestFormatea (0.00s)\n"}
+{"Time":"2026-12-26T21:13:42.657623556Z","Action":"pass","Package":"demo","Test":"TestFormatea","Elapsed":0}
+{"Time":"2026-12-26T21:13:42.657627959Z","Action":"output","Package":"demo","Output":"PASS\n"}
+{"Time":"2026-12-26T21:13:42.66723081Z","Action":"output","Package":"demo","Output":"ok  \tdemo\t0.104s\n"}
+{"Time":"2026-12-26T21:13:42.690153606Z","Action":"pass","Package":"demo","Elapsed":0.128}
+
+=====STDERR=====
+
+=====FIN=====

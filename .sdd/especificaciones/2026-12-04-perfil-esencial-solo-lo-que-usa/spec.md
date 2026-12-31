@@ -14,6 +14,7 @@ Una instalación nueva trae seis órdenes, pero también catorce agentes (ocho d
 - **CA-001-02** Trae solo las instrucciones de apoyo que sus órdenes mandan usar, y las que estas necesitan.
 - **CA-001-03** La configuración esencial es corta: cada valor que conserva es el mismo que el de la completa, y lo que el motor, las puertas, las rutas protegidas y la memoria leen de ambas es idéntico.
 - **CA-001-04** El tamaño se mide con una comprobación con topes: agentes, instrucciones de apoyo y líneas de configuración.
+- **CA-001-05** La ruta guiada, la de por defecto, se mide aparte con sus topes: 11 agentes, 21 instrucciones de apoyo, 7 órdenes y 6,5 KB de descripciones de las instrucciones de apoyo.
 - **CA-002-01** La instalación completa se pide igual que antes y trae todo, incluida la configuración completa. Una configuración existente no se sobrescribe.
 - **CA-002-02** Una instalación anterior no pierde nada: la actualización refresca también lo que ya estaba fuera del perfil.
 - **CA-002-03** Todo texto instalado que nombra una orden de apoyo o un agente que no está dice cómo instalarlo.

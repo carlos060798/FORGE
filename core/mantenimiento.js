@@ -7,17 +7,18 @@
  */
 
 import { createHash } from 'crypto';
+import { readdirSync } from 'fs';
 import { join } from 'path';
 import { crearArchivo, leerArchivo } from './escritura-segura.js';
 import { bloqueDeCodigo, unaLinea } from './agents-md.js';
 
 /** Umbrales por defecto. Se pueden pasar otros a `detectarSenales`. */
 export const UMBRALES = Object.freeze({
-  /** Fallos de una misma tarea desde su último éxito. */
+  /** Fallos y pausas (menos las de presupuesto) de una misma tarea desde su último éxito. */
   fallosPorTarea: 3,
   /** Verificaciones con veredicto «falla» seguidas, sin ninguna que pase entre medias. */
   verificacionesFallidasSeguidas: 3,
-  /** Regresiones registradas por el ciclo. */
+  /** Regresiones registradas por el ciclo en tareas que no han vuelto a acabar bien. */
   regresiones: 2,
 });
 
@@ -65,14 +66,15 @@ export function detectarSenales(eventos, umbrales = UMBRALES) {
   for (const e of lista) {
     if (!e.taskId) continue;
     if (e.type === 'task_completed') fallos.delete(e.taskId);
-    else if (e.type === 'task_failed') {
+    // En el ciclo, lo que no sale bien acaba en pausa. Quedarse sin presupuesto no es un fallo de la tarea
+    else if (e.type === 'task_failed' || (e.type === 'task_paused' && e.payload['motivo'] !== 'presupuesto')) {
       const previo = fallos.get(e.taskId) ?? { n: 0, error: '' };
-      fallos.set(e.taskId, { n: previo.n + 1, error: String(e.payload['error'] ?? '') });
+      fallos.set(e.taskId, { n: previo.n + 1, error: String(e.payload['error'] ?? e.payload['detalle'] ?? e.payload['motivo'] ?? '') });
     }
   }
   for (const [taskId, { n, error }] of fallos) {
     if (n >= umbrales.fallosPorTarea) {
-      senales.push({ tipo: 'fallos_repetidos', taskId, cantidad: n, detalle: `${unaLinea(taskId).slice(0, 80)} falló ${n} veces desde su último éxito; último error: ${unaLinea(error).slice(0, 200) || 'sin mensaje'}` });
+      senales.push({ tipo: 'fallos_repetidos', taskId, cantidad: n, detalle: `${unaLinea(taskId).slice(0, 80)} falló o quedó en pausa ${n} veces desde su último éxito; último error: ${unaLinea(error).slice(0, 200) || 'sin mensaje'}` });
     }
   }
 
@@ -88,10 +90,16 @@ export function detectarSenales(eventos, umbrales = UMBRALES) {
     senales.push({ tipo: 'verificaciones_fallidas', cantidad: racha, detalle: `las últimas ${racha} verificaciones terminaron en «falla»` });
   }
 
-  // Regresiones
-  const regresiones = lista.filter((e) => e.type === 'ciclo:regresion').length;
+  // Regresiones de cada tarea desde su último éxito: la que acabó bien ya las resolvió
+  /** @type {Map<string, number>} */
+  const porTarea = new Map();
+  for (const e of lista) {
+    if (e.type === 'task_completed' && e.taskId) porTarea.delete(e.taskId);
+    else if (e.type === 'ciclo:regresion' && e.payload['categoria'] !== 'pass') porTarea.set(e.taskId ?? '', (porTarea.get(e.taskId ?? '') ?? 0) + 1);
+  }
+  const regresiones = [...porTarea.values()].reduce((a, b) => a + b, 0);
   if (regresiones >= umbrales.regresiones) {
-    senales.push({ tipo: 'regresiones', cantidad: regresiones, detalle: `el ciclo registró ${regresiones} regresiones` });
+    senales.push({ tipo: 'regresiones', cantidad: regresiones, detalle: `el ciclo registró ${regresiones} regresiones sin resolver` });
   }
 
   return senales;
@@ -132,7 +140,7 @@ export function borradorDeIdea(senal, ts) {
 /**
  * Lee los eventos del proyecto. Sin registro, vacío; las líneas corruptas se saltan.
  * @param {string} cwd
- * @returns {unknown[]}
+ * @returns {any[]}
  */
 export function leerEventosDe(cwd) {
   const texto = leerArchivo(cwd, join(cwd, '.sdd', 'events.jsonl'));
@@ -156,9 +164,15 @@ export function leerEventosDe(cwd) {
 export function escribirBorradores(cwd, senales, ts) {
   const sello = ts.replace(/[^0-9]/g, '').slice(0, 14);
   const creados = [];
+  const carpeta = join(cwd, '.sdd', 'mantenimiento', 'ideas');
+  /** @type {string[]} */ let previos = [];
+  try { previos = readdirSync(carpeta); } catch { /* aún no hay */ }
   for (const s of senales) {
     // El nombre sanea el taskId y lleva una huella del original: dos tareas distintas no comparten archivo
     const sufijo = s.taskId ? `-${s.taskId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40)}-${createHash('sha256').update(s.taskId).digest('hex').slice(0, 8)}` : '';
+    // La misma señal, sin novedad desde su borrador, no deja otro
+    const detalle = bloqueDeCodigo(unaLinea(s.detalle));
+    if (previos.some((n) => n.endsWith(`-${s.tipo}${sufijo}.md`) && (leerArchivo(cwd, join(carpeta, n)) ?? '').includes(detalle))) continue;
     const relativa = join('.sdd', 'mantenimiento', 'ideas', `${sello}-${s.tipo}${sufijo}.md`);
     if (crearArchivo(cwd, join(cwd, relativa), borradorDeIdea(s, ts))) creados.push(relativa);
   }

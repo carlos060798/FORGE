@@ -14,6 +14,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { anadirConfinado } from "./escritura-confinada.js";
+import { leerVariableRestrictiva } from "./entorno.js";
 
 // ── Defaults ─────────────────────────────────────────────────────────────────
 
@@ -57,16 +58,6 @@ export function leerForgeConfig(cwd = process.cwd()) {
 // ── sdd.config.yaml ───────────────────────────────────────────────────────────
 
 /**
- * Auto-detecta si Node >= 22.5 tiene node:sqlite disponible.
- */
-function nodeSoportaSQLite() {
-  try {
-    const [major, minor] = process.versions.node.split(".").map(Number);
-    return major > 22 || (major === 22 && minor >= 5);
-  } catch { return false; }
-}
-
-/**
  * Lee sdd.config.yaml con regex línea-por-línea (cero dependencias).
  * Controla: backend de memoria, umbral de compresión, consumo_max_mb.
  * @param {string} cwd directorio de trabajo
@@ -74,7 +65,8 @@ function nodeSoportaSQLite() {
 export function leerSddConfig(cwd = process.cwd()) {
   const forgeConfig = leerForgeConfig(cwd);
   const configPath = join(cwd, ".sdd", "sdd.config.yaml");
-  const backendDefault = nodeSoportaSQLite() ? "sqlite" : "markdown";
+  // El índice (`indice.jsonl`) se escribe siempre y es lo que se consulta; las otras dos copias, solo si se piden
+  const backendDefault = "indice";
 
   const defaults = {
     umbral_bytes: forgeConfig.memoria.umbral_compresion_bytes,
@@ -87,7 +79,7 @@ export function leerSddConfig(cwd = process.cwd()) {
   try {
     const yaml = readFileSync(configPath, "utf8");
     const umbral  = yaml.match(/^[ \t]+umbral_bytes:\s*(\d+)/m);
-    const backend = yaml.match(/^[ \t]+backend:\s*"?(sqlite|markdown)"?/m);
+    const backend = yaml.match(/^[ \t]+backend:\s*"?(indice|sqlite|markdown)"?/m);
     const recup   = yaml.match(/^[ \t]+recuperacion_por_defecto:\s*(\d+)/m);
     const maxMb   = yaml.match(/consumo_max_mb:\s*(\d+)/);
     return {
@@ -125,7 +117,10 @@ export function leerMaxMBConsumo(cwd = process.cwd()) {
 export function dlqAppend(cwd, entry) {
   try {
     // Sin salir del proyecto por una unión o un enlace (tanda 3, V2-4); si no se puede, se omite
-    anadirConfinado(cwd, join(cwd, ".sdd", "observabilidad", "dlq.jsonl"),
+    // Los simulacros de `guardian probar` y de `doctor` van aparte: el registro de bloqueos solo tiene bloqueos reales.
+    // La variable la pone quien lanza la prueba; el gancho que lanza la herramienta no la hereda de lo que haga el modelo
+    const archivo = leerVariableRestrictiva("SIMULACRO", process.env, "0") === "1" ? "dlq-simulacros.jsonl" : "dlq.jsonl";
+    anadirConfinado(cwd, join(cwd, ".sdd", "observabilidad", archivo),
       JSON.stringify({ ts: new Date().toISOString(), retryable: true, ...entry }) + "\n");
   } catch { /* DLQ nunca debe romper el hook padre */ }
 }

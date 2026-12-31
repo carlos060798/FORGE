@@ -1,7 +1,7 @@
 # Extender Fragua
 
 > Tipo: Guía
-> Última revisión: 2026-12-06. Revisados contra el código (`core/enrutador/perfiles.js`, `core/instalacion/agentes-nativos.js`, `core/llm-providers/index.js`, `anfitriones/claude/`, `core/ciclo/perfiles.js`) los agentes en otras herramientas y los proveedores de modelos. El resto del documento conserva la revisión del 2026-11-10 (commit 55a9dd9) y **no se ha vuelto a comprobar**. Lo vigente sobre estado y anfitriones: [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y [ANFITRIONES.md](ANFITRIONES.md)
+> Última revisión: 2026-12-30: límites de cada pieza, agentes en el ciclo, instalación en otras herramientas, constitución y proveedores, contra el código de la 5.0.0-beta.4. El 2026-12-06, revisados contra el código (`core/enrutador/perfiles.js`, `core/instalacion/agentes-nativos.js`, `core/llm-providers/index.js`, `anfitriones/claude/`, `core/ciclo/perfiles.js`) los agentes en otras herramientas y los proveedores de modelos. El resto del documento conserva la revisión del 2026-11-10 (commit 55a9dd9) y **no se ha vuelto a comprobar**. Lo vigente sobre estado y anfitriones: [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y [ANFITRIONES.md](ANFITRIONES.md)
 
 Cómo añadir un agente, un comando, una skill, un hook de proyecto o una regla de constitución, qué formato espera cada uno y qué límites tiene. Los pasos que exigen las pruebas, con los archivos exactos que hay que tocar, están en [CONTRIBUTING.md](../CONTRIBUTING.md). Aquí está el contenido de cada pieza. Para saber dónde vive cada módulo: [mapa-de-modulos.md](mapa-de-modulos.md).
 
@@ -9,11 +9,11 @@ Cómo añadir un agente, un comando, una skill, un hook de proyecto o una regla 
 
 | Pieza | Dónde | Qué recibe | Límite principal |
 |---|---|---|---|
-| Agente | `agents/<nombre>.md` | Se invoca desde un comando con la herramienta `Task` de Claude Code; en otras herramientas la instalación reescribe `Task(` como `delegar_a_rol(` (`core/instalacion/construcciones-claude.js`) | **No es solo de Claude Code:** `fragua init` genera agentes nativos para Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, opencode y Kiro (`CLAVES_CON_AGENTE_NATIVO` en `core/instalacion/agentes-nativos.js`; carpetas en `core/enrutador/perfiles.js`); Windsurf, Zed, Goose y las carpetas común y genérica no tienen formato de agente confirmado ([ANFITRIONES.md](ANFITRIONES.md)). Ninguna está probada con un modelo y que cada herramienta invoque el agente instalado **no está verificado**. El ciclo verificado usa tres roles fijos y un agente nuevo no entra en él |
-| Comando | `commands/<nombre>.md` | Un `/<nombre>` en Claude Code, y una skill generada para otras herramientas | La skill generada copia el cuerpo sin cambios: lo que dependa de Claude Code no funciona fuera |
+| Agente | `agents/<nombre>.md` | Se invoca desde un comando con la herramienta `Task` de Claude Code; en otras herramientas la instalación reescribe `Task(` como `delegar_a_rol(` (`core/instalacion/construcciones-claude.js`) | **No es solo de Claude Code:** `fragua init` genera agentes nativos para Codex, Gemini CLI, Antigravity, GitHub Copilot, Cursor, opencode y Kiro (`CLAVES_CON_AGENTE_NATIVO` en `core/instalacion/agentes-nativos.js`; carpetas en `core/enrutador/perfiles.js`); Windsurf, Zed, Goose y las carpetas común y genérica no tienen formato de agente confirmado ([ANFITRIONES.md](ANFITRIONES.md)). Ninguna está probada con un modelo y que cada herramienta invoque el agente instalado **no está verificado**. El ciclo verificado usa tres roles fijos; un agente nuevo solo entra como implementador de la tarea que lo nombre |
+| Comando | `commands/<nombre>.md` | Un `/<nombre>` en Claude Code, y una skill generada para otras herramientas | La skill generada copia el cuerpo sin cambios y al instalarla se adapta el texto a cada herramienta (`core/enrutador/variantes.js`): lo que dependa de Claude Code puede no funcionar fuera |
 | Skill | `skills/<nombre>/SKILL.md` | Las herramientas que leen el formato abierto de skills (no verificado fuera de Claude Code) | `allowed-tools` es experimental en ese formato |
 | Hook de proyecto | `.sdd/hooks/<antes\|despues>_<comando>.sh` | Lo ejecuta el texto del comando | **No lo ejecuta el motor**: depende de que el modelo siga el comando. No cancela nada |
-| Regla de constitución | `.sdd/memoria/constitucion.md` | Los agentes la leen; un hook aplica tres patrones | Solo tres reglas se aplican por máquina |
+| Regla de constitución | `.sdd/memoria/constitucion.md` | Los agentes la leen; un hook aplica dos patrones | Solo dos reglas se aplican por máquina |
 | Proveedor de modelos | `core/llm-providers/` | El ciclo verificado | Guía propia: [guia-anadir-proveedor.md](guia-anadir-proveedor.md) |
 | Puerta de calidad | Sección `puertas:` de `sdd.config.yaml` | Se ejecuta tras las pruebas, en el mismo contenedor | [puertas-de-calidad.md](puertas-de-calidad.md) |
 
@@ -56,7 +56,7 @@ Lo que comprueban las pruebas de catálogo (`tests/catalogo.test.js`, `tests/age
 
 **Asistente.** `/sdd.crear-agente` es un comando que guía la creación con preguntas (nombre, rol, tipo, herramientas) y escribe el archivo. Es un texto que sigue el modelo, no un generador determinista: ejecuta después `npm test` para ver qué se le olvidó registrar.
 
-**El ciclo verificado no usa tus agentes.** Sus tres roles son fijos (`planner`, `qa` y `coder`, en `core/ciclo/perfiles.js`) y sus capacidades las impone el motor, no el archivo del agente. Un agente nuevo sirve para los comandos que lo invocan, en Claude Code y en las herramientas que reciben agentes nativos (arriba); que la invocación funcione fuera de Claude Code no está verificado.
+**El ciclo verificado casi no usa tus agentes.** Sus tres roles son fijos (`planner`, `qa` y `coder`, en `core/ciclo/perfiles.js`) y sus capacidades las impone el motor, no el archivo del agente. Planifica `arquitecto`, escribe las pruebas `tester` e implementa el agente que nombre la tarea: solo ahí cabe uno nuevo. Por lo demás, un agente nuevo sirve para los comandos que lo invocan, en Claude Code y en las herramientas que reciben agentes nativos (arriba); que la invocación funcione fuera de Claude Code no está verificado.
 
 ## Comando
 
@@ -77,6 +77,7 @@ Instrucciones para el modelo...
 ```
 
 - `handoffs` es opcional: sugiere el comando que sigue.
+- `disable-model-invocation: true` es para lo que solo debe iniciar la persona (publicar). Solo llega a Claude Code. Ese comando no lleva `Bash` en `allowed-tools`, y ningún `handoffs` apunta a él: los demás dicen a la persona qué escribir.
 - Cada comando genera una skill: `npm run generar-skills` escribe `skills-generadas/<nombre>/SKILL.md`. No se editan a mano, y `node scripts/generar-skills.mjs --verificar` falla si lo que hay en disco diverge.
 - Declara el comando en `.claude-plugin/plugin.json`, menciónalo en `commands/sdd.ayuda.md` y mapéalo en `commands/sdd.md`.
 - **Un comando es texto para el modelo.** Lo que pone lo ejecuta Claude Code interpretándolo; no hay código que lo garantice. Para que algo sea determinista, implementarlo en `core/` o en la CLI y que el comando lo invoque.
@@ -90,7 +91,7 @@ Una skill sigue el formato abierto de Agent Skills: una carpeta con un `SKILL.md
 - `allowed-tools` explícito.
 - Declárala en `skills` de `.claude-plugin/plugin.json`.
 
-Instalación en otras herramientas: `fragua init --integracion <clave>` copia las skills propias y las generadas de los comandos del perfil elegido a la carpeta de esa herramienta. Además instala los agentes como roles `rol-*` y, donde el formato está confirmado, como agentes nativos; los hooks solo con `--con-hooks` ([ANFITRIONES.md](ANFITRIONES.md)). Que una skill instalada se invoque de verdad en otra herramienta **no se ha probado a mano** ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
+Instalación en otras herramientas: `fragua init --integracion <clave>` copia las skills propias y las generadas de los comandos del perfil elegido a la carpeta de esa herramienta. Además instala los agentes como roles `rol-*` y, donde el formato está confirmado, como agentes nativos; los hooks, sin pedirlo en Codex, Antigravity y opencode, y con `--con-hooks` en las demás que los admiten ([ANFITRIONES.md](ANFITRIONES.md)). Que una skill instalada se invoque de verdad en otra herramienta **no se ha probado a mano** ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
 
 ## Hooks de proyecto (`.sdd/hooks/`)
 
@@ -129,7 +130,7 @@ El hook también deduce estilo (comillas, punto y coma, sangría, nomenclatura) 
 
 ## Proveedores de modelos
 
-Los que existen (`PROVEEDORES_PRINCIPALES` en `core/llm-providers/index.js`) son `anthropic`, `openai` (con los alias `gpt`, `codex`, `azure`, `github-models` y `cursor`), `ollama` (alias `local`, `deepseek`, `llama`), `gemini` (alias `google`, `core/llm-providers/gemini-provider.js`, por HTTP sin SDK) y `stub`, el de pruebas. **El proveedor Gemini existe pero está sin probar con la API real**: solo se ha probado contra un servidor falso ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)); Gemini CLI, además, es un destino de instalación (anfitrión) distinto del proveedor. Para añadir uno: [guia-anadir-proveedor.md](guia-anadir-proveedor.md).
+Los que existen (`PROVEEDORES_PRINCIPALES` en `core/llm-providers/index.js`) son `anthropic`, `openai` (con los alias `gpt`, `codex`, `azure`, `github-models` y `cursor`), `ollama` (alias `local`, `deepseek`, `llama`), `gemini` (alias `google`, `core/llm-providers/gemini-provider.js`, por HTTP sin SDK), `suscripcion-claude` y `suscripcion-codex` (experimentales: usan el programa oficial de tu herramienta y exigen tu permiso; ADR-80) y `stub`, el de pruebas. **El proveedor Gemini existe pero está sin probar con la API real**: solo se ha probado contra un servidor falso ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)); Gemini CLI, además, es un destino de instalación (anfitrión) distinto del proveedor. Para añadir uno: [guia-anadir-proveedor.md](guia-anadir-proveedor.md).
 
 ## Panel (`fragua ui`)
 
@@ -137,7 +138,7 @@ Sirve archivos estáticos de `ui/` y un servidor de solo lectura (`ui/server.js`
 
 ## Prácticas que evitan problemas
 
-- **Agentes:** herramientas mínimas; si el agente no escribe, que no tenga `Write` ni `Edit`. Describe el formato de salida y dónde se guarda.
+- **Agentes:** herramientas mínimas; si el agente no escribe, que no tenga `escribir` ni `editar`. Describe el formato de salida y dónde se guarda.
 - **Comandos:** una responsabilidad por comando; lee y escribe en `.sdd/`; si cambia la etapa del pipeline, hazlo con `fragua step`, que es lo que comprueba la aprobación, y no escribiendo `pipeline_step` a mano.
 - **Skills:** sin estado entre invocaciones; documenta qué recibe y qué produce.
 - **Todo:** si afirmas una capacidad en un documento, que haya una prueba o un módulo que la respalde.

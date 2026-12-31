@@ -50,10 +50,11 @@ node -e "
               [solo con su sí: /sdd.diseñar confirmar; sin él no se sigue]
 
          SÍ → PASO 1: Mapear IR + Design → Spec draft
-              PASO 2: /sdd.especificar (con spec draft como base)
-              PASO 3: /sdd.planificar
-              PASO 4: /sdd.tareas
-              PASO 5: /sdd.implementar
+              PASO 2: /sdd.especificar (con spec draft como base, modo preparación)
+              PASO 3: /sdd.planificar (modo preparación)
+              PASO 4: /sdd.tareas (modo preparación)
+              FIRMA: una sola firma, con el resumen de /forge. Aquí se detiene.
+              PASO 5: /sdd.implementar (solo con la firma hecha)
 ```
 
 ---
@@ -119,7 +120,7 @@ Después de especificar, la spec queda en `.sdd/` en el formato de sdd-lite.
 
 ## PASO 3 — Planificar
 
-Antes, la persona aprueba la especificación en su terminal (`fragua aprobar spec`); tú no la ejecutas. Sin esa aprobación no se planifica.
+En modo preparación: sin `fragua step` y sin aprobaciones sueltas. Hay **una sola firma**, después de las tareas.
 
 ```bash
 /sdd.planificar
@@ -136,6 +137,12 @@ Genera el plan de implementación basado en la spec.
 ```
 
 Descompone el plan en tareas atómicas implementables.
+
+---
+
+## La firma única
+
+Enseña el resumen de una pantalla que describe `/forge` (criterios, diseño, plan, tareas, dónde corren las pruebas, proveedor y tope) y detente. La persona ejecuta `fragua aprobar spec` en su terminal; tú no la ejecutas. Cuando diga que ya firmó, `fragua step plan` y `fragua step tasks`.
 
 ---
 
@@ -157,7 +164,7 @@ Durante la ejecución, muestra el progreso del pipeline:
 Fragua PIPELINE — [product.name]
 ═══════════════════════════════════════
   ✅ Idea interpretada (IR v1)
-  ✅ Diseño aprobado (3 pantallas, stack: React + Node.js + SQLite)
+  ✅ Diseño aprobado (3 pantallas, stack: la tecnología elegida)
   🔄 Generando spec...
   ⭕ Plan pendiente
   ⭕ Tareas pendientes
@@ -165,7 +172,7 @@ Fragua PIPELINE — [product.name]
 ═══════════════════════════════════════
 ```
 
-Avanzar la etapa después de cada paso **con el motor**, no escribiendo `.sdd/estado.json` a mano (el guardián bloquea escribir `pipeline_step` y `spec_aprobado`, y pasar de `spec` a `plan` exige el registro firmado de `fragua aprobar spec`):
+Con la firma hecha (antes no se avanza), avanzar la etapa **con el motor**, no escribiendo `.sdd/estado.json` a mano (el guardián bloquea escribir `pipeline_step` y `spec_aprobado`, y pasar de `spec` a `plan` exige el registro firmado de `fragua aprobar spec`):
 
 ```bash
 fragua step <spec|plan|tasks|code|done>

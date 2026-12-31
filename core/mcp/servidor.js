@@ -12,7 +12,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { crearHerramientas } from './herramientas.js';
+import { leerRutasProtegidas } from '../ciclo/config.js';
 import { crearHerramientaVerificar } from './herramientas-verificar.js';
+import { crearHerramientaEstado } from './herramientas-estado.js';
 import { crearHerramientaGuardian } from './herramientas-guardian.js';
 import { aplicarPerfil, resolverPerfil } from './perfiles.js';
 import { ServidorMcp } from './protocolo.js';
@@ -22,12 +24,14 @@ import { auditar, estadoInterruptor } from './limites.js';
 const INSTRUCCIONES = [
   'Herramientas de FORGE sobre un proyecto.',
   'Usa ejecutar_pruebas para comprobar tu trabajo: corre en un contenedor aislado y no ejecuta nada en el equipo del usuario.',
+  'estado dice en qué paso está el cambio y el siguiente; no hay herramienta que apruebe ni que avance: eso lo hace la persona.',
   'escribir_archivo rechaza lo vetado y lo que requiere revisión humana (dependencias, configuración ejecutable): no insistas, díselo al usuario.',
 ].join(' ');
 
 const INSTRUCCIONES_VERIFICACION = [
   'Fragua: una sola herramienta, verificar.',
   'Ejecuta las pruebas del proyecto en un contenedor aislado y devuelve un veredicto (pasa, falla, sin_pruebas, infraestructura).',
+  'Al terminar un cambio, llámala con demostrar_cambio: true: comprueba que las pruebas fallan sin él y pasan con él.',
   'Solo "pasa" es éxito: cero pruebas ejecutadas no lo es. No escribe, no publica, no gasta y no acepta comandos.',
   'Si responde ocupado, apagado, cupo o tiempo, díselo al usuario: no insistas en bucle.',
 ].join(' ');
@@ -66,11 +70,15 @@ async function crearRunnerDocker(cwd) {
   const problema = comprobarProyecto(cwd, stack.lenguaje, stack.test_cmd);
   if (problema) throw new Error(problema);
 
+  const { avisoDeDependencias } = await import('../sandbox/gestores.js');
+  const aviso = avisoDeDependencias(cwd, stack.lenguaje);
+  if (aviso) process.stderr.write(`Aviso: ${aviso}\n`);
+
   const config = leerConfigCiclo(cwd);
   const permitido = runtimePermitido(config.sandbox.runtime);
   if (permitido.ok === false) throw new Error(`${permitido.error}. Las pruebas no se ejecutan con un aislamiento que no autorizaste.`);
 
-  const cli = new DockerCli();
+  const cli = new DockerCli({ proyecto: cwd });
   const disp = await cli.disponible();
   if (disp.ok === false) {
     throw new Error(`${disp.error}. Las pruebas no se ejecutan fuera del entorno aislado: arranca Docker y vuelve a intentarlo.`);
@@ -86,6 +94,7 @@ async function crearRunnerDocker(cwd) {
     runId, cli,
     dirMotor: path.join(cwd, '.sdd', 'motor', runId),
     lenguaje: stack.lenguaje, testCmd: stack.test_cmd,
+    espacio: (await import('../sandbox/manifiestos.js')).espacioDe(cwd),
     limites: { cpus: config.sandbox.cpus, memoria: config.sandbox.memoria, pids: config.sandbox.pids },
     timeoutMs: config.sandbox.timeout_s * 1000,
     salidaMaxBytes: config.sandbox.salida_max_bytes,
@@ -143,7 +152,7 @@ export function herramientasDelPerfil({ cwd, perfil, env, cli }) {
     ? [crearHerramientaVerificar({ cwd, env, cli })]
     : perfil === 'guardian'
       ? conInterruptorYAuditoria([crearHerramientaGuardian({ cwd, env })], { cwd, env })
-      : conInterruptorYAuditoria(crearHerramientas({ cwd, crearRunner: () => crearRunnerDocker(cwd) }), { cwd, env });
+      : conInterruptorYAuditoria([...crearHerramientas({ cwd, crearRunner: () => crearRunnerDocker(cwd), leerVetadas: () => leerRutasProtegidas(cwd) }), crearHerramientaEstado({ cwd, env })], { cwd, env });
   return aplicarPerfil(herramientas, perfil);
 }
 

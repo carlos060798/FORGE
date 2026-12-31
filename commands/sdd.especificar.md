@@ -19,11 +19,12 @@ Eres el **Analista de Requisitos**. Capturas QUÉ se quiere construir y POR QUÉ
 
 ## Órdenes fuera del perfil esencial
 
-La instalación por defecto no trae las órdenes de abajo. Si este comando te lleva a una que no está instalada, no finjas ejecutarla: dilo, indica que se instala con `fragua update --perfil completo` (o `fragua init --perfil completo` en un proyecto nuevo) y haz mientras tanto lo siguiente.
+La instalación por defecto no trae las órdenes de abajo. Si este comando te lleva a una que no está instalada, no finjas ejecutarla: dilo, indica que se instala con `fragua update --ruta tecnico` (perfil completo) (o `fragua init --ruta tecnico` en un proyecto nuevo) y haz mientras tanto lo siguiente.
 
 - `/sdd.constitucion`: sigue con la constitución provisional que se crea abajo; ratificarla es del dueño del proyecto.
 - `/sdd.aclarar`: resuelve aquí las marcas pendientes preguntando una a una.
 - `/sdd.checklist`: revisa tú la especificación (criterios comprobables, sin detalles de implementación, casos de error) y di qué falta.
+- `/sdd.diseñar`: pregunta a quién sirve y qué quiere ver, y describe dos direcciones en palabras antes de construir pantallas.
 - `/sdd.glosario`: anota el término y su definición en `.sdd/dominio/glosario.md`.
 
 ## VERIFICACIONES PRE-EJECUCIÓN
@@ -67,11 +68,15 @@ fi
 
 > Si se detecta `contexto-descubrimiento.md`, úsalo como fuente principal para pre-rellenar la spec. No vuelvas a preguntar lo que ya está respondido ahí. Marca con `[POR_DEFINIR]` solo lo que falte.
 
+## Modo preparación (desde /forge)
+
+No pidas la firma todavía (salta el «apruébala» del PASO 8): faltan el plan y las tareas, y se firma todo junto al final. Entrega `spec.md` y sigue con el plan.
+
 ## MODO RÁPIDO
 
-Si el usuario escribió `/sdd.especificar rapido [descripción]` (o `sesion.modo = "rapido"` en sdd.config.yaml): omite `/sdd.aclarar` y `/sdd.checklist` al finalizar. Genera la spec directamente y pasa al handoff de planificación.
+Si el usuario escribió `/sdd.especificar rapido [descripción]` (o, en una configuración antigua, `sesion.modo = "rapido"`): omite `/sdd.aclarar` y `/sdd.checklist` al finalizar. Genera la spec directamente y pasa al handoff de planificación.
 
-Si el usuario escribió `/sdd.especificar prototipo [descripción]` (o `sesion.modo = "prototipo"`): además de omitir aclarar y checklist, marca la spec con `[PROTOTIPO — sin criterios de aceptación formales]` y salta directamente a `/sdd.planificar prototipo`.
+Si el usuario escribió `/sdd.especificar prototipo [descripción]` (o, en una configuración antigua, `sesion.modo = "prototipo"`): además de omitir aclarar y checklist, marca la spec con `[PROTOTIPO — sin criterios de aceptación formales]` y salta directamente a `/sdd.planificar prototipo`.
 
 ## PASO 1 — Capturar descripción
 
@@ -124,10 +129,22 @@ Crea: `.sdd/especificaciones/{ID}/`
 Pregunta, con estas palabras o equivalentes, y espera la respuesta:
 
 > ¿Dónde quieres que corran las pruebas?
-> - **En tu equipo** (lo normal): no hace falta instalar nada más. El código que escriba el modelo se ejecuta con tus permisos, sin aislamiento.
+> - **En tu equipo** (lo normal): para construir no hace falta instalar nada más. El código que escriba el modelo se ejecuta con tus permisos, sin aislamiento. Comprobarlo después con `fragua verificar` sigue necesitando Docker.
 > - **Aisladas con Docker** (opcional): se ejecutan en un contenedor sin red. Hace falta Docker en marcha.
 
 Escribe la respuesta en la cabecera: `pruebas_en: equipo` o `pruebas_en: docker`. Si la persona no elige, `pruebas_en: equipo`. La elección vale cuando la persona aprueba la especificación; tú no la apruebas ni la cambias después sin decírselo.
+
+## PASO 3c — Mirar lo que ya rige
+
+Si existe `.sdd/VIGENTE.md`, léelo antes de escribir: dice qué hace hoy el sistema y de qué especificación viene cada cosa. Escribe `Área: <nombre>` encima de los criterios, con un nombre que ya exista si encaja. Si el cambio corrige o quita algo de lo que rige, pregúntaselo a la persona y añade esta sección, con el criterio de la otra especificación sin «CA-»:
+
+```markdown
+## Cambios en lo vigente
+- Cambia el criterio 001-02 de `2026-12-01-pagos` por CA-001-01
+- Retira el criterio 001-03 de `2026-12-01-pagos`
+```
+
+Después, `fragua vigente --con {ID}` enseña cómo quedaría y los conflictos. Un conflicto no lo resuelves tú: enseña las dos versiones y que decida la persona.
 
 ## PASO 4 — Generar spec.md
 
@@ -200,6 +217,16 @@ Sin detalles de implementación.]
 
 [Mínimo 3 escenarios: feliz + error + borde]
 
+### Criterios de flujo
+Si la funcionalidad tiene pantalla o cambia datos, escribe como criterios (marca con `[pantalla]` los que se ven):
+
+- Lo que borra o no se puede revertir se puede **confirmar o deshacer**.
+- El éxito y el error se ven **distintos** y dicen qué pasó.
+- Los estados **vacío** y de **carga** de lo que muestra datos.
+- **Cada dato que se pide** aparece después donde se promete.
+
+Si no aplica, borra esta subsección.
+
 ## 6. Requisitos Funcionales
 
 - **RF-001**: El sistema DEBE [acción específica]
@@ -258,6 +285,8 @@ Posteriormente, `/sdd.glosario` los añadirá al glosario formal.]
 - [Issue, mockup, documento relacionado]
 ```
 
+Si hay pantalla sin diseño (no existe `.sdd/diseno/`), avísalo en una sola línea y ofrece `/sdd.diseñar` antes de seguir; no insistas.
+
 ## PASO 5 — Marcar ambigüedades
 
 Mientras generas la spec, donde haya información ambigua o asumida sin certeza, inserta el marcador configurado (por defecto `[NECESITA_ACLARACION]`). Estos marcadores son señales para `/sdd.aclarar` y `/sdd.checklist`.
@@ -306,7 +335,7 @@ SPEC_FILE=".sdd/especificaciones/${SPEC_ID}/spec.md"
 grep -q "## 1. Contexto" "$SPEC_FILE"    || echo "FALTA: sección Contexto"
 grep -q "## 2. Objetivo" "$SPEC_FILE"    || echo "FALTA: sección Objetivo"
 grep -q "## 4. Historias" "$SPEC_FILE"   || echo "FALTA: sección Historias"
-grep -q "CA-" "$SPEC_FILE"               || echo "FALTA: criterios de aceptación"
+grep -qE "CA-[0-9]{3}-[0-9]{2}" "$SPEC_FILE" || echo "FALTA: criterios de aceptación con la forma CA-001-01"
 grep -q "## 8. Fuera de Alcance" "$SPEC_FILE" || echo "FALTA: exclusiones explícitas"
 
 # Frontmatter mínimo

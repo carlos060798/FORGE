@@ -381,23 +381,10 @@ describe("revisión con un modelo: qué puede hacer", () => {
   });
 });
 
-describe("propuesta de CODEOWNERS (C1-13)", () => {
-  const texto = crudo(".github/CODEOWNERS.propuesta");
-  const reglas = sinComentarios(texto).split("\n").map((l) => l.trim()).filter(Boolean);
-
-  test("cubre la búsqueda de secretos y los flujos, con un marcador y sin ningún usuario inventado", () => {
-    assert.ok(texto, "falta .github/CODEOWNERS.propuesta");
-    assert.ok(reglas.length >= 3);
-    const rutas = reglas.map((r) => r.split(/\s+/)[0]);
-    for (const imprescindible of ["/.gitleaks.toml", "/.github/workflows/"]) assert.ok(rutas.includes(imprescindible), imprescindible);
-    for (const r of reglas) assert.match(r, /^\/\S+\s+@PROPIETARIO-A-DEFINIR$/, `solo el marcador, nunca un nombre: ${r}`);
-    assert.match(texto.split("\n").slice(0, 3).join("\n"), /PROPUESTA.*No está activa/);
-  });
-
-  test("cada ruta que nombra existe, y la propuesta no se llama CODEOWNERS (GitHub la aplicaría)", () => {
-    for (const r of reglas) assert.ok(existsSync(join(RAIZ, r.split(/\s+/)[0].slice(1))), `no existe ${r.split(/\s+/)[0]}`);
-    assert.ok(existsSync(join(RAIZ, ".github", "CODEOWNERS.propuesta")));
-    assert.doesNotMatch(texto, /@(?!PROPIETARIO-A-DEFINIR\b)[A-Za-z0-9][\w-]*\/?[\w-]*(?=\s|$)/m, "ningún @usuario real en la propuesta");
+describe("revisores (informe 540, 3.2)", () => {
+  test("no queda una propuesta de CODEOWNERS aparte: manda .github/CODEOWNERS", () => {
+    assert.ok(existsSync(join(RAIZ, ".github", "CODEOWNERS")));
+    assert.equal(existsSync(join(RAIZ, ".github", "CODEOWNERS.propuesta")), false);
   });
 });
 

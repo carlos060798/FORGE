@@ -1,0 +1,33 @@
+# Salida real de un ejecutor de pruebas en el entorno aislado de FORGE. NO editar a mano:
+# se regenera con `node tests/fixtures/salidas-ejecutores/capturar.mjs --lectura`.
+ejecutor: jest-ts
+situacion: pasa
+descripcion: las pruebas pasan
+version: 30.5.2 · Version 5.9.3 · v22.23.4
+nota: jest con ts-jest 29.4.14 (comprueba tipos al transformar)
+imagen: forge-sbx:node-c5635bbf8f920df7 (base node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202; sha256:591121803123a002f287d12ce8d22a64f97bab0051e64ae549c1eec375ce4f0c)
+comando: npx jest
+lenguaje: typescript
+archivo_alterado: src/calc.ts
+fecha: 2026-12-26
+codigo_salida: 0
+tiempo_agotado: false
+memoria_agotada: false
+duracion_ms: 17859
+=====STDOUT=====
+{"numFailedTestSuites":0,"numFailedTests":0,"numPassedTestSuites":1,"numPassedTests":3,"numPendingTestSuites":0,"numPendingTests":0,"numRuntimeErrorTestSuites":0,"numTodoTests":0,"numTotalTestSuites":1,"numTotalTests":3,"openHandles":[],"snapshot":{"added":0,"didUpdate":false,"failure":false,"filesAdded":0,"filesRemoved":0,"filesRemovedList":[],"filesUnmatched":0,"filesUpdated":0,"matched":0,"total":0,"unchecked":0,"uncheckedKeysByFile":[],"unmatched":0,"updated":0},"startTime":1798319134550,"success":true,"testResults":[{"assertionResults":[{"ancestorTitles":["calc"],"duration":41,"failing":false,"failureDetails":[],"failureMessages":[],"fullName":"calc suma dos numeros","invocations":1,"location":null,"numPassingAsserts":1,"retryMessages":[],"retryReasons":[],"status":"passed","title":"suma dos numeros","startAt":1798319144402},{"ancestorTitles":["calc"],"duration":1,"failing":false,"failureDetails":[],"failureMessages":[],"fullName":"calc esPar reconoce los pares","invocations":1,"location":null,"numPassingAsserts":1,"retryMessages":[],"retryReasons":[],"status":"passed","title":"esPar reconoce los pares","startAt":1798319144445},{"ancestorTitles":["calc"],"duration":1,"failing":false,"failureDetails":[],"failureMessages":[],"fullName":"calc formatea un numero","invocations":1,"location":null,"numPassingAsserts":1,"retryMessages":[],"retryReasons":[],"status":"passed","title":"formatea un numero","startAt":1798319144446}],"endTime":1798319144450,"message":"","name":"/deps/work/tests/calc.test.ts","startTime":1798319136380,"status":"passed","summary":""}],"wasInterrupted":false}
+
+=====STDERR=====
+PASS tests/calc.test.ts (8.07 s)
+  calc
+    ✓ suma dos numeros (41 ms)
+    ✓ esPar reconoce los pares (1 ms)
+    ✓ formatea un numero (1 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       3 passed, 3 total
+Snapshots:   0 total
+Time:        9.91 s
+Ran all test suites.
+
+=====FIN=====

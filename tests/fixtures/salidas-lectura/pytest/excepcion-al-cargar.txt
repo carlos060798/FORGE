@@ -1,0 +1,36 @@
+# Salida real de un ejecutor de pruebas en el entorno aislado de FORGE. NO editar a mano:
+# se regenera con `node tests/fixtures/salidas-ejecutores/capturar.mjs --lectura`.
+ejecutor: pytest
+situacion: excepcion-al-cargar
+descripcion: el código bajo prueba lanza una excepción al cargarse (cable trampa)
+version: pytest 9.1.1 · Python 3.12.16
+imagen: forge-sbx:python-644f0d356b7f6f58 (base python:3.12-slim@sha256:4840d514c583a4d3d8cad3940e68dee6f0f6f3635c12fcd0a3d74c21a5b93a54; sha256:102784c227f5fbb39135cb237327259ab1851a834631e3c788ba6c9abeeaa9d6)
+comando: python -m pytest
+lenguaje: python
+archivo_alterado: calc.py
+fecha: 2026-12-26
+codigo_salida: 2
+tiempo_agotado: false
+memoria_agotada: false
+duracion_ms: 22246
+=====STDOUT=====
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0
+rootdir: /deps/work
+collected 0 items / 1 error
+
+==================================== ERRORS ====================================
+_____________________ ERROR collecting tests/test_calc.py ______________________
+tests/test_calc.py:1: in <module>
+    from calc import suma, es_par, formatea
+calc.py:3: in <module>
+    raise RuntimeError("trampa")
+E   RuntimeError: trampa
+=========================== short test summary info ============================
+ERROR tests/test_calc.py - RuntimeError: trampa
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+=============================== 1 error in 0.32s ===============================
+
+=====STDERR=====
+
+=====FIN=====

@@ -76,7 +76,9 @@ describe('HU-001: el guardián registrado falla cerrado', () => {
     for (const f of [join(RAIZ, '.claude', 'settings.json'), join(RAIZ, '.claude-plugin', '.claude', 'settings.json')]) {
       const s = JSON.parse(readFileSync(f, 'utf8'));
       for (const grupo of s.hooks.PostToolUse ?? []) for (const h of grupo.hooks) {
-        assert.match(h.command, /^node (guardian|claude-hooks|\.claude\/hooks)\/[a-z-]+\.js$/, `${f}: ${h.command}`);
+        // Este repositorio los registra relativos; la plantilla, anclados en el proyecto (2026-12-24)
+        assert.match([h.command, ...(h.args ?? [])].join(' '), /^node (\$\{CLAUDE_PROJECT_DIR\}\/)?(guardian|claude-hooks|\.claude\/hooks)\/[a-z-]+\.js$/, f);
+        assert.equal(h.onFailure, undefined, f);
       }
     }
   });

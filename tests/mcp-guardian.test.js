@@ -23,7 +23,7 @@ const cuerpo = (r) => JSON.parse(r.texto);
 describe("perfil guardian", () => {
   test("expone solo guardian_evaluar; completo y verificacion no cambian", () => {
     assert.deepEqual([...PERFILES.guardian], ["guardian_evaluar"]);
-    assert.deepEqual([...PERFILES.completo], ["ejecutar_pruebas", "leer_archivo", "escribir_archivo"]);
+    assert.deepEqual([...PERFILES.completo], ["ejecutar_pruebas", "leer_archivo", "escribir_archivo", "estado"]);
     assert.deepEqual([...PERFILES.verificacion], ["verificar"]);
     assert.equal(resolverPerfil({ argumento: "guardian", env: {} }).perfil, "guardian");
   });

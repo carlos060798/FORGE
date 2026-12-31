@@ -136,9 +136,9 @@ describe("validarArgumentos: arrays, números y booleanos (hallazgo del spike S0
 });
 
 describe("perfiles y límites: solo el entorno del usuario decide", () => {
-  test("el perfil verificacion es exactamente [verificar]; el perfil por defecto conserva las tres de siempre", () => {
+  test("el perfil verificacion es exactamente [verificar]; el perfil por defecto conserva las tres de siempre y suma la de solo lectura `estado`", () => {
     assert.deepEqual([...PERFILES.verificacion], ["verificar"]);
-    assert.deepEqual([...PERFILES.completo], ["ejecutar_pruebas", "leer_archivo", "escribir_archivo"]);
+    assert.deepEqual([...PERFILES.completo], ["ejecutar_pruebas", "leer_archivo", "escribir_archivo", "estado"]);
     assert.equal(resolverPerfil({ env: {} }).perfil, "completo");
     assert.equal(resolverPerfil({ argumento: "verificacion", env: {} }).perfil, "verificacion");
     assert.equal(resolverPerfil({ env: { FRAGUA_MCP_PERFIL: "verificacion" } }).perfil, "verificacion");
@@ -165,12 +165,13 @@ describe("perfiles y límites: solo el entorno del usuario decide", () => {
 });
 
 describe("superficie mínima y fija", () => {
-  test("tools/list expone solo `verificar`, con un único argumento opcional que es una lista de rutas", async () => {
+  test("tools/list expone solo `verificar`, con dos argumentos opcionales: un sí o no y una lista de rutas", async () => {
     await conServidor(proyecto(PASA), {}, async (c) => {
       const r = /** @type {any} */ (await c.pedir("tools/list"));
       assert.deepEqual(r.result.tools.map((/** @type {any} */ t) => t.name), ["verificar"]);
       const esquema = r.result.tools[0].inputSchema;
-      assert.deepEqual(Object.keys(esquema.properties), ["mutacion_archivos"]);
+      assert.deepEqual(Object.keys(esquema.properties), ["demostrar_cambio", "mutacion_archivos"]);
+      assert.equal(esquema.properties.demostrar_cambio.type, "boolean");
       assert.equal(esquema.additionalProperties, false);
       assert.equal(esquema.properties.mutacion_archivos.type, "array");
       assert.ok(!esquema.required || esquema.required.length === 0);
@@ -203,10 +204,10 @@ describe("superficie mínima y fija", () => {
     assert.deepEqual(JSON.parse(bien.stdout.trim()).result.tools.map((/** @type {any} */ t) => t.name), ["verificar"]);
   });
 
-  test("sin --perfil el servidor conserva sus tres herramientas de siempre", async () => {
+  test("sin --perfil el servidor ofrece las tres de siempre y la de solo lectura `estado`", async () => {
     await conServidor(proyecto(PASA), { perfil: null }, async (c) => {
       const r = /** @type {any} */ (await c.pedir("tools/list"));
-      assert.deepEqual(r.result.tools.map((/** @type {any} */ t) => t.name), ["ejecutar_pruebas", "leer_archivo", "escribir_archivo"]);
+      assert.deepEqual(r.result.tools.map((/** @type {any} */ t) => t.name), ["ejecutar_pruebas", "leer_archivo", "escribir_archivo", "estado"]);
     });
   });
 });
@@ -370,19 +371,17 @@ describe("límites del servidor (del entorno del usuario, no del repositorio)", 
     });
   });
 
-  test("LÍMITE CONOCIDO: con el saludo `initialize` la cancelación no llega a la herramienta; solo corta el tiempo máximo", async () => {
-    await conServidor(proyecto(PASA), { env: { FALSO_COLGAR: "1", FRAGUA_MCP_TIMEOUT_S: "4" } }, async (c) => {
+  test("E1-06: con el saludo `initialize` la cancelación también detiene el contenedor, antes del tiempo máximo", async () => {
+    await conServidor(proyecto(PASA), { env: { FALSO_COLGAR: "1", FRAGUA_MCP_TIMEOUT_S: "30" } }, async (c) => {
       await c.pedirConSaludo("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
       const p = c.pedirConSaludo("tools/call", { name: "verificar", arguments: {} });
+      p.catch(() => {});
       for (let i = 0; i < 100 && !c.docker().some((l) => l.orden === "run"); i++) await esperar(100);
       const run = c.docker().find((l) => l.orden === "run");
       assert.ok(run);
       c.cancelar(p.id);
-      await esperar(1500);
-      assert.ok(!c.docker().some((l) => l.orden === "rm" && l.args.includes(run.nombre)), "la cancelación no detuvo el contenedor (límite documentado)");
-      const r = /** @type {any} */ (await p);
-      assert.equal(cuerpo(r).codigo, "tiempo", "terminó por el tiempo máximo del servidor");
-      assert.ok(c.docker().some((l) => l.orden === "rm" && l.args.includes(run.nombre)));
+      for (let i = 0; i < 50 && !c.docker().some((l) => l.orden === "rm" && l.args.includes(run.nombre)); i++) await esperar(100);
+      assert.ok(c.docker().some((l) => l.orden === "rm" && l.args.includes(run.nombre)), "la cancelación debía detener el contenedor");
     });
   });
 

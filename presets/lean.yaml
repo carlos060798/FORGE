@@ -54,7 +54,15 @@ agentes:
   investigador:
     activo: false         # no hay equipo que necesite el contexto documentado
   product-designer:
-    activo: false         # sin diseño formal de producto
+    activo: false         # alias retirado de disenador-de-producto
+  director-de-arte:
+    activo: false         # departamento de diseño: lo instala la persona guiada
+  disenador-de-producto:
+    activo: false
+  redactor-de-interfaz:
+    activo: false
+  critico-visual:
+    activo: false
   architecture-designer:
     activo: false         # tú diseñas la arquitectura
 

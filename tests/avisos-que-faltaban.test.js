@@ -23,7 +23,7 @@ afterEach(() => matarPendientes());
 const SIN_DOCKER = { DOCKER_HOST: "tcp://127.0.0.1:1", DOCKER_CONTEXT: "" };
 const RUN = ["run", "--tasks", "tareas.json"];
 
-describe("CA-002: una revisión exigida no se salta en el modo clásico", () => {
+describe("CA-002: el modo clásico, retirado (E2-12), tampoco salta una revisión exigida", () => {
   /** Escenario cuyas pruebas, si llegan a ejecutarse en el equipo, dejan una marca fuera del proyecto. @param {string} yaml */
   function conRevision(yaml) {
     const e = escenario({ mutacion: "no" });
@@ -36,7 +36,7 @@ describe("CA-002: una revisión exigida no se salta en el modo clásico", () => 
 
   function comprobarDetenido(/** @type {{ codigo: number|null, salida: string }} */ r, /** @type {ReturnType<typeof conRevision>} */ p) {
     assert.equal(r.codigo, 7, r.salida);
-    assert.match(r.salida, /revision\.modo: exigir/);
+    assert.match(r.salida, /motor clásico .*se retiró/i);
     assert.match(r.salida, /No se ejecutó nada/);
     assert.doesNotMatch(r.salida, /Pipeline completado/);
     assert.equal(existsSync(p.marca), false, "las pruebas no se ejecutaron en el equipo");
@@ -67,23 +67,7 @@ describe("CA-002: una revisión exigida no se salta en el modo clásico", () => 
     comprobarDetenido(r, p);
   });
 
-  test("CA-002-02: con informar corre y dice que no se revisa", async () => {
-    const p = conRevision("revision:\n  modo: informar\n");
-    const r = await ejecutar(p.e, [...RUN, "--motor", "clasico"], { real: true, env: SIN_DOCKER });
-    assert.notEqual(r.codigo, 7, r.salida);
-    assert.match(r.salida, /revision\.modo: informar/);
-    assert.match(r.salida, /no se revisa/);
-  });
 
-  test("CA-002-02: sin revisión pedida no cambia nada", async () => {
-    for (const yaml of ["motor:\n  mutacion: no\n", "revision:\n  modo: no\n"]) {
-      const p = conRevision(yaml);
-      const r = await ejecutar(p.e, [...RUN, "--motor", "clasico"], { real: true, env: SIN_DOCKER });
-      assert.notEqual(r.codigo, 7, r.salida);
-      assert.match(r.salida, /Modo clásico \(--motor clasico\)/);
-      assert.doesNotMatch(r.salida, /revision\.modo|no se revisa/);
-    }
-  });
 });
 
 describe("CA-003-01: al instalar con un Claude Code que no entiende el registro", () => {

@@ -13,6 +13,9 @@
  *   node tests/fixtures/salidas-ejecutores/capturar.mjs            # todos
  *   node tests/fixtures/salidas-ejecutores/capturar.mjs jest vitest # solo esos
  *
+ * Con --lectura, la orden es la que usa `fragua comprobar` para leer prueba a prueba y se guarda en
+ * `tests/fixtures/salidas-lectura/` (la usa tests/lectura-de-pruebas.test.js).
+ *
  * No usa modelos ni claves. En cada situación solo cambia el CÓDIGO BAJO PRUEBA; las pruebas son
  * las mismas, igual que en la medición por mutación.
  */
@@ -25,6 +28,7 @@ import { fileURLToPath } from "node:url";
 import { DockerCli } from "../../../core/sandbox/docker-cli.js";
 import { SandboxRunner } from "../../../core/sandbox/sandbox-runner.js";
 import { IMAGENES_BASE } from "../../../core/sandbox/preparar-imagen.js";
+import { ordenLegible } from "../../../core/verificar/lectura.js";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const lineas = (...l) => l.join("\n") + "\n";
@@ -243,14 +247,17 @@ function escribir(dir, archivos) {
   }
 }
 
-async function capturar(nombre, soloSituaciones) {
+async function capturar(nombre, soloSituaciones, lectura) {
   const e = EJECUTORES[nombre];
+  const legible = lectura ? ordenLegible({ lenguaje: e.lenguaje, testCmd: e.testCmd, packageJson: e.base["package.json"], marca: "marca-de-captura" }) : null;
+  if (legible && "motivo" in legible) throw new Error(`${nombre}: ${legible.motivo}`);
+  const orden = legible ? legible.comando : e.testCmd;
   const cli = new DockerCli();
   const cwd = mkdtempSync(join(tmpdir(), `forge-captura-${nombre}-`));
   let n = 0;
   const runner = (testCmd) => new SandboxRunner({
     runId: `cap-${nombre}-${process.pid}-${++n}`, dirMotor: join(cwd, ".sdd", "motor", "r"), lenguaje: e.lenguaje, testCmd, cli,
-    timeoutMs: 300_000, descargarBase: true,
+    timeoutMs: 300_000, descargarBase: true, ...(lectura ? { salidaMaxBytes: 1024 * 1024 } : {}),
   });
   try {
     escribir(cwd, { ...e.base, [e.fuente]: e.situaciones.pasa });
@@ -269,11 +276,11 @@ async function capturar(nombre, soloSituaciones) {
     for (const [situacion, fuente] of Object.entries(e.situaciones)) {
       if (soloSituaciones.length && !soloSituaciones.includes(situacion)) continue;
       escribir(cwd, { [e.fuente]: fuente });
-      const r = await runner(e.testCmd).test(cwd);
+      const r = await runner(orden).test(cwd);
       if (r.infraError) throw new Error(`${nombre}/${situacion}: fallo del entorno: ${r.stderr}`);
       const cabecera = [
         "# Salida real de un ejecutor de pruebas en el entorno aislado de FORGE. NO editar a mano:",
-        "# se regenera con `node tests/fixtures/salidas-ejecutores/capturar.mjs`.",
+        `# se regenera con \`node tests/fixtures/salidas-ejecutores/capturar.mjs${lectura ? " --lectura" : ""}\`.`,
         `ejecutor: ${nombre}`,
         `situacion: ${situacion}`,
         `descripcion: ${SITUACIONES[situacion]}`,
@@ -290,7 +297,7 @@ async function capturar(nombre, soloSituaciones) {
         `duracion_ms: ${r.durationMs}`,
       ];
       const texto = `${cabecera.join("\n")}\n${SEP_STDOUT}\n${r.stdout}\n${SEP_STDERR}\n${r.stderr}\n${SEP_FIN}\n`;
-      const destino = join(AQUI, nombre, `${situacion}.txt`);
+      const destino = join(AQUI, ...(lectura ? ["..", "salidas-lectura"] : []), nombre, `${situacion}.txt`);
       mkdirSync(dirname(destino), { recursive: true });
       writeFileSync(destino, texto);
       console.log(`${nombre}/${situacion}: código ${r.exitCode} · ${r.durationMs} ms · ${r.stdout.length + r.stderr.length} caracteres`);
@@ -301,14 +308,15 @@ async function capturar(nombre, soloSituaciones) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const args = process.argv.slice(2);
+  const lectura = process.argv.includes("--lectura");
+  const args = process.argv.slice(2).filter((a) => a !== "--lectura");
   const nombres = args.filter((a) => a in EJECUTORES);
   const situaciones = args.filter((a) => a in SITUACIONES);
   const desconocidos = args.filter((a) => !(a in EJECUTORES) && !(a in SITUACIONES));
   if (desconocidos.length) { console.error(`No conozco: ${desconocidos.join(", ")}. Ejecutores: ${Object.keys(EJECUTORES).join(", ")}`); process.exit(2); }
   let fallos = 0;
   for (const nombre of nombres.length ? nombres : Object.keys(EJECUTORES)) {
-    try { await capturar(nombre, situaciones); } catch (err) { fallos++; console.error(`ERROR ${err instanceof Error ? err.message : err}`); }
+    try { await capturar(nombre, situaciones, lectura); } catch (err) { fallos++; console.error(`ERROR ${err instanceof Error ? err.message : err}`); }
   }
   process.exit(fallos ? 1 : 0);
 }

@@ -15,7 +15,7 @@ import { posix } from 'node:path';
 export const DOCUMENTOS_DE_USUARIO = Object.freeze([
   // Empezar
   'PRIMEROS-15-MINUTOS.md', 'getting-started.md', 'CAMINO-LIGERO.md', 'introduction.md', 'core-concepts.md',
-  'examples.md', 'EJEMPLO-API-REST.md',
+  'CASOS-DE-USO.md',
   // Usar y consultar
   'workflows.md', 'configuration.md', 'referencia-cli.md', 'agents.md', 'tools.md', 'GLOSARIO.md',
   'ANFITRIONES.md', 'USO-EN-OTRAS-HERRAMIENTAS.md', 'hooks.md', 'ciclo-verificado.md', 'puertas-de-calidad.md',

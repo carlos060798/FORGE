@@ -1,18 +1,15 @@
 # Configuración de Fragua (perfil esencial). Cámbiala con «fragua config set <clave> <valor>».
-# Todas las claves y su explicación: .sdd/docs/configuration.md. La versión completa: fragua init --perfil completo.
-idioma: español
-
+# Todas las claves y su explicación: .sdd/docs/configuration.md. La versión completa: fragua init --ruta tecnico.
+idioma: español # declarativa: ningún código la lee
 # Proveedor de modelos. Fragua no supone ninguno: fíjalo aquí con «fragua config set llm.provider <nombre>» (valores en
 # .sdd/docs/configuration.md), en FRAGUA_LLM_PROVIDER, o define la credencial en tu entorno. La clave nunca va en este archivo.
 llm:
-  model: medio
+  model: medio # declarativa
   cache: true
-
 # guiado: sin jerga y confirmando antes de actuar. experto: tú decides lo técnico. El rigor no cambia.
 perfil: guiado
 
-# Nivel de modelo de cada agente: alto | medio | economico. Los inactivos no se instalan con este perfil:
-# para sumar uno, pon activo: true y ejecuta «fragua update».
+# «modelo» (alto | medio | economico) es una anotación declarativa: el nivel que se usa es el de agents/*.md y «modelos:». Los inactivos no se instalan con este perfil: para sumar uno, pon activo: true y ejecuta «fragua update».
 agentes:
   arquitecto:
     activo: true
@@ -20,9 +17,18 @@ agentes:
   architecture-designer:
     activo: false
     modelo: medio
-  product-designer:
+  director-de-arte:
     activo: false
-    modelo: alto
+    modelo: medio
+  disenador-de-producto:
+    activo: false
+    modelo: medio
+  redactor-de-interfaz:
+    activo: false
+    modelo: medio
+  critico-visual:
+    activo: false
+    modelo: medio
   disenador-api:
     activo: true
     modelo: medio
@@ -56,8 +62,7 @@ agentes:
   investigador:
     activo: false
     modelo: medio
-
-rutas:
+rutas: # declarativa: el código usa estas rutas fijas
   raiz_sdd: ".sdd"
   constitucion: ".sdd/memoria/constitucion.md"
   estado_global: ".sdd/estado.json"
@@ -67,8 +72,7 @@ rutas:
   dominio: ".sdd/dominio"
   indice: ".sdd/INDICE.md"
   snapshot: ".sdd/SNAPSHOT.md"
-
-comportamiento:
+comportamiento: # declarativa salvo marcador_clarificacion; dos más las leen textos del asistente
   deteccion_tamano_automatica: true
   ruta_rapida_micro: true
   marcador_clarificacion: "[NECESITA_ACLARACION]"
@@ -78,12 +82,10 @@ comportamiento:
   requerir_aprobacion_plan: true
   requerir_aprobacion_tareas: false
   versionado_constitucion: true
-
 calidad:
   cobertura_tests_minima: 80     # declarativa: nada la aplica (para exigirla: puertas.cobertura)
   longitud_funcion_maxima: 50
-
-# Rutas y órdenes que no se tocan sin tu permiso.
+# Rutas que Fragua no toca (no_tocar_archivos). Las otras tres listas no las lee nadie.
 protecciones:
   no_tocar_archivos:
     - ".env*"
@@ -96,7 +98,7 @@ protecciones:
     - ".aws/credentials"
     - ".ssh/*"
     - ".sdd/memoria/constitucion.md"
-  comandos_prohibidos:
+  comandos_prohibidos: # declarativa
     - "rm -rf /"
     - "rm -rf ~"
     - "rm -rf ."
@@ -106,7 +108,7 @@ protecciones:
     - "git push -f"
     - "git reset --hard"
     - "git clean -fxd"
-  requerir_confirmacion:
+  requerir_confirmacion: # declarativa
     - "rm -rf"
     - "DROP TABLE"
     - "DELETE FROM"
@@ -121,7 +123,7 @@ protecciones:
     - "kubectl delete"
     - "helm uninstall"
     - "docker push"
-  ramas_protegidas:
+  ramas_protegidas: # declarativa
     - main
     - master
     - develop
@@ -131,12 +133,12 @@ protecciones:
 
 memoria:
   umbral_bytes: 50000
-  backend: "sqlite"
+  backend: "indice"
   recuperacion_por_defecto: 10
 
 sesion:
-  modo: "normal"                 # normal | rapido | prototipo
-  omitir_pasos: []
+  modo: "normal"                 # declarativa (normal | rapido | prototipo): solo la leen textos del asistente
+  omitir_pasos: []               # declarativa: no omite ningún paso
 
 # Ciclo verificado: cada tarea se corrige hasta que sus pruebas pasan, en un contenedor sin red (exige Docker).
 motor:

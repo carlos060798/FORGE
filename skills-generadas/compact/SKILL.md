@@ -1,6 +1,6 @@
 ---
 name: compact
-description: "Alias de /sdd.comprimir — comprime el contexto de la sesión actual. Úsalo cuando el indicador de contexto supere el 60%."
+description: "Retirada; es un alias de /sdd.comprimir. Usa /sdd.comprimir aplicar."
 allowed-tools: Read Bash
 metadata:
   forge-comando: "compact"
@@ -8,7 +8,7 @@ metadata:
 
 # /compact — Comprimir contexto
 
-Este comando es un alias de `/sdd.comprimir aplicar`.
+Orden **retirada**: es un alias de `/sdd.comprimir aplicar` que se conserva por compatibilidad (además, varios asistentes tienen su propio `/compact`). Dilo a la persona en una frase al ejecutarla.
 
 Ejecuta la compresión completa del contexto actual:
 - Resume artefactos SDD verbosos (spec, plan, tareas) en versiones compactas

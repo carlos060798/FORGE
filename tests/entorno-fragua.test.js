@@ -134,6 +134,10 @@ describe('F3.2 prueba estática: ninguna lectura directa fuera de core/entorno.j
   // La prueba de abajo comprueba que sea solo esa línea.
   const PERMITIDOS = new Set(['core/entorno.js', 'guardian/shared/entorno.js']);
   const EXCEPCION_GUARDIAN = { archivo: 'guardian/pre-tool-guard.js', variable: /process\.env\.FORGE_EDITAR_GUARDIAN\b/ };
+  // S7 (registro de los bloqueos de la copia dañada, del plugin y del hook sin sus módulos): esas tres salidas de
+  // emergencia se escriben «sin cargar nada de la copia», así que miran el simulacro directamente, en una sola línea cada una.
+  const REGISTRO_DE_EMERGENCIA = new Set(['guardian/guardian-entrada.js', 'guardian/plugin-hook.js', 'guardian/pre-tool-guard.js']);
+  const LINEA_DE_SIMULACRO = 'const simulacro = (process.env.FRAGUA_SIMULACRO ?? process.env.FORGE_SIMULACRO) === "1";';
   const DIRECTA = /process\.env\s*(?:\.|\[\s*['"`])\s*(?:FORGE|FRAGUA)_|\benv\s*\.\s*(?:FORGE|FRAGUA)_|\benv\s*\[\s*['"`](?:FORGE|FRAGUA)_|\{\s*(?:FORGE|FRAGUA)_[A-Z_]+\s*(?::[^}]*)?\}\s*=\s*(?:process\.)?env\b|\benv\s*\[\s*(?:VARIABLE_|nombre\b)/;
   test('no queda ninguna', () => {
     const malas = [];
@@ -143,6 +147,7 @@ describe('F3.2 prueba estática: ninguna lectura directa fuera de core/entorno.j
       readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
         if (/^\s*(\/\/|\*)/.test(l)) return;
         if (rel === EXCEPCION_GUARDIAN.archivo && EXCEPCION_GUARDIAN.variable.test(l)) return;
+        if (REGISTRO_DE_EMERGENCIA.has(rel) && l.trim() === LINEA_DE_SIMULACRO) return;
         // El envoltorio que se escribe en la configuración de Codex y Antigravity es un script de una línea que no puede importar
         // nada: lee FRAGUA_GUARDIAN_LIMITE_MS (que solo puede bajar el límite de 20 s) directamente.
         if (rel === 'core/instalacion/hooks-anfitrion.js' && /process\.env\.FRAGUA_GUARDIAN_LIMITE_MS\b/.test(l)) return;

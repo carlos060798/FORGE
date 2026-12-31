@@ -9,6 +9,7 @@ Copia esta página a `docs/uso-real/AAAA-MM-DD-proyecto.md` y rellénala con dat
 | Lenguaje | JavaScript / Python / otro |
 | Versión de Fragua | `fragua --version` |
 | Proveedor y modelo | |
+| Anfitrión | clave de `--integracion` con la que se trabajó (por ejemplo `claude` o `codex`) |
 
 ## Tiempo
 Tiempo de reloj desde la idea hasta código con pruebas pasando: ___ min. Cuánto de eso fue esperar al modelo y cuánto a la persona: ___.

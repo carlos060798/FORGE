@@ -135,7 +135,7 @@ describe('R002: cada herramienta, completa según su perfil', () => {
   test('sin --con-mcp no se escribe ningún archivo de MCP y se dice cómo hacerlo', () => {
     const cwd = proyecto(), home = temporal('fragua-inv-h-');
     // Gemini CLI no está entre las que llevan hooks y MCP por defecto (CON_HOOKS_Y_MCP_POR_DEFECTO)
-    const r = forge(cwd, home, 'init', '--integracion', 'gemini');
+    const r = forge(cwd, home, 'init', '--integracion', 'gemini', '--detalle');
     assert.equal(r.status, 0, r.salida);
     assert.ok(!hay(cwd, '.gemini/settings.json') || !/mcpServers/.test(leer(cwd, '.gemini/settings.json')));
     assert.match(r.salida, /--con-mcp/);
@@ -203,7 +203,7 @@ describe('R003: global y compatibilidad', () => {
     assert.equal(r.status, 0, r.salida);
     assert.ok(hay(cwd, '.gemini/skills/forge/SKILL.md'));
     assert.ok(!hay(cwd, '.claude'));
-    assert.match(r.salida, /detect/i);
+    assert.match(r.salida, /Gemini CLI \(detectad[^\n]*--integracion/i);
   });
 });
 

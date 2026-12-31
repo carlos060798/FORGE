@@ -113,10 +113,7 @@ describe("órdenes del terminal citadas en commands/ y skills/", () => {
     for (const archivo of [...mdRecursivo("commands"), ...mdRecursivo("skills")]) {
       for (const m of leer(archivo).matchAll(/(?<![\w.])\/forge ([a-z][\w-]*)/g)) citados.add(m[1]);
     }
-    // Prosa o alias fuera de la lista: «siempre» (commands/forge.md:20, comentario) no es un alias.
-    const PROSA = new Set(["siempre"]);
-    const sinDeclarar = [...citados].filter((a) => !declarados.has(a) && !PROSA.has(a));
+    const sinDeclarar = [...citados].filter((a) => !declarados.has(a));
     assert.deepEqual(sinDeclarar, [], `alias citados sin declarar en forge-aliases: ${sinDeclarar.join(", ")}`);
-    assert.ok(citados.has("siempre"), "la excepción de prosa «siempre» ya no hace falta: quítala");
   });
 });

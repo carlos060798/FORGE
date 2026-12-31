@@ -11,7 +11,10 @@ import { createHash, randomBytes } from 'crypto';
 import { DockerCli } from './docker-cli.js';
 import { argvRun, etiquetaProyecto, etiquetaProyectoAntigua, nombreContenedor, validarRuntime } from './politica.js';
 import { crearCopia, eliminarCopia } from './staging.js';
+import { ContenedorDeMedicion } from './contenedor-medicion.js';
+import { carpetaDeCopias, recogerTemporales } from './carpeta-de-copias.js';
 import { DIR_TRABAJO, ErrorPreparacion, prepararImagen } from './preparar-imagen.js';
+import { ARRANQUE } from './instalacion-node.js';
 
 /** El contenedor tiene la raíz de solo lectura: todo lo que se escriba va a /tmp. */
 const ENTORNO = {
@@ -105,7 +108,7 @@ function resultado(parcial) {
 /** Código de salida reservado de la sonda: un archivo de la raíz de la copia no se pudo leer (EX_IOERR) */
 export const CODIGO_SONDA_ILEGIBLE = 74;
 /** Lista la raíz de la copia y lee el primer byte de cada archivo; no escribe nada (con EIO falla ya el listado) */
-const SONDA_DE_LECTURA = 'ls -A /deps/work >/dev/null 2>&1 || exit 74; for f in /deps/work/* /deps/work/.[!.]*; do if [ -f "$f" ]; then head -c 1 "$f" >/dev/null 2>&1 || exit 74; fi; done; exit 0';
+export const SONDA_DE_LECTURA = 'ls -A /deps/work >/dev/null 2>&1 || exit 74; for f in /deps/work/* /deps/work/.[!.]*; do if [ -f "$f" ]; then head -c 1 "$f" >/dev/null 2>&1 || exit 74; fi; done; exit 0';
 
 export class SandboxRunner {
   /**
@@ -124,7 +127,10 @@ export class SandboxRunner {
    *   descargarBase?: boolean,
    *   excluir?: string[],
    *   runtime?: string,
-   * }} opciones   `runtime`: mecanismo de aislamiento (`sandbox.runtime`); sin indicar, el de Docker por defecto
+   *   medicion?: ContenedorDeMedicion|null,   // contenedor compartido por una medición (lo pone `medirMutacion`)
+   *   reutilizarContenedor?: boolean,         // false: la medición abre un contenedor por ejecución
+   *   espacio?: { raiz: string, rel: string }|null,
+   * }} opciones   `espacio`: el proyecto es un paquete de un repositorio con varios (manifiestos.js, espacioDe); `runtime`: mecanismo de aislamiento (`sandbox.runtime`); sin indicar, el de Docker por defecto
    */
   constructor(opciones) {
     this.o   = opciones;
@@ -134,7 +140,7 @@ export class SandboxRunner {
     this.copiasSinBorrar = [];
     // dirMotor es <proyecto>/.sdd/motor/<runId>: el proyecto identifica a sus contenedores
     this.proyectoId = createHash('sha256').update(path.resolve(opciones.dirMotor, '..', '..', '..')).digest('hex').slice(0, 12);
-    /** @type {{ imagen: string, construida: boolean, huella: string|null } | null} */
+    /** @type {Awaited<ReturnType<typeof prepararImagen>> | null} */
     this.ultimaImagen = null;
     /** Mecanismo de aislamiento pedido; '' = el de Docker por defecto. Un valor no válido lanza aquí. */
     this.runtime = validarRuntime(opciones.runtime);
@@ -144,11 +150,45 @@ export class SandboxRunner {
     this.copiaLegible = false;
   }
 
+  /** Un contenedor para una medición entera, o null si con este ejecutor no se puede. Quien lo pide lo cierra. */
+  abrirMedicion() {
+    // Los ejecutores que heredan de este y no usan Docker tienen su propio `test`
+    const conDocker = this.test === SandboxRunner.prototype.test && typeof this.cli.abrir === 'function';
+    return conDocker && this.o.reutilizarContenedor !== false ? new ContenedorDeMedicion() : null;
+  }
+
+  /** Carpeta nueva para una copia: con proceso y azar, porque un `resume` posterior empieza con el contador a cero. */
+  nuevaCopia() {
+    return path.resolve(carpetaDeCopias(path.resolve(this.o.dirMotor)), `${process.pid}-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}-${this.n}`);
+  }
+
+  /**
+   * Qué se ejecuta y con qué política: igual en un contenedor propio que en el de una medición. Lanza si el comando no vale.
+   * @param {string} imagen @param {string} nombre @param {string} copia
+   */
+  politica(imagen, nombre, copia) {
+    const comando = comandoDePruebas(this.o.testCmd);
+    return {
+      imagen, nombre, copia,
+      comando: this.o.lenguaje === 'go' ? envolverGo(comando) : comando,
+      tmpfsMb: this.o.lenguaje === 'go' ? 128 : undefined,
+      limites: this.o.limites,
+      dirTrabajo: DIR_TRABAJO,
+      env: { ...ENTORNO, ...(ENTORNO_POR_LENGUAJE[this.o.lenguaje] ?? {}) },
+      proyectoId: this.proyectoId,
+      runtime: this.runtime || undefined,
+    };
+  }
+
   /**
    * @param {string} cwd  proyecto real; el contenedor solo ve una copia
    */
   async test(cwd) {
     const t0 = Date.now();
+
+    // Con el contenedor de la medición abierto y la misma imagen, Docker, el mecanismo y la imagen ya se comprobaron al abrirlo
+    const enCurso = await this.o.medicion?.ejecutar(this, cwd);
+    if (enCurso) return resultado({ ...enCurso, durationMs: Date.now() - t0 });
 
     const disp = await this.cli.disponible();
     if (disp.ok === false) return resultado({ exitCode: null, stderr: disp.error, infraError: true });
@@ -164,7 +204,7 @@ export class SandboxRunner {
     let imagen;
     try {
       this.ultimaImagen = await prepararImagen({
-        cwd, lenguaje: this.o.lenguaje, cli: this.cli, base: this.o.imagenBase, descargarBase: this.o.descargarBase,
+        cwd, lenguaje: this.o.lenguaje, cli: this.cli, base: this.o.imagenBase, espacio: this.o.espacio, descargarBase: this.o.descargarBase,
         dirConstruccion: path.join(this.o.dirMotor, 'construccion'),
       });
       imagen = this.ultimaImagen.imagen;
@@ -173,34 +213,33 @@ export class SandboxRunner {
       throw e;
     }
 
+    // Con varios paquetes se copia el repositorio entero y se ejecuta desde el paquete; el código de este es el de `cwd` (una copia
+    // con el cambio deshecho, por ejemplo) y el de los demás, el actual
+    const varios = (this.ultimaImagen.paquetes?.length ?? 0) > 0;
+    const espacio = varios ? this.o.espacio ?? null : null;
+    // El contenedor de una medición solo sabe seguir una carpeta: con varios paquetes, uno por ejecución
+    const enNuevo = varios ? null : await this.o.medicion?.ejecutar(this, cwd, imagen);
+    if (enNuevo) return resultado({ ...enNuevo, durationMs: Date.now() - t0 });
+
     const nombre = nombreContenedor(this.o.runId, ++this.n);
     // Una carpeta por ejecución: el código de pruebas pudo dejar en la anterior algo que el
     // anfitrión no consigue borrar, y eso no debe impedir las siguientes
-    // y el nombre incluye proceso y azar: un `resume` posterior empieza con el contador a cero
-    const copia  = path.resolve(this.o.dirMotor, 'staging', `${process.pid}-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}-${this.n}`);
+    const copia  = this.nuevaCopia();
     try {
       try {
-        crearCopia(cwd, copia, { excluir: this.o.excluir });
+        if (espacio) crearCopia(espacio.raiz, copia, { excluir: this.o.excluir });
+        crearCopia(cwd, espacio ? path.join(copia, espacio.rel) : copia, { excluir: this.o.excluir });
       } catch (e) {
         return resultado({ exitCode: null, stderr: `No se pudo preparar la copia de trabajo: ${e instanceof Error ? e.message : e}`, infraError: true, durationMs: Date.now() - t0 });
       }
-      let comando;
+      let politica;
       try {
-        comando = comandoDePruebas(this.o.testCmd);
+        politica = this.politica(imagen, nombre, copia);
       } catch (e) {
         return resultado({ exitCode: null, stderr: e instanceof Error ? e.message : String(e), infraError: true, durationMs: Date.now() - t0 });
       }
-      if (this.o.lenguaje === 'go') comando = envolverGo(comando);
-      const argv = argvRun({
-        imagen, nombre, copia,
-        comando,
-        tmpfsMb: this.o.lenguaje === 'go' ? 128 : undefined,
-        limites: this.o.limites,
-        dirTrabajo: DIR_TRABAJO,
-        env: { ...ENTORNO, ...(ENTORNO_POR_LENGUAJE[this.o.lenguaje] ?? {}) },
-        proyectoId: this.proyectoId,
-        runtime: this.runtime || undefined,
-      });
+      if (varios) politica.comando = ['sh', ARRANQUE, espacio?.rel ?? '', ...politica.comando];
+      const argv = argvRun(politica);
       const r = await this.cli.run(argv, {
         nombre,
         timeoutMs: this.o.timeoutMs ?? 120_000,
@@ -220,13 +259,14 @@ export class SandboxRunner {
           return resultado({ exitCode: r.exitCode, stdout: r.stdout, infraError: true, durationMs: Date.now() - t0,
             stderr: 'Fallo de infraestructura, no de las pruebas: el entorno aislado no puede leer la copia de trabajo (error de entrada/salida). '
               + 'Suele deberse a una ruta del proyecto demasiado profunda para Docker Desktop: mueve el proyecto a una carpeta con menos niveles '
-              + '(por ejemplo C:\proyectos\<nombre>) y vuelve a intentarlo.\n--- salida de las pruebas ---\n' + r.stderr });
+              + '(por ejemplo C:\\proyectos\\<nombre>) y vuelve a intentarlo.\n--- salida de las pruebas ---\n' + r.stderr });
         }
       }
       return resultado({ ...r, durationMs: Date.now() - t0 });
     } finally {
       // Si no se puede borrar (p. ej. enlaces creados por las pruebas) se avisa en la salida, sin romper la sesión
       if (!eliminarCopia(copia)) this.copiasSinBorrar.push(copia);
+      recogerTemporales(path.resolve(this.o.dirMotor, '..', '..', '..'), path.basename(this.o.dirMotor));
     }
   }
 

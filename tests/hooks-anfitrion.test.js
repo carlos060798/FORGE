@@ -245,7 +245,8 @@ describe("forge init --con-hooks", () => {
       // Un archivo que no se entiende (o un plugin ajeno) no se toca
       writeFileSync(ruta, 'mio {\n');
       const r2 = forge(cwd, home, "init", "--integracion", a, "--con-hooks");
-      assert.equal(r2.status, 0, r2.salida);
+      // E1-07 (P8): sin guardián registrado la instalación no termina con 0
+      assert.notEqual(r2.status, 0, r2.salida);
       assert.equal(readFileSync(ruta, "utf8"), 'mio {\n', `${a}: no se pisa`);
       assert.match(r2.salida, /no se modifica/);
     }

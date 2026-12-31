@@ -35,8 +35,6 @@ export const DE_CLAUDE = Object.freeze({
   Task: 'delegar',
 });
 
-/** Nivel neutral (ADR-19) desde un alias o un identificador de modelo de Claude. */
-export const NIVEL_DE_ALIAS = Object.freeze({ opus: 'alto', sonnet: 'medio', haiku: 'economico' });
 /** Nivel neutral → alias que entiende la cabecera `model:` de un subagente de Claude Code. */
 export const ALIAS_DE_NIVEL = Object.freeze({ alto: 'opus', medio: 'sonnet', economico: 'haiku' });
 export const NIVELES = Object.freeze(['alto', 'medio', 'economico']);

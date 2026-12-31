@@ -4,6 +4,7 @@
  * CA-005-01..05. El terminal real no se puede probar aquí: se inyectan stdin/stdout con y sin `isTTY`, como en
  * las pruebas de `aprobar spec` (tests/aprobaciones-identidad.test.js).
  */
+import "./helpers-como-persona.js";
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync, existsSync, readFileSync } from 'node:fs';

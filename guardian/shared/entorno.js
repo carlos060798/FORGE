@@ -136,18 +136,31 @@ export function agenteActivo(env = process.env) {
 }
 
 /**
+ * El agente que nombra el evento de la herramienta, o '' si no lo trae como texto.
+ * @param {unknown} evento
+ * @returns {string}
+ */
+export function agenteDelEvento(evento) {
+  const tipo = /** @type {any} */ (evento)?.agent_type;
+  return typeof tipo === 'string' ? tipo.trim() : '';
+}
+
+/**
  * Todas las identidades distintas que declaran las fuentes del entorno: FRAGUA_AGENTE, FORGE_AGENTE y CLAUDE_AGENT_NAME
  * y FRAGUA_AGENTE_ARGUMENTO (la cuarta fuente, `--agente` de `.fragua/guardian/entrada.js`, que además ocupa FRAGUA_AGENTE si estaba libre). Sin duplicados (se comparan
  * sin mayúsculas ni espacios) y sin vacías. Spec guardian-autonomo T10 (D4, propuesta pendiente del dueño): el guardián aplica
  * las guardas de solo lectura si CUALQUIERA de ellas nombra a un agente de solo lectura (la regla «la más restrictiva»).
  * `agenteActivo` no cambia: lo usan el registro de actor y la memoria, que necesitan UNA identidad.
  * @param {Record<string, string|undefined>} [env]
+ * La quinta fuente es el agente que nombra el propio evento de la herramienta (`agent_type`), que la escribe el anfitrión y no el
+ * modelo: solo puede añadir límites, nunca quitarlos.
+ * @param {string} [delEvento]
  * @returns {string[]}
  */
-export function identidadesDelAgente(env = process.env) {
+export function identidadesDelAgente(env = process.env, delEvento = '') {
   /** @type {string[]} */ const vistas = [];
   const claves = new Set();
-  for (const crudo of [env.FRAGUA_AGENTE, env.FORGE_AGENTE, env.CLAUDE_AGENT_NAME, env.FRAGUA_AGENTE_ARGUMENTO]) {
+  for (const crudo of [env.FRAGUA_AGENTE, env.FORGE_AGENTE, env.CLAUDE_AGENT_NAME, env.FRAGUA_AGENTE_ARGUMENTO, delEvento]) {
     const nombre = String(crudo ?? '').trim();
     if (nombre === '' || claves.has(nombre.toLowerCase())) continue;
     claves.add(nombre.toLowerCase());

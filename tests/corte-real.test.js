@@ -213,7 +213,7 @@ describe("restos de un ciclo cortado — barridos al empezar el siguiente", () =
 // ─── Cortes ───────────────────────────────────────────────────────────────────────────────────
 
 const RUN = ["run", "--tasks", "tareas.json", "--motor", "ciclo"];
-const NODOS_DE_UN_CICLO = ["planner", "retriever", "qa", "coder", "sandbox", "mutacion"];
+const NODOS_DE_UN_CICLO = ["planner", "qa", "coder", "sandbox", "mutacion"];
 /** Para los cortes que no tratan de la medición por mutación: sin ella, cuatro ejecuciones de pruebas menos por caso. */
 const SIN_MEDIR = { mutacion: /** @type {const} */ ("no") };
 
@@ -297,7 +297,7 @@ function cortes(real) {
     await esperar(() => iniciadas(e, REGLA.pruebas) > 0, { que: "la llamada al agente de pruebas", proceso: p });
     await matar(p);
     comprobarCorte(e, p);
-    assert.deepEqual(puntos(e).map((x) => x.nodo), ["planner", "retriever"]);
+    assert.deepEqual(puntos(e).map((x) => x.nodo), ["planner"]);
     assert.equal(gasto(e).length, 1);
 
     await reanudar(e);
@@ -314,7 +314,7 @@ function cortes(real) {
     assert.ok(existsSync(join(e.dir, "tests", "suma.test.js")), "las pruebas ya estaban escritas");
     assert.ok(!existsSync(join(e.dir, "src", "suma.js")));
     assert.equal(gasto(e).length, 2);
-    assert.deepEqual(puntos(e).map((x) => x.nodo), ["planner", "retriever"], "el nodo de pruebas no llegó a guardarse");
+    assert.deepEqual(puntos(e).map((x) => x.nodo), ["planner"], "el nodo de pruebas no llegó a guardarse");
     assert.equal(copiasDeTrabajo(e).length, 1, "quedó la copia de trabajo de la ejecución cortada");
     if (real) assert.equal(contenedores(e, { todos: false }).length, 1, "el contenedor sigue vivo: nadie lo paró");
 
@@ -330,7 +330,7 @@ function cortes(real) {
     comprobarCorte(e, p);
     assert.ok(existsSync(join(e.dir, "src", "suma.js")), "la implementación ya estaba escrita");
     assert.equal(gasto(e).length, LLAMADAS_DEL_CICLO);
-    assert.deepEqual(puntos(e).map((x) => x.nodo), ["planner", "retriever", "qa", "coder"]);
+    assert.deepEqual(puntos(e).map((x) => x.nodo), ["planner", "qa", "coder"]);
     assert.equal(copiasDeTrabajo(e).length, 1);
     if (real) assert.equal(contenedores(e, { todos: false }).length, 1);
 
@@ -350,13 +350,13 @@ function cortes(real) {
     await matar(p);
     comprobarCorte(e, p);
     assert.equal(copiasDeMutacion(e).length, 1, "quedó la carpeta forge-mutacion-* del proceso cortado");
-    assert.deepEqual(puntos(e).map((x) => x.nodo), ["planner", "retriever", "qa", "coder", "sandbox"]);
+    assert.deepEqual(puntos(e).map((x) => x.nodo), ["planner", "qa", "coder", "sandbox"]);
 
     await reanudar(e);
     comprobarFinal(e, opciones);
   });
 
-  test("tras un corte, el candado no impide volver a empezar: `forge run` de nuevo tampoco se rechaza ni deja copias de la sesión muerta", async () => {
+  test("tras un corte, `forge run` no tapa lo que quedó a medias; al abortarlo se puede volver a empezar y no quedan copias de la sesión muerta", async () => {
     const e = escenario(SIN_MEDIR);
     const p = await hastaLaEjecucion(e, "rojo");
     await matar(p);
@@ -365,6 +365,13 @@ function cortes(real) {
 
     escribirGuion(e);
     rmSync(join(e.dir, "lento.flag"), { force: true });
+    // Cambia a propósito (spec 2026-12-29-retomar-y-aportar-datos): antes `run` abría otra sesión sobre los archivos a medias
+    const tapar = await ejecutar(e, RUN, opciones);
+    assert.equal(tapar.codigo, 3, tapar.salida);
+    assert.equal(sesionActual(e), sesionCortada);
+    const abortar = await ejecutar(e, ["resume", "--decision", "abortar"], opciones);
+    assert.equal(abortar.codigo, 0, abortar.salida);
+    assert.ok(!existsSync(join(e.dir, "tests", "suma.test.js")), "los archivos vuelven a como estaban");
     const r = await ejecutar(e, RUN, opciones);
     assert.equal(r.codigo, 0, r.salida);
     assert.doesNotMatch(r.salida, /ya está en curso/);

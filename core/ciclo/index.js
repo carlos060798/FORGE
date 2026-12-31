@@ -8,50 +8,37 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { LlmAgentAdapter, estimarTokens } from '../agent-registry.js';
+import { esSuscripcion } from '../precio-llamada.js';
+import { consumoDeHoyDe, topesDeSuscripcion } from '../libro-costos.js';
 import { crearProvider, OllamaProvider } from '../llm-providers/index.js';
 import { crearRecuperador } from '../recuperacion/recuperador.js';
+import { leerEstadoProyecto } from '../state-store.js';
 import { GuardadorArchivos } from './checkpoint-archivos.js';
 import { leerConfigCiclo } from './config.js';
 import { nivelDePruebas } from './entorno-pruebas.js';
 import { Diario, claveDe, LibroDeGasto } from './diario.js';
 import { registrarMemoriaDeTarea } from './memoria-tarea.js';
 import { podarIndice } from '../../guardian/shared/memoria-consulta.js';
-import { selloValido, sesionSellada } from './sello.js';
+import { sesionSellada } from './sello.js';
+import { ARCHIVO_SESION, dirMotorBase, dirRespaldo, ID_VALIDO, sesionActual } from './sesion.js';
 import { estadoInicial } from './estado.js';
 import { INICIO, REVISION } from './grafo.js';
 import { elegirMotor } from './motores/index.js';
 import { costoDe, estadoDe, MAX_TOKENS_ESTIMADOS, sinPrecioConocido } from './presupuesto.js';
 import { esRecuentoValido, esSinCosto } from '../session-budget.js';
 import { Respaldo } from './respaldo.js';
+import { costeMaximo, Reservas, textoSinSitio } from '../gasto/reservas.js';
+import { intentoAnteriorCortado, restaurarIntentos, situacionDeLaConstruccion } from './interrumpida.js';
 import { calcularMetricas, lineasMetricas } from './metricas.js';
 import { textoDeRevision } from '../revision/texto.js';
 import { leerEventosDe } from '../mantenimiento.js';
+import { lineasDeTareas } from '../salida-guiada.js';
+import { eventosDelCiclo } from '../spec-del-ciclo.js';
+import { lineasDeNoNotados, medicionDelCiclo } from './errores-no-notados.js';
+import { raizDeCodigo } from '../copia/raiz.js';
 
-const ARCHIVO_SESION = 'sesion.json';
-const ID_VALIDO = /^\w[\w.-]*$/;
 
-/** @param {string} cwd */
-export function dirMotorBase(cwd) {
-  return path.join(cwd, '.sdd', 'motor');
-}
-
-/**
- * Sesión en curso: la crea `fragua run` y la reutiliza `fragua resume`.
- * @param {string} cwd
- * @returns {{ runId: string, modo: string, creada: string } | null}
- */
-export function sesionActual(cwd) {
-  try {
-    const sesion = JSON.parse(fs.readFileSync(path.join(dirMotorBase(cwd), ARCHIVO_SESION), 'utf8'));
-    // El runId acaba en rutas de disco: un sesion.json ajeno no puede apuntar fuera de .sdd/motor
-    if (!(typeof sesion?.runId === 'string' && ID_VALIDO.test(sesion.runId))) return null;
-    // Y debe llevar el sello del usuario: un sesion.json traído por el repositorio no cuenta (sello.js)
-    const { sello, ...datos } = sesion;
-    return selloValido({ sesion: datos }, sello) ? datos : null;
-  } catch {
-    return null;
-  }
-}
+export { dirMotorBase, sesionActual } from './sesion.js';
 
 /**
  * Tareas del ciclo sin terminar en CUALQUIER sesion del proyecto. Una sesion nueva sobrescribe
@@ -79,10 +66,14 @@ export function tareasSinTerminarEnElProyecto(cwd) {
   return [...new Set(pendientes)];
 }
 
-/** @param {string} cwd */
-export function nuevaSesion(cwd) {
+/**
+ * @param {string} cwd
+ * @param {(dirMotor: string) => void} [antes]  lo que la sesión debe tener ya en disco cuando pase a ser la actual (un corte no la deja a medias)
+ */
+export function nuevaSesion(cwd, antes) {
   const sesion = { runId: `run-${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}-${process.pid}`, modo: 'ciclo', creada: new Date().toISOString() };
   fs.mkdirSync(dirMotorBase(cwd), { recursive: true });
+  antes?.(path.join(dirMotorBase(cwd), sesion.runId));
   fs.writeFileSync(path.join(dirMotorBase(cwd), ARCHIVO_SESION), JSON.stringify(sesionSellada(sesion), null, 2), 'utf8');
   return sesion;
 }
@@ -96,6 +87,44 @@ export function nuevaSesion(cwd) {
 export function tienePuntosDeGuardado(cwd, runId, taskId) {
   if (!ID_VALIDO.test(runId)) return false;
   return new GuardadorArchivos(path.join(dirMotorBase(cwd), runId)).ultimo(`${runId}:${taskId}`).punto !== null;
+}
+
+/**
+ * En qué quedó la tarea en esa sesión: esperando una decisión, a medias, o sin punto de guardado.
+ * @param {string} cwd @param {string} runId @param {string} taskId @returns {'revision'|'a_medias'|null}
+ */
+export function puntoDeTarea(cwd, runId, taskId) {
+  if (!ID_VALIDO.test(runId)) return null;
+  const { punto } = new GuardadorArchivos(path.join(dirMotorBase(cwd), runId)).ultimo(`${runId}:${taskId}`);
+  return punto === null ? null : punto.siguiente === REVISION ? 'revision' : 'a_medias';
+}
+
+
+/**
+ * Tareas que pidieron otras sesiones desde esa fecha (el nombre de la sesión lleva la suya, en UTC).
+ * @param {string} cwd @param {string|undefined} runId  la sesión actual, que no se mira @param {unknown} desde  `ciclo_desde`
+ * @returns {string[]}
+ */
+export function tareasDeOtrasSesiones(cwd, runId, desde) {
+  const minimo = typeof desde === 'string' ? `run-${desde.replace(/\D/g, '').slice(0, 14)}` : '';
+  try {
+    return fs.readdirSync(dirMotorBase(cwd), { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== runId && d.name >= minimo).flatMap((d) => {
+      try {
+        const t = JSON.parse(fs.readFileSync(path.join(dirMotorBase(cwd), d.name, 'tareas.json'), 'utf8'));
+        return Array.isArray(t) ? t.map((x) => x?.id).filter((id) => typeof id === 'string') : [];
+      } catch { return []; }
+    });
+  } catch { return []; }
+}
+
+/**
+ * ¿En qué sesión del proyecto, distinta de la dada, tiene esta tarea puntos de guardado? La más reciente, o null.
+ * @param {string} cwd @param {string|undefined} runId @param {string} taskId
+ */
+export function otraSesionConPuntos(cwd, runId, taskId) {
+  let nombres = [];
+  try { nombres = fs.readdirSync(dirMotorBase(cwd), { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== runId).map((d) => d.name); } catch { return null; }
+  return nombres.sort().reverse().find((n) => tienePuntosDeGuardado(cwd, n, taskId)) ?? null;
 }
 
 /**
@@ -120,17 +149,17 @@ export function crearLlamador(registry, apiKey, cwd, opciones = {}) {
     admiteHerramientas: ({ proveedorLocal } = {}) => proveedorDe(Boolean(proveedorLocal)).admiteHerramientas === true,
     /**
      * Un turno del implementador por turnos: mismo agente y mismo prompt de sistema que `llamar`.
-     * @param {{ agente: string, modeloAlias: string, mensajes: any[], herramientas: any[], extraContext?: string, proveedorLocal?: boolean }} peticion
+     * @param {{ agente: string, modeloAlias: string, mensajes: any[], herramientas: any[], extraContext?: string, proveedorLocal?: boolean, antesDeReintentar?: () => boolean }} peticion
      */
-    conversar: async ({ agente, modeloAlias, mensajes, herramientas, extraContext, proveedorLocal }) => {
+    conversar: async ({ agente, modeloAlias, mensajes, herramientas, extraContext, proveedorLocal, antesDeReintentar }) => {
       const def = registry.get(agente);
       if (!def) return { ok: false, error: `Agente desconocido: "${agente}"` };
       const adaptador = new LlmAgentAdapter({ ...def, model: modeloAlias }, apiKey, undefined, cwd, proveedorDe(Boolean(proveedorLocal)));
-      const r = /** @type {any} */ (await /** @type {any} */ (adaptador).conversar({ mensajes, herramientas, extraContext }));
+      const r = /** @type {any} */ (await /** @type {any} */ (adaptador).conversar({ mensajes, herramientas, extraContext, antesDeReintentar }));
       const cache = typeof r.cacheCreationTokens === 'number' || typeof r.cacheReadTokens === 'number'
         ? { cacheCreationTokens: r.cacheCreationTokens ?? 0, cacheReadTokens: r.cacheReadTokens ?? 0 }
         : {};
-      return { ok: r.ok, contenido: r.contenido, stopReason: r.stopReason, inputTokens: r.inputTokens, outputTokens: r.outputTokens, ...cache, modelo: r.modelo, proveedor: r.provider, error: r.error, ...(r.abortada ? { abortada: true, tokensEstimados: r.tokensEstimados } : {}), ...(typeof r.tokensEntradaEstimados === 'number' && !(esRecuentoValido(r.inputTokens) && esRecuentoValido(r.outputTokens)) ? { tokensEntradaEstimados: r.tokensEntradaEstimados } : {}), ...(r.tokensEstimadosCancelados > 0 ? { tokensEstimadosCancelados: r.tokensEstimadosCancelados, intentosCancelados: r.intentosCancelados } : {}) };
+      return { ok: r.ok, contenido: r.contenido, stopReason: r.stopReason, inputTokens: r.inputTokens, outputTokens: r.outputTokens, ...cache, modelo: r.modelo, proveedor: r.provider, error: r.error, ...(r.abortada ? { abortada: true, tokensEstimados: r.tokensEstimados } : {}), ...(typeof r.tokensEntradaEstimados === 'number' && !(esRecuentoValido(r.inputTokens) && esRecuentoValido(r.outputTokens)) ? { tokensEntradaEstimados: r.tokensEntradaEstimados } : {}), ...(r.tokensEstimadosCancelados > 0 ? { tokensEstimadosCancelados: r.tokensEstimadosCancelados, intentosCancelados: r.intentosCancelados } : {}), ...(r.topeAlcanzado ? { topeAlcanzado: true } : {}) };
     },
     /**
      * Proveedor y modelo que atenderían una petición, antes de llamar (para estimar lo que costaría).
@@ -140,33 +169,46 @@ export function crearLlamador(registry, apiKey, cwd, opciones = {}) {
       const p = proveedorDe(Boolean(proveedorLocal));
       return { proveedor: String(p.nombre), modelo: String(p.resolveModelId?.(modeloAlias) ?? modeloAlias) };
     },
+    /** Lo que ocupan las instrucciones propias del agente, que van en cada llamada. @param {string} agente */
+    tokensDeAgente: (agente) => { const def = registry.get(agente); return def ? estimarTokens(def.systemPrompt, def.goal) : 0; },
     /** @param {string} agente */
     aliasDe: (agente) => registry.get(agente)?.model ?? 'sonnet',
     /**
      * `proveedorLocal`: usar un modelo local (Ollama) en lugar del proveedor configurado;
      * es a donde lleva la degradación con `presupuesto.degradar_a: local`.
-     * @param {{ agente: string, modeloAlias: string, userPrompt: string, extraContext?: string, proveedorLocal?: boolean }} peticion
+     * @param {{ agente: string, modeloAlias: string, userPrompt: string, extraContext?: string, proveedorLocal?: boolean, antesDeReintentar?: () => boolean }} peticion
      */
-    llamar: async ({ agente, modeloAlias, userPrompt, extraContext, proveedorLocal }) => {
+    llamar: async ({ agente, modeloAlias, userPrompt, extraContext, proveedorLocal, antesDeReintentar }) => {
       const def = registry.get(agente);
       if (!def) return { ok: false, error: `Agente desconocido: "${agente}"` };
       const adaptador = new LlmAgentAdapter({ ...def, model: modeloAlias }, apiKey, undefined, cwd, proveedorDe(Boolean(proveedorLocal)));
-      const r = /** @type {any} */ (await adaptador.execute({ cwd, userPrompt, extraContext }));
+      const r = /** @type {any} */ (await adaptador.execute({ cwd, userPrompt, extraContext, antesDeReintentar }));
       // Los tokens de caché solo viajan si el proveedor los informó: sin ellos la respuesta no cambia de forma
       const cache = typeof r.cacheCreationTokens === 'number' || typeof r.cacheReadTokens === 'number'
         ? { cacheCreationTokens: r.cacheCreationTokens ?? 0, cacheReadTokens: r.cacheReadTokens ?? 0 }
         : {};
-      return { ok: r.ok, output: r.output, inputTokens: r.inputTokens, outputTokens: r.outputTokens, ...cache, modelo: r.modelo, proveedor: r.provider, error: r.error, ...(r.abortada ? { abortada: true, tokensEstimados: r.tokensEstimados } : {}), ...(typeof r.tokensEntradaEstimados === 'number' && !(esRecuentoValido(r.inputTokens) && esRecuentoValido(r.outputTokens)) ? { tokensEntradaEstimados: r.tokensEntradaEstimados } : {}), ...(r.tokensEstimadosCancelados > 0 ? { tokensEstimadosCancelados: r.tokensEstimadosCancelados, intentosCancelados: r.intentosCancelados } : {}) };
+      return { ok: r.ok, output: r.output, inputTokens: r.inputTokens, outputTokens: r.outputTokens, ...cache, modelo: r.modelo, proveedor: r.provider, error: r.error, ...(r.abortada ? { abortada: true, tokensEstimados: r.tokensEstimados } : {}), ...(typeof r.tokensEntradaEstimados === 'number' && !(esRecuentoValido(r.inputTokens) && esRecuentoValido(r.outputTokens)) ? { tokensEntradaEstimados: r.tokensEntradaEstimados } : {}), ...(r.tokensEstimadosCancelados > 0 ? { tokensEstimadosCancelados: r.tokensEstimadosCancelados, intentosCancelados: r.intentosCancelados } : {}), ...(r.topeAlcanzado ? { topeAlcanzado: true } : {}) };
     },
   };
 }
 
+/** Por suscripción no se mide dinero: se dicen llamadas y tokens contra su tope. @param {{ usd: number, llamadas: number }} gasto @param {number} tope */
+export function lineaDeGasto(gasto, tope) {
+  const s = /** @type {any} */ (gasto);
+  const enDolares = `  Gasto: $${gasto.usd.toFixed(4)} de $${tope.toFixed(2)} · ${gasto.llamadas} llamadas`;
+  if (!s.llamadas_suscripcion) return enDolares;
+  const topes = topesDeSuscripcion();
+  const hoy = consumoDeHoyDe(s);
+  const plan = `  Suscripción: ${hoy.llamadas_suscripcion} de ${topes.llamadas} llamadas · ${hoy.tokens_suscripcion} de ${topes.tokens} tokens · importe no medido`;
+  return gasto.llamadas > s.llamadas_suscripcion ? `${enDolares}${String.fromCharCode(10)}${plan}` : plan;
+}
+
 /**
  * Estado del ciclo verificado para `fragua status`. Vacío si no hay sesión.
- * @param {string} cwd
+ * @param {string} cwd @param {{ claro?: boolean }} [o]  `claro`: para quien no programa, sin motivos internos ni métricas
  * @returns {string[]}
  */
-export function lineasEstadoCiclo(cwd) {
+export function lineasEstadoCiclo(cwd, o = {}) {
   const sesion = sesionActual(cwd);
   if (!sesion) return [];
   const ciclo  = new CicloVerificado(/** @type {any} */ ({ cwd, runId: sesion.runId }));
@@ -175,9 +217,15 @@ export function lineasEstadoCiclo(cwd) {
 
   const gasto  = ciclo.libro.total();
   const tope   = ciclo.libro.tope() ?? tareas[0].presupuesto.tope_usd;
+  // Una tarea sin cerrar no está «en curso» si nadie trabaja en ella
+  /** @type {string[]} */ let cortadas = [];
+  /** @type {Record<string, any>} */ let estado = {};
+  try { estado = leerEstadoProyecto(cwd); cortadas = situacionDeLaConstruccion(cwd, estado).cortadas; } catch { /* un registro ilegible no rompe `status` */ }
+  const quedoCodigo = (/** @type {any} */ t) => t.revision?.motivo === 'pruebas_no_fallan' && intentoAnteriorCortado(cwd, estado, t.taskId) !== null;
+  if (o.claro) return ['Última construcción:', lineaDeGasto(gasto, tope), ...lineasDeTareas(tareas, { cortadas, quedoCodigo })];
   const lineas = [
     `Ciclo verificado · sesión ${sesion.runId}`,
-    `  Gasto: $${gasto.usd.toFixed(4)} de $${tope.toFixed(2)} · ${gasto.llamadas} llamadas`,
+    lineaDeGasto(gasto, tope),
   ];
   const exentas = tareas.filter((t) => t.exentaDelRojo);
   if (exentas.length > 0) {
@@ -189,7 +237,8 @@ export function lineasEstadoCiclo(cwd) {
   }
   for (const t of tareas) {
     const situacion = t.revision && !t.revision.decision
-      ? `espera decisión (${t.revision.motivo})`
+      ? `espera decisión (${t.revision.motivo})${quedoCodigo(t) ? ': queda código de un intento anterior que se cortó' : ''}`
+      : cortadas.includes(t.taskId) ? `se cortó a medias, ${t.siguiente ? `siguiente paso: ${t.siguiente}` : 'solo faltaba anotar que terminó'} (retómala con fragua resume)`
       : t.siguiente ? `en curso, siguiente paso: ${t.siguiente}` : t.resultado;
     // CA-004-04: con el implementador por turnos, cuántos turnos y cuánto gasto lleva la tarea
     const turnos = t.implementador === 'turnos'
@@ -206,12 +255,23 @@ export function lineasEstadoCiclo(cwd) {
 }
 
 /**
+ * Lo que las pruebas no notaron en todo el ciclo vigente (todas sus sesiones), para `fragua status`.
+ * @param {string} cwd @param {{ detalle?: boolean }} [o] @returns {string[]}
+ */
+export function lineasDeLoNoNotado(cwd, { detalle = false } = {}) {
+  try {
+    return lineasDeNoNotados(medicionDelCiclo(eventosDelCiclo(leerEventosDe(cwd), leerEstadoProyecto(cwd))), { detalle, verTodos: 'fragua status --detalle los enseña todos' });
+  } catch { return []; }   // un registro ilegible no rompe `status`
+}
+
+/**
  * Puntuación de la medición por mutación de una tarea, para `fragua status`. Vacío si no se midió.
  * @param {import('./estado.js').Mutacion|null|undefined} m
  */
 export function textoMutacion(m) {
   if (!m) return '';
-  const descartadas = m.noConcluyentes ? `, ${m.noConcluyentes} descartadas por no compilar o no cargar` : '';
+  const descartadas = (m.noConcluyentes ? `, ${m.noConcluyentes} descartadas por no compilar o no cargar` : '')
+    + (m.tiempoAgotado ? `, ${m.tiempoAgotado} con el tiempo agotado (no cuentan)` : '');
   // N-02: sin cobertura del ejecutor la muestra no está filtrada por lo que ejecutan las pruebas
   if (m.sinCobertura) return ` · mutación: ${m.detectadas}/${m.probadas} detectadas${typeof m.puntuacion === 'number' ? ` (${Math.round(m.puntuacion * 100)} %)` : ''}, SIN COBERTURA: no cuenta como evidencia${descartadas}`;
   if (typeof m.puntuacion !== 'number') {
@@ -228,9 +288,9 @@ export function textoMutacion(m) {
  * @returns {string}
  */
 export function lineaAislamiento(cwd) {
+  // Fuera del try: un estado ilegible no es «configuración no válida» ni «sin elección» (E1-08)
+  const estado = leerEstadoProyecto(cwd);
   try {
-    let estado = {};
-    try { estado = JSON.parse(fs.readFileSync(path.join(cwd, '.sdd', 'estado.json'), 'utf8')); } catch { /* sin estado: no hay elección */ }
     try {
       if (nivelDePruebas(cwd, estado).nivel === 'local') return 'Aislamiento: ninguno; las pruebas corren en tu equipo (pruebas_en: equipo en la especificación activa)';
     } catch (e) {
@@ -276,6 +336,7 @@ export class CicloVerificado {
    *   memoriaDeCiclo?: boolean,
    *   admiteHerramientas?: (peticion: { agente: string, proveedorLocal?: boolean }) => boolean,
    *   destino?: (peticion: { modeloAlias: string, proveedorLocal?: boolean }) => { proveedor: string, modelo: string },
+   *   tokensDeAgente?: (agente: string) => number,
    *   observar?: (llamada: object) => void,
    * }} opciones
    *   `destino`: proveedor y modelo de una petición, para estimar una llamada cortada en vuelo (sin él no se supone ningún
@@ -288,10 +349,12 @@ export class CicloVerificado {
       throw new Error(`Identificador de sesión no válido: "${opciones.runId}"`);
     }
     this.o         = opciones;
+    // La sesión, el gasto y los respaldos viven en el proyecto; el código puede estar en una copia de trabajo (ADR-100)
     this.dirMotor  = path.join(dirMotorBase(opciones.cwd), opciones.runId);
     this.guardador = new GuardadorArchivos(this.dirMotor);
     this.diario    = new Diario(this.dirMotor);
     this.libro     = new LibroDeGasto(this.dirMotor);
+    this.reservas  = new Reservas(this.dirMotor);
     // Un punto guardado cierra lo que había en vuelo: el diario ya no hace falta
     this.guardador.alGuardar = (threadId) => this.diario.limpiar(threadId);
   }
@@ -303,8 +366,11 @@ export class CicloVerificado {
   _ajustarGasto(presupuesto) {
     const t = this.libro.total();
     const cache = 'tokens_cache_escritura' in t ? { tokens_cache_escritura: t.tokens_cache_escritura, tokens_cache_lectura: t.tokens_cache_lectura } : {};
-    const ajustado = { ...presupuesto, gastado_usd: t.usd, llamadas: t.llamadas, tokens_in: t.tokens_in, tokens_out: t.tokens_out, ...cache };
-    return { ...ajustado, estado: estadoDe(ajustado) };
+    const s = /** @type {any} */ (t);
+    const plan = s.llamadas_suscripcion ? { llamadas_suscripcion: s.llamadas_suscripcion, tokens_suscripcion: s.tokens_suscripcion } : {};
+    const ajustado = { ...presupuesto, gastado_usd: t.usd, llamadas: t.llamadas, tokens_in: t.tokens_in, tokens_out: t.tokens_out, ...cache, ...plan };
+    // El tope de la suscripción es por día: lo de ayer no impide retomar hoy
+    return { ...ajustado, estado: estadoDe({ ...ajustado, ...consumoDeHoyDe(t) }) };
   }
 
   /**
@@ -319,20 +385,57 @@ export class CicloVerificado {
 
       const rechazo = this._rechazoSinPrecio(peticion);
       if (rechazo) return rechazo;
-      const abierta = this._abrirIntencion(threadId, taskId, clave, peticion, estimarTokens(peticion.userPrompt, peticion.extraContext));
-      const desde = Date.now();
-      const r = await this.o.llamar(peticion);
-      this._observar(taskId, peticion, r, desde);
-      this.diario.anotarIntencion(threadId, clave, abierta, { cerrada: true, ok: Boolean(r?.ok) });
+      const entrada = estimarTokens(peticion.userPrompt, peticion.extraContext);
+      return this._conReserva(threadId, taskId, clave, peticion, entrada, async (antesDeReintentar) => {
+        const desde = Date.now();
+        const r = await this.o.llamar({ ...peticion, antesDeReintentar });
+        this._observar(taskId, peticion, r, desde);
+        return { r, salida: () => estimarTokens(r.output) };
+      });
+    };
+  }
+
+  /**
+   * El único paso hacia un modelo: aparta lo que puede costar, llama, anota lo que costó y suelta. Con el tope alcanzado, o si
+   * la llamada no cabe entera, no llama y contesta `topeAlcanzado` (spec 2026-12-29-gasto-antes-y-con-tope).
+   * @param {string} threadId @param {string} taskId @param {string} clave @param {any} peticion @param {number} entrada  tokens, sin las instrucciones del agente
+   * @param {(antesDeReintentar: () => boolean) => Promise<{ r: any, salida: () => number }>} llamar
+   */
+  async _conReserva(threadId, taskId, clave, peticion, entrada, llamar) {
+    const destino = this._destinoDe(peticion);
+    const usd = costeMaximo(destino, entrada + (this.o.tokensDeAgente?.(peticion.agente) ?? 0), { precios: this.o.config?.precios });
+    // Antes de apartar: si una ejecución anterior se cortó con esta llamada en vuelo, su gasto se anota aquí y ya cuenta
+    const abierta = this._abrirIntencion(threadId, taskId, clave, peticion, entrada, destino);
+    const cerrar = (/** @type {boolean} */ ok) => this.diario.anotarIntencion(threadId, clave, abierta, { cerrada: true, ok });
+    const reserva = this.reservas.apartar({ usd, tope: this._topeVigente ?? this.libro.tope() ?? this.o.config?.presupuesto?.tope_usd, gastado: () => this.libro.total().usd });
+    if (reserva.ok === false) {
+      cerrar(false);
+      const error = textoSinSitio(reserva);
+      this.o.log?.append('ciclo:llamada_no_cabe', { gastado_usd: reserva.gastado, apartado_usd: reserva.apartado, tope_usd: reserva.tope, maximo_usd: reserva.usd }, { taskId });
+      return { ok: false, topeAlcanzado: true, error, modelo: destino.modelo, proveedor: destino.proveedor };
+    }
+    try {
+      const { r, salida } = await llamar(() => reserva.ampliar(usd));
+      cerrar(Boolean(r?.ok));
       if (r.ok) {
-        this._anotarCanceladasPrevias(taskId, r);
-        this._anotarRespuesta(taskId, r, estimarTokens(peticion.userPrompt, peticion.extraContext), estimarTokens(r.output));
+        this._anotarCanceladasPrevias(taskId, r, peticion.agente);
+        this._anotarRespuesta(taskId, r, entrada, salida(), peticion.agente);
         this.diario.anotar(threadId, clave, r);
       } else {
-        this._anotarAbortada(taskId, r);
+        this._anotarAbortada(taskId, r, peticion.agente);
       }
       return r;
-    };
+    } finally {
+      reserva.soltar();
+    }
+  }
+
+  /** Quién atendería la petición. @param {any} peticion @returns {{ proveedor: string, modelo: string }} */
+  _destinoDe(peticion) {
+    // Un proveedor local no cobra: no hay nada que estimar
+    return peticion?.proveedorLocal === true
+      ? { proveedor: 'ollama', modelo: String(peticion?.modeloAlias ?? '') }
+      : (this.o.destino?.(peticion) ?? { proveedor: 'desconocido', modelo: String(peticion?.modeloAlias ?? 'medio') });
   }
 
   /**
@@ -359,19 +462,19 @@ export class CicloVerificado {
    * sin costo (local) sigue contando cero.
    * @param {string} taskId @param {any} r @param {number} entradaPropia @param {number} salidaPropia
    */
-  _anotarRespuesta(taskId, r, entradaPropia, salidaPropia) {
+  _anotarRespuesta(taskId, r, entradaPropia, salidaPropia, /** @type {string|undefined} */ agente) {
     const conConsumo = esRecuentoValido(r.inputTokens) && esRecuentoValido(r.outputTokens);
     if (conConsumo) {
       // Cada tipo de token a su precio: entrada normal, escritura de caché, lectura de caché y salida
       const usd = costoDe(r, { precios: this.o.config?.precios });
       this.libro.anotar({
-        taskId, usd, inputTokens: r.inputTokens, outputTokens: r.outputTokens,
+        taskId, agente, usd, proveedor: r.proveedor, modelo: r.modelo, inputTokens: r.inputTokens, outputTokens: r.outputTokens,
         cacheCreationTokens: r.cacheCreationTokens, cacheReadTokens: r.cacheReadTokens,
       });
       return;
     }
     if (esSinCosto(r.proveedor)) {
-      this.libro.anotar({ taskId, usd: 0, inputTokens: 0, outputTokens: 0 });
+      this.libro.anotar({ taskId, agente, usd: 0, proveedor: r.proveedor, modelo: r.modelo, inputTokens: 0, outputTokens: 0 });
       return;
     }
     const entrada = esRecuentoValido(r.inputTokens) ? r.inputTokens : (esRecuentoValido(r.tokensEntradaEstimados) ? r.tokensEntradaEstimados : entradaPropia);
@@ -380,7 +483,7 @@ export class CicloVerificado {
     try {
       usd = costoDe({ proveedor: r.proveedor, modelo: r.modelo, inputTokens: entrada, outputTokens: salida }, { precios: this.o.config?.precios });
     } catch { /* un precio roto: el nodo lo trata como error de consumo */ }
-    this.libro.anotar({ taskId, usd, inputTokens: entrada, outputTokens: salida, estimado: true });
+    this.libro.anotar({ taskId, agente, usd, proveedor: r.proveedor, modelo: r.modelo, inputTokens: entrada, outputTokens: salida, estimado: true });
     this.o.log?.append('ciclo:consumo_estimado', {
       modelo: r.modelo, proveedor: r.proveedor, tokensEntrada: entrada, tokensSalida: salida, usdEstimado: usd,
       aviso: 'El proveedor respondió sin datos de consumo válidos. Se anotó una estimación (por lo alto) para que el tope de gasto siga contando; el costo real puede diferir.',
@@ -391,9 +494,9 @@ export class CicloVerificado {
    * Intentos que el adaptador canceló por tiempo antes de una respuesta correcta: pudieron cobrarse.
    * @param {string} taskId @param {any} r
    */
-  _anotarCanceladasPrevias(taskId, r) {
+  _anotarCanceladasPrevias(taskId, r, /** @type {string|undefined} */ agente) {
     if (!(r?.tokensEstimadosCancelados > 0) || !esRecuentoValido(r.tokensEstimadosCancelados) || r.tokensEstimadosCancelados > MAX_TOKENS_ESTIMADOS) return;
-    this._anotarAbortada(taskId, { abortada: true, tokensEstimados: r.tokensEstimadosCancelados, intentosCancelados: r.intentosCancelados, modelo: r.modelo, proveedor: r.proveedor });
+    this._anotarAbortada(taskId, { abortada: true, tokensEstimados: r.tokensEstimadosCancelados, intentosCancelados: r.intentosCancelados, modelo: r.modelo, proveedor: r.proveedor }, agente);
   }
 
   /**
@@ -404,10 +507,10 @@ export class CicloVerificado {
    * @param {string} taskId
    * @param {any} r
    */
-  _anotarAbortada(taskId, r) {
+  _anotarAbortada(taskId, r, /** @type {string|undefined} */ agente) {
     if (r?.abortada !== true || !esRecuentoValido(r.tokensEstimados) || r.tokensEstimados > MAX_TOKENS_ESTIMADOS) return;
     const usd = costoDe({ proveedor: r.proveedor, modelo: r.modelo, inputTokens: r.tokensEstimados, outputTokens: 0 }, { precios: this.o.config?.precios });
-    this.libro.anotar({ taskId, usd, inputTokens: r.tokensEstimados, outputTokens: 0, estimado: true });
+    this.libro.anotar({ taskId, agente, usd, proveedor: r.proveedor, modelo: r.modelo, inputTokens: r.tokensEstimados, outputTokens: 0, estimado: true });
     this.o.log?.append('ciclo:llamada_abortada', {
       modelo: r.modelo, proveedor: r.proveedor, tokensEstimados: r.tokensEstimados, usdEstimado: usd,
       ...(r.intentosCancelados > 1 ? { intentosCancelados: r.intentosCancelados } : {}),
@@ -422,9 +525,10 @@ export class CicloVerificado {
    * una estimación de su entrada (marcada `estimado`), de modo que el gasto no quede por debajo de
    * lo cobrado aunque se vuelva a pagar. No evita el pago doble: lo hace visible y contado.
    * @param {string} threadId @param {string} taskId @param {string} clave @param {any} peticion @param {number} tokensEntrada
+   * @param {{ proveedor: string, modelo: string }} destino
    * @returns {number} número de esta intención
    */
-  _abrirIntencion(threadId, taskId, clave, peticion, tokensEntrada) {
+  _abrirIntencion(threadId, taskId, clave, peticion, tokensEntrada, destino = this._destinoDe(peticion)) {
     const previas = this.diario.intenciones(threadId, clave);
     for (const i of previas) {
       if (i.cerrada) continue;
@@ -433,18 +537,14 @@ export class CicloVerificado {
       if (!esRecuentoValido(dato.tokensEntrada) || esSinCosto(dato.proveedor)) continue;
       let usd = 0;
       try { usd = costoDe({ proveedor: dato.proveedor, modelo: dato.modelo, inputTokens: dato.tokensEntrada, outputTokens: 0 }, { precios: this.o.config?.precios }); } catch { /* sin precio válido */ }
-      this.libro.anotar({ taskId, usd, inputTokens: dato.tokensEntrada, outputTokens: 0, estimado: true });
+      this.libro.anotar({ taskId, agente: typeof dato.agente === 'string' ? dato.agente : undefined, usd, proveedor: dato.proveedor, modelo: dato.modelo, inputTokens: dato.tokensEntrada, outputTokens: 0, estimado: true });
       this.o.log?.append('ciclo:llamada_huerfana', {
         modelo: dato.modelo, proveedor: dato.proveedor, tokensEstimados: dato.tokensEntrada, usdEstimado: usd,
         aviso: 'Una ejecución anterior se cortó con esta llamada en vuelo: pudo cobrarse sin que la respuesta llegara. Se anotó una estimación de la entrada; la petición se repite y se pagará de nuevo.',
       }, { taskId });
     }
     const numero = previas.length + 1;
-    // Un proveedor local no cobra: no hay nada que estimar
-    const destino = peticion?.proveedorLocal === true
-      ? { proveedor: 'ollama', modelo: String(peticion?.modeloAlias ?? '') }
-      : (this.o.destino?.(peticion) ?? { proveedor: 'desconocido', modelo: String(peticion?.modeloAlias ?? 'medio') });
-    this.diario.anotarIntencion(threadId, clave, numero, { proveedor: destino.proveedor, modelo: destino.modelo, tokensEntrada });
+    this.diario.anotarIntencion(threadId, clave, numero, { proveedor: destino.proveedor, modelo: destino.modelo, tokensEntrada, ...(peticion?.agente ? { agente: peticion.agente } : {}) });
     return numero;
   }
 
@@ -459,7 +559,7 @@ export class CicloVerificado {
     if (this.o.config?.presupuesto?.sin_precio !== 'rechazar') return null;
     let destino;
     try { destino = this.o.destino?.(peticion); } catch { return null; }
-    if (!destino || !sinPrecioConocido(destino, this.o.config?.precios)) return null;
+    if (!destino || esSuscripcion(destino.proveedor) || !sinPrecioConocido(destino, this.o.config?.precios)) return null;
     return {
       ok: false,
       error: `El modelo "${destino.modelo}" (${destino.proveedor}) no tiene precio conocido y presupuesto.sin_precio es "rechazar": no se llama. Añade ${destino.modelo}_entrada y ${destino.modelo}_salida (USD por millón de tokens) en precios: de sdd.config.yaml; si no cuesta nada, decláralo con 0 en ambas.`,
@@ -480,19 +580,12 @@ export class CicloVerificado {
       const entrada = estimarTokens(JSON.stringify(peticion.mensajes ?? []), JSON.stringify(peticion.herramientas ?? []), peticion.extraContext);
       const rechazo = this._rechazoSinPrecio(peticion);
       if (rechazo) return rechazo;
-      const abierta = this._abrirIntencion(threadId, taskId, clave, peticion, entrada);
-      const desde = Date.now();
-      const r = await this.o.conversar(peticion);
-      this._observar(taskId, peticion, r, desde);
-      this.diario.anotarIntencion(threadId, clave, abierta, { cerrada: true, ok: Boolean(r?.ok) });
-      if (r.ok) {
-        this._anotarCanceladasPrevias(taskId, r);
-        this._anotarRespuesta(taskId, r, entrada, estimarTokens(JSON.stringify(r.contenido ?? [])));
-        this.diario.anotar(threadId, clave, r);
-      } else {
-        this._anotarAbortada(taskId, r);
-      }
-      return r;
+      return this._conReserva(threadId, taskId, clave, peticion, entrada, async (antesDeReintentar) => {
+        const desde = Date.now();
+        const r = await /** @type {any} */ (this.o).conversar({ ...peticion, antesDeReintentar });
+        this._observar(taskId, peticion, r, desde);
+        return { r, salida: () => estimarTokens(JSON.stringify(r.contenido ?? [])) };
+      });
     };
   }
 
@@ -517,11 +610,12 @@ export class CicloVerificado {
 
   /**
    * @param {{ id: string, agente: string, prompt?: string, archivos?: string[], cubre_cas?: string[], parte_de_codigo_existente?: boolean }} tarea
-   * @param {{ decision: string, iteracionesExtra?: number, presupuestoExtra?: number }} [decision]
-   * @returns {Promise<{ status: 'completada'|'en_revision'|'abortada', estado: import('./estado.js').EstadoCiclo, reanudada: boolean, motor: 'propio' }>}
+   * @param {{ decision: string, iteracionesExtra?: number, presupuestoExtra?: number, nota?: string }} [decision]
+   * @returns {Promise<{ status: 'completada'|'en_revision'|'abortada', estado: import('./estado.js').EstadoCiclo, reanudada: boolean, motor: 'propio', restaurado?: import('./interrumpida.js').Restauracion }>}
    */
   async ejecutar(tarea, decision) {
-    const { cwd, runId, config, log } = this.o;
+    const { cwd: proyecto, runId, config, log } = this.o;
+    const cwd = raizDeCodigo(proyecto);
     const threadId = `${runId}:${tarea.id}`;
     const liberar  = this.guardador.bloquear(threadId);
 
@@ -540,7 +634,9 @@ export class CicloVerificado {
         if (!mismoProyecto || punto.estado.runId !== runId || punto.estado.taskId !== tarea.id) {
           throw new Error(`El punto de guardado de "${tarea.id}" no pertenece a esta sesión o a este proyecto: se ignora. Bórralo o inicia una sesión nueva.`);
         }
-        estado = punto.estado;
+        // D2-08 y E3-02: el alcance y la sección del plan son los de la tarea de ahora (corregirlos y continuar debe valer)
+        const seccion = /** @type {any} */ (tarea).seccion_plan;
+        estado = { ...punto.estado, tarea: { ...punto.estado.tarea, archivos: tarea.archivos ?? punto.estado.tarea.archivos, ...(seccion ? { seccion_plan: seccion } : {}) } };
         desde  = punto.siguiente;
       } else {
         estado = estadoInicial(tarea, {
@@ -560,7 +656,10 @@ export class CicloVerificado {
       // El presupuesto es de la sesión: el gasto y el tope ampliado vienen del libro
       const tope = Math.max(estado.presupuesto.tope_usd, this.libro.tope() ?? 0);
       estado = { ...estado, presupuesto: this._ajustarGasto({ ...estado.presupuesto, tope_usd: tope }) };
+      // Con el que se aparta cada llamada: la ampliación que se acaba de conceder ya cuenta
+      this._topeVigente = tope + (decision?.decision === 'continuar' ? Math.max(0, Number(decision.presupuestoExtra) || 0) : 0);
 
+      /** @type {import('./interrumpida.js').Restauracion|undefined} */ let restaurado;
       const deps = {
         llamar: this._llamador(threadId, tarea.id),
         respondida: (peticion) => this.diario.obtener(threadId, claveDe(peticion)) !== null,
@@ -577,7 +676,9 @@ export class CicloVerificado {
         ajustarGasto: (p) => this._ajustarGasto(p),
         runner: this.o.runner,
         recuperar: this.o.recuperar ?? crearRecuperador(config.motor.recuperador),
-        respaldo: new Respaldo(cwd, path.join(this.dirMotor, 'respaldo', tarea.id.replace(/[^\w.-]/g, '_'))),
+        respaldo: this._respaldo(tarea.id, decision),
+        // Abortar devuelve también lo que dejaron las sesiones anteriores que se cortaron en esta tarea
+        restaurar: () => (restaurado = restaurarIntentos(proyecto, leerEstadoProyecto(proyecto), tarea.id, runId)),
         log, config,
         testCmd: this.o.testCmd,
         avanceMutacion: this._avanceMutacion(tarea.id),
@@ -592,16 +693,24 @@ export class CicloVerificado {
         const m = await registrarMemoriaDeTarea(estado, deps);
         // Techo del índice (CA-005-04): se poda aquí, dentro del propio ciclo, tras escribir; nunca lanza ni cambia el resultado
         if (m.escritas > 0) {
-          const p = podarIndice(estado.cwd);
+          const p = podarIndice(proyecto);
           if (p.podada) log.append('ciclo:memoria_podada', { antes: p.antes, despues: p.despues, caducadas: p.caducadas, futuras: p.futuras, por_tope: p.porTope, ilegibles: p.ilegibles }, { taskId: estado.taskId });
         }
       }
 
       // Una ampliación del tope vale para el resto de la sesión, no solo para esta tarea
       if (estado.presupuesto.tope_usd > (this.libro.tope() ?? 0)) this.libro.guardarTope(estado.presupuesto.tope_usd);
-      return { status: ESTADO_POR_RESULTADO[estado.resultado], estado, reanudada: Boolean(punto), motor: motor.nombre };
+      return { status: ESTADO_POR_RESULTADO[estado.resultado], estado, reanudada: Boolean(punto), motor: motor.nombre, ...(restaurado ? { restaurado } : {}) };
     } finally {
       liberar();
+    }
+  }
+
+  /** El respaldo de la tarea. Uno que no se puede leer no impide abortar: se dirá qué no se restauró. */
+  _respaldo(/** @type {string} */ taskId, /** @type {any} */ decision) {
+    try { return new Respaldo(raizDeCodigo(this.o.cwd), dirRespaldo(this.dirMotor, taskId)); } catch (e) {
+      if (decision?.decision === 'abortar') return undefined;
+      throw e;
     }
   }
 

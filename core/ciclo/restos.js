@@ -16,6 +16,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { leerMarca, procesoVivo } from './mutacion.js';
 import { eliminarCopia } from '../sandbox/staging.js';
+import { carpetaTemporalDeCopias, recogerTemporales } from '../sandbox/carpeta-de-copias.js';
 
 const SESION_VALIDA = /^\w[\w.-]*$/;
 
@@ -32,6 +33,7 @@ function esEnlace(ruta) {
  * Borra las copias de trabajo de todas las sesiones del proyecto. `SandboxRunner.barrerCopias` solo
  * mira la sesión en curso: tras un corte, un `fragua run` nuevo (otra sesión) dejaba para siempre la
  * copia del proyecto de la sesión cortada.
+ * También las que se hicieron en la carpeta temporal porque el proyecto está demasiado hondo para Docker.
  * Una sesión o una carpeta `staging` que sea un enlace no se recorre (vaciaría su destino): se devuelve.
  * @param {string} cwd  proyecto
  * @returns {string[]} rutas que no se borraron (enlaces, o copias que el sistema no dejó borrar)
@@ -40,6 +42,7 @@ export function barrerCopiasDeSesiones(cwd) {
   const base = path.join(path.resolve(cwd), '.sdd', 'motor');
   /** @type {string[]} */
   const restantes = [];
+  barrerTemporales(cwd, restantes);
   let sesiones;
   try { sesiones = fs.readdirSync(base, { withFileTypes: true }); } catch { return restantes; }
   for (const s of sesiones) {
@@ -57,6 +60,18 @@ export function barrerCopiasDeSesiones(cwd) {
     }
   }
   return restantes;
+}
+
+/** Las copias de este proyecto en la carpeta temporal: una carpeta por sesión. @param {string} cwd @param {string[]} restantes */
+function barrerTemporales(cwd, restantes) {
+  const raiz = carpetaTemporalDeCopias(cwd);
+  if (!fs.existsSync(raiz)) return;
+  if (esEnlace(raiz)) { restantes.push(raiz); return; }
+  for (const s of fs.readdirSync(raiz)) {
+    const sesion = path.join(raiz, s);
+    if (esEnlace(sesion) || !eliminarCopia(sesion)) restantes.push(sesion);
+  }
+  recogerTemporales(cwd);
 }
 
 /**

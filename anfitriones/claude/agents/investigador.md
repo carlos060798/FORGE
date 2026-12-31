@@ -49,13 +49,13 @@ node --version 2>/dev/null; python --version 2>/dev/null
 cat .tool-versions .nvmrc .python-version 2>/dev/null
 
 # Dependencias directas
-cat package.json 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print('\n'.join(list(d.get('dependencies',{}).keys())[:30]))"
+grep -A30 '"dependencies"' package.json 2>/dev/null | head -31
 cat pyproject.toml 2>/dev/null | grep -A30 "\[tool.poetry.dependencies\]\|\[project\]"
 cat Cargo.toml 2>/dev/null | grep -A20 "\[dependencies\]"
 cat go.mod 2>/dev/null | grep "^require" -A30
 
 # Versiones con CVEs conocidos — busca en package-lock.json o pip freeze
-cat package-lock.json 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); pkgs=d.get('packages',{}); [print(f'{k}: {v.get(\"version\",\"?\")}') for k,v in list(pkgs.items())[:20]]" 2>/dev/null
+grep -A1 '"node_modules/' package-lock.json 2>/dev/null | head -40
 pip freeze 2>/dev/null | head -20
 ```
 
@@ -63,15 +63,10 @@ pip freeze 2>/dev/null | head -20
 
 ```bash
 # Árbol de alto nivel (sin node_modules, dist, etc.)
-find . -maxdepth 3 -type d \
-  ! -path "*/node_modules/*" ! -path "*/.git/*" ! -path "*/dist/*" \
-  ! -path "*/__pycache__/*" ! -path "*/target/*" ! -path "*/.sdd/*" \
-  2>/dev/null | sort | head -40
+find . -maxdepth 3 -type d ! -path "*/node_modules/*" ! -path "*/.git/*" ! -path "*/dist/*" ! -path "*/__pycache__/*" ! -path "*/target/*" ! -path "*/.sdd/*" 2>/dev/null | sort | head -40
 
 # Archivos de configuración relevantes
-ls -la .env* *.config.* tsconfig* jest.config* vitest.config* \
-   pyproject.toml setup.py Dockerfile docker-compose* \
-   .eslintrc* .prettierrc* ruff.toml 2>/dev/null
+ls -la .env* *.config.* tsconfig* jest.config* vitest.config* pyproject.toml setup.py Dockerfile docker-compose* .eslintrc* .prettierrc* ruff.toml 2>/dev/null
 ```
 
 ### 3. Patrones de código existentes
@@ -86,16 +81,14 @@ find src -name "*.controller.ts" -o -name "*.router.py" 2>/dev/null | head -3 | 
 grep -rn "from fastapi\|import flask\|from django" src/ 2>/dev/null | head -5
 
 # ¿Hay tests? ¿Qué framework?
-find . -name "*.test.ts" -o -name "*.spec.ts" -o -name "test_*.py" -o -name "*_test.go" \
-  2>/dev/null ! -path "*/node_modules/*" | head -5 | xargs head -15 2>/dev/null
+find . -name "*.test.ts" -o -name "*.spec.ts" -o -name "test_*.py" -o -name "*_test.go" 2>/dev/null ! -path "*/node_modules/*" | head -5 | xargs head -15 2>/dev/null
 ```
 
 ### 4. Estado de la BD y migraciones
 
 ```bash
 # ¿Qué ORM/cliente se usa?
-grep -rn "prisma\|typeorm\|drizzle\|sequelize\|mongoose\|sqlalchemy\|django.db\|gorm" \
-  package.json pyproject.toml 2>/dev/null | head -5
+grep -rn "prisma\|typeorm\|drizzle\|sequelize\|mongoose\|sqlalchemy\|django.db\|gorm" package.json pyproject.toml 2>/dev/null | head -5
 
 # ¿Cuántas migraciones hay? ¿Cuál es la más reciente?
 ls -lt migrations/ db/migrations/ prisma/migrations/ alembic/versions/ 2>/dev/null | head -5
@@ -114,22 +107,20 @@ cat .github/workflows/*.yml 2>/dev/null | grep -E "^  [a-z]|uses:|run:" | head -
 
 # Variables de entorno requeridas (sin valores)
 cat .env.example .env.template 2>/dev/null
-grep -rn "process.env\.\|os.environ\.\|std::env::var" src/ 2>/dev/null | \
-  grep -oP 'process\.env\.\K\w+|os\.environ\[.\K[^"]+|var\(.\K[^"]+' | sort -u | head -20
+grep -rn "process.env\.\|os.environ\.\|std::env::var" src/ 2>/dev/null | grep -oP 'process\.env\.\K\w+|os\.environ\[.\K[^"]+|var\(.\K[^"]+' | sort -u | head -20
 ```
 
 ### 6. Deuda técnica y advertencias
 
 ```bash
 # TODOs, FIXMEs, HACKs en el código
-grep -rn "TODO\|FIXME\|HACK\|XXX\|DEPRECATED" src/ \
-  --include="*.ts" --include="*.js" --include="*.py" \
-  2>/dev/null | grep -v node_modules | head -15
+grep -rn "TODO\|FIXME\|HACK\|XXX\|DEPRECATED" src/ --include="*.ts" --include="*.js" --include="*.py" 2>/dev/null | grep -v node_modules | head -15
 
-# Linting actual — ¿hay warnings pre-existentes?
-npx eslint src/ --max-warnings=0 2>/dev/null | tail -5
-python -m ruff check src/ 2>/dev/null | tail -5
+# ¿Qué linter hay configurado?
+ls .eslintrc* eslint.config.* ruff.toml biome.json 2>/dev/null
 ```
+
+No ejecutas el linter: eres de solo lectura. Si su resultado importa para la spec, pídeselo a quien te invocó.
 
 ---
 

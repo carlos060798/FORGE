@@ -77,7 +77,7 @@ describe('resolver (CA-001-02, CA-002-03)', () => {
   });
 
   // CA-002-03: por campo, valor del proyecto bajo el mínimo ⇒ efectivo = mínimo + aviso con la clave
-  const bajos = /** @type {Record<string, any>} */ ({ mutacion: 'no', mutacion_minima: 0, tope_proyecto_usd: 99, puertas_obligatorias: [], aislamiento: 'directo', piso_nivel_qa: 'ninguno', aprobacion_plan: false, tope_duro: false });
+  const bajos = /** @type {Record<string, any>} */ ({ mutacion: 'no', mutacion_minima: 0, mutacion_max: 1, mutacion_max_archivos: 1, mutacion_min_concluyentes: 1, mutacion_timeout_s: 1, tope_proyecto_usd: 99, puertas_obligatorias: [], aislamiento: 'directo', piso_nivel_qa: 'ninguno', aprobacion_plan: false, tope_duro: false });
   for (const campo of Object.keys(CAMPOS)) {
     test(`campo ${campo}: el proyecto no baja del mínimo de mvp y se avisa`, () => {
       const r = resolverModo({ riesgo: 'mvp', datos: [], proyecto: { [campo]: bajos[campo] } });

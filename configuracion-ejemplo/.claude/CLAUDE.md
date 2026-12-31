@@ -23,7 +23,7 @@ Estás en: implementar · feature activa: login con email · 3 pasos pendientes.
 
 - No edites `.sdd/estado.json` manualmente; los comandos `/sdd.*` lo gestionan.
 - Respeta la spec activa: no implementes fuera de ella sin avisar.
-- La memoria de cada agente vive en `.sdd/memoria/agente-{nombre}.md`.
+- La memoria de los agentes vive en `.sdd/memoria/indice.jsonl`; se consulta con `fragua memoria consultar --agente {nombre}`.
 
 ## Hooks activos
 

@@ -14,6 +14,8 @@
  *   ollama     — Modelos locales (llama3, mistral, deepseek, qwen, etc.)
  *   gemini     — Gemini (Google) por HTTP, sin SDK (ADR-27; alias: google). Sin probar con la API real
  *   stub       — Tests y CI sin LLM
+ *   suscripcion-claude, suscripcion-codex — la suscripción de la herramienta, por su programa oficial (experimental, ADR-80; nunca se
+ *                detecta solo: lo elige la persona)
  *
  * Ejemplo sdd.config.yaml:
  *   llm:
@@ -39,7 +41,8 @@ import { OpenAIProvider }    from './openai-provider.js';
 import { OllamaProvider }    from './ollama-provider.js';
 import { GeminiProvider }    from './gemini-provider.js';
 import { StubProvider }      from './stub-provider.js';
-export { ErrorClaveAusente, ErrorSdkAusente, ErrorStubNoPedido, ErrorSinHerramientas, ErrorProveedorNoConfigurado } from './errores.js';
+import { SuscripcionClaudeProvider, SuscripcionCodexProvider } from './suscripcion-provider.js';
+export { ErrorClaveAusente, ErrorSdkAusente, ErrorSuscripcion, ErrorStubNoPedido, ErrorSinHerramientas, ErrorProveedorNoConfigurado, ErrorProgramaAusente } from './errores.js';
 import { leerModelosDe }     from '../ciclo/config.js';
 import { leerVariable, leerVariableRestrictiva } from '../entorno.js';
 
@@ -306,7 +309,7 @@ export function proveedorPorCredenciales(env = process.env) {
 }
 
 /** Los proveedores de modelos y, aparte, los alias que acepta `crearProvider` (una prueba comprueba que no se desincronicen). */
-export const PROVEEDORES_PRINCIPALES = Object.freeze(['anthropic', 'openai', 'ollama', 'gemini', 'stub']);
+export const PROVEEDORES_PRINCIPALES = Object.freeze(['anthropic', 'openai', 'ollama', 'gemini', 'stub', 'suscripcion-claude', 'suscripcion-codex']);
 export const PROVEEDORES_VALIDOS = Object.freeze([...PROVEEDORES_PRINCIPALES, 'claude', 'gpt', 'codex', 'azure', 'github-models', 'cursor', 'local', 'deepseek', 'llama', 'google', 'test']);
 
 /**
@@ -326,7 +329,7 @@ export class ErrorProveedorDesconocido extends Error {
   /** @param {string} nombre el nombre recibido */
   constructor(nombre) {
     super(
-      `Proveedor de modelos desconocido: "${nombre}". Válidos: anthropic, openai, ollama, gemini, stub ` +
+      `Proveedor de modelos desconocido: "${nombre}". Válidos: anthropic, openai, ollama, gemini, stub, suscripcion-claude, suscripcion-codex ` +
       '(alias: claude, gpt, codex, azure, github-models, cursor, local, deepseek, llama, google, test) o una URL http(s) de Ollama. ' +
       'Se detiene en vez de usar otro proveedor: un nombre mal escrito enviaría tu código y tus prompts a uno que no elegiste. ' +
       'Corrige FRAGUA_LLM_PROVIDER (o FORGE_LLM_PROVIDER) o `llm.provider` en .sdd/sdd.config.yaml.',
@@ -388,6 +391,12 @@ export function crearProvider(opts = {}) {
     case 'test':
       return new StubProvider(config);
 
+    case 'suscripcion-claude':
+      return new SuscripcionClaudeProvider({ modelos, cwd });
+
+    case 'suscripcion-codex':
+      return new SuscripcionCodexProvider({ modelos, cwd });
+
     default:
       // Nombre desconocido: intentar como base_url de Ollama si parece URL
       if (nombreProvider.startsWith('http')) {
@@ -402,4 +411,4 @@ export function crearProvider(opts = {}) {
   }
 }
 
-export { AnthropicProvider, OpenAIProvider, OllamaProvider, GeminiProvider, StubProvider };
+export { AnthropicProvider, OpenAIProvider, OllamaProvider, GeminiProvider, StubProvider, SuscripcionClaudeProvider, SuscripcionCodexProvider };

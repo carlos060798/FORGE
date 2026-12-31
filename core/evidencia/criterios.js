@@ -14,8 +14,6 @@ import * as path from 'path';
 
 /** Expresión fija de los identificadores de criterio (CA-003-01). */
 const RE_CA = /\bCA-\d{3}-\d{2}\b/g;
-/** Mismo patrón, anclado, para validar un identificador suelto. */
-export const RE_CA_EXACTO = /^CA-\d{3}-\d{2}$/;
 /** Un identificador completo dentro de un texto: sin letras, cifras ni guion pegados. */
 const RE_CITA = /(?<![0-9A-Za-z-])CA-\d{3}-\d{2}(?![0-9A-Za-z-])/g;
 
@@ -40,6 +38,50 @@ export const LIMITE_DECLARADO = 'Que un archivo de prueba cite el identificador 
  */
 export function extraerCriterios(specMd) {
   return [...new Set(String(specMd).match(RE_CA) ?? [])];
+}
+
+/** Algo que se presenta como criterio al principio de una viñeta, un título o una celda, o en negrita. */
+const RE_DEFINE_CA = /^[ \t]*(?:>[ \t]*)*(?:(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]*)?|#{1,6}[ \t]+|\|[ \t]*|(?=\*\*))[*_`\[]*(?:Criterio[ \t]+)?(CA-\d+(?:-\d+)*[a-z]?)(?![\w-])/;
+/** Sin viñeta solo cuenta si lleva dos puntos: una frase que empieza por «CA-001 a CA-005» no define nada. */
+const RE_DEFINE_CA_SUELTO = /^[ \t]*(?:>[ \t]*)*(?:\*\*)?(?:Criterio[ \t]+)?(CA-\d+(?:-\d+)*[a-z]?)(?:\*\*)?[ \t]*:/;
+/** Un grupo se escribe como título o en negrita; en una viñeta o una celda es un criterio al que le falta el número. */
+const RE_TITULO = /^[ \t]*(?:>[ \t]*)*(?:#{1,6}[ \t]|\*\*)/;
+/** Remiten a un grupo, no lo definen: una fila de trazabilidad (solo identificadores) o un rango «CA-001 a CA-003». */
+const RE_REMITE = /^\s*\|\s*CA-\d{3}\s*\|(?:\s*(?:(?:HU|T|CA)-?\d+(?:-\d+)*[ ,]*)+\|)+\s*$|CA-\d{3}\s+(?:a|y|al)\s+CA-\d{3}(?!-)/;
+/** Bloques de código y comentarios en una sola pasada: manda el que empieza antes. */
+const RE_NO_CUENTA = /^ {0,3}(`{3,}|~{3,})[\s\S]*?^ {0,3}\1[`~]*[ \t]*$|<!--[\s\S]*?-->/gm;
+const RE_CANONICO = /^CA-\d{3}-\d{2}$/;
+
+/**
+ * Criterios que una especificación define con otra forma que `CA-001-01`: nadie los lee y no llegan a ningún agente.
+ * Un `CA-001` que agrupa a `CA-001-01` no cuenta si es un título o va en negrita sin viñeta. Sin comentarios ni bloques de código.
+ * @param {string} specMd
+ * @returns {string[]}
+ */
+export function criteriosMalFormados(specMd) {
+  const texto = String(specMd).replace(RE_NO_CUENTA, '');
+  const canonicos = extraerCriterios(texto);
+  const malos = [];
+  for (const l of texto.split(/\r?\n/)) {
+    const id = (l.match(RE_DEFINE_CA) ?? l.match(RE_DEFINE_CA_SUELTO))?.[1];
+    if (id && !RE_CANONICO.test(id) && !((RE_TITULO.test(l) || RE_REMITE.test(l)) && canonicos.some((c) => c.startsWith(`${id}-`)))) malos.push(id);
+  }
+  return [...new Set(malos)];
+}
+
+/** @param {string[]} ids */
+export const textoCriteriosMalFormados = (ids) => `criterios con una forma que no se reconoce: ${ids.slice(0, 10).join(', ')}${ids.length > 10 ? '…' : ''}. La forma es CA-001-01 (tres cifras, guion, dos cifras); con otra no llegan a ningún agente. Renumera la especificación y la lista de tareas.`;
+
+/**
+ * Los criterios que una especificación define; uno que solo se cita en una frase no cuenta. En orden y sin repetidos.
+ * @param {string} specMd
+ * @returns {string[]}
+ */
+export function criteriosDefinidos(specMd) {
+  return [...new Set(String(specMd).replace(RE_NO_CUENTA, '').split(/\r?\n/).flatMap((l) => {
+    const id = (l.match(RE_DEFINE_CA) ?? l.match(RE_DEFINE_CA_SUELTO))?.[1];
+    return id && RE_CANONICO.test(id) ? [id] : [];
+  }))];
 }
 
 /**
@@ -135,7 +177,7 @@ function leerTextoSdd(ruta) {
 function leerJsonSdd(ruta) {
   const t = leerTextoSdd(ruta);
   if (t === null) return null;
-  try { return JSON.parse(t); } catch { return null; }
+  try { return JSON.parse(t.replace(/^\uFEFF/, '')); } catch { return null; }
 }
 
 /**
@@ -161,20 +203,24 @@ function tareasDe(crudo) {
 /**
  * Matriz de la especificación activa de un proyecto, leyendo `.sdd/`. Lee las dos fuentes de tareas que usa el ciclo
  * (`.sdd/estado-tareas.json` y el de la especificación) y las junta. Nunca lanza.
- * @param {string} cwd
+ * @param {string} cwd  donde están las pruebas
+ * @param {string} [proyecto]  donde está `.sdd/`, si es otra carpeta (copia de trabajo, ADR-100)
  * @returns {{ ok: true, spec: string, matriz: MatrizCriterios } | { ok: false, motivo: string }}
  */
-export function matrizDelProyecto(cwd) {
+export function matrizDelProyecto(cwd, proyecto = cwd) {
   try {
-    const estado = leerJsonSdd(path.join(cwd, '.sdd', 'estado.json'));
+    const rutaEstado = path.join(proyecto, '.sdd', 'estado.json');
+    const estado = leerJsonSdd(rutaEstado);
+    // E1-08: ilegible no es «no hay especificación activa». Este módulo no importa nada (CA-003-03), así que lo dice él
+    if (fs.existsSync(rutaEstado) && (estado === null || typeof estado !== 'object' || Array.isArray(estado))) return { ok: false, motivo: '.sdd/estado.json no se puede leer (no es un objeto JSON válido).' };
     const spec = estado?.spec_activa ?? estado?.especificacion_activa ?? null;
     if (!spec || typeof spec !== 'string' || /[\\/\0]|^\.\.?$/.test(spec)) return { ok: false, motivo: 'No hay una especificación activa en .sdd/estado.json.' };
-    const dir = path.join(cwd, '.sdd', 'especificaciones', spec);
+    const dir = path.join(proyecto, '.sdd', 'especificaciones', spec);
     const specMd = leerTextoSdd(path.join(dir, 'spec.md'));
     if (specMd === null) return { ok: false, motivo: `No se pudo leer .sdd/especificaciones/${spec}/spec.md.` };
     /** @type {Map<string, { cas: Set<string>, pruebas?: Set<string> }>} */
     const porTarea = new Map();
-    for (const origen of [leerJsonSdd(path.join(cwd, '.sdd', 'estado-tareas.json')), leerJsonSdd(path.join(dir, '.estado-tareas.json'))]) {
+    for (const origen of [leerJsonSdd(path.join(proyecto, '.sdd', 'estado-tareas.json')), leerJsonSdd(path.join(dir, '.estado-tareas.json'))]) {
       for (const t of tareasDe(origen)) {
         const previa = porTarea.get(t.id);
         const pruebas = t.pruebas || previa?.pruebas ? new Set([...(previa?.pruebas ?? []), ...(t.pruebas ?? [])]) : undefined;

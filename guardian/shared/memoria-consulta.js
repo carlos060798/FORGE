@@ -43,6 +43,16 @@ export function cargarIndice(cwd) {
 }
 
 const normal = (/** @type {string} */ r) => String(r).replaceAll('\\', '/').replace(/^(\.\/)+/, '');
+/**
+ * La ruta tal como la nombra el proyecto: relativa y con `/`. Las herramientas suelen mandar la absoluta. Lo de fuera queda igual.
+ * @param {string} cwd @param {string} ruta
+ */
+export function rutaDelProyecto(cwd, ruta) {
+  const r = normal(ruta);
+  const raiz = normal(cwd).replace(/\/+$/, '') + '/';
+  const clave = (/** @type {string} */ t) => (process.platform === 'win32' ? t.toLowerCase() : t);
+  return clave(r).startsWith(clave(raiz)) ? r.slice(raiz.length) : r;
+}
 const momento = (e) => (typeof e.ts === 'number' ? e.ts : Date.parse(e.ts ?? e.fecha ?? '') || 0);
 
 /**
@@ -51,10 +61,12 @@ const momento = (e) => (typeof e.ts === 'number' ? e.ts : Date.parse(e.ts ?? e.f
  * @param {{ rutas: string[], agente?: string, limite?: number, ahora?: number }} opciones
  */
 export function entradasQueTocan(cwd, { rutas, agente, limite = 8, ahora = Date.now() }) {
-  const buscadas = new Set((rutas ?? []).map(normal));
+  const buscadas = new Set((rutas ?? []).map((r) => rutaDelProyecto(cwd, r)));
   if (buscadas.size === 0) return [];
   return cargarIndice(cwd)
-    .filter((e) => typeof e.archivo === 'string' && buscadas.has(normal(e.archivo)))
+    .filter((e) => typeof e.archivo === 'string')
+    .map((e) => ({ ...e, archivo: rutaDelProyecto(cwd, e.archivo) }))
+    .filter((e) => buscadas.has(e.archivo))
     .filter((e) => !agente || e.agente === agente)
     .filter((e) => !(typeof e.vigente_hasta === 'string' && Date.parse(e.vigente_hasta) < ahora))
     .filter((e) => ahora - momento(e) <= DIAS_VIGENCIA * DIA_MS)

@@ -11,8 +11,8 @@
  * usuario, que el proyecto no puede aportar; una línea copiada de otro equipo o escrita a mano no verifica.
  */
 
-import { ErrorIdentidad, MIN_MOTIVO, aprobarConIdentidad, buscarAprobacion, sha256De } from '../aprobaciones-identidad.js';
-import { canonico } from '../estado-usuario.js';
+import { ErrorIdentidad, MIN_MOTIVO, aprobarConIdentidad } from '../aprobaciones-identidad.js';
+import { buscarAprobacionDeBajada, idDeBajada } from './bajada-registrada.js';
 import { RIESGOS, rangoRiesgo } from './tabla.js';
 import { leerEstadoDeModo } from './estado.js';
 import { leerModoDelProyecto } from './proyecto.js';
@@ -20,17 +20,7 @@ import { detectarDisparadores } from './detectores.js';
 import { resolverModo } from './resolver.js';
 import { ARCHIVO_CONFIG } from './lector.js';
 
-/** @param {string} de @param {string} a @param {string|null} firmaEstado */
-export const idDeBajada = (de, a, firmaEstado) => ({ id: `${de}->${a}`, sha256: sha256De(canonico({ de, a, estado: firmaEstado })) });
-
-/**
- * ¿Hay una aprobación verificable de la bajada `de → a` sobre el estado registrado?
- * @param {string} cwd @param {import('./estado.js').EstadoDeModo} previo @param {string} a @param {Record<string, string|undefined>} env
- */
-export function buscarAprobacionDeBajada(cwd, previo, a, env) {
-  const q = idDeBajada(previo.riesgo, a, previo.firma);
-  return buscarAprobacion(cwd, { tipo: 'modo', ...q }, env);
-}
+export { buscarAprobacionDeBajada, idDeBajada };
 
 /**
  * @param {{ cwd: string, nuevo: string, motivo: string|null, stdin: { isTTY?: boolean }, stdout: { isTTY?: boolean },

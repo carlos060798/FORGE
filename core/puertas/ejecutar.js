@@ -32,11 +32,11 @@ export const SALIDA_PUERTA_MAX = 8192;
  * Clon del ejecutor que solo cambia el comando (y, para las puertas, tiempo y tope de salida).
  * @param {any} runner @param {string} comando @param {string} nombre @param {number} timeoutMs @param {number} salidaMaxBytes
  */
-export function clonar(runner, comando, nombre, timeoutMs, salidaMaxBytes) {
+export function clonar(runner, comando, nombre, timeoutMs, salidaMaxBytes, prefijo = 'puerta-') {
   const o = runner?.o;
   if (!o || typeof runner.constructor !== 'function' || typeof o.runId !== 'string') throw new Error('el ejecutor de pruebas no permite ejecutar otro comando');
   return new runner.constructor({
-    ...o, testCmd: comando, runId: `${o.runId}-puerta-${nombre}`, cli: runner.cli ?? o.cli,
+    ...o, testCmd: comando, runId: `${o.runId}-${prefijo}${nombre}`, cli: runner.cli ?? o.cli,
     timeoutMs, salidaMaxBytes: Math.min(salidaMaxBytes, Number(o.salidaMaxBytes) || salidaMaxBytes),
   });
 }

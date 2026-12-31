@@ -23,12 +23,6 @@ export function propio(tabla, clave) {
   return Object.hasOwn(tabla, k) ? tabla[k] : undefined;
 }
 
-/** Un nombre de color o `#rrggbb`; cualquier otra cosa no llega a un estilo. */
-export function colorSeguro(valor) {
-  const color = aTexto(valor).trim();
-  return /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{1,30})$/.test(color) ? color : "";
-}
-
 export function formatBytes(n) {
   if (typeof n !== "number" || !(n > 0)) return "–";
   if (n < 1024) return `${n} B`;

@@ -4,11 +4,11 @@
 
 > Registro de todas las especificaciones del proyecto, ordenado cronológicamente.
 
-## Estadísticas (recontadas el 2026-12-06, sobre las carpetas de `especificaciones/`)
-- Total: 171 (además, `2026-12-03-transversalidad` solo guarda el spike y no cuenta)
+## Estadísticas (recontadas el 2026-12-30, sobre las carpetas de `especificaciones/`)
+- Total: 200 (además, `2026-12-03-transversalidad` solo guarda el spike y no cuenta)
 - Completadas: 0
 - En progreso: 18
-- En borrador: 142
+- En borrador: 171
 - Aprobadas por delegación (pendientes de ratificar): 11
 
 > **Decisiones del dueño (2026-12-03):** 14 especificaciones quedan **aplazadas** hasta después de la beta (siguen en borrador y su código, si lo tienen, no cambia). El alcance a ratificar es el que bloquea la beta, y las aprobadas por delegación se ratifican **una a una**: ninguna se da por ratificada con esta anotación.
@@ -177,6 +177,10 @@
 | 2026-12-04-instalacion-que-bloquea-de-verdad | Lo instalado bloquea de verdad y el primer uso no despista | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
 | 2026-12-05-textos-de-la-beta-publica | Los textos de la beta pública experimental | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
 | 2026-12-05-aclaraciones-pendientes-no-se-aprueban | Una especificación con aclaraciones pendientes no se aprueba | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
+| 2026-12-08-construir-con-suscripcion | Construir con la suscripción de la herramienta | borrador (**sin aprobar**) | sin estimar | — | — | — | ⚠️ autoevaluación | 2026-12-08 |
+| 2026-12-23-fragua-2-regresiones-y-pantallas | Regresiones parciales y pantallas sin revisar de Fragua 2.0 | borrador (**sin aprobar**; aplicados antes de aprobar, el dueño decide si se conservan) | sin estimar | ✅ | — | — | — | 2026-12-23 |
+| 2026-12-23-identidad-y-dependencias | Identidad del agente y tareas pendientes | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | sin estimar | ✅ | — | — | ✅ | 2026-12-23 |
+| 2026-12-08-fragua-2-aplicables-ya | Cambios «aplicables ya» de Fragua 2.0 (AY-01 a 05, 10 y 11) | borrador (**sin aprobar**; aplicados antes de aprobar, el dueño decide si se conservan) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-08 |
 | 2026-12-05-revision-y-seguridad-en-el-ciclo | Paso de revisión y de seguridad en el ciclo verificado | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
 | 2026-12-05-metricas-dora-con-datos-propios | Métricas DORA calculadas solo con datos registrados | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
 | 2026-12-05-exportacion-opentelemetry | Trazas OpenTelemetry (OTLP/JSON) apagadas de serie y sin contenido | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
@@ -190,6 +194,31 @@
 | 2026-12-05-copia-publica-probada-y-avisos-completos | Lo que se publica se prueba tal como se recibe, y no se calla lo que no actúa | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
 | 2026-12-05-documentos-al-dia-de-la-beta | Los documentos de la beta dicen lo que la beta hace | borrador (el alcance hecho está en su `verificacion.md`; **sin aprobar**) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-05 |
 | 2026-12-06-herramienta-solo-como-dato | Lo propio de cada herramienta de código es un dato del perfil, no código | borrador (**sin aprobar**) | sin estimar | ✅ | — | — | — | 2026-12-06 |
+| 2026-12-28-beta4-tanda-1 | No gastar a ciegas ni dar por bueno lo que no lo es | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-28 |
+| 2026-12-28-beta4-tanda-2 | Cerrar el ciclo y no perder lo ya hecho | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-28 |
+| 2026-12-28-beta4-tanda-3 | Menos pausas y gasto bajo control | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | sin estimar | ✅ | — | — | ⚠️ autoevaluación | 2026-12-28 |
+| 2026-12-28-beta4-tanda-4 | Quién decide, ruido del guardián y diagnóstico | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-28 |
+| 2026-12-29-portada-dos-publicos | Una portada con dos entradas | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | pequeño | ✅ | — | — | ⚠️ autoevaluación | 2026-12-30 |
+| 2026-12-29-hablar-claro-y-casillas | Entender lo que se firma y responder las casillas de una vez | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-30 |
+| 2026-12-29-resultado-sin-docker | Un resultado útil sin Docker | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-30 |
+| 2026-12-29-comprobar-al-terminar | Comprobar cuando el asistente dice que ha terminado | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-30 |
+| 2026-12-29-gasto-antes-y-con-tope | Saber el gasto antes de firmar y que el tope valga para todas las llamadas | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-29 |
+| 2026-12-29-volver-y-publicar | Volver a algo que funcionaba y preparar una publicación limpia | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-29 |
+| 2026-12-29-beta4-cierre | Que se sepa antes de empezar lo que va a parar | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-29 |
+| 2026-12-29-gestores-y-monorepos | Las dependencias que se prueban son las del proyecto | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | grande | ✅ | — | — | ⚠️ autoevaluación | 2026-12-29 |
+| 2026-12-29-veredicto-que-demuestra | Que la integración continua y el servidor MCP digan si las pruebas demuestran el cambio | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-29 |
+| 2026-12-29-abrir-y-avisar-antes | Ver lo construido y avisar antes de gastar | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-29 |
+| 2026-12-29-instalador-doble-clic | Instalar en Windows con doble clic | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-30 |
+| 2026-12-29-una-sola-puerta-de-entrada | Una sola puerta de entrada y mensajes que entiende quien no programa | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-29 |
+| 2026-12-29-guardian-borrado-de-datos | Los borrados de datos los decide una persona | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-29 |
+| 2026-12-29-un-contenedor-por-medicion | Medir las pruebas sin abrir un entorno aislado por cada error | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-30 |
+| 2026-12-29-nombres-unicode-al-instalar | Instalar órdenes cuyo nombre lleva tildes o eñes | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | pequeño | ✅ | — | — | ⚠️ autoevaluación | 2026-12-29 |
+| 2026-12-29-retomar-y-aportar-datos | Retomar tras un corte, enseñar lo que las pruebas no notan y aportar un dato | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-29 |
+| 2026-12-29-aviso-grave-no-es-exito | Un aviso grave no puede contar como éxito | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-29 |
+| 2026-12-29-construir-en-una-copia | Construir en una copia de trabajo sin tocar la carpeta de la persona | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | grande | ✅ | — | — | ⚠️ autoevaluación | 2026-12-29 |
+| 2026-12-29-lo-pedido-frente-a-lo-comprobado | Lo que pediste frente a lo que se comprobó | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-30 |
+| 2026-12-29-ejemplos-acordados | Ejemplos que una persona acuerda antes del cambio | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | grande | ✅ | — | — | ⚠️ autoevaluación | 2026-12-30 |
+| 2026-12-30-defectos-y-lo-vigente | Arreglar un defecto sin papeleo y saber qué hace hoy el sistema | borrador (**sin aprobar**; aplicado antes de aprobar, el dueño decide si se conserva) | mediano | ✅ | — | — | ⚠️ autoevaluación | 2026-12-30 |
 
 ## Previstas (sin especificar todavía)
 

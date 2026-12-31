@@ -16,7 +16,7 @@
  *
  * Falla cerrado como guardián: si algo no carga, sale con 2. Importa solo `node:*` de forma estática.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -34,8 +34,8 @@ const HOOKS = {
 async function esRegistroDeFragua(cual, h) {
   const ruta = `.claude/hooks/${HOOKS[cual].script}`;
   if (h.type !== "command" || typeof h.command !== "string") return false;
-  if (cual !== GUARDIAN) return h.args === undefined && h.command === `node ${ruta}`;
-  const { clasificarRegistro } = await import("../core/instalacion/guardian-claude.js");
+  const { clasificarRegistro, posteriorRegistrado } = await import("../core/instalacion/guardian-claude.js");
+  if (cual !== GUARDIAN) return posteriorRegistrado(h) === ruta;
   const r = clasificarRegistro(h);
   return (r.tipo === "actual" || r.tipo === "anterior") && r.ruta === ruta;
 }
@@ -56,10 +56,34 @@ async function loRegistraElProyecto(raiz, cual) {
   return false;
 }
 
+/**
+ * Línea de registro cuando el plugin bloquea sin haber podido llegar al guardián. Sin cargar nada más; solo un texto fijo. Sin
+ * `.sdd/` no se crea nada; no se escribe a través de una unión o un enlace. Si algo falla se omite: se bloquea igual.
+ */
+function anotarBloqueo(raiz) {
+  try {
+    const sdd = join(raiz, ".sdd");
+    if (!existsSync(sdd) || lstatSync(sdd).isSymbolicLink()) return;
+    const carpeta = join(sdd, "observabilidad");
+    mkdirSync(carpeta, { recursive: true });
+    if (lstatSync(carpeta).isSymbolicLink()) return;
+    const simulacro = (process.env.FRAGUA_SIMULACRO ?? process.env.FORGE_SIMULACRO) === "1";
+    const archivo = join(carpeta, simulacro ? "dlq-simulacros.jsonl" : "dlq.jsonl");
+    const previo = lstatSync(archivo, { throwIfNoEntry: false });
+    if (previo && (previo.isSymbolicLink() || previo.nlink > 1)) return;
+    appendFileSync(archivo, JSON.stringify({ ts: new Date().toISOString(), hook: "plugin-hook", tool: "desconocida", input: null, error: "el guardián del plugin no pudo evaluar la acción", retryable: false }) + "\n");
+  } catch { /* sin registro */ }
+}
+
+/** La carpeta que Claude Code dice que es el proyecto. Sin cargar nada: también se usa cuando falla todo lo demás. */
+function raizDelPlugin() {
+  return String(process.env.CLAUDE_PROJECT_DIR ?? "").trim() || process.cwd();
+}
+
 const cual = process.argv[2] ?? "";
 try {
   if (!Object.hasOwn(HOOKS, cual)) throw new Error(`hook desconocido: "${cual}"`);
-  const raiz = String(process.env.CLAUDE_PROJECT_DIR ?? "").trim() || process.cwd();
+  const raiz = raizDelPlugin();
   const conSdd = existsSync(join(raiz, ".sdd"));
   const registrado = await loRegistraElProyecto(raiz, cual);
   let correr = true;
@@ -74,6 +98,7 @@ try {
 } catch (e) {
   const motivo = String(e?.message ?? e).slice(0, 200);
   if (cual === GUARDIAN || !Object.hasOwn(HOOKS, cual)) {
+    anotarBloqueo(raizDelPlugin());
     process.stderr.write(`Fragua detuvo esta acción: el guardián del plugin no pudo evaluarla (${motivo}).\n`);
     process.exit(2);
   }

@@ -8,7 +8,7 @@ import { jsonRedactado } from './ciclo/redactar.js';
 import { actorActual } from './actor.js';
 
 /**
- * @typedef {'pipeline_step_changed'|'pipeline_step_forzado'|'task_started'|'task_completed'|'task_failed'|'task_skipped'|'agent_invoked'|'agent_result'|'runner_started'|'runner_result'|'spec_validated'|'checkpoint_written'|'resume_attempted'|'custom'|'task_paused'|'ciclo:nodo_completado'|'ciclo:ejecucion'|'ciclo:regresion'|'ciclo:escritura_rechazada'|'ciclo:presupuesto_degradado'|'ciclo:revision_decidida'|'ciclo:precio_desconocido'|'ciclo:llamada_abortada'|'ciclo:llamada_huerfana'|'ciclo:contenido_aviso'|'ciclo:contenido_rechazado'|'ciclo:consumo_estimado'|'verificar:resultado'|'ciclo:turno'|'ciclo:compactacion'|'ciclo:compactacion_omitida'|'ciclo:historial'|'ciclo:memoria'|'ciclo:memoria_podada'|'ciclo:herramienta'|'ciclo:lectura_rechazada'|'ciclo:turnos_agotados'|'ciclo:implementador_sin_herramientas'|'ciclo:perfil_resuelto'|'ciclo:perfil_cambiado'|'ciclo:perfil_ampliacion_ignorada'|'ciclo:rojo'|'ciclo:mutante'|'ciclo:mutacion'|'ciclo:mutacion_omitida'|'ciclo:revision'|'integracion:leer_elemento'|'integracion:comentar'|'integracion:proponer_cambio'|'integracion:comprobar_alcance'|'integracion:publicar'|'integracion:comparar_historias'|'integracion:crear_historias'} EventType
+ * @typedef {'pipeline_step_changed'|'pipeline_step_forzado'|'task_started'|'task_completed'|'task_failed'|'task_skipped'|'agent_invoked'|'agent_result'|'runner_started'|'runner_result'|'spec_validated'|'checkpoint_written'|'resume_attempted'|'custom'|'task_paused'|'ciclo:nodo_completado'|'ciclo:ejecucion'|'ciclo:regresion'|'ciclo:escritura_rechazada'|'ciclo:presupuesto_degradado'|'ciclo:revision_decidida'|'ciclo:precio_desconocido'|'ciclo:llamada_abortada'|'ciclo:llamada_huerfana'|'ciclo:contenido_aviso'|'ciclo:contenido_rechazado'|'ciclo:consumo_estimado'|'ciclo:llamada_no_cabe'|'verificar:resultado'|'ciclo:contexto_proyecto'|'ciclo:humo'|'ciclo:ejemplos'|'ciclo:turno'|'ciclo:compactacion'|'ciclo:compactacion_omitida'|'ciclo:historial'|'ciclo:memoria'|'ciclo:memoria_podada'|'ciclo:herramienta'|'ciclo:lectura_rechazada'|'ciclo:turnos_agotados'|'ciclo:implementador_sin_herramientas'|'ciclo:perfil_resuelto'|'ciclo:perfil_cambiado'|'ciclo:perfil_ampliacion_ignorada'|'ciclo:rojo'|'ciclo:mutante'|'ciclo:mutacion'|'ciclo:mutacion_omitida'|'ciclo:revision'|'integracion:leer_elemento'|'integracion:comentar'|'integracion:proponer_cambio'|'integracion:comprobar_alcance'|'integracion:publicar'|'integracion:comparar_historias'|'integracion:crear_historias'} EventType
  */
 
 /**
@@ -106,7 +106,7 @@ export class EventLog {
           break;
         case 'task_paused':
           // El ciclo verificado espera una decisión humana (fragua resume --decision)
-          states.set(event.taskId, { estado: 'en_revision', motivo: String(event.payload['motivo'] ?? '') });
+          states.set(event.taskId, { estado: 'en_revision', motivo: String(event.payload['motivo'] ?? ''), ...(event.payload['detalle'] ? { detalle: String(event.payload['detalle']) } : {}) });
           break;
       }
     }

@@ -6,7 +6,8 @@
  * El veredicto lo dan reglas fijas; un límite superado o un archivo que no se pudo leer NO dan éxito (falla cerrado).
  * Ningún hallazgo reproduce el valor de un secreto: solo archivo, línea y tipo.
  *
- * Es «comprobación básica»: no valida estándares ni abre el sitio en un navegador. Lo que solo una persona puede mirar
+ * Es «comprobación básica»: no valida estándares ni abre el sitio en un navegador. Si el proyecto tiene un DESIGN.md con
+ * tokens, añade como avisos lo que se mide leyendo el código (core/sitio/estandares.js). Lo que solo una persona puede mirar
  * (se ve bien en el móvil, el texto es correcto) va en core/sitio/manuales.js, nunca aquí.
  */
 
@@ -17,6 +18,7 @@ import { redactarFormatos } from '../ciclo/redactar.js';
 import { buscarSecretoEnTexto } from '../evidencia/guardian-reglas.js';
 import { analizarHtml } from './html.js';
 import { EXT_PROGRAMA, DESTINOS_DE_LA_HERRAMIENTA, referenciasA } from './excluidos.js';
+import { leerDisenoDelProyecto, comprobarEstandares } from './estandares.js';
 
 /** Topes por defecto (propuestas sin datos, spec §6.4). */
 export const LIMITES_POR_DEFECTO = Object.freeze({
@@ -33,6 +35,7 @@ export const EXT_TEXTO = new Set(['.html', '.htm', '.css', '.js', '.mjs', '.json
 const EXT_IMAGEN = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.bmp', '.ico', '.svg']);
 const EXT_PAGINA = new Set(['.html', '.htm']);
 const LINEA_MAX_ESCANEO = 20_000;
+const BLOQUE_ESCANEO = 8_000;
 
 /** Nombres de archivos que no deben estar en un sitio que se publica. Sus variantes de ejemplo no cuentan. */
 const NOMBRE_SENSIBLE = /^(?:\.env(?:\..+)?|\.npmrc|\.netrc|\.htpasswd|id_rsa.*|id_ed25519.*|id_ecdsa.*|credentials(?:\.json)?|.+\.(?:pem|key|p12|pfx))$/i;
@@ -48,6 +51,25 @@ export const esArchivoSensible = (nombre) => NOMBRE_SENSIBLE.test(nombre) && !NO
 export function contieneSecreto(texto) {
   for (const l of texto.split('\n')) if (l.length >= 8 && tipoDeSecreto(l) !== null) return true;
   return false;
+}
+
+/**
+ * Las líneas con aspecto de secreto: número y tipo, nunca el valor.
+ * @param {string} texto @returns {{ linea: number, tipo: string }[]}
+ */
+export function lineasConSecreto(texto) {
+  const lineas = texto.split('\n');
+  /** @type {{ linea: number, tipo: string }[]} */ const halladas = [];
+  // Primero por bloques: mirar cada línea por separado cuesta varias veces más y casi ningún bloque tiene nada.
+  for (let i = 0; i < lineas.length;) {
+    let fin = i;
+    for (let largo = 0; fin < lineas.length && (fin === i || largo + lineas[fin].length < BLOQUE_ESCANEO); fin++) largo += lineas[fin].length + 1;
+    if (tipoDeSecreto(lineas.slice(i, fin).join('\n')) !== null) {
+      for (let j = i; j < fin; j++) { const tipo = lineas[j].length >= 8 ? tipoDeSecreto(lineas[j]) : null; if (tipo !== null) halladas.push({ linea: j + 1, tipo }); }
+    }
+    i = fin;
+  }
+  return halladas;
 }
 
 /** @param {string} l  una línea @returns {string|null} el tipo de secreto (nunca el valor) o null */
@@ -69,7 +91,8 @@ export class ErrorSitio extends Error {
  * @typedef {{ codigo: string, archivo: string | null, linea: number | null, mensaje: string }} Hallazgo
  * @typedef {{ ruta: string, motivo: 'herramienta'|'no_es_del_sitio', archivos: number, programas: number, completo: boolean }} Excluido
  * @typedef {{ sitio: string, paginas: number, archivos: number, bytes: number, incompleto: boolean,
- *   errores: Hallazgo[], avisos: Hallazgo[], excluido: Excluido[], huella: string }} Comprobado
+ *   errores: Hallazgo[], avisos: Hallazgo[], excluido: Excluido[], huella: string,
+ *   estandares?: { pasan: number, total: number, humana: number } }} Comprobado
  * @typedef {typeof LIMITES_POR_DEFECTO} Limites
  */
 
@@ -95,7 +118,7 @@ export function resolverSitio(raiz, sitio) {
 
 /**
  * @param {string} raiz  carpeta del proyecto
- * @param {{ sitio?: string, limites?: Partial<Limites> }} [opciones]
+ * @param {{ sitio?: string, limites?: Partial<Limites>, publicado?: boolean }} [opciones]  `publicado`: `/x` es la raíz del sitio, como en un servidor
  * @returns {Comprobado}
  */
 export function comprobarSitio(raiz, opciones = {}) {
@@ -171,6 +194,9 @@ export function comprobarSitio(raiz, opciones = {}) {
   const conjunto = new Set(archivos);
 
   // 2. Lectura de cada archivo (una sola vez): huella, secretos y, en las páginas, estructura y enlaces
+  const diseno = leerDisenoDelProyecto(raizReal);
+  /** @type {{ archivo: string, texto: string }[]} */ const htmlLeido = [];
+  /** @type {{ archivo: string, texto: string }[]} */ const cssLeido = [];
   const hash = createHash('sha256');
   let bytes = 0;
   let paginas = 0;
@@ -207,9 +233,11 @@ export function comprobarSitio(raiz, opciones = {}) {
     if (buf.length > limites.maxBytesTexto) { incompleto = true; error('archivo_no_comprobado', rel, null, `El archivo pesa ${kb(buf.length)}, más que el tope de lectura de ${kb(limites.maxBytesTexto)}: no se comprobó.`); continue; }
     const texto = buf.toString('utf8');
     buscarSecretos(rel, texto, error);
+    if (diseno && EXT_PAGINA.has(ext)) htmlLeido.push({ archivo: rel, texto });
+    if (diseno && ext === '.css') cssLeido.push({ archivo: rel, texto });
     incluirLoUsado(rel, ext, texto);
     if (ext === '.js' || ext === '.mjs') scriptsPropios++;
-    if (EXT_PAGINA.has(ext)) { paginas++; scriptsPropios += revisarPagina(rel, texto, { error, aviso, conjunto, carpetas }); }
+    if (EXT_PAGINA.has(ext)) { paginas++; scriptsPropios += revisarPagina(rel, texto, { error, aviso, conjunto, carpetas, publicado: opciones.publicado === true }); }
   }
 
   // 3. Lo apartado no cuenta como sitio, pero si se publica la carpeta entera también sale: secretos y credenciales se buscan igual
@@ -237,7 +265,10 @@ export function comprobarSitio(raiz, opciones = {}) {
   if (!conjunto.has('index.html')) error('sin_pagina_de_inicio', null, null, 'Falta la página de inicio (index.html) en la carpeta del sitio.');
   if (scriptsPropios > 0) aviso('scripts_propios', null, null, `El sitio tiene ${scriptsPropios} script(s) propio(s): tu navegador los ejecutará al abrir el sitio y esa ejecución no está aislada por Fragua.`);
 
-  return { sitio: posix(path.relative(raizReal, base)) || '.', paginas, archivos: archivos.length, bytes, incompleto, errores, avisos, excluido, huella: hash.digest('hex') };
+  const estandares = diseno ? comprobarEstandares({ raiz: raizReal, diseno, paginas: htmlLeido, estilos: cssLeido }) : null;
+  if (estandares) avisos.push(...estandares.avisos);
+
+  return { sitio: posix(path.relative(raizReal, base)) || '.', paginas, archivos: archivos.length, bytes, incompleto, errores, avisos, excluido, huella: hash.digest('hex'), ...(estandares ? { estandares: estandares.resumen } : {}) };
 }
 
 /** @param {number} n */
@@ -263,7 +294,7 @@ function buscarSecretos(rel, texto, error) {
 /**
  * Estructura, enlaces, formularios y scripts de una página. Devuelve el número de scripts propios.
  * @param {string} rel @param {string} texto
- * @param {{ error: Function, aviso: Function, conjunto: Set<string>, carpetas: Set<string> }} c
+ * @param {{ error: Function, aviso: Function, conjunto: Set<string>, carpetas: Set<string>, publicado: boolean }} c
  */
 function revisarPagina(rel, texto, c) {
   const a = analizarHtml(texto);
@@ -291,15 +322,15 @@ function revisarPagina(rel, texto, c) {
       if (ancla !== '' && ancla.toLowerCase() !== 'top' && !ids.has(ancla)) c.aviso('ancla_inexistente', rel, e.linea, `El enlace apunta a «#${ancla}» y esa ancla no existe en la página.`);
       continue;
     }
-    if (/^[a-zA-Z]:[\\/]/.test(v) || v.startsWith('/') && !v.startsWith('//') || v.startsWith('\\')) {
+    const desdeLaRaiz = c.publicado && /^\/(?!\/)/.test(v);
+    if (!desdeLaRaiz && (/^[a-zA-Z]:[\\/]/.test(v) || v.startsWith('/') && !v.startsWith('//') || v.startsWith('\\'))) {
       c.error('enlace_fuera_del_sitio', rel, e.linea, 'El enlace usa una ruta absoluta: no se sigue y no funciona al abrir el sitio desde tu equipo; usa una ruta relativa.');
       continue;
     }
     if (v.startsWith('//') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(v)) continue; // externo, correo, teléfono, datos
     const sinExtra = decodificar(v.split('#')[0].split('?')[0]);
     if (sinExtra === '') continue;
-    const dirDeLaPagina = path.posix.dirname(rel);
-    const destino = path.posix.normalize(path.posix.join(dirDeLaPagina, sinExtra));
+    const destino = path.posix.normalize(desdeLaRaiz ? sinExtra.replace(/^\/+/, '') || '.' : path.posix.join(path.posix.dirname(rel), sinExtra));
     if (destino.startsWith('..') || path.posix.isAbsolute(destino)) {
       c.error('enlace_fuera_del_sitio', rel, e.linea, `El enlace «${recortar(v)}» sale de la carpeta del sitio: no se sigue.`);
       continue;

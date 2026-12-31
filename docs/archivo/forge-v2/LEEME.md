@@ -20,8 +20,6 @@
 | Documento | Estado | Qué se corrige | Qué se conserva |
 |---|---|---|---|
 | `plan_de_ejecuci_n_forge_v2.md` | Reemplazado por el plan maestro | "Docker ya existente" (líneas 5, 19); stack Python (9-17); MCP como única vía al sandbox (90-96); ciclo de corrección sin tope | La regla "nunca en el host" (116), la modularidad (120), el retriever antes del coder (104), el orden de fases como base del roadmap |
-| `01_forge_v2_architecture.md` | Reemplazado | "Heredada de la v1" (5); revisor con modelo (18), sustituido por un router determinista | El flujo de cuatro pasos como antecedente |
-| `02_folder_structure.md` | Reemplazado | Árbol Python y "motor central de FORGE v1" (16) | La separación grafo / sandbox / memoria / API, que pasa a `core/ciclo`, `core/sandbox` y `core/recuperacion` |
 | `03_system_prompts.md` | Semilla para `core/ciclo/prompts/` | Falta el nodo de pruebas; el Reviewer emite "PASS" (18), incompatible con el router | Los prompts de Planner y Coder, adaptados al contrato de salida |
 | `04_setup_and_dependencies.md` | Reemplazado | Dependencias pip (3-11); imagen mínima sin red, que no puede instalar nada (21); tiempo máximo de 30 s (22) | Imagen y tiempo máximo configurables; variables de proveedor |
 | `estructura_de_implementaci_n_para_el_agente_cursor_claude.md` | Reemplazado; fuente principal del diseño adoptado | Orden del router: evalúa el tope antes que el éxito (46-51); `"PASS" in` (50); `human_review` sin nodo (47); `budget_status` sin quien lo actualice (19); modelo fijo de 2024 (66); degradación solo por excepción (74-77) | El estado base (13-20), los tres nodos (26-38), el sandbox sin red (83), el tope de 5 iteraciones y de $2 |

@@ -4,194 +4,222 @@
 
 # Fragua (antes FORGE)
 
-> **Fragua es experimental.** No la uses en producción ni sobre código que no puedas perder. Qué es, qué hace y qué no, con simulaciones: [QUE-ES-FRAGUA.md](docs/QUE-ES-FRAGUA.md). Esta es una **beta pública experimental**: [pruébala sin clave ni gasto](docs/PROBAR-EN-5-MINUTOS.md) y cuenta qué te pasó.
+> **Fragua es experimental.** No la uses en producción ni sobre código que no puedas perder. Es una **beta pública experimental**: [pruébala sin clave ni gasto](docs/PROBAR-EN-5-MINUTOS.md) y cuenta qué te pasó.
 
 **Fragua es un framework de desarrollo guiado por especificaciones en español: una persona aprueba la especificación, otro rol escribe las pruebas, el veredicto lo da el código de salida y un tope de gasto limita las llamadas al modelo. Referencia: Claude Code en Windows; las demás herramientas son experimentales.**
 
-«Referencia» quiere decir dónde más se ha comprobado, no que funcione probado de extremo a extremo con un modelo. Las herramientas objetivo de esta beta son dos: Claude Code y Codex CLI. Las demás (Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf, opencode, Kiro, Zed y Goose) son experimentales o no se han probado en una sesión real. Ninguna, tampoco Claude Code ni Codex CLI, está probada de principio a fin con un modelo en esta versión. Las pruebas corren en tu equipo (sin aislamiento) o, si lo eliges, en Docker. Qué se comprobó en cada herramienta de verdad, qué con una simulación y qué sale solo de su documentación: [docs/ANFITRIONES.md](docs/ANFITRIONES.md).
-
-[![Versión](https://img.shields.io/badge/versión-5.0.0--beta.1-blue)](CHANGELOG.md)
+[![Versión](https://img.shields.io/badge/versión-5.0.0--beta.4-blue)](CHANGELOG.md)
 [![Licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen)](package.json)
 
 </div>
 
-## Elige tu camino
+## Empieza aquí
 
-Fragua está pensada para quien ya usa Claude Code o Codex CLI en una terminal, en Windows 10 u 11. Los [requisitos](#requisitos) van antes de la primera orden de instalación.
+> Fragua es una beta en español para Windows que no te deja dar por hecho un cambio hasta que tú apruebas lo que pediste y las pruebas pasan de verdad, con el gasto acotado. Puedes forzar un avance; queda a la vista.
 
-| Qué necesitas | Empieza aquí | Qué obtienes | Qué NO obtienes |
+En otras palabras: tu asistente de código (Claude Code o Codex) escribe, y Fragua comprueba. Elige tu entrada:
+
+- **[No programo](#no-programo).** Quiero una página web sencilla, o entender qué me están construyendo. Paso a paso: [Quiero crear algo](docs/QUIERO-CREAR-ALGO.md).
+- **[Programo](#programo).** Quiero saber si mis pruebas demuestran un cambio, o construir con especificación y pruebas. Paso a paso: [Quiero integrarlo en mi equipo](docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md) (todavía sin funciones de equipo: se usa persona por persona).
+
+El recorrido completo, para las dos, tiene cinco pasos. **TERMINAL** es la ventana de órdenes; **CHAT**, la de tu asistente.
+
+1. **Instalar** (TERMINAL): `fragua init` y `fragua doctor` ([Instalación](#instalación)).
+2. **Definir** (CHAT): `/forge "tu idea"`. Prepara contigo la especificación, el plan y las tareas.
+3. **Aprobar** (TERMINAL): `fragua aprobar spec`, tú, tras leer el resumen. Firmas todo junto, una sola vez; si después cambia algo de lo que aprobaste, tienes que aprobarlo otra vez.
+4. **Construir** (CHAT): di que ya firmaste.
+5. **Comprobar** (TERMINAL): `fragua pedido` y `fragua verificar` (este, con Docker).
+
+**¿Tienes 20 minutos?** [Prueba Fragua y cuéntame](docs/PROBAR-EN-5-MINUTOS.md#tareas-de-20-minutos): tres tareas para quien no programa y tres para quien programa. Qué trae esta versión: [notas de la 5.0.0-beta.4](docs/ACTUALIZAR.md#qué-trae-la-beta4).
+
+> **En Windows, antes de copiar órdenes:** PowerShell puede negarse a ejecutar `npm` y `fragua` («la ejecución de scripts está deshabilitada en este sistema»). Escribe `npm.cmd` y `fragua.cmd`, o usa el **Símbolo del sistema** (búscalo como `cmd` en el menú Inicio). No hace falta cambiar la seguridad de tu equipo.
+
+## No programo
+
+**Qué puedes hacer hoy.** Una **página web sencilla**: la escribe tu asistente y Fragua la revisa. Se llama camino ligero y no pide firma, clave ni Docker. Un **programa** con cuentas, datos o pagos necesita a alguien que programe a tu lado: Fragua te ayuda a acordar qué se construye y a ver qué se comprobó, no sustituye a esa persona.
+
+Después de [instalar](docs/QUIERO-CREAR-ALGO.md), en la carpeta de tu página:
+
+| Quieres… | Dónde | Qué escribes |
+|---|---|---|
+| Contar tu idea | CHAT | `/forge` y lo que quieres, con tus palabras |
+| Verla | TERMINAL | `fragua abrir` |
+| Saber si tiene errores | TERMINAL | `fragua comprobar-sitio` |
+| Responder lo que solo puede mirar una persona | TERMINAL | `fragua comprobar-sitio --responder`: pregunta una por una y pide un solo código |
+| Guardar un punto y volver a él | TERMINAL | `fragua versiones guardar "Con fotos"` y `fragua volver 1` |
+| Prepararla para internet | TERMINAL | `fragua preparar-publicacion`: deja una carpeta limpia y te dice los pasos; no publica |
+| Saber qué toca ahora | TERMINAL | `fragua` |
+
+**En un programa**, antes de firmar ves un resumen en lenguaje claro: qué se va a construir y qué no, qué tocará en tu equipo, cuánto puede gastar y qué quedará sin comprobar. Al terminar, `fragua pedido` compara lo que pediste con lo que se comprobó. Si algo se detiene, dice qué pasó, por qué y qué hacer.
+
+**Qué necesitas:** Windows 10 u 11, [Node.js](https://nodejs.org) 20 o posterior, y Claude Code o Codex instalado con tu cuenta. La primera vez, pide ayuda a alguien que maneje la terminal: instalar es lo más difícil.
+
+**Cuánto cuesta:** Fragua es gratis. Tu asistente puede ser de pago, y lo que gastes hablando con él no lo cuenta ni lo limita Fragua. Un programa gasta además tu clave o el cupo de tu plan: [lo que cuesta construir](#lo-que-cuesta-construir).
+
+**Qué no garantiza:** que lo hecho esté bien, sea seguro o se vea bien en tu móvil. **No se ha probado con personas que no programan.** No prometemos que puedas hacerlo sin ayuda ni que el resultado sirva para un negocio real.
+
+## Programo
+
+**Empieza por un cambio que ya tienes.** Sin especificación, sin `fragua init` y sin clave, en la carpeta de un proyecto en JavaScript, TypeScript, Python o Go:
+
+```bash
+fragua comprobar
+```
+
+Responde **DEMOSTRADO** o qué falta. Demostrado quiere decir tres cosas: tus pruebas fallan sin el cambio, pasan con él y notan un error puesto a propósito. Si el cambio borró o saltó pruebas, o si notan menos de la mitad de los errores, termina con 1. No usa ningún modelo: no gasta.
+
+- **Necesitas** git, Docker en marcha y pruebas con `node --test`, jest, vitest, pytest, unittest o `go test`. Las pruebas corren sin red, normalmente en un solo contenedor para todo el examen.
+- **¿Sin Docker?** `fragua comprobar --sin-aislar` da el mismo examen en tu equipo, **con tus permisos y con red**. Lo decides tú cada vez, con un código; un agente no puede salvo que hayas aprobado `pruebas_en: equipo`.
+- **Dependencias:** las versiones de tu archivo de bloqueo de npm, pnpm, Yarn, Bun, uv o Poetry, o un `requirements.txt`. Admite repositorios con varios paquetes de Node. [Qué no admite](docs/PROBLEMAS-CONOCIDOS.md#c-13--qué-proyectos-no-cubre-abierto).
+- **Al terminar tu asistente:** `fragua update --comprobar-al-terminar` hace que Claude Code o Codex reciban el cambio de vuelta si falla o no está demostrado, tres veces como mucho. Apagado por defecto y sin probar en una sesión real.
+
+No dice que el código haga lo que pediste. Cómo elige la referencia y qué significa cada aviso: [referencia de `comprobar`](docs/referencia-cli.md#comprobar).
+
+**Después, construye con especificación.** Tu asistente la prepara, tú la apruebas y `fragua run` ejecuta el ciclo: un rol escribe pruebas que deben fallar, otro implementa sin poder tocarlas y decide el código de salida.
+
+- **Sin tocar tu carpeta:** `fragua run --copia` trabaja en una rama propia de Git; `fragua copia` enseña qué cambió, y tú lo traes o lo descartas.
+- **Si se corta:** `fragua resume` retoma donde estaba. **Si falta un dato:** `fragua resume --nota "<dato>"`.
+- **Qué no notan tus pruebas:** al terminar ves cuántos errores puestos a propósito pasaron inadvertidos, y en qué línea.
+- **Un resultado acordado antes del cambio:** con `fragua ejemplos` firmas qué tiene que salir con unos datos, en JavaScript, TypeScript o Python; si el código no lo da, no se aprueba.
+- **Un fallo pequeño, sin plan ni tareas:** `fragua defecto`. Solo se cierra con una prueba que falla antes del arreglo y pasa después, y con tu firma.
+- **Qué rige hoy:** `fragua vigente` reúne por áreas los requisitos de lo que cerraste y aprobaste. No comprueba que el código los siga cumpliendo.
+- **Lo pedido, criterio a criterio:** `fragua pedido`. Con `--probar` usa la aplicación en tu Chrome o Edge, sin ventana.
+
+**Qué necesitas:** Windows 10 u 11, Node 20 o posterior, Git, Claude Code o Codex CLI, y un proveedor para construir (clave de API, modelo local o, de forma experimental, tu suscripción). Docker, para aislar las pruebas y para `comprobar` y `verificar`. Más: [requisitos](docs/INSTALAR.md#requisitos).
+
+**Qué no garantiza:** que el código sea correcto o seguro: solo que pasan esas pruebas. No hay tasa de éxito, tiempos ni gasto medidos con un modelo real. El guardián, que intenta frenar órdenes peligrosas de tu asistente, es una red de seguridad y se puede esquivar; en Codex y Antigravity la herramienta deja pasar si el hook falla; la orden de Fragua convierte error, demora o respuesta vacía en bloqueo; si la herramienta no llega a lanzar `node`, la acción pasa ([detalle](docs/hooks.md)).
+
+## Modos
+
+| Modo | Qué hace | Qué necesita | Estado |
 |---|---|---|---|
-| Verlo funcionar sin clave, sin gasto y sin Docker | [Probar Fragua](docs/PROBAR-EN-5-MINUTOS.md) | La comprobación de una página y el guardián respondiendo a una orden de ejemplo | Lo que haría un modelo; el tiempo del recorrido no se ha medido |
-| Programas y quieres probarlo en tu repositorio (todavía sin funciones de equipo: se usa persona por persona) | [Quiero integrarlo en mi equipo](docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md) | Una especificación que apruebas tú, pruebas escritas antes que el código y un veredicto por código de salida | Aislamiento si pruebas en tu equipo; un resultado medido con un modelo real |
-| No programas y quieres una página web sencilla (camino ligero: nadie lo ha probado todavía con personas y la instalación pide ayuda) | [Quiero crear algo](docs/QUIERO-CREAR-ALGO.md) | Un informe que revisa la página sin ejecutarla | Una aplicación; hacerlo sin la ayuda de alguien que maneje la terminal |
+| Camino ligero | `fragua comprobar-sitio` revisa una página sin ejecutarla | Sin clave ni Docker | Sin probar con personas |
+| Solo comprobar | `fragua comprobar` mira si las pruebas demuestran el cambio; `fragua verificar` solo las ejecuta. Vale para un proyecto hecho con [cualquier método](docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md#6-comprobar-un-proyecto-hecho-con-otro-método) | Docker (`comprobar`, también con `--sin-aislar`); sin modelo | Probado con casos pequeños, no en proyectos reales |
+| Construir con tu clave de API | El ciclo verificado | La clave del proveedor en tu entorno | Solo hay ejecuciones sueltas con modelo real |
+| Construir con tu suscripción | El ciclo usa Claude Code o Codex | Tu sesión iniciada y tu permiso: `fragua config set llm.provider suscripcion-claude` | Experimental |
+| Verlo sin modelo | `npm run demostracion` recorre el camino; `node scripts/demostracion-rojo-verde.mjs` enseña el rojo, el bloqueo y el verde | Docker y el repositorio clonado; sin clave | Respuestas fijas: no dice nada de un modelo |
 
-> **En Windows, antes de copiar órdenes:** con la configuración que trae Windows, PowerShell puede negarse a ejecutar `npm` y `fragua` («la ejecución de scripts está deshabilitada en este sistema»). Escribe `npm.cmd` donde dice `npm` y `fragua.cmd` donde dice `fragua`, o usa el **Símbolo del sistema** (búscalo como `cmd` en el menú Inicio). No hace falta cambiar la seguridad de tu equipo.
+Por dentro el trabajo se reparte en cinco funciones: definir, diseñar, planear, construir y verificar. No hace falta saber cómo se llama cada ayudante. Ejemplos completos: [casos de uso](docs/CASOS-DE-USO.md).
 
-## Qué es
+### Lo que cuesta construir
 
-Fragua propone un recorrido que va de una idea escrita en lenguaje natural a código con sus pruebas, pasando por una especificación que **una persona aprueba** antes de que los agentes escriban nada. Límite de esa aprobación: prueba que alguien ejecutó la orden en una terminal con la clave local de ese equipo; no prueba quién revisó la especificación, no se puede comprobar en otro equipo ni sirve de prueba ante un tercero, y no es evidencia de control interno. Trae 14 agentes, 38 comandos y 30 skills en una fuente neutral; un enrutador de anfitriones genera lo que cada herramienta entiende (skills, comandos, agentes, guardián, servidor MCP y archivo de instrucciones). Qué está probado en cada una y qué no, en [docs/ANFITRIONES.md](docs/ANFITRIONES.md). Guarda todo el estado en `.sdd/` para retomar entre sesiones.
-
-La decisión de diseño central: **el veredicto sobre el código lo da el código de salida de las pruebas, y no la opinión de un modelo.** Que las pruebas pasen solo dice que pasan esas pruebas, no que el código sea correcto. Si eliges aislarlas, se ejecutan en un contenedor sin red.
-
----
-
-## Estado (léelo primero)
-
-La 5.0.0-beta.1 es una **beta pública experimental** (decisión del dueño del 2026-12-04): cualquiera puede descargarla, probarla y opinar. No es una versión estable. La fuente de referencia, con cifras, fechas y commits, es **[docs/ESTADO-ACTUAL.md](docs/ESTADO-ACTUAL.md)**; esta tabla es un resumen.
-
-| Qué | Estado |
-|---|---|
-| A quién va la beta | Cualquiera puede descargarla y opinar, pero está pensada para **quien ya usa Claude Code o Codex CLI en una terminal**. El ciclo verificado pide saber programar. El camino ligero, para quien no programa, es lo menos rodado: no se ha probado con personas |
-| Herramientas de destino | **Objetivo: Claude Code y Codex CLI.** Las demás son experimentales o no se han probado en una sesión real. La lista está **congelada** en esta beta: no se añaden herramientas nuevas |
-| Paquete en npm | `5.0.0-beta.1`. La publicación es un paso aparte que puede no haberse dado todavía: compruébalo como dice [Instalación](#instalación). La primera publicación en npm se hace a mano y no lleva procedencia que se pueda comprobar (la procedencia de npm solo llegará con el flujo de publicación, que no se ha ejecutado nunca, en una versión posterior); los commits del historial no llevan firma |
-| Revisión | **Sin revisión independiente.** Las verificaciones del repositorio son autoevaluaciones de agentes de Claude, y las especificaciones de esta beta siguen sin aprobar |
-| Autoría | **La mayor parte del código y de los textos se escribió con asistentes de IA** (Claude, de Anthropic), bajo la dirección de la persona titular, que decide qué entra. Medido el 2026-12-06 sobre el commit `4498c8d0` de la rama de trabajo: 1238 de sus 1318 commits llevan la línea `Co-Authored-By: Claude`; es una cuenta de commits, no de líneas. No consta que una persona haya revisado el conjunto línea a línea |
-| Plataforma de esta versión | **Windows 10 y 11 con Node ≥ 20 es la única plataforma admitida.** Todas las mediciones de esta versión son de Windows 11. Linux: **experimental** (se intenta no romperlo, sin promesa). macOS: **sin probar**. Idioma: solo español. Decisión en propuesta: [ADR-43](https://github.com/carlos060798/FORGE/blob/main/.sdd/arquitectura/ADR-43-alcance-de-esta-version-windows-y-espanol.md) |
-| Suite de pruebas en Windows | El resultado de la última pasada completa, con su fecha, está en [docs/ESTADO-ACTUAL.md](docs/ESTADO-ACTUAL.md). El criterio para publicar la beta (tres pasadas seguidas sin fallos) no consta cumplido: `docs/LISTA-PREVIA-BETA.md` (documento interno, no publicado) |
-| Integración continua en Linux | Linux es experimental: **sin comprobar en verde sobre esta beta** y no se promete que lo esté. La última comprobación documentada está en [docs/ESTADO-ACTUAL.md](docs/ESTADO-ACTUAL.md); no se muestra insignia de estado |
-| Aislamiento con Docker real | Probado en **Windows** (Docker Desktop). **Sin probar** en Linux ni macOS |
-| Coste | El ciclo llama al modelo con **tu clave de API**: es un gasto **aparte de tu suscripción** a la herramienta de código. El tope de Fragua (2 USD por sesión) es una estimación propia, no contrastada con ninguna factura, y con el ciclo no cubre las tareas que no son de código ([G-11](docs/PROBLEMAS-CONOCIDOS.md#g-11--con-el-ciclo-el-tope-de-gasto-no-cubre-las-tareas-que-no-son-de-código-abierto)): pon además un límite en la cuenta de tu proveedor. El camino ligero no usa clave |
-| Modelos reales | **Ninguno está medido:** no hay tasa de éxito, tiempo ni gasto contrastado con una factura. Hubo ejecuciones sueltas con Anthropic en tareas pequeñas de JavaScript, Python y Go, y constan dos con Gemini por la vía compatible con OpenAI, transcritas a mano y no repetidas; no son una medición. **Sin probar** con OpenAI ni Ollama |
-| Integraciones GitHub, GitLab y Jira | Probadas solo contra servidores simulados |
-| Mantenimiento | Una persona. Sin plazos garantizados, salvo el acuse de recibo de un aviso de seguridad: 14 días naturales ([GOVERNANCE.md](GOVERNANCE.md), [SUPPORT.md](SUPPORT.md), [SECURITY.md](SECURITY.md)) |
-
-## Para quién es y para quién no
-
-Alcance provisional, pendiente de la persona titular (T-18 en [docs/ESTADO-ACTUAL.md](docs/ESTADO-ACTUAL.md)).
-
-- **Herramientas objetivo:** Claude Code y Codex CLI, en Windows 10 u 11. Claude Code es la referencia; con Codex CLI 0.172.0 se comprobó, sin modelo, que descubre las skills, arranca el servidor MCP y registra los hooks. Ninguna de las dos está probada de principio a fin con un modelo, y no se ha visto al guardián bloquear dentro de una sesión real.
-- **Lo demás es experimental:** Gemini CLI, Antigravity, GitHub Copilot, Cursor, Windsurf, opencode, Kiro, Zed, Goose y la variante genérica reciben su instalación, pero son experimentales o no se han probado en una sesión real. Linux es experimental y macOS está sin probar.
-- **Es para** quien ya usa una de esas dos herramientas en una terminal, sabe leer la salida de unas pruebas y acepta que es una beta. El ciclo necesita una clave de API, aprobar una especificación y saber leer sus veredictos. Docker es opcional.
-- **No es para** producción ni para quien quiere crear una aplicación sin programar («no-code»). **Tampoco se recomienda para uso en una empresa:** no hay funciones de equipo, ni un modelo de amenazas, ni un mapa de flujo de datos; solo descripciones parciales en [docs/architecture.md](docs/architecture.md) y los límites conocidos de [SECURITY.md](SECURITY.md).
-- **Si no programas:** no puedes construir algo con Fragua sin ayuda. Para una página web sencilla hay un camino más corto, sin Docker ni clave, en el que la página la escribe tu asistente de código y Fragua la revisa sin ejecutarla: [docs/CAMINO-LIGERO.md](docs/CAMINO-LIGERO.md). No se ha probado con personas, alguien tiene que ayudarte a instalarlo y no sustituye la revisión de una persona. Qué escribir en cada herramienta: [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md#si-no-programas-el-camino-para-cualquier-herramienta).
-
-## Requisitos
-
-Antes de la primera orden:
-
-| Requisito | Por qué |
-|---|---|
-| Windows 10 u 11 | Es la plataforma de referencia; las mediciones son de Windows 11. Linux es experimental y macOS está sin probar |
-| Git | Para instalar desde el repositorio |
-| Node ≥ 20 | Los hooks y la CLI. El guardián es un proceso de Node: **sin Node no se ejecuta**, y no hay modo de reserva en Bash. Con el registro sin intérprete que escribe `fragua init` para Claude Code, anclado a `${CLAUDE_PROJECT_DIR}`, un guardián movido o dañado **bloquea** (salida 2); que bloquee también un `node` ausente exige Claude Code 2.1.295 o posterior, y antes de la 2.1.139 ese registro no sirve. Un proyecto instalado antes conserva su orden hasta `fragua update` (`fragua doctor` lo señala). No está probado en una sesión real. «Falla cerrado» vale solo ante un evento ilegible, módulos que no cargan, copias antiguas de `shared/guardian-reglas.js` y un evento sin `tool_name`; el resto de límites está en [docs/hooks.md](docs/hooks.md) y [SECURITY.md](SECURITY.md). Ver [docs/runtime.md](docs/runtime.md) |
-| Docker (opcional) | Solo si la especificación dice `pruebas_en: docker` (o no declara el campo) y para `fragua verificar`. Con `pruebas_en: equipo`, que es lo que proponen las especificaciones nuevas, las pruebas corren en tu equipo, sin aislamiento |
-| `ANTHROPIC_API_KEY` (u otra) en tu entorno | Solo para el ciclo con modelo; se paga aparte de tu suscripción a la herramienta. Las claves nunca se leen del archivo del proyecto |
-| Proyecto en JS/TS, Python o Go | Lenguajes cubiertos por el ciclo verificado |
-| Una herramienta objetivo: Claude Code o Codex CLI | Ya instalada y con tu cuenta. `fragua init --integracion <clave[,clave]>`. Claude Code (el valor por compatibilidad si no se indica nada) recibe comandos, subagentes y hooks. Las demás reciben su variante; en Codex, Antigravity y opencode el guardián y el servidor MCP se registran sin pedirlo (`--sin-hooks` lo evita) y en el resto con `--con-hooks` y `--con-mcp`. Matriz y verificación por herramienta: [docs/ANFITRIONES.md](docs/ANFITRIONES.md) |
+- **Con clave de API** pagas por uso, **aparte de tu suscripción** a la herramienta. Tope de Fragua: 2 USD por sesión.
+- **Con tu suscripción** gastas el cupo de tu plan; no se mide en dinero. Tope: 60 llamadas y 600.000 tokens por proyecto y día, y la última llamada puede pasarse.
+- **Antes de firmar y de construir** ves una estimación: llamadas previstas, tope y, con la suscripción, si cabe hoy. Al llegar al tope se detiene y guarda lo hecho.
+- El importe es una estimación propia, no contrastada con ninguna factura ([G-11](docs/PROBLEMAS-CONOCIDOS.md#g-11--con-el-ciclo-el-tope-de-gasto-no-cubría-las-tareas-que-no-son-de-código-corregido)). Pon además un límite en la cuenta de tu proveedor.
+- Una referencia: el único recorrido completo registrado, una aplicación de notas, gastó 874.436 tokens ([cómo fue](docs/TUTORIAL-SISTEMA-DE-NOTAS.md)); con el tope de hoy pediría dos días. El camino ligero no usa clave.
 
 ## Cómo se ve (salida real)
 
-Copiada de la terminal, sin modelo, sin clave y sin Docker. «…» marca lo recortado o lo que cambia de una ejecución a otra; una prueba (`tests/textos-beta-publica.test.js`) repite cada orden y compara.
+Copiada de la terminal, sin modelo y sin clave. «…» marca lo recortado o lo que cambia de una ejecución a otra; una prueba (`tests/textos-beta-publica.test.js`) repite cada orden y compara. El primer ejemplo necesita Chrome, Edge o Chromium; el segundo, Docker.
 
-Sin la aprobación de una persona no se pasa de la especificación al plan. La respuesta es la de un proyecto que está en la etapa de especificación, con la especificación sin aprobar (en uno recién instalado la orden contesta otra cosa: que de `idea` no se salta a `plan`):
+Una página de ejemplo que dice «Guardado» y pierde el dato al volver a abrirla:
+
+<!-- salida-real: pedido-no-cumple -->
+
+```text
+$ fragua pedido --probar
+Probando 1 criterio(s) en …, sin ventana. Puede tardar un par de minutos.
+…
+Lo que pediste y lo que se comprobó: 0 comprobados, 1 no cumple, 0 para mirarlo tú, 1 sin comprobar.
+  ✗ NO CUMPLE  Lo que apunto sigue ahí al volver a abrir la página.
+      Al volver a abrir la página, «Comprar pan …» ya no está. La aplicación había mostrado «Guardado», pero no lo había guardado.
+…
+  · SIN COMPROBAR  Puedo borrar una tarea.
+      Ninguna prueba lo comprueba.
+```
+
+Un cambio de una línea, con su prueba:
+
+<!-- salida-real: comprobar-demostrado -->
+
+```text
+$ fragua comprobar
+…
+DEMOSTRADO: tus pruebas fallan sin el cambio, pasan con él y notan un error puesto a propósito.
+Comparado con: HEAD, el último commit (tienes cambios sin confirmar)
+Código cambiado: src/total.js
+Pruebas que lo demuestran: tests/total.test.js: total
+Errores puestos a propósito: detectan 1 de 1
+```
+
+Un proyecto en la etapa de especificación que intenta seguir sin tu aprobación:
 
 <!-- salida-real: paso-sin-aprobacion -->
 
 ```text
 $ fragua step plan
-✗ Guard bloqueó la transición: La spec debe aprobarse antes de planificar — ejecuta: fragua aprobar spec
-  Para forzar la transición: fragua step plan --force --motivo "escribe aquí el motivo"
+✗ Todavía no se puede pasar a ese paso.
+  Por qué: Falta algo de lo anterior. La spec debe aprobarse antes de planificar (se aprueba con fragua aprobar spec).
+  Qué hacer: En Claude Code, pide /forge para preparar el plan y las tareas: después lo firmas todo junto, una sola vez.
 ```
 
-El guardián, cuando se le pregunta por una orden que enseñaría una clave:
-
-<!-- salida-real: guardian-clave -->
-
-```text
-$ echo '{"tool_name":"Bash","tool_input":{"command":"echo $ANTHROPIC_API_KEY"}}' | fragua guardian evaluar
-Fragua evitó esta acción (lectura de una variable de entorno sensible (clave, token o contraseña): el agente no necesita ver la clave para usarla).
-…
-Comando bloqueado: echo $ANTHROPIC_API_KEY
-```
-
-El ciclo completo con las pruebas en el equipo y el **proveedor de pruebas**, que responde un guion fijo: enseña la maquinaria, no lo que haría un modelo. Con Fragua recién instalado esa orden sola no da esta salida: hace falta un proyecto con `package.json` y orden de pruebas, ya en la etapa de código; la especificación con `pruebas_en: equipo` y su `tareas.json`, aprobados por ti; y el proveedor de pruebas pedido desde tu entorno (`FRAGUA_LLM_PROVIDER=stub`) con un guion de respuestas (`FRAGUA_STUB_GUION`). No necesita Docker ni clave. El proyecto y el guion de este ejemplo los monta `tests/fixtures/ciclo-guionizado.mjs`:
-
-<!-- salida-real: ciclo-sin-modelo -->
-
-```text
-$ fragua run --tasks tareas.json
-…
-⚠  Pruebas en tu equipo, sin aislamiento: el código que escribe el modelo se ejecuta con tus permisos. Lo elegiste en la especificación (pruebas_en: equipo). Para aislarlo, pon pruebas_en: docker y vuelve a aprobarla.
-❯ Motor: ciclo en tu equipo, sin aislamiento · sesión … · tope $2.00
-…
-✓ Pipeline completado: 1 tareas en …
-⚠ *** SIN MODELO REAL / NO REAL MODEL: respuestas de relleno del proveedor de pruebas (stub); el resultado NO es evidencia. ***
-```
-
-## Prueba y opina
-
-- **Sin clave ni gasto** (el documento se llama «en cinco minutos», pero nadie ha medido cuánto tarda): [docs/PROBAR-EN-5-MINUTOS.md](docs/PROBAR-EN-5-MINUTOS.md).
-- **Qué es experimental, qué está probado y qué viene:** [docs/PLAN-DE-MEJORAS.md](docs/PLAN-DE-MEJORAS.md).
-- **Tu opinión:** [formulario de review de la beta](https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md). Un fallo de seguridad no va ahí: [SECURITY.md](SECURITY.md).
-
-## Cómo funciona
-
-```
-idea → discovery → ir → design → spec → [aprobación humana] → plan → tasks → code → done
-```
-
-Cada etapa deja un artefacto en `.sdd/` y se puede reanudar (`/sdd.implementar continuar`).
-
-**Aprobación humana.** No se puede pasar de `spec` a `plan` sin `fragua aprobar spec`, que exige una terminal real y teclear un código; la transición comprueba además un registro del hash vigente de la spec, firmado con una clave local de tu equipo (un código HMAC que solo se comprueba con esa misma clave, no una firma que otra persona pueda validar). Esa comprobación se aplica en `fragua step` (`cli/runner.js`) y la máquina de estados se niega a pasar de `spec` a `plan` si quien la llama no aporta el verificador; no se ha verificado que ningún otro camino (por ejemplo, editar `.sdd/estado.json` a mano) quede cubierto por otro medio. Matiz honesto: eso prueba que alguien ejecutó la aprobación, **no** que la revisó, y un agente con el mismo usuario del sistema podría falsificarla. Existe `step --force --motivo` para saltarla y deja un evento firmado con esa misma clave local. Ver [GARANTIAS-Y-LIMITES.md](docs/GARANTIAS-Y-LIMITES.md).
-
-**Ciclo verificado (por defecto en 5.0.0)** para tareas de código:
-
-1. Un agente escribe pruebas que deben fallar antes de que exista el código.
-2. Otro implementa y no puede tocar las pruebas.
-3. Las pruebas corren donde elijas al escribir la especificación: en tu equipo (lo que propone el asistente si no eliges, **sin aislamiento**: el código generado se ejecuta con tus permisos) o en Docker sin red (`pruebas_en: docker`, que también es lo que pasa si la especificación no declara el campo). La elección vale cuando apruebas la especificación, y solo lo ejecutado en Docker se presenta como aislado.
-4. Decide el código de salida de las pruebas, no un modelo.
-5. Tope de gasto por sesión (2 USD por defecto) y pausa para que decidas cuando no puede terminar solo. El tope es una estimación propia, no contrastada con una factura, y no cubre las tareas que no son de código: [G-11](docs/PROBLEMAS-CONOCIDOS.md#g-11--con-el-ciclo-el-tope-de-gasto-no-cubre-las-tareas-que-no-son-de-código-abierto).
-
-Guía: [ciclo-verificado.md](docs/ciclo-verificado.md). Qué falla y cómo recuperarse: [QUE-PASA-SI-FALLA.md](docs/QUE-PASA-SI-FALLA.md).
-
-## Qué es agnóstico y qué no
-
-Tres niveles, de más a menos independiente de la herramienta. **Ninguna herramienta está probada de extremo a extremo con un modelo en esta versión.** Con Codex CLI 0.172.0 y Gemini CLI 0.71.1 instalados se comprobó, sin modelo, que descubren las skills, arrancan o conectan el servidor MCP y registran los hooks; Antigravity, Cursor y las demás no se probaron ([docs/ANFITRIONES.md](docs/ANFITRIONES.md)).
-
-| Nivel | Qué es | Estado fuera de Claude Code |
-|---|---|---|
-| **Motor** | `fragua run`, `resume`, `verificar`, el servidor MCP y la API HTTP. El ciclo verificado y el aislamiento con Docker | No depende de la herramienta de código: es la orden de terminal. Solo Anthropic está probado con llamadas reales, en ejecuciones sueltas; OpenAI y Ollama, contra servidores falsos |
-| **Metodología** | Comandos, agentes y skills | Una fuente neutral y una variante por herramienta: Claude Code recibe comandos y subagentes; Gemini CLI, comandos `.toml`, skills y agentes; Codex, Antigravity y las demás, skills, roles `rol-*` y agentes nativos donde su formato está confirmado. Sin subagentes, un rol se ejecuta en la misma conversación |
-| **Guardián** | Reglas que intentan bloquear comandos destructivos, lecturas de secretos y escrituras de agentes de solo lectura | Por hooks. En Claude Code, Codex, Antigravity y opencode `init` lo registra sin pedirlo; en Gemini CLI, Copilot, Cursor y Windsurf, con `--con-hooks`. Gemini CLI y Windsurf **fallan abiertos**; en Codex y Antigravity la herramienta deja pasar si el hook falla; la orden de Fragua convierte error, demora o respuesta vacía en bloqueo; si la herramienta no llega a lanzar `node`, la acción pasa. Kiro, Zed y Goose no tienen guardián. Es una red de seguridad, no un límite: se puede esquivar y no se le ha visto bloquear dentro de una sesión real de ninguna herramienta |
-
-Límites y problemática vigente fuera de Claude Code: [docs/limitations.md](docs/limitations.md). Cómo se usa en otra herramienta: [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md).
+Más: el guardián, en [probar sin clave ni gasto](docs/PROBAR-EN-5-MINUTOS.md#4-pregunta-al-guardián), y el ciclo completo con respuestas fijas, en [la misma guía](docs/PROBAR-EN-5-MINUTOS.md#si-programas-el-ciclo-completo-sin-modelo).
 
 ## Instalación
 
-Todo este apartado se ejecuta en una TERMINAL. La publicación en npm es un paso aparte que puede no haberse dado cuando leas esto. Pregúntaselo al registro antes de instalar:
+**Qué versión instalas.** Esta página describe la 5.0.0-beta.4, preparada y sin publicar. En npm está la 5.0.0-beta.3 (2026-12-28).
+
+| Vía | Versión | Qué cambia |
+|---|---|---|
+| npm: `npm install -g fragua@beta` | La publicada, hoy la 5.0.0-beta.3 | Tiene `init`, `doctor`, `comprobar`, `verificar`, `comprobar-sitio`, `aprobar spec`, `run` y `resume`. **No tiene** `abrir`, `pedido`, `ejemplos`, `defecto`, `vigente`, `versiones`, `volver`, `copia`, `preparar-publicacion`, `--sin-aislar`, `--responder`, `--nota`, `--comprobar-al-terminar`, el resumen antes de firmar ni la estimación |
+| Repositorio (abajo) | La de la rama que descargues | La beta.4, si la rama ya la trae |
+
+Mira cuál tienes con `fragua --version`. **Si responde `5.0.0-beta.1`, no la uses:** tiene un [problema de seguridad](SECURITY.md#carpetas-ajenas); instala la de npm.
+
+Todo este apartado va en una TERMINAL. Antes de instalar desde npm, comprueba que el registro nombra este repositorio:
 
 ```bash
 npm view fragua version
 npm view fragua repository.url
 ```
 
-- Si las dos responden y la dirección es `github.com/carlos060798/FORGE`, está publicado: `npm install -g fragua@beta`.
-- Si responden con un error `E404`, el paquete **no está publicado**: instala desde el repositorio.
-- Si la dirección es otra, ese paquete no es este: instala desde el repositorio.
+- Si responden y la dirección es `github.com/carlos060798/FORGE`: `npm install -g fragua@beta`.
+- Si responden `E404` (no está publicado) o la dirección es otra, instala desde el repositorio.
 
-No uses `npx forge`: descargaría otro paquete llamado `forge`. En PowerShell, si dice que la ejecución de scripts está deshabilitada, escribe `npm.cmd` y `fragua.cmd`.
-
-Desde el repositorio (sirve esté publicado o no):
+Desde el repositorio:
 
 ```bash
 git clone https://github.com/carlos060798/FORGE
 cd FORGE
 npm install
 npm install -g .
-cd <tu-proyecto>
-fragua init          # perfil esencial y preset lean; detecta la herramienta por sus carpetas
-# o elige: fragua init --integracion codex,gemini --con-hooks --con-mcp
-fragua doctor        # comprueba Node, Docker, clave, hooks y proveedor
 ```
 
-**Qué deberías ver:** `fragua doctor` repasa Node, Docker, la clave, los hooks y el proveedor y acaba con un apartado «Siguiente paso»; tu salida variará. Eso comprueba que las piezas están en su sitio; no prueba que tu herramienta ejecute los hooks ni que el ciclo funcione con un modelo.
+Y después, en tu proyecto:
 
-`fragua init` sin opciones instala el perfil **esencial** (solo el camino principal en el menú `/`, con las skills que usa y una configuración corta) y el preset **lean** (los seis agentes esenciales, en nivel medio). Todo lo demás es opcional: `--perfil completo`, `--preset startup|enterprise`.
+```bash
+cd <tu-proyecto>
+fragua init          # pregunta si quieres una página o un programa; para Codex: --integracion codex
+fragua doctor        # comprueba Node, Docker, el proveedor y lo instalado, y dice el siguiente paso
+```
 
-**`startup` y `enterprise` nacen con requisitos sin cumplir:** exigen declarar una puerta de seguridad (`puertas.seguridad`, en `.sdd/sdd.config.yaml`) y probar en contenedor (Docker). Hasta declarar la puerta, `fragua run` y `fragua verificar` no dan nada por bueno, y `enterprise` usa además un modo aún no soportado del todo. Para empezar, quédate con el preset por defecto.
+Eso comprueba que las piezas están en su sitio, no que tu asistente las use bien. Hay también un [instalador de doble clic para Windows](docs/INSTALAR.md#sin-terminal-doble-clic-windows), sin firmar y sin probar en un equipo recién instalado. Las demás vías, qué escribe y cada requisito: [INSTALAR.md](docs/INSTALAR.md). No uses `npx forge`: descargaría otro paquete.
 
-**Nombres:** el producto es *Fragua*; la orden de terminal es `fragua`; el estado vive en `.sdd/`. Variables `FRAGUA_*` (las `FORGE_*` antiguas se siguen leyendo). Detalle en [MIGRACION-5.0.md](docs/MIGRACION-5.0.md).
+`fragua init` instala la ruta **guiada**, con lenguaje claro; `fragua init --ruta tecnico` lo instala todo.
+
+**Los modos `mvp` y `producto` (antes los presets `startup` y `enterprise`) nacen con requisitos sin cumplir:** exigen declarar una puerta de seguridad (`puertas.seguridad`, en `.sdd/sdd.config.yaml`) y probar en Docker. Para empezar, no subas el modo.
+
+## Primera tarea
+
+En el CHAT de tu herramienta, en tu proyecto; `fragua aprobar spec` va en una TERMINAL. Los nombres son los de Claude Code; en Codex, `$forge` ([otras herramientas](docs/USO-EN-OTRAS-HERRAMIENTAS.md)). Gasta de tu clave o del cupo de tu plan:
+
+```
+/forge "una idea en una frase"   →  fragua aprobar spec  (en una terminal, una sola vez)   →  «ya firmé»
+```
+
+Si programas y prefieres llevar cada paso (`fragua init --ruta tecnico`), firmas dos veces:
+
+```
+/sdd.especificar "una idea en una frase"   →  fragua aprobar spec  (en una terminal)
+/sdd.planificar
+/sdd.tareas                                 →  fragua aprobar spec  (otra vez: firma el plan y las tareas)
+/sdd.implementar                            →  ciclo de pruebas y código (equipo o Docker)
+/sdd.estado
+```
+
+Qué hacer en cada pausa: [primeros pasos](docs/PRIMEROS-15-MINUTOS.md) y [qué pasa si falla](docs/QUE-PASA-SI-FALLA.md).
 
 ## Cómo se quita
 
@@ -201,69 +229,58 @@ fragua desinstalar --confirmar  # lo hace
 npm uninstall -g fragua         # quita la orden de tu equipo (solo si la instalaste global)
 ```
 
-`fragua desinstalar` borra del proyecto solo lo que reconoce como escrito por esta versión de Fragua; un archivo que cambiaste se deja y se lista. **No quita:** la carpeta `.sdd/` (especificaciones, decisiones y registros con tus datos), la instalación global (es la tercera línea), el plugin de Claude Code si lo instalaste como plugin (se quita desde Claude Code), la clave local de aprobaciones ni la clave de API de tu entorno. Detalle: [apartado 5 de la guía de equipo](docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md#5-para-quitarlo-del-proyecto); qué datos quedan y cómo se borran: [aviso de datos](docs/PRIMEROS-15-MINUTOS.md#6-datos-qué-escribe-fragua-a-dónde-va-y-cómo-se-borra).
+Borra solo lo que reconoce como escrito por Fragua. **No quita** la carpeta `.sdd/` (especificaciones, decisiones y registros con tus datos), el plugin de Claude Code, la clave local de aprobaciones ni tus claves de API. Detalle: [apartado 5 de la guía de equipo](docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md#5-para-quitarlo-del-proyecto) y [aviso de datos](docs/PRIMEROS-15-MINUTOS.md#6-datos-qué-escribe-fragua-a-dónde-va-y-cómo-se-borra).
 
-## Primera tarea
+## Estado: qué está probado y qué no
 
-En el CHAT de tu herramienta de código, en tu proyecto, en este orden; `fragua aprobar spec` va en una TERMINAL (los nombres son los de Claude Code; en otra herramienta la invocación cambia: ver [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md)). Con un modelo real este recorrido gasta de tu clave y no está probado de principio a fin en ninguna herramienta:
+No es una versión estable. Cifras, fechas y commits: [ESTADO-ACTUAL.md](docs/ESTADO-ACTUAL.md), que manda si algo difiere.
+
+| Qué | Estado |
+|---|---|
+| Plataforma | **Windows 10 y 11 con Node ≥ 20 es la única plataforma admitida**; todas las mediciones son de Windows 11. Linux: experimental. macOS: **sin probar** |
+| Herramientas | Objetivo: Claude Code y Codex CLI. Las demás son experimentales o no se han probado en una sesión real. **Ninguna** está probada de principio a fin con un modelo en esta versión ([qué se comprobó en cada una](docs/ANFITRIONES.md)) |
+| Personas | **No se ha probado con personas ajenas al proyecto**, tampoco con quien no programa |
+| Modelos reales | Solo ejecuciones sueltas en tareas pequeñas. Lo nuevo de la beta.4 (resumen, estimación, notas, copia, pasos en el navegador) se ha probado con respuestas fijas, no con un modelo |
+| Servicios | GitHub, GitLab y Jira, solo contra servidores simulados. Los pasos para publicar en internet salen de la documentación de cada servicio y no se han seguido |
+| Revisión | **Sin revisión independiente.** Las verificaciones son autoevaluaciones de asistentes de IA, y las especificaciones de esta beta siguen sin aprobar |
+| Autoría | **La mayor parte del código y de los textos se escribió con asistentes de IA** (Claude, de Anthropic), bajo la dirección de la persona titular. Medido el 2026-12-06 sobre el commit `4498c8d0`: 1238 de 1318 commits llevan la línea `Co-Authored-By: Claude`. No consta que una persona haya revisado el conjunto línea a línea |
+| Mantenimiento | Una persona, sin plazos garantizados ([SUPPORT.md](SUPPORT.md)) |
+
+**No es para** producción ni para una empresa que necesite garantías: no hay funciones de equipo ni un modelo de amenazas. Tiempo hasta el primer verde: sin medir; `node scripts/medir-primer-verde.mjs --cwd <tu-proyecto>`, desde el repositorio clonado, lo calcula con tus registros.
+
+## Cómo funciona
 
 ```
-/sdd.especificar "una idea en una frase"   →  fragua aprobar spec  (en una terminal)
-/sdd.planificar
-/sdd.tareas                                 →  fragua aprobar spec  (otra vez, si las pruebas van en tu equipo)
-/sdd.implementar                            →  ciclo de pruebas y código (equipo o Docker)
-/sdd.estado
+idea → discovery → ir → design → spec → [aprobación humana] → plan → tasks → code → done
 ```
 
-Es la misma primera orden que proponen `fragua init` y `fragua doctor`. Si prefieres que te guíen, `/forge "tu idea"` te lleva paso a paso.
+Fragua propone un recorrido de una idea a código con sus pruebas, pasando por una especificación que **una persona aprueba** antes de que se escriba nada. Límite de esa aprobación: prueba que alguien ejecutó la orden en una terminal con la clave local de ese equipo; no prueba quién revisó la especificación, no se puede comprobar en otro equipo ni sirve de prueba ante un tercero, y no es evidencia de control interno ([detalle](docs/ciclo-verificado.md#qué-prueba-tu-aprobación)).
 
-Guía de una página, con qué hacer en cada pausa: **[docs/PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md)**.
-
-¿Quieres ver antes el recorrido, sin clave ni gasto? En la carpeta que clonaste: `npm run demostracion` (sin modelo real; el ciclo necesita Docker). [Qué enseña](docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md#2-el-camino-completo-en-una-orden-sin-clave-y-sin-gasto).
-
-## Qué incluye
+**El veredicto lo da el código de salida de las pruebas, no la opinión de un modelo.** Las pruebas corren donde elijas en la especificación: en tu equipo, **sin aislamiento** (el código generado corre con tus permisos; es lo que propone el asistente si no eliges), o en Docker sin red (`pruebas_en: docker`). Todo queda en `.sdd/`, dentro de tu proyecto. El motor no depende de la herramienta de código: [qué cambia en cada una](docs/ANFITRIONES.md#qué-depende-de-la-herramienta-y-qué-no).
 
 | Pieza | Cantidad | Dónde |
 |---|---|---|
-| Agentes | 14 (el preset `lean` activa 6; el ciclo usa 3) | [docs/agents.md](docs/agents.md) |
+| Agentes | 18 agentes (el preset `lean` activa 6; el ciclo usa 3) | [docs/agents.md](docs/agents.md) |
 | Comandos `/sdd.*` | 38 | [commands/](commands/) |
-| Skills | 30 | [skills/](skills/), [docs/tools.md](docs/tools.md) |
+| Skills | 42 | [skills/](skills/), [docs/tools.md](docs/tools.md) |
 | Hooks | Guardián, memoria, contexto y convenciones (`guardian/`) | [docs/hooks.md](docs/hooks.md), [docs/runtime.md](docs/runtime.md) |
-| Proveedores LLM | Anthropic, OpenAI y compatibles, Ollama, Gemini, Stub (CI) | [docs/configuration.md](docs/configuration.md) |
+| Proveedores LLM | Anthropic, OpenAI y compatibles, Ollama, Gemini, Stub (CI); experimental: `suscripcion-claude` y `suscripcion-codex` | [docs/configuration.md](docs/configuration.md) |
 
-**Opcional (apagado por defecto):** servidor MCP (`fragua mcp`; para ponerlo en un servidor, [DESPLIEGUE.md](docs/DESPLIEGUE.md)), API HTTP local (`fragua api`), dashboard (`fragua ui`, `localhost:3001`) e **integraciones externas** con GitHub, GitLab y Jira Cloud (`fragua integraciones`). Ver [integraciones-externas.md](docs/integraciones-externas.md). Todos los subcomandos: [referencia-cli.md](docs/referencia-cli.md).
+**Opcional (apagado por defecto):** servidor MCP (`fragua mcp`, [en un servidor](docs/DESPLIEGUE.md)), API HTTP local (`fragua api`), panel (`fragua ui`), [integración continua](docs/verificar-en-ci.md) e [integraciones con GitHub, GitLab y Jira](docs/integraciones-externas.md).
 
 ## Documentación
 
-**Ruta recomendada:** la puerta que elegiste arriba y, si programas, [PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md). Todo lo demás es referencia: se consulta cuando haga falta, organizado por lo que necesitas hacer. Índice completo, con la ruta en su primer apartado: [docs/0-INDICE.md](docs/0-INDICE.md). La documentación vigente es la de `docs/`: el sitio web de `docs-site/` no viaja en el paquete, conserva páginas marcadas como pendientes de actualizar y no se anuncia con esta beta.
+**Ruta recomendada:** la entrada que elegiste arriba y, si programas, [PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md). Todo lo demás es referencia: [índice completo](docs/0-INDICE.md). La documentación vigente es la de `docs/`: el sitio web de `docs-site/` no viaja en el paquete, conserva páginas sin actualizar y no se anuncia con esta beta.
 
-| Necesito… | Tipo | Lee |
-|---|---|---|
-| Empezar | Tutorial | [PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md), [getting-started.md](docs/getting-started.md), [EJEMPLO-API-REST.md](docs/EJEMPLO-API-REST.md) |
-| Resolver una tarea concreta | Guía | [configuration.md](docs/configuration.md), [extending-forge.md](docs/extending-forge.md), [guia-anadir-proveedor.md](docs/guia-anadir-proveedor.md), [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md), [MIGRACION-5.0.md](docs/MIGRACION-5.0.md) |
-| Consultar un dato exacto | Referencia | [referencia-cli.md](docs/referencia-cli.md), [api-reference.md](docs/api-reference.md), [api-http.md](docs/api-http.md), [servidor-mcp.md](docs/servidor-mcp.md), [GLOSARIO.md](docs/GLOSARIO.md) |
-| Entender por qué es así | Explicación | [core-concepts.md](docs/core-concepts.md), [architecture.md](docs/architecture.md), [mapa-de-modulos.md](docs/mapa-de-modulos.md), [ciclo-verificado.md](docs/ciclo-verificado.md), decisiones en [.sdd/arquitectura/](https://github.com/carlos060798/FORGE/tree/main/.sdd/arquitectura) |
+- **Entender:** [qué es Fragua](docs/QUE-ES-FRAGUA.md), [sin jerga](docs/PARA-NO-TECNICOS.md), [conceptos](docs/core-concepts.md), [arquitectura](docs/architecture.md), [módulos](docs/mapa-de-modulos.md), [ciclo verificado](docs/ciclo-verificado.md) y [decisiones](https://github.com/carlos060798/FORGE/tree/main/.sdd/arquitectura).
+- **Consultar:** [órdenes](docs/referencia-cli.md), [configuración](docs/configuration.md), [API](docs/api-reference.md), [API HTTP](docs/api-http.md), [servidor MCP](docs/servidor-mcp.md) y [glosario](docs/GLOSARIO.md).
+- **Resolver:** [problemas frecuentes](docs/TROUBLESHOOTING.md), [primeros usos](docs/getting-started.md), [ampliar Fragua](docs/extending-forge.md), [añadir un proveedor](docs/guia-anadir-proveedor.md) y [migrar desde FORGE](docs/MIGRACION-5.0.md).
+- **Límites:** [garantías y límites](docs/GARANTIAS-Y-LIMITES.md), [problemas conocidos](docs/PROBLEMAS-CONOCIDOS.md), [limitaciones](docs/limitations.md), [plan de mejoras](docs/PLAN-DE-MEJORAS.md) y [seguridad sin jerga](docs/SEGURIDAD-PARA-NOTECNICOS.md).
 
-## Límites y lo que está comprobado
+## Comunidad y licencia
 
-- Qué se sostiene ante un proyecto hostil, con la prueba automática de cada fila, y qué no: [GARANTIAS-Y-LIMITES.md](docs/GARANTIAS-Y-LIMITES.md). Sin revisión independiente ni validación con un modelo real; no dice que el código que escriba un modelo sea correcto.
-- Límites conocidos y a quién afectan: [PROBLEMAS-CONOCIDOS.md](docs/PROBLEMAS-CONOCIDOS.md), [limitations.md](docs/limitations.md).
-- Qué escribe Fragua con datos tuyos (correo, nombre y usuario del sistema de quien aprueba), a dónde van el código y las instrucciones y cómo se borra: [aviso de datos](docs/PRIMEROS-15-MINUTOS.md#6-datos-qué-escribe-fragua-a-dónde-va-y-cómo-se-borra).
-- Seguridad explicada sin jerga: [SEGURIDAD-PARA-NOTECNICOS.md](docs/SEGURIDAD-PARA-NOTECNICOS.md). Para reportar una vulnerabilidad: [SECURITY.md](SECURITY.md).
+**Tu opinión es lo que más falta:** [formulario de la beta](https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md). Un fallo de seguridad no va ahí: [SECURITY.md](SECURITY.md). También: [contribuir](CONTRIBUTING.md), [conducta](CODE_OF_CONDUCT.md), [ayuda](SUPPORT.md), [cómo se decide](GOVERNANCE.md), [hacia dónde va](docs/roadmap.md), [versionado](VERSIONING.md) y [cambios](CHANGELOG.md).
 
-## Comunidad
-
-| | |
-|---|---|
-| Contribuir | [CONTRIBUTING.md](CONTRIBUTING.md) |
-| Código de conducta | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
-| Dónde pedir ayuda | [SUPPORT.md](SUPPORT.md) |
-| Cómo se decide | [GOVERNANCE.md](GOVERNANCE.md) |
-| Hacia dónde va | [docs/roadmap.md](docs/roadmap.md) |
-| Versionado y cambios | [VERSIONING.md](VERSIONING.md), [CHANGELOG.md](CHANGELOG.md) |
-
-## Licencia
-
-MIT. Ver [LICENSE](LICENSE).
+MIT ([LICENSE](LICENSE)). Lo que viene de terceros está en [CREDITOS-TERCEROS.md](CREDITOS-TERCEROS.md) y en [NOTICE](NOTICE).
 
 **Sin afiliación.** Fragua es un proyecto independiente: no es un producto de ninguno de los proveedores y herramientas que nombra (Anthropic y Claude Code, OpenAI, Codex, Gemini y Gemini CLI, Antigravity, opencode, Copilot, Cursor, Windsurf, Kiro, Zed, Goose, Ollama y los demás), no está afiliado a ellos ni cuenta con su respaldo. Esos nombres y marcas son de sus titulares y aquí solo dicen con qué se puede usar Fragua.

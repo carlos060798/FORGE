@@ -6,12 +6,13 @@
  * Spec 2026-11-29-instalacion-y-primer-paso-2a (CA-I01…I05) y 2026-12-04-instalacion-que-bloquea-de-verdad (CA-002; ADR-67
  * en propuesta). Funciones PURAS: no leen ni escriben archivos.
  *
- *  - Los hooks de la plantilla que falten se añaden a su evento; los que ya estén (aunque con otra ruta) no se duplican.
+ *  - Los hooks de la plantilla que falten se añaden a su evento; los que ya estén (una orden que ejecuta `hooks/<nombre>.js`,
+ *    aunque con otra ruta) no se duplican. Un gancho propio con un nombre parecido no cuenta como el de Fragua (E1-07).
  *  - Solo se cambia una orden que sea EXACTAMENTE una de las que escribió Fragua (core/instalacion/guardian-claude.js).
  *  - `permissions` y todas las demás claves y hooks de la persona se conservan tal cual.
  *  - Si el JSON no se puede leer, o no tiene la forma esperada, no se toca nada y se devuelve `error`.
  */
-import { posteriorAnclado, registroMigrado } from "./guardian-claude.js";
+import { posteriorAnclado, posteriorDelProyecto, registroMigrado } from "./guardian-claude.js";
 
 /** Hooks que Fragua registra: el nombre de archivo es lo que se busca en lo ya registrado (misma heurística que `doctor`). */
 const NOMBRES_DE_HOOK = Object.freeze(["pre-tool-guard", "agent-memory", "post-write-conventions", "context-manager"]);
@@ -28,9 +29,23 @@ function nombreDe(h) {
   return NOMBRES_DE_HOOK.find((n) => t.includes(n)) ?? null;
 }
 
+/** Texto de la orden de una entrada (orden y argumentos), sin el escapado de JSON. @param {any} h */
+const ordenDe = (h) => (esObjeto(h) ? [h.command, ...(Array.isArray(h.args) ? h.args : [])].filter((x) => typeof x === "string").join(" ") : "");
+
 /**
- * Pasa al registro actual los registros del guardián que escribió una versión anterior y, en la carpeta personal, ancla allí
- * los ganchos posteriores de Fragua. Si no hay nada suyo que cambiar, o el texto no se entiende (eso lo dice la fusión),
+ * ¿Ya está registrado el hook `n` de Fragua entre estos grupos? E1-07 (P8, 102-A2): cuenta solo una orden que ejecuta el archivo
+ * `hooks/<n>.js` (o `.sh`) de una carpeta de hooks, o una entrada de Fragua que se migrará. Antes bastaba con que el nombre apareciera
+ * como subcadena: un gancho propio como `scripts/my-pre-tool-guard-lint.js` dejaba el proyecto sin guardián.
+ * @param {any[]} grupos @param {string} n
+ */
+function registrado(grupos, n) {
+  const archivo = new RegExp(`hooks[\\\\/]+${n}\\.(js|sh)(?=$|[\\s"'])`);
+  return grupos.some((g) => (Array.isArray(g?.hooks) ? g.hooks : []).some((/** @type {any} */ h) => archivo.test(ordenDe(h)) || (n === "pre-tool-guard" && registroMigrado(h, {}) !== null)));
+}
+
+/**
+ * Pasa al registro actual los registros del guardián que escribió una versión anterior y ancla los ganchos posteriores de Fragua:
+ * en la carpeta personal, allí; en un proyecto, en su raíz. Si no hay nada suyo que cambiar, o el texto no se entiende (eso lo dice la fusión),
  * devuelve el mismo texto.
  * @param {string} texto  contenido de `settings.json`
  * @param {{ global?: boolean }} [o]  global: es el de la carpeta personal
@@ -68,6 +83,8 @@ export function migrarSettings(texto, o = {}) {
           cambiado = true;
           return [{ ...h, command: posteriorAnclado(h.command) }];
         }
+        const anclado = o.global ? null : posteriorDelProyecto(h);
+        if (anclado) { cambiado = true; return [anclado]; }
         return [h];
       });
       if (nuevos.length === 0 && g.hooks.length > 0) vaciados.add(g);
@@ -111,7 +128,7 @@ export function fusionarSettings(existenteTexto, plantillaObj) {
     for (const g of /** @type {any[]} */ (gruposPlantilla)) {
       const faltan = (g.hooks ?? []).filter((/** @type {any} */ h) => {
         const n = nombreDe(h);
-        return n === null ? !registrados.includes(JSON.stringify(h)) : !registrados.includes(n);
+        return n === null ? !registrados.includes(JSON.stringify(h)) : !registrado(actuales, n);
       });
       if (faltan.length > 0) nuevos.push({ ...g, hooks: faltan });
     }

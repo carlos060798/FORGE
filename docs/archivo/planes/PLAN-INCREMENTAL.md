@@ -1,5 +1,7 @@
 # Plan incremental — qué tomar de herramientas parecidas y por dónde empezar
 
+> **Documento histórico.** No describe Fragua actual. Sus menciones a Spec Kit u OpenSpec no son promesas: hoy `fragua export` escribe un formato propio, no conforme con ninguno de los dos (ver `docs/referencia-cli.md`).
+
 > **Fecha:** 2026-10-13 · **Rama:** `feature/motor-agentico` · **Detalla a:** `PLAN-ESCALADO.md`
 > Investigación en fuentes primarias (páginas oficiales y repositorios, consultadas el 2026-10-13) de las herramientas parecidas a FORGE, lo que conviene tomar de cada una, y un plan por incrementos pequeños para empezar a ejecutar.
 > Nada de este plan está implementado. Las duraciones son estimaciones.

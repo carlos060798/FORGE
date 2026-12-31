@@ -12,6 +12,7 @@ import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cmdComprobarSitio, USO } from "../cli/comandos/comprobar-sitio.js";
 import { CASILLAS_POR_DEFECTO } from "../core/sitio/manuales.js";
+import { PERFILES } from "../core/enrutador/perfiles.js";
 
 const CLI = resolve(dirname(fileURLToPath(import.meta.url)), "..", "cli", "index.js");
 const BUENA = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Hola</title></head><body><p>hola</p></body></html>\n';
@@ -27,7 +28,7 @@ function proyecto(html = BUENA) {
 /** @param {string[]} argv @param {{cwd:string, terminal?:boolean}} o */
 async function correr(argv, o) {
   /** @type {string[]} */ const sal = [];
-  const codigo = await cmdComprobarSitio(argv, { cwd: o.cwd, esTerminal: () => o.terminal === true, ahora: AHORA, escribir: (t) => sal.push(t) });
+  const codigo = await cmdComprobarSitio(argv, { cwd: o.cwd, esTerminal: () => o.terminal === true, env: {}, confirmar: async () => true, ahora: AHORA, escribir: (t) => sal.push(t) });
   return { codigo, texto: sal.join("\n") };
 }
 
@@ -108,9 +109,54 @@ describe("pruebas manuales por la orden (RF-004)", () => {
     await correr(["--pruebas-manuales"], { cwd: d });
     const antes = readFileSync(join(d, ".sdd", "sitio", "pruebas-manuales.json"), "utf8");
     const r = await correr(["--marcar", CASILLAS_POR_DEFECTO[0].id, "--si", "--quien", "Ana"], { cwd: d, terminal: false });
-    assert.equal(r.codigo, 2);
+    assert.equal(r.codigo, 1);
     assert.match(r.texto, /terminal/i);
     assert.equal(readFileSync(join(d, ".sdd", "sitio", "pruebas-manuales.json"), "utf8"), antes);
+  });
+
+  // CA-001-12: cada caso falla solo por lo suyo (en los demás, terminal, fuera de CI y código correcto)
+  for (const [caso, ctx, dice] of /** @type {[string, any, RegExp][]} */ ([
+    ["sin terminal", { esTerminal: () => false, env: {}, confirmar: async () => true }, /terminal real/],
+    ["en integración continua", { esTerminal: () => true, env: { CI: "true" }, confirmar: async () => true }, /integración continua/],
+    ["con el código equivocado", { esTerminal: () => true, env: {}, confirmar: async () => false }, /código no coincide/],
+    ["sin forma de pedir el código", { esTerminal: () => true, env: {} }, /no se puede pedir la confirmación/],
+  ])) {
+    test(`CA-001-12: ${caso}, --marcar no guarda nada, lo dice y sale con 1`, async () => {
+      const d = proyecto();
+      await correr(["--pruebas-manuales"], { cwd: d });
+      const antes = readFileSync(join(d, ".sdd", "sitio", "pruebas-manuales.json"), "utf8");
+      /** @type {string[]} */ const sal = [];
+      const codigo = await cmdComprobarSitio(["--marcar", CASILLAS_POR_DEFECTO[0].id, "--si", "--quien", "Ana"], { cwd: d, ...ctx, escribir: (t) => sal.push(t) });
+      assert.equal(codigo, 1, sal.join("\n"));
+      assert.match(sal.join("\n"), dice);
+      assert.match(sal.join("\n"), /no se guardó nada/i);
+      assert.equal(readFileSync(join(d, ".sdd", "sitio", "pruebas-manuales.json"), "utf8"), antes);
+    });
+  }
+
+  test("CA-001-12: si el sitio cambia mientras se teclea el código, no se marca", async () => {
+    const d = proyecto();
+    /** @type {string[]} */ const sal = [];
+    const codigo = await cmdComprobarSitio(["--marcar", CASILLAS_POR_DEFECTO[0].id, "--si", "--quien", "Ana"], {
+      cwd: d, esTerminal: () => true, env: {}, escribir: (t) => sal.push(t),
+      confirmar: async () => { writeFileSync(join(d, "index.html"), BUENA.replace("<p>", "<p>otra cosa ")); return true; },
+    });
+    assert.equal(codigo, 1, sal.join("\n"));
+    assert.equal(existsSync(join(d, ".sdd", "sitio", "pruebas-manuales.json")), false);
+  });
+
+  test("CA-001-12: la orden real pide el código tecleado (cli/index.js lo entrega)", () => {
+    const d = proyecto();
+    const conTerminal = "data:text/javascript,process.stdin.isTTY=true;process.stdout.isTTY=true;";
+    const env = { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" };
+    delete env.CI;
+    // Quien lanza las pruebas puede ser un agente, y un agente no marca (spec 2026-12-29-hablar-claro-y-casillas, CA-003-04)
+    for (const k of [...Object.values(PERFILES).flatMap((p) => p.senalesDeEntorno), "CLAUDE_AGENT_NAME", "FRAGUA_AGENTE", "FORGE_AGENTE"]) delete env[k];
+    const r = spawnSync(process.execPath, ["--import", conTerminal, CLI, "comprobar-sitio", "--marcar", CASILLAS_POR_DEFECTO[0].id, "--si", "--quien", "Ana"],
+      { cwd: d, encoding: "utf8", timeout: 120_000, env, input: "MAL\n" });
+    assert.match(r.stdout, /teclea el código/i, r.stdout + r.stderr);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.equal(existsSync(join(d, ".sdd", "sitio", "pruebas-manuales.json")), false);
   });
 
   test("con terminal real, --marcar guarda la respuesta atada a la huella actual, y el informe la muestra confirmada sin firma", async () => {

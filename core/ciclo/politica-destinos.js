@@ -12,8 +12,6 @@
 
 import { leerVariableRestrictiva } from '../entorno.js';
 
-export const VARIABLE_DESTINOS_PERMITIDOS = 'FRAGUA_DESTINOS_PERMITIDOS';
-
 /**
  * @param {Record<string, string | undefined>} [env]
  * @returns {{ destinos_permitidos: string[] }}

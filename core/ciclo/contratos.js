@@ -8,6 +8,60 @@
 
 import { AVISO_DATO } from './dato-no-confiable.js';
 import { HERRAMIENTAS_CODER } from './perfiles.js';
+import { candidatosJson } from './protocolo-archivos.js';
+import { redactar } from './redactar.js';
+
+/** E2-02: estados cerrados de la respuesta de un agente que escribe. Sin «estado» vale lo mismo que «hecho». */
+export const ESTADOS_DE_RESPUESTA = ['hecho', 'falta_contexto', 'no_puedo'];
+/** Solo se ofrece a quien recibe un dato de la persona (nota.js): lo que dice contradice lo firmado. */
+const CONTRADICE = 'contradice_aprobado';
+
+const salidas = (/** @type {string} */ falta) => `Si no puedes hacer la tarea, no inventes: responde solo con uno de estos bloques JSON. La tarea se pausa y decide una persona.
+- ${falta}: { "estado": "falta_contexto", "motivo": "qué falta" }
+- No se puede hacer como está pedida: { "estado": "no_puedo", "motivo": "por qué" }`;
+
+/**
+ * El estado que declara la respuesta. null: nada que hacer (no lo declara, o es «hecho»).
+ * @param {string} salida
+ * @returns {{ estado?: 'falta_contexto'|'no_puedo'|'contradice_aprobado', motivo?: string, error?: string } | null}
+ */
+export function leerEstadoDeRespuesta(salida) {
+  for (const texto of candidatosJson(salida)) {
+    let json;
+    try { json = JSON.parse(texto); } catch { continue; }
+    const estado = json?.estado;
+    if (estado === undefined || estado === 'hecho') return null;
+    if (estado === 'falta_contexto' || estado === 'no_puedo' || estado === CONTRADICE) return { estado, motivo: typeof json.motivo === 'string' ? json.motivo : '' };
+    return { error: `estado "${String(estado).slice(0, 40)}" desconocido: los estados son ${ESTADOS_DE_RESPUESTA.join(', ')}` };
+  }
+  return null;
+}
+
+/**
+ * El detalle de la pausa, con su código delante. El motivo lo escribió un modelo: se redacta, se recorta y va en una línea.
+ * @param {string} agente @param {{ estado?: string, motivo?: string }} r
+ */
+export function detalleDeEstado(agente, r) {
+  const falta = r.estado === 'falta_contexto';
+  // Se conserva el principio: es donde el agente empieza a enumerar lo que le falta
+  const entero = redactar(String(r.motivo || 'sin motivo').slice(0, 20_000).replace(/\p{Cc}+/gu, ' '));
+  const motivo = entero.length > 2000 ? `${entero.slice(0, 2000)}… [recortado]` : entero;
+  if (r.estado === CONTRADICE) {
+    return `NOTA-CONTRADICE: el agente "${agente}" dice que el dato que diste contradice lo que firmaste: ${motivo}. La nota se ha retirado. `
+      + 'Si vale el dato nuevo, cambia la especificación y fírmala otra vez: fragua resume --decision abortar, edita la especificación, fragua aprobar spec y fragua run. '
+      + 'Si vale lo firmado, continúa (o da otro dato con --nota).';
+  }
+  return `${falta ? 'FALTA-CONTEXTO' : 'NO-PUEDO'}: el agente "${agente}" ${falta ? 'dice que le falta información' : 'dice que no puede hacer la tarea'}: ${motivo}. `
+    + 'De la especificación y del plan, el agente solo recibe los criterios CA-001-01 que cubre su tarea y la sección que esta cita. '
+    + 'Para darle el dato sin repetir lo hecho, escríbelo tú en tu terminal: fragua resume --nota "<dato>". '
+    + 'Si el dato cambia lo que aprobaste, su sitio es la especificación o el plan: edítalo, fírmalo otra vez, aborta y vuelve a ejecutar fragua run.';
+}
+
+/**
+ * Lo que cambia en el estado al pausar por esa respuesta: una nota que contradice lo firmado no se vuelve a mandar.
+ * @param {{ notas?: any[] }} estado @param {{ estado?: string }} r
+ */
+export const alPausarPorEstado = (estado, r) => (r.estado === CONTRADICE && estado.notas?.length ? { notas: estado.notas.slice(0, -1) } : {});
 
 /** «a, b, c y d»: las herramientas del perfil del implementador, tal como las nombra el motor (no una lista a mano). */
 const LISTA_HERRAMIENTAS_CODER = `${HERRAMIENTAS_CODER.slice(0, -1).join(', ')} y ${HERRAMIENTAS_CODER[HERRAMIENTAS_CODER.length - 1]}`;
@@ -51,6 +105,8 @@ ${FORMATO_ARCHIVOS}
 - Escribe las pruebas con el sistema de módulos que indique la sección «Proyecto», si aparece.
 - No añadas dependencias nuevas: usa el ejecutor de pruebas que ya tiene el proyecto.
 
+${salidas('Te falta información que no está en este mensaje')}
+
 ${AVISO_DATO}`;
 
 export const CONTRATO_CODER = `## Contrato de salida (motor headless)
@@ -65,6 +121,8 @@ ${FORMATO_ARCHIVOS}
   hace falta una dependencia nueva, incluye el manifiesto modificado: el cambio no se aplicará
   y una persona lo revisará.
 - Si recibes el resultado de una ejecución anterior, corrige la causa del fallo.
+
+${salidas('Te falta información que no está en este mensaje')}
 
 ${AVISO_DATO}`;
 
@@ -99,5 +157,7 @@ Reglas (las aplica el motor; no dependen de lo que leas):
   lo que puedes hacer.
 - Si una herramienta devuelve un error, lee el motivo y corrige la petición; no la repitas igual.
 - Si recibes el resultado de una ejecución anterior, corrige la causa del fallo.
+
+${salidas('Te falta información que no puedes obtener con tus herramientas')}
 
 ${AVISO_DATO}`;

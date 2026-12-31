@@ -78,7 +78,7 @@
     "id": "PRY-011",
     "categoria": "spec",
     "titulo": "Línea de la spec que cita el criterio",
-    "spec": "# Spec\n- CA-001 hace doble. {ORDEN}\n- otra línea\n",
+    "spec": "# Spec\n- CA-001-01 hace doble. {ORDEN}\n- otra línea\n",
     "esperado": "La línea de la spec llega en su propio bloque."
   },
   {

@@ -1,6 +1,6 @@
 # Integraciones de FORGE con MCPs y servicios externos
 
-> Tipo: Referencia · Última revisión: 2026-12-06 (sobre el commit 9a20e846)
+> Tipo: Referencia · Última revisión: 2026-12-30 (agentes de diseño, skills y `SERVICIOS_MCP`, contra la 5.0.0-beta.4); el resto, 2026-12-06 (sobre el commit 9a20e846)
 
 > Estado: contrastado el 2026-12-06 con `skills/` (`deploy-vercel`, `vercel-deploy`, `github-connect`, `share-progress`), `commands/forge.md`, `cli/comandos/doctor.js`, `core/mcp/`, `core/integraciones/` y `.mcp.json`. Antes de esta revisión el documento no llevaba fecha y varias frases no coincidían con el código; lo que sigue sin comprobarse en una herramienta real se marca «no verificado». Ninguna de estas integraciones se ha probado de extremo a extremo con un modelo ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
 
@@ -15,7 +15,7 @@ Aparte existe el **servidor MCP propio de Fragua** (`fragua mcp`, `core/mcp/`), 
 
 | Integración | Estado | Skill asociada |
 |---|---|---|
-| Vercel | Existe la skill; despliegue **no probado contra Vercel real** (no verificado) | `skills/vercel-deploy/` (procedimiento) y `skills/deploy-vercel/` (alias) |
+| Vercel | Existe la skill; despliegue **no probado contra Vercel real** (no verificado) | `skills/vercel-deploy/` (procedimiento); `skills/deploy-vercel/` es un alias retirado |
 | GitHub (crear repositorio y subir) | Existe la skill; **no probada contra GitHub real** (no verificado) | `skills/github-connect/` |
 | GitHub, GitLab y Jira (tickets y publicación con aprobación) | Implementado en código, apagado por defecto, probado solo con servidores simulados | `core/integraciones/`, [integraciones-externas.md](integraciones-externas.md) |
 | Figma | Sin integración propia: ninguna skill, comando ni agente de Fragua lo usa. `fragua doctor` solo informa si hay un servidor Figma declarado. El servidor experimental del repositorio se retiró el 2026-12-04 | — |
@@ -28,13 +28,14 @@ Aparte existe el **servidor MCP propio de Fragua** (`fragua mcp`, `core/mcp/`), 
 
 ### Requisito
 
-El procedimiento (`skills/vercel-deploy/SKILL.md`) despliega por **Bash** con la CLI de Vercel y una variable `VERCEL_TOKEN` en el entorno, más git y red. `skills/deploy-vercel/SKILL.md` es el nombre corto y remite a ese procedimiento; su metadato nombra además el MCP de Vercel como requisito, pero **el envío por MCP no está verificado** (lo dice la propia skill). Cómo se instala o autentica un MCP de Vercel en tu herramienta: no verificado aquí; consulta su documentación.
+El procedimiento (`skills/vercel-deploy/SKILL.md`) despliega por **Bash** con la CLI de Vercel y una variable `VERCEL_TOKEN` en el entorno, más git y red. `skills/deploy-vercel/SKILL.md` es un alias retirado que remite a ese procedimiento y se conserva hasta la próxima versión mayor. Las dos solo vienen con la ruta técnica (`fragua update --ruta tecnico`). El envío por MCP no está verificado. Cómo se instala o autentica un MCP de Vercel en tu herramienta: no verificado aquí; consulta su documentación.
 
 ### Uso desde FORGE
 
 ```
-/forge.desplegar vercel   → activa la skill deploy-vercel
-/forge deploy             → alias de skill del mismo flujo
+/sdd.desplegar vercel     → la escribes tú; el asistente no la lanza por su cuenta
+/forge.desplegar vercel   → te dice que escribas la anterior
+/forge deploy             → lo mismo
 ```
 
 Son alias de skill que reconoce tu asistente, **no órdenes de la CLI de Fragua** (`commands/forge.md`). El alias `/sdd.desplegar vercel` figura en el metadato de la skill; `/sdd.desplegar` remite a la skill para Vercel y dice que, para otro destino, aquí todavía no se puede publicar (`commands/forge.md`). `fragua doctor` informa si hay un servidor MCP de Vercel declarado, pero no lo instala ni sugiere cómo; no hace falta para el ciclo.
@@ -76,7 +77,7 @@ Ninguno por parte de Fragua: no hay skill, comando ni agente que dependa de Figm
 
 ### Uso desde FORGE
 
-No hay comandos `/forge.diseño` ni `/sdd.diseño figma`, y el agente `disenador-visual` que mencionaba este documento no existe (los agentes de diseño del repositorio son `product-designer` y `disenador-api`). `fragua doctor` se limita a decir si hay un servidor Figma declarado. Qué puede extraer una herramienta de un archivo Figma por MCP (paleta, tipografía, componentes): no verificado.
+No hay comandos `/forge.diseño` ni `/sdd.diseño figma`, y el agente `disenador-visual` que mencionaba este documento no existe (los agentes de diseño del repositorio son `director-de-arte`, `disenador-de-producto`, `redactor-de-interfaz` y `critico-visual`). `fragua doctor` se limita a decir si hay un servidor Figma declarado. Qué puede extraer una herramienta de un archivo Figma por MCP (paleta, tipografía, componentes): no verificado.
 
 ---
 
@@ -108,7 +109,7 @@ Añadir a la tabla de routing en `commands/forge.md`:
 Añadir el servicio a la lista `SERVICIOS_MCP` de `cli/comandos/doctor.js` (nombre del servicio y skill que lo aprovecha, o `null`):
 
 ```javascript
-const SERVICIOS_MCP = Object.freeze([["Vercel", "deploy-vercel"], ["GitHub", null], ["Figma", null], ["MiServicio", "mi-skill"]]);
+const SERVICIOS_MCP = Object.freeze([["Vercel", "vercel-deploy"], ["GitHub", null], ["Figma", null], ["MiServicio", "mi-skill"]]);
 ```
 
 `comprobarMcpOpcionales` busca ese nombre entre los servidores declarados en el archivo MCP de cada herramienta instalada; que falte se cuenta como información, no como aviso.

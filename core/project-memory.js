@@ -4,6 +4,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { leerEstadoDeRuta } from './state-store.js';
 
 export const SCHEMA_VERSION = '1.0';
 
@@ -61,26 +62,21 @@ export class ProjectMemory {
     this._cacheSize = 0;
   }
 
-  /** @returns {ForgeEstado} */
+  /** Sin archivo: `{}`. Ilegible: lanza `ErrorEstadoIlegible` (E1-08). @returns {ForgeEstado} */
   read() {
     this._ensureSddDir();
     if (!fs.existsSync(this.estadoPath)) {
       this._cache = null;
       return {};
     }
-    try {
-      const stat = fs.statSync(this.estadoPath);
-      if (this._cache !== null && stat.mtimeMs === this._cacheMtime && stat.size === this._cacheSize) {
-        return this._cache;
-      }
-      const parsed = JSON.parse(fs.readFileSync(this.estadoPath, 'utf8'));
-      this._cache = parsed;
-      this._cacheMtime = stat.mtimeMs;
-      this._cacheSize = stat.size;
+    const stat = fs.statSync(this.estadoPath);
+    if (this._cache !== null && stat.mtimeMs === this._cacheMtime && stat.size === this._cacheSize) {
       return this._cache;
-    } catch {
-      return {};
     }
+    this._cache = leerEstadoDeRuta(this.estadoPath);
+    this._cacheMtime = stat.mtimeMs;
+    this._cacheSize = stat.size;
+    return this._cache;
   }
 
   /**
@@ -108,12 +104,10 @@ export class ProjectMemory {
     if (!fs.existsSync(this.estadoPath)) return { valid: true, errors: [] };
     let estado;
     try {
-      estado = JSON.parse(fs.readFileSync(this.estadoPath, 'utf8'));
-    } catch {
-      return { valid: false, errors: ['estado.json no es JSON válido'] };
-    }
-    if (typeof estado !== 'object' || estado === null) {
-      return { valid: false, errors: ['estado.json debe ser un objeto JSON'] };
+      estado = leerEstadoDeRuta(this.estadoPath);
+    } catch (e) {
+      const motivo = /** @type {any} */ (e).motivo;
+      return { valid: false, errors: [motivo === 'no es un JSON válido' ? 'estado.json no es JSON válido' : `estado.json ${motivo}`] };
     }
     const errors = [];
     if (!estado['schemaVersion']) {
@@ -127,12 +121,7 @@ export class ProjectMemory {
   /** @returns {ForgeEstado} */
   migrate() {
     if (!fs.existsSync(this.estadoPath)) return {};
-    let estado;
-    try {
-      estado = JSON.parse(fs.readFileSync(this.estadoPath, 'utf8'));
-    } catch {
-      return {};
-    }
+    const estado = leerEstadoDeRuta(this.estadoPath);
     if (estado.schemaVersion === SCHEMA_VERSION) return estado;
     const migrado = {
       schemaVersion: SCHEMA_VERSION,
@@ -241,5 +230,3 @@ export class ProjectMemory {
     fs.renameSync(tmp, filePath);
   }
 }
-
-export const projectMemory = new ProjectMemory();

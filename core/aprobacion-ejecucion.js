@@ -8,7 +8,9 @@
  *   - las órdenes de prueba: la que se detecta para el proyecto y los guiones de `package.json`;
  *   - la definición de las tareas del proyecto (no su avance) y, si se pide, las de un archivo aparte.
  *
- * Con las pruebas en el equipo, `core/ciclo/entorno-pruebas.js` compara lo aprobado con lo que hay y no ejecuta si difiere.
+ * Desde E3-07 la huella lleva además `firma` (core/aprobacion-firma.js): plan, constitución, diseño, proveedor, tope y
+ * aislamiento. Con ella, construir compara también con Docker. Sin ella (aprobación anterior) todo sigue como antes: solo
+ * las pruebas en el equipo se comparan.
  *
  * LÍMITE. No entran las dependencias instaladas, la configuración propia del ejecutor de pruebas, el contenido de los
  * programas a los que llaman esas órdenes ni las variables de entorno con las que se lanza Fragua.
@@ -17,9 +19,17 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
+import { diferenciasDeFirma, leerFirma, resumenDeFirma } from './aprobacion-firma.js';
 import { SECCIONES_DEL_MOTOR, decodificarTexto, leerTextoDeConfig, prepararYaml } from './config-proyecto.js';
-import { detectStack } from './stack-detector.js';
+import { detectStack, ordenParaFirma } from './stack-detector.js';
+import { leerDecision } from './decision-tecnica.js';
+import { guionesPrevistos } from './ciclo/preparar.js';
+import { leerRuta } from './ruta-del-proyecto.js';
+import { leerEstadoProyecto } from './state-store.js';
+import { avisoDeTecnologia } from './modos/ofrecible.js';
+import { recorridoDelProyecto } from './modos/recorrido.js';
 import { normalizarTareas, specActiva } from './tareas.js';
+import { raizDeCodigo } from './copia/raiz.js';
 
 export const VERSION_HUELLA = 1;
 
@@ -35,6 +45,8 @@ const DE_AVANCE = new Set(['estado', 'estado_anterior', 'iniciada', 'completada'
  * @property {Record<string, string>} guiones  guion de package.json → huella
  * @property {HuellaDeTareas} tareas           las del proyecto
  * @property {{ ruta: string, tareas: HuellaDeTareas }} [archivo]  las de un archivo aparte que se aprobó
+ * @property {{ confirmadas: HuellaDeTareas, descartadas: string[] }} [tareas_hechas]  qué terminadas confirmó la persona (core/tareas-hechas.js)
+ * @property {import('./aprobacion-firma.js').Firma} [firma]  lo que añade la firma única (E3-07); sin él, aprobación anterior
  */
 
 export class ErrorEjecucion extends Error {
@@ -70,6 +82,11 @@ function leerJsonSiHay(ruta) {
   const t = leerSiHay(ruta);
   if (t === null) return null;
   try { return JSON.parse(t); } catch { throw new ErrorEjecucion(`${ruta} no es un JSON válido: sin leerlo no se sabe qué se ejecutaría.`); }
+}
+
+/** El estado del proyecto por el lector único; ilegible detiene con su motivo. @param {string} cwd */
+function estadoOParar(cwd) {
+  try { return leerEstadoProyecto(cwd); } catch (e) { throw new ErrorEjecucion(/** @type {Error} */ (e).message); }
 }
 
 /** Las líneas de cada sección que el motor lee, sin comentarios ni líneas vacías. @param {string} cwd @returns {Record<string, string[]>} */
@@ -167,35 +184,49 @@ const lineasDeTareas = (tareas) => acotadas(tareas.map((t) => `    ${visible(t?.
 /**
  * Lo que se ejecutaría ahora: su huella y el resumen que la persona lee antes de aprobar. Los dos salen de la misma lectura.
  * @param {string} cwd
- * @param {{ estado?: Record<string, any>, archivoTareas?: string }} [o]
- * @returns {{ huella: Huella, resumen: string }}
+ * @param {{ estado?: Record<string, any>, archivoTareas?: string, firma?: boolean, env?: NodeJS.ProcessEnv }} [o]
+ *   `firma`: leer también lo que cubre la firma única
+ * @returns {{ huella: Huella, resumen: string, datos: { secciones: Record<string, string[]>, orden: string, guiones: Record<string, string>, propias: any[], extra: any[]|null } }}
+ *   `datos`: lo leído, para contarlo de otra forma sin volver a leer (core/firma-clara.js)
  */
 export function leerEjecucion(cwd, o = {}) {
-  const estado = o.estado ?? leerJsonSiHay(join(cwd, '.sdd', 'estado.json')) ?? {};
+  const estado = o.estado ?? estadoOParar(cwd);
   const secciones = seccionesDelMotor(cwd);
-  const orden = String(detectStack(cwd).test_cmd ?? '');
-  const guiones = guionesDelProyecto(cwd);
+  let decision = null;
+  try { decision = leerDecision(cwd, estado); } catch (e) { throw new ErrorEjecucion(/** @type {Error} */ (e).message); }
+  const codigo = raizDeCodigo(cwd);   // con una copia de trabajo, la orden y los guiones que se ejecutan son los de ella
+  const orden = String(detectStack(codigo).test_cmd ?? '');
+  // E4-04: con la carpeta vacía se firman también los guiones del manifiesto que creará el paso preparar
+  const guiones = { ...guionesPrevistos(codigo, decision), ...guionesDelProyecto(codigo) };
   const propias = tareasDelProyecto(cwd, estado);
   const extra = o.archivoTareas === undefined ? null : tareasDeArchivo(cwd, o.archivoTareas);
+  const firma = o.firma ? leerFirma(cwd, estado, o.env) : null;
   /** @type {Huella} */
   const huella = {
     version: VERSION_HUELLA,
     config: Object.fromEntries(Object.keys(secciones).sort().map((k) => [k, huellaDe(secciones[k].join('\n'))])),
-    orden: huellaDe(orden),
+    orden: huellaDe(ordenParaFirma(orden)),
     guiones: Object.fromEntries(Object.entries(guiones).map(([k, v]) => [k, huellaDe(v)])),
     tareas: huellaDeTareas(propias),
     ...(extra ? { archivo: { ruta: String(o.archivoTareas), tareas: huellaDeTareas(extra) } } : {}),
+    ...(firma ? { firma } : {}),
   };
+  const aviso = decision ? avisoDeTecnologia(leerRuta(cwd), decision.lenguaje) : null;
   const configuracion = Object.entries(secciones).flatMap(([k, v]) => [`    ${k}:`, ...v.map((l) => `    ${visible(l)}`)]);
   const resumen = [
-    'Si las pruebas corren en tu equipo, tu aprobación cubre también esto (si cambia, no se ejecuta hasta que vuelvas a aprobar):',
+    'Tu firma cubre también esto (si cambia, no se construye hasta que vuelvas a firmar):',
+    ...(firma ? resumenDeFirma(firma) : []),
+    ...(recorridoDelProyecto(cwd, estado) === 'pequeno' ? ['  Recorrido: cambio pequeño (menos documentos; las mismas comprobaciones)'] : []),
+    ...(decision ? [`  Tecnología decidida: ${visible([decision.lenguaje, decision.marco, decision.datos].filter(Boolean).join(', '))}`] : []),
+    ...(aviso ? [`  ${aviso}`] : []),
+    '  La orden de pruebas y los guiones solo se comparan si las pruebas corren en tu equipo.',
     `  Orden de pruebas: ${visible(orden)}`,
     ...(Object.keys(guiones).length > 0 ? ['  Guiones de package.json:', ...acotadas(Object.entries(guiones).map(([k, v]) => `    ${visible(k, 60)}: ${visible(v)}`), 30)] : []),
     ...(configuracion.length > 0 ? ['  Configuración que se aplica:', ...acotadas(configuracion, 60)] : ['  Configuración: sin secciones propias del motor']),
     ...(propias.length > 0 ? [`  Tareas del proyecto (${propias.length}):`, ...lineasDeTareas(propias)] : ['  Tareas del proyecto: todavía ninguna; cuando existan tendrás que volver a aprobar']),
     ...(extra ? [`  Tareas de ${visible(o.archivoTareas)} (${extra.length}):`, ...lineasDeTareas(extra)] : []),
   ].join('\n');
-  return { huella, resumen };
+  return { huella, resumen, datos: { secciones, orden, guiones, propias, extra } };
 }
 
 /** @param {Record<string, unknown>} antes @param {Record<string, unknown>} ahora @param {(k: string) => string} nombre */
@@ -213,17 +244,19 @@ function cambios(antes, ahora, nombre) {
 /**
  * Qué ha cambiado desde que se aprobó. Lista vacía: nada.
  * @param {Huella} aprobada @param {Huella} actual
- * @param {{ soloEntorno?: boolean, tareas?: any[] }} [o]  `soloEntorno`: configuración y órdenes de prueba; `tareas`: las que se van a ejecutar
+ * @param {{ soloEntorno?: boolean, aislado?: boolean, tareas?: any[] }} [o]  `soloEntorno`: configuración y órdenes de prueba;
+ *   `aislado`: con Docker las órdenes de prueba no se comparan; `tareas`: las que se van a ejecutar
  * @returns {string[]}
  */
 export function diferenciasDeEjecucion(aprobada, actual, o = {}) {
   if (aprobada?.version !== VERSION_HUELLA) return ['el formato de lo aprobado no es el de esta versión'];
   const r = [
     ...cambios(aprobada.config, actual.config, (k) => `la sección «${k}:» de .sdd/sdd.config.yaml`),
-    ...(aprobada.orden === actual.orden ? [] : ['la orden de pruebas del proyecto (cambiada)']),
-    ...cambios(aprobada.guiones, actual.guiones, (k) => `el guion «${k}» de package.json`),
+    ...(o.aislado || aprobada.orden === actual.orden ? [] : ['la orden de pruebas del proyecto (cambiada)']),
+    ...(o.aislado ? [] : cambios(aprobada.guiones, actual.guiones, (k) => `el guion «${k}» de package.json`)),
   ];
   if (o.soloEntorno) return r;
+  if (aprobada.firma && actual.firma) r.push(...diferenciasDeFirma(aprobada.firma, actual.firma));
   r.push(...cambios(aprobada.tareas, actual.tareas, (k) => `la tarea ${k}`));
   for (const t of o.tareas ?? []) {
     const id = String(t?.id ?? '');

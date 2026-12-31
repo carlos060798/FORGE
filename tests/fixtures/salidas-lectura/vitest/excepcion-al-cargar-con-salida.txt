@@ -1,0 +1,21 @@
+# Salida real de un ejecutor de pruebas en el entorno aislado de FORGE. NO editar a mano:
+# se regenera con `node tests/fixtures/salidas-ejecutores/capturar.mjs --lectura`.
+ejecutor: vitest
+situacion: excepcion-al-cargar-con-salida
+descripcion: como excepcion-al-cargar, pero el código escribe en la consola antes de lanzar
+version: vitest/5.0.3 linux-x64 node-v22.23.4 · vite/8.3.4 linux-x64 node-v22.23.4
+imagen: forge-sbx:node-4105b36d5f57c145 (base node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202; sha256:aa7911a907330d16f6f0e74471559d29bc683b4d9d1077f35837287460ae54a5)
+comando: npx vitest run
+lenguaje: typescript
+archivo_alterado: src/calc.ts
+fecha: 2026-12-26
+codigo_salida: 1
+tiempo_agotado: false
+memoria_agotada: false
+duracion_ms: 5809
+=====STDOUT=====
+{"numTotalTestSuites":1,"numPassedTestSuites":0,"numFailedTestSuites":1,"numPendingTestSuites":0,"numTotalTests":0,"numPassedTests":0,"numFailedTests":0,"numPendingTests":0,"numTodoTests":0,"snapshot":{"added":0,"failure":false,"filesAdded":0,"filesRemoved":0,"filesRemovedList":[],"filesUnmatched":0,"filesUpdated":0,"matched":0,"total":0,"unchecked":0,"uncheckedKeysByFile":[],"unmatched":0,"updated":0,"didUpdate":false},"startTime":1798320028163,"success":false,"testResults":[{"assertionResults":[],"startTime":1798320028163,"endTime":1798320028163,"status":"failed","message":"trampa","name":"/deps/work/tests/calc.test.ts"}]}JSON report written to /dev/stdout
+
+=====STDERR=====
+
+=====FIN=====

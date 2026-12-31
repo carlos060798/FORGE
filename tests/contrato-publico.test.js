@@ -12,10 +12,14 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { validar, comprobarEsquema } from "../core/contrato/validar.js";
-import { crearResultado } from "../core/verificar/resultado.js";
+import * as moduloResultado from "../core/verificar/resultado.js";
 import { estadoInicial, aplicar, validarEstado, CATEGORIAS, RESULTADOS, MOTIVOS } from "../core/ciclo/estado.js";
 import { normalizarTareas } from "../core/tareas.js";
 import { EventLog } from "../core/event-log.js";
+
+const { crearResultado } = moduloResultado;
+/** Los veredictos que define el código (AY-01): el contrato debe admitirlos todos. */
+const VEREDICTOS_DEL_CODIGO = /** @type {string[]} */ (/** @type {any} */ (moduloResultado).VEREDICTOS ?? []);
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const FIXTURE = join(RAIZ, "tests", "fixtures", "verificar-docker-falso.mjs");
@@ -25,7 +29,7 @@ after(() => rmSync(base, { recursive: true, force: true }));
 
 /** @param {string} nombre */
 const esquema = (nombre) => JSON.parse(readFileSync(join(DIR_CONTRATO, `${nombre}.schema.json`), "utf8"));
-const NOMBRES = ["resultado-verificar", "veredicto", "estado-ciclo", "estado-pipeline", "tarea", "tarea-entrada", "tarea-sdd", "evento"];
+const NOMBRES = ["resultado-verificar", "veredicto", "estado-cambio", "estado-ciclo", "estado-pipeline", "tarea", "tarea-entrada", "tarea-sdd", "evento"];
 
 // ── Proyectos y ejecucion real de `forge verificar --json` con el Docker falso ────────────────────────────
 const PASA = `import {test} from "node:test"; import assert from "node:assert"; test("ok", () => assert.equal(1, 1));`;
@@ -108,7 +112,7 @@ describe("resultado-verificar: la salida REAL de `forge verificar --json` valida
 
   test("con --mutacion (pruebas fuertes y debiles) y con --registrar", () => {
     const dir = proyecto(FUERTES);
-    const fuerte = verificarJson(dir, ["--mutacion", "--archivos", "src/calc.js", "--mutacion-minima", "0.6", "--registrar"], { FORGE_HOME: join(base, "home-evidencia") });
+    const fuerte = verificarJson(dir, ["--mutacion", "--archivos", "src/calc.js", "--mutacion-minima", "0.6", "--registrar", "--garantias"], { FORGE_HOME: join(base, "home-evidencia") });
     assert.deepEqual(validar(e, fuerte.json), [], fuerte.bruto);
     assert.ok(fuerte.json.mutacion && fuerte.json.registro?.archivo, fuerte.bruto);
     resultados.push(fuerte.json);
@@ -151,16 +155,123 @@ describe("resultado-verificar: la salida REAL de `forge verificar --json` valida
     resultados.push(sinEjecutar.json);
   });
 
-  test("crearResultado de cada veredicto valida (sin proceso hijo)", () => {
-    for (const veredicto of ["pasa", "falla", "sin_pruebas", "infraestructura"]) {
+  test("crearResultado de cada veredicto que define el código valida (sin proceso hijo)", () => {
+    assert.ok(VEREDICTOS_DEL_CODIGO.includes("no_verificable"), "resultado.js no exporta VEREDICTOS completos");
+    for (const veredicto of VEREDICTOS_DEL_CODIGO) {
       assert.deepEqual(validar(e, crearResultado({ veredicto: /** @type {any} */ (veredicto) })), [], veredicto);
     }
+  });
+
+  test("1.6: ocupado (con la primera verificacion en curso) y un informe registrado sobre una cadena rota", async () => {
+    const { carpetaDeVerificacion } = await import("../core/verificar/index.js");
+    const { adquirir } = await import("../core/ciclo/candado.js");
+    const dir = proyecto(PASA);
+    const raiz = carpetaDeVerificacion(dir, join(dirname(dir), "tmp"));
+    mkdirSync(raiz, { recursive: true });
+    const liberar = adquirir(join(raiz, "verificar.lock"), "La verificacion de este proyecto");
+    try {
+      const r = verificarJson(dir, []);
+      assert.deepEqual(validar(e, r.json), [], r.bruto);
+      assert.equal(r.json.veredicto, "ocupado");
+      assert.equal(r.codigo, 16);
+      resultados.push(r.json);
+    } finally { liberar(); }
+    const { registrarVerificacion } = await import("../core/verificar/registro.js");
+    const env = { FORGE_HOME: join(base, "home-ruptura") };
+    const reg = (/** @type {string} */ d) => /** @type {any} */ (registrarVerificacion(d, crearResultado({ veredicto: "pasa" }), { env }));
+    const d2 = proyecto(PASA);
+    reg(d2); const b = reg(d2);
+    rmSync(join(d2, b.archivo));
+    const c = reg(d2);
+    const guardado = JSON.parse(readFileSync(join(d2, c.archivo), "utf8"));
+    assert.ok(guardado.evidencia.ruptura, "el informe lleva la marca");
+    assert.deepEqual(validar(e, guardado), []);
+    registrados.push(guardado);
+  });
+
+  test("1.9: rojoVerde valida, y cada motivo de un rechazo sale en JSON con su código", () => {
+    const git = (/** @type {string} */ d, /** @type {string[]} */ ...a) => spawnSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...a], { cwd: d });
+    const dir = proyecto(FUERTES);
+    writeFileSync(join(dir, "src", "calc.js"), FUENTE.replace("a + b", "a - b"));
+    git(dir, "init", "-q"); git(dir, "add", "-A"); git(dir, "commit", "-qm", "base"); git(dir, "tag", "base");
+    writeFileSync(join(dir, "src", "calc.js"), FUENTE);
+    const bueno = verificarJson(dir, ["--rojo-desde", "base"]);
+    assert.deepEqual(validar(e, bueno.json), [], bueno.bruto);
+    assert.equal(bueno.json.rojoVerde.comprobado, true, bueno.bruto);
+    assert.equal("motivoCodigo" in bueno.json, false);
+    resultados.push(bueno.json);
+    git(dir, "add", "-A"); git(dir, "commit", "-qm", "cambio");
+    const ilegible = proyecto(PASA);
+    writeFileSync(join(ilegible, ".sdd", "estado.json"), "{ roto");
+    const config = proyecto(PASA);
+    writeFileSync(join(config, ".sdd", "sdd.config.yaml"), "motor:\n  max_iteraciones: muchas\n");
+    for (const [motivoCodigo, d, args, env] of /** @type {[string, string, string[], Record<string, string>?][]} */ ([
+      ["no_aplicable", dir, ["--rojo-desde", "HEAD"]],
+      ["referencia_invalida", dir, ["--rojo-desde", "no-existe"]],
+      ["referencia_invalida", dir, ["--mutacion", "--desde", "no-existe"]],
+      ["uso_invalido", dir, ["--no-existe"]],
+      ["uso_invalido", dir, ["--desde"], { FALSO_ORDEN: "comprobar" }],
+      ["uso_invalido", dir, ["--comando", "node a && node b"]],
+      ["uso_invalido", dir, ["--cwd", join(dir, "package.json")]],
+      ["estado_ilegible", ilegible, []],
+      ["configuracion_ilegible", config, []],
+    ])) {
+      const r = verificarJson(d, args, env);
+      assert.deepEqual(validar(e, r.json), [], `${motivoCodigo}: ${r.bruto}`);
+      assert.equal(r.json.motivoCodigo, motivoCodigo, r.bruto);
+      assert.equal(r.json.veredicto, "falla");
+      assert.equal(r.codigo, 1);
+      assert.ok(r.json.motivo, "dice el motivo");
+      resultados.push(r.json);
+    }
+    assert.deepEqual(verificarJson(dir, ["--comprobar-evidencia", "--registrar"]).json.motivoCodigo, "uso_invalido", "las órdenes de lectura tampoco se quedan sin JSON");
+  });
+
+  test("1.10: los avisos graves, sin aceptar y aceptados por una persona", () => {
+    const git = (/** @type {string} */ d, /** @type {string[]} */ ...a) => spawnSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...a], { cwd: d });
+    // Las pruebas de suma ya existían en rojo; el cambio la arregla, retoca «mayor» (vigilada por otra prueba), añade algo que nadie ejecuta y borra una prueba
+    const dir = proyecto(FUERTES);
+    writeFileSync(join(dir, "src", "calc.js"), FUENTE.replace("a + b", "a - b"));
+    writeFileSync(join(dir, "tests", "uno.test.js"), PASA);
+    git(dir, "init", "-q"); git(dir, "add", "-A"); git(dir, "commit", "-qm", "base"); git(dir, "tag", "base");
+    writeFileSync(join(dir, "src", "calc.js"), `${FUENTE.replace("a > b", "a >= b")}export function nadie(x) {\n  return x > 3 ? 1 : 2;\n}\n`);
+    rmSync(join(dir, "tests", "uno.test.js"));
+    const no = verificarJson(dir, ["--rojo-desde", "base"]);
+    assert.deepEqual(validar(e, no.json), [], no.bruto);
+    assert.deepEqual([no.codigo, no.json.veredicto, no.json.motivoCodigo], [1, "falla", "avisos_graves"], no.bruto);
+    const si = verificarJson(dir, ["--rojo-desde", "base", "--aceptar-avisos", "Prueba retirada"], { FALSO_PERSONA: "1" });
+    assert.deepEqual(validar(e, si.json), [], si.bruto);
+    assert.deepEqual([si.codigo, si.json.veredicto, si.json.motivoCodigo], [0, "pasa", "avisos_aceptados"], si.bruto);
+    resultados.push(no.json, si.json);
+  });
+
+  test("1.11: los ejemplos acordados, uno que no se cumple y otro que no se puede comprobar", () => {
+    const dir = proyecto(FUERTES);
+    mkdirSync(join(dir, ".sdd", "ejemplos"));
+    const ejemplo = (/** @type {string} */ funcion, /** @type {number} */ salida) => JSON.stringify({ formato: 1, que: "Suma", archivo: "src/calc.js", funcion, ejemplos: [{ entrada: [2, 3], salida }] });
+    writeFileSync(join(dir, ".sdd", "ejemplos", "suma.json"), ejemplo("suma", 6));
+    writeFileSync(join(dir, ".sdd", "ejemplos", "falta.json"), ejemplo("noExiste", 5));
+    const r = verificarJson(dir, []);
+    assert.deepEqual(validar(e, r.json), [], r.bruto);
+    assert.deepEqual([r.codigo, r.json.veredicto, r.json.motivoCodigo, r.json.codigoPruebas], [1, "falla", "ejemplo_incumplido", 0], r.bruto);
+    assert.deepEqual(r.json.ejemplos.resultados.map((/** @type {any} */ x) => x.estado).sort(), ["no_cumple", "sin_resultado"]);
+    resultados.push(r.json);
+  });
+
+  test("1.11: comprobar --sin-aislar deja escrito que corrió en el equipo y quién lo autorizó", () => {
+    const dir = proyecto(PASA);
+    const r = spawnSync(process.execPath, [join(RAIZ, "tests", "fixtures", "comprobar-sin-aislar.mjs"), "--cwd", dir, "--json", "--sin-aislar"], { encoding: "utf8", timeout: 240_000, env: { ...process.env, NODE_TEST_CONTEXT: undefined, PERSONA: "si" } });
+    const json = JSON.parse(r.stdout);
+    assert.deepEqual(validar(e, json), [], r.stdout + r.stderr);
+    assert.equal(json.sinAislar?.autorizado, "persona", r.stdout + r.stderr);
+    resultados.push(json);
   });
 
   test("inversa: toda propiedad opcional del esquema aparece en algun artefacto real", () => {
     const muestras = [...resultados, ...registrados];
     // No son reproducibles sin provocar fallos del disco o rechazos de archivos: se comprueban por su forma
-    const excepciones = new Set(["$.registro.error", "$.mutacion.rechazadas[].ruta", "$.mutacion.rechazadas[].motivo"]);
+    // evidencia.ruptura (1.6) exige una cadena rota: la produce de verdad tests/cadena-ruptura.test.js
+    const excepciones = new Set(["$.registro.error", "$.mutacion.rechazadas[].ruta", "$.mutacion.rechazadas[].motivo", "$.evidencia.ruptura", "$.evidencia.ruptura.tipo", "$.evidencia.ruptura.detalle"]);
     const sinVer = propiedadesSinVer(e, muestras, "$").filter((p) => !excepciones.has(p));
     assert.deepEqual(sinVer, [], "propiedades del esquema que el codigo ya no produce (o que ninguna muestra cubre)");
   });
@@ -180,17 +291,24 @@ describe("resultado-verificar: la salida REAL de `forge verificar --json` valida
 
 describe("veredicto: vocabulario y mapa documentado", () => {
   const e = esquema("veredicto");
-  test("los cuatro valores y ninguno mas", () => {
-    for (const v of ["pasa", "falla", "sin_pruebas", "infraestructura"]) assert.deepEqual(validar(e, v), []);
+  test("los valores del codigo y ninguno mas", () => {
+    assert.ok(VEREDICTOS_DEL_CODIGO.length >= 5, "resultado.js no exporta VEREDICTOS completos");
+    assert.deepEqual([...e.enum].sort(), [...VEREDICTOS_DEL_CODIGO].sort());
+    for (const v of VEREDICTOS_DEL_CODIGO) assert.deepEqual(validar(e, v), []);
     for (const v of ["pass", "fail", "timeout", "exito", ""]) assert.equal(validar(e, v).length, 1, v);
   });
   test("el mapa coincide con el codigo", () => {
     const mapa = e["x-mapa"];
+    assert.deepEqual(Object.keys(mapa.veredicto_a_codigo_de_proceso).sort(), [...VEREDICTOS_DEL_CODIGO].sort());
     for (const [v, c] of Object.entries(mapa.veredicto_a_codigo_de_proceso)) {
       assert.equal(crearResultado({ veredicto: /** @type {any} */ (v) }).codigoSalida, c, v);
     }
     assert.deepEqual(Object.keys(mapa.categoria_del_ciclo_a_veredicto_aproximado).sort(), [...CATEGORIAS].sort());
     for (const v of Object.values(mapa.categoria_del_ciclo_a_veredicto_aproximado)) assert.deepEqual(validar(e, v), []);
+  });
+  test("el mapa de vocabularios del LEEME lista todos los veredictos del codigo", () => {
+    const fila = readFileSync(join(DIR_CONTRATO, "LEEME.md"), "utf8").split(/\r?\n/).find((l) => l.startsWith("| Veredicto de verificación |")) ?? "";
+    for (const v of VEREDICTOS_DEL_CODIGO) assert.ok(fila.includes("`" + v + "`"), v);
   });
 });
 
@@ -215,6 +333,7 @@ describe("estado-ciclo y tarea", () => {
       implementacion: { archivos: [{ ruta: "src/a.js", sha256: hash }] },
       rojo: { estado: "fallan", reintentado: false },
       regresion: { base: "verde" },
+      notas: [{ texto: "la API devuelve UTC", ts: "2026-12-30T00:00:00.000Z", quien: { tipo: "persona", id: "ana" } }],
       mutacion: { probadas: 3, detectadas: 2, puntuacion: 0.66, parcial: false, sobrevivientes: [], refuerzos: 0 },
       revision: { motivo: "iteraciones", reanudarEn: "implementar", detalle: "d", decision: "aceptar", ts: "2026-10-17T00:00:00.000Z" },
       implementador: "turnos", turnos: 2, resultado: "revision_pendiente" };
@@ -360,7 +479,7 @@ describe("copia congelada: un esquema publicado no cambia sin subir su version",
 
   test("las versiones anteriores siguen congeladas (no se borran copias)", () => {
     const copias = congelados();
-    for (const id of ["https://forge-sdd.dev/contrato/estado-ciclo/1.1", "https://forge-sdd.dev/contrato/tarea/1.1", "https://forge-sdd.dev/contrato/resultado-verificar/1.1"]) {
+    for (const id of ["https://forge-sdd.dev/contrato/estado-ciclo/1.1", "https://forge-sdd.dev/contrato/tarea/1.1", "https://forge-sdd.dev/contrato/resultado-verificar/1.1", "https://forge-sdd.dev/contrato/resultado-verificar/1.4", "https://forge-sdd.dev/contrato/veredicto/1.0"]) {
       assert.ok(copias.has(id), id);
     }
   });

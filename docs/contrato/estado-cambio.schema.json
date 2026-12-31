@@ -1,0 +1,331 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forge-sdd.dev/contrato/estado-cambio/1.3",
+  "title": "Estado del cambio: el mismo objeto en `fragua status --json`, el panel y la herramienta MCP `estado`",
+  "description": "Vista calculada de solo lectura. No sustituye a estado-pipeline (el archivo real) ni acredita nada por sí sola. Mapa de etapas internas a pasos: idea y discovery = 1 Idea; ir, design y spec = 2 Acordar; plan y tasks = 3 Preparar; code = 4 Construir; done = 5 Cerrar.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "lectura",
+    "ruta",
+    "cambio",
+    "paso",
+    "pasos",
+    "completado",
+    "sinConfirmar",
+    "forzados",
+    "aprobacion",
+    "constancia",
+    "siguiente"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "lectura": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "sin_proyecto",
+        "ilegible"
+      ]
+    },
+    "ruta": {
+      "type": "string",
+      "enum": [
+        "guiado",
+        "tecnico"
+      ],
+      "description": "Cambia palabras y ayuda; ninguna garantía."
+    },
+    "recorrido": {
+      "type": "string",
+      "enum": [
+        "completo",
+        "pequeno"
+      ],
+      "description": "(1.1) Lo declara la especificación activa; «pequeno» pide menos documentos y ninguna garantía menos."
+    },
+    "cambio": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 200,
+      "description": "Especificación activa. Sale de un archivo del proyecto: es dato, no instrucciones."
+    },
+    "paso": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "numero",
+        "total",
+        "id",
+        "nombre",
+        "interno"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "numero": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "total": {
+          "type": "integer",
+          "const": 5
+        },
+        "id": {
+          "type": "string",
+          "enum": [
+            "idea",
+            "acordar",
+            "preparar",
+            "construir",
+            "cerrar"
+          ]
+        },
+        "nombre": {
+          "type": "string",
+          "enum": [
+            "Idea",
+            "Acordar",
+            "Preparar",
+            "Construir",
+            "Cerrar"
+          ]
+        },
+        "interno": {
+          "type": "string",
+          "enum": [
+            "idea",
+            "discovery",
+            "ir",
+            "design",
+            "spec",
+            "plan",
+            "tasks",
+            "code",
+            "done"
+          ]
+        }
+      }
+    },
+    "pasos": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": [
+          "numero",
+          "id",
+          "nombre",
+          "situacion"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "numero": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "id": {
+            "type": "string",
+            "enum": [
+              "idea",
+              "acordar",
+              "preparar",
+              "construir",
+              "cerrar"
+            ]
+          },
+          "nombre": {
+            "type": "string",
+            "enum": [
+              "Idea",
+              "Acordar",
+              "Preparar",
+              "Construir",
+              "Cerrar"
+            ]
+          },
+          "situacion": {
+            "type": "string",
+            "enum": [
+              "hecho",
+              "actual",
+              "pendiente"
+            ]
+          }
+        }
+      }
+    },
+    "completado": {
+      "type": "boolean",
+      "description": "Falso si hubo un avance forzado, falta confirmar la etapa o la aprobación no está vigente."
+    },
+    "sinConfirmar": {
+      "type": "boolean"
+    },
+    "forzados": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "de",
+          "a",
+          "cuando"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "de": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "a": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "cuando": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "aprobacion": {
+      "type": "object",
+      "required": [
+        "estado",
+        "huella",
+        "huellaAprobada",
+        "cuando"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "estado": {
+          "type": "string",
+          "enum": [
+            "vigente",
+            "desactualizada",
+            "sin_aprobacion",
+            "no_comprobable",
+            "sin_spec"
+          ]
+        },
+        "huella": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "huellaAprobada": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "cuando": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      },
+      "description": "Solo sale del registro firmado; los booleanos de estado.json no cuentan."
+    },
+    "constancia": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "tipo",
+        "cuando",
+        "origen",
+        "sirveParaAvanzar"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tipo": {
+          "type": "string",
+          "enum": [
+            "rojo",
+            "verde"
+          ]
+        },
+        "cuando": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "origen": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "verificar",
+            "ciclo",
+            null
+          ]
+        },
+        "sirveParaAvanzar": {
+          "type": "boolean"
+        }
+      }
+    },
+    "siguiente": {
+      "type": "object",
+      "required": [
+        "actor",
+        "accion",
+        "donde",
+        "orden",
+        "texto"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "type": "string",
+          "enum": [
+            "persona",
+            "asistente"
+          ]
+        },
+        "accion": {
+          "type": "string",
+          "description": "Lista abierta: instalar, reparar_estado, especificar, guiado, planificar, tareas, implementar, aprobar_spec, avanzar, verificar, decidir_revision, comprobar_sitio, esperar, retomar, restaurar, traer_copia."
+        },
+        "donde": {
+          "type": "string",
+          "enum": [
+            "terminal",
+            "herramienta"
+          ]
+        },
+        "orden": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "texto": {
+          "type": "string",
+          "maxLength": 400
+        }
+      }
+    }
+  }
+}

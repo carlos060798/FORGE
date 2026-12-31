@@ -60,13 +60,13 @@ const SETTINGS_CON_REGISTRO_ANTERIOR = {
  * @type {Escenario[]}
  */
 const ESCENARIOS = [
-  { nombre: "proyecto", args: ["init", "--integracion", "claude"] },
+  { nombre: "proyecto", args: ["init", "--integracion", "claude", "--detalle"] },
   { nombre: "global", args: ["init", "--global", "--integracion", "claude"] },
   // Dentro de Claude Code, sin la orden en el PATH, desaparece el aviso de que falta: es lo que cambia con la señal de entorno
-  { nombre: "proyecto-dentro-de-claude-code", args: ["init", "--integracion", "claude"], entorno: { CLAUDECODE: "1" } },
+  { nombre: "proyecto-dentro-de-claude-code", args: ["init", "--integracion", "claude", "--detalle"], entorno: { CLAUDECODE: "1" } },
   {
     nombre: "settings-de-la-persona",
-    args: ["init", "--integracion", "claude"],
+    args: ["init", "--integracion", "claude", "--detalle"],
     prepara: (proyecto) => {
       mkdirSync(join(proyecto, ".claude"), { recursive: true });
       writeFileSync(join(proyecto, ".claude", "settings.json"), JSON.stringify(SETTINGS_DE_LA_PERSONA, null, 2) + "\n");
@@ -74,7 +74,7 @@ const ESCENARIOS = [
   },
   {
     nombre: "registro-anterior-del-guardian",
-    args: ["init", "--integracion", "claude"],
+    args: ["init", "--integracion", "claude", "--detalle"],
     prepara: (proyecto) => {
       mkdirSync(join(proyecto, ".claude"), { recursive: true });
       writeFileSync(join(proyecto, ".claude", "settings.json"), JSON.stringify(SETTINGS_CON_REGISTRO_ANTERIOR, null, 2) + "\n");

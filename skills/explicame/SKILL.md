@@ -13,7 +13,7 @@ metadata:
 
 # Skill: Explícame
 
-> **Solo lo instalado.** La instalación por defecto (perfil esencial) trae pocos agentes y skills. Si algo de esta guía nombra uno que no está en este proyecto, no finjas usarlo: dilo y di que se instala con `fragua update --perfil completo` (perfil completo).
+> **Solo lo instalado.** La instalación por defecto (perfil esencial) trae pocos agentes y skills. Si algo de esta guía nombra uno que no está en este proyecto, no finjas usarlo: dilo y di que se instala con `fragua update --ruta tecnico` (perfil completo).
 
 ## Propósito
 
@@ -73,7 +73,7 @@ Traducir el estado técnico del pipeline Fragua a lenguaje humano. Útil cuando 
 | Agente | Qué hizo en lenguaje humano |
 |---|---|
 | `arquitecto` | Diseñó la estructura técnica del proyecto |
-| `product-designer` | Definió cómo debe comportarse el producto |
+| `disenador-de-producto` | Definió cómo debe comportarse el producto |
 | `desarrollador-backend` | Escribió el código del servidor |
 | `desarrollador-frontend` | Escribió el código de la interfaz |
 | `tester` | Escribió y ejecutó las pruebas automáticas |
@@ -86,7 +86,7 @@ Traducir el estado técnico del pipeline Fragua a lenguaje humano. Útil cuando 
 
 ## Ejemplo de salida
 
-Cuando `pipeline_step = "spec"` y el agente `product-designer` acaba de actuar:
+Cuando `pipeline_step = "spec"` y el agente `disenador-de-producto` acaba de actuar:
 
 ```
 📍 **¿Dónde estamos?**

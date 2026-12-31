@@ -54,8 +54,6 @@ describe("R001: la dependencia", () => {
 
   const VIGENTES = [
     "CONTRIBUTING.md", "SECURITY.md", "docs/mapa-de-modulos.md",
-    "docs/guia-desde-cero/02-estructura.md", "docs/guia-desde-cero/03-primer-recorrido.md",
-    "docs/guia-desde-cero/05-fortalezas-debilidades-y-competencia.md",
     "docs/MERCADO-CLASIFICACION.md", "docs-site/assets/data.js",
   ];
   for (const doc of VIGENTES) {

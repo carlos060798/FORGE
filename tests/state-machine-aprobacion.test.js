@@ -4,6 +4,7 @@
  * Verifica que spec_aprobado es obligatorio antes de planificar.
  */
 
+import "./helpers-como-persona.js";
 import { test, describe, before } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";

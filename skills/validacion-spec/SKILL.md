@@ -32,7 +32,7 @@ SPEC_FILE=".sdd/especificaciones/$(spec_activa)/spec.md"
 grep -A2 "## 2. Objetivo" "$SPEC_FILE" | tail -1 | grep -q '\w' || echo "FALTA_OBJETIVO"
 
 # Check 2: CAs
-grep -c "CA-[0-9]" "$SPEC_FILE" | grep -qv '^0$' || echo "SIN_CAS"
+grep -cE "CA-[0-9]{3}-[0-9]{2}" "$SPEC_FILE" | grep -qv '^0$' || echo "SIN_CAS"
 
 # Check 3: escenarios
 grep -c "**Dado**" "$SPEC_FILE" | grep -qv '^0$' || echo "SIN_ESCENARIOS"

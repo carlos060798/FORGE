@@ -171,6 +171,8 @@ function entorno({ uso, config = {}, ejecuciones = [] }) {
   const llamadas = [];
   const opciones = {
     cwd, runId: "r1", testCmd: "npm test",
+    // Quién responde: decide cuánto se aparta antes de cada llamada (como mucho, unos 0,13 USD)
+    destino: () => ({ proveedor: "anthropic", modelo: "claude-sonnet-4-6" }),
     config: { ...POR_DEFECTO, ...config, motor: { ...POR_DEFECTO.motor, grafo: "propio" }, presupuesto: { ...POR_DEFECTO.presupuesto, ...config.presupuesto } },
     log: { append: () => {} },
     aliasDe: () => "sonnet",
@@ -204,9 +206,9 @@ describe("N1 y N2 — una respuesta ya pagada no se paga de nuevo", () => {
   });
 
   test("N2: la respuesta que agotó el tope se usa tras el corte en lugar de descartarse", async () => {
-    // Tope 0,06: planner (0,03) + tester (0,03) lo agotan justo con la respuesta del tester
-    const uso = { inputTokens: 10_000, outputTokens: 0, modelo: "claude-sonnet-4-6", proveedor: "anthropic" };
-    const e = entorno({ uso, config: { presupuesto: { tope_usd: 0.06, umbral_degradacion_usd: 0.05 } } });
+    // Tope 0,30: con planner (0,12) + tester (0,12) ya no cabe ninguna llamada más
+    const uso = { inputTokens: 40_000, outputTokens: 0, modelo: "claude-sonnet-4-6", proveedor: "anthropic" };
+    const e = entorno({ uso, config: { presupuesto: { tope_usd: 0.3, umbral_degradacion_usd: 0.2 } } });
     await assert.rejects(e.ciclo().ejecutar(TAREA), /guion de ejecuciones agotado/);
     assert.deepEqual(e.llamadas.map((l) => l.agente), ["arquitecto", "tester"]);
 
@@ -261,8 +263,8 @@ describe("NUEVO-1 y N8 — el modo clásico no ejecuta código del modelo; las d
 
     assert.deepEqual(tareasSinTerminarEnElProyecto(dir), ["T1"]);
     const r = forge(dir, ["run", "--motor", "clasico", "--tasks", "tareas.json"]);
-    assert.equal(r.status, 1, r.stdout + r.stderr);
-    assert.match(r.stderr, /sin terminar \(T1\)/);
+    assert.equal(r.status, 7, r.stdout + r.stderr);
+    assert.match(r.stderr, /motor clásico .*se retiró/i);
     assert.ok(!existsSync(join(dir, "PWNED_HOST.txt")), "no se ejecutó npm test en el anfitrión");
   });
 

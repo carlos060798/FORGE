@@ -75,7 +75,8 @@ describe("CA-007-02: compatibility declara las dependencias", () => {
     "modo-guiado": [/perfil completo/],
     "critica-diseno": [/sdd\.diseñar|paquete/],
     "elegir-direccion": [/paquete/],
-    "wireframe-mvp": [/paquete/, /critica-diseno/],
+    // 540 §1.2: el alias critica-diseno salió del perfil de diseño; se nombra la skill que lo sustituye
+    "wireframe-mvp": [/paquete/, /critica-con-ojo-externo/],
     "resource-selector": [/paquete/],
   };
   for (const [n, exigidas] of Object.entries(DEPENDENCIAS)) {

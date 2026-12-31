@@ -10,6 +10,8 @@ import { PERFILES, perfilDe, perfilesQue } from "../../core/enrutador/perfiles.j
 import { guardadas } from "../../core/instalacion/plan-instalacion.js";
 import { contieneGuardian, diagnosticar, exclusionDelPluginOpencode, mcpDeclarado, servidoresDeclarados } from "../../core/instalacion/diagnostico-anfitrion.js";
 import { PERFIL_POR_DEFECTO, resolverPerfil } from "../../core/instalacion/perfiles.js";
+import { PUERTA, primeraOrden } from "../../core/instalacion/puerta-de-entrada.js";
+import { leerRuta } from "../../core/ruta-del-proyecto.js";
 import { nombresDe, ordenesDe, skillEn } from "../../core/instalacion/invocacion.js";
 import { modeloValido, modelosInvalidos } from "../../core/instalacion/modelos-config.js";
 import { PLANTILLAS_HOOKS, ordenAutonoma, ordenDeGuardian } from "../../core/instalacion/hooks-anfitrion.js";
@@ -71,7 +73,7 @@ function comprobarVersionMinima(p) {
   const version = versionDeHerramienta(process.cwd(), v.comando);
   const minima = v.anteFallos;
   if (version === null) {
-    info(`No se pudo saber la versión de ${p.nombre}: el guardián detiene la acción ante cualquier fallo suyo desde la ${minima} (compruébalo con: ${v.comando.join(" ")}).`);
+    nota(`No se pudo saber la versión de ${p.nombre}: el guardián detiene la acción ante cualquier fallo suyo desde la ${minima} (compruébalo con: ${v.comando.join(" ")}).`);
     return 0;
   }
   if (esVersionAnterior(version, v.conArgs)) {
@@ -110,7 +112,8 @@ async function quienPideAislamiento(cwd) {
   try {
     const { specActivaDeEstado, specDeEstado } = await import("../../core/aprobaciones-identidad.js");
     const { pruebasEnDeTexto } = await import("../../core/ciclo/entorno-pruebas.js");
-    const estado = JSON.parse(readFileSync(rutaEstado, "utf8"));
+    const { leerEstadoDeRuta } = await import("../../core/state-store.js");
+    const estado = leerEstadoDeRuta(rutaEstado);
     if (!specActivaDeEstado(estado) && !estado?.spec_draft_path) return null;
     return pruebasEnDeTexto(readFileSync(specDeEstado(cwd, estado).ruta, "utf8")) === "equipo" ? null : { motivo: "tu especificación activa pide pruebas aisladas", admiteEquipo: true };
   } catch { return { motivo: "no se pudo leer qué pide tu especificación activa", admiteEquipo: true }; }
@@ -143,8 +146,17 @@ function comprobarOpencodeJson() {
     problemas++;
   }
   if (mcpDeclarado("opencode", process.cwd())) info("opencode.json: declara el servidor MCP de Fragua ✓");
-  else info("opencode.json: no declara el servidor MCP de Fragua (fragua init --integracion opencode lo escribe salvo --sin-hooks).");
+  else nota("opencode.json: no declara el servidor MCP de Fragua (fragua init --integracion opencode lo escribe salvo --sin-hooks).");
   return problemas;
+}
+
+/** @param {string} sdd  la carpeta .sdd/ del proyecto */
+function lineaDeEjecucionDelGuardian(sdd) {
+  try {
+    const { ts } = JSON.parse(readFileSync(join(sdd, "observabilidad", "guardian-marca.json"), "utf8"));
+    if (/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(ts)) return { vista: true, texto: `Última ejecución del guardián aquí: ${ts}` };
+  } catch { /* sin marca */ }
+  return { vista: false, texto: "El guardián nunca se ha ejecutado aquí: estar registrado no prueba que la herramienta lo lance. Haz una acción con tu agente y repite fragua doctor." };
 }
 
 /**
@@ -208,7 +220,7 @@ function comprobarCopiaAutonoma(clave, plantilla, texto) {
     aviso(`La copia .fragua/guardian/ está modificada o incompleta (${v.motivo}): el guardián sale con 2 hasta repararla. Ejecuta \`fragua update\`.`, "ejecuta fragua update.");
     return problemas + 1;
   }
-  if (v.estado === "vieja") info(`.fragua/guardian/: vieja (${v.motivo}). Sigue protegiendo; actualízala con \`fragua update\`.`);
+  if (v.estado === "vieja") nota(`.fragua/guardian/: vieja (${v.motivo}). Sigue protegiendo; actualízala con \`fragua update\`.`);
   else if (!copiaCoincideConPaquete(process.cwd())) aviso(`.fragua/guardian/: la copia está íntegra pero no coincide con la del paquete instalado; protege con SUS reglas. Renuévala con \`fragua update\`.`, "ejecuta fragua update.");
   else info(`.fragua/guardian/: al día ✓ (sello de Fragua ${v.versionSello})`);
 
@@ -264,10 +276,10 @@ function comprobarCopiaAutonoma(clave, plantilla, texto) {
 }
 
 export { modeloValido, modelosInvalidos, fraguaEnPath };
-import { PLUGIN_DIR, c, info, aviso, titulo, error, pluginVersion, ejecutableEnPath, comandoParaDefinirVariable } from "./comun.js";
+import { PLUGIN_DIR, c, info, nota, aviso, titulo, error, pluginVersion, ejecutableEnPath, comandoParaDefinirVariable } from "./comun.js";
 import { comprobarAgentesActivos, comprobarModoDeRiesgo } from "./doctor-modo.js";
 import { diagnosticoSinOrden, fraguaEnPath, servidoresMcpDeFragua } from "../../core/instalacion/orden-fragua.js";
-import { banner, instalado, leerInstalacionGuardada, herramientasDelProyecto, perfilesDelProyecto, avisarRestos, CLAUDE_MD_VERSION as VERSION_DE_LA_SECCION } from "./instalar.js";
+import { banner, instalado, leerInstalacionGuardada, herramientasDelProyecto, perfilesDelProyecto, avisarRestos, porDefecto, CLAUDE_MD_VERSION as VERSION_DE_LA_SECCION } from "./instalar.js";
 
 /** Variables de entorno con la clave de cada proveedor (los que no figuran no usan clave). */
 /**
@@ -317,7 +329,12 @@ function detectarAnfitrion() {
   return null;
 }
 
-async function cmdDoctorLlm({ problemas, estricto, pendiente }) {
+/** ¿Ejecutó el motor algo aquí? La llamada de prueba de `doctor` no cuenta. */
+function elMotorYaEjecuto(cwd) {
+  try { const n = readdirSync(join(cwd, ".sdd", "motor")); return n.length === 0 || n.some((x) => x !== "diagnostico"); } catch { return false; }
+}
+
+async function cmdDoctorLlm({ problemas, estricto, pendiente, sinPing }) {
   // 0. Provider activo
   // La misma detección que usa el motor: el fijado y, si no, la clave de Anthropic, la de OpenAI o la URL de Ollama
   const { proveedorPorCredenciales, leerConfigLlm } = await import("../../core/llm-providers/index.js");
@@ -336,15 +353,21 @@ async function cmdDoctorLlm({ problemas, estricto, pendiente }) {
     const varias = fijado ? null : textoDeVariasCredenciales(process.env);
     if (varias) aviso(varias, "fija el que quieras con FRAGUA_LLM_PROVIDER o con llm.provider en .sdd/sdd.config.yaml.");
   }
+  const { esPaginaSencilla } = await import("../../core/estado-local.js");
+  if (!providerActivo && esPaginaSencilla(process.cwd())) {
+    nota("Modelo de construcción: no hace falta para una página sencilla.");
+    return;
+  }
   if (!providerActivo) {
+    vista.modelo = "sin-proveedor";
     // Desde el 2026-12-02 no se supone Anthropic: sin señal, el motor se detiene (spec independencia-del-anfitrion, D4)
     // Recién instalado aún no es un fallo (mucho se usa sin motor): cuenta con --estricto o si el motor ya ejecutó tareas
-    const cuenta = estricto || existsSync(join(process.cwd(), ".sdd", "motor"));
+    const cuenta = estricto || elMotorYaEjecuto(process.cwd());
     if (cuenta) problemas(1); else pendiente();
     aviso(cuenta
       ? "Ningún proveedor configurado: fragua run se detendrá hasta que elijas uno (no se supone Anthropic ni ningún otro)."
       : "Ningún proveedor configurado todavía: hará falta para ejecutar tareas, porque fragua run se detiene hasta que elijas uno (no se supone Anthropic ni ningún otro). Aún no cuenta como problema; con --estricto, sí.",
-      "Elígelo con FRAGUA_LLM_PROVIDER=anthropic|openai|ollama|gemini (el nombre antiguo, FORGE_LLM_PROVIDER, también vale) o con fragua config set llm.provider <nombre>, o define la credencial del que quieras (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY u OLLAMA_BASE_URL) y se detecta sola.");
+      "Si ya pagas Claude Code o Codex: fragua config set llm.provider suscripcion-claude (o suscripcion-codex; experimental). Si no, elígelo con FRAGUA_LLM_PROVIDER=anthropic|openai|ollama|gemini (el nombre antiguo, FORGE_LLM_PROVIDER, también vale) o con fragua config set llm.provider <nombre>, o define la credencial del que quieras (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY u OLLAMA_BASE_URL) y se detecta sola.");
   }
   // Solo los modelos y precios del proveedor elegido: sin elegir ninguno, una tabla no le dice nada a nadie
   if (providerActivo) {
@@ -378,6 +401,7 @@ async function cmdDoctorLlm({ problemas, estricto, pendiente }) {
   } catch (e) {
     // La falta de proveedor ya se dijo arriba, una vez y contada: no se repite con el mensaje del motor
     if (e?.code === "proveedor_no_configurado" && !providerActivo) return;
+    vista.modelo = "fallo";
     aviso(`No se pudo crear el proveedor de modelos: ${e?.message ?? e}`, "revisa llm: en .sdd/sdd.config.yaml y FRAGUA_LLM_PROVIDER en tu entorno.");
     problemas(1);
     return;
@@ -385,7 +409,21 @@ async function cmdDoctorLlm({ problemas, estricto, pendiente }) {
   const nombreProveedor = proveedor.nombre;
   if (nombreProveedor !== providerActivo) info(`Proveedor en uso: ${nombreProveedor}`);
   if (nombreProveedor === "stub") {
-    info("Proveedor de pruebas: se omite el ping (no demostraría nada)");
+    nota("Proveedor de pruebas: se omite el ping (no demostraría nada)");
+    return;
+  }
+
+  // Por suscripción no hay clave ni se hace llamada de prueba (gastaría cupo): basta con que el programa esté
+  if (proveedor.esSuscripcion) {
+    const ruta = proveedor.programa();
+    if (!ruta) {
+      vista.modelo = "fallo";
+      aviso(`${nombreProveedor}: no se encuentra el programa «${proveedor.orden}».`, `instálalo e inicia sesión en él, o indica su ruta con FRAGUA_${proveedor.variableDelPrograma}.`);
+      problemas(1);
+      return;
+    }
+    nota(`Suscripción (experimental): programa encontrado en ${ruta}; no se comprueba la sesión, para no gastar cupo.`);
+    info("El consumo sale de tu plan: no se mide en dinero, sí en llamadas y tokens al día. Se suben en tu terminal con «fragua config set suscripcion.llamadas_dia» o «suscripcion.tokens_dia»; FRAGUA_BUDGET_CALLS y FRAGUA_BUDGET_TOKENS solo los bajan.");
     return;
   }
 
@@ -393,6 +431,7 @@ async function cmdDoctorLlm({ problemas, estricto, pendiente }) {
   const variables = VARIABLES_DE_CLAVE[nombreProveedor] ?? [];
   const clave = variables.map((v) => process.env[v]).find(Boolean);
   if (variables.length && !clave) {
+    vista.modelo = "sin-clave";
     if (anfitrion) {
       aviso(`${variables[0]} no definida — se omite el ping. Si usas ${anfitrion.nombre} con su propia cuenta, es normal; el ciclo de Fragua (fragua run) sí la necesita.`, `si vas a usar fragua run, define la variable: ${comandoParaDefinirVariable(variables[0])}`);
     } else {
@@ -404,22 +443,46 @@ async function cmdDoctorLlm({ problemas, estricto, pendiente }) {
 
   // 4. Ping real con un mensaje mínimo, con el nivel económico del proveedor configurado
   const modelo = proveedor.resolveModelId("economico");
-  titulo(`Ping al LLM (proveedor: ${nombreProveedor}, modelo: ${modelo})...`);
+  if (sinPing) { nota("Conexión sin probar (--sin-ping): no se ha llamado a ningún modelo."); return; }
   const PING_PROMPT = "Responde exactamente con el JSON: {\"ok\":true}";
+  const PING_SALIDA = 32;
+  let cuenta;
+  try {
+    const { abrirLlamadaSuelta } = await import("../../core/gasto/llamada-suelta.js");
+    cuenta = abrirLlamadaSuelta(process.cwd(), { proveedor: nombreProveedor, modelo, entrada: PING_PROMPT.length, maxSalida: PING_SALIDA, etiqueta: "doctor" });
+  } catch (e) {
+    aviso(`No se hace la llamada de prueba: no se puede leer la configuración del tope (${e?.message ?? e}).`, "corrige .sdd/sdd.config.yaml y repite fragua doctor.");
+    problemas(1);
+    return;
+  }
+  if (cuenta.ok === false) {
+    aviso(`No se hace la llamada de prueba: ${cuenta.motivo}.`, "usa fragua doctor --sin-ping.");
+    return;
+  }
+  // Se dice ANTES de gastar, también en el resumen
+  vista.decir("Se hace una llamada real y mínima al modelo para probar la conexión (con una clave de API se cobra; para saltarla: fragua doctor --sin-ping).");
+  titulo(`Ping al LLM (proveedor: ${nombreProveedor}, modelo: ${modelo})...`);
   const PING_TIMEOUT_MS = 10_000;
   let respuestaRaw = "";
+  let respondio = false;
   const t0 = Date.now();
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), PING_TIMEOUT_MS);
     try {
-      const res = await proveedor.complete({ model: modelo, systemPrompt: "", userPrompt: PING_PROMPT, maxTokens: 32, signal: controller.signal });
+      const res = await proveedor.complete({ model: modelo, systemPrompt: "", userPrompt: PING_PROMPT, maxTokens: PING_SALIDA, signal: controller.signal });
+      respondio = true;
       respuestaRaw = res.output ?? "";
+      if (cuenta.terminar(res).estimado) aviso("El proveedor no informó del consumo de la llamada de prueba: se anotó una estimación.", "míralo en el panel de tu proveedor.");
+      vista.modelo = "respondio";
       info(`LLM responde ✓ (${res.outputTokens ?? "?"} tokens de salida)`);
     } finally {
       clearTimeout(timer);
     }
   } catch (e) {
+    // Falló, pero pudo cobrarse: se anota lo máximo que podía costar
+    if (!respondio) cuenta.terminar();
+    vista.modelo = "fallo";
     aviso(diagnosticoDePing(e, { proveedor: nombreProveedor, variable: variables[0] }), "corrige lo que dice el aviso y repite fragua doctor.");
     problemas(1);
     return;
@@ -471,7 +534,7 @@ async function cmdDoctorLlm({ problemas, estricto, pendiente }) {
 }
 
 /** Servicios opcionales cuyo servidor MCP se mira: nombre y skill de Fragua que lo aprovecha (null: ninguna). */
-const SERVICIOS_MCP = Object.freeze([["Vercel", "deploy-vercel"], ["GitHub", null], ["Figma", null]]);
+const SERVICIOS_MCP = Object.freeze([["Vercel", "vercel-deploy"], ["GitHub", null], ["Figma", null]]);
 
 /**
  * Qué servicios opcionales hay declarados, mirando el archivo MCP de cada herramienta instalada (según su perfil). Solo se cita
@@ -498,11 +561,14 @@ function comprobarMcpOpcionales(perfiles) {
   const faltan = [];
   for (const [nombre, skill] of SERVICIOS_MCP) {
     const uso = skill ? `lo aprovecha ${skillEn(perfiles, skill)}` : "";
-    if (declarados.includes(String(nombre).toLowerCase())) info(`MCP ${nombre}: ✅ disponible${uso ? `  →  ${uso}` : ""}`);
+    if (declarados.includes(String(nombre).toLowerCase())) nota(`MCP ${nombre}: declarado (no se comprobó que arranque)${uso ? `  →  ${uso}` : ""}`);
     else faltan.push(uso ? `${nombre} (${uso})` : String(nombre));
   }
-  if (faltan.length) info(`MCP opcionales no instalados: ${faltan.join(", ")} — no hacen falta para el ciclo`);
+  if (faltan.length) nota(`MCP opcionales no instalados: ${faltan.join(", ")} — no hacen falta para el ciclo`);
 }
+
+/** Cómo se dice lo instalado, sin el nombre interno del perfil. */
+const piezas = (/** @type {string} */ perfil) => (perfil === "completo" ? "todas" : "las del camino principal");
 
 /**
  * El registro de los hooks de una herramienta que se registra con la plantilla de su perfil: dónde está su archivo de hooks (el del
@@ -562,7 +628,7 @@ function comprobarRegistroPorPlantilla(p) {
           try {
             // Sin shell: una ruta con comillas o metacaracteres no puede inyectar comandos
             execFileSync(process.execPath, ["--check", hookPath], { stdio: "pipe" });
-            info(`Hook válido: ${carpetaDeHooks}/${hookFile} ✓`);
+            info(`Hook sin errores de sintaxis: ${carpetaDeHooks}/${hookFile} ✓`);
           } catch {
             problemas++;
             aviso(`Hook con error de sintaxis: ${carpetaDeHooks}/${hookFile}`, "ejecuta fragua init: reinstala los hooks.");
@@ -583,14 +649,67 @@ function comprobarRegistroPorPlantilla(p) {
   return problemas;
 }
 
+const OPCIONES_DE_DOCTOR = ["--estricto", "--siguiente-modo", "--integraciones-red", "--sin-ping", "--resumen", "--detalle"];
+
+/** E2-11: lo que alimenta el resumen. `decir` escribe en pantalla aunque el detalle se esté guardando. */
+const vista = { modelo: /** @type {import("../../core/instalacion/guia.js").EstadoDelModelo} */ ("sin-probar"), docker: false, problemas: 0, decir: (/** @type {string} */ l) => console.log(l) };
+
 export async function cmdDoctor(args = []) {
   // `--estricto`: sale con 1 si hay algún problema accionable (por defecto el diagnóstico es informativo y sale con 0)
   const estricto = args.includes('--estricto');
+  // E1-11: una opción mal escrita no se ignora (`--estrico` salía 0 sin ser estricto)
+  // `--cwd <carpeta>` (como en `verificar` o `mcp`): diagnostica esa carpeta en vez de la actual
+  const iCwd = args.indexOf('--cwd');
+  const carpeta = iCwd >= 0 ? args[iCwd + 1] : undefined;
+  const desconocida = args.find((a, i) => !OPCIONES_DE_DOCTOR.includes(a) && a !== '--cwd' && !(iCwd >= 0 && i === iCwd + 1));
+  if (desconocida !== undefined) {
+    console.error(`fragua doctor no conoce «${desconocida}». Opciones: ${OPCIONES_DE_DOCTOR.join(", ")}, --cwd <carpeta>.`);
+    process.exitCode = 1;
+    return;
+  }
+  if (iCwd >= 0) {
+    try { process.chdir(String(carpeta)); } catch {
+      console.error(`fragua doctor: la carpeta de --cwd no existe: ${carpeta ?? "(falta)"}`);
+      process.exitCode = 1;
+      return;
+    }
+  }
+  Object.assign(vista, { modelo: "sin-probar", docker: false, problemas: 0, decir: (/** @type {string} */ l) => console.log(l) });
+  const { avisoDeSubcarpeta, pantallaDeDoctor, quiereResumen } = await import("../../core/instalacion/guia.js");
+  if (!quiereResumen(args, process.stdout.isTTY === true)) return diagnosticoCompleto(args, estricto, avisoDeSubcarpeta(process.cwd()));
+
+  // Resumen: se hace el mismo diagnóstico, se guarda lo que habría impreso y se enseña una pantalla
+  const imprimir = console.log;
+  /** @type {string[]} */ const salida = [];
+  vista.decir = (l) => imprimir.call(console, l);
+  console.log = (...partes) => { salida.push(partes.join(" ")); };
+  try { await diagnosticoCompleto(args, estricto, avisoDeSubcarpeta(process.cwd())); } finally { console.log = imprimir; }
+  const perfiles = perfilesDelProyecto();
+  const ruta = leerRuta(process.cwd());
+  for (const l of pantallaDeDoctor({
+    version: pluginVersion(), carpeta: process.cwd(), salida, problemas: vista.problemas, modelo: vista.modelo, docker: vista.docker,
+    herramientas: nombresDe(perfiles), orden: `${primeraOrden(ruta, perfiles)} (${PUERTA[ruta].resumen})`,
+  })) console.log(l);
+}
+
+/** El diagnóstico completo. @param {string[]} args @param {boolean} estricto @param {{ texto: string, hacer: string }|null} subcarpeta */
+async function diagnosticoCompleto(args, estricto, subcarpeta) {
   banner();
   console.log(`  Diagnóstico de ${PRODUCTO}`);
   console.log("");
+  // Antes que nada: en la carpeta equivocada, lo demás engaña
+  if (subcarpeta) aviso(subcarpeta.texto, subcarpeta.hacer);
+  const permiso = (await import("./permitir.js")).lineaDelPermiso(process.cwd());
+  if (permiso) nota(permiso);
+  // Lo que pararía más adelante va primero: el resumen solo enseña los primeros avisos. No cuenta como problema de instalación
+  const { avisoDeLenguaje } = await import("../../core/lenguaje-admitido.js");
+  const { avisoDePermiso } = await import("../../core/llm-providers/aviso-permiso.js");
+  for (const a of [avisoDeLenguaje(process.cwd()), avisoDePermiso(process.cwd())]) if (a) aviso(a.texto, a.hacer);
 
   let problemas = 0;
+  for (const l of (await import("./al-terminar.js")).estadoParaDoctor(process.cwd())) {
+    if (l.bien) nota(l.texto); else { aviso(l.texto, l.hacer ?? ""); problemas++; }
+  }
   /** Para la sección «Siguiente paso»: si Docker respondió (CA-002-01) */
   let dockerOk = false;
   /** Por qué este proyecto no admite pruebas fuera de Docker; null: las admite */
@@ -619,8 +738,8 @@ export async function cmdDoctor(args = []) {
       aviso(`${variablesClave[0]} no está definida — los agentes LLM no funcionarán con el proveedor ${proveedorActivo}`,
         `define la clave. Solución: ${comandoParaDefinirVariable(variablesClave[0])} (o cambia de proveedor con FRAGUA_LLM_PROVIDER)`);
     } else {
-      const preview = apiKey.slice(0, 4) + "..." + apiKey.slice(-4);
-      info(`${variablesClave[0]} presente (${preview}) ✓`);
+      // E1-11: ningún trozo de la clave en pantalla (los registros se copian y se comparten)
+      info(`${variablesClave[0]} presente ✓`);
     }
   } else if (proveedorActivo !== "") {
     info(`Proveedor ${proveedorActivo}: no usa clave en el entorno ✓`);
@@ -631,7 +750,7 @@ export async function cmdDoctor(args = []) {
     const p = PERFILES[clave];
     if (!p.ejecutable) continue;
     if (ejecutableEnPath(p.ejecutable)) info(`${p.nombre}: su orden de terminal está en el PATH ✓`);
-    else info(`${p.nombre}: su orden de terminal no está en el PATH (no hace falta si la usas desde un editor)`);
+    else nota(`${p.nombre}: su orden de terminal no está en el PATH (no hace falta si la usas desde un editor)`);
   }
 
   info(`Versión de ${PRODUCTO}: ${pluginVersion()}`);
@@ -675,23 +794,19 @@ export async function cmdDoctor(args = []) {
     aviso(".sdd/ no encontrado — ejecuta 'fragua init'", "ejecuta fragua init en la carpeta del proyecto.");
   }
 
-  // ── Auditoría CLAUDE.md (límite oficial: 4,000 chars por archivo) ───────────
+  // ── Tamaño del archivo de instrucciones de la carpeta propia ────────────────
   // `.claude/CLAUDE.md` es un segundo archivo opcional que `init` no crea: solo se menciona si existe (el CLAUDE.md del proyecto se
   // comprueba más abajo). Decir que «no se encontró» recién instalado parecía hablar de ese.
   const instruccionesDeLaCarpeta = join(process.cwd(), carpetaPropia, archivoDeInstrucciones);
   const nombreDeLaCarpeta = `${carpetaPropia}/${archivoDeInstrucciones}`;
   if (!conPlantilla) {
-    titulo("Auditoría de instrucciones (límites oficiales de la herramienta)...");
-    info(`Auditoría de ${archivoDeInstrucciones} omitida: ${otraHerramienta} (sus instrucciones van en AGENTS.md)`);
+    titulo("Auditoría de instrucciones...");
+    nota(`Auditoría de ${archivoDeInstrucciones} omitida: ${otraHerramienta} (sus instrucciones van en AGENTS.md)`);
   } else if (existsSync(instruccionesDeLaCarpeta)) {
-    titulo("Auditoría de instrucciones (límites oficiales de la herramienta)...");
+    titulo("Auditoría de instrucciones...");
     const size = readFileSync(instruccionesDeLaCarpeta, "utf8").length;
-    if (size > 3500) {
-      aviso(`${nombreDeLaCarpeta}: ${size} chars — cerca del límite silencioso de 4,000 chars`, `recorta ${nombreDeLaCarpeta} o reparte el contenido en archivos importados.`);
-      problemas++;
-    } else {
-      info(`${nombreDeLaCarpeta}: ${size} chars (límite: 4,000) ✓`);
-    }
+    // Solo la cifra: no hay una fuente en el repositorio para dar un límite ni para contarlo como problema
+    info(`${nombreDeLaCarpeta}: ${size} chars (la herramienta lo carga entero en cada conversación)`);
   }
 
   // ── Validación básica de sdd.config.yaml ─────────────────────────────────
@@ -734,20 +849,20 @@ export async function cmdDoctor(args = []) {
   // Lo retirado que siga instalado se nombra; informa, no suma problemas ni se borra
   avisarRestos();
 
-  // ── Integración y perfil instalados (RF-06) y diagnóstico por herramienta ──
-  titulo("Integración y perfil instalados...");
+  // ── Integración y piezas instaladas (RF-06) y diagnóstico por herramienta ──
+  titulo("Integración y piezas instaladas...");
   {
     const g = leerInstalacionGuardada();
     const claves = herramientasDelProyecto();
     const rp = resolverPerfil(g.perfil ?? PERFIL_POR_DEFECTO);
     if (!g.integracion && !g.perfil) {
       const porCarpetas = claves.join(",") !== INTEGRACION_POR_DEFECTO;
-      info(`Integración: ${claves.join(", ")} · perfil: ${PERFIL_POR_DEFECTO} (sin configuración guardada${porCarpetas ? ", detectada por sus carpetas" : ""})`);
+      info(`Integración: ${claves.join(", ")} · piezas: ${piezas(PERFIL_POR_DEFECTO)} (sin configuración guardada${porCarpetas ? ", detectada por sus carpetas" : ""})`);
     } else {
-      info(`Integración: ${guardadas(g).join(", ") || INTEGRACION_POR_DEFECTO} · perfil: ${rp.ok ? rp.perfil : JSON.stringify(g.perfil)}`);
+      info(`Integración: ${guardadas(g).join(", ") || INTEGRACION_POR_DEFECTO} · piezas: ${rp.ok ? piezas(rp.perfil) : JSON.stringify(g.perfil)}`);
       if (g.carpeta) info(`Carpeta de skills: ${JSON.stringify(g.carpeta)}`);
       for (const clave of guardadas(g)) { const ri = resolverIntegracion(clave); if (!ri.ok) { aviso(ri.error, "corrige instalacion.integracion en .sdd/sdd.config.yaml o repite fragua init --integracion <clave>."); problemas++; } }
-      if (!rp.ok) { aviso(rp.error, "corrige instalacion.perfil en .sdd/sdd.config.yaml (esencial o completo)."); problemas++; }
+      if (!rp.ok) { aviso(rp.error, "corrige instalacion.perfil en .sdd/sdd.config.yaml o repite fragua init --ruta guiado."); problemas++; }
     }
     // Sin proyecto de Fragua no hay instalación que diagnosticar herramienta por herramienta
     for (const clave of existsSync(localSdd) && (g.integracion || claves.join(",") !== INTEGRACION_POR_DEFECTO) ? claves : []) {
@@ -757,24 +872,34 @@ export async function cmdDoctor(args = []) {
       // Si el guardián está instalado no se decide por `con_hooks` (solo se guarda con la opción explícita y desde b40bf017 la instalación
       // por defecto también lo instala): se mira lo que hay en disco, así vale también para instalaciones hechas por versiones anteriores
       const hooksInstalados = Boolean(g.conHooks) || guardianInstalado(clave, p);
-      for (const d of diagnosticar(clave, process.cwd(), { conHooks: hooksInstalados, carpetaGenerica: g.carpeta ?? null })) {
+      // AN-3: en las que lo reciben por defecto, que falten a la vez la copia y el registro también es un problema, salvo con --sin-hooks
+      const esperado = hooksInstalados || (Boolean(g.integracion || g.integraciones) && porDefecto(g, clave));
+      for (const d of diagnosticar(clave, process.cwd(), { conHooks: esperado, carpetaGenerica: g.carpeta ?? null })) {
         if (d.nivel === "problema") { aviso(d.texto, `ejecuta fragua update (o fragua init --integracion ${clave}) y repite fragua doctor.`); problemas++; }
-        else info(d.texto);
+        else if (d.nivel === "ok") info(d.texto);
+        else nota(d.texto);
       }
       if (p.registro !== "fusion" || !p.hooks) continue;
       // Desde T7 (guardián autónomo) `init --con-hooks` copia el guardián al proyecto y la orden solo necesita `node`;
       // la orden antigua (`fragua guardian evaluar …`) sigue entendiéndose en instalaciones anteriores a `fragua update`.
       // Siempre que exista `.fragua/guardian/` (o el registro del guardián) se compara con el paquete y se dice (V2-2).
-      if (!hooksInstalados) info(`Guardián de ${p.nombre}: si registras sus hooks (--con-hooks), se copia a .fragua/guardian/ y solo hace falta \`node\` en el PATH${nodeEnPath() ? " (ahora está ✓)" : " (ahora no está)"}`);
+      if (!hooksInstalados) nota(`Guardián de ${p.nombre}: no está instalado aquí. Para instalarlo: fragua init --integracion ${clave} --con-hooks (se copia a .fragua/guardian/ y solo hace falta \`node\` en el PATH${nodeEnPath() ? " (ahora está ✓)" : " (ahora no está)"})`);
       else problemas += comprobarHooksDeOtraHerramienta({ clave, nombre: p.nombre }, PLANTILLAS_HOOKS[clave]);
     }
   }
 
   // ── Verificar hooks registrados en el archivo de hooks de la herramienta ──────
   if (!conPlantilla) {
-    info(`Hooks y settings de ${referencia.nombre} (${carpetaPropia}/): omitidos, ${otraHerramienta}`);
+    nota(`Hooks y settings de ${referencia.nombre} (${carpetaPropia}/): omitidos, ${otraHerramienta}`);
   } else {
     problemas += comprobarRegistroPorPlantilla(conPlantilla);
+  }
+
+  // «Registrado» no es «ha corrido»: el guardián deja una marca al ejecutarse (spec 2026-12-28-beta4-tanda-4, CA-003-03)
+  if (existsSync(localSdd)) {
+    titulo("Ejecución del guardián...");
+    const ejecucion = lineaDeEjecucionDelGuardian(localSdd);
+    (ejecucion.vista ? info : nota)(ejecucion.texto);
   }
 
   // ── CLAUDE.md del proyecto ─────────────────────────────────────────────────
@@ -782,7 +907,7 @@ export async function cmdDoctor(args = []) {
   titulo(`Verificando ${archivoDeInstrucciones} del proyecto...`);
   const instruccionesDelProyecto = join(process.cwd(), archivoDeInstrucciones);
   if (!conPlantilla) {
-    info(`${archivoDeInstrucciones} omitido: ${otraHerramienta}`);
+    nota(`${archivoDeInstrucciones} omitido: ${otraHerramienta}`);
   } else if (existsSync(instruccionesDelProyecto)) {
     const contenidoDeInstrucciones = readFileSync(instruccionesDelProyecto, "utf8");
     // La sección con el nombre anterior sigue reconociéndose hasta que `init` la sustituya
@@ -809,23 +934,24 @@ export async function cmdDoctor(args = []) {
   const identidadEnElEntorno = variableDeIdentidad ? process.env[variableDeIdentidad] : undefined;
   if (!conPlantilla || !variableDeIdentidad) {
     // La variable es de una herramienta concreta: otra no la inyecta, y ninguna define FRAGUA_AGENTE
-    info(conIdentidad
+    nota(conIdentidad
       ? `Fuera de ${conIdentidad.nombre} no corren las guardias de agentes de solo lectura ni la memoria por agente (ninguna herramienta define FRAGUA_AGENTE; ${conIdentidad.identidadAgente} es de ${conIdentidad.nombre}): el guardián evalúa cada acción, no quién la pide.`
       : "No corren las guardias de agentes de solo lectura ni la memoria por agente (ninguna herramienta define FRAGUA_AGENTE): el guardián evalúa cada acción, no quién la pide.");
   } else if (identidadEnElEntorno !== undefined) {
     info(`${variableDeIdentidad} disponible ✓ (valor actual: "${identidadEnElEntorno || '<vacío en contexto doctor>'}")`);
   } else {
-    info(`${variableDeIdentidad} no encontrada en esta terminal: es normal fuera de un hook activo (la pone ${conPlantilla.nombre} al ejecutarlos).`);
+    nota(`${variableDeIdentidad} no encontrada en esta terminal: es normal fuera de un hook activo (la pone ${conPlantilla.nombre} al ejecutarlos).`);
   }
 
   // ── schemaVersion del estado ────────────────────────────────────────────────
   titulo("Verificando esquema .sdd/estado.json...");
   const estadoPath = join(process.cwd(), ".sdd", "estado.json");
   if (!existsSync(estadoPath)) {
-    info(`.sdd/estado.json no existe todavía — se creará al ejecutar el primer comando (${ordenesDe(perfilesDelProyecto(), "forge")})`);
+    nota(`.sdd/estado.json no existe todavía — se creará al ejecutar el primer comando (${primeraOrden(leerRuta(process.cwd()), perfilesDelProyecto())})`);
   } else {
     try {
-      const estado = JSON.parse(readFileSync(estadoPath, "utf8"));
+      const { leerEstadoDeRuta } = await import("../../core/state-store.js");
+      const estado = leerEstadoDeRuta(estadoPath);
       if (estado.schemaVersion === "1.0") {
         info(`estado.json schemaVersion: ${estado.schemaVersion} ✓`);
       } else if (!estado.schemaVersion) {
@@ -835,8 +961,9 @@ export async function cmdDoctor(args = []) {
         aviso(`estado.json schemaVersion desconocida: ${estado.schemaVersion}`, "actualiza Fragua, o restaura el archivo desde tu control de versiones.");
         problemas++;
       }
-    } catch {
-      aviso("estado.json malformado — no es JSON válido", "restáuralo desde tu control de versiones o bórralo para que se cree de nuevo.");
+    } catch (e) {
+      const motivo = /** @type {any} */ (e).motivo ?? "no se puede leer";
+      aviso(`estado.json malformado: ${motivo}`, "no lo borres: restaura una copia de .sdd/.snapshots/ o de tu control de versiones, o corrígelo a mano.");
       problemas++;
     }
   }
@@ -848,7 +975,7 @@ export async function cmdDoctor(args = []) {
     else {
       const d = diagnosticoSinOrden({ proyecto: process.cwd(), paquete: PLUGIN_DIR, perfiles: perfilesDelProyecto() });
       if (d) { aviso(d.que, d.hacer); problemas++; }
-      else info("Nada de lo instalado aquí llama a la orden «fragua» todavía");
+      else nota("Nada de lo instalado aquí llama a la orden «fragua» todavía");
     }
   }
 
@@ -857,7 +984,9 @@ export async function cmdDoctor(args = []) {
     for (const s of servidoresMcpDeFragua(process.cwd(), perfilesDelProyecto())) {
       if (s.resuelve) {
         const cmd = process.platform === "win32" && /\.(cmd|bat)$/i.test(String(s.como));
-        info(`MCP: la orden «${s.orden}» del servidor declarado en ${s.archivo} se encuentra (${s.como})${cmd ? ". Es un .cmd: sin probar que tu herramienta lo lance" : ""} ✓`);
+        const encontrada = `MCP: la orden «${s.orden}» del servidor declarado en ${s.archivo} se encuentra (${s.como})`;
+        if (cmd) nota(`${encontrada}. Es un .cmd: sin probar que tu herramienta lo lance`);
+        else info(`${encontrada} ✓`);
       } else if (s.orden !== "fragua") {
         // «fragua» a secas ya lo dice el apartado de la orden, más arriba
         aviso(`MCP: la orden «${s.orden}» del servidor declarado en ${s.archivo} no se encuentra`, "instálala o corrige la declaración (fragua init --con-mcp la escribe de nuevo) y repite fragua doctor.");
@@ -866,26 +995,38 @@ export async function cmdDoctor(args = []) {
     }
   }
 
+  const pagina = (await import("../../core/estado-local.js")).esPaginaSencilla(process.cwd());
   // ── MCPs disponibles ───────────────────────────────────────────────────────
   titulo("Verificando servidores integrados...");
-  // Servidor MCP propio: perfil y límites efectivos (solo del entorno del usuario; carga perezosa, sin integraciones)
+  // Servidor MCP propio: el perfil con el que arranca cada declaración del proyecto (sin ninguna, el del entorno del usuario) y sus
+  // límites efectivos. Carga perezosa, sin integraciones
   try {
     const { resolverPerfil } = await import("../../core/mcp/perfiles.js");
     const { leerLimites, estadoInterruptor } = await import("../../core/mcp/limites.js");
-    const p = resolverPerfil({ env: process.env });
+    const { leerArgumentosMcp } = await import("../../core/mcp/argumentos.js");
     const l = leerLimites(process.env);
     const apagado = estadoInterruptor(process.env);
-    if (p.ok) {
-      info(`MCP: perfil ${p.perfil} (${p.herramientas.join(", ")}) · ciclo ${apagado.apagado ? "apagado" : "activo"} · ${l.timeout_s} s por llamada, ${l.salida_max_bytes} bytes de salida, ${l.por_hora}/hora, ${l.por_dia}/día ✓`);
-    } else {
-      aviso(`MCP: perfil no válido en FRAGUA_MCP_PERFIL; ${p.error}`, "corrige o quita FRAGUA_MCP_PERFIL en tu entorno.");
-      problemas++;
+    const declarados = existsSync(localSdd) ? servidoresMcpDeFragua(process.cwd(), perfilesDelProyecto()) : [];
+    for (const d of declarados.length > 0 ? declarados : [null]) {
+      const tras = d ? d.args.slice(d.args.indexOf("mcp") + 1) : [];
+      const leidos = leerArgumentosMcp(tras);
+      const p = leidos.ok === true ? resolverPerfil({ argumento: leidos.perfil, env: process.env }) : leidos;
+      const donde = d ? ` · declarado en ${d.archivo}` : "";
+      if (p.ok === true) {
+        info(`MCP: perfil ${p.perfil} (${p.herramientas.join(", ")})${donde} · ciclo ${apagado.apagado ? "apagado" : "activo"} · ${l.timeout_s} s por llamada, ${l.salida_max_bytes} bytes de salida, ${l.por_hora}/hora, ${l.por_dia}/día ✓`);
+      } else if (d) {
+        aviso(`MCP: la declaración de ${d.archivo} no arranca; ${p.error}`, "corrígela o escríbela de nuevo con fragua init --con-mcp.");
+        problemas++;
+      } else {
+        aviso(`MCP: perfil no válido en FRAGUA_MCP_PERFIL; ${p.error}`, "corrige o quita FRAGUA_MCP_PERFIL en tu entorno.");
+        problemas++;
+      }
     }
   } catch (e) {
     aviso(`MCP: no se pudo leer el perfil (${e instanceof Error ? e.message : e})`, "revisa las variables FRAGUA_MCP_* de tu entorno.");
   }
 
-  comprobarMcpOpcionales(perfilesDelProyecto());
+  if (!pagina) comprobarMcpOpcionales(perfilesDelProyecto());
 
   // ── Dashboard UI ────────────────────────────────────────────────────────────
   titulo("Verificando dashboard UI...");
@@ -903,25 +1044,27 @@ export async function cmdDoctor(args = []) {
     sinEquipo = pide !== null && !pide.admiteEquipo ? pide.motivo : null;
     const diag = await diagnosticarDocker({ admiteEquipo: sinEquipo === null });
     dockerOk = diag.ok;
+    vista.docker = diag.ok;
     // Si la spec aprobada eligió el equipo, se dice así (ADR-65)
     let eligioEquipo = false;
     if (!diag.ok && pide === null) {
       try {
         const { nivelDePruebas } = await import("../../core/ciclo/entorno-pruebas.js");
-        eligioEquipo = nivelDePruebas(process.cwd(), JSON.parse(readFileSync(join(process.cwd(), ".sdd", "estado.json"), "utf8"))).nivel === "local";
+        const { leerEstadoProyecto } = await import("../../core/state-store.js");
+        eligioEquipo = nivelDePruebas(process.cwd(), leerEstadoProyecto(process.cwd())).nivel === "local";
       } catch { /* sin estado o sin elección aprobada */ }
     }
     if (eligioEquipo) {
-      info("Docker no responde y no hace falta: tu especificación aprobada dice pruebas_en: equipo (sin aislamiento)");
+      nota("Docker no responde y no hace falta: tu especificación aprobada dice pruebas_en: equipo (sin aislamiento)");
       dockerOk = true;
     } else if (!diag.ok && pide === null) {
-      info("Docker no responde y hoy no hace falta: ni el proyecto ni una especificación activa piden pruebas aisladas. Hará falta si una dice pruebas_en: docker.");
+      nota("Docker no responde y hoy no hace falta: ni el proyecto ni una especificación activa piden pruebas aisladas. Hará falta si una dice pruebas_en: docker.");
     } else {
       if (pide !== null) info(`Docker hace falta aquí porque ${pide.motivo}.`);
       for (let i = 0; i < diag.lineas.length; i++) {
         const l = diag.lineas[i];
         const texto = l.texto.replace(/@sha256:[0-9a-f]+/g, ""); // la huella de la imagen no ayuda a quien lee
-        if (l.nivel === "info") { info(texto); continue; }
+        if (l.nivel === "info") { (/✓/.test(texto) ? info : nota)(texto); continue; }
         // El problema y su «Solución» son un solo aviso, no dos
         const solucion = l.problema ? /^\s*Solución: (.*)$/s.exec(diag.lineas[i + 1]?.texto ?? "")?.[1] : undefined;
         if (solucion !== undefined) i++;
@@ -930,21 +1073,36 @@ export async function cmdDoctor(args = []) {
         if (l.problema) problemas++;
       }
     }
+    // La misma comprobación que hace `run` antes de gastar; solo si este proyecto va a usar Docker (tarda uno o dos segundos)
+    if (diag.ok && pide !== null) {
+      const { comprobarLecturaDeDocker } = await import("../../core/sandbox/lectura.js");
+      const { detectStack } = await import("../../core/stack-detector.js");
+      const lee = await comprobarLecturaDeDocker({ cwd: process.cwd(), lenguaje: detectStack(process.cwd()).lenguaje });
+      if (lee.ok) info("Docker puede leer la carpeta de este proyecto");
+      else if (lee.ok === null) info(`Sin comprobar si Docker puede leer la carpeta de este proyecto: ${lee.texto}`);
+      else {
+        const [que, hacer] = lee.texto.split(/\n\s*Qué hacer: /);
+        aviso(que, hacer ?? "corrige lo que dice el aviso y repite fragua doctor.");
+        problemas++;
+      }
+    }
     const { leerConfigCiclo } = await import("../../core/ciclo/config.js");
     const runtime = leerConfigCiclo(process.cwd()).sandbox.runtime;
     /** @type {{ ok: true } | { ok: false, error: string }} */
     let permitido;
     if (!runtime) {
       // Sin mecanismo pedido no hay nada que comprobar aquí: no se consulta a Docker
-      info("Mecanismo de aislamiento: el de Docker por defecto (sandbox.runtime sin indicar)");
+      nota("Mecanismo de aislamiento: el de Docker por defecto (sandbox.runtime sin indicar)");
     } else if ((permitido = (await import("../../core/sandbox/politica.js")).runtimePermitido(runtime)).ok === false) {
       // El runtime lo escribe el archivo del proyecto: sin autorización del usuario el ciclo no empieza
       aviso(`${permitido.error} — el ciclo verificado no empezará (código de salida 4)`, "quita sandbox.runtime de .sdd/sdd.config.yaml, o autoriza ese mecanismo en tu entorno.");
       problemas++;
     } else if (runtime === "aislado-so") {
       // Aislamiento de sistema operativo (spec 2026-12-06, CA-007): bubblewrap en Linux, sandbox-exec en macOS; no usa Docker
-      const so = (await import("../../core/sandbox/aislamiento-so.js")).comprobarAisladoSo();
-      if (so.ok) info(`Mecanismo de aislamiento: aislado-so con ${so.mecanismo} (${so.binario}) ✓ — sin contenedor y sin límites de recursos; las sondas se ejecutan al empezar`);
+      const { comprobarAisladoSo, AVISO_AISLADO_SO_SIN_PROBAR } = await import("../../core/sandbox/aislamiento-so.js");
+      const so = comprobarAisladoSo();
+      // AY-08: sin marca de éxito y con el aviso; no cuenta como problema para no romper a quien ya lo eligió
+      if (so.ok) nota(`Mecanismo de aislamiento: aislado-so con ${so.mecanismo} (${so.binario}) — ${AVISO_AISLADO_SO_SIN_PROBAR}`);
       else { aviso(`${so.error} — el ciclo verificado no empezará (código de salida 4)`, "instala el mecanismo o quita sandbox.runtime."); problemas++; }
     } else {
       // Con uno pedido, se pregunta a Docker si lo conoce: es lo que decidirá si el ciclo empieza
@@ -979,11 +1137,13 @@ export async function cmdDoctor(args = []) {
   // ── Diagnóstico del LLM ──────────────────────────────────────────────────────
   titulo("Diagnosticando conexión con el LLM...");
   let faltaProveedor = false;
-  await cmdDoctorLlm({ problemas: (n) => { problemas += n; }, estricto, pendiente: () => { faltaProveedor = true; } });
+  await cmdDoctorLlm({ problemas: (n) => { problemas += n; }, estricto, sinPing: args.includes("--sin-ping"), pendiente: () => { faltaProveedor = true; } });
+  vista.problemas = problemas;
 
   console.log("");
   if (problemas === 0) {
-    info(`Diagnóstico OK — sin problemas críticos.${faltaProveedor ? " Para ejecutar tareas falta elegir el proveedor de modelos (arriba)." : ""}`);
+    if (faltaProveedor) nota("Sin problemas críticos en la instalación, pero no se puede construir: falta elegir el proveedor de modelos (arriba).");
+    else info("Diagnóstico OK — sin problemas críticos.");
   } else {
     aviso(`${problemas} problema(s) detectado(s). Revisa arriba.`, "sigue cada «Qué hacer» de arriba y repite fragua doctor.");
     if (estricto) process.exitCode = 1;
@@ -991,8 +1151,17 @@ export async function cmdDoctor(args = []) {
 
   // ── Siguiente paso (spec 2026-11-09-puerta-de-entrada-solo-dev, CA-002-01) ──
   titulo("Siguiente paso");
+  if (!existsSync(localSdd) || pagina) {
+    // Sin instalar, el camino de cinco comandos no existe todavía; y una página no lo recorre
+    const { siguiente } = await (await import("../../core/estado-local.js")).estadoCambio(process.cwd());
+    console.log(`  ${siguiente.actor === "persona" ? "En tu terminal" : "En el chat de tu asistente"}: ${siguiente.orden}\n  ${siguiente.texto}\n`);
+    return;
+  }
   const { textoSiguientePaso } = await import("../../core/sandbox/diagnostico.js");
   const { rutaDeLaGuia } = await import("../../core/instalacion/guia.js");
-  for (const l of textoSiguientePaso({ dockerOk, rutaGuia: rutaDeLaGuia(process.cwd()), herramientas: perfilesDelProyecto(), sinEquipo })) console.log(`  ${l}`);
+  // En la ruta técnica se enseña el camino entero, salvo que algo a medias mande sobre él
+  const paso = (await (await import("../../core/estado-local.js")).estadoCambio(process.cwd())).siguiente;
+  const siguiente = leerRuta(process.cwd()) === "guiado" || ["esperar", "retomar", "restaurar", "decidir_revision"].includes(paso.accion) ? paso : null;
+  for (const l of textoSiguientePaso({ siguiente, dockerOk, rutaGuia: rutaDeLaGuia(process.cwd()), herramientas: perfilesDelProyecto(), sinEquipo })) console.log(`  ${l}`);
   console.log("");
 }

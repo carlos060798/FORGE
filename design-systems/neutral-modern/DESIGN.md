@@ -1,19 +1,75 @@
+---
+version: alpha
+name: Neutral Modern
+colors:
+  fondo: "#FAFAFA"
+  superficie: "#FFFFFF"
+  texto: "#111111"
+  texto-secundario: "#52525B"
+  acento: "#2563EB"
+  texto-sobre-acento: "#FFFFFF"
+  borde-campo: "#71717A"
+  foco: "#1D4ED8"
+  error: "#B91C1C"
+  exito: "#15803D"
+colors-dark:
+  fondo: "#0B0B0F"
+  superficie: "#17171C"
+  texto: "#F4F4F5"
+  texto-secundario: "#A1A1AA"
+  acento: "#7AA2FF"
+  texto-sobre-acento: "#0B0B0F"
+  borde-campo: "#71717A"
+  foco: "#93C5FD"
+  error: "#FCA5A5"
+  exito: "#86EFAC"
+typography:
+  principal: "'Inter', system-ui, sans-serif"
+  apoyo: "'JetBrains Mono', ui-monospace, monospace"
+  cuerpo: 16px
+  ratio: 1.25
+  interlineado: 1.5
+spacing:
+  base: 4px
+  escala: [4, 8, 12, 16, 24, 32, 48, 64]
+rounded:
+  control: 6px
+  contenedor: 8px
+contrast-pairs:
+  - [texto, fondo, 4.5]
+  - [texto, superficie, 4.5]
+  - [texto-secundario, fondo, 4.5]
+  - [texto-sobre-acento, acento, 4.5]
+  - [acento, fondo, 4.5]
+  - [borde-campo, fondo, 3]
+  - [foco, fondo, 3]
+fonts:
+  - familia: "Inter"
+    licencia: "OFL-1.1"
+    url-licencia: "https://github.com/google/fonts/blob/main/ofl/inter/OFL.txt"
+  - familia: "JetBrains Mono"
+    licencia: "OFL-1.1"
+    url-licencia: "https://github.com/google/fonts/blob/main/ofl/jetbrainsmono/OFL.txt"
+---
+
 # DESIGN SYSTEM: Neutral Modern
 
 > **Dirección**: Minimal, funcional, sobrio. Confiable sin ser frío. El diseño no compite con el contenido.
 
----
-
-## 1. Visual Theme & Atmosphere
+## Resumen (Overview)
 
 Calm, functional, quietly confident. Espacios amplios. Tipografía clara. Acciones obvias.
 El producto desaparece — solo queda la tarea del usuario.
 
 **Palabras clave**: limpio · espacioso · legible · confiable · sin adornos
 
----
+### Instrucciones para quien genera la pantalla
 
-## 2. Color Palette & Roles
+Cuando un agente genere UI con este sistema:
+
+> Usa el sistema Neutral Modern: fondos claros (#FAFAFA, #FFFFFF), texto oscuro (#111111), acento azul (#2563EB) solo en acciones primarias. Inter para todo el texto. Bordes sutiles (#E4E4E7), sombras mínimas. Espaciado generoso (mínimo 24px entre secciones). Sin gradientes. Sin emojis como iconos. Un solo CTA primario por pantalla. Cuando en duda, quita elementos en lugar de agregar.
+
+## Colores (Colors)
 
 ```css
 /* Fondos */
@@ -25,19 +81,19 @@ El producto desaparece — solo queda la tarea del usuario.
 /* Texto */
 --text-primary:  #111111;   /* texto principal */
 --text-secondary:#52525B;   /* texto de soporte, labels */
---text-muted:    #A1A1AA;   /* placeholders, deshabilitados */
+--text-muted:    #64646C;   /* placeholders, deshabilitados */
 --text-inverse:  #FFFFFF;   /* texto sobre fondos oscuros */
 
 /* Acento */
---accent:        #2563EB;   /* acciones primarias, links, focus */
+--accent:        #1D5BE2;   /* acciones primarias, links, focus */
 --accent-hover:  #1D4ED8;   /* hover del acento */
 --accent-subtle: #EFF6FF;   /* fondos de chips, badges de acento */
 
 /* Estado */
---success:       #16A34A;
---warning:       #D97706;
---error:         #DC2626;
---info:          #0284C7;
+--success:       #00761C;
+--warning:       #A84A00;
+--error:         #CD0B17;
+--info:          #006AAB;
 
 /* Bordes */
 --border:        #E4E4E7;   /* separadores, inputs */
@@ -46,9 +102,9 @@ El producto desaparece — solo queda la tarea del usuario.
 
 **Regla de uso**: El acento aparece máximo en 2 elementos por pantalla. Nunca decorativo — solo en acciones.
 
----
+Los valores que mandan son los tokens de arriba (`colors` y `colors-dark`), con sus pares de contraste calculados; el bloque anterior es la paleta de trabajo.
 
-## 3. Typography Rules
+## Tipografía (Typography)
 
 ```css
 /* Fuentes */
@@ -84,9 +140,55 @@ El producto desaparece — solo queda la tarea del usuario.
 - Body: 16px, weight 400, line-height 1.6
 - Labels: 12–14px, weight 500, UPPERCASE solo para etiquetas de categoría
 
----
+Escala fluida: título `clamp(1.875rem, 1.5rem + 1.5vw, 2.25rem)`; el cuerpo no baja de 16px.
 
-## 4. Component Stylings
+## Composición (Layout)
+
+- **Grid**: 12 columnas, gutter 24px, max-width 1200px
+- **Contenedor principal**: `max-width: 1200px; margin: 0 auto; padding: 0 24px`
+- **Sidebar**: 240–280px fijo, contenido: el resto
+- **Espaciado base**: múltiplos de 4px (4, 8, 12, 16, 24, 32, 48, 64, 96)
+- **Sección vertical**: `padding-top: 64px; padding-bottom: 64px`
+
+### Anchos
+
+```
+Desktop  (≥1024px): 12 columnas, sidebar visible, navbar horizontal
+Tablet   (640–1023px): 8 columnas, sidebar colapsable, navbar comprimido
+Mobile   (<640px): 4 columnas (1 col layout), navegación bottom bar o hamburger
+```
+
+**Breakpoints**:
+```css
+@media (max-width: 1023px) { /* tablet */ }
+@media (max-width: 639px)  { /* mobile */ }
+```
+
+## Elevación y profundidad (Elevation & Depth)
+
+Solo 2 niveles:
+```css
+--shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);  /* cards */
+--shadow-md: 0 4px 12px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.04); /* modales, dropdowns */
+```
+
+Sin `box-shadow` de colores. Sin sombras de 4+ capas. La elevación se comunica con el color de fondo, no con sombras.
+
+## Formas (Shapes)
+
+Radios de 6 px en controles y 8 px en tarjetas; bordes de 1 px.
+
+## Movimiento (Motion & Micro-interaction)
+
+Transiciones de color y opacidad de 150 ms; nada se mueve sin que la persona haga algo.
+
+Con `prefers-reduced-motion: reduce` no hay desplazamientos: el cambio de estado es instantáneo o un fundido corto.
+
+## Voz y contenido (Voice & Content Strategy)
+
+De tú o de usted según el proyecto, frases cortas, botones con verbo y objeto («Guardar cambios»).
+
+## Componentes (Components)
 
 ### Botones
 ```css
@@ -160,31 +262,7 @@ El producto desaparece — solo queda la tarea del usuario.
 }
 ```
 
----
-
-## 5. Layout Principles
-
-- **Grid**: 12 columnas, gutter 24px, max-width 1200px
-- **Contenedor principal**: `max-width: 1200px; margin: 0 auto; padding: 0 24px`
-- **Sidebar**: 240–280px fijo, contenido: el resto
-- **Espaciado base**: múltiplos de 4px (4, 8, 12, 16, 24, 32, 48, 64, 96)
-- **Sección vertical**: `padding-top: 64px; padding-bottom: 64px`
-
----
-
-## 6. Depth & Elevation
-
-Solo 2 niveles:
-```css
---shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);  /* cards */
---shadow-md: 0 4px 12px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.04); /* modales, dropdowns */
-```
-
-Sin `box-shadow` de colores. Sin sombras de 4+ capas. La elevación se comunica con el color de fondo, no con sombras.
-
----
-
-## 7. Do's and Don'ts
+## Sí y no (Do's and Don'ts)
 
 **✅ Hacer:**
 - Espacios amplios entre secciones (mínimo 48px)
@@ -201,27 +279,3 @@ Sin `box-shadow` de colores. Sin sombras de 4+ capas. La elevación se comunica 
 - Iconos decorativos sin función
 - Métricas inventadas ("10x más rápido")
 - Lorem ipsum o copy de relleno
-
----
-
-## 8. Responsive Behavior
-
-```
-Desktop  (≥1024px): 12 columnas, sidebar visible, navbar horizontal
-Tablet   (640–1023px): 8 columnas, sidebar colapsable, navbar comprimido
-Mobile   (<640px): 4 columnas (1 col layout), navegación bottom bar o hamburger
-```
-
-**Breakpoints**:
-```css
-@media (max-width: 1023px) { /* tablet */ }
-@media (max-width: 639px)  { /* mobile */ }
-```
-
----
-
-## 9. Agent Prompt Guide
-
-Cuando un agente genere UI con este sistema:
-
-> Usa el sistema Neutral Modern: fondos claros (#FAFAFA, #FFFFFF), texto oscuro (#111111), acento azul (#2563EB) solo en acciones primarias. Inter para todo el texto. Bordes sutiles (#E4E4E7), sombras mínimas. Espaciado generoso (mínimo 24px entre secciones). Sin gradientes. Sin emojis como iconos. Un solo CTA primario por pantalla. Cuando en duda, quita elementos en lugar de agregar.

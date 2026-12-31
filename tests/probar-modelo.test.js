@@ -30,6 +30,13 @@ describe("probar-modelo", () => {
     }
   });
 
+  test("subir el tope lo decide una persona: un agente no pasa del de siempre", async () => {
+    const r = await probarModelo({ tope: 5, env: { ...SIN_CLAVE, ANTHROPIC_API_KEY: "x", FRAGUA_AGENTE: "desarrollador-backend" } });
+    assert.equal(r.ok, false);
+    assert.match(String(r.motivoNoEjecutada), /lo decide una persona/);
+    assert.match(String(r.motivoNoEjecutada), /fragua probar-modelo --tope 5/);
+  });
+
   test("el comando sale con 2 y lo explica si no hay clave", () => {
     const r = spawnSync(process.execPath, [join(ROOT, "cli", "index.js"), "probar-modelo"], { encoding: "utf8", env: { ...process.env, ...SIN_CLAVE } });
     assert.equal(r.status, 2, r.stdout + r.stderr);

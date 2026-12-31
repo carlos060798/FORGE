@@ -4,6 +4,7 @@
  * verificado. Sin red, sin Docker y sin modelo de pago: proveedor de pruebas o un llamador falso, en carpetas temporales.
  */
 import "./helpers-sin-residuos.js";
+import "./helpers-como-persona.js";
 import { test, describe, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -356,7 +357,7 @@ describe("ciclo completo", () => {
 
   test("CA-003-03 y CA-004-03: exigir sin respuesta válida pausa; continuar repite solo ese paso", async () => {
     const e = conRevision("revision:\n  modo: exigir\n", "no puedo");
-    const r = await correr(e, RUN);
+    const r = await correr(e, [...RUN, "--detalle"]);
     assert.equal(r.codigo, 3, r.salida);
     assert.match(r.salida, /la revisión automática exigida no se completó/);
     assert.equal(respondidas(e), LLAMADAS_DEL_CICLO + 3);
@@ -371,7 +372,8 @@ describe("ciclo completo", () => {
     const e = conRevision("revision:\n  modo: exigir\n", "no puedo");
     assert.equal((await correr(e, RUN)).codigo, 3);
     const antes = respondidas(e);
-    const s = await correr(e, ["resume", "--decision", "aceptar"]);
+    // «aceptar» exige una persona: la simula el motor importado (la orden `fragua` no lo permite)
+    const s = await ejecutar(e, ["resume", "--decision", "aceptar"], { env: { ...SIN_DOCKER, FALSO_PERSONA: "1" } });
     assert.equal(s.codigo, 0, s.salida);
     assert.equal(respondidas(e), antes);
     assert.equal(ultimoEstado(e).resultado, "aceptada_por_humano");

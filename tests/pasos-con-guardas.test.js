@@ -76,10 +76,15 @@ const estado = (/** @type {{ dir: string }} */ p) => JSON.parse(readFileSync(joi
 describe("001: abrir la construcción exige una prueba en rojo", () => {
   test("CA-001-01 y CA-001-08: sin evidencia no se pasa a código y el rechazo dice cómo obtenerla", () => {
     const p = proyecto();
-    const r = fragua(p, ["step", "code"]);
+    const r = fragua(p, ["step", "code", "--detalle"]);
     assert.equal(r.codigo, 1, r.salida);
     assert.match(r.salida, /verificar --registrar/);
     assert.match(r.salida, /--force --motivo/);
+    // A quien no programa se le dice qué falta y el paso que toca, sin ofrecer forzar
+    const claro = fragua(p, ["step", "code"]);
+    assert.equal(claro.codigo, 1, claro.salida);
+    assert.match(claro.salida, /No hay ninguna prueba en rojo registrada\.\s+Qué hacer: /);
+    assert.doesNotMatch(claro.salida, /--force/);
     assert.equal(estado(p).pipeline_step, "tasks");
   });
 

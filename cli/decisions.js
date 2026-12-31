@@ -12,21 +12,15 @@
 import { hayColor } from '../core/color.js';
 import { join, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { agenteActivo } from '../guardian/shared/entorno.js';
 
-function toFileURL(p) {
-  return new URL('file:///' + p.replace(/\\/g, '/')).href;
-}
-
+/** Solo el almacén del paquete: importar el `core/decisions/` de la carpeta del proyecto sería ejecutar código de un tercero. */
 async function cargarStore(cwd) {
-  // fileURLToPath y no el `pathname` a mano: con la letra de unidad en minúscula (c:) la regex antigua no la reconocía
-  const selfDir = resolve(fileURLToPath(import.meta.url), '..', '..', 'core', 'decisions');
-  const localDir = join(cwd, 'core', 'decisions');
-  const base = existsSync(localDir) ? localDir : existsSync(selfDir) ? selfDir : null;
-  if (!base) throw new Error('core/decisions/ no encontrado. Verifica la instalación de Fragua.');
+  const base = resolve(fileURLToPath(import.meta.url), '..', '..', 'core', 'decisions');
+  if (!existsSync(base)) throw new Error('core/decisions/ no encontrado. Verifica la instalación de Fragua.');
 
-  const { DecisionStore } = await import(toFileURL(join(base, 'decision-store.js')));
+  const { DecisionStore } = await import(pathToFileURL(join(base, 'decision-store.js')).href);
   const adrDir = join(cwd, '.sdd', 'arquitectura');
   return new DecisionStore(adrDir);
 }

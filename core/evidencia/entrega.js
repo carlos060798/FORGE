@@ -2,7 +2,8 @@
 /**
  * evidencia/entrega.js — informe de entrega en lenguaje llano (spec 2026-12-05-informe-de-entrega-llano, borrador).
  *
- * Sale SOLO del último informe de la cadena de evidencia ya comprobada. El resultado lo dan el veredicto y los códigos
+ * Sale SOLO del último informe de la cadena de evidencia ya comprobada, salvo «Lo que pediste» (core/pedido/lista.js), que compara
+ * los criterios de la especificación con lo comprobado sobre lo que hay ahora. El resultado lo dan el veredicto y los códigos
  * de salida registrados, con reglas fijas; no interviene ningún modelo, no se ejecuta nada y no se usa la red.
  *
  * Nunca se copian la salida de las pruebas, los motivos, los avisos ni las órdenes de las comprobaciones adicionales.
@@ -12,11 +13,16 @@
  */
 
 import * as path from 'node:path';
-import { leerCadena, texto } from './cadena.js';
+import { leerCadena, specSigueIgual, texto } from './cadena.js';
 import { calcularGarantia, textoDeGarantia, GARANTIAS, FIRMA_LOCAL, MARCA_SIN_MODELO_REAL } from '../modos/garantia.js';
 import { CODIGOS, codigoDeSalida } from '../verificar/resultado.js';
 import { redactar } from '../ciclo/redactar.js';
+import { fraseDeNoNotados, medicionDe, medicionDelCiclo, QUE_HACER } from '../ciclo/errores-no-notados.js';
+import { leerEventosDe } from '../mantenimiento.js';
+import { eventosDelCiclo } from '../spec-del-ciclo.js';
+import { leerEstadoProyecto } from '../state-store.js';
 import { crearArchivo, crearDirectorio, leerArchivo } from '../escritura-segura.js';
+import { listaDelPedido, resumenEnTexto, ROTULO } from '../pedido/lista.js';
 
 export const FORMATO_ENTREGA = 1;
 export const DIRECTORIO_ENTREGAS = '.sdd/entregas';
@@ -59,6 +65,7 @@ function contradictorio(inf, puertas) {
   const m = objeto(inf.mutacion);
   return inf.codigoPruebas !== 0 || inf.cortePorTiempo === true || inf.cortePorMemoria === true
     || puertas.some((p) => p?.categoria !== 'pass' || p?.codigoSalida !== 0)
+    || ((lista(inf.avisosGraves)?.length ?? 0) > 0 && objeto(inf.aceptacion) === null)
     || (objeto(inf.rojoVerde) !== null && inf.rojoVerde.comprobado !== true)
     || (m !== null && (m.veredicto === 'bajo_el_minimo' || (typeof m.minima === 'number' && m.veredicto === 'no_concluyente')));
 }
@@ -79,6 +86,8 @@ function analizar(inf, ev) {
     comprobacionesAdicionales(puertas, si, no);
     rojoAntesDeVerde(inf, ev, si, no);
     fuerzaDeLasPruebas(inf, si, no);
+    ejemplosAcordados(inf, si, no);
+    avisosAceptados(inf, no);
   }
   aprobacionDeLoPedido(ev, no);
   no.push(
@@ -106,7 +115,7 @@ function pruebasDelProyecto(inf, puertas, si, no) {
     const siguieron = puertas.some((p) => p?.categoria !== 'no_ejecutada') || (m !== null && m.lineaBase !== 'no_medida');
     if (n !== 0 || !siguieron) return falta('el entorno de ejecución falló y su resultado no es utilizable.');
   }
-  const donde = typeof inf.imagen === 'string' && inf.imagen !== '' ? 'en un entorno aislado' : 'sin que el registro diga que fue en un entorno aislado';
+  const donde = objeto(inf.sinAislar) !== null ? 'en el equipo de quien la lanzó, SIN AISLAR' : typeof inf.imagen === 'string' && inf.imagen !== '' ? 'en un entorno aislado' : 'sin que el registro diga que fue en un entorno aislado';
   si.push(n === 0
     ? { clave: 'pruebas', corto: 'las pruebas del proyecto (terminaron sin error)', estado: 'bien', texto: `Pruebas del proyecto: la orden ${orden} terminó sin error (código 0), ${donde}.`, campo: `${campo}, imagen` }
     : { clave: 'pruebas', corto: 'las pruebas del proyecto (fallaron)', estado: 'mal', texto: `Pruebas del proyecto: la orden ${orden} terminó con error (código ${Math.trunc(n)}), ${donde}.`, campo: `${campo}, imagen` });
@@ -160,6 +169,31 @@ function fuerzaDeLasPruebas(inf, si, no) {
   no.push({ clave: 'mutacion', corto: 'la fuerza de las pruebas', texto: `${m ? 'La medición no fue concluyente: no se sabe' : 'No se midió'} cuántos errores introducidos a propósito detectan las pruebas.`, campo });
 }
 
+/** De quién viene la prueba (core/ejemplos). Un registro anterior no lo trae: no se dice nada. @param {any} inf @param {Comprobado[]} si @param {SinComprobar[]} no */
+function ejemplosAcordados(inf, si, no) {
+  const campo = 'ejemplos';
+  const e = objeto(inf.ejemplos);
+  if (e === null) return;
+  const [total, cumplen] = [e.total, e.cumplen].map((n) => (Number.isInteger(n) && n >= 0 ? n : 0));
+  const suyos = lista(e.resultados) ?? [];
+  if (suyos.some((f) => f?.estado === 'no_cumple')) si.push({ clave: 'ejemplos', corto: 'los ejemplos acordados (no se cumplen todos)', estado: 'mal', texto: `Ejemplos acordados: se cumplen ${cumplen} de ${total}.`, campo });
+  else if (inf.veredicto === 'pasa' && e.procedencia === 'ejemplo_previo') si.push({ clave: 'ejemplos', corto: 'que se cumple un ejemplo previo', estado: 'bien', texto: `Probado con un ejemplo previo: se cumplen los ${total} ejemplos acordados, y al menos uno lo firmó una persona antes del cambio y sin él no se cumplía.`, campo });
+  else if (inf.veredicto === 'pasa' && e.procedencia === 'ejemplo_en_la_base') si.push({ clave: 'ejemplos', corto: 'que se cumple un ejemplo previo, sin firma comprobable', estado: 'dato', texto: `Probado con un ejemplo previo, sin firma comprobable: se cumplen los ${total} ejemplos que hay y al menos uno ya estaba en el repositorio antes del cambio. Donde se verificó no se podía saber si lo acordó una persona.`, campo });
+  else no.push({ clave: 'ejemplos', corto: 'el resultado, por alguien distinto del autor', texto: total === 0 ? 'Probado por el autor: nadie acordó antes del cambio un ejemplo de lo que tiene que salir, así que el código y sus pruebas pueden equivocarse igual.' : `Probado por el autor: hay ${total} ejemplo(s) y ${cumplen} constan cumplidos, pero no demuestran que alguien acordara antes lo que cambia.`, campo });
+}
+
+/** Lo que una persona dio por bueno sin que se comprobara. @param {any} inf @param {SinComprobar[]} no */
+function avisosAceptados(inf, no) {
+  const a = objeto(inf.aceptacion);
+  if (a === null) return;
+  const que = /** @type {Record<string, string>} */ ({
+    pruebas_borradas: 'hay pruebas borradas', pruebas_saltadas: 'hay pruebas que se saltan', lineas_sin_ejecutar: 'parte del código cambiado no lo ejecuta ninguna prueba',
+    pocos_errores_detectados: 'las pruebas notan menos de la mitad de los errores puestos a propósito', sin_comprobaciones: 'las pruebas que demuestran el cambio no comprueban nada', ejemplos_cambiados: 'se editaron o borraron ejemplos acordados',
+  });
+  const cuales = [...new Set((lista(inf.avisosGraves) ?? []).map((g) => que[String(g?.codigo)] ?? 'aviso sin nombre visible'))];
+  no.push({ clave: 'avisos-aceptados', corto: 'los avisos graves que aceptó una persona', texto: `Avisos graves que una persona aceptó: ${cuales.join('; ')}. Su motivo: ${codigo(a.motivo, 'no se muestra porque lleva datos de un equipo o no consta', 500)}. Fragua no comprobó que sea cierto.`, campo: 'avisosGraves, aceptacion' });
+}
+
 /** ¿El registro trae una aprobación comprobada de la especificación? La solo declarada no cuenta. @param {any} ev */
 const hayAprobacionComprobable = (ev) => objeto(ev.spec)?.aprobacion === 'verificada' && objeto(ev.aprobador) !== null;
 
@@ -168,6 +202,57 @@ function aprobacionDeLoPedido(ev, no) {
   const spec = objeto(ev.spec);
   if (hayAprobacionComprobable(ev)) return;
   no.push({ clave: 'aprobacion', corto: 'quién aprobó lo pedido', texto: spec ? 'La aprobación de la especificación: el proyecto no registra de forma comprobable quién la aprobó.' : 'La especificación y su aprobación: el registro no dice a qué descripción de lo pedido corresponde esta verificación.', campo: 'evidencia.spec, evidencia.aprobador' });
+}
+
+// ---------------------------------------------------------------- lo que pediste
+
+/**
+ * Una fila por criterio, con lo que se sabe ahora; null si no hay especificación con criterios. Las rutas de las capturas no salen: el
+ * informe se puede compartir y son del equipo de la persona.
+ * @param {string} cwd @param {Record<string, string|undefined>} [env]
+ */
+function loPedido(cwd, env) {
+  const l = listaDelPedido(cwd, { env });
+  if (l.ok === false) return null;
+  return { resumen: l.resumen, criterios: l.filas.map((f) => ({ criterio: f.criterio, texto: ajeno(f.texto, 400) ?? f.criterio, estado: f.estado, porque: ajeno(f.porque, 600) ?? 'El detalle no se muestra porque lleva datos de un equipo.', capturas: f.capturas.length })) };
+}
+
+/** @param {NonNullable<ReturnType<typeof loPedido>>} p */
+const seccionDelPedido = (p) => [
+  '## Lo que pediste y lo que se comprobó', '',
+  `${resumenEnTexto(p.resumen)}. Es lo que se sabe del proyecto tal como está ahora, no del momento de la verificación.`, '',
+  ...p.criterios.map((c) => `- [${ROTULO[c.estado]}] \`${c.texto}\` (${c.criterio}). ${c.porque}${c.capturas > 0 ? ' Hay captura en el equipo donde se probó.' : ''}`), '',
+];
+
+// ---------------------------------------------------------------- lo que las pruebas no notaron
+
+/** Cuántos sitios se enumeran: el resto se cuenta y se dice dónde verlo. */
+const MAX_SITIOS = 40;
+
+/**
+ * Los errores puestos a propósito que las pruebas no notaron: los de esta verificación si midió, y si no, los medidos al construir.
+ * Solo cuentan los anotados antes de la verificación, para que el informe de una misma verificación no cambie.
+ * @param {string} cwd @param {any} inf @returns {string[]}
+ */
+function loQueNoNotaron(cwd, inf) {
+  const verificada = objeto(inf.mutacion)?.concluyente === true ? medicionDe(inf.mutacion) : null;
+  let m = verificada;
+  if (!m) {
+    const hasta = String(inf.id ?? '').replace(/\D/g, '').slice(0, 14);
+    try {
+      m = medicionDelCiclo(eventosDelCiclo(leerEventosDe(cwd), leerEstadoProyecto(cwd)).filter((/** @type {any} */ e) => String(e?.ts ?? '').replace(/\D/g, '').slice(0, 14) <= hasta));
+    } catch { /* sin registro legible no hay nada que enseñar */ }
+  }
+  if (!m) return [];
+  const fuente = verificada ? 'Medido en esta verificación.' : 'Medido al construir. Sale del registro de trabajo del proyecto (`.sdd/events.jsonl`), que no está firmado: es un aviso, no una prueba.';
+  if (m.probadas <= m.detectadas) return [`Las pruebas notaron los ${m.probadas} errores puestos a propósito. ${fuente}`];
+  const ver = m.sobrevivientes.slice(0, MAX_SITIOS);
+  return [
+    `${fraseDeNoNotados(m)}. ${fuente}`, '',
+    ...ver.map((s) => `- ${codigo(`${s.ruta}:${s.linea}`, 'un archivo cuyo nombre no se muestra')}: ninguna prueba nota si esta línea cambia.`),
+    ...(m.probadas - m.detectadas > ver.length ? ['- Algunos comparten línea o no caben aquí: `fragua status --detalle` enseña los medidos al construir.'] : []),
+    '', `Qué hacer: ${QUE_HACER} Los números de línea son los del momento en que se midió.`,
+  ];
 }
 
 // ---------------------------------------------------------------- ¿permite entregar?
@@ -181,15 +266,18 @@ const POR_QUE_NO = Object.freeze({
  * Código de salida del informe, con los de `verificar` (spec 2026-12-06-informe-de-entrega-no-sale-bien-sin-aprobacion): 0 solo si
  * la verificación pasó, hay aprobación comprobable y no se hizo con el proveedor de pruebas; 4 si falló el entorno; 1 en el resto.
  * Sale del resultado y de datos del registro, no del texto del informe.
- * @param {ResultadoEntrega} resultado @param {any} ev @param {boolean} sinModeloReal
+ * @param {ResultadoEntrega} resultado @param {any} ev @param {boolean} sinModeloReal @param {boolean|null} vigente
+ * @param {ReturnType<typeof loPedido>} pedido
  * @returns {{ codigoSalida: number, impedimentos: { clave: string, texto: string }[] }}
  */
-function permisoDeEntrega(resultado, ev, sinModeloReal) {
+function permisoDeEntrega(resultado, ev, sinModeloReal, vigente, pedido) {
   /** @type {{ clave: string, texto: string }[]} */
   const impedimentos = [];
   if (resultado !== 'pasa') impedimentos.push({ clave: 'resultado', texto: POR_QUE_NO[resultado] ?? 'el resultado no permite entregar' });
   if (!hayAprobacionComprobable(ev)) impedimentos.push({ clave: 'aprobacion', texto: 'el registro no trae una aprobación comprobable de la especificación' });
   if (sinModeloReal) impedimentos.push({ clave: 'sin-modelo-real', texto: 'se hizo con el proveedor de pruebas, sin modelo real' });
+  if (vigente === false) impedimentos.push({ clave: 'vigencia', texto: 'la especificación ha cambiado desde esta verificación' });
+  if (pedido && pedido.resumen.no_cumple > 0) impedimentos.push({ clave: 'pedido', texto: `${pedido.resumen.no_cumple} de las cosas que pediste no se cumple${pedido.resumen.no_cumple === 1 ? '' : 'n'} al probarla${pedido.resumen.no_cumple === 1 ? '' : 's'} en el navegador` });
   // `incoherente` no es un veredicto de `verificar`: cae en el código de fallo
   const delResultado = codigoDeSalida(/** @type {any} */ (resultado));
   const codigoSalida = delResultado !== CODIGOS.OK ? delResultado : impedimentos.length > 0 ? CODIGOS.FALLO : CODIGOS.OK;
@@ -238,7 +326,8 @@ function cuantoVale(inf, ev, g, cadena, sinModeloReal) {
   l.push('El nivel dice cómo se comprobó, no si el resultado fue bueno.', '', '| Nivel | Qué significa |', '|---|---|');
   for (const k of GARANTIAS) l.push(`| ${k} ${/** @type {any} */ (NIVELES)[k].nombre} | ${/** @type {any} */ (NIVELES)[k].frase} |`);
   l.push('');
-  if (cadena.nivel === 'firmada') l.push(`- Firma: ${FIRMA_LOCAL.es}. Solo la comprueban el equipo y el usuario que firmaron, y ese mismo usuario puede leer la clave.`);
+  if (cadena.nivel === 'con_ruptura') l.push(`- Cadena: se rompió antes de este registro (${texto(cadena.ruptura?.detalle ?? 'sin detalle', 200)}). Se siguió registrando, pero lo anterior a la ruptura no se puede dar por intacto y la cadena no vuelve a salir firmada.`);
+  else if (cadena.nivel === 'firmada') l.push(`- Firma: ${FIRMA_LOCAL.es}. Solo la comprueban el equipo y el usuario que firmaron, y ese mismo usuario puede leer la clave.`);
   else if (cadena.nivel === 'firmas_no_verificables') l.push(`- Firma: ${FIRMA_LOCAL.es}. En este equipo falta la clave, así que las firmas no se han podido comprobar.`);
   else l.push('- Firma: la cadena está encadenada, no firmada. Quien tenga el proyecto puede rehacerla entera.');
   if (cadena.cabezaGuardada !== 'coincide') l.push('- Desde aquí no se puede detectar si se borraron las verificaciones más recientes.');
@@ -247,7 +336,7 @@ function cuantoVale(inf, ev, g, cadena, sinModeloReal) {
   if (atajos === null) l.push('- Atajos: este registro no los anota; no se puede saber si se usó alguno.');
   else {
     const nombres = atajos.slice(0, 20).map((a) => /** @type {Record<string, string>} */ ({
-      stub: 'se usó el proveedor de pruebas en lugar de un modelo real', modo_rebajado: 'el modo de riesgo del proyecto está rebajado',
+      stub: 'se usó el proveedor de pruebas en lugar de un modelo real', modo_rebajado: 'el modo de riesgo del proyecto está rebajado', avisos_graves_aceptados: 'una persona aceptó avisos graves de la verificación',
     })[String(a)] ?? `atajo registrado ${codigo(a, 'sin nombre visible', 40)}`);
     if (nombres.length > 0) l.push(`- Atajos registrados: ${nombres.join('; ')}.`);
     l.push('- Este registro solo anota algunos atajos. De los demás (por ejemplo, saltarse etapas a la fuerza) no se puede saber si se usaron.');
@@ -292,6 +381,7 @@ function referencia(inf, ev, cadena) {
       ? `- Especificación (lo pedido): ${codigo(spec.id, 'sin identificador visible', 100)}.`
       : '- Especificación (lo pedido): no registrada.',
   ];
+  if (spec?.recorrido === 'pequeno') l.push('- Recorrido: cambio pequeño (menos documentos; las mismas comprobaciones).');
   if (spec?.aprobacion === 'verificada' && quien) {
     l.push(`- Aprobación: el registro anota una aprobación con firma local de ${codigo(quien.nombre, 'una persona cuyo nombre no se muestra', 100)}, con fecha ${codigo(quien.cuando, 'no registrada', 40)}.`);
   } else l.push('- Aprobación: el proyecto no registra de forma comprobable quién aprobó la especificación.');
@@ -301,6 +391,19 @@ function referencia(inf, ev, cadena) {
     l.push(`- Modelos anotados: ${[...new Set(nombres)].join('; ')}.`, '- El gasto calculado por Fragua nunca se comparó con una factura.');
   }
   return l;
+}
+
+/**
+ * Lo que necesita quien recoge el trabajo de otro (E6-04). El anfitrión es un dato declarado por el entorno.
+ * @param {any} ev @param {string[]} anfitriones @param {boolean|null} vigente
+ */
+function relevo(ev, anfitriones, vigente) {
+  return [
+    `- Quién la lanzó: ${ev.anfitrion ? codigo(ev.anfitrion, 'herramienta sin nombre visible', 40) : 'herramienta no anotada'}${ev.ejecutor === 'ci' ? ', en integración continua' : ''} (lo declara el entorno; no se comprueba).`,
+    ...(anfitriones.length > 0 ? [`- Herramientas que constan en la cadena: ${anfitriones.map((a) => codigo(a, 'sin nombre visible', 40)).join(', ')}.`] : []),
+    vigente === false ? '- Vigencia: la especificación ha cambiado desde esta verificación; lo que aquí consta no vale para el texto de ahora.'
+      : vigente === true ? '- Vigencia: la especificación es la misma que se verificó.' : '- Vigencia: no se puede saber si la especificación es la misma.',
+  ];
 }
 
 const GLOSARIO = [
@@ -323,7 +426,10 @@ const ORIGEN = [
   '| Comprobaciones adicionales | `evidencia.puertas` |',
   '| Fallan sin el cambio | `evidencia.honestidad.rojo_verde`, `rojoVerde` |',
   '| Errores introducidos a propósito | `mutacion` |',
+  '| Errores que las pruebas no notaron | `mutacion.sobrevivientes`; si la verificación no midió, los sucesos `ciclo:mutacion` de `.sdd/events.jsonl`, sin firma |',
+  '| Avisos graves aceptados | `avisosGraves`, `aceptacion` |',
   '| Nivel de garantía y atajos | `evidencia.garantia`, `evidencia.honestidad`, `imagen` |',
+  '| Lo que pediste | no sale del registro: criterios de la especificación, pruebas y pasos en el navegador, tal como están ahora |',
   '| Firma y borrados | comprobación de la cadena completa |',
   '| Referencia | `id`, `evidencia.sha256`, `evidencia.fragua`, `evidencia.commit`, `evidencia.pruebas`, `evidencia.spec`, `evidencia.aprobador`, `evidencia.modelos` |',
 ];
@@ -332,7 +438,7 @@ const ORIGEN = [
  * @typedef {{ ok: true, formato: number, resultado: ResultadoEntrega, informe: { id: string, sha256: string, posicion: number },
  *   cadena: { nivel: string, cabezaGuardada: string }, garantia: { registrada: string|null, mostrada: string|null },
  *   sinModeloReal: boolean, comprobado: Comprobado[], sinComprobar: SinComprobar[], texto: string,
- *   codigoSalida: number, impedimentos: { clave: string, texto: string }[] }} Entrega
+ *   vigente: boolean|null, anfitriones: string[], pedido: ReturnType<typeof loPedido>, codigoSalida: number, impedimentos: { clave: string, texto: string }[] }} Entrega
  * @typedef {{ ok: false, motivo: string, errores: { tipo: string, id: string|null, detalle: string }[] }} SinEntrega
  */
 
@@ -351,8 +457,15 @@ export function informeDeEntrega(cwd, opciones = {}) {
   const h = objeto(ev.honestidad);
   const sinModeloReal = ev.sin_modelo_real === true || h?.proveedor === 'stub' || (lista(h?.bypasses) ?? []).includes('stub');
   const { resultado, comprobado, sinComprobar } = analizar(inf, ev);
+  const vigente = specSigueIgual(cwd, objeto(ev.spec));
+  const anfitriones = cadena.anfitriones;
   const g = garantiaDe(inf, ev, resultado, sinModeloReal);
+  const pedido = loPedido(cwd, opciones.env);
 
+  const noNotados = resultado === 'incoherente' ? [] : loQueNoNotaron(cwd, inf);
+  // Lo medido al construir no es de esta verificación, pero callarlo daría a entender que no se sabe nada
+  const fuerza = sinComprobar.find((c) => c.clave === 'mutacion');
+  if (fuerza && noNotados.length > 0) fuerza.texto += ' Al construir sí se midió: está en «Errores que las pruebas no notaron».';
   const [titular, explicacion] = TITULARES[resultado];
   const pruebasBien = comprobado.some((c) => c.clave === 'pruebas' && c.estado === 'bien');
   const nivel = g.mostrada === null ? textoDeGarantia(null, 'es') : `Nivel de garantía: ${g.mostrada} (${/** @type {any} */ (NIVELES)[g.mostrada].nombre}). ${/** @type {any} */ (NIVELES)[g.mostrada].frase}`;
@@ -365,14 +478,16 @@ export function informeDeEntrega(cwd, opciones = {}) {
     `- Se comprobó: ${comprobado.length > 0 ? comprobado.map((c) => c.corto).join('; ') : 'nada'}.`,
     `- No se comprobó: ${sinComprobar.map((c) => c.corto).join('; ')}.`,
     `- ${nivel}`, '',
+    ...(pedido ? seccionDelPedido(pedido) : []),
     '## Qué se comprobó', '',
     ...(comprobado.length > 0 ? comprobado.map((c) => `- [${MARCAS[c.estado]}] ${c.texto}`) : ['Nada.']), '',
     '## Lo que no se comprobó', '',
     ...sinComprobar.map((c) => `- ${c.texto}`), '',
+    ...(noNotados.length > 0 ? ['## Errores que las pruebas no notaron', '', ...noNotados, ''] : []),
     '## Cuánto vale este resultado', '',
     ...cuantoVale(inf, ev, g, cadena, sinModeloReal), '',
     '## A qué se refiere este informe', '',
-    ...referencia(inf, ev, cadena), '',
+    ...referencia(inf, ev, cadena), ...relevo(ev, anfitriones, vigente), '',
     '## Palabras que aparecen', '',
     ...GLOSARIO, '',
     '## De dónde sale cada dato', '',
@@ -383,7 +498,8 @@ export function informeDeEntrega(cwd, opciones = {}) {
     informe: { id: String(inf.id), sha256: String(ev.sha256), posicion: cadena.informes },
     cadena: { nivel: cadena.nivel, cabezaGuardada: cadena.cabezaGuardada },
     garantia: g, sinModeloReal, comprobado, sinComprobar, texto: l.join('\n'),
-    ...permisoDeEntrega(resultado, ev, sinModeloReal),
+    vigente, anfitriones, pedido,
+    ...permisoDeEntrega(resultado, ev, sinModeloReal, vigente, pedido),
   };
 }
 

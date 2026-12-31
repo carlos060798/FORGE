@@ -1,0 +1,53 @@
+# Salida real de un ejecutor de pruebas en el entorno aislado de FORGE. NO editar a mano:
+# se regenera con `node tests/fixtures/salidas-ejecutores/capturar.mjs --lectura`.
+ejecutor: go-test
+situacion: guardia-en-llamada
+descripcion: el código bajo prueba lanza una excepción propia (cable trampa) cuando la prueba lo llama (N-02)
+version: go version go1.23.12 linux/amd64
+imagen: forge-sbx:go-a22f1736a87d579a (base golang:1.23-alpine@sha256:383395b794dffa5b53012a212365d40c8e37109a626ca30d6151c8348d380b5f; sha256:fe4c3cc0f20ef4265effb209f8889a72610fae7b1123ee73c799e99fe13627c3)
+comando: go test ./...
+lenguaje: go
+archivo_alterado: calc.go
+fecha: 2026-12-26
+codigo_salida: 1
+tiempo_agotado: false
+memoria_agotada: false
+duracion_ms: 10000
+=====STDOUT=====
+{"Time":"2026-12-26T21:14:58.417500524Z","Action":"start","Package":"demo"}
+{"Time":"2026-12-26T21:14:58.509497242Z","Action":"run","Package":"demo","Test":"TestSuma"}
+{"Time":"2026-12-26T21:14:58.50959501Z","Action":"output","Package":"demo","Test":"TestSuma","Output":"=== RUN   TestSuma\n"}
+{"Time":"2026-12-26T21:14:58.51065011Z","Action":"output","Package":"demo","Test":"TestSuma","Output":"--- PASS: TestSuma (0.00s)\n"}
+{"Time":"2026-12-26T21:14:58.510725545Z","Action":"pass","Package":"demo","Test":"TestSuma","Elapsed":0}
+{"Time":"2026-12-26T21:14:58.510744956Z","Action":"run","Package":"demo","Test":"TestEsPar"}
+{"Time":"2026-12-26T21:14:58.510749974Z","Action":"output","Package":"demo","Test":"TestEsPar","Output":"=== RUN   TestEsPar\n"}
+{"Time":"2026-12-26T21:14:58.510761159Z","Action":"output","Package":"demo","Test":"TestEsPar","Output":"--- PASS: TestEsPar (0.00s)\n"}
+{"Time":"2026-12-26T21:14:58.510765609Z","Action":"pass","Package":"demo","Test":"TestEsPar","Elapsed":0}
+{"Time":"2026-12-26T21:14:58.510770284Z","Action":"run","Package":"demo","Test":"TestFormatea"}
+{"Time":"2026-12-26T21:14:58.510773778Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"=== RUN   TestFormatea\n"}
+{"Time":"2026-12-26T21:14:58.510878823Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"--- FAIL: TestFormatea (0.00s)\n"}
+{"Time":"2026-12-26T21:14:58.513356876Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"panic: trampa [recovered]\n"}
+{"Time":"2026-12-26T21:14:58.513423381Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"\tpanic: trampa\n"}
+{"Time":"2026-12-26T21:14:58.51343255Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"\n"}
+{"Time":"2026-12-26T21:14:58.513436597Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"goroutine 5 [running]:\n"}
+{"Time":"2026-12-26T21:14:58.51408241Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"testing.tRunner.func1.2({0x52d220, 0x58ce40})\n"}
+{"Time":"2026-12-26T21:14:58.514153399Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"\t/usr/local/go/src/testing/testing.go:1632 +0x230\n"}
+{"Time":"2026-12-26T21:14:58.514164277Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"testing.tRunner.func1()\n"}
+{"Time":"2026-12-26T21:14:58.514168922Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"\t/usr/local/go/src/testing/testing.go:1635 +0x35e\n"}
+{"Time":"2026-12-26T21:14:58.514177646Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"panic({0x52d220?, 0x58ce40?})\n"}
+{"Time":"2026-12-26T21:14:58.514182454Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"\t/usr/local/go/src/runtime/panic.go:791 +0x132\n"}
+{"Time":"2026-12-26T21:14:58.514186322Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"demo.Formatea(...)\n"}
+{"Time":"2026-12-26T21:14:58.514190432Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"\t/deps/work/calc.go:15\n"}
+{"Time":"2026-12-26T21:14:58.514194353Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"demo.TestFormatea(0xc00011e820?)\n"}
+{"Time":"2026-12-26T21:14:58.514200666Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"\t/deps/work/calc_test.go:18 +0x32\n"}
+{"Time":"2026-12-26T21:14:58.514204719Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"testing.tRunner(0xc00011e820, 0x5641d8)\n"}
+{"Time":"2026-12-26T21:14:58.514212087Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"\t/usr/local/go/src/testing/testing.go:1690 +0xf4\n"}
+{"Time":"2026-12-26T21:14:58.514216424Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"created by testing.(*T).Run in goroutine 1\n"}
+{"Time":"2026-12-26T21:14:58.514219926Z","Action":"output","Package":"demo","Test":"TestFormatea","Output":"\t/usr/local/go/src/testing/testing.go:1743 +0x390\n"}
+{"Time":"2026-12-26T21:14:58.517744748Z","Action":"fail","Package":"demo","Test":"TestFormatea","Elapsed":0}
+{"Time":"2026-12-26T21:14:58.51781734Z","Action":"output","Package":"demo","Output":"FAIL\tdemo\t0.100s\n"}
+{"Time":"2026-12-26T21:14:58.517834776Z","Action":"fail","Package":"demo","Elapsed":0.1}
+
+=====STDERR=====
+
+=====FIN=====

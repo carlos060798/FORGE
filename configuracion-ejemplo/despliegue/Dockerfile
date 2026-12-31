@@ -1,6 +1,6 @@
 # Ejemplo de contenedor para el servidor MCP de Fragua por HTTP (spec 2026-12-02-mcp-desplegable; guía: docs/DESPLIEGUE.md).
 #
-# Se construye desde la RAÍZ del repositorio de Fragua (el paquete no está publicado en npm):
+# Se construye desde la RAÍZ del repositorio de Fragua (para construir desde el clon y no desde npm):
 #   docker build -f configuracion-ejemplo/despliegue/Dockerfile -t fragua-mcp .
 #
 # LÍMITE: dentro de este contenedor la herramienta `verificar` NO puede ejecutar pruebas (necesita el motor de contenedores del

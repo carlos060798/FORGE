@@ -36,6 +36,8 @@ function entornoDeCi(cuerpo) {
   writeFileSync(join(proyecto, "tests", "a.test.js"), cuerpo);
   const env = /** @type {Record<string, string>} */ ({
     VEREDICTO_PROYECTO: proyecto,
+    // Estos proyectos no tienen historial: que se exija demostrar el cambio se prueba en demostrar-en-ci-y-mcp.test.js
+    VEREDICTO_DEMOSTRAR: "false",
     VEREDICTO_INFORME: join(dir, "informe.json"),
     GITHUB_STEP_SUMMARY: join(dir, "resumen.md"),
     GITHUB_OUTPUT: join(dir, "salidas.txt"),

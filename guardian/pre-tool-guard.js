@@ -21,11 +21,10 @@
  */
 
 import { createInterface } from "node:readline";
-import { existsSync, mkdirSync, appendFileSync, readdirSync, readFileSync, realpathSync, lstatSync, readlinkSync } from "node:fs";
+import { existsSync, mkdirSync, appendFileSync, readdirSync, readFileSync, realpathSync, lstatSync, readlinkSync, writeFileSync } from "node:fs";
 import { join, resolve, dirname, basename, relative, isAbsolute } from "node:path";
 import { hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { anadirConfinado } from "./shared/escritura-confinada.js";
 
 const DEL_PLUGIN = process.argv.includes("--plugin");
 const SIN_REGISTRO = process.argv.includes("--sin-registro");
@@ -33,7 +32,28 @@ const SIN_REGISTRO = process.argv.includes("--sin-registro");
 /** Salida de emergencia: sin módulos no hay análisis, y sin análisis no se deja pasar nada. */
 function fallarCerrado(motivo) {
   try { process.stderr.write(`Fragua detuvo esta acción: el guardián no pudo evaluarla (${motivo}).\n`); } catch { /* nada más que hacer */ }
+  if (!SIN_REGISTRO) anotarSinModulos();
   process.exit(2);
+}
+
+/**
+ * Registro de `fallarCerrado`, sin los módulos del guardián (pueden ser lo que falta o lo anterior) y antes de saber la raíz con
+ * ellos. Solo un texto fijo. Sin `.sdd/` no se crea nada; no se escribe a través de una unión o un enlace; si algo falla se omite.
+ */
+function anotarSinModulos() {
+  try {
+    const raiz = String(process.env.CLAUDE_PROJECT_DIR ?? "").trim() || raizPorUbicacion() || process.cwd();
+    const sdd = join(raiz, ".sdd");
+    if (!existsSync(sdd) || lstatSync(sdd).isSymbolicLink()) return;
+    const carpeta = join(sdd, "observabilidad");
+    mkdirSync(carpeta, { recursive: true });
+    if (lstatSync(carpeta).isSymbolicLink()) return;
+    const simulacro = (process.env.FRAGUA_SIMULACRO ?? process.env.FORGE_SIMULACRO) === "1";
+    const archivo = join(carpeta, simulacro ? "dlq-simulacros.jsonl" : "dlq.jsonl");
+    const previo = lstatSync(archivo, { throwIfNoEntry: false });
+    if (previo && (previo.isSymbolicLink() || previo.nlink > 1)) return;
+    appendFileSync(archivo, JSON.stringify({ ts: new Date().toISOString(), hook: "pre-tool-guard", tool: "desconocida", input: null, error: "el guardián no pudo evaluar la acción", retryable: false }) + "\n");
+  } catch { /* sin registro */ }
 }
 
 /** @type {any} */
@@ -45,18 +65,35 @@ try {
     ...(await import("./shared/contrato.js")),
     ...(await import("./shared/config.js")),
     ...(await import("./shared/entorno.js")),
+    ...(await import("./shared/escritura-confinada.js")),
+    ...(await import("./shared/permiso-subir.js")),
   };
 } catch (e) {
   fallarCerrado(`faltan o no cargan sus módulos: ${String(/** @type {any} */ (e)?.message ?? e).slice(0, 160)}`);
 }
 const { AGENTES_SOLO_LECTURA, agenteActivo, clasificarConfiguracionProtegida, esConfiguracionProtegida, evaluarComando, esRutaCriticaDelGuardian, esSecreto, motivoDestinoProtegido,
   globTocaSecretos, motivoEscrituraDeEstado, motivoParcheSobreEstado, leerVariableRestrictiva, raizDelProyecto, leerForgeConfig, leerNivelEjecucion, dlqAppend,
-  normalizarNombreAgente, motivoSoloLectura, esLecturaSensible, buscarSecretoEnTexto, PATRONES_DE_SECRETO, identidadesDelAgente, eventoDelContrato,
+  normalizarNombreAgente, motivoSoloLectura, esLecturaSensible, buscarSecretoEnTexto, PATRONES_DE_SECRETO, identidadesDelAgente, agenteDelEvento, eventoDelContrato,
   aRutaDeWindows, esRutaCriticaOContenedora, esConfiguracionPersonalDeHerramienta, motivoReemplazoDeEstado, esArchivoPersonalDeArranque,
-  camposDeHerramienta, motivoServidoresDeclarados, esConfiguracionDelMotor, textoResultante, motivoCambioDeProteccion, motivoParcheSobreProteccion, MARCA_DE_ESTADO } = M;
+  camposDeHerramienta, motivoServidoresDeclarados, esConfiguracionDelMotor, textoResultante, motivoCambioDeProteccion, motivoParcheSobreProteccion, MARCA_DE_ESTADO,
+  motivoDecisionDePersona, esCredencialPorNombre, anadirConfinado, subidaDeRama, permiteSubir, textoSinDatosCitados, motivoBorradoDeDatos } = M;
+
+/**
+ * E1-05 (P5): ¿es `.sdd/estado.json`? Comparado normalizado (minúsculas, `..` resueltos, sin punto o espacio final ni flujo
+ * `::$DATA`): en Windows `.sdd/estado.json.` es el mismo archivo. Con un shared/ anterior a la función, se normaliza aquí.
+ * @param {string} rel
+ */
+const esElEstadoDelProyecto = typeof M.esEstadoDelProyecto === "function" ? M.esEstadoDelProyecto : (/** @type {string} */ rel) => {
+  /** @type {string[]} */ const segs = [];
+  for (const s of String(rel).replace(/\\/g, "/").toLowerCase().split("/").map((x) => x.replace(/:.*$/s, "").replace(/[ .]+$/, "") || x)) {
+    if (s === "" || s === ".") continue;
+    if (s === ".." && segs.length > 0 && segs[segs.length - 1] !== "..") segs.pop(); else segs.push(s);
+  }
+  return segs.join("/") === ".sdd/estado.json";
+};
 
 // Un shared/ instalado antes de estas funciones dejaría sin efecto la protección de Grep o el anclaje al proyecto: falla cerrado
-if (typeof globTocaSecretos !== 'function' || typeof motivoEscrituraDeEstado !== 'function' || typeof raizDelProyecto !== 'function' || typeof identidadesDelAgente !== 'function' || typeof eventoDelContrato !== 'function' || typeof motivoParcheSobreEstado !== 'function' || typeof leerVariableRestrictiva !== 'function') fallarCerrado('shared/ está desactualizado respecto al hook; ejecuta "fragua update"');
+if (typeof globTocaSecretos !== 'function' || typeof motivoEscrituraDeEstado !== 'function' || typeof raizDelProyecto !== 'function' || typeof identidadesDelAgente !== 'function' || typeof agenteDelEvento !== 'function' || typeof eventoDelContrato !== 'function' || typeof motivoParcheSobreEstado !== 'function' || typeof leerVariableRestrictiva !== 'function') fallarCerrado('shared/ está desactualizado respecto al hook; ejecuta "fragua update"');
 // Lo mismo para las reglas del endurecimiento (spec 2026-11-29-guardian-endurecimiento): sin ellas no hay lista blanca, ni lectura sensible, ni patrones comunes
 if (typeof normalizarNombreAgente !== 'function' || typeof motivoSoloLectura !== 'function' || typeof esLecturaSensible !== 'function' || typeof buscarSecretoEnTexto !== 'function' || !Array.isArray(PATRONES_DE_SECRETO)) fallarCerrado('shared/guardian-reglas.js es anterior al endurecimiento del guardián; ejecuta "fragua update"');
 // Y para las rutas de Windows (Git Bash, UNC) y los comodines (spec 2026-11-30-guardian-endurecimiento-windows)
@@ -67,6 +104,12 @@ if (typeof esConfiguracionPersonalDeHerramienta !== 'function' || typeof motivoR
 if (typeof esArchivoPersonalDeArranque !== 'function' || typeof camposDeHerramienta !== 'function' || typeof motivoServidoresDeclarados !== 'function') fallarCerrado('shared/guardian-reglas.js es anterior a las reglas de escapes, archivos de arranque y herramientas externas; ejecuta "fragua update"');
 // Y para la protección que no se baja: la configuración del proyecto y la carpeta de estado de la persona (ADR-66)
 if (typeof esConfiguracionDelMotor !== 'function' || typeof textoResultante !== 'function' || typeof motivoCambioDeProteccion !== 'function' || typeof motivoParcheSobreProteccion !== 'function' || typeof MARCA_DE_ESTADO !== 'string') fallarCerrado('shared/guardian-reglas.js es anterior a la protección de la configuración y del estado de usuario; ejecuta "fragua update"');
+
+// Y para la decisión de la persona al subir, publicar y desplegar, y los nombres de archivo de credenciales
+if (typeof motivoDecisionDePersona !== 'function' || typeof esCredencialPorNombre !== 'function') fallarCerrado('shared/guardian-reglas.js es anterior a las reglas de credenciales y de publicación; ejecuta "fragua update"');
+
+// Y para lo que borra datos (spec 2026-12-29-guardian-borrado-de-datos)
+if (typeof motivoBorradoDeDatos !== 'function') fallarCerrado('shared/guardian-reglas.js es anterior a las reglas de borrado de datos; ejecuta "fragua update"');
 
 /**
  * Carpeta del proyecto: la que da el anfitrión (CLAUDE_PROJECT_DIR) o, si no la da, el directorio de trabajo. Las rutas
@@ -187,11 +230,12 @@ const RAICES_DE_ESTADO = (() => {
   const datos = String(process.env.LOCALAPPDATA ?? "").trim();
   const bases = [datos !== "" && isAbsolute(datos) ? datos : null, CASA !== null ? join(CASA, "AppData", "Local") : null];
   for (const base of bases) if (base !== null) for (const n of ["fragua", "forge"]) anadir(join(base, n));
-  if (CASA !== null) for (const n of [".fragua", ".forge"]) { anadir(join(CASA, n, "integraciones")); anadir(join(CASA, n, "persona.json")); anadir(join(CASA, n), true); }
+  if (CASA !== null) for (const n of [".fragua", ".forge"]) { anadir(join(CASA, n, "integraciones")); anadir(join(CASA, n, "copias")); anadir(join(CASA, n, "persona.json")); anadir(join(CASA, n), true); }
   for (const variable of ["FRAGUA_HOME", "FORGE_HOME"]) {
     const dada = String(process.env[variable] ?? "").trim();
     if (dada === "") continue;
     anadir(join(resolve(dada), "integraciones"));
+    anadir(join(resolve(dada), "copias"));
     anadir(join(resolve(dada), "persona.json"));
     anadir(resolve(dada), true);
   }
@@ -296,7 +340,7 @@ const PROHIBIDOS = [
   /git\s+reflog\s+expire/,
   /git\s+gc\s+.*--prune=now/,
 
-  // Base de datos
+  // Base de datos o esquema enteros; el resto de borrados de datos los juzga `motivoBorradoDeDatos`
   /DROP\s+DATABASE\b/i,
   /DROP\s+SCHEMA\b/i,
 
@@ -323,9 +367,6 @@ const ADVERTENCIAS = [
   { re: /git\s+rebase\b/,            msg: "git rebase — reescribe historial" },
   { re: /git\s+reset\b/,             msg: "git reset — descarta cambios" },
   { re: /git\s+branch\s+-D\b/,       msg: "git branch -D — borra rama local" },
-  { re: /DROP\s+TABLE\b/i,           msg: "DROP TABLE — elimina tabla de BD" },
-  { re: /DELETE\s+FROM\b/i,          msg: "DELETE FROM — elimina filas de BD" },
-  { re: /TRUNCATE\b/i,               msg: "TRUNCATE — vacía tabla de BD" },
   { re: /npm\s+publish\b/,           msg: "npm publish — publica al registro público" },
   { re: /terraform\s+apply\b/,       msg: "terraform apply — modifica infraestructura real" },
   { re: /terraform\s+destroy\b/,     msg: "terraform destroy — destruye infraestructura" },
@@ -335,6 +376,24 @@ const ADVERTENCIAS = [
 
 // ── Patrones de secrets hardcodeados ──────────────────────────────────────
 // La lista vive en la fuente única de reglas (PATRONES_DE_SECRETO, shared/guardian-reglas.js): el hook ya no tiene copia propia.
+
+// ── Cómo hacerlo bien (spec 2026-12-28-beta4-tanda-4, CA-003-01) ──
+// La primera que casa con el motivo; la última vale para todo lo demás. No invita a repetir la orden de otra forma para colarla
+const REESCRITURAS = [
+  [/^DROP\s/i, "se perdería la base de datos o el esquema entero, con todas sus tablas. Haz antes una copia, o usa una migración que conserve los datos; si de verdad hay que borrarlo, lo ejecuta la persona en su terminal."],
+  [/--nota/, "di a la persona qué dato falta y dale la orden para que la escriba ella: fragua resume --nota \"<dato>\"."],
+  [/aceptar/, "usa --decision continuar o --decision abortar; aceptar lo ejecuta la persona en su terminal."],
+  [/cambio de carpeta/, "escribe el destino con una ruta literal (sin variables) o desde la carpeta del proyecto, sin cambiar antes de carpeta."],
+  [/sustitución|comilla invertida/, "escribe el nombre del archivo tal cual; para buscar un texto que lleve $( ) o comillas invertidas, ponlo entre comillas simples en grep o rg."],
+  [/secreto|credencial|clave|entorno|variable/i, "usa .env.example para saber qué variables hacen falta y pásalas por el entorno, sin leerlas ni mostrarlas."],
+  [/push|espejo|forzad/i, "usa la forma que no pierde trabajo (sin --force, git revert en lugar de reset) o pide a la persona que la ejecute."],
+  [/borrado|borra|find que/, "borra solo una carpeta concreta de dentro del proyecto, nombrada entera y sin comodines al principio (por ejemplo, rm -rf dist)."],
+  [/intérprete/, "para leer usa cat, grep o la herramienta de lectura; para cambiar un archivo del proyecto, la herramienta de edición."],
+  [/guardián|configuración|estado|spec_aprobado/, "no toques esos archivos: di a la persona qué cambio hace falta y que lo haga ella; la etapa avanza con fragua step."],
+  [/force|forzad|push|reset|clean|reflog|historial|rama/i, "usa la forma que no pierde trabajo (sin --force, git revert en lugar de reset) o pide a la persona que la ejecute."],
+  [/./, "di a la persona qué necesitas y por qué; ella decide si lo ejecuta."],
+];
+const comoHacerlo = (/** @type {string} */ motivo) => `Cómo hacerlo bien: ${/** @type {[RegExp, string]} */ (REESCRITURAS.find(([re]) => /** @type {RegExp} */ (re).test(motivo)))[1]}`;
 
 /** Tapa lo que parezca un secreto antes de escribirlo en un registro (C-09). */
 function redactarSecretos(texto) {
@@ -474,6 +533,15 @@ function leerSiExiste(/** @type {string} */ ruta) {
 }
 
 /**
+ * E1-05: contenido de `.sdd/estado.json` cuando la ruta dada lo nombra con otra forma (`estado.json.`, `::$DATA`). Node no lee el
+ * archivo por esas formas, pero Windows sí escribe en él: se lee también la ruta canónica del proyecto.
+ * @param {string} ruta
+ */
+function leerEstadoNombrado(ruta) {
+  return leerSiExiste(absolutaReal(ruta)) ?? leerSiExiste(join(RAIZ, ".sdd", "estado.json"));
+}
+
+/**
  * Herramientas externas (`mcp__*`) y desconocidas: lo que los nombres de sus campos dejan ver se juzga con las reglas de órdenes, secretos
  * y archivos (spec 2026-12-04-guardian-escapes-y-otras-ordenes, CA-005-01). Sin las reglas de configuración de calidad ni la lista de
  * órdenes de un agente de solo lectura: no se sabe qué hace la herramienta, y un campo `command` no siempre es una terminal.
@@ -488,7 +556,11 @@ function juzgarExterna(campos, ctx) {
     const veredicto = evaluarComando(orden, OPCIONES_REGLAS);
     if (veredicto && !(ctx.editaGuardian && /guardián/.test(veredicto.motivo))) no(`la orden que recibe la herramienta no se permite (${veredicto.motivo}).\nOrden bloqueada: ${redactarSecretos(veredicto.segmento)}`, input);
     const secreto = buscarSecretoEnTexto(orden);
-    if (secreto) no(`la orden incluye una contraseña o clave secreta escrita directamente (${secreto}).`, input);
+    if (secreto) no(`la orden incluye una contraseña o clave secreta escrita directamente (${secreto}).`, { tool: ctx.toolName });
+    const borrado = motivoBorradoDeDatos(orden);
+    if (borrado?.nivel === "persona") no(`la orden borra datos, no se puede deshacer y lo decide una persona.\nSe perdería: ${redactarSecretos(borrado.pierde)}.\nCómo seguir: ${borrado.seguir}. Si de verdad hay que borrarlo, pídele que la ejecute ella en su terminal.`, input);
+    const decide = motivoDecisionDePersona(orden);
+    if (decide) no(`${decide} lo decide una persona. Pídele que ejecute la orden en su terminal.`, input);
   }
   for (const dada of campos.rutas) {
     if (/^(?!file:)[a-z][a-z0-9+.-]+:\/\//i.test(dada)) continue;   // una dirección de red no es un archivo
@@ -496,7 +568,8 @@ function juzgarExterna(campos, ctx) {
     const relativo = relativoAlProyecto(ruta);
     const input = { file_path: relativo };
     if (esSecreto(ruta) || esSecreto(relativo)) no(`"${relativo}" es un archivo de secretos.`, input);
-    if (esLecturaSensible(ruta) || esLecturaSensible(relativo)) no(`"${relativo}" guarda credenciales (nube, npm, red o claves SSH).`, input);
+    // La regla por nombre solo decide la lectura: una herramienta que cambia el archivo puede escribirlo
+    if ((esLecturaSensible(ruta) || esLecturaSensible(relativo)) && !(campos.cambia && (esCredencialPorNombre(ruta) || esCredencialPorNombre(relativo)))) no(`"${relativo}" guarda credenciales (nube, npm, red o claves SSH).`, input);
     if (!campos.cambia) continue;
     if (!ctx.editaGuardian && ((campos.quita ? esRutaCriticaOContenedora(relativo) : esRutaCriticaDelGuardian(relativo)) || esDelPlugin(absolutaReal(ruta)))) {
       no(`"${relativo}" es parte del guardián. Un agente no lo modifica; el dueño del proyecto lo edita a mano.`, input);
@@ -510,8 +583,8 @@ function juzgarExterna(campos, ctx) {
     if (proteccion) no(`${proteccion}.`, input);
     if (esArchivoPersonalDeArranque(ruta) || esArchivoPersonalDeArranque(relativo)) no(`"${relativo}" arranca tu sesión o configura tus herramientas. Un agente no lo escribe.`, input);
     const estado = motivoEscrituraDeEstado(relativo, campos.contenidos.join("\n"))
-      ?? ((campos.reemplaza || campos.destinos.includes(dada)) && relativo.toLowerCase() === ".sdd/estado.json"
-        ? motivoReemplazoDeEstado(relativo, leerSiExiste(absolutaReal(ruta))) : null);
+      ?? ((campos.reemplaza || campos.destinos.includes(dada)) && esElEstadoDelProyecto(relativo)
+        ? motivoReemplazoDeEstado(relativo, leerEstadoNombrado(ruta)) : null);
     if (estado) no(`${estado}.`, input);
     if (ctx.agenteSoloLectura) no(`el agente "${ctx.agentName}" solo puede leer, y esta herramienta cambia archivos.`, input);
     const secreto = secretoEn(campos.contenidos);
@@ -538,6 +611,8 @@ function main(raw) {
   if (typeof event.cwd === "string" && isAbsolute(event.cwd)) {
     try { cwdDelEvento = realpathSync.native(event.cwd); } catch { /* no existe: se usa el directorio de trabajo del hook */ }
   }
+
+  marcarEjecucion();
 
   // El evento se lee con el contrato (v2, o v1 con los nombres heredados): lo que decide las reglas es una palabra del vocabulario
   // (`herr`), no el nombre que la herramienta le da a su función. N10: un evento sin herramienta no se analiza ni se deja pasar,
@@ -569,8 +644,8 @@ function main(raw) {
   // T10 (D4, propuesta): si las fuentes de identidad discrepan (FRAGUA_AGENTE, FORGE_AGENTE, CLAUDE_AGENT_NAME, `--agente`), rige la
   // más restrictiva: basta que UNA nombre a un agente de solo lectura para aplicar sus guardas. Sin ninguno, vale la de siempre.
   // N4: `Revisor`, ` REVISOR ` o `forge:revisor` son el mismo agente que `revisor`
-  const nombreSoloLectura = identidadesDelAgente().find((n) => READ_ONLY_AGENTS.has(normalizarNombreAgente(n)));
-  const agentName = nombreSoloLectura ?? agenteActivo();
+  const nombreSoloLectura = identidadesDelAgente(process.env, agenteDelEvento(event)).find((n) => READ_ONLY_AGENTS.has(normalizarNombreAgente(n)));
+  const agentName = nombreSoloLectura ?? (agenteActivo() || agenteDelEvento(event));
   const agenteSoloLectura = nombreSoloLectura !== undefined;
   // Lo fija el dueño en el entorno con el que lanza su herramienta (FRAGUA_ o FORGE_EDITAR_GUARDIAN); el agente no puede. Si las
   // dos formas discrepan, no permite.
@@ -585,7 +660,7 @@ function main(raw) {
     // demás no se les nombra una variable ajena (H17)
     const nativo = lectura.formato === 1;
     process.stderr.write(
-      `⚠️  [pre-tool-guard] FRAGUA_AGENTE${nativo ? " (o CLAUDE_AGENT_NAME)" : ""} no disponible — los guardias de agentes read-only están desactivados.\n` +
+      `⚠️  [pre-tool-guard] FRAGUA_AGENTE${nativo ? " (o CLAUDE_AGENT_NAME)" : ""} no disponible: no se sabe qué agente escribe, así que no se aplica el límite de los agentes de solo lectura. El resto de las reglas sigue activo.\n` +
       `   Vías: define FRAGUA_AGENTE con el nombre del agente activo al lanzar la herramienta${nativo ? ", usa una versión que exponga CLAUDE_AGENT_NAME en los hooks," : ""}\n` +
       `   o registra el hook con --agente <nombre> al final de su orden.\n`
     );
@@ -625,14 +700,14 @@ function main(raw) {
       // 0a'. .sdd/estado.json: no se escriben a mano spec_aprobado ni pipeline_step (aprobación de la spec y etapa del pipeline), y un
       // parche no lo borra, lo mueve ni lo vuelve a crear (H07)
       const propuesto = textosPropuestos(toolInput, true).join("\n");
-      const esElEstado = relativo.toLowerCase() === ".sdd/estado.json";
+      const esElEstado = esElEstadoDelProyecto(relativo);
       const motivoEstado = motivoEscrituraDeEstado(relativo, propuesto)
         ?? (esElEstado ? motivoParcheSobreEstado(propuesto, OPCIONES_REGLAS.aRelativa, (r) => existsSync(absolutaReal(r))) : null)
         // S-05: la herramienta de escritura reemplaza el archivo entero; si el que hay guarda la aprobación o la etapa, no se reemplaza
         // Un parche que cambia líneas (`*** Update File`, de las herramientas que parchean) no es un reemplazo: lo juzga la regla de arriba.
         // Solo se reconoce en un evento traducido (formato 2): la herramienta de escritura nativa siempre reemplaza el archivo entero.
         ?? (esElEstado && herr === "escribir" && !(lectura.formato === 2 && /^\*\*\* Update File:/m.test(propuesto))
-          ? motivoReemplazoDeEstado(relativo, leerSiExiste(absolutaReal(destinoCrudo))) : null);
+          ? motivoReemplazoDeEstado(relativo, leerEstadoNombrado(destinoCrudo)) : null);
       if (motivoEstado) {
         bloquear(`Fragua detuvo esta acción: ${motivoEstado}.`, { tool: toolName, input: { file_path: relativo } });
       }
@@ -649,7 +724,9 @@ function main(raw) {
 
       // 0c. Configuración de calidad protegida (tipos, linter, seguridad, cobertura)
       const { protegida, herramienta } = clasificarConfiguracionProtegida(relativo);
-      if (protegida) {
+      // Crear el tsconfig.json que aún no existe no relaja nada de lo que había (CA-002-05); cambiar el que existe, sí
+      const nuevo = herr === "escribir" && basename(relativo) === "tsconfig.json" && !existsSync(absolutaReal(destinoCrudo));
+      if (protegida && !nuevo) {
         bloquear(
           `Fragua detuvo esta acción: "${relativo}" es configuración protegida (${herramienta}). ` +
           `Un agente no la modifica; pídele el cambio al dueño del proyecto.`,
@@ -670,32 +747,31 @@ function main(raw) {
       const contenidoPropuesto = textosPropuestos(toolInput).join('\n');
       const violacion = verificarViolacionADR(contenidoPropuesto, patronesArquitectura);
       if (violacion) {
-        process.stderr.write(JSON.stringify({
+        bloquear(JSON.stringify({
           action: 'block',
           message: `Violación de ADR: el contenido contiene "${violacion}" que está marcado como prohibido en un ADR registrado. Revisa .sdd/arquitectura/ antes de continuar.`
-        }) + '\n');
-        process.exit(2);
+        }), { tool: toolName, input: { file_path: destinoCrudo } });
       }
     }
 
     // Agentes read-only no pueden modificar archivos
     if (agenteSoloLectura) {
-      process.stderr.write(
+      bloquear(
         `Fragua detuvo esta acción: el agente "${agentName}" solo puede leer, no modificar archivos.\n` +
-        `Si necesitas que este agente escriba código, cambia su rol en la configuración.\n`
+        `Si necesitas que este agente escriba código, cambia su rol en la configuración.`,
+        { tool: toolName, input: { file_path: destinoCrudo } }
       );
-      process.exit(2);
     }
 
     // Editar (también varias veces) sobre archivo inexistente → bloquear con mensaje útil; un cuaderno no se comprueba
     if (herr === "editar" && modo !== "cuaderno") {
       const filePath = String(toolInput?.file_path ?? toolInput?.path ?? "");
       if (filePath && filePath !== "(desconocido)" && !existsSync(filePath)) {
-        process.stderr.write(
+        bloquear(
           `Fragua detuvo esta acción: el archivo "${filePath}" no existe.\n` +
-          `Usa Write para crear archivos nuevos, o verifica la ruta antes de editar.\n`
+          `Usa Write para crear archivos nuevos, o verifica la ruta antes de editar.`,
+          { tool: toolName, input: { file_path: filePath } }
         );
-        process.exit(2);
       }
     }
 
@@ -712,12 +788,13 @@ function main(raw) {
     const contenido = String(toolInput?.content ?? toolInput?.new_string ?? "");
     const secretoEscrito = secretoEn(textosPropuestos(toolInput));
     if (secretoEscrito) {
-      process.stderr.write(
+      // En el registro va la ruta y la clase de secreto, nunca lo que se iba a escribir
+      bloquear(
         `Fragua detectó que el archivo a escribir incluye una contraseña o clave secreta (${secretoEscrito}).\n` +
         `Para proteger tu seguridad, usa variables de entorno en lugar de escribir credenciales en el código.\n` +
-        `Ejemplo: usa process.env.MI_CLAVE en vez de escribir el valor directamente.\n`
+        `Ejemplo: usa process.env.MI_CLAVE en vez de escribir el valor directamente.`,
+        { tool: toolName, input: { file_path: redactarSecretos(toolInput?.file_path ?? toolInput?.path ?? toolInput?.notebook_path ?? "") } }
       );
-      process.exit(2);
     }
 
     // verify-imports opt-in
@@ -842,7 +919,7 @@ function main(raw) {
   if (nivel === 'sandbox') {
     bloquear(
       `CircuitBreaker activo: nivel sandbox — ${toolName} bloqueado tras fallos consecutivos. Resuelve los errores antes de continuar.`,
-      { tool: toolName, input: toolInput }
+      { tool: toolName, input: { command: vistaSinSecretos(cmd, 200) } }
     );
   } else if (nivel === 'confirmado') {
     process.stderr.write(`[forge] Nivel confirmado — ${toolName} irrestricto activo\n`);
@@ -870,38 +947,77 @@ function main(raw) {
   if (veredicto && !(editaGuardian && /guardián/.test(veredicto.motivo))) {
     bloquear(
       `Fragua evitó esta acción (${veredicto.motivo}).\n` +
-      `Si estás completamente seguro de lo que haces, ejecuta el comando manualmente en tu terminal.\n` +
+      `${comoHacerlo(veredicto.motivo)}\n` +
       `Comando bloqueado: ${redactarSecretos(veredicto.segmento)}`,
       { tool: toolName, input: { command: vistaSinSecretos(cmd, 200) } }
     );
   }
 
   // ── 4. Segunda línea: las regex de siempre sobre el texto completo ──────
+  // Los patrones de búsqueda y los mensajes de commit no se ejecutan: no cuentan (CA-002-04)
+  const mirado = typeof textoSinDatosCitados === "function" ? textoSinDatosCitados(cmd) : cmd;
   for (const re of PROHIBIDOS) {
-    if (re.test(cmd)) {
-      process.stderr.write(
+    const parte = re.exec(mirado);
+    if (parte) {
+      bloquear(
         `Fragua evitó esta acción porque podría borrar o dañar archivos importantes de forma irreversible.\n` +
-        `Si estás completamente seguro de lo que haces, ejecuta el comando manualmente en tu terminal.\n` +
-        `Comando bloqueado: ${vistaSinSecretos(cmd, 120)}\n`
+        `Parte que saltó: ${vistaSinSecretos(parte[0], 80)}\n` +
+        `${comoHacerlo(parte[0])}\n` +
+        `Comando bloqueado: ${vistaSinSecretos(cmd, 120)}`,
+        { tool: toolName, input: { command: vistaSinSecretos(cmd, 200) } }
       );
-      process.exit(2);
     }
   }
 
   // ── 5. Secrets hardcodeados en el comando ──────────────────────────────
   const secretoEnComando = buscarSecretoEnTexto(cmd);
   if (secretoEnComando) {
-    process.stderr.write(
+    // La orden no se guarda: lleva el secreto
+    bloquear(
       `Fragua detectó que este comando incluye una contraseña o clave secreta escrita directamente (${secretoEnComando}).\n` +
       `Para proteger tu seguridad, usa variables de entorno en lugar de escribir credenciales en el código.\n` +
-      `Ejemplo: usa process.env.MI_CLAVE en vez de escribir el valor directamente.\n`
+      `Ejemplo: usa process.env.MI_CLAVE en vez de escribir el valor directamente.`,
+      { tool: toolName }
     );
-    process.exit(2);
+  }
+
+  // ── 5a. Borrar datos: lo decide una persona, sabiendo qué se perdería (spec 2026-12-29-guardian-borrado-de-datos) ──
+  const borrado = motivoBorradoDeDatos(cmd, { dialecto });
+  if (borrado?.nivel === "persona") {
+    const pierde = redactarSecretos(borrado.pierde);
+    if (puedePreguntar(event, lectura.formato)) {
+      preguntar(`Fragua: esta orden borra datos y no se puede deshacer. Se perdería: ${pierde}. Antes de aceptar: ${borrado.seguir}. Orden: ${vistaSinSecretos(cmd, 200)}`);
+      return; // sin process.exit: la respuesta se escribe entera antes de terminar con código 0
+    }
+    bloquear(
+      `Fragua detuvo esta acción: borra datos, no se puede deshacer y lo decide una persona.\n` +
+      `Se perdería: ${pierde}.\n` +
+      `Cómo seguir: ${borrado.seguir}. Si de verdad hay que borrarlo, no repitas la orden de otra forma: pide a la persona que la ejecute ella en su terminal.\n` +
+      `Orden: ${vistaSinSecretos(cmd, 200)}`,
+      { tool: toolName, input: { command: vistaSinSecretos(cmd, 200) } }
+    );
+  }
+
+  // ── 5b. Subir, publicar y desplegar: lo decide una persona (estándar S3) ──
+  const decide = motivoDecisionDePersona(cmd, { dialecto });
+  if (decide && !subidaConPermiso(toolInput)) {
+    if (puedePreguntar(event, lectura.formato)) {
+      preguntar(`Fragua: esto va a ${decide}; lo decides tú. Orden: ${vistaSinSecretos(cmd, 200)}`);
+      return; // sin process.exit: la respuesta se escribe entera antes de terminar con código 0
+    }
+    bloquear(
+      `Fragua detuvo esta acción: ${decide} lo decide una persona.\n` +
+      `No la repitas de otra forma: pide a la persona que la ejecute ella en su terminal.\n` +
+      (/^git\s+push\b/.test(cmd) ? `Para ramas de trabajo, ella puede dar un permiso estrecho: fragua permitir subir (docs/hooks.md).\n` : "") +
+      `Orden: ${vistaSinSecretos(cmd, 200)}`,
+      { tool: toolName, input: { command: vistaSinSecretos(cmd, 200) } }
+    );
   }
 
   // ── 6. Advertencias: avisan, pero ya no cortan la evaluación (C-02) ────
+  if (borrado) process.stderr.write(`Atención: esto borra ${redactarSecretos(borrado.pierde)}. Cómo hacerlo sin sorpresas: ${borrado.seguir}.\n`);
   for (const { re, msg } of ADVERTENCIAS) {
-    if (re.test(cmd)) {
+    if (re.test(mirado)) {
       process.stderr.write(
         `Atención: esto va a realizar una acción que no se puede deshacer fácilmente (${msg}).\n` +
         `Revisa el comando antes de confirmar: ${vistaSinSecretos(cmd, 120)}\n`
@@ -911,6 +1027,62 @@ function main(raw) {
   }
 
   process.exit(0);
+}
+
+/**
+ * Deja la fecha de la última ejecución para que `doctor` distinga «registrado» de «nunca ha corrido aquí» (CA-003-02). Sin
+ * `.sdd/` no crea nada, los simulacros no cuentan, no escribe a través de enlaces y un fallo aquí nunca cambia el veredicto.
+ */
+function marcarEjecucion() {
+  if (SIN_REGISTRO || leerVariableRestrictiva("SIMULACRO", process.env, "0") === "1") return;
+  try {
+    const sdd = join(RAIZ, ".sdd");
+    if (!existsSync(sdd) || lstatSync(sdd).isSymbolicLink()) return;
+    const carpeta = join(sdd, "observabilidad");
+    mkdirSync(carpeta, { recursive: true });
+    if (lstatSync(carpeta).isSymbolicLink()) return;
+    const archivo = join(carpeta, "guardian-marca.json");
+    const previo = lstatSync(archivo, { throwIfNoEntry: false });
+    if (previo && (previo.isSymbolicLink() || previo.nlink > 1)) return;
+    writeFileSync(archivo, JSON.stringify({ ts: new Date().toISOString() }) + "\n");
+  } catch { /* sin marca */ }
+}
+
+/** Campos de la herramienta de terminal que no cambian qué orden corre ni dónde */
+const CAMPOS_INOCUOS = new Set(["command", "description", "timeout", "run_in_background", "dangerouslyDisableSandbox"]);
+
+/**
+ * ¿Cubre esta orden el permiso estrecho de subida que concedió la persona (ADR-94)? Solo la forma exacta `git push <remoto>
+ * <rama>`. Cada subida permitida deja una línea; si no se puede anotar, no se permite.
+ * @param {any} entrada
+ */
+function subidaConPermiso(entrada) {
+  try {
+    const forma = typeof subidaDeRama === "function" && typeof permiteSubir === "function" ? subidaDeRama(String(entrada?.command ?? "").trim()) : null;
+    if (!forma || Object.keys(entrada).some((k) => !CAMPOS_INOCUOS.has(k))) return false;
+    const permiso = permiteSubir({ proyecto: RAIZ_REAL, cwd: cwdDelEvento ?? process.cwd(), ...forma });
+    if (!permiso) return false;
+    // Con --sin-registro lo anota el guardián que registra el proyecto
+    if (SIN_REGISTRO) return true;
+    const linea = { ts: new Date().toISOString(), permiso: "subir", remoto: forma.remoto, rama: forma.rama, patron: permiso.patron, caduca: permiso.caduca };
+    return anadirConfinado(RAIZ, join(RAIZ, ".sdd", "observabilidad", "guardian-permisos.jsonl"), JSON.stringify(linea) + "\n").ok === true;
+  } catch { return false; }
+}
+
+/** Pide a la persona que decida en la propia herramienta. Solo si `puedePreguntar`. @param {string} motivo */
+function preguntar(motivo) {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: motivo } }) + "\n");
+}
+
+/**
+ * ¿Puede contestarse «ask» (que la persona decida en la propia herramienta)? Solo al hook de Claude Code lanzado por ella, que lee
+ * la respuesta, y en un modo que pregunta. En cualquier otro caso se bloquea: un «ask» que nadie lee dejaría pasar la acción.
+ * `--sin-preguntar` lo pone quien lanza este archivo como proceso aparte y solo mira el código de salida.
+ * @param {any} event @param {number} formato
+ */
+function puedePreguntar(event, formato) {
+  return !process.argv.includes("--sin-preguntar") && formato === 1 && event.hook_event_name === "PreToolUse"
+    && ["default", "acceptEdits", "plan"].includes(event.permission_mode);
 }
 
 /**

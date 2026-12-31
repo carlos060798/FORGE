@@ -7,7 +7,7 @@
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, existsSync, realpathSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, existsSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -213,7 +213,16 @@ describe("CA-H08: la memoria no escribe en ~/.claude cuando la llama otra herram
     mkdirSync(suya, { recursive: true });
     const evento = { tool_name: "Write", tool_input: { file_path: join(proyecto, "src", "a.js"), content: "x" }, tool_response: "ok" };
     const env = entornoLimpio({ HOME: casa, USERPROFILE: casa, CLAUDE_PROJECT_DIR: proyecto, CLAUDE_AGENT_NAME: "tester", ...extra });
-    spawnSync(process.execPath, [MEMORIA], { cwd: proyecto, input: JSON.stringify(evento), encoding: "utf8", timeout: 60_000, env });
+    // Desde la spec 2026-12-23-identidad-y-dependencias (CA-001-08) esa copia solo se escribe si se pide; aquí se pide en todos los casos
+    const config = join(proyecto, ".sdd", "sdd.config.yaml");
+    const antes = existsSync(config) ? readFileSync(config, "utf8") : null;
+    mkdirSync(join(proyecto, ".sdd"), { recursive: true });
+    writeFileSync(config, 'memoria:\n  backend: "markdown"\n');
+    try {
+      spawnSync(process.execPath, [MEMORIA], { cwd: proyecto, input: JSON.stringify(evento), encoding: "utf8", timeout: 60_000, env });
+    } finally {
+      if (antes === null) rmSync(config); else writeFileSync(config, antes);
+    }
     return existsSync(join(suya, "memory"));
   }
   test("con FRAGUA_ANFITRION distinto de claude no se escribe en ~/.claude/projects", () => {

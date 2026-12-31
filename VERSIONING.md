@@ -187,7 +187,6 @@ Algunos componentes tienen sus propias versiones compatibles entre sí:
 | IR Schema | `.sdd/ir.json` | MAJOR si hay breaking changes |
 | SDD Config | `.sdd/sdd.config.yaml` | MINOR si hay nuevas opciones |
 | CLI API | `cli/index.js` | MAJOR si cambian argumentos |
-| Pipeline Steps | `pipeline/*/STEP.md` | MINOR si hay nuevos steps |
 | Design System tokens | `design-systems/*/tokens.json` | MINOR si hay nuevos tokens |
 
 **Ejemplo:** Si el IR schema cambia (p.ej. se agregan campos), es MINOR. Pero si se remueven campos requeridos, es MAJOR.
@@ -230,7 +229,7 @@ npm install fragua@rc      # última RC
 npm install fragua@latest  # la versión que lleve la etiqueta latest en ese momento
 ```
 
-La etiqueta `latest` no dice que la versión sea estable: dice cuál es la que npm entrega a quien instala `fragua` sin más. En la primera publicación del paquete, npm marca `latest` aunque se publique con `--tag beta`, así que `latest` apuntará a la beta `5.0.0-beta.1` hasta que se publique una versión con la etiqueta `latest` (según la documentación de npm, que `RELEASE-CHECKLIST.md` resume en «Qué pasa con `latest`»; no verificado en una publicación real).
+La etiqueta `latest` no dice que la versión sea estable: dice cuál es la que npm entrega a quien instala `fragua` sin más. En la primera publicación del paquete, npm marca `latest` aunque se publique con `--tag beta` (según la documentación de npm, que `RELEASE-CHECKLIST.md` resume en «Qué pasa con `latest`»). Esa primera publicación fue la de `5.0.0-beta.1`, el 2026-12-07; a qué versión apunta hoy `latest` se consulta con `npm view fragua dist-tags`.
 
 ---
 

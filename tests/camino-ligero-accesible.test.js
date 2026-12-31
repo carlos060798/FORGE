@@ -31,7 +31,7 @@ function proyecto(html = BUENA) {
 /** @param {string[]} argv @param {{cwd:string, terminal?:boolean}} o */
 async function correr(argv, o) {
   /** @type {string[]} */ const sal = [];
-  const codigo = await cmdComprobarSitio(argv, { cwd: o.cwd, esTerminal: () => o.terminal === true, ahora: AHORA, escribir: (t) => sal.push(t) });
+  const codigo = await cmdComprobarSitio(argv, { cwd: o.cwd, esTerminal: () => o.terminal === true, env: {}, confirmar: async () => true, ahora: AHORA, escribir: (t) => sal.push(t) });
   return { codigo, texto: sal.join("\n") };
 }
 const guardado = (/** @type {string} */ d) => JSON.parse(readFileSync(join(d, ".sdd", "sitio", "pruebas-manuales.json"), "utf8"));
@@ -168,9 +168,11 @@ describe("RF-001: declarar en el chat (sin terminal, sin firma)", () => {
 });
 
 describe("RF-002: un solo siguiente paso", () => {
-  test("CA-002-01: `status` recién instalado manda a /sdd.especificar y no a `fragua step discovery`", () => {
-    const r = cli(["status"], proyectoNode());
-    assert.match(r.stdout, /sdd\.especificar/);
+  test("CA-002-01: `status` recién instalado manda a la primera orden de la ruta guiada y no a `fragua step discovery`", () => {
+    const d = proyectoNode();
+    assert.equal(cli(["init"], d).status, 0);
+    const r = cli(["status"], d);
+    assert.match(r.stdout, /Siguiente paso: \/forge/);
     assert.doesNotMatch(r.stdout, /fragua step discovery|forge step discovery/);
   });
 
@@ -186,7 +188,7 @@ describe("RF-002: un solo siguiente paso", () => {
 describe("RF-003: la guía citada existe", () => {
   test("CA-003-01: el final de `init` cita una ruta que existe en el proyecto", () => {
     const d = proyectoNode();
-    const r = cli(["init"], d);
+    const r = cli(["init", "--detalle"], d);
     assert.equal(r.status, 0, r.stderr);
     const cita = /Gu[ií]a de 15 minutos: (\S+)/.exec(r.stdout);
     assert.ok(cita, "init debe citar la guía");
@@ -259,7 +261,8 @@ describe("RF-007: guía para personas no técnicas", () => {
     const t = readFileSync(ruta, "utf8");
     assert.match(t, /sin aprobaci[oó]n verificable/i);
     assert.match(t, /declarada por ti|declarada por la persona/i);
-    assert.match(t, /no (est[aá]|hay) (un )?paquete publicado|todav[ií]a no (est[aá] )?publicado|no est[aá] publicado/i);
+    // La beta.3 está en npm desde el 2026-12-28; la beta.4, no: la guía dice las dos cosas
+    assert.match(t, /5\.0\.0-beta\.1 est[aá] en npm desde el 2026-12-07 \(la 5\.0\.0-beta\.3 desde el 2026-12-28; la 5\.0\.0-beta\.4 a[uú]n no\)/);
     assert.match(t, /Windows/);
     assert.match(t, /Linux[^.]*experimental/i);
     assert.match(t, /no garantiza/i);

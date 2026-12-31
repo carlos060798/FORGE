@@ -81,7 +81,7 @@ export function reservarCupo(dirEstado, limites, ahora = Date.now()) {
   let liberar = null;
   for (let intento = 0; intento < 400 && liberar === null; intento++) {
     try {
-      liberar = adquirir(join(dir, 'cupos.lock'), 'El contador de uso');
+      liberar = adquirir(join(dir, 'cupos.lock'), 'El contador de uso', { breve: true });
     } catch (e) {
       if (!(e instanceof ErrorBloqueado)) break;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5 + Math.floor(Math.random() * 15));

@@ -71,7 +71,7 @@ Todo cambio DEBE partir de una necesidad del cliente.
 
 /** Ejecuta `forge init` en un directorio. Sin red, sin claves, sin Claude en el PATH. */
 function init(dir) {
-  return spawnSync(process.execPath, [CLI, "init"], { cwd: dir, encoding: "utf8", input: "", env: { ...process.env, ANTHROPIC_API_KEY: "" } });
+  return spawnSync(process.execPath, [CLI, "init", "--detalle"], { cwd: dir, encoding: "utf8", input: "", env: { ...process.env, ANTHROPIC_API_KEY: "" } });
 }
 function proyecto(archivos = {}) {
   const dir = mkdtempSync(join(tmpdir(), "forge-agentsmd-"));

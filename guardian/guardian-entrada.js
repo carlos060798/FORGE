@@ -31,8 +31,8 @@
  * Lo que NO puede hacer: si este archivo no existe o `node` no arranca, no hay nada que decidir. Eso lo cubren `doctor` y,
  * donde la herramienta lo permite, el envoltorio de la orden (`|| exit 2`; no aplica a Antigravity).
  */
-import { readFileSync, realpathSync } from "node:fs";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const USO = "Uso: node .fragua/guardian/entrada.js --anfitrion <cursor|copilot|gemini|codex|antigravity|windsurf|opencode> [--memoria|--contexto|--convenciones] [--agente <nombre>] [--salida-json]   (evento JSON por la entrada estándar; 0 permite, 2 bloquea; Antigravity y --salida-json: JSON deny y 0)";
@@ -113,6 +113,27 @@ async function terminar(args, cual, codigo, mensaje) {
   escribirYSalir(await adaptar(args, cual, codigo, mensaje));
 }
 
+/**
+ * Línea de registro de un bloqueo decidido aquí, antes de llegar al guardián. Se escribe sin cargar nada de la copia (puede ser lo
+ * dañado) y solo con un texto fijo, nunca el evento. Sin `.sdd/` no se crea nada; no se escribe a través de una unión o un enlace.
+ * Un simulacro (`guardian probar`, `doctor`) va aparte. Si algo falla se omite: el bloqueo no depende del registro.
+ * @param {string} raiz @param {string} motivo
+ */
+function anotarBloqueo(raiz, motivo) {
+  try {
+    const sdd = join(raiz, ".sdd");
+    if (!existsSync(sdd) || lstatSync(sdd).isSymbolicLink()) return;
+    const carpeta = join(sdd, "observabilidad");
+    mkdirSync(carpeta, { recursive: true });
+    if (lstatSync(carpeta).isSymbolicLink()) return;
+    const simulacro = (process.env.FRAGUA_SIMULACRO ?? process.env.FORGE_SIMULACRO) === "1";
+    const archivo = join(carpeta, simulacro ? "dlq-simulacros.jsonl" : "dlq.jsonl");
+    const previo = lstatSync(archivo, { throwIfNoEntry: false });
+    if (previo && (previo.isSymbolicLink() || previo.nlink > 1)) return;
+    appendFileSync(archivo, JSON.stringify({ ts: new Date().toISOString(), hook: "guardian-entrada", tool: "desconocida", input: null, error: motivo, retryable: false }) + "\n");
+  } catch { /* sin registro */ }
+}
+
 /** ¿Es `carpeta` la raíz o está dentro de ella? */
 function dentroDe(/** @type {string} */ raiz, /** @type {string} */ carpeta) {
   const r = relative(raiz, carpeta);
@@ -129,24 +150,29 @@ async function main() {
   const args = leerArgumentos(process.argv.slice(2));
   const cual = args.cual;
   const guardian = cual === "guardian";
-  const bloquea = (/** @type {string} */ motivo) => (guardian
-    ? terminar(args, cual, 2, `Fragua detuvo esta acción: ${motivo}`)
-    // Un hook posterior nunca bloquea: un 2 haría que la herramienta oculte el resultado (Gemini, Codex) o reintente
-    : terminar(args, cual, 0, `Fragua (${cual}): ${motivo}`));
+  // La raíz de ESTA copia (`<proyecto>/.fragua/guardian/`), para anotar los bloqueos que se deciden aquí
+  const anotar = (/** @type {string} */ motivo) => { if (guardian) anotarBloqueo(resolve(dir, "..", ".."), motivo); };
+  const bloquea = (/** @type {string} */ motivo, /** @type {string} */ registro) => {
+    anotar(registro);
+    return guardian
+      ? terminar(args, cual, 2, `Fragua detuvo esta acción: ${motivo}`)
+      // Un hook posterior nunca bloquea: un 2 haría que la herramienta oculte el resultado (Gemini, Codex) o reintente
+      : terminar(args, cual, 0, `Fragua (${cual}): ${motivo}`);
+  };
 
   try {
-    if (args.error !== null) return await terminar(args, cual, guardian ? 2 : 1, `Fragua detuvo esta acción: ${args.error}. ${USO}`);
+    if (args.error !== null) { anotar("la orden registrada del guardián trae argumentos que no entiende"); return await terminar(args, cual, guardian ? 2 : 1, `Fragua detuvo esta acción: ${args.error}. ${USO}`); }
 
     // 1. La copia está entera y es la que se instaló (el sello). Una copia vieja pero íntegra funciona.
     const { verificarCopia } = await import("./shared/sello-guardian.js");
     const v = verificarCopia(dir);
     if (v.estado !== "al-dia" && v.estado !== "vieja") {
-      return await bloquea(`el guardián instalado en .fragua/guardian está incompleto o modificado (${v.motivo}). Ejecuta \`fragua update\` para reinstalarlo.`);
+      return await bloquea(`el guardián instalado en .fragua/guardian está incompleto o modificado (${v.motivo}). Ejecuta \`fragua update\` para reinstalarlo.`, "copia del guardián incompleta o modificada");
     }
 
     // 2. Lo que se evalúa
     const { esAnfitrionConocido, evaluarEvento } = await import("./guardian-anfitrion.js");
-    if (!esAnfitrionConocido(args.anfitrion)) return await terminar(args, cual, guardian ? 2 : 1, `Fragua detuvo esta acción: anfitrión desconocido "${args.anfitrion}". ${USO}`);
+    if (!esAnfitrionConocido(args.anfitrion)) { anotar("anfitrión desconocido"); return await terminar(args, cual, guardian ? 2 : 1, `Fragua detuvo esta acción: anfitrión desconocido "${args.anfitrion}". ${USO}`); }
 
     // 3. La raíz del proyecto sale de DÓNDE ESTÁ este archivo (`<proyecto>/.fragua/guardian/`), no del directorio de trabajo
     //    ni del entorno: así las rutas críticas se miden contra el proyecto aunque el hook se lance desde otra carpeta.
@@ -188,7 +214,7 @@ async function main() {
     return await terminar(args, cual, r.codigo, aviso + r.stderr);
   } catch (e) {
     // Cualquier fallo inesperado (un módulo que no carga, FRAGUA_AGENTE y FORGE_AGENTE en conflicto…) cierra
-    return await bloquea(`el guardián de .fragua/guardian no pudo evaluar el evento: ${e instanceof Error ? e.message : String(e)}. Si la copia está dañada, ejecuta \`fragua update\`.`);
+    return await bloquea(`el guardián de .fragua/guardian no pudo evaluar el evento: ${e instanceof Error ? e.message : String(e)}. Si la copia está dañada, ejecuta \`fragua update\`.`, "el guardián no pudo evaluar el evento");
   }
 }
 

@@ -11,6 +11,7 @@
  *  - `handoffs` y `aliases` no tienen equivalente estándar: DECISIÓN: se conservan como cadenas en
  *    `metadata` (`forge-handoffs`, `forge-aliases`, con los nombres de comando originales) y se avisa;
  *    ninguna herramienta los interpreta, pero no se pierde información.
+ *  - `disable-model-invocation` es de Claude Code, que recibe el comando y no esta skill: no se copia.
  *  - El cuerpo del comando se copia sin cambios.
  *
  * Funciones puras: no tocan el disco.
@@ -145,10 +146,10 @@ export const MAX_LINEAS_CUERPO = 500;
  * de Claude los rechaza y algunas herramientas son estrictas.
  * @param {string} nombreCarpeta
  * @param {string} skillMd
- * @param {{ estricto?: boolean }} [opciones]
+ * @param {{ estricto?: boolean, camposPropios?: readonly string[] }} [opciones]  `camposPropios`: los que además admite la herramienta que lo va a leer.
  * @returns {string[]} errores (vacío si es válido)
  */
-export function validarSkill(nombreCarpeta, skillMd, { estricto = false } = {}) {
+export function validarSkill(nombreCarpeta, skillMd, { estricto = false, camposPropios = [] } = {}) {
   const errores = [];
   const { campos, bloques } = separarCabecera(skillMd);
   const nombre = sinComillas(campos.get('name') ?? '');
@@ -161,7 +162,7 @@ export function validarSkill(nombreCarpeta, skillMd, { estricto = false } = {}) 
   if (tools !== undefined && /,/.test(tools)) errores.push('allowed-tools debe separarse por espacios');
   if (estricto) {
     for (const k of [...campos.keys(), ...bloques.keys()]) {
-      if (!CAMPOS_ESTANDAR.includes(k)) errores.push(`campo fuera de estándar: "${k}"`);
+      if (!CAMPOS_ESTANDAR.includes(k) && !camposPropios.includes(k)) errores.push(`campo fuera de estándar: "${k}"`);
     }
     const compatibilidad = campos.get('compatibility');
     if (compatibilidad !== undefined && sinComillas(compatibilidad).length > MAX_COMPATIBILIDAD) {

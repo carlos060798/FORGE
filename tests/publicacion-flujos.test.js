@@ -115,7 +115,7 @@ describe("CA-003-01 a CA-003-04: el flujo de publicación", () => {
     const disparos = /^on:\n((?: {2}.*\n|\n)+)/m.exec(y)?.[1] ?? "";
     assert.deepEqual([...disparos.matchAll(/^ {2}([a-z_]+):/gm)].map((m) => m[1]), ["workflow_dispatch"]);
     const t = trabajos(y);
-    assert.deepEqual(Object.keys(t), ["comprobar", "publicar"]);
+    assert.deepEqual(Object.keys(t), ["comprobar", "publicar", "firmas"]);
     assert.match(t.publicar, /^ {4}needs: comprobar$/m);
     assert.match(t.publicar, /^ {4}environment: npm-publish$/m);
     assert.doesNotMatch(t.publicar, /actions\/checkout@|npm ci\b|npm install\b|npm i\b|npm test|\bnode scripts\//);
@@ -140,6 +140,14 @@ describe("CA-003-01 a CA-003-04: el flujo de publicación", () => {
     assert.match(t.publicar, /id-token: write/);
     assert.match(t.publicar, /sha256sum -c SUMAS\.sha256/);
     assert.match(t.publicar, /npm publish "\.\/\$paquete" --access public --tag "\$ETIQUETA" --provenance --ignore-scripts/);
+  });
+
+  test("S11: después de publicar se comprueban las firmas y la procedencia, sin identidad para publicar", () => {
+    const f = trabajos(leer("publicar.yml")).firmas;
+    assert.match(f, /^ {4}needs: publicar$/m);
+    assert.doesNotMatch(f, /id-token|environment:|actions\/checkout@|npm publish/);
+    assert.match(f, /npm install [^\n]*--ignore-scripts[^\n]*"fragua@\$\{GITHUB_REF_NAME#v\}"/);
+    assert.ok(f.indexOf("npm audit signatures") > f.indexOf("npm install "), "las firmas se miran sobre lo instalado");
   });
 
   test("CA-003-01: ninguna orden pega una entrada del lanzamiento dentro del texto que ejecuta", () => {

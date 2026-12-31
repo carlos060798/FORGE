@@ -1,13 +1,13 @@
 # Fragua con Scrum o Kanban
 
 > Tipo: Guía
-> Última revisión: 2026-12-06. Estado: propuesta, sin probar con un equipo.
+> Última revisión: 2026-12-30, contra el código de la 5.0.0-beta.4. Estado: propuesta, sin probar con un equipo.
 
 Fragua no gestiona el proceso de un equipo. Ayuda a llevar **un elemento** desde la idea hasta código con pruebas; el tablero, las reuniones y las prioridades siguen en vuestra herramienta. Esta guía dice dónde encaja. **No se ha probado con un equipo real**: es una propuesta a partir de lo que el código hace.
 
 ## Requisitos y alcance
 
-- Node >= 20, la orden `fragua` y una herramienta objetivo de esta beta (Claude Code o Codex CLI) usada en terminal; una clave de API aparte, con su coste. Windows 10/11 es la referencia; Linux es experimental y macOS está sin probar. Las demás herramientas son experimentales.
+- Node >= 20, la orden `fragua` y una herramienta objetivo de esta beta (Claude Code o Codex CLI) usada en terminal; una clave de API aparte, con su coste, o vuestra suscripción (experimental). Windows 10/11 es la referencia; Linux es experimental y macOS está sin probar. Las demás herramientas son experimentales.
 - Es una beta experimental mantenida por una persona: no la uséis como proceso de un equipo ni en producción. Lo que está probado y lo que no: [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md).
 - Cada paso de abajo se ejecuta en el `CHAT de la herramienta` (los `/sdd.*`) o en la `TERMINAL` (las órdenes `fragua`); la tabla lo indica con las comillas de código.
 
@@ -15,7 +15,7 @@ Fragua no gestiona el proceso de un equipo. Ayuda a llevar **un elemento** desde
 
 - No tiene tablero, ni backlog, ni priorización.
 - No sabe de sprints, calendarios, ceremonias ni roles.
-- No hace estimaciones, ni puntos, ni velocidad, ni gráficos de avance.
+- No estima el trabajo (solo las llamadas al modelo antes de construir, beta.4), ni puntos, ni velocidad, ni gráficos de avance.
 - No aplica límites de trabajo en curso ni calcula tiempo de entrega o de ciclo de los elementos del backlog.
 - No coordina a varias personas: su estado son archivos dentro de `.sdd/`, con una especificación activa por copia de trabajo y como mucho un ciclo en marcha en ella.
 
@@ -28,6 +28,7 @@ Fragua no gestiona el proceso de un equipo. Ayuda a llevar **un elemento** desde
 | «Listo para empezar» | `fragua aprobar spec`: lo hace una persona, y no aprueba con aclaraciones pendientes |
 | Cómo se hará | `/sdd.planificar` y `/sdd.tareas` |
 | Construcción | `/sdd.implementar`, que lanza `fragua run`: cada tarea se corrige hasta que sus pruebas pasan o se detiene para que decidáis, con tope de gasto |
+| Un fallo suelto | `fragua defecto` (beta.4): un documento corto, una prueba que lo reproduce y una firma, sin plan ni tareas |
 | Bloqueo | La tarea queda en revisión con su motivo; decide una persona con `fragua resume --decision` |
 | Dónde estamos | `/sdd.estado` en tu herramienta o `fragua status` en la terminal |
 
@@ -38,6 +39,8 @@ La especificación se aprueba entera. Si un elemento no cabe en una tanda de tra
 Que `fragua run` termine bien significa que las pruebas de cada tarea pasaron donde la especificación dijo, normalmente en tu equipo y sin aislamiento. No significa que el elemento cumpla vuestra definición de terminado. Podéis apoyaros en:
 
 - `fragua status`: cuántos criterios de la especificación tienen una prueba que los cita (citarlo no demuestra que lo prueben).
+- `fragua pedido` (beta.4): cada criterio, comprobado, no cumple, por mirar o sin comprobar.
+- `fragua vigente` (beta.4): los requisitos que rigen tras cerrar, con los que chocan.
 - `fragua verificar`: veredicto de las pruebas, y de las puertas de calidad que declaréis, en un contenedor aislado; exige Docker.
 - La [revisión automática opcional](ciclo-verificado.md#revisión-y-seguridad-opcional): consultiva, no probada con un modelo real.
 
@@ -71,14 +74,14 @@ La revisión del cambio por una persona y la aceptación del elemento siguen sie
 | Síntoma | Causa | Arreglo |
 |---|---|---|
 | `fragua aprobar spec` rechaza la orden | Se lanzó desde un agente, un script o la integración continua, o no hay spec activa | Ejecútalo una persona en su propia terminal, con la spec ya escrita |
-| `fragua run` sale con 3 | Una tarea espera una decisión humana | `fragua resume --decision continuar`, `aceptar` o `abortar` |
+| `fragua run` sale con 3 | Una tarea espera una decisión humana | `fragua resume --decision continuar`, `aceptar` o `abortar` (`aceptar` solo puede hacerlo la persona, en su terminal y tecleando un código) |
 | `fragua run` sale con 4 | Con `pruebas_en: docker` (o sin el campo), Docker no está disponible | Arranca Docker, o decide `pruebas_en: equipo` sabiendo que no hay aislamiento |
-| Un `/sdd.*` no aparece en tu herramienta | Instalaste el perfil esencial | `fragua update --perfil completo` |
+| Un `/sdd.*` no aparece en tu herramienta | Instalaste el perfil esencial | `fragua update --ruta tecnico` |
 
 Más casos: [TROUBLESHOOTING.md](TROUBLESHOOTING.md). Códigos de salida: [referencia-cli.md](referencia-cli.md).
 
 ## Próximos pasos
 
-- [examples.md](examples.md): ejemplos de uso de las órdenes, con sus límites.
+- [CASOS-DE-USO.md](CASOS-DE-USO.md): casos de uso con ejemplos y sus límites.
 - [ciclo-verificado.md](ciclo-verificado.md): qué hace el ciclo y qué no comprueba.
 - [PROBLEMAS-CONOCIDOS.md](PROBLEMAS-CONOCIDOS.md): lo que sigue sin cerrar.

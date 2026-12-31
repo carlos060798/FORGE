@@ -33,3 +33,17 @@ tests/simulaciones.test.js
 tests/instalacion-que-bloquea.test.js
 tests/recorrido-usuario-nuevo.test.js
 tests/panel-marca-y-guiado.test.js
+tests/sin-callejones.test.js
+tests/abrir.test.js
+tests/docker-lee-la-carpeta.test.js
+tests/resume-sin-proveedor.test.js
+tests/instalador-doble-clic.test.js
+tests/copia-de-trabajo.test.js
+tests/comprobar-sin-aislar.test.js
+tests/comprobar-al-terminar.test.js
+tests/pedido-navegador.test.js
+tests/pedido-lista.test.js
+tests/ejemplos-acordados.test.js
+tests/defecto.test.js
+tests/vigente.test.js
+tests/ejemplos-cruces.test.js

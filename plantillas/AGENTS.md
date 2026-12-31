@@ -22,6 +22,7 @@ Ejecútalas antes de dar un cambio por terminado. Si fallan, el cambio no está 
 | Especificaciones: qué se pidió y por qué | `.sdd/especificaciones/<id>/spec.md` |
 | Decisiones de arquitectura (ADR) | `.sdd/arquitectura/ADR-NN-*.md` |
 | Índice de especificaciones | `.sdd/INDICE.md` |
+| Diseño de la interfaz (léelo antes de tocar pantallas) | `DESIGN.md` y `.sdd/diseno/index.html`, si existen |
 
 ## Cómo se cambia algo
 

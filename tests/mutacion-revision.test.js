@@ -146,9 +146,9 @@ describe("H-02 — fallo de carga frente a fallo de prueba", () => {
     assert.equal(senalDeFallo("FAIL\n", "go"), "sin_senal");
   });
 
-  test("juzgar: pase = sobrevive; tiempo agotado = detectada; fallo sin señal = no concluyente; 137 y 139 = entorno", () => {
+  test("juzgar: pase = sobrevive; tiempo agotado = no concluyente; fallo sin señal = no concluyente; 137 y 139 = entorno", () => {
     assert.equal(juzgar(PASE, "pass", "javascript").veredicto, "sobrevive");
-    assert.deepEqual(juzgar({ exitCode: null, timedOut: true }, "timeout", "javascript"), { veredicto: "detectada", motivo: "tiempo_agotado" });
+    assert.deepEqual(juzgar({ exitCode: null, timedOut: true }, "timeout", "javascript"), { veredicto: "no_concluyente", motivo: "tiempo_agotado" });
     assert.deepEqual(juzgar(FALLO_PRUEBA, "fail", "javascript"), { veredicto: "detectada", motivo: "prueba_fallida" });
     assert.deepEqual(juzgar(FALLO_CARGA, "fail", "javascript"), { veredicto: "no_concluyente", motivo: "no_carga" });
     assert.deepEqual(juzgar({ exitCode: 1, stdout: "", stderr: "" }, "fail", "javascript"), { veredicto: "no_concluyente", motivo: "sin_senal" });
@@ -259,12 +259,13 @@ describe("H-03/H-11 — las alteraciones que no compilan no cuentan como detecta
     assert.equal(base137?.probadas, 0);
   });
 
-  test("un tiempo agotado cuenta como detectada solo si el ejecutor lo clasifica como tiempo de pruebas; un error del entorno no", async () => {
+  test("un tiempo agotado no cuenta como detectada (E2-04); un error del entorno corta la medición", async () => {
     const cwd = proyecto();
     const guion = [{ ...PASE }, { exitCode: null, timedOut: true, stdout: "", stderr: "" }, { exitCode: null, timedOut: true, infraError: true, stdout: "", stderr: "docker se colgó" }];
     const r = await medirMutacion({ cwd, archivos: ["src/suma.js"], runner: { test: async () => guion.shift() } });
-    assert.equal(r?.detectadas, 1, "el primero es un tiempo agotado de las pruebas");
-    assert.equal(r?.probadas, 1);
+    assert.equal(r?.tiempoAgotado, 1, "el primero es un tiempo agotado de las pruebas");
+    assert.equal(r?.detectadas, 0);
+    assert.equal(r?.probadas, 0);
     assert.equal(r?.motivoParcial, "infraestructura", "el segundo es del entorno: corta la medición y no cuenta");
   });
 });

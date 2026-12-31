@@ -15,6 +15,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { createHash } from 'crypto';
 import { coincide } from '../glob.js';
+import { fueraDeAlcance } from './alcance.js';
 import { revisarContenido, MAX_CONTENIDO_BYTES } from './control-salida.js';
 import { cargarPatronesDeArquitectura, violacionDeArquitectura } from './adr-prohibidos.js';
 import { leerPoliticaDestinos } from './politica-destinos.js';
@@ -89,7 +90,7 @@ export function canonica(rutaPosix) {
  * "GIT~1" puede ser el nombre corto de ".git".
  * @param {string} ruta
  */
-function esPortable(ruta) {
+export function esPortable(ruta) {
   return ruta.split(/[\\/]/).every((segmento) => {
     if (segmento === '' || segmento === '.' || segmento === '..') return true;
     if (/[<>:"|?*\u0000-\u001f]/.test(segmento)) return false;
@@ -161,20 +162,24 @@ export function huella(contenido) {
   return createHash('sha256').update(contenido).digest('hex');
 }
 
+/** Los textos de una salida que podrían ser su bloque JSON: los bloques de código y de la primera a la última llave. @param {string} salida */
+export function candidatosJson(salida) {
+  const candidatos = [];
+  for (const m of salida.matchAll(/```(?:json)?\s*\n([\s\S]*?)\n```/g)) candidatos.push(m[1]);
+  const ini = salida.indexOf('{');
+  const fin = salida.lastIndexOf('}');
+  if (ini !== -1 && fin > ini) candidatos.push(salida.slice(ini, fin + 1));
+  return candidatos;
+}
+
 /**
  * Extrae y valida el bloque de archivos de la salida de un agente.
  * @param {string} salida
  * @returns {{ ok: true, archivos: { ruta: string, contenido: string }[] } | { ok: false, error: string }}
  */
 export function extraerBloque(salida) {
-  const candidatos = [];
-  for (const m of salida.matchAll(/```(?:json)?\s*\n([\s\S]*?)\n```/g)) candidatos.push(m[1]);
-  const ini = salida.indexOf('{');
-  const fin = salida.lastIndexOf('}');
-  if (ini !== -1 && fin > ini) candidatos.push(salida.slice(ini, fin + 1));
-
   let ultimoError = 'la salida no contiene un bloque JSON';
-  for (const texto of candidatos) {
+  for (const texto of candidatosJson(salida)) {
     let json;
     try { json = JSON.parse(texto); } catch (e) { ultimoError = `JSON inválido: ${/** @type {Error} */ (e).message}`; continue; }
     if (!json || !Array.isArray(json.archivos)) { ultimoError = 'falta la lista "archivos"'; continue; }
@@ -292,8 +297,9 @@ function escribirAtomico(absoluta, contenido) {
  *
  * @param {string} cwd
  * @param {{ ruta: string, contenido: string }[]} archivos
- * @param {{ rol: 'qa'|'coder', pruebas?: string[], vetadas?: string[], antesDeEscribir?: (rutaPosix: string) => void, atomica?: boolean, politicaDestinos?: string[], rutasEscribir?: string[] }} opciones
+ * @param {{ rol: 'qa'|'coder', pruebas?: string[], vetadas?: string[], antesDeEscribir?: (rutaPosix: string) => void, atomica?: boolean, politicaDestinos?: string[], rutasEscribir?: string[], alcance?: unknown }} opciones
  *   `pruebas`: rutas (posix) de las pruebas ya escritas; inmutables para el rol `coder`.
+ *   `alcance`: la tarea; con `archivos` declarados, una ruta de implementación fuera de ellos hace que no se escriba nada (D2-08).
  *   `antesDeEscribir`: se llama con cada ruta aceptada, antes de tocar el disco (respaldo).
  *   `atomica`: escribe en un temporal junto al destino y lo renombra, de modo que un corte a mitad
  *   de la escritura deja el archivo anterior entero (lo usa el implementador por turnos, ADR-21).
@@ -313,6 +319,18 @@ export function aplicarArchivos(cwd, archivos, opciones) {
   const avisos     = [];
   const patronesAdr = cargarPatronesDeArquitectura(cwd);
   const politica   = opciones.politicaDestinos !== undefined ? { destinos_permitidos: opciones.politicaDestinos } : leerPoliticaDestinos();
+
+  // D2-08: antes de escribir nada, ¿alguna ruta de implementación queda fuera de los `archivos` de la tarea? Las pruebas
+  // tienen su propia regla y el agente de pruebas está exento (si no, toda tarea se pararía al crear sus pruebas)
+  if (opciones.alcance) {
+    const rutas = archivos.flatMap(({ ruta }) => {
+      const v = validarRuta(cwd, ruta, { vetadas: opciones.vetadas });
+      if (v.ok === false || esRutaDePrueba(v.rutaPosix) || pruebas.has(canonica(v.rutaPosix))) return [];
+      return v.rutaPosixReal ? [v.rutaPosix, v.rutaPosixReal] : [v.rutaPosix];
+    });
+    const fuera = [...new Set(fueraDeAlcance(opciones.alcance, rutas))];
+    if (fuera.length > 0) return { escritos: [], rechazados: fuera.map((ruta) => ({ ruta, motivo: 'alcance' })), avisos: [], requiereRevision: true };
+  }
 
   for (const { ruta, contenido } of archivos) {
     const v = validarRuta(cwd, ruta, { vetadas: opciones.vetadas });

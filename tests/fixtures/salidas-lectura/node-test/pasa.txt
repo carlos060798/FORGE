@@ -1,0 +1,52 @@
+# Salida real de un ejecutor de pruebas en el entorno aislado de FORGE. NO editar a mano:
+# se regenera con `node tests/fixtures/salidas-ejecutores/capturar.mjs --lectura`.
+ejecutor: node-test
+situacion: pasa
+descripcion: las pruebas pasan
+version: v22.23.4
+imagen: node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 (base node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202; sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202)
+comando: npm test
+lenguaje: javascript
+archivo_alterado: src/calc.js
+fecha: 2026-12-26
+codigo_salida: 0
+tiempo_agotado: false
+memoria_agotada: false
+duracion_ms: 5712
+=====STDOUT=====
+TAP version 13
+# Subtest: suma dos numeros
+# marca-de-captura {"a":"tests/calc.test.js","n":"suma dos numeros","e":"pasa","c":false,"f":false,"h":false}
+ok 1 - suma dos numeros
+  ---
+  duration_ms: 2.329779
+  type: 'test'
+  ...
+# Subtest: esPar reconoce los pares
+# marca-de-captura {"a":"tests/calc.test.js","n":"esPar reconoce los pares","e":"pasa","c":false,"f":false,"h":false}
+ok 2 - esPar reconoce los pares
+  ---
+  duration_ms: 0.632199
+  type: 'test'
+  ...
+# Subtest: formatea un numero
+# marca-de-captura {"a":"tests/calc.test.js","n":"formatea un numero","e":"pasa","c":false,"f":false,"h":false}
+ok 3 - formatea un numero
+  ---
+  duration_ms: 0.957796
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 554.00923
+# marca-de-captura {"fin":3,"cortados":[]}
+
+=====STDERR=====
+
+=====FIN=====

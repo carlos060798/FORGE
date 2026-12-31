@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * ast-indexer.js — Genera índice AST de archivos JS/TS del proyecto
+ * ast-indexer.js — Genera el índice de símbolos del proyecto. Cubre JavaScript; en TypeScript y JSX es una aproximación (se
+ * quitan las anotaciones antes de analizar) y lo que no se analiza se omite.
  *
  * Produce .sdd/arquitectura/ast-index.jsonl con entradas por símbolo:
  *   {"archivo":"src/auth.ts","tipo":"export","nombre":"login","linea":12,"firma":"async function login(email, password)"}
@@ -9,8 +10,8 @@
  *
  * Uso:
  *   node guardian/ast-indexer.js                    # indexa todo el proyecto
- *   node guardian/ast-indexer.js src/auth.ts        # indexa un archivo
- *   node guardian/ast-indexer.js --dir src/         # indexa un directorio
+ *   node guardian/ast-indexer.js src/auth.ts        # actualiza un archivo y conserva el resto del índice
+ *   node guardian/ast-indexer.js --dir src/         # actualiza un directorio y conserva el resto del índice
  *
  * Los agentes consultan el índice con ast-query.js en lugar de Read completo.
  * Ahorro estimado: ~60% menos tokens en fase implementar para proyectos JS/TS.
@@ -21,7 +22,7 @@ import {
   existsSync, mkdirSync, writeFileSync, readFileSync,
   readdirSync, statSync,
 } from "node:fs";
-import { join, extname, relative, basename, resolve } from "node:path";
+import { join, extname, relative, basename, resolve, sep, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { avisarEscrituraOmitida, escribirConfinado } from "./shared/escritura-confinada.js";
 
@@ -239,6 +240,28 @@ function descubrirArchivos(dir, cwd) {
   return archivos;
 }
 
+// ── Índice anterior ──────────────────────────────────────────────────────────
+
+/** ¿Es `rel` una de las rutas pedidas, o está dentro de una de ellas? (rutas relativas a la raíz; "" es la raíz entera) */
+function dentroDeLoPedido(rel, pedidas) {
+  return pedidas.some((p) => p === "" || rel === p || rel.startsWith(p + sep));
+}
+
+/** Lo que se conserva en una pasada parcial: lo que no se ha pedido y cuyo archivo sigue existiendo */
+function simbolosQueSeConservan(indiceFile, cwd, pedidas) {
+  let lineas = [];
+  try { lineas = readFileSync(indiceFile, "utf8").split("\n"); } catch { return []; }
+  const existe = new Map();
+  return lineas.flatMap((l) => {
+    try {
+      const s = JSON.parse(l);
+      if (typeof s.archivo !== "string" || dentroDeLoPedido(s.archivo, pedidas)) return [];
+      if (!existe.has(s.archivo)) existe.set(s.archivo, existsSync(resolve(cwd, s.archivo)));
+      return existe.get(s.archivo) ? [s] : [];
+    } catch { return []; }
+  });
+}
+
 // ── Main ─────────────────────────────────────────────────────────────────────
 
 function main() {
@@ -246,6 +269,13 @@ function main() {
   const args = process.argv.slice(2);
 
   let archivosAIndexar = [];
+  const indiceFile = join(cwd, ".sdd", "arquitectura", "ast-index.jsonl");
+  // Rutas pedidas, relativas a la raíz; null si se indexa el proyecto entero. Una pasada parcial no pisa lo demás.
+  let pedidas = null;
+  if (args.length > 0) {
+    const nombradas = args[0] === "--dir" && args[1] ? [args[1]] : args;
+    pedidas = nombradas.map((a) => relative(cwd, resolve(cwd, a))).filter((r) => !isAbsolute(r) && r !== ".." && !r.startsWith(`..${sep}`));
+  }
 
   if (args.length === 0) {
     // Sin args → indexar todo el proyecto
@@ -254,18 +284,16 @@ function main() {
     archivosAIndexar = descubrirArchivos(join(cwd, args[1]), cwd);
   } else {
     // Archivos específicos
-    archivosAIndexar = args.map((a) => join(cwd, a)).filter((a) => existsSync(a));
+    archivosAIndexar = args.map((a) => resolve(cwd, a)).filter((a) => existsSync(a));
   }
 
-  if (archivosAIndexar.length === 0) {
+  // Sin nada que leer no se toca el índice, salvo que una pasada parcial tenga que quitar lo que ya no está
+  if (archivosAIndexar.length === 0 && (pedidas === null || !existsSync(indiceFile))) {
     process.stderr.write("ast-indexer: no se encontraron archivos JS/TS para indexar\n");
     process.exit(0);
   }
 
-  const adrDir = join(cwd, ".sdd", "arquitectura");
-
-  const indiceFile = join(adrDir, "ast-index.jsonl");
-  const simbolosTotales = [];
+  const simbolosTotales = pedidas === null ? [] : simbolosQueSeConservan(indiceFile, cwd, pedidas);
 
   let indexados = 0;
   let omitidos = 0;
@@ -283,14 +311,7 @@ function main() {
     }
   }
 
-  // TODO: integrar deltaEncode de core/ cuando el módulo exista
-  // Si core/ast-delta.js (o similar) expone deltaEncode(oldIndex, newIndex), llamar:
-  //   const oldIndex = existsSync(indiceFile) ? readFileSync(indiceFile, 'utf8') : '';
-  //   const delta = deltaEncode(oldIndex, simbolosTotales);
-  //   writeFileSync(indiceFile, delta, 'utf8');
-  // Hasta entonces, se hace full-rebuild (comportamiento actual).
-
-  // Escribir índice (sobrescribe — el índice es regenerable)
+  // Escribir índice: el archivo se reescribe entero, con lo conservado y lo recién leído
   const lineas = simbolosTotales.map((s) => JSON.stringify(s)).join("\n");
   // Sin salir del proyecto por una unión o un enlace (tanda 3, V2-4)
   const escrito = escribirConfinado(cwd, indiceFile, lineas + (lineas ? "\n" : ""));

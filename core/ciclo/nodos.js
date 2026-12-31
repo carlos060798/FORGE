@@ -23,26 +23,37 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { leerDecision } from '../decision-tecnica.js';
 import { POR_DEFECTO } from './config.js';
-import { CONTRATO_CODER, CONTRATO_PLANNER, CONTRATO_QA } from './contratos.js';
+import { CONTRATO_CODER, CONTRATO_PLANNER, CONTRATO_QA, alPausarPorEstado, detalleDeEstado, leerEstadoDeRespuesta } from './contratos.js';
 import { huellaDeSalida } from './huella.js';
 import { ampliar, ErrorConsumo, limitarNivel, modeloEfectivo, puedeLlamar, registrar, avisoSinPrecio, trasAbortada } from './presupuesto.js';
 import { aplicarArchivos, canonica, extraerBloque, huellasAlteradas, leerArchivosDeEstado, validarRuta } from './protocolo-archivos.js';
 import { clasificar, detalleSinPruebas, sinProgreso, sinPruebasEjecutadas } from './router.js';
+import { problemaConOrdenDePruebas } from '../stack-detector.js';
 import { cola, redactar } from './redactar.js';
 import { detectarSospecha } from './sospecha.js';
 import { ejecucionQaConPuertas } from '../puertas/ciclo.js';
 import { anotarComprobacion, fotografiar, marcaDePuerta, nivelDeEjecutor } from '../evidencia/constancias.js';
 import { ejecutarNoCambiar, textoDeRegresion, validarNoCambiar } from './regresion.js';
 import { leerPuertas } from '../puertas/config.js';
-import { ejecutarPuertas } from '../puertas/ejecutar.js';
+import { categoriaDePuerta, clonar, ejecutarPuertas } from '../puertas/ejecutar.js';
 import { coderPorTurnos, modoImplementador } from './turnos.js';
+import { detalleDeAlcance, seccionDeAlcance } from './alcance.js';
+import { anotarContexto, contextoDelProyecto } from './contexto-proyecto.js';
+import { MAX_NOTAS, validarNota } from './nota.js';
+import { ejecutarRojo } from './rojo-acotado.js';
+import { estadoDeHumo } from './humo.js';
+import { ejemplosDeLaTarea, puertaDeEjemplos } from '../ejemplos/motor.js';
+import { seccionMemoria, textoDeMemoria } from './memoria-prompt.js';
 import { perfilEfectivo } from './perfiles.js';
 import { revisar } from './nodo-revision.js';
 import { DETALLE_PRUEBAS_NO_FALLAN, mutacion, refuerzo, seccionPasabanAntes, seccionPasanSinImplementacion } from './pruebas-confiables.js';
 import { listarArchivosIndexables } from '../recuperacion/indice-vectorial.js';
 import { nombreListable, comoArchivo } from './dato-no-confiable.js';
-import { actorActual } from '../actor.js';
+import { actorActual, hayTerminal } from '../actor.js';
+import { causaDeNadaEscrito, detalleDeRepetido, seccionRechazo, siguienteRechazo } from './rechazos.js';
+import { seccionDePasos } from '../pedido/para-quien-prueba.js';
 
 /** @typedef {import('./estado.js').EstadoCiclo} EstadoCiclo */
 
@@ -84,6 +95,8 @@ export async function invocar(estado, deps, presupuesto, nodo, /** @type {Petici
     return { fallo: { presupuesto, ...pedirRevision('presupuesto', nodo) } };
   }
   const r = await deps.llamar({ agente, modeloAlias: efectivo.alias, proveedorLocal: efectivo.proveedorLocal, userPrompt, extraContext, ...(clavePrompt ? { clavePrompt } : {}) });
+  // No se llamó: no cabía en el tope. Es una pausa por presupuesto, no un fallo del proveedor
+  if (!r.ok && r.topeAlcanzado) return { fallo: { presupuesto, ...pedirRevision('presupuesto', nodo, String(r.error)) } };
   if (!r.ok) {
     return { fallo: { presupuesto: trasAbortada(presupuesto, r, { precios: deps.config.precios }), ...pedirRevision('infraestructura', nodo, `El proveedor de modelos falló: ${cola(String(r.error ?? 'sin detalle'), 600)}.${r.abortada ? ' El proveedor pudo procesarla y cobrarla: se anotó una estimación del costo de entrada, y la salida no se conoce. Compara el gasto con tu factura si esto se repite.' : ''}`) } };
   }
@@ -116,28 +129,47 @@ export function modeloDeInvocacion(deps, agente, presupuesto, nivel) {
   return modeloEfectivo(limitarNivel(nivel || deps.aliasDe(agente), deps.config.motor?.nivel_maximo), presupuesto, deps.config.presupuesto.degradar_a);
 }
 
+/** Rechazos que el modelo puede corregir sabiendo el motivo (E2-01). */
+const REINTENTABLES = ['destino_nuevo', 'prueba_inmutable', 'no_es_prueba'];
+
 /**
  * Llama al agente y aplica los archivos que devuelve. Si la salida no se puede
  * interpretar, lo intenta una vez más antes de pedir revisión.
+ * @returns {Promise<{ presupuesto?: any, aplicado?: any, fallo?: any, rechazo?: import('./rechazos.js').Rechazo|null }>}
  */
 export async function generarArchivos(estado, deps, nodo, { agente, userPrompt, contrato, rol, pruebas, clavePrompt, perfil }) {
   let presupuesto = estado.presupuesto;
   let error = '';
+  // E2-01: lo último que se le rechazó a este nodo; `rechazo` es lo que se guarda (undefined: no cambia)
+  const previo = estado.rechazo?.nodo === nodo ? estado.rechazo : null;
+  if (previo && previo.veces >= 2 && !previo.avisado) {
+    return { fallo: { presupuesto, rechazo: { ...previo, avisado: true }, ...pedirRevision('salida_invalida', nodo, detalleDeRepetido(previo)) } };
+  }
+  let ultimo = previo;
+  /** @type {import('./rechazos.js').Rechazo|null|undefined} */ let rechazo;
+  const conRechazo = () => (rechazo === undefined ? {} : { rechazo });
 
   for (let intento = 0; intento < 2; intento++) {
-    const reintento = intento === 0 ? '' : `\n\n## Tu respuesta anterior no se pudo interpretar\n${error}\nResponde solo con el bloque JSON pedido.`;
+    const reintento = (intento === 0 || !error ? '' : `\n\n## Tu respuesta anterior no se pudo interpretar\n${error}\nResponde solo con el bloque JSON pedido.`)
+      + seccionRechazo(ultimo);
     const r = await invocar(estado, deps, presupuesto, nodo, {
       agente, userPrompt: userPrompt + reintento, extraContext: contrato,
       ...(clavePrompt ? { clavePrompt: clavePrompt + reintento } : {}),
     });
-    if ('fallo' in r) return { fallo: r.fallo };
+    if ('fallo' in r) return { fallo: { ...r.fallo, ...conRechazo() } };
     presupuesto = r.presupuesto;
+
+    // E2-02: «falta contexto» y «no puedo» pausan con su código, sin escribir nada y sin reintentar
+    const dicho = leerEstadoDeRespuesta(r.salida);
+    if (dicho?.estado) return { fallo: { presupuesto, ...conRechazo(), ...alPausarPorEstado(estado, dicho), ...pedirRevision('salida_invalida', nodo, detalleDeEstado(agente, dicho)) } };
+    if (dicho?.error) { error = dicho.error; continue; }
 
     const bloque = extraerBloque(r.salida);
     if (bloque.ok === false) { error = bloque.error; continue; }
 
     const aplicado = aplicarArchivos(estado.cwd, bloque.archivos, {
       rol, pruebas, vetadas: deps.vetadas,
+      ...(rol === 'coder' ? { alcance: estado.tarea } : {}),
       // M1: un implementador cuyo perfil no incluye `editar` no escribe en modo bloque tampoco
       ...(rol === 'coder' && perfil && !perfil.herramientas.includes('editar') ? { rutasEscribir: [] } : perfil?.rutasEscribir.prefijos ? { rutasEscribir: perfil.rutasEscribir.prefijos } : {}),
       antesDeEscribir: (ruta) => deps.respaldo.registrar(ruta),
@@ -152,16 +184,29 @@ export async function generarArchivos(estado, deps, nodo, { agente, userPrompt, 
     for (const aviso of aplicado.avisos ?? []) {
       deps.log.append('ciclo:contenido_aviso', { nodo, ruta: aviso.ruta, tipo: aviso.tipo, linea: aviso.linea }, { taskId: estado.taskId });
     }
-    return { presupuesto, aplicado };
+    const nuevo = siguienteRechazo(ultimo, nodo, aplicado.rechazados);
+    if (nuevo || ultimo || estado.rechazo) rechazo = nuevo;
+    ultimo = nuevo;
+    // Sin nada escrito, lo que el modelo puede corregir se reintenta una vez; lo demás lo decide una persona
+    const reintentable = nuevo && aplicado.escritos.length === 0 && (rol !== 'coder' || !aplicado.requiereRevision)
+      && aplicado.rechazados.every((x) => REINTENTABLES.includes(x.motivo));
+    if (reintentable && nuevo.veces >= 2) {
+      return { fallo: { presupuesto, rechazo: { ...nuevo, avisado: true }, ...pedirRevision('salida_invalida', nodo, detalleDeRepetido(nuevo)) } };
+    }
+    if (reintentable && intento === 0) { error = ''; continue; }
+    // Una revisión que ya detiene por esto cuenta como aviso: «continuar» concede un intento
+    if (nuevo && aplicado.requiereRevision) rechazo = { ...nuevo, avisado: true };
+    return { presupuesto, aplicado, ...conRechazo() };
   }
 
-  return { fallo: { presupuesto, ...pedirRevision('salida_invalida', nodo, `El agente "${agente}" no devolvió una salida utilizable: ${error}`) } };
+  return { fallo: { presupuesto, ...conRechazo(), ...pedirRevision('salida_invalida', nodo, `El agente "${agente}" no devolvió una salida utilizable: ${error}`) } };
 }
 
-async function textoDeContexto(estado, deps, perfil) {
+async function textoDeContexto(estado, deps, perfil, proyecto = contextoDelProyecto(estado, deps, perfil)) {
   const r = await deps.recuperar({
     cwd: estado.cwd, tarea: estado.tarea, plan: estado.plan,
-    maxBytes: Math.min(deps.config.motor.contexto_max_bytes, perfil?.contextoMaxBytes ?? Infinity), specPath: deps.specPath, vetadas: deps.vetadas,
+    // Lo aprobado cuenta dentro del tope; con los criterios completos no se repiten las líneas sueltas de la spec
+    maxBytes: Math.max(0, proyecto.tope - proyecto.bytes), specPath: proyecto.conCriterios ? undefined : deps.specPath, vetadas: deps.vetadas,
     embeddings: deps.config.motor.embeddings, embeddingsModelo: deps.config.motor.embeddings_modelo,
   });
   // Una búsqueda semántica que falla no detiene el ciclo, pero queda anotada
@@ -226,7 +271,7 @@ Cita cada identificador, tal cual, en un comentario o en el nombre de la prueba 
  * @param {{ ruta: string, motivo: string, destino?: string }[]} rechazados
  */
 export function detalleDeRevision(rechazados) {
-  const de = (...motivos) => rechazados.filter((x) => motivos.includes(x.motivo));
+  const de = (/** @type {string[]} */ ...motivos) => rechazados.filter((x) => motivos.includes(x.motivo));
   const partes = [];
   const deps = de('dependencias', 'configuracion');
   if (deps.length) partes.push(`El implementador propone cambiar dependencias o configuración que alguna herramienta ejecuta sola (${deps.map((x) => x.ruta).join(', ')}). El cambio no se aplicó: revísalo y hazlo tú si es correcto.`);
@@ -240,6 +285,10 @@ export function detalleDeRevision(rechazados) {
 const MAX_BYTES_PROPIOS = 24 * 1024;
 /** Un manifiesto (package.json, go.mod) más grande que esto no es normal: no se lee para el prompt. */
 const MAX_BYTES_MANIFIESTO = 256 * 1024;
+
+/** Pistas en un manifiesto de Python o de Go: nombres fijos, nunca texto del proyecto. */
+const MARCOS = [['fastapi', 'FastAPI'], ['django', 'Django'], ['flask', 'Flask'], ['starlette', 'Starlette'], ['gin-gonic/gin', 'Gin'], ['labstack/echo', 'Echo'], ['gofiber/fiber', 'Fiber'], ['go-chi/chi', 'Chi']];
+const BASES_DE_DATOS = [['psycopg', 'PostgreSQL'], ['asyncpg', 'PostgreSQL'], ['lib/pq', 'PostgreSQL'], ['jackc/pgx', 'PostgreSQL'], ['mysql', 'MySQL'], ['pymongo', 'MongoDB'], ['mongo-driver', 'MongoDB'], ['redis', 'Redis'], ['sqlite', 'SQLite'], ['sqlalchemy', 'SQLAlchemy']];
 
 /**
  * Nombre de dependencia seguro para el prompt: letras y cifras de cualquier alfabeto, sin espacios
@@ -300,6 +349,19 @@ export function seccionProyecto(cwd, vetadas = []) {
     const mod = /^module\s+([\w./~-]{1,200})\s*$/m.exec(gomod);
     if (mod) datos.push(`- Módulo de Go: ${mod[1]}`);
   }
+  // E4-05: Python y Go no decían lenguaje, marco ni datos. En JavaScript y TypeScript ya lo dice su manifiesto
+  const python = crudo === null ? [leerManifiesto('pyproject.toml'), leerManifiesto('requirements.txt')].filter((t) => t !== null) : [];
+  // La decisión de tecnología firmada (E4-03) manda sobre lo que se adivine de los manifiestos
+  let decision = null;
+  try { decision = leerDecision(cwd); } catch { /* ilegible: lo detienen el arranque y la firma */ }
+  if (decision) lineas.push(`- Lenguaje: ${decision.lenguaje}.`);
+  else if (python.length > 0) lineas.push('- Lenguaje: python.');
+  else if (gomod !== null) lineas.push('- Lenguaje: go.');
+  const declarado = [...python, gomod ?? ''].join('\n').toLowerCase();
+  const marco = decision?.marco ?? MARCOS.find(([pista]) => declarado.includes(pista))?.[1];
+  if (marco) datos.push(`- Marco: ${unaLinea(marco, 120)}`);
+  const base = decision?.datos ?? BASES_DE_DATOS.find(([pista]) => declarado.includes(pista))?.[1];
+  if (base) datos.push(`- Datos: ${unaLinea(base, 120)}`);
   for (const ruta of demasiado) lineas.push(`- ${ruta} es demasiado grande para leerlo (más de ${MAX_BYTES_MANIFIESTO / 1024} KiB): no se resume aquí.`);
   if (lineas.length === 0 && datos.length === 0) return '';
   const bloque = datos.length ? comoArchivo('datos de los manifiestos', datos.join('\n')) : '';
@@ -341,6 +403,7 @@ export function seccionMapa(cwd, vetadas = []) {
 function seccionImplementacionActual(estado, yaEnContexto, vetadas = []) {
   let restante = MAX_BYTES_PROPIOS;
   const partes = [];
+  /** @type {string[]} */ const omitidos = [];
   for (const { ruta } of estado.implementacion.archivos) {
     if (yaEnContexto.has(ruta)) continue;
     // La ruta viene de un punto de guardado y el disco pudo cambiar entre iteraciones: se valida otra vez,
@@ -349,11 +412,38 @@ function seccionImplementacionActual(estado, yaEnContexto, vetadas = []) {
     let contenido;
     try { contenido = fs.readFileSync(path.resolve(estado.cwd, ruta), 'utf8'); } catch { continue; }
     const bytes = Buffer.byteLength(contenido, 'utf8');
-    if (bytes > restante) { partes.push(comoArchivo(ruta, '(omitido: no cabe en el contexto)')); continue; }
+    if (bytes > restante) { omitidos.push(ruta); partes.push(comoArchivo(ruta, '(omitido: no cabe en el contexto)')); continue; }
     restante -= bytes;
     partes.push(comoArchivo(ruta, contenido));
   }
-  return partes.length ? `\n\n## Tu implementación actual (la que produjo el resultado de abajo)\n${partes.join('\n\n')}` : '';
+  return { texto: partes.length ? `\n\n## Tu implementación actual (la que produjo el resultado de abajo)\n${partes.join('\n\n')}` : '', omitidos };
+}
+
+/**
+ * E2-03: en modo bloque el implementador devuelve archivos enteros. De los que tiene que cambiar (los de la tarea y los
+ * suyos), los que existen y no le llegan enteros. Un binario no es contexto y no cuenta.
+ * @param {EstadoCiclo} estado @param {Set<string>} enteros  rutas que van completas en el contexto
+ * @param {string[]} omitidos  archivos propios que no caben @param {boolean} recortado  el contexto se recortó
+ */
+function sinEnviarEnteros(estado, enteros, omitidos, recortado, vetadas = []) {
+  const faltan = new Set(omitidos);
+  if (recortado) {
+    for (const declarado of estado.tarea.archivos ?? []) {
+      const v = validarRuta(estado.cwd, declarado, { vetadas });
+      if (v.ok !== true || enteros.has(v.rutaPosix) || estado.implementacion.archivos.some((a) => a.ruta === v.rutaPosix)) continue;
+      try {
+        const abs = path.resolve(estado.cwd, v.rutaPosix);
+        if (fs.statSync(abs).isFile() && !fs.readFileSync(abs).includes(0)) faltan.add(v.rutaPosix);
+      } catch { /* aún no existe: se crea */ }
+    }
+  }
+  return [...faltan];
+}
+
+/** ¿El fragmento lleva el archivo completo? Sin contenido aparte no se puede saber y se da por bueno. */
+function fragmentoEntero(/** @type {string} */ cwd, /** @type {{ ruta: string, contenido?: unknown }} */ f) {
+  if (typeof f.contenido !== 'string') return true;
+  try { return fs.readFileSync(path.resolve(cwd, f.ruta), 'utf8') === f.contenido; } catch { return false; }
 }
 
 /**
@@ -422,10 +512,13 @@ export function conPerfil(rolPerfil, nodo, interno) {
 // ── planner ──────────────────────────────────────────────────────────────────
 
 /** @param {EstadoCiclo} estado */
-async function plannerInterno(estado, deps, _perfil) {
+async function plannerInterno(estado, deps, perfil) {
+  const proyecto = contextoDelProyecto(estado, deps, perfil);
+  if (proyecto.fallo) return pedirRevision('salida_invalida', 'planner', proyecto.fallo);
+  anotarContexto(estado, deps, 'planner', proyecto);
   const r = await invocar(estado, deps, estado.presupuesto, 'planner', {
     agente: 'arquitecto',
-    userPrompt: `${seccionTarea(estado)}${seccionMapa(estado.cwd, deps.vetadas)}${seccionProyecto(estado.cwd, deps.vetadas)}`,
+    userPrompt: `${seccionTarea(estado)}${proyecto.texto}${seccionMapa(estado.cwd, deps.vetadas)}${seccionProyecto(estado.cwd, deps.vetadas)}\n\n## Comando de pruebas del proyecto\n${deps.testCmd}`,
     extraContext: CONTRATO_PLANNER,
   });
   if ('fallo' in r) return r.fallo;
@@ -444,18 +537,18 @@ async function plannerInterno(estado, deps, _perfil) {
     }
   } catch { /* plan por defecto */ }
 
-  return { plan, presupuesto: r.presupuesto };
+  return { plan, memoria: estado.memoria ?? textoDeMemoria(estado, deps, plan), presupuesto: r.presupuesto };
 }
 export const planner = conPerfil('planner', 'planner', plannerInterno);
 
-// ── retriever ────────────────────────────────────────────────────────────────
-
-/** @param {EstadoCiclo} estado */
-export async function retriever(estado, deps) {
-  return { contexto: (await textoDeContexto(estado, deps)).contexto };
-}
-
 // ── qa ───────────────────────────────────────────────────────────────────────
+
+/** La explicación va antes de la salida de las pruebas: se conserva su principio, no la cola. @param {unknown} stderr */
+export function motivoDelEntorno(stderr) {
+  const texto = String(stderr ?? '').split('\n--- salida')[0].trim();
+  if (!texto) return 'sin detalle';
+  return texto.length > 600 ? `${texto.slice(0, 600)}…` : texto;
+}
 
 /**
  * Escribe las pruebas y comprueba que fallan antes de que exista la implementación («rojo
@@ -470,9 +563,15 @@ async function qaInterno(estado, deps, perfil) {
   const soloComprobar = estado.rojo?.estado === 'sin_comprobar' && estado.pruebas.archivos.length > 0
     && huellasAlteradas(estado.cwd, estado.pruebas.archivos).length === 0;
   const exenta = estado.tarea.parte_de_codigo_existente === true;
+  // CA-001-11: antes de pagar al agente de pruebas; con esa orden no habrá rojo que valga
+  const sinOrden = problemaConOrdenDePruebas(estado.cwd, deps.testCmd);
+  if (sinOrden) return { rojo: null, ...pedirRevision('infraestructura', 'qa', sinOrden) };
 
-  const contexto = (await textoDeContexto(estado, deps, perfil)).texto;
-  const partes = (mapa, extra = '') => `${seccionTarea(estado)}${seccionCriterios(estado)}${seccionPlan(estado)}`
+  const proyecto = contextoDelProyecto(estado, deps, perfil);
+  if (proyecto.fallo) return pedirRevision('salida_invalida', 'qa', proyecto.fallo);
+  anotarContexto(estado, deps, 'qa', proyecto);
+  const contexto = (await textoDeContexto(estado, deps, perfil, proyecto)).texto;
+  const partes = (mapa, extra = '') => `${seccionTarea(estado)}${seccionCriterios(estado)}${seccionDePasos(estado.cwd, estado.tarea.cas ?? [])}${proyecto.texto}${seccionPlan(estado)}`
     + (contexto ? `\n\n## Contexto del proyecto\n${contexto}` : mapa)
     + seccionProyecto(estado.cwd, deps.vetadas)
     + `\n\n## Comando de pruebas del proyecto\n${deps.testCmd}`
@@ -482,12 +581,17 @@ async function qaInterno(estado, deps, perfil) {
     + extra;
 
   let presupuesto = estado.presupuesto;
+  /** @type {{ rechazo?: any }} */ let visto = {};
   /** Pide las pruebas al agente; `extra` es lo que se le añade en el reintento. */
-  const pedir = (extra = '') => generarArchivos({ ...estado, presupuesto }, deps, 'qa', {
-    agente: 'tester', userPrompt: partes(seccionMapa(estado.cwd, deps.vetadas), extra), contrato: CONTRATO_QA, rol: 'qa', pruebas: noCambiarDe(estado), perfil,
+  const pedir = async (extra = '') => {
+    const r = await generarArchivos({ ...estado, ...visto, presupuesto }, deps, 'qa', {
+    agente: 'tester', userPrompt: partes(seccionMapa(estado.cwd, deps.vetadas), extra), contrato: CONTRATO_QA, rol: 'qa', pruebas: [...noCambiarDe(estado), ...estadoDeHumo(estado.cwd, estado.tarea, deps.vetadas).rutas.filter((x) => fs.existsSync(path.join(estado.cwd, x)))], perfil,
     // El mapa cambia cuando este mismo nodo escribe las pruebas: fuera de la clave del diario
     clavePrompt: partes('', extra),
-  });
+    });
+    if (r.rechazo !== undefined) visto = { rechazo: r.rechazo };
+    return r;
+  };
 
   let archivos    = soloComprobar ? estado.pruebas.archivos : [];
   let reintentado = soloComprobar && estado.rojo?.reintentado === true;
@@ -497,17 +601,18 @@ async function qaInterno(estado, deps, perfil) {
     if ('fallo' in r) return r.fallo;
     presupuesto = r.presupuesto;
     if (r.aplicado.escritos.length === 0) {
-      return { presupuesto, ...pedirRevision('salida_invalida', 'qa', 'El agente de pruebas no escribió ninguna prueba válida.') };
+      return { presupuesto, ...visto, ...pedirRevision('salida_invalida', 'qa', `El agente de pruebas no escribió ninguna prueba válida. ${causaDeNadaEscrito(r.aplicado.rechazados)}`) };
     }
     archivos = r.aplicado.escritos;
   }
 
   for (;;) {
     const pruebas = { archivos, comando: deps.testCmd };
-    const previa  = await deps.runner.test(estado.cwd);
+    // M15: solo las pruebas nuevas, para que una ajena rota no cuente como rojo
+    const { resultado: previa, comando, acotado } = await ejecutarRojo(deps.runner, estado.cwd, deps.testCmd, archivos.map((a) => a.ruta));
     // Si el ejecutor no encuentra las pruebas recién escritas, implementar sería pagar por nada
-    if ((estado.implementacion?.archivos?.length ?? 0) === 0 && sinPruebasEjecutadas(previa, deps.testCmd)) {
-      return { pruebas, presupuesto, rojo: null, ...pedirRevision('infraestructura', 'qa', detalleSinPruebas(deps.testCmd)) };
+    if ((estado.implementacion?.archivos?.length ?? 0) === 0 && sinPruebasEjecutadas(previa, comando)) {
+      return { pruebas, presupuesto, rojo: null, ...pedirRevision('infraestructura', 'qa', detalleSinPruebas(comando)) };
     }
     const categoria = clasificar(previa, { hayPruebas: true, pruebasIntactas: true });
 
@@ -515,12 +620,12 @@ async function qaInterno(estado, deps, perfil) {
     if (categoria === 'infra_error') {
       deps.log.append('ciclo:rojo', { resultado: 'sin_comprobar', exitCode: previa.exitCode ?? null }, meta);
       return { pruebas, presupuesto, rojo: { estado: 'sin_comprobar', reintentado },
-        ...pedirRevision('infraestructura', 'qa', `No se pudo comprobar que las pruebas fallan sin implementación porque el entorno falló: ${cola(String(previa.stderr ?? ''), 400) || 'sin detalle'}. «continuar» repite la comprobación sin volver a pedir las pruebas.`) };
+        ...pedirRevision('infraestructura', 'qa', `No se pudo comprobar que las pruebas fallan sin implementación porque el entorno falló: ${motivoDelEntorno(previa.stderr)}. «continuar» repite la comprobación sin volver a pedir las pruebas.`) };
     }
     // Fallar o agotar el tiempo sin implementación es el rojo que se espera
     if (categoria !== 'pass') {
-      deps.log.append('ciclo:rojo', { resultado: 'fallan', categoria, reintentado }, meta);
-      return { pruebas, presupuesto, rojo: { estado: 'fallan', reintentado } };
+      deps.log.append('ciclo:rojo', { resultado: 'fallan', categoria, reintentado, ...(acotado ? { acotado } : {}) }, meta);
+      return { pruebas, presupuesto, ...visto, rojo: { estado: 'fallan', reintentado } };
     }
 
     deps.log.append('custom', { message: 'Aviso: las pruebas recién escritas pasan sin implementación', aviso: 'pruebas_no_fallan' }, meta);
@@ -528,22 +633,22 @@ async function qaInterno(estado, deps, perfil) {
     const yaImplementado = (estado.implementacion?.archivos?.length ?? 0) > 0;
     if (exenta || yaImplementado) {
       deps.log.append('ciclo:rojo', { resultado: 'exenta', motivo: yaImplementado ? 'ya hay implementación: las pruebas reescritas pasan contra ella' : 'la tarea declara parte_de_codigo_existente: las pruebas pueden pasar antes de implementar' }, meta);
-      return { pruebas, presupuesto, rojo: { estado: 'exenta', reintentado } };
+      return { pruebas, presupuesto, ...visto, rojo: { estado: 'exenta', reintentado } };
     }
     if (reintentado) {
-      deps.log.append('ciclo:rojo', { resultado: 'pasan', reintentado: true }, meta);
+      deps.log.append('ciclo:rojo', { resultado: 'pasan', reintentado: true, ...(acotado ? { acotado } : {}) }, meta);
       return { pruebas, presupuesto, rojo: { estado: 'pasan', reintentado: true }, ...pedirRevision('pruebas_no_fallan', 'qa', DETALLE_PRUEBAS_NO_FALLAN) };
     }
 
     // Un solo reintento, y cuenta para el presupuesto como cualquier otra llamada (CA-001-05)
-    deps.log.append('ciclo:rojo', { resultado: 'pasan', reintentado: false }, meta);
+    deps.log.append('ciclo:rojo', { resultado: 'pasan', reintentado: false, ...(acotado ? { acotado } : {}) }, meta);
     reintentado = true;
     const r = await pedir(seccionPasanSinImplementacion(estado.cwd, archivos));
     // Si el reintento no se pudo hacer, al reanudar el agente de pruebas sabrá que las anteriores pasaban
     if ('fallo' in r) return { pruebas, rojo: { estado: 'pasan', reintentado: false }, ...r.fallo };
     presupuesto = r.presupuesto;
     if (r.aplicado.escritos.length === 0) {
-      return { pruebas, presupuesto, rojo: { estado: 'pasan', reintentado: false }, ...pedirRevision('salida_invalida', 'qa', 'El agente de pruebas no escribió ninguna prueba válida al corregir unas pruebas que pasaban sin implementación.') };
+      return { pruebas, presupuesto, rojo: { estado: 'pasan', reintentado: false }, ...pedirRevision('salida_invalida', 'qa', `El agente de pruebas no escribió ninguna prueba válida al corregir unas pruebas que pasaban sin implementación. ${causaDeNadaEscrito(r.aplicado.rechazados)}`) };
     }
     const porRuta = new Map(archivos.map((a) => [canonica(a.ruta), a]));
     for (const a of r.aplicado.escritos) porRuta.set(canonica(a.ruta), a);
@@ -585,7 +690,7 @@ export async function comprobarLineaBase(estado, deps) {
   const v = validarNoCambiar(estado.cwd, declarada);
   if (v.ok === false) return { revision: true, parcial: pedirRevision('regresion', 'coder', v.error) };
   if (estado.regresion?.base === 'verde') return { revision: false, verde: false };
-  const r = await ejecutarNoCambiar({ runner: deps.runner, cwd: estado.cwd, testCmd: deps.testCmd, rutas: v.rutas, fase: 'base' });
+  const r = await ejecutarNoCambiar({ runner: deps.runner, cwd: estado.cwd, testCmd: deps.testCmd, rutas: v.rutas, fase: 'base', excluir: estado.pruebas.archivos.map((a) => a.ruta) });
   deps.log.append('ciclo:regresion', { fase: 'base', categoria: r.categoria, exitCode: r.exitCode, archivos: r.rutas.length }, { taskId: estado.taskId });
   if (r.categoria !== 'pass') return { revision: true, parcial: pedirRevision('regresion', 'coder', textoDeRegresion(r, 'base')) };
   return { revision: false, verde: true };
@@ -597,30 +702,46 @@ async function coderConModo(estado, deps, perfil) {
   // Se pidió turnos y el proveedor no admite herramientas: se detiene, no se cae a bloque (spec turnos-multiproveedor, CA-T05)
   if (elegido.modo === 'detenido') return { ...pedirRevision('infraestructura', 'coder', elegido.error), implementador: elegido.marca };
   const { modo, marca } = elegido;
+  const proyecto = contextoDelProyecto(estado, deps, perfil, { turnos: modo === 'turnos' });
+  if (proyecto.fallo) return pedirRevision('salida_invalida', 'coder', proyecto.fallo);
+  anotarContexto(estado, deps, 'coder', proyecto);
   if (modo === 'turnos') {
-    return coderPorTurnos(estado, deps, { seccionPlan, leerPruebas, seccionProyecto, seccionMapa, pedirRevision, detalleDeRevision }, perfil);
+    return coderPorTurnos(estado, deps, { seccionPlan, leerPruebas, seccionProyecto, seccionMapa, pedirRevision, detalleDeRevision, contexto: proyecto.texto }, perfil);
   }
-  return { ...(await coderEnBloque(estado, deps, perfil)), implementador: marca };
+  return { ...(await coderEnBloque(estado, deps, perfil, proyecto)), implementador: marca };
 }
 /** El perfil es del rol del nodo, no del agente: `tarea.agente` lo elige el repositorio y no cambia nada de esto. */
 export const coder = conPerfil('coder', 'coder', coderInterno);
 
-/** @param {EstadoCiclo} estado */
-async function coderEnBloque(estado, deps, perfil) {
-  const recuperado = await textoDeContexto(estado, deps, perfil);
+/**
+ * @param {EstadoCiclo} estado
+ * @param {any} deps @param {any} perfil
+ * @param {ReturnType<typeof contextoDelProyecto>} proyecto
+ */
+async function coderEnBloque(estado, deps, perfil, proyecto) {
+  const recuperado = await textoDeContexto(estado, deps, perfil, proyecto);
   const contexto = recuperado.texto;
   const ultima   = estado.ejecuciones[estado.ejecuciones.length - 1];
+
+  const enteros = new Set((recuperado.contexto?.fragmentos ?? []).filter((f) => fragmentoEntero(estado.cwd, f)).map((f) => f.ruta));
+  const propia = ultima ? seccionImplementacionActual(estado, enteros, deps.vetadas) : { texto: '', omitidos: [] };
+  const faltan = sinEnviarEnteros(estado, enteros, propia.omitidos, recuperado.contexto?.truncado === true, deps.vetadas);
+  if (faltan.length > 0) {
+    return pedirRevision('salida_invalida', 'coder', `ARCHIVO-NO-CABE: ${faltan.join(', ')} no cabe entero en el mensaje, y en modo bloque el implementador tendría que reescribirlo sin haberlo visto. No se llamó a ningún modelo. Divide el archivo o la tarea, sube motor.contexto_max_bytes en .sdd/sdd.config.yaml o usa el implementador por turnos, y continúa.`);
+  }
 
   // `volatil`: lo que este mismo nodo cambia en el disco al escribir (el mapa de archivos y su propia
   // versión anterior). Va en el prompt, pero no en la clave del diario (R3).
   const partes = (volatil) => {
-    let p = `${seccionTarea(estado)}${seccionPlan(estado)}`
+    let p = `${seccionTarea(estado)}${proyecto.texto}${seccionPlan(estado)}`
       + `\n\n## Pruebas que deben pasar (no puedes modificarlas)\n${leerPruebas(estado)}`
+      + seccionDeAlcance(estado.tarea)
       + (contexto ? `\n\n## Contexto del proyecto\n${contexto}` : (volatil ? seccionMapa(estado.cwd, deps.vetadas) : ''))
-      + seccionProyecto(estado.cwd, deps.vetadas);
+      + seccionProyecto(estado.cwd, deps.vetadas)
+      + seccionMemoria(estado.memoria)
+      + `\n\n## Comando de pruebas del proyecto\n${deps.testCmd}`;
     if (ultima) {
-      const yaEnContexto = new Set((recuperado.contexto?.fragmentos ?? []).map((f) => f.ruta));
-      if (volatil) p += seccionImplementacionActual(estado, yaEnContexto, deps.vetadas);
+      if (volatil) p += propia.texto;
       p += `\n\n## Resultado de la ejecución anterior (iteración ${ultima.iteracion}, ${ultima.categoria})`
         + `\n### Salida\n${comoArchivo('salida de las pruebas', ultima.stdoutCola || '(vacía)')}\n### Errores\n${comoArchivo('errores de las pruebas', ultima.stderrCola || '(vacío)')}`;
     }
@@ -630,15 +751,18 @@ async function coderEnBloque(estado, deps, perfil) {
 
   const r = await generarArchivos(estado, deps, 'coder', {
     agente: estado.tarea.agente, userPrompt, contrato: CONTRATO_CODER, rol: 'coder', clavePrompt: partes(false), perfil,
-    pruebas: [...estado.pruebas.archivos.map((a) => a.ruta), ...(Array.isArray(estado.tarea.no_cambiar) ? estado.tarea.no_cambiar : [])],
+    // E3-05: tampoco reescribe lo que decide la prueba de humo
+    pruebas: [...estado.pruebas.archivos.map((a) => a.ruta), ...noCambiarDe(estado), ...estadoDeHumo(estado.cwd, estado.tarea, deps.vetadas).rutas],
   });
   if ('fallo' in r) return r.fallo;
 
   // Se conserva lo ya escrito en iteraciones anteriores; lo nuevo sustituye por ruta
   const porRuta = new Map(estado.implementacion.archivos.map((a) => [a.ruta, a]));
   for (const a of r.aplicado.escritos) porRuta.set(a.ruta, a);
-  const parcial = { implementacion: { archivos: [...porRuta.values()] }, presupuesto: r.presupuesto };
+  const parcial = { implementacion: { archivos: [...porRuta.values()] }, presupuesto: r.presupuesto, ...(r.rechazo !== undefined ? { rechazo: r.rechazo } : {}) };
 
+  const fuera = r.aplicado.rechazados.filter((x) => x.motivo === 'alcance');
+  if (fuera.length > 0) return { ...parcial, ...pedirRevision('salida_invalida', 'coder', detalleDeAlcance(fuera.map((x) => x.ruta))) };
   if (r.aplicado.requiereRevision) {
     return { ...parcial, ...pedirRevision('dependencias', 'coder', detalleDeRevision(r.aplicado.rechazados)) };
   }
@@ -671,9 +795,15 @@ export async function sandbox(estado, deps) {
   const hayPuertas = declaradas.ok === true && declaradas.declarada;
   // `no_cambiar` (HU-006) se juzga como una puerta más: si alguna de esas pruebas falla, la ejecución es `fail`
   const noCambiar = estado.tarea.no_cambiar !== undefined ? validarNoCambiar(estado.cwd, estado.tarea.no_cambiar) : null;
+  // E3-05: con servidor y pantalla, la prueba de humo decide como una puerta más; sin orden no se da nada por bueno
+  const humo = estadoDeHumo(estado.cwd, estado.tarea, deps.vetadas);
+  if (humo.falta && categoriaPruebas === 'pass') return pedirRevision('puerta', 'sandbox', humo.falta);
+  // Lo que una persona acordó antes, sobre el código que ha escrito esta tarea (core/ejemplos)
+  const acordado = ejemplosDeLaTarea(estado.cwd, [...(estado.tarea.archivos ?? []), ...(estado.implementacion?.archivos ?? []).map((a) => a.ruta)]);
+  if (acordado.falta && categoriaPruebas === 'pass') return pedirRevision('puerta', 'sandbox', acordado.falta);
   const decision = await ejecucionQaConPuertas({
     categoria: categoriaPruebas,
-    puertas: hayPuertas || noCambiar ? async () => {
+    puertas: hayPuertas || noCambiar || humo.orden || acordado.ejemplos.length > 0 ? async () => {
       /** @type {any[]} */ const resultados = [];
       if (hayPuertas) resultados.push(...(await ejecutarPuertas({ puertas: declaradas.puertas, topes: declaradas.topes, runner: deps.runner, cwd: estado.cwd })).resultados);
       if (noCambiar) {
@@ -685,6 +815,12 @@ export async function sandbox(estado, deps) {
             deps.log.append('ciclo:regresion', { fase: 'regresion', categoria: rr.categoria, exitCode: rr.exitCode, archivos: rr.rutas.length }, { taskId: estado.taskId });
             return rr;
           })());
+      }
+      if (humo.orden) resultados.push(await ejecutarHumo(deps, estado, humo.orden));
+      if (acordado.ejemplos.length > 0) {
+        const e = await puertaDeEjemplos({ cwd: estado.cwd, ejemplos: acordado.ejemplos, runner: deps.runner });
+        deps.log.append('ciclo:ejemplos', { categoria: e.categoria, total: e.total, cumplen: e.cumplen }, { taskId: estado.taskId });
+        resultados.push(e);
       }
       return resultados;
     } : null,
@@ -732,6 +868,21 @@ export async function sandbox(estado, deps) {
   return parcial;
 }
 
+/** La orden de humo en el mismo ejecutor que las pruebas. Nunca lanza: un fallo del entorno es `infra_error`. @param {any} deps @param {EstadoCiclo} estado @param {string} orden */
+async function ejecutarHumo(deps, estado, orden) {
+  /** @type {any} */ let r;
+  try {
+    const clon = clonar(deps.runner, orden, 'humo', Number(deps.runner?.o?.timeoutMs) || 120_000, 8192);
+    r = await clon.test(estado.cwd);
+    if (Array.isArray(clon.copiasSinBorrar) && clon.copiasSinBorrar.length > 0 && Array.isArray(deps.runner.copiasSinBorrar)) deps.runner.copiasSinBorrar.push(...clon.copiasSinBorrar);
+  } catch (e) {
+    r = { exitCode: null, infraError: true, timedOut: false, stdout: '', stderr: e instanceof Error ? e.message : String(e) };
+  }
+  const categoria = categoriaDePuerta(r);
+  deps.log.append('ciclo:humo', { categoria, exitCode: typeof r.exitCode === 'number' ? r.exitCode : null }, { taskId: estado.taskId });
+  return { nombre: 'humo', categoria, exitCode: typeof r.exitCode === 'number' ? r.exitCode : null, salida: cola(redactar([r.stdout, r.stderr].filter(Boolean).join('\n')), 8192) };
+}
+
 // ── revision_humana ──────────────────────────────────────────────────────────
 
 /**
@@ -740,7 +891,7 @@ export async function sandbox(estado, deps) {
  *
  * @param {EstadoCiclo} estado
  * @param {any} deps
- * @param {{ decision: string, iteracionesExtra?: number, presupuestoExtra?: number }} decision
+ * @param {{ decision: string, iteracionesExtra?: number, presupuestoExtra?: number, nota?: string }} decision
  */
 export async function revisionHumana(estado, deps, decision) {
   if (!estado.revision) throw new Error('revision_humana: no hay ninguna revisión pendiente');
@@ -750,17 +901,28 @@ export async function revisionHumana(estado, deps, decision) {
 
   // `quien` es lo que el entorno declara (persona, agente o CI), no una identidad verificada (core/actor.js)
   const quien = actorActual();
-  const revision = { ...estado.revision, decision: decision.decision, ts: new Date().toISOString(), quien };
+  const ts = new Date().toISOString();
+  const revision = { ...estado.revision, decision: decision.decision, ts, quien };
 
   // Se valida ANTES de registrar nada: una decisión rechazada no deja rastro
   let presupuesto = estado.presupuesto;
   let maxIteraciones = estado.maxIteraciones;
+  let notas = estado.notas;
+  if (decision.nota !== undefined) {
+    if (decision.decision !== 'continuar') throw new Error('Una nota solo acompaña a «continuar».');
+    // También aquí, y no solo en la orden: es donde la nota entra en lo que recibe el agente
+    if (quien.tipo !== 'persona') throw new Error('La nota la escribe la persona en su terminal.');
+    const v = validarNota(decision.nota);
+    if (v.ok === false) throw new Error(v.motivo);
+    if ((notas?.length ?? 0) >= MAX_NOTAS) throw new Error(`Esta tarea ya tiene ${MAX_NOTAS} notas. Si aún le falta información, su sitio es la especificación o el plan: edítalos, fírmalos otra vez, aborta y ejecuta fragua run.`);
+    notas = [...(notas ?? []), { texto: v.texto, ts, quien: { tipo: quien.tipo, id: quien.id } }];
+  }
   if (decision.decision === 'continuar') {
     if (decision.presupuestoExtra) presupuesto = ampliar(presupuesto, decision.presupuestoExtra);
     if (decision.iteracionesExtra) maxIteraciones += Math.max(0, Math.floor(decision.iteracionesExtra));
 
     if (presupuesto.estado === 'agotado') {
-      throw new Error('El presupuesto sigue agotado: indica cuánto ampliarlo con --presupuesto-extra <USD>.');
+      throw new Error('El presupuesto sigue agotado. Si gastas dólares, amplíalo con --presupuesto-extra <USD>; si usas tu suscripción, sube el tope tú en tu terminal con fragua config set suscripcion.llamadas_dia <N> (o suscripcion.tokens_dia).');
     }
     // Siempre que se vuelva al implementador: si el motivo fue el gasto en la última iteración,
     // ampliar solo el presupuesto no puede regalar una iteración más
@@ -773,17 +935,17 @@ export async function revisionHumana(estado, deps, decision) {
     }
   }
 
-  deps.log.append('ciclo:revision_decidida', { decision: decision.decision, motivo: revision.motivo, iteracionesExtra: decision.iteracionesExtra, presupuestoExtra: decision.presupuestoExtra }, { taskId: estado.taskId, quien });
+  deps.log.append('ciclo:revision_decidida', { decision: decision.decision, motivo: revision.motivo, iteracionesExtra: decision.iteracionesExtra, presupuestoExtra: decision.presupuestoExtra, ...(decision.nota !== undefined ? { nota: notas?.at(-1)?.texto } : {}), terminal: hayTerminal() }, { taskId: estado.taskId, quien });
 
   if (decision.decision === 'abortar') {
-    const restaurado = deps.respaldo.restaurar();
+    const restaurado = typeof deps.restaurar === 'function' ? deps.restaurar() : deps.respaldo.restaurar();
     deps.log.append('custom', { message: 'Tarea abortada: archivos restaurados', ...restaurado }, { taskId: estado.taskId });
     return { revision, resultado: 'abortada' };
   }
   if (decision.decision === 'aceptar') {
     return { revision, resultado: 'aceptada_por_humano' };
   }
-  return { revision, presupuesto, maxIteraciones, resultado: 'en_curso' };
+  return { revision, presupuesto, maxIteraciones, ...(notas ? { notas } : {}), resultado: 'en_curso' };
 }
 
-export const NODOS = { planner, retriever, qa, coder, sandbox, mutacion, refuerzo, revisar, revision_humana: revisionHumana };
+export const NODOS = { planner, qa, coder, sandbox, mutacion, refuerzo, revisar, revision_humana: revisionHumana };

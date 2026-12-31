@@ -8,7 +8,7 @@ agentes:
   arquitecto:
     activo: true
     modelo: alto
-  product-designer:
+  disenador-de-producto:
     activo: true
     modelo: alto
   desarrollador-backend:
@@ -26,7 +26,7 @@ agentes:
 
 memoria:
   umbral_bytes: 50000
-  backend: markdown
+  backend: indice
 
 observabilidad:
   consumo_max_mb: 10

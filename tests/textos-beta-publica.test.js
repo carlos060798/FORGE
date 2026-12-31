@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { CLI, ejecutar, escenario, matarPendientes } from "./fixtures/ciclo-guionizado.mjs";
 import { aprobarSpecDePrueba } from "./helpers-spec-aprobada.js";
+import { buscarNavegadorInstalado } from "../core/pedido/navegador.js";
 import { motivoDeOmision } from "../scripts/copia-publica.mjs";
 import { LINEAS_LOCALES } from "../core/instalacion/gitignore.js";
 
@@ -147,8 +148,10 @@ const PAGINA = `<!doctype html>
 </html>
 `;
 
-/** Cada ejemplo marcado: cómo se produce y con qué código termina. */
-const EJEMPLOS = /** @type {Record<string, { codigo: number, correr: () => Promise<{ codigo: number | null, salida: string }> | { codigo: number | null, salida: string } }>} */ ({
+const SIN_NAVEGADOR = buscarNavegadorInstalado(tmpdir()) === null ? "necesita Chrome, Edge o Chromium" : false;
+
+/** Cada ejemplo marcado: cómo se produce y con qué código termina. `omitir`: por qué no se puede repetir en este equipo. */
+const EJEMPLOS = /** @type {Record<string, { codigo: number, omitir?: string|false, correr: () => Promise<{ codigo: number | null, salida: string }> | { codigo: number | null, salida: string } }>} */ ({
   "paso-sin-aprobacion": { codigo: 1, correr: () => {
     const p = carpeta();
     const i = fragua(p, ["init", "--integracion", "claude"]);
@@ -163,6 +166,30 @@ const EJEMPLOS = /** @type {Record<string, { codigo: number, correr: () => Promi
     const p = carpeta();
     writeFileSync(join(p.dir, "index.html"), PAGINA);
     return fragua(p, ["comprobar-sitio"]);
+  } },
+  "pedido-no-cumple": { codigo: 1, omitir: SIN_NAVEGADOR, correr: () => {
+    const p = carpeta();
+    const poner = (/** @type {string} */ r, /** @type {string} */ t) => { mkdirSync(dirname(join(p.dir, r)), { recursive: true }); writeFileSync(join(p.dir, r), t); };
+    poner(".sdd/estado.json", JSON.stringify({ schemaVersion: "1.0", pipeline_step: "code", spec_activa: "lista" }));
+    poner(".sdd/especificaciones/lista/spec.md", "# Lista de tareas\n\n- **CA-001-01** Lo que apunto sigue ahí al volver a abrir la página. [pantalla]\n- **CA-001-02** Puedo borrar una tarea.\n");
+    poner("index.html", '<!doctype html><html lang="es"><meta charset="utf-8"><title>Tareas</title><label>Nueva tarea <input id="t"></label><button id="g">Guardar</button><p id="m"></p><ul id="l"></ul><script>g.onclick=()=>{const li=document.createElement("li");li.textContent=t.value;l.append(li);m.textContent="Guardado"}</script></html>');
+    poner("tests/navegador/CA-001-01.json", JSON.stringify({ criterio: "CA-001-01", pasos: [{ abrir: "/" }, { escribir: "Comprar pan {unico}", en: "Nueva tarea" }, { pulsar: "Guardar" }, { esperar_texto: "Guardado" }, { recargar: true }, { comprobar_texto: "Comprar pan {unico}" }] }));
+    // Con una carpeta personal vacía el navegador no llega a arrancar: usa la del equipo (su perfil es temporal en cualquier caso)
+    for (const k of ["HOME", "USERPROFILE"]) if (process.env[k] !== undefined) p.env[k] = process.env[k];
+    return fragua(p, ["pedido", "--probar"]);
+  } },
+  "comprobar-demostrado": { codigo: 0, omitir: process.env.FORGE_TEST_DOCKER === "1" ? false : "necesita Docker real (FORGE_TEST_DOCKER=1)", correr: () => {
+    const p = carpeta();
+    delete p.env.DOCKER_HOST; delete p.env.DOCKER_CONTEXT;
+    for (const k of ["HOME", "USERPROFILE", "DOCKER_HOST", "DOCKER_CONTEXT"]) if (process.env[k] !== undefined) p.env[k] = process.env[k];
+    const git = (/** @type {string[]} */ ...a) => assert.equal(spawnSync("git", ["-c", "user.email=t@ejemplo.test", "-c", "user.name=t", "-c", "commit.gpgsign=false", ...a], { cwd: p.dir }).status, 0);
+    for (const d of ["src", "tests"]) mkdirSync(join(p.dir, d));
+    writeFileSync(join(p.dir, "package.json"), JSON.stringify({ name: "precios", type: "module", scripts: { test: "node --test" } }));
+    writeFileSync(join(p.dir, "src", "total.js"), "export const total = (a, b) => a - b;\n");
+    git("init", "-q", "-b", "main"); git("add", "-A"); git("commit", "-qm", "antes");
+    writeFileSync(join(p.dir, "src", "total.js"), "export const total = (a, b) => a + b;\n");
+    writeFileSync(join(p.dir, "tests", "total.test.js"), 'import { test } from "node:test";\nimport assert from "node:assert";\nimport { total } from "../src/total.js";\ntest("total", () => { assert.equal(total(2, 3), 5); });\n');
+    return fragua(p, ["comprobar"]);
   } },
   "ciclo-sin-modelo": { codigo: 0, correr: async () => {
     const e = escenario({ mutacion: "no" });
@@ -211,7 +238,7 @@ describe("R003: los ejemplos de salida son reales", () => {
   });
 
   for (const [id, ejemplo] of Object.entries(EJEMPLOS)) {
-    test(`CA-003-01: el ejemplo «${id}» lo produce la orden real`, { timeout: 300_000 }, async () => {
+    test(`CA-003-01: el ejemplo «${id}» lo produce la orden real`, { timeout: 300_000, skip: ejemplo.omitir ?? false }, async () => {
       const usos = ["README.md", "README.en.md", GUIA].flatMap((r) => ejemplosDe(leer(r)).filter((e) => e.id === id).map((e) => ({ r, ...e })));
       assert.ok(usos.length > 0, `ningún documento usa «${id}»`);
       const real = await ejemplo.correr();
@@ -219,6 +246,14 @@ describe("R003: los ejemplos de salida son reales", () => {
       for (const u of usos) assert.deepEqual(lineasInventadas(u.lineas, real.salida), [], `${u.r}:\n${real.salida}`);
     });
   }
+
+  test("AY-07: el paso a plan sin aprobar no propone forzar, ni en la orden ni en sus ejemplos", async () => {
+    const real = await EJEMPLOS["paso-sin-aprobacion"].correr();
+    assert.equal(real.codigo, 1, real.salida);
+    assert.match(real.salida, /fragua aprobar spec/);
+    assert.doesNotMatch(real.salida, /--force|Para forzar/);
+    for (const r of ["README.md", "README.en.md", "docs-site/assets/data.js"]) assert.doesNotMatch(leer(r), /Para forzar la transición/, r);
+  });
 
   test("CA-003-01: no hay marcas sin quien las compruebe", () => {
     for (const r of ["README.md", "README.en.md", GUIA]) for (const e of ejemplosDe(leer(r))) assert.ok(EJEMPLOS[e.id], `${r}: ${e.id}`);
@@ -284,7 +319,7 @@ describe("R005: opinar es fácil", () => {
 
 describe("R006: registro de cambios", () => {
   test("CA-006-01: lo no publicado empieza por una entrada del conjunto de la beta", () => {
-    const sin = leer("CHANGELOG.md").split(/^## \[Unreleased\]\n/m)[1] ?? "";
+    const sin = leer("CHANGELOG.md").split(/^## \[Unreleased\][^\n]*\n/m)[1] ?? "";
     const primera = sin.split(/^(?=### )/m).find((s) => s.startsWith("### ")) ?? "";
     assert.match(primera.split("\n")[0], /[Bb]eta pública experimental/);
     assert.ok(primera.includes("2026-12-05-textos-de-la-beta-publica"));

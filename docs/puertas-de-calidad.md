@@ -1,9 +1,9 @@
 # Puertas de calidad en `fragua verificar`
 
 > Tipo: Referencia
-> Última revisión: 2026-11-10 contra el commit 55a9dd9
+> Última revisión: 2026-12-30, contra la 5.0.0-beta.4: claves, topes, puertas que exige el modo y lugar en el ciclo. Los límites sin medir son los de la revisión del 2026-11-10
 
-Una **puerta** es una comprobación adicional que el proyecto declara (tipos, linter, seguridad, cobertura) y que corre en el **mismo contenedor sin red** que las pruebas. Decide solo el **código de salida** de su comando. Spec: `.sdd/especificaciones/2026-10-14-puertas-de-calidad-y-evidencia/` (fase B1). Corren en `fragua verificar` y, en el ciclo, dentro del nodo `sandbox`, tras las pruebas. Si una puerta no pasa, la tarea vuelve al implementador con la salida de la puerta; solo una herramienta ausente (código 127) pide revisión humana. Todavía no hay un evento `ciclo:puerta`.
+Una **puerta** es una comprobación adicional que el proyecto declara (tipos, linter, seguridad, cobertura) y que corre en el **mismo contenedor sin red** que las pruebas. Decide solo el **código de salida** de su comando. Spec: `.sdd/especificaciones/2026-10-14-puertas-de-calidad-y-evidencia/` (fase B1). Corren en `fragua verificar` y, en el ciclo, dentro del nodo `sandbox`, tras las pruebas. Si una puerta no pasa, la tarea vuelve al implementador con la salida de la puerta; solo una herramienta ausente (código 127) pide revisión humana. Todavía no hay un evento `ciclo:puerta`. En el mismo punto del ciclo corren también los ejemplos acordados (`fragua ejemplos`) y la prueba de humo ([configuration.md](configuration.md#humo)): no son puertas y no se declaran aquí.
 
 ## Declararlas
 
@@ -19,6 +19,7 @@ puertas:
 ```
 
 - Claves de comando, en este orden fijo de ejecución: `tipos`, `linter`, `seguridad`, `cobertura`. Máximo cuatro puertas.
+- **El modo de riesgo puede exigir una.** Con `modo.riesgo` en `mvp` o más, o con `modo.datos` que lo pidan ([configuration.md](configuration.md#modo)), la puerta `seguridad` es obligatoria: sin declararla, la sección es un error.
 - Claves de tope (opcionales, **solo bajan**): `timeout_s` (cada puerta), `timeout_total_s` (todas juntas), `salida_max_bytes`.
 - **Cualquier otra clave es un error con su línea**, no se ignora. No existe clave para quitar, relajar o sustituir las pruebas, el aislamiento sin red, el rojo obligatorio, la redacción ni el tope de gasto: una puerta solo añade exigencias.
 - No hay `cobertura_minima`: el umbral va dentro del comando de `cobertura` (la herramienta lo hace cumplir y sale distinto de 0 si no llega). No hay forma genérica de pasar un umbral a cualquier herramienta, y no se lee un número de la salida.
@@ -31,12 +32,12 @@ puertas:
 2. Ejecuta las pruebas. **Solo si pasan** corren las puertas, **una a una**, en el orden fijo, cada una como un clon del ejecutor de las pruebas que cambia solo el comando. `argvRun` fija sin red, sin privilegios, sin capacidades y los límites: la puerta aporta únicamente un comando.
 3. Cada puerta se clasifica por su código de salida (nunca por el texto): `pass`, `fail`, `timeout`, `infra_error` y `no_ejecutable` (código 127: la herramienta no está en la imagen; sin red no se instala, debe estar en las dependencias del proyecto). Si el aislamiento falla en una puerta no se lanzan las demás (`no_ejecutada`); si se agota el tiempo total, tampoco.
 4. Nada que no sea `pass` es éxito. Una puerta rota da `falla` (código 1) con el nombre de la puerta en el motivo; un fallo del aislamiento da `infraestructura` (código 4). Con una puerta rota no se mide la mutación.
-5. El resultado lleva un bloque opcional `puertas` (esquema `resultado-verificar` 1.2; `formato` sigue siendo 1): `declaradas`, `topes`, `ejecutadas`, `motivo`, `resultados[]` con nombre, comando redactado, categoría, código de salida, duración y salida acotada y redactada. Sin sección `puertas:` el bloque no aparece y el resultado es el de siempre.
+5. El resultado lleva un bloque opcional `puertas` (esquema `resultado-verificar`, desde la 1.2; `formato` sigue siendo 1): `declaradas`, `topes`, `ejecutadas`, `motivo`, `resultados[]` con nombre, comando redactado, categoría, código de salida, duración y salida acotada y redactada. Sin sección `puertas:` el bloque no aparece y el resultado es el de siempre.
 6. Con `--registrar`, el bloque `puertas` y un resumen en `evidencia.puertas` entran en el informe y en su `sha256`: retocar una puerta rompe la cadena (ver `docs/cadena-de-evidencia.md`).
 
 ## Criterios de aceptación sin prueba
 
-`fragua verificar --criterios` cruza los identificadores `CA-xxx-yy` de la `spec.md` activa con los `cubre_cas` de las tareas y con los archivos de prueba del proyecto. Solo lee archivos y compara texto: no llama a ningún modelo y no ejecuta nada.
+`fragua verificar --criterios` cruza los identificadores `CA-xxx-yy` de la `spec.md` activa con los `cubre_cas` de las tareas y con los archivos de prueba del proyecto. Solo lee archivos y compara texto: no llama a ningún modelo y no ejecuta nada. Para ver, con las palabras de la especificación, cuáles están comprobados de verdad: `fragua pedido`.
 
 - **sin tarea**: ninguna tarea cubre el criterio.
 - **sin prueba**: una tarea lo cubre, pero ningún archivo de prueba contiene su identificador (en un comentario o en el nombre de la prueba). El agente de pruebas recibe en su prompt los criterios de la tarea y la instrucción de citarlos.

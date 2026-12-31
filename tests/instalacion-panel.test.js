@@ -73,6 +73,10 @@ describe("CA-007: el panel que se instala y el que se anuncia son el mismo", () 
     // El panel lee la sesión del ciclo con el propio motor (spec 2026-12-05-panel-marca-y-guiado): core/ viaja entero
     cpSync(join(ROOT, "core"), join(paquete, "core"), { recursive: true });
     cpSync(join(ROOT, "package.json"), join(paquete, "package.json"));
+    // El paquete instalado trae sus dependencias declaradas; se copian (no se enlazan: borrar el temporal no debe seguirlas)
+    for (const d of Object.keys(JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).dependencies)) {
+      cpSync(join(ROOT, "node_modules", d), join(paquete, "node_modules", d), { recursive: true, dereference: true });
+    }
 
     const pagina = readFileSync(join(paquete, "ui", "index.html"), "utf8");
     const rutas = new Set([...pagina.matchAll(/\b(?:src|href)="(\/[^"]*)"/g)].map((m) => m[1]));

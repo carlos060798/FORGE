@@ -93,13 +93,15 @@ export class Respaldo {
   /**
    * Una copia que falta o un archivo que no se puede tocar no impide restaurar el resto: queda en `fallidos`
    * (que solo está presente si hubo alguno).
+   * @param {string} [solo]  una ruta del respaldo; sin ella, todas
    * @returns {{ restaurados: string[], borrados: string[], fallidos?: string[] }}
    */
-  restaurar() {
+  restaurar(solo) {
     const restaurados = [];
     const borrados    = [];
     const fallidos    = [];
     for (const { ruta, existia } of this.entradas) {
+      if (solo !== undefined && ruta !== solo) continue;
       const destino = path.join(this.cwd, ruta);
       try {
         if (existia) {

@@ -1,1 +1,0 @@
-> Tipo: Explicación · **Guía histórica**, anterior a la beta `5.0.0-beta.1`: se archivó el 2026-12-06 en [`docs/archivo/FORGE-5.0-GUIA.md`](https://github.com/carlos060798/FORGE/blob/main/docs/archivo/FORGE-5.0-GUIA.md) del repositorio (no viaja en el paquete de npm); el estado actual está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).

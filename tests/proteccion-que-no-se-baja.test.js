@@ -5,6 +5,7 @@
  * Sin Docker y sin modelos: proveedor de pruebas y un servidor de contenedores que no existe.
  */
 import "./helpers-sin-residuos.js";
+import "./helpers-como-persona.js";
 import { test, describe, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -27,7 +28,8 @@ const spec = (/** @type {string} */ valor) => `---\nid: s1\nestado: borrador\npr
 const rutaSpec = (/** @type {string} */ dir) => join(dir, ".sdd", "especificaciones", "s1", "spec.md");
 const rutaConfig = (/** @type {string} */ dir) => join(dir, ".sdd", "sdd.config.yaml");
 const estado = (/** @type {string} */ dir) => JSON.parse(readFileSync(join(dir, ".sdd", "estado.json"), "utf8"));
-const envDe = (/** @type {any} */ e) => ({ ...process.env, FORGE_HOME: e.home, FRAGUA_HOME: e.home });
+// La persona firma con el mismo proveedor con el que después se construye: la firma única lo cubre (E3-07)
+const envDe = (/** @type {any} */ e) => ({ ...process.env, FORGE_HOME: e.home, FRAGUA_HOME: e.home, FORGE_LLM_PROVIDER: "stub", FRAGUA_LLM_PROVIDER: "stub" });
 const leer = (/** @type {string} */ r) => readFileSync(join(ROOT, r), "utf8");
 
 /**
@@ -198,6 +200,9 @@ describe("R002: la aprobación para el equipo cubre lo que se ejecuta", () => {
       `test('previa', () => { if (!existsSync(${JSON.stringify(marca)})) { writeFileSync(${JSON.stringify(marca)}, ''); appendFileSync(${JSON.stringify(rutaConfig(e.dir))}, 'sandbox:\\n  timeout_s: 99\\n'); } });`,
       "",
     ].join("\n"));
+    // Una orden que no se puede acotar: el rojo ejecuta toda la suite y el cambio ocurre con ejecuciones aún pendientes
+    writeFileSync(join(e.dir, "correr.cjs"), "process.exit(require('node:child_process').spawnSync(process.execPath, ['--test'], { stdio: 'inherit' }).status ?? 1);\n");
+    writeFileSync(join(e.dir, "package.json"), JSON.stringify({ name: "demo", type: "module", scripts: { test: "node correr.cjs" } }));
     writeFileSync(rutaSpec(e.dir), spec("equipo"));
     await aprobar(e, { archivoTareas: "tareas.json" });
     const r = await ejecutar(e, RUN, { real: true, env: SIN_DOCKER });

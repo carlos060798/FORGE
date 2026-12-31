@@ -1,11 +1,11 @@
 # Arquitectura
 
 > Tipo: Explicación
-> Última revisión: 2026-11-10 contra el commit 7683f83
+> Última revisión: 2026-12-30, contra la 5.0.0-beta.4: superficies, proveedores, orquestación, agentes, interfaces y códigos de salida. El diagrama de componentes y las tablas de riesgos y de observabilidad son de la revisión del 2026-11-10
 
-> **Estado (2026-12-06): en parte histórico, pendiente de rehacer.** La última revisión completa es la del 2026-11-10. Desfases comprobados contra el código el 2026-12-06 (commit `e11b5509`): (1) la tabla de proveedores y la detección por entorno no recogen `gemini`, que `core/llm-providers/index.js` registra y detecta con `GEMINI_API_KEY`; (2) el texto dice «Si no hay nada, `anthropic`», y hoy sin ninguna señal el motor se detiene y no supone proveedor (cabecera de ese mismo archivo); (3) el ciclo verificado se describe siempre «en un contenedor aislado», y con `pruebas_en: equipo` en una especificación aprobada las pruebas corren en tu equipo, sin aislamiento (`core/ciclo/entorno-pruebas.js`). El resto no se ha vuelto a contrastar. Si difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) o de [referencia-cli.md](referencia-cli.md), mandan esos.
+Si algo difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) o de [referencia-cli.md](referencia-cli.md), mandan esos.
 
-Este documento describe cómo está organizado FORGE (paquete `fragua`): qué piezas hay, cómo se relacionan y por dónde pasan los datos. El inventario por directorio, con los módulos clave y los puntos de extensión, está en [mapa-de-modulos.md](mapa-de-modulos.md). Los conceptos (SDD, IR, constitución, ciclo verificado) están en [core-concepts.md](core-concepts.md). El estado real del proyecto (beta pública experimental, `5.0.0-beta.1`) está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y no se repite aquí.
+Este documento describe cómo está organizado FORGE (paquete `fragua`): qué piezas hay, cómo se relacionan y por dónde pasan los datos. El inventario por directorio, con los módulos clave y los puntos de extensión, está en [mapa-de-modulos.md](mapa-de-modulos.md). Los conceptos (SDD, IR, constitución, ciclo verificado) están en [core-concepts.md](core-concepts.md). El estado real del proyecto (beta pública experimental, `5.0.0-beta.4`, preparada y sin publicar) está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y no se repite aquí.
 
 ---
 
@@ -16,9 +16,9 @@ FORGE tiene dos superficies que comparten los artefactos de `.sdd/` pero no el m
 | Superficie | Qué la ejecuta | Qué aporta | Qué la protege |
 |---|---|---|---|
 | **Dentro de la herramienta de código** | La propia herramienta lee lo que Fragua instala para ella: en Claude Code, los comandos de `commands/*.md`, los agentes de `agents/*.md` y las skills de `skills/`; las demás reciben su variante (véase [ANFITRIONES.md](ANFITRIONES.md)) | La metodología guiada: descubrir, interpretar, especificar, planificar, implementar | Los hooks de `guardian/` (guardián, memoria, convenciones) |
-| **Motor propio (`fragua run` / `fragua resume`)** | Código de `core/` con un proveedor de modelos configurado (Anthropic, OpenAI u Ollama) | El **ciclo verificado**: implementar hasta que las pruebas pasen, en un contenedor aislado, con tope de gasto | El aislamiento con Docker, el estado sellado, los perfiles de agente |
+| **Motor propio (`fragua run` / `fragua resume`)** | Código de `core/` con un proveedor de modelos configurado (Anthropic, OpenAI, Ollama o Gemini) | El **ciclo verificado**: implementar hasta que las pruebas pasen, con tope de gasto. Las pruebas corren en un contenedor aislado, o en tu equipo y sin aislamiento si lo eliges en la especificación que firmas (`pruebas_en: equipo`) | El aislamiento con Docker, el estado sellado, los perfiles de agente |
 
-Los comandos son texto para el modelo; no son código ejecutable. Lo que sí es código, y se prueba como tal, es `core/` y `cli/`. Las restricciones que valen para ambos (por ejemplo, «el código generado por un modelo no se ejecuta en el equipo anfitrión con el ciclo verificado activo») están en [AGENTS.md](https://github.com/carlos060798/FORGE/blob/main/AGENTS.md) y, como fuente, en [.sdd/memoria/constitucion.md](https://github.com/carlos060798/FORGE/blob/main/.sdd/memoria/constitucion.md).
+Los comandos son texto para el modelo; no son código ejecutable. Lo que sí es código, y se prueba como tal, es `core/` y `cli/`. Las restricciones que valen para ambos (por ejemplo, que el veredicto lo decide un código de salida y no un modelo) están en [AGENTS.md](https://github.com/carlos060798/FORGE/blob/main/AGENTS.md) y, como fuente, en [.sdd/memoria/constitucion.md](https://github.com/carlos060798/FORGE/blob/main/.sdd/memoria/constitucion.md).
 
 ---
 
@@ -33,7 +33,7 @@ flowchart TB
         HK["guardian/*.js"]
     end
 
-    subgraph CLI["cli/ (forge | fragua)"]
+    subgraph CLI["cli/ (fragua)"]
         IDX["index.js: despacho de órdenes"]
         INST["comandos/instalar.js: init, update"]
         VER["verificar.js"]
@@ -86,19 +86,21 @@ Código: [core/llm-providers/](../core/llm-providers/). El motor no fija un prov
 
 1. Variable de entorno `FRAGUA_LLM_PROVIDER` o `FORGE_LLM_PROVIDER`. Si las dos existen con valores distintos, no se elige ninguna ([core/entorno.js](../core/entorno.js)).
 2. `llm.provider` en `.sdd/sdd.config.yaml`.
-3. Detección por entorno: `ANTHROPIC_API_KEY` o `CLAUDE_API_KEY` dan `anthropic`; `OPENAI_API_KEY` da `openai`; `OLLAMA_BASE_URL` da `ollama`.
-4. Si no hay nada, `anthropic`.
+3. Detección por entorno: `ANTHROPIC_API_KEY` o `CLAUDE_API_KEY` dan `anthropic`; `OPENAI_API_KEY` da `openai`; `OLLAMA_BASE_URL` da `ollama`; `GEMINI_API_KEY` da `gemini`. Si hay varias, vale la primera en ese orden.
+4. Si no hay nada, el motor se detiene con el código 12 y dice cómo elegir uno. No supone ninguno.
 
 | Nombre | Alias aceptados | Modelo por nivel (`alto` / `medio` / `economico`) |
 |---|---|---|
 | `anthropic` | `claude` | `claude-opus-5-5` / `claude-sonnet-5-5` / `claude-haiku-5-5` |
 | `openai` | `gpt`, `codex`, `azure`, `github-models`, `cursor` | `gpt-4o` / `gpt-4o-mini` / `gpt-4o-mini` |
 | `ollama` | `local`, `deepseek`, `llama` | `deepseek-r1:14b` / `qwen2.5-coder:7b` / `llama3.2:3b` |
+| `gemini` | `google` | `gemini-3.1-pro-preview` / `gemini-3.6-flash` / `gemini-3.1-flash-lite`. Sin probar con la API real |
+| `suscripcion-claude`, `suscripcion-codex` | — | Experimentales: usan tu suscripción, con tu permiso en este equipo. Nunca se eligen solos |
 | `stub` | `test` | Respuestas fijas para pruebas; ninguna llamada real |
 
-Los niveles son neutrales (`alto`, `medio`, `economico`) y los nombres heredados `opus`, `sonnet`, `haiku` valen como alias equivalentes ([niveles.js](../core/llm-providers/niveles.js)). Los modelos concretos pueden fijarse por proyecto con la sección `modelos:` de la configuración (ADR-19). Google Gemini no tiene proveedor propio en `core/llm-providers/`. El proveedor `openai` admite una `base_url` alternativa (servidores compatibles con OpenAI), pero solo si el propio usuario la permite en su entorno.
+Los niveles son neutrales (`alto`, `medio`, `economico`) y los nombres heredados `opus`, `sonnet`, `haiku` valen como alias equivalentes ([niveles.js](../core/llm-providers/niveles.js)). Los modelos concretos pueden fijarse por proyecto con la sección `modelos:` de la configuración (ADR-19). El proveedor `openai` admite una `base_url` alternativa (servidores compatibles con OpenAI), pero solo si el propio usuario la permite en su entorno.
 
-Un archivo del proyecto no puede dirigir la clave a otro servidor: `sanearConfigDelProyecto` descarta `api_key`, `api_version` y cualquier `base_url` que el usuario no haya permitido (`FORGE_LLM_HOSTS` o `OPENAI_BASE_URL` / `OLLAMA_BASE_URL`). Añadir un proveedor: [guia-anadir-proveedor.md](guia-anadir-proveedor.md).
+Un archivo del proyecto no puede dirigir la clave a otro servidor: `sanearConfigDelProyecto` descarta `api_key`, `api_version` y cualquier `base_url` que el usuario no haya permitido (`FRAGUA_LLM_HOSTS` o `OPENAI_BASE_URL` / `OLLAMA_BASE_URL` / `GEMINI_BASE_URL`). Añadir un proveedor: [guia-anadir-proveedor.md](guia-anadir-proveedor.md).
 
 Conformidad: la batería común `tests/proveedores-conformidad.test.js` se ejecuta contra servidores falsos, sin red ni claves, y es el criterio de aceptación de un proveedor. **Ninguno se ha probado con las funciones nuevas de 5.0 usando un modelo real** ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)).
 
@@ -106,13 +108,14 @@ Conformidad: la batería común `tests/proveedores-conformidad.test.js` se ejecu
 
 ## Estado y memoria
 
-Cuatro tipos de estado, con dueños distintos:
+Cinco tipos de estado, con dueños distintos:
 
 | Estado | Dónde | Quién lo escribe |
 |---|---|---|
 | Etapa del pipeline | `.sdd/estado.json` | `core/state-store.js` y `core/state-machine.js` (9 estados, 8 transiciones con guardas); véase [core-concepts.md](core-concepts.md#etapas-comandos-y-estados) |
 | Eventos | `.sdd/events.jsonl` | `core/event-log.js`, de solo adición. Lo leen el panel y `fragua mantenimiento` |
 | Estado del ciclo | `.sdd/motor/sesion.json` y, por sesión, `.sdd/motor/<sesión>/` (`checkpoints/<hilo>/NNNNNN.json`, `diario/`, `gasto.jsonl`, `tope.json`, `respaldo/`, `mutacion/`) | `core/ciclo/`. Cada punto de guardado se escribe de forma atómica y lleva su huella; la sesión y los puntos llevan además un sello HMAC con una clave que vive **fuera del proyecto** ([sello.js](../core/ciclo/sello.js)) |
+| Lo decidido por la persona | `.sdd/aprobaciones.jsonl` (firmas), `.sdd/ejemplos/` (ejemplos acordados), `.sdd/historial/` (cierres) y `.sdd/VIGENTE.md` (lo que rige hoy) | `fragua aprobar`, `ejemplos`, `step done`, `defecto` y `vigente` |
 | Memoria de agentes y observabilidad | `.sdd/memoria/`, `.sdd/observabilidad/` | Los hooks de la herramienta de código; véase [runtime.md](runtime.md) |
 
 Dos consecuencias de diseño que conviene conocer:
@@ -128,7 +131,7 @@ El almacén de decisiones ([core/decisions/decision-store.js](../core/decisions/
 
 Dos piezas:
 
-**El motor de tareas**, [core/orchestrator.js](../core/orchestrator.js), recibe una lista de tareas con dependencias y las ejecuta por niveles topológicos. Sin ciclo verificado, ejecuta en paralelo cuando hay `parallelThreshold` (3) o más tareas pendientes en un nivel; con ciclo verificado las tareas de código se ejecutan en secuencia. Si el nivel de ejecución global es `sandbox` (véase «Circuit breaker»), omite la tarea con un error.
+**El motor de tareas**, [core/orchestrator.js](../core/orchestrator.js), recibe una lista de tareas con dependencias y las ejecuta por niveles topológicos, siempre en secuencia: la ejecución en paralelo y el motor clásico se retiraron. Una tarea asignada a un agente que no escribe archivos no se ejecuta: queda en revisión. Si el nivel de ejecución global es `sandbox` (véase «Circuit breaker»), omite la tarea con un error.
 
 **El ciclo verificado**, [core/ciclo/](../core/ciclo/), que el orquestador invoca para cada tarea de código. Sus nodos y transiciones, leídos de `grafo.js`, están en [mapa-de-modulos.md](mapa-de-modulos.md#core-el-ciclo-verificado). Tres propiedades de diseño:
 
@@ -142,10 +145,10 @@ Dos piezas:
 
 ### Agentes
 
-Los 14 agentes están en [agents/](../agents/). Son Markdown: una cabecera (`name`, `description`, `model` entre `opus`, `sonnet`, `haiku`, y `tools`) y un cuerpo que es el prompt de sistema. `AgentRegistry` los carga y los interpreta ([agent-registry.js](../core/agent-registry.js)). Hay dos hechos que se prestan a confusión:
+Los 18 agentes están en [agents/](../agents/). Son Markdown: una cabecera (`name`, `description`, `nivel` entre `alto`, `medio` y `economico`, `herramientas` y, en algunos, `solo_lectura`) y un cuerpo que es el prompt de sistema. `AgentRegistry` los carga y los interpreta ([agent-registry.js](../core/agent-registry.js)). Hay dos hechos que se prestan a confusión:
 
-- **`tools:` es una solicitud, no una concesión.** El ciclo verificado no la impone. Lo que cada rol puede hacer lo fija un *perfil por rol* (`planner`, `qa`, `coder`) en [core/ciclo/perfiles.js](../core/ciclo/perfiles.js); el perfil es del rol del nodo, no del agente, porque el implementador lo elige el repositorio con `tarea.agente`. El proyecto solo puede apretar el perfil.
-- **Siete agentes son de solo lectura en el guardián:** `arquitecto`, `asesor-datos`, `critico`, `seguridad`, `investigador`, `revisor` y `disenador-api` (`READ_ONLY_AGENTS` en [pre-tool-guard.js](../guardian/pre-tool-guard.js)). Esa restricción solo existe cuando el guardián conoce la identidad del agente (en Claude Code, la variable `CLAUDE_AGENT_NAME`; en las demás herramientas, `FRAGUA_AGENTE` o `--agente`; véase [hooks.md](hooks.md)); si falta, el hook lo avisa y las guardas por agente quedan desactivadas.
+- **`herramientas:` es una solicitud, no una concesión.** El ciclo verificado no la impone. Lo que cada rol puede hacer lo fija un *perfil por rol* (`planner`, `qa`, `coder`) en [core/ciclo/perfiles.js](../core/ciclo/perfiles.js); el perfil es del rol del nodo, no del agente, porque el implementador lo elige el repositorio con `tarea.agente`. El proyecto solo puede apretar el perfil.
+- **Siete agentes son de solo lectura en el guardián:** `arquitecto`, `asesor-datos`, `critico`, `seguridad`, `investigador`, `revisor` y `disenador-api` (`AGENTES_SOLO_LECTURA` en [guardian-reglas.js](../core/evidencia/guardian-reglas.js)). Esa restricción solo existe cuando el guardián conoce la identidad del agente (en Claude Code, la variable `CLAUDE_AGENT_NAME`; en las demás herramientas, `FRAGUA_AGENTE` o `--agente`; véase [hooks.md](hooks.md)); si falta, el hook lo avisa y las guardas por agente quedan desactivadas.
 
 ---
 
@@ -161,8 +164,8 @@ Las puertas de calidad que intervienen en el ciclo son las de [core/puertas/](..
 
 | Interfaz | Código | Para qué | Documento |
 |---|---|---|---|
-| CLI `forge` / `fragua` | [cli/index.js](../cli/index.js) | Instalar, diagnosticar, lanzar y reanudar el ciclo, verificar, aprobar | `forge help` |
-| Servidor MCP por stdin/stdout | [core/mcp/](../core/mcp/) | Que otro agente use las herramientas del ciclo. Perfil `completo` (`ejecutar_pruebas`, `leer_archivo`, `escribir_archivo`) o `verificacion` (solo `verificar`, sin gasto) | [servidor-mcp.md](servidor-mcp.md), [mcp-verificar.md](mcp-verificar.md) |
+| CLI `fragua` | [cli/index.js](../cli/index.js) | Instalar, diagnosticar, lanzar y reanudar el ciclo, verificar y aprobar; acordar ejemplos, arreglar defectos, ver lo construido, volver atrás y preparar la publicación | `fragua help`, [referencia-cli.md](referencia-cli.md) |
+| Servidor MCP | [core/mcp/](../core/mcp/) | Que otro agente use las herramientas del ciclo. Perfil `completo` (`ejecutar_pruebas`, `leer_archivo`, `escribir_archivo`, `estado`), `verificacion` (solo `verificar`, sin gasto; también por HTTP) o `guardian` (solo `guardian_evaluar`) | [servidor-mcp.md](servidor-mcp.md), [mcp-verificar.md](mcp-verificar.md) |
 | API HTTP local | [core/api/servidor.js](../core/api/servidor.js) | Lanzar y decidir tareas del ciclo desde un programa. Solo `127.0.0.1`, con token, rechaza peticiones con `Origin` y `Host` ajenos, sin CORS | [api-http.md](api-http.md) |
 | Panel de observación | [ui/server.js](../ui/server.js) | Panel de solo lectura sobre `.sdd/` con actualizaciones por SSE. Solo `127.0.0.1`; se cierra tras 30 minutos sin peticiones | [runtime.md](runtime.md#el-panel-uiserverjs) |
 | Integraciones externas | [core/integraciones/](../core/integraciones/) | GitHub, GitLab y Jira con tres operaciones fijas (leer, comentar, proponer un cambio); sin operación genérica de API. Probadas solo contra servidores falsos | [integraciones-externas.md](integraciones-externas.md) |
@@ -187,7 +190,7 @@ sequenceDiagram
 
     U->>C: fragua run --tasks tareas.json
     C->>E: run
-    E->>E: comprueba Docker e imagen (si falla: salida 4)
+    E->>E: comprueba firma, proveedor, Docker e imagen (si falla, sale sin llamar al modelo)
     E->>O: tareas + ciclo
     O->>CV: tarea de código
     CV->>G: ejecutarGrafo(estado)
@@ -199,10 +202,10 @@ sequenceDiagram
     end
     G-->>CV: éxito o revisión humana pendiente
     CV-->>E: resultado
-    E-->>U: código de salida 0, 1, 3 o 4
+    E-->>U: código de salida
 ```
 
-Códigos de salida de `fragua run` y `fragua resume` ([core/engine-cli.js:41](../core/engine-cli.js)): `0` completado, `1` fallo, `3` revisión humana pendiente, `4` aislamiento no disponible, `5` sin runner para el lenguaje (modo clásico), `6` falta la clave del proveedor de modelos. Con el código `3`, `fragua resume --decision continuar|aceptar|abortar` aplica la decisión; sin decisión, no se gasta nada.
+Códigos de salida de `fragua run` y `fragua resume` (`SALIDA` en [core/engine-cli.js](../core/engine-cli.js)): `0` completado, `1` fallo, `3` revisión humana pendiente, `4` aislamiento no disponible, `5` reservado (era del motor clásico, retirado), `6` falta la clave del proveedor de modelos, `7` a `10` modo de riesgo (el `7`, también si se pide algo retirado), `11` proveedor sin herramientas para trabajar por turnos, `12` ningún proveedor, `15` falta el paquete opcional del proveedor y `17` lo firmado cambió. Con el código `3`, `fragua resume --decision continuar|aceptar|abortar` aplica la decisión; sin decisión, no se gasta nada.
 
 ---
 

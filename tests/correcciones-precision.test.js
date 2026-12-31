@@ -6,7 +6,7 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,6 +25,9 @@ const sinSalida = async (/** @type {() => Promise<any>} */ fn) => {
 function proyectoVacio() {
   const cwd = join(mkdtempSync(join(tmpdir(), "fragua-prec-")), "proy");
   mkdirSync(cwd);
+  // E2-08: sin especificación ni datos, `export` falla; basta un dato del producto
+  mkdirSync(join(cwd, ".sdd"));
+  writeFileSync(join(cwd, ".sdd", "ir.json"), JSON.stringify({ product: { name: "Proy" } }));
   return cwd;
 }
 
@@ -40,7 +43,7 @@ describe("export estampa la versión real del paquete", () => {
     const cwd = proyectoVacio();
     await sinSalida(() => cmdExport(["--format=speckit", "--out=salida"], cwd));
     let sellos = 0;
-    for (const f of ["spec.md", "plan.md", "tasks.md"]) {
+    for (const f of ["producto.md", "tasks.md", "README.md"]) {
       const ruta = join(cwd, "salida", f);
       if (!existsSync(ruta)) continue;
       const texto = readFileSync(ruta, "utf8");

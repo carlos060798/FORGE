@@ -14,6 +14,15 @@ Esta guía explica cómo ejecutar la suite de Fragua en Linux sin salir de Windo
   - **Finales de línea:** un `\r\n` roto en un script de shell.
   - **Separadores de ruta:** `\` frente a `/`.
 
+## Lo que no se ha ejecutado en Linux (2026-12-30)
+
+**La suite completa no consta ejecutada en Linux ni para la 5.0.0-beta.3 ni para la 5.0.0-beta.4.** De la beta.4 solo constan archivos sueltos de pruebas, en un contenedor `node:22` el 2026-12-30: los de `comprobar --sin-aislar`, comprobar al terminar, `defecto` y `vigente` (en el `verificacion.md` de sus especificaciones). En macOS, nada. En particular, la prueba de compatibilidad con la beta publicada (E1-14, `tests/compat-beta.test.js`) solo se ha ejecutado en Windows. La pasada de la sección siguiente es anterior.
+
+Dos cosas lo comprobarían:
+
+- `npm run probar:linux`: necesita Docker Desktop en marcha y prueba el último commit, no los cambios sin guardar.
+- La integración continua: `.github/workflows/ci.yml` tiene un trabajo que ejecuta la suite completa en `ubuntu-latest` (Node 20 y 22), además de otros en Ubuntu con Docker real. Necesita subir la rama (`push`), y eso lo decide la persona dueña.
+
 ## Última pasada medida en Linux (2026-12-05)
 
 Contenedor en Docker Desktop sobre Windows 11 (imágenes `node:22` y `node:20`, Debian), `CI=true`, sin Docker dentro, con la suite completa (`npm ci && npm test`) sobre copias de commits. **No es la integración continua de GitHub**, que no se ha comprobado sobre la beta.

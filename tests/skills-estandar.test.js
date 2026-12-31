@@ -96,7 +96,7 @@ describe("avisosDeSkill: el cuerpo largo es un aviso, no un error", () => {
     assert.equal(avisosDeSkill(con(501)).length, 1);
     assert.match(avisosDeSkill(con(501))[0], /501|500/);
   });
-  test("ninguna de las 30 skills propias pasa del límite recomendado", () => {
+  test("ninguna de las 42 skills propias pasa del límite recomendado", () => {
     for (const [n, md] of propias) assert.deepEqual(avisosDeSkill(md), [], n);
   });
   // La especificación RECOMIENDA menos de 500 líneas (carga progresiva); no lo exige. Estas skills salen de comandos largos
@@ -129,8 +129,8 @@ describe("las fuentes de skills/ no fijan modelo (CA-002-01, spec independencia-
 });
 
 describe("lo instalado para cada herramienta que no es Claude Code cumple el estándar (skills propias, de comandos y roles)", () => {
-  assert.equal(propias.size, 30, "hay 30 skills propias");
-  assert.equal(agentes.length, 14);
+  assert.equal(propias.size, 42, "hay 42 skills propias");
+  assert.equal(agentes.length, 18);
   for (const clave of CLAVES.filter((c) => c !== "claude")) {
     test(`${clave}: ninguna cabecera instalada tiene campos fuera de estándar`, () => {
       const opciones = { prefijo: PREFIJO_INVOCACION[clave], comandos };
@@ -145,7 +145,7 @@ describe("lo instalado para cada herramienta que no es Claude Code cumple el est
       }
     });
   }
-  test("ninguna skill propia lleva `model:` en la fuente (CA-002-01) ni tras adaptar, y las 30 conservan name y description", () => {
+  test("ninguna skill propia lleva `model:` en la fuente (CA-002-01) ni tras adaptar, y las 42 conservan name y description", () => {
     let conModel = 0;
     for (const [nombre, md] of propias) {
       const src = separarCabecera(md).campos;

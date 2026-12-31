@@ -14,6 +14,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { raizDeSdd } from '../copia/raiz.js';
 
 const MAX_ADR = 100;
 const MAX_BYTES_ADR = 256 * 1024;
@@ -26,7 +27,7 @@ export function cargarPatronesDeArquitectura(cwd) {
   /** @type {string[]} */
   const patrones = [];
   try {
-    const dir = path.join(cwd, '.sdd', 'arquitectura');
+    const dir = path.join(raizDeSdd(cwd), '.sdd', 'arquitectura');
     const info = fs.lstatSync(dir);
     if (!info.isDirectory()) return [];
     const nombres = fs.readdirSync(dir).filter((f) => /^ADR-\d+.*\.md$/.test(f)).slice(0, MAX_ADR);

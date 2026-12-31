@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://forge-sdd.dev/contrato/estado-ciclo/1.3",
+  "$id": "https://forge-sdd.dev/contrato/estado-ciclo/1.5",
   "title": "Estado del ciclo verificado (por tarea)",
   "description": "EstadoCiclo de core/ciclo/estado.js. Version del artefacto: `schemaVersion` (cadena \"1.0\"). Distinto del estado del pipeline (.sdd/estado.json: ver estado-pipeline). Las reglas que JSON Schema no expresa (umbral_degradacion_usd <= tope_usd, detectadas <= probadas) las comprueba validarEstado.",
   "type": "object",
@@ -50,6 +50,43 @@
         "sobrevivientes": { "type": "array", "items": { "type": "object" } },
         "refuerzos": { "type": "integer", "minimum": 0 }
       } },
+    "memoria": { "type": "string", "x-interno": true, "description": "Lo que la memoria del proyecto dice de los archivos de la tarea, fijado al planificar (core/ciclo/memoria-prompt.js). Vacio si no hay nada que decir." },
+    "notas": {
+      "type": "array",
+      "description": "Datos que dio la persona con `fragua resume --nota` mientras la tarea estaba en pausa. Llegan a los agentes como dato y no cambian lo aprobado.",
+      "items": {
+        "type": "object",
+        "required": [
+          "texto",
+          "ts",
+          "quien"
+        ],
+        "properties": {
+          "texto": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "ts": {
+            "type": "string"
+          },
+          "quien": {
+            "type": "object",
+            "required": [
+              "tipo",
+              "id"
+            ],
+            "properties": {
+              "tipo": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
     "revisionAutomatica": { "type": "object", "description": "Lectura consultiva del cambio por un modelo (core/ciclo/nodo-revision.js); solo con la seccion `revision:` activada. No aprueba nada: su contenido no decide el flujo.",
       "additionalProperties": false, "required": ["version", "estado", "gastado_usd", "huella", "archivos", "omitidos", "pasos", "garantia"],
       "properties": {

@@ -4,12 +4,13 @@
  * Usa la PipelineStateMachine de core/ para gestionar
  * el estado del pipeline de forma determinista. Las transiciones
  * que requieren LLM se delegan al adaptador del host (Claude Code,
- * otro agente, o artefactos Spec Kit). El runner solo controla lo
+ * otro agente, o un traspaso en archivos). El runner solo controla lo
  * que puede hacerse sin modelo: leer estado, validar transiciones,
- * forzar avances manuales, y exportar el estado como Spec Kit.
+ * forzar avances manuales, y exportar el estado con `fragua export`.
  *
  * Comandos:
- *   fragua status          → estado actual + transiciones disponibles
+ *   fragua status          → paso N de 5, un solo siguiente paso y avisos; con --json, el objeto `estado-cambio`
+ *                           (core/estado-local.js: el mismo que pintan el panel y la herramienta MCP `estado`)
  *   fragua step <paso>     → avanzar al paso indicado (con guards; `code` y `done` exigen evidencia,
  *                           core/evidencia/etapas.js)
  *   fragua step <paso> --force --motivo "escribe aquí el motivo" → forzar sin guards ni evidencia; el motivo es
@@ -25,6 +26,8 @@
  */
 
 import { hayColor } from '../core/color.js';
+import { sinCodigos } from '../core/lenguaje-claro.js';
+import { hablaClaro, pasoQueToca, textoDeParada } from '../core/salida-guiada.js';
 import {
   existsSync, readFileSync, readdirSync, statSync,
 } from 'node:fs';
@@ -40,12 +43,11 @@ function toFileURL(p) {
   return pathToFileURL(p).href;
 }
 
-async function cargarCore(cwd) {
+async function cargarCore() {
   const selfRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const candidatos = [
     join(selfRoot, 'core'),
     join(selfRoot, 'dist', 'core'),
-    join(cwd, 'dist', 'core'),
   ];
   const base = candidatos.find((d) => existsSync(join(d, 'state-machine.js')));
 
@@ -123,8 +125,21 @@ function dibujarPipeline(stepActual) {
 
 // ── Subcomandos ───────────────────────────────────────────────────────────────
 
-async function cmdStatus(cwd) {
-  const { FileSystemStateStore, PipelineStateMachine, EventLog, lineasEstadoCiclo, lineaAislamiento } = await cargarCore(cwd);
+async function cmdStatus(args, cwd) {
+  const { estadoCambio, esPaginaSencilla } = await import('../core/estado-local.js');
+  if (args.includes('--json')) {
+    const objeto = await estadoCambio(cwd);
+    console.log(JSON.stringify(objeto, null, 2));
+    if (objeto.lectura === 'ilegible') process.exitCode = 1;
+    return;
+  }
+  if (esPaginaSencilla(cwd)) {
+    // Quien pidió una página no recorre las etapas de un programa
+    const { siguiente } = await estadoCambio(cwd);
+    console.log(`\n${COLORES.negrita('Fragua — Tu página')}\n\nSiguiente paso: ${COLORES.verde(siguiente.orden)}${siguiente.actor === 'persona' ? ' (tú, en tu terminal)' : ' (en el chat de tu asistente)'}\n  → ${siguiente.texto}\n`);
+    return;
+  }
+  const { FileSystemStateStore, PipelineStateMachine, EventLog, lineasEstadoCiclo, lineaAislamiento } = await cargarCore();
   const store = new FileSystemStateStore(join(cwd, '.sdd'));
   const log   = new EventLog(join(cwd, '.sdd', 'observabilidad'));
   const fsm   = new PipelineStateMachine(store, log);
@@ -132,50 +147,77 @@ async function cmdStatus(cwd) {
   // Sin estado.json aún no hay spec: el siguiente paso es el mismo que dicen `init` y `doctor` (spec 2026-11-30-camino-ligero-accesible, RF-002)
   const hayEstado = existsSync(join(cwd, '.sdd', 'estado.json'));
   const step  = fsm.currentStep();
-  const next  = fsm.availableTransitions();
   const { localizarPlan } = await import('../core/plan-activo.js');
   const warns = fsm.validateCurrentStep({ localizarPlan: (/** @type {Record<string, any>} */ estado) => localizarPlan(cwd, estado) });
   const estado = store.read();
 
   console.log('');
-  console.log(COLORES.negrita('Fragua — Estado del pipeline'));
+  console.log(COLORES.negrita('Fragua — Dónde va el proyecto'));
   console.log('');
-  console.log(dibujarPipeline(step));
+  const cambio = await estadoCambio(cwd);
+  const copia = (await import('../core/copia/raiz.js')).lineaDeLaCopia(cwd);
+  if (copia) console.log(COLORES.amarillo(copia));
+  const permiso = (await import('./comandos/permitir.js')).lineaDelPermiso(cwd);
+  if (permiso) console.log(COLORES.amarillo(permiso));
+  const { avisoDeLenguaje } = await import('../core/lenguaje-admitido.js');
+  const { avisoDePermiso } = await import('../core/llm-providers/aviso-permiso.js');
+  for (const a of [avisoDeLenguaje(cwd), avisoDePermiso(cwd)]) {
+    if (a) console.log(COLORES.amarillo(`⚠ ${a.texto}\n  Qué hacer: ${a.hacer}`));
+  }
+  if (cambio.paso) console.log(COLORES.negrita(`Paso ${cambio.paso.numero} de ${cambio.paso.total} — ${cambio.paso.nombre}`));
+  // Ruta guiada: los cinco pasos; técnica: las nueve etapas internas
+  console.log(cambio.ruta === 'tecnico' ? dibujarPipeline(step)
+    : cambio.pasos.map((p) => (p.situacion === 'actual' ? COLORES.negrita(COLORES.cyan(`${p.nombre} ◄`)) : p.situacion === 'hecho' ? COLORES.verde(p.nombre) : COLORES.gris(p.nombre))).join('  →  '));
   console.log('');
-  console.log(`Paso actual:    ${COLORES.cyan(step)} — ${STEP_LABELS[step] ?? step}`);
-  console.log(`Actualizado:    ${estado.ultima_actualizacion ?? COLORES.gris('n/a')}`);
+  // A quien no programa no se le enseñan la etapa interna ni los códigos; con --detalle, sí
+  const claro = hablaClaro(cwd, args.includes('--detalle'));
+  if (!claro) console.log(`Paso actual:    ${COLORES.cyan(step)} — ${STEP_LABELS[step] ?? step}`);
+  console.log(`Actualizado:    ${estado.ultima_actualizacion ?? COLORES.gris('todavía no')}`);
+  // Desde lo anotado al construir: la lista firmada no se escribe
+  const avance = hayEstado ? (await import('../core/estado-local.js')).avanceDeTareas(cwd) : null;
+  if (avance) console.log(`Tareas:         ${avance.terminadas} de ${avance.total} terminadas`);
+  if (avance?.bloqueo) console.log(COLORES.amarillo(`Para cerrar falta: ${claro ? sinCodigos(avance.bloqueo) : avance.bloqueo}`));
+  // Lo que sigue como en la plantilla no le dice nada a ningún agente
+  const constitucion = join(cwd, '.sdd', 'memoria', 'constitucion.md');
+  if (hayEstado && existsSync(constitucion)) {
+    const huecos = (await import('../core/ciclo/contexto-proyecto.js')).lineasSinRellenar(readFileSync(constitucion, 'utf8'));
+    if (huecos > 0) console.log(COLORES.amarillo(`Constitución:   ${huecos} líneas sin rellenar (.sdd/memoria/constitucion.md); no llegan a los agentes`));
+  }
   console.log('');
 
-  if (!hayEstado) {
-    console.log(`Siguiente paso: ${COLORES.verde('/sdd.especificar')} en tu herramienta de código`);
+  // Un avance forzado no se presenta como completado
+  const forzadoAlFinal = step === 'done' && cambio.forzados.length > 0;
+  if (cambio.completado) console.log(COLORES.verde('Recorrido completado ✓'));
+  else if (forzadoAlFinal) console.log(COLORES.amarillo('Etapa final con avances forzados: no cuenta como completado.'));
+  const { siguiente } = cambio;
+  console.log(`Siguiente paso: ${COLORES.verde(siguiente.orden)}${siguiente.actor === 'persona' ? ' (tú, en tu terminal)' : ''}`);
+  console.log(`  → ${siguiente.texto}`);
+  if (!hayEstado && cambio.ruta === 'tecnico') {
     console.log('  → el camino de cinco comandos: /sdd.especificar → /sdd.planificar → /sdd.tareas → /sdd.implementar → /sdd.estado');
     console.log(COLORES.gris('  (Aún no hay .sdd/estado.json: se crea al ejecutar /sdd.especificar o /forge.)'));
-  } else if (next.length > 0) {
-    console.log(`Siguiente paso: ${next.map(s => COLORES.verde(s)).join(' | ')}`);
-    console.log(`  → fragua step ${next[0]}`);
-    if (fsm.cicloAjeno()) console.log(COLORES.gris('  (la especificación activa no es la de esta etapa: con su aprobación, fragua step plan empieza su ciclo)'));
-  } else {
-    console.log(COLORES.verde('Pipeline completado ✓'));
-    console.log('Para empezar otra especificación: escríbela con /sdd.especificar, apruébala con fragua aprobar spec (en tu terminal) y sigue con fragua step plan.');
   }
+  if (fsm.cicloAjeno()) console.log(COLORES.gris('  (la especificación activa no es la de esta etapa: con su aprobación, fragua step plan empieza su ciclo)'));
+  if (cambio.completado && cambio.ruta === 'tecnico') console.log('Para empezar otra especificación: escríbela con /sdd.especificar, apruébala con fragua aprobar spec (en tu terminal) y sigue con fragua step plan.');
 
   if (warns.length > 0) {
     console.log('');
-    console.log(COLORES.amarillo('⚠️  Precondiciones pendientes:'));
-    warns.forEach(w => console.log(`   • ${w}`));
+    console.log(COLORES.amarillo(claro ? '⚠️  Antes de seguir falta:' : '⚠️  Precondiciones pendientes:'));
+    warns.forEach(w => console.log(`   • ${claro ? sinCodigos(w) : w}`));
   }
 
   if (fsm.sinConfirmar()) {
     console.log('');
-    console.log(COLORES.amarillo(`⚠️  La etapa "${step}" solo la anotó una orden del asistente, sin evidencia comprobada: confírmala con fragua step ${step}`));
+    if (claro) console.log(COLORES.amarillo(`⚠️  Este paso lo anotó el asistente y falta comprobarlo: ejecuta fragua step ${step}`));
+    else console.log(COLORES.amarillo(`⚠️  La etapa "${step}" solo la anotó una orden del asistente, sin evidencia comprobada: confírmala con fragua step ${step}`));
   }
   const forzados = Array.isArray(estado.avances_forzados) ? estado.avances_forzados : [];
   if (forzados.length > 0) {
     // El texto sale de un archivo del proyecto: sin caracteres de control hacia la terminal
     const visible = (/** @type {unknown} */ t) => String(t ?? '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ');
     console.log('');
-    console.log(COLORES.amarillo('⚠️  Avances forzados, sin evidencia ni comprobaciones:'));
-    forzados.forEach(f => console.log(`   • ${visible(f?.from)} → ${visible(f?.to)} (${visible(f?.cuando)}): ${visible(f?.motivo)}`));
+    const etapa = (/** @type {unknown} */ e) => (claro ? STEP_LABELS[visible(e)] ?? 'otra etapa' : visible(e));
+    console.log(COLORES.amarillo(claro ? '⚠️  Pasos saltados, sin evidencia ni comprobaciones:' : '⚠️  Avances forzados, sin evidencia ni comprobaciones:'));
+    forzados.forEach(f => console.log(`   • ${etapa(f?.from)} → ${etapa(f?.to)} (${visible(f?.cuando)}): ${visible(f?.motivo)}`));
   }
 
   // Resumen de artefactos presentes
@@ -190,15 +232,22 @@ async function cmdStatus(cwd) {
     try { return statSync(r).isDirectory() ? readdirSync(r).length > 0 : true; } catch { return false; }
   };
   const presentes = artefactos.filter(([p]) => hayAlgo(join(cwd, p)));
-  if (presentes.length > 0) {
+  if (presentes.length > 0 && !claro) {
     console.log('');
     console.log('Artefactos: ' + presentes.map(([, l]) => COLORES.verde(l)).join(' · '));
   }
 
-  const ciclo = lineasEstadoCiclo(cwd);
+  const ciclo = lineasEstadoCiclo(cwd, { claro });
   if (ciclo.length > 0) {
     console.log('');
     ciclo.forEach((l) => console.log(l));
+  }
+
+  const { lineasDeLoNoNotado } = await import('../core/ciclo/index.js');
+  const noNotados = lineasDeLoNoNotado(cwd, { detalle: args.includes('--detalle') });
+  if (noNotados.length > 0) {
+    console.log('');
+    noNotados.forEach((l) => console.log(l));
   }
 
   // Señales de mantenimiento (solo lectura; callado si no hay o el registro no se puede leer)
@@ -214,7 +263,7 @@ async function cmdStatus(cwd) {
   // Criterios de aceptación de la spec activa sin tarea o sin prueba citada (solo lectura; callado si no hay criterios)
   try {
     const { matrizDelProyecto } = await import('../core/evidencia/criterios.js');
-    const r = matrizDelProyecto(cwd);
+    const r = matrizDelProyecto((await import('../core/copia/raiz.js')).codigoOProyecto(cwd), cwd);
     if (r.ok && r.matriz.criterios.length > 0) {
       const m = r.matriz;
       console.log('');
@@ -232,17 +281,33 @@ async function cmdStatus(cwd) {
 
   // Qué mecanismo de aislamiento usará el ciclo verificado (sandbox.runtime)
   if (lineaAislamiento) {
-    console.log('');
-    console.log(lineaAislamiento(cwd));
+    const linea = lineaAislamiento(cwd);
+    // Ruta guiada: el valor por defecto no pide nada a la persona; todo lo demás (pruebas en el equipo, configuración no válida) sale siempre
+    const porDefecto = linea.startsWith('Aislamiento: Docker con su mecanismo por defecto');
+    if (!porDefecto || cambio.ruta === 'tecnico' || args.includes('--detalle')) console.log(`\n${linea}`);
   }
+  if (claro) console.log(COLORES.gris('\nCon los datos técnicos: fragua status --detalle'));
 
   console.log('');
+}
+
+/** Lo que falta, sin las instrucciones que lo siguen: el paso que toca lo dice `pasoQueToca`. */
+const motivoDelRechazo = (/** @type {unknown} */ e) => (/^Transición inválida/.test(String(e)) ? 'Ese paso no va detrás del actual.'
+  : String(e).replace(/^Guard bloqueó la transición: /, '').replace(/ — ejecuta: (.*)$/, ' (se aprueba con $1).').replace(/^([\s\S]*?\.)\s[\s\S]*$/, '$1'));
+
+/** Ruta guiada: la orden se para diciendo qué pasó, por qué y el paso que toca. */
+async function pararEnClaro(/** @type {string} */ cwd, /** @type {string} */ codigo, /** @type {string} */ mensaje) {
+  console.error(textoDeParada({ claro: true, codigo, mensaje, hacer: await pasoQueToca(cwd) }));
+  process.exit(1);
 }
 
 async function cmdStep(args, cwd) {
   const paso   = args[0];
   const force  = args.includes('--force');
+  // Quien escribe --force ya sabe que existe: se le contesta con el texto técnico
+  const claro  = !force && hablaClaro(cwd, args.includes('--detalle'));
 
+  if (claro && !STEPS_PIPELINE.includes(paso)) return pararEnClaro(cwd, 'uso_invalido', paso && !paso.startsWith('--') ? `No hay ningún paso llamado «${paso}».` : 'Falta decir a qué paso se quiere pasar.');
   if (!paso) {
     console.error('✗ Uso: fragua step <paso> [--force --motivo "escribe aquí el motivo"]');
     console.error('  Pasos válidos: ' + STEPS_PIPELINE.join(', '));
@@ -254,7 +319,7 @@ async function cmdStep(args, cwd) {
     process.exit(1);
   }
 
-  const { FileSystemStateStore, PipelineStateMachine, EventLog } = await cargarCore(cwd);
+  const { FileSystemStateStore, PipelineStateMachine, EventLog } = await cargarCore();
   const store = new FileSystemStateStore(join(cwd, '.sdd'));
   const log   = new EventLog(join(cwd, '.sdd', 'observabilidad'));
   const fsm   = new PipelineStateMachine(store, log);
@@ -294,13 +359,11 @@ async function cmdStep(args, cwd) {
   }
   const resultado = fsm.advance(paso, force, opcionesForce);
 
+  if (!resultado.ok && claro) return pararEnClaro(cwd, 'paso_no_permitido', motivoDelRechazo(resultado.error));
   if (!resultado.ok) {
     console.error(`✗ ${resultado.error}`);
-    // Solo se propone forzar lo que forzar puede saltar: una guarda. Una transición que no existe o una etapa de otra
-    // especificación no se arreglan así
-    if (!force && /^Guard bloqueó/.test(resultado.error ?? '') && !resultado.error?.includes('--force --motivo')) {
-      console.error(`  Para forzar la transición: fragua step ${paso} --force --motivo "escribe aquí el motivo"`);
-    }
+    // AY-07: no se propone forzar como salida normal. La guarda ya dice qué hacer; `--force --motivo` sigue
+    // existiendo y está en la ayuda, pero no se ofrece al fallar
     process.exit(1);
   }
 
@@ -315,10 +378,32 @@ async function cmdStep(args, cwd) {
   }
   if (force) console.log(COLORES.amarillo('  (modo --force: guards omitidos; queda firmado en el registro y a la vista en fragua status)'));
   if (usada) console.log(`  ${etapas.describirEvidencia(usada)}`);
+  if (paso === 'done' && !confirma) await archivar(cwd, { forzado: Boolean(force), evidencia: usada });
 
   const next = fsm.availableTransitions();
   if (next.length > 0) {
     console.log(`  Siguiente: fragua step ${next[0]}`);
+  }
+}
+
+/** E3-10: el cambio cerrado queda archivado. Si no se puede escribir, se dice; la etapa ya avanzó. */
+async function archivar(cwd, o) {
+  try {
+    const { archivarCambio } = await import('../core/evidencia/cierre.js');
+    const { leerEstadoProyecto } = await import('../core/state-store.js');
+    const ruta = archivarCambio(cwd, leerEstadoProyecto(cwd), o);
+    if (!ruta) return;
+    console.log(`  Cambio archivado en ${ruta}`);
+  } catch (e) {
+    console.log(COLORES.amarillo(`  No se pudo archivar el cambio en .sdd/historial: ${e instanceof Error ? e.message : e}`));
+    return;
+  }
+  // Lo que el sistema hace hoy incluye ya este cambio (spec 2026-12-30-defectos-y-lo-vigente)
+  try {
+    const { ARCHIVO, actualizarVigente, resumenDeVigente } = await import('../core/vigente/index.js');
+    console.log(`  ${ARCHIVO}: ${resumenDeVigente(actualizarVigente(cwd))}`);
+  } catch (e) {
+    console.log(COLORES.amarillo(`  No se pudo actualizar .sdd/VIGENTE.md: ${e instanceof Error ? e.message : e}`));
   }
 }
 
@@ -331,12 +416,13 @@ async function cmdState(args, cwd) {
       : '✗ estado.json no encontrado. Ejecuta: fragua init');
     process.exit(1);
   }
-  const estado = JSON.parse(readFileSync(sddPath, 'utf8'));
-  console.log(JSON.stringify(estado, null, 2));
+  // El mismo lector que el resto de órdenes (E1-08): BOM aceptado; ilegible, salida 1 sin tocarlo
+  const { leerEstadoDeRuta } = await import('../core/state-store.js');
+  console.log(JSON.stringify(leerEstadoDeRuta(sddPath), null, 2));
 }
 
 async function cmdValidate(cwd) {
-  const { FileSystemStateStore, PipelineStateMachine, EventLog } = await cargarCore(cwd);
+  const { FileSystemStateStore, PipelineStateMachine, EventLog } = await cargarCore();
   const store = new FileSystemStateStore(join(cwd, '.sdd'));
   const log   = new EventLog(join(cwd, '.sdd', 'observabilidad'));
   const fsm   = new PipelineStateMachine(store, log);
@@ -361,13 +447,14 @@ async function cmdValidate(cwd) {
 
 async function cmdReset(args, cwd) {
   const force = args.includes('--force');
+  if (!force && hablaClaro(cwd, args.includes('--detalle'))) return pararEnClaro(cwd, 'reinicio', '');
   if (!force) {
     console.error('✗ fragua reset requiere --force por seguridad.');
     console.error('  fragua reset --force  → resetea el pipeline a "idea" sin borrar .sdd/');
     process.exit(1);
   }
 
-  const { FileSystemStateStore, PipelineStateMachine, EventLog } = await cargarCore(cwd);
+  const { FileSystemStateStore, PipelineStateMachine, EventLog } = await cargarCore();
   const store = new FileSystemStateStore(join(cwd, '.sdd'));
   const log   = new EventLog(join(cwd, '.sdd', 'observabilidad'));
   const fsm   = new PipelineStateMachine(store, log);
@@ -394,7 +481,7 @@ async function cmdReset(args, cwd) {
 export async function runForgeCommand(subcomando, args, cwd = process.cwd()) {
   try {
     switch (subcomando) {
-      case 'status':   await cmdStatus(cwd);         break;
+      case 'status':   await cmdStatus(args, cwd);   break;
       case 'step':     await cmdStep(args, cwd);     break;
       case 'state':    await cmdState(args, cwd);    break;
       case 'validate': await cmdValidate(cwd);       break;

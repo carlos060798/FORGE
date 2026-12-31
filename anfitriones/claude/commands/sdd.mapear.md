@@ -108,7 +108,7 @@ Si tu proyecto usa otro lenguaje, puedes editar `.sdd/mapa/estructura.md` manual
 
 El plugin NO regenera automáticamente (para no gastar tokens). Pero:
 
-- Hooks de SDD-ES actualizan después de `implementar`
+- Hooks de Fragua actualizan después de `implementar`
 - Validación perezosa (al inicio de otros comandos) detecta cambios
 - Usuario puede forzar con `/sdd.mapear actualizar` cuando quiera
 

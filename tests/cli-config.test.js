@@ -120,7 +120,7 @@ describe("cli config get", () => {
 
   test("get clave inexistente avisa", () => {
     const r = runCli(["config", "get", "clave.inexistente"], dir);
-    assert.equal(r.exitCode, 0);
+    assert.equal(r.exitCode, 1); // E1-11: una clave que no existe sale con 1
     assert.ok(r.output.includes("no encontrada"), "debe avisar que no existe");
   });
 
@@ -190,7 +190,7 @@ describe("cli config validate", () => {
   test("yaml sin sección agentes: detecta error", () => {
     dir = crearProyectoTest("comportamiento:\n  x: 1\nrutas:\n  y: 2\nmemoria:\n  umbral_bytes: 1000\n");
     const r = runCli(["config", "validate"], dir);
-    assert.equal(r.exitCode, 0); // validate no hace exit(1), solo avisa
+    assert.equal(r.exitCode, 1); // E1-11: validate con errores sale con 1
     assert.ok(r.output.includes("agentes"), "debe detectar que falta agentes:");
   });
 

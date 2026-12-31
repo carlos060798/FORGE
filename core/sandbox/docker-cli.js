@@ -1,11 +1,12 @@
 /**
  * docker-cli.js — Envoltorio de la CLI de Docker para el entorno aislado (ADR-02)
  *
- * Lanza `docker` con spawn y argumentos en array, sin shell. El ejecutor es
+ * Lanza `docker` con spawn, por su ruta completa (core/programas.js) y argumentos en array, sin shell. El ejecutor es
  * inyectable: los tests guionizan sus respuestas sin necesitar Docker.
  */
 
 import { spawn } from 'node:child_process';
+import { entornoDeFiar, rutaDePrograma } from '../programas.js';
 import { ETIQUETAS } from './politica.js';
 import { leerVariableRestrictiva } from '../entorno.js';
 
@@ -42,10 +43,10 @@ function acumulador(max) {
 }
 
 /**
- * @param {string} bin
+ * @param {string} [bin] @param {string} [proyecto]  carpeta de la que no se toma ningún programa
  * @returns {Ejecutor}
  */
-export function crearEjecutor(bin = 'docker') {
+export function crearEjecutor(bin = 'docker', proyecto) {
   return (args, opciones = {}) => new Promise((resolve) => {
     const max = opciones.maxBytes ?? 1_048_576;
     const out = acumulador(max);
@@ -53,7 +54,9 @@ export function crearEjecutor(bin = 'docker') {
     let timedOut = false;
     let timer;
 
-    const p = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let programa;
+    try { programa = rutaDePrograma(bin, { proyecto }); } catch (e) { return resolve({ code: null, stdout: '', stderr: '', timedOut, error: e instanceof Error ? e.message : String(e) }); }
+    const p = spawn(programa, args, { env: entornoDeFiar(proyecto), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     p.stdout.on('data', (d) => out.add(d));
     p.stderr.on('data', (d) => err.add(d));
     if (opciones.timeoutMs) timer = setTimeout(() => { timedOut = true; p.kill(); }, opciones.timeoutMs);
@@ -67,6 +70,55 @@ export function crearEjecutor(bin = 'docker') {
       resolve({ code, stdout: out.texto(), stderr: err.texto(), timedOut });
     });
   });
+}
+
+/**
+ * @typedef {Object} Conversacion  un `docker run -i` al que se le habla por líneas (el vigilante de contenedor-medicion.js)
+ * @property {(texto: string|null, timeoutMs: number) => Promise<string|null>} preguntar  escribe una línea (null: solo escucha) y
+ *   devuelve la siguiente que llegue; null si no contesta a tiempo o el proceso terminó
+ * @property {(timeoutMs: number) => Promise<boolean>} terminar  cierra la entrada y espera a que el proceso acabe
+ */
+
+/**
+ * @param {string} [bin] @param {string} [proyecto]  carpeta de la que no se toma ningún programa
+ * @returns {(args: string[]) => Conversacion}
+ */
+export function crearAbridor(bin = 'docker', proyecto) {
+  return (args) => {
+    let acabado = false;
+    let pendiente = '';
+    /** @type {string[]} */ const lineas = [];
+    /** @type {((linea: string|null) => void)|null} */ let espera = null;
+    /** @type {(() => void)[]} */ const alAcabar = [];
+    const p = spawn(rutaDePrograma(bin, { proyecto }), args, { env: entornoDeFiar(proyecto), stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+    const fin = () => { acabado = true; espera?.(null); for (const f of alAcabar.splice(0)) f(); };
+    p.on('error', fin);
+    p.on('close', fin);
+    p.stdin.on('error', () => { /* el proceso ya no lee: lo dice `close` */ });
+    p.stdout.on('data', (/** @type {Buffer} */ d) => {
+      // Solo escribe el vigilante, líneas cortas; el tope es por si acaso
+      const partes = (pendiente + d.toString('utf8')).slice(-65_536).split('\n');
+      pendiente = partes.pop() ?? '';
+      lineas.push(...partes);
+      if (espera && lineas.length > 0) espera(/** @type {string} */ (lineas.shift()));
+    });
+    return {
+      preguntar: (texto, timeoutMs) => new Promise((resolve) => {
+        if (texto !== null && !acabado) p.stdin.write(texto + '\n');
+        const lista = lineas.shift();
+        if (lista !== undefined) return resolve(lista);
+        if (acabado) return resolve(null);
+        const reloj = setTimeout(() => espera?.(null), timeoutMs);
+        espera = (linea) => { clearTimeout(reloj); espera = null; resolve(linea); };
+      }),
+      terminar: (timeoutMs) => new Promise((resolve) => {
+        if (acabado) return resolve(true);
+        const reloj = setTimeout(() => { p.kill(); resolve(false); }, timeoutMs);
+        alAcabar.push(() => { clearTimeout(reloj); resolve(true); });
+        p.stdin.end();
+      }),
+    };
+  };
 }
 
 /** Variable de entorno (del usuario, no del proyecto) con los segundos que se espera cada consulta a Docker. */
@@ -91,11 +143,13 @@ export function timeoutConsultaMs(env = process.env) {
 
 export class DockerCli {
   /**
-   * @param {{ ejecutar?: Ejecutor, timeoutConsultaMs?: number }} [opciones]
-   *   `timeoutConsultaMs`: espera de cada consulta; por defecto, `FORGE_DOCKER_TIMEOUT_S` o 15 s
+   * @param {{ ejecutar?: Ejecutor, abrir?: (args: string[]) => Conversacion, timeoutConsultaMs?: number, proyecto?: string }} [opciones]
+   *   `timeoutConsultaMs`: espera de cada consulta; por defecto, `FRAGUA_DOCKER_TIMEOUT_S` o 15 s
    */
   constructor(opciones = {}) {
-    this.ejecutar = opciones.ejecutar ?? crearEjecutor();
+    this.ejecutar = opciones.ejecutar ?? crearEjecutor('docker', opciones.proyecto);
+    /** Habla con un contenedor abierto. Sin él (un ejecutor inyectado) cada ejecución usa su propio contenedor. */
+    this.abrir = opciones.abrir ?? (opciones.ejecutar ? null : crearAbridor('docker', opciones.proyecto));
     this.timeoutConsultaMs = opciones.timeoutConsultaMs ?? timeoutConsultaMs();
   }
 
@@ -197,6 +251,7 @@ export class DockerCli {
    */
   async build(etiqueta, contexto) {
     const r = await this.ejecutar(['build', '-q', '-t', etiqueta, '--label', 'fragua.sandbox.imagen=1', contexto], { timeoutMs: 600_000 });
+    if (r.timedOut) return { ok: false, error: 'la preparación no terminó en 10 minutos (red lenta o equipo muy ocupado); vuelve a intentarlo: los pasos ya terminados se aprovechan' };
     return { ok: r.code === 0, error: r.error ?? r.stderr.trim().split(/\r?\n/).slice(-3).join(' | ') };
   }
 

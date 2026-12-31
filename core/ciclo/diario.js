@@ -12,6 +12,8 @@
  * que guarda además el resultado de cada herramienta (ver core/ciclo/turnos.js).
  */
 
+import { esSuscripcion } from '../precio-llamada.js';
+import { esDeHoy } from '../gasto/dia.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import { createHash } from 'crypto';
@@ -132,14 +134,18 @@ export class LibroDeGasto {
   /**
    * `cacheCreationTokens` y `cacheReadTokens` solo se escriben si el proveedor los informó
    * (caché de prompts): `inputTokens` NO los incluye, son tres cantidades aparte.
-   * @param {{ taskId: string, usd: number, inputTokens: number, outputTokens: number, cacheCreationTokens?: number, cacheReadTokens?: number, estimado?: boolean, quien?: import('../actor.js').Actor }} llamada  (`estimado`: llamada cancelada por tiempo, consumo no informado; `quien`: por defecto el actor del entorno)
+   * @param {{ taskId: string, usd: number, inputTokens: number, outputTokens: number, cacheCreationTokens?: number, cacheReadTokens?: number, estimado?: boolean, quien?: import('../actor.js').Actor, proveedor?: string, modelo?: string, agente?: string }} llamada  (`estimado`: llamada cancelada por tiempo, consumo no informado; `quien`: por defecto el actor del entorno)
    */
-  anotar({ taskId, usd, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens, estimado, quien = actorActual() }) {
+  anotar({ taskId, usd, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens, estimado, proveedor, modelo, agente, quien = actorActual() }) {
     fs.mkdirSync(path.dirname(this.archivo), { recursive: true });
     const cache = typeof cacheCreationTokens === 'number' || typeof cacheReadTokens === 'number'
       ? { cacheCreationTokens: cacheCreationTokens ?? 0, cacheReadTokens: cacheReadTokens ?? 0 }
       : {};
-    fs.appendFileSync(this.archivo, JSON.stringify({ ts: new Date().toISOString(), taskId, quien, usd, inputTokens, outputTokens, ...cache, ...(estimado ? { estimado: true } : {}) }) + '\n', 'utf8');
+    fs.appendFileSync(this.archivo, JSON.stringify({ ts: new Date().toISOString(), taskId, quien,
+      // Por suscripción se anota quién respondió, y el importe no se mide: va `null`, nunca 0
+      ...(agente ? { agente } : {}), ...(proveedor ? { proveedor } : {}), ...(modelo ? { modelo } : {}),
+      ...(esSuscripcion(proveedor) ? { suscripcion: true } : {}),
+      usd: esSuscripcion(proveedor) ? null : usd, inputTokens, outputTokens, ...cache, ...(estimado ? { estimado: true } : {}) }) + '\n', 'utf8');
   }
 
   /**
@@ -158,6 +164,16 @@ export class LibroDeGasto {
         // Una línea nunca resta: el gasto del libro no puede bajar (Principio VIII)
         t.usd += Math.max(0, Number(e.usd) || 0);
         t.llamadas++;
+        if (e.suscripcion === true) {
+          const s = /** @type {any} */ (t);
+          s.llamadas_suscripcion = (s.llamadas_suscripcion ?? 0) + 1;
+          const tokens = [e.inputTokens, e.outputTokens, e.cacheCreationTokens, e.cacheReadTokens].reduce((a, n) => a + Math.max(0, Number(n) || 0), 0);
+          s.tokens_suscripcion = (s.tokens_suscripcion ?? 0) + tokens;
+          // El tope de la suscripción es por día
+          const hoy = esDeHoy(e.ts);
+          s.llamadas_suscripcion_hoy = (s.llamadas_suscripcion_hoy ?? 0) + (hoy ? 1 : 0);
+          s.tokens_suscripcion_hoy = (s.tokens_suscripcion_hoy ?? 0) + (hoy ? tokens : 0);
+        }
         t.tokens_in += Math.max(0, Number(e.inputTokens) || 0);
         t.tokens_out += Math.max(0, Number(e.outputTokens) || 0);
         if ('cacheCreationTokens' in e || 'cacheReadTokens' in e) {

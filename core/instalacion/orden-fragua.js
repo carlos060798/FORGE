@@ -91,7 +91,7 @@ export function mcpQueLlaman(proyecto, perfiles) {
 /**
  * Qué pasa y qué hacer cuando la orden no se encuentra, en lenguaje llano. null: no se encuentra pero nada instalado la llama.
  * @param {{ proyecto: string, paquete: string, perfiles: readonly Perfil[] }} e
- * @returns {{ que: string, hacer: string } | null}
+ * @returns {{ que: string, hacer: string, llano: { que: string, hacer: string } } | null} `llano`: lo mismo para quien no programa
  */
 export function diagnosticoSinOrden(e) {
   const textos = textosQueLlaman(e.proyecto, e.perfiles);
@@ -100,11 +100,16 @@ export function diagnosticoSinOrden(e) {
   const que = 'La orden «fragua» no se encuentra: ninguna carpeta de tu PATH (donde la terminal busca programas) la tiene. '
     + `${textos} órdenes y skills instaladas la llaman por ese nombre y fallarán${mcp.length ? `; tampoco arrancará el servidor MCP declarado en ${mcp.join(', ')}` : ''}.`;
   const paquete = e.paquete.replaceAll('\\', '/');
-  const hacer = existsSync(join(e.proyecto, 'node_modules', 'fragua', 'package.json'))
+  const enElProyecto = existsSync(join(e.proyecto, 'node_modules', 'fragua', 'package.json'));
+  const hacer = enElProyecto
     ? 'este proyecto ya tiene Fragua instalada solo para él: usa «npx --no-install fragua» donde veas «fragua» (pídeselo así a tu herramienta). Para el servidor MCP: npx --no-install fragua init --con-mcp'
     : `sin instalar nada global, dentro del proyecto: npm install --save-dev "${paquete}" y usa «npx --no-install fragua» donde veas «fragua»; o escribe node "${paquete}/cli/index.js" en su lugar. `
-      + `Si la quieres para todo tu usuario: npm install -g "${paquete}". El paquete aún no está publicado en npm: por eso se instala desde esa carpeta.`;
-  return { que, hacer: `${hacer} (El guardián no la necesita.)` };
+      + `Si la quieres para todo tu usuario: npm install -g "${paquete}". Eso instala desde la carpeta del paquete; desde el registro es «npm install -g fragua@beta».`;
+  const llano = {
+    que: 'Tu terminal no encuentra la orden «fragua»: ni tú ni el asistente podréis usarla así.',
+    hacer: enElProyecto ? 'escribe «npx --no-install fragua» donde veas «fragua», y díselo a tu asistente.' : `instálala con npm install -g "${paquete}" y abre otra terminal.`,
+  };
+  return { que, hacer: `${hacer} (El guardián no la necesita.)`, llano };
 }
 
 /**
@@ -136,7 +141,7 @@ export function resolverOrden(orden, proyecto, { env = process.env, plataforma =
  * @returns {{ archivo: string, orden: string, resuelve: boolean, como: string|null }[]}
  */
 export function servidoresMcpDeFragua(proyecto, perfiles, o = {}) {
-  /** @type {{ archivo: string, orden: string, resuelve: boolean, como: string|null }[]} */
+  /** @type {{ archivo: string, orden: string, args: string[], resuelve: boolean, como: string|null }[]} */
   const salida = [];
   for (const p of perfiles) {
     if (!p.mcp) continue;
@@ -158,7 +163,7 @@ export function servidoresMcpDeFragua(proyecto, perfiles, o = {}) {
     const como = resolverOrden(partes[0], proyecto, o);
     const guion = partes.slice(1).find((x) => /\.[cm]?js$/.test(x));
     const guionExiste = guion === undefined || existsSync(resolve(proyecto, guion));
-    salida.push({ archivo: p.mcp.archivo, orden: partes[0], resuelve: como !== null && guionExiste, como: como !== null && guionExiste ? como : null });
+    salida.push({ archivo: p.mcp.archivo, orden: partes[0], args: partes.slice(1), resuelve: como !== null && guionExiste, como: como !== null && guionExiste ? como : null });
   }
   return salida;
 }

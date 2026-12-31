@@ -139,19 +139,21 @@ function detectConventions(root, ext) {
     if (!existsSync(p)) continue;
     const content = tryRead(p);
     conv.sources.push(f);
-    if (content.includes("singleQuote")) {
-      conv.quoteStyle = content.includes("true") ? "single" : "double";
-    }
-    if (content.includes("semi")) {
-      conv.semicolons = !content.includes('"semi": false') && !content.includes("semi: false");
-    }
+    // E1-11: cada opción se lee por su clave; un `true` de otra clave no la activa
+    const opcion = (/** @type {string} */ clave) => {
+      const m = content.match(new RegExp(`["']?\\b${clave}\\b["']?\\s*[:=]\\s*(true|false)\\b`));
+      return m ? m[1] === "true" : null;
+    };
+    const comillas = opcion("singleQuote");
+    if (comillas !== null) conv.quoteStyle = comillas ? "single" : "double";
+    const semi = opcion("semi");
+    if (semi !== null) conv.semicolons = semi;
     if (content.includes("tabWidth")) {
       const m = content.match(/tabWidth["\s:]+(\d)/);
       if (m) conv.indentSize = parseInt(m[1]);
     }
-    if (content.includes("useTabs")) {
-      conv.indentChar = content.includes("true") ? "tab" : "space";
-    }
+    const tabs = opcion("useTabs");
+    if (tabs !== null) conv.indentChar = tabs ? "tab" : "space";
     break;
   }
 

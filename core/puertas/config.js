@@ -33,6 +33,7 @@ import { dividirComando } from '../sandbox/sandbox-runner.js';
 import { leerVariableRestrictiva } from '../entorno.js';
 import { leerModoDeYaml, ErrorModo } from '../modos/lector.js';
 import { resolverModo } from '../modos/resolver.js';
+import { raizDeSdd } from '../copia/raiz.js';
 
 /** Claves con un comando, en el ORDEN FIJO en que se ejecutan. */
 export const CLAVES_PUERTAS = Object.freeze(['tipos', 'linter', 'seguridad', 'cobertura']);
@@ -218,7 +219,7 @@ export function leerPuertasDeYaml(yaml, o = {}) {
  */
 export function leerPuertas(cwd, o = {}) {
   let st = null;
-  try { st = lstatSync(join(cwd, '.sdd', 'sdd.config.yaml')); } catch { /* no está, o no se puede mirar: lo distingue leerTextoDeConfig */ }
+  try { st = lstatSync(join(raizDeSdd(cwd), '.sdd', 'sdd.config.yaml')); } catch { /* no está, o no se puede mirar: lo distingue leerTextoDeConfig */ }
   if (st && !st.isFile()) return { ok: false, errores: [`${ARCHIVO_CONFIG} no es un archivo normal: no se lee.`] };
   try {
     return leerPuertasDeYaml(leerTextoDeConfig(cwd), o);

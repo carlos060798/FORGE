@@ -102,7 +102,7 @@ describe("motor propio", () => {
     assert.equal(r.estado.iteracion, 2);
     assert.equal(readFileSync(join(e.cwd, "src", "suma.js"), "utf8"), "// v2");
     const nodos = e.eventos.filter((x) => x.type === "ciclo:nodo_completado").map((x) => x.payload.nodo);
-    assert.deepEqual(nodos, ["planner", "retriever", "qa", "coder", "sandbox", "coder", "sandbox"]);
+    assert.deepEqual(nodos, ["planner", "qa", "coder", "sandbox", "coder", "sandbox"]);
   });
 
   test("la preferencia langgraph de una configuración antigua funciona igual", async () => {

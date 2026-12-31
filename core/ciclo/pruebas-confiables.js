@@ -12,7 +12,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { FORMATO_ARCHIVOS } from './contratos.js';
 import { medirMutacion } from './mutacion.js';
+import { contextoDelProyecto } from './contexto-proyecto.js';
 import { conPerfil, generarArchivos, pedirRevision, seccionProyecto, seccionTarea } from './nodos.js';
+import { causaDeNadaEscrito } from './rechazos.js';
 import { AVISO_DATO, comoArchivo } from './dato-no-confiable.js';
 import { canonica, leerArchivosDeEstado } from './protocolo-archivos.js';
 import { cola } from './redactar.js';
@@ -76,7 +78,7 @@ const SIN_MEDIR = { probadas: 0, detectadas: 0, noConcluyentes: 0, lineaBase: /*
  *
  * Si un archivo ya existía antes de la tarea (el respaldo guarda su contenido previo), solo se
  * altera lo que la tarea cambió en él: las pruebas de la tarea no responden del resto del archivo.
- * @param {EstadoCiclo} estado
+ * @param {EstadoCiclo} estado @param {any} deps
  */
 export async function mutacion(estado, deps) {
   const motor     = deps.config.motor ?? {};
@@ -114,7 +116,7 @@ export async function mutacion(estado, deps) {
   }
 
   deps.log.append('ciclo:mutacion', {
-    modo: motor.mutacion, probadas: r.probadas, detectadas: r.detectadas, noConcluyentes: r.noConcluyentes, puntuacion: r.puntuacion, parcial: r.parcial,
+    modo: motor.mutacion, probadas: r.probadas, detectadas: r.detectadas, noConcluyentes: r.noConcluyentes, ...(r.tiempoAgotado ? { tiempoAgotado: r.tiempoAgotado } : {}), puntuacion: r.puntuacion, parcial: r.parcial,
     lineaBase: r.lineaBase, ...(r.motivoParcial ? { motivoParcial: r.motivoParcial } : {}), candidatas: r.candidatas, sobrevivientes: r.sobrevivientes, refuerzos,
     ...(r.rechazadas ? { rechazadas: r.rechazadas } : {}), ...(r.huerfanasBorradas ? { huerfanasBorradas: r.huerfanasBorradas } : {}),
     ...(r.fueraDeLoCambiado ? { fueraDeLoCambiado: r.fueraDeLoCambiado } : {}),
@@ -122,6 +124,7 @@ export async function mutacion(estado, deps) {
     ...(r.fueraDeCobertura ? { fueraDeCobertura: r.fueraDeCobertura } : {}),
     ...(r.archivosOmitidos ? { archivosOmitidos: r.archivosOmitidos } : {}),
     ...(r.porArchivo ? { porArchivo: r.porArchivo } : {}),
+    ...(r.sinAnalizar ? { sinAnalizar: r.sinAnalizar } : {}),
   }, meta);
   // Una copia que no se pudo borrar queda en el equipo: se deja constancia (H-06)
   if (r.copiaSinBorrar) deps.log.append('custom', { message: 'Aviso: la copia temporal de la medición por mutación no se pudo borrar del todo', aviso: 'copia_mutacion_sin_borrar' }, meta);
@@ -136,7 +139,11 @@ export async function mutacion(estado, deps) {
   const sinResultados = r.candidatas === 0 && (r.fueraDeCobertura ?? 0) > 0 && !r.motivoParcial
     ? { omitida: `ninguna prueba ejecuta el código alterado (${r.fueraDeCobertura} cambios posibles quedan fuera de la cobertura de la línea base)` }
     : {};
-  return { mutacion: { ...r, ...sinResultados, ...sinCoberturaExigida, ...(r.detalleInfra ? { detalleInfra: cola(r.detalleInfra, 400) } : {}), refuerzos } };
+  // E5-07: un script que no se pudo analizar no cuenta como probado: con exigir lo decide una persona
+  const sinAnalizarExigido = motor.mutacion === 'exigir' && r.sinAnalizar
+    ? { puntuacion: null, omitida: `hay scripts en línea que no se pueden analizar y no cuentan como probados (${r.sinAnalizar.map((x) => `${x.ruta}:${x.linea}`).join(', ')})` }
+    : {};
+  return { mutacion: { ...r, ...sinResultados, ...sinCoberturaExigida, ...sinAnalizarExigido, ...(r.detalleInfra ? { detalleInfra: cola(r.detalleInfra, 400) } : {}), refuerzos } };
 }
 
 // ── Nodo refuerzo ────────────────────────────────────────────────────────────
@@ -178,6 +185,7 @@ export function seccionSobrevivientes(m) {
 async function refuerzoInterno(estado, deps, perfil) {
   const m = estado.mutacion ?? { ...SIN_MEDIR, refuerzos: 0 };
   const userPrompt = seccionTarea(estado)
+    + contextoDelProyecto(estado, deps, perfil).texto
     + `\n\n## Pruebas actuales\n${textoDeArchivos(estado.cwd, estado.pruebas.archivos)}`
     + seccionSobrevivientes(m)
     + seccionProyecto(estado.cwd, deps.vetadas)
@@ -189,7 +197,7 @@ async function refuerzoInterno(estado, deps, perfil) {
   if ('fallo' in r) return r.fallo;
 
   if (r.aplicado.escritos.length === 0) {
-    return { presupuesto: r.presupuesto, ...pedirRevision('salida_invalida', 'refuerzo', 'El agente de pruebas no escribió ninguna prueba válida al reforzarlas.') };
+    return { presupuesto: r.presupuesto, ...pedirRevision('salida_invalida', 'refuerzo', `El agente de pruebas no escribió ninguna prueba válida al reforzarlas. ${causaDeNadaEscrito(r.aplicado.rechazados)}`) };
   }
 
   // Las huellas de lo reescrito sustituyen a las anteriores; lo que no se tocó conserva la suya

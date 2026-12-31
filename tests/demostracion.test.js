@@ -47,7 +47,15 @@ describe("demostración: camino completo sin terminal (Docker falso)", () => {
     assert.ok(existsSync(join(r.proyecto, ".sdd", "sdd.config.yaml")), "instaló con `fragua init`");
     const tarea = new EventLog(join(r.proyecto, ".sdd")).replayTaskStates().get("T1");
     assert.equal(tarea?.estado, "completada", JSON.stringify(tarea));
-    assert.deepEqual(r.pasos.map((p) => p.id), ["version", "instalar", "diagnostico", "especificacion", "sin-aprobacion", "aprobacion", "ciclo", "resultado"]);
+    assert.deepEqual(r.pasos.map((p) => p.id), ["version", "instalar", "diagnostico", "especificacion", "sin-aprobacion", "aprobacion", "ciclo", "resultado", "rojo-bloqueo-verde"]);
+  });
+
+  test("J-13: `npm run demostracion` enseña, en orden, el rojo, el bloqueo y el verde", () => {
+    const guiones = JSON.parse(readFileSync(join(RAIZ, "package.json"), "utf8")).scripts;
+    assert.equal(guiones.demostracion, "node scripts/demostracion.mjs");
+    assert.equal(guiones["demostracion:rojo-verde"], "node scripts/demostracion-rojo-verde.mjs");
+    const [rojo, bloqueo, verde] = ["1. ROJO", "2. BLOQUEO", "3. VERDE"].map((m) => r.salida.indexOf(m));
+    assert.ok(rojo > 0 && bloqueo > rojo && verde > bloqueo, r.salida);
   });
 
   test("CA-001-02: dice que no hay modelo real, al principio y al final", () => {

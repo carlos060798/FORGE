@@ -5,7 +5,7 @@
  * disponibles, en orden de preferencia:
  *   1. Claude Code (si hay señales del host)
  *   2. La herramienta de código en la que está instalado el proyecto
- *   3. Spec Kit portable (siempre disponible como fallback)
+ *   3. «speckit»: traspaso en archivos, formato propio (siempre disponible como respaldo)
  */
 
 export { ForgeAdapter, AdapterRegistry, adapterRegistry } from './adapter-interface.js';

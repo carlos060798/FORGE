@@ -147,6 +147,7 @@ export function detalleMedicionInsuficiente(m, minConcluyentes) {
     ? `no se pudo medir nada: ${m.omitida}`
     : `solo ${m.probadas ?? 0} alteraciones concluyentes (el mínimo es ${minConcluyentes})`
       + `${m.noConcluyentes ? `; ${m.noConcluyentes} se descartaron por no compilar, no cargar el módulo o fallar el entorno` : ''}`
+      + `${m.tiempoAgotado ? `; ${m.tiempoAgotado} agotaron el tiempo y no cuentan como detectadas` : ''}`
       + `${m.motivoParcial === 'tiempo' ? '; la medición se cortó por tiempo' : ''}`;
   return `Las pruebas pasan, pero con motor.mutacion: exigir la medición no vale: ${porque}. `
     + 'Con tan pocas alteraciones una puntuación no demuestra que las pruebas detecten cambios, y no se da por buena en silencio. '

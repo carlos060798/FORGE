@@ -168,7 +168,7 @@ describe("lanzar y decidir", () => {
     assert.equal(a.estado, 202);
     const b = await pedir(puerto, { metodo: "POST", ruta: "/v1/ejecuciones", cuerpo: {} });
     assert.equal(b.estado, 409);
-    const d = await pedir(puerto, { metodo: "POST", ruta: "/v1/decisiones", cuerpo: { decision: "aceptar" } });
+    const d = await pedir(puerto, { metodo: "POST", ruta: "/v1/decisiones", cuerpo: { decision: "continuar" } });
     assert.equal(d.estado, 409, "tampoco una decisión durante una ejecución");
 
     assert.equal((await pedir(puerto, { ruta: `/v1/ejecuciones/${a.cuerpo.id}` })).cuerpo.estado, "en_curso");
@@ -206,50 +206,29 @@ describe("lanzar y decidir", () => {
 
   test("CA-003-01: POST /v1/decisiones lanza resume con la decisión y sus extras", async () => {
     falso.terminarTodos(); await new Promise((r) => setTimeout(r, 20));
-    const r = await pedir(puerto, { metodo: "POST", ruta: "/v1/decisiones", cuerpo: { decision: "continuar", tarea: "T3", iteracionesExtra: 2, presupuestoExtra: 1.5 } });
+    const r = await pedir(puerto, { metodo: "POST", ruta: "/v1/decisiones", cuerpo: { decision: "continuar", tarea: "T3", iteracionesExtra: 2 } });
     assert.equal(r.estado, 202);
-    assert.deepEqual(falso.lanzados[falso.lanzados.length - 1].args, ["resume", "--motor", "ciclo", "--decision", "continuar", "--tarea", "T3", "--iteraciones-extra", "2", "--presupuesto-extra", "1.5"]);
+    assert.deepEqual(falso.lanzados[falso.lanzados.length - 1].args, ["resume", "--motor", "ciclo", "--decision", "continuar", "--tarea", "T3", "--iteraciones-extra", "2"]);
     assert.equal(r.cuerpo.decision, "continuar");
     assert.equal(r.cuerpo.tarea, "T3");
   });
 
-  test("techo del presupuesto extra: por llamada y agregado por sesión, leídos del entorno del usuario", async () => {
-    const f = lanzadorFalso();
-    const a = crearServidorApi({ cwd: dir, token: TOKEN, lanzar: f.lanzar, env: { FRAGUA_API_PRESUPUESTO_EXTRA_MAX: "3", FRAGUA_API_PRESUPUESTO_EXTRA_TOTAL: "5" } });
-    const p = (await a.escuchar(0)).puerto;
-    const decidir = async (presupuestoExtra) => { f.terminarTodos(); await new Promise((r) => setTimeout(r, 20)); return pedir(p, { metodo: "POST", ruta: "/v1/decisiones", cuerpo: { decision: "continuar", presupuestoExtra } }); };
-    try {
-      const sobre = await decidir(3.5);
-      assert.equal(sobre.estado, 400);
-      assert.match(sobre.texto, /FRAGUA_API_PRESUPUESTO_EXTRA_MAX/);
-      assert.equal(f.lanzados.length, 0, "no se lanzó nada");
-      assert.equal((await decidir(3)).estado, 202, "dentro del techo sigue funcionando");
-      assert.equal((await decidir(2)).estado, 202, "suma 5: justo el total");
-      const exceso = await decidir(0.5);
-      assert.equal(exceso.estado, 400);
-      assert.match(exceso.texto, /FRAGUA_API_PRESUPUESTO_EXTRA_TOTAL/);
-      assert.equal(f.lanzados.length, 2);
-    } finally { f.terminarTodos(); await a.cerrar(); }
-  });
-
-  test("techo del presupuesto extra: por defecto 5 por llamada y 20 por sesión", async () => {
-    const f = lanzadorFalso();
-    const a = crearServidorApi({ cwd: dir, token: TOKEN, lanzar: f.lanzar, env: {} });
-    const p = (await a.escuchar(0)).puerto;
-    const decidir = async (presupuestoExtra) => { f.terminarTodos(); await new Promise((r) => setTimeout(r, 20)); return pedir(p, { metodo: "POST", ruta: "/v1/decisiones", cuerpo: { decision: "continuar", presupuestoExtra } }); };
-    try {
-      assert.equal((await decidir(5.01)).estado, 400);
-      for (let i = 0; i < 4; i++) assert.equal((await decidir(5)).estado, 202, "llamada " + i);
-      assert.equal((await decidir(1)).estado, 400, "la quinta supera los 20 de la sesión");
-    } finally { f.terminarTodos(); await a.cerrar(); }
+  // Spec 2026-12-28-beta4-tanda-4, CA-001-05: ni dar por buena ni ampliar el gasto
+  test("CA-001-05: aceptar y presupuestoExtra responden 403 y no lanzan nada", async () => {
+    falso.terminarTodos(); await new Promise((r) => setTimeout(r, 20));
+    const antes = falso.lanzados.length;
+    for (const cuerpo of [{ decision: "aceptar" }, { decision: "continuar", presupuestoExtra: 1.5 }, { decision: "continuar", presupuestoExtra: null }]) {
+      assert.equal((await pedir(puerto, { metodo: "POST", ruta: "/v1/decisiones", cuerpo })).estado, 403, JSON.stringify(cuerpo));
+    }
+    assert.equal(falso.lanzados.length, antes);
   });
 
   test("CA-003-02: las decisiones inválidas se rechazan sin lanzar nada", async () => {
     falso.terminarTodos(); await new Promise((r) => setTimeout(r, 20));
     const antes = falso.lanzados.length;
     const malas = [
-      {}, { decision: "quizas" }, { decision: "abortar", tarea: "../x" }, { decision: "abortar", tarea: 5 }, { decision: "continuar", presupuestoExtra: -1 },
-      { decision: "continuar", presupuestoExtra: 1001 }, { decision: "continuar", iteracionesExtra: "2" }, { decision: "continuar", presupuestoExtra: null },
+      {}, { decision: "quizas" }, { decision: "abortar", tarea: "../x" }, { decision: "abortar", tarea: 5 }, { decision: "continuar", iteracionesExtra: -1 },
+      { decision: "continuar", iteracionesExtra: 1001 }, { decision: "continuar", iteracionesExtra: "2" },
       { decision: "abortar", force: true }, { decision: "abortar", cwd: "/" },
     ];
     for (const cuerpo of malas) assert.equal((await pedir(puerto, { metodo: "POST", ruta: "/v1/decisiones", cuerpo })).estado, 400, JSON.stringify(cuerpo));
@@ -391,7 +370,7 @@ describe("recorrido real con Docker", { skip: !(process.env.FORGE_TEST_DOCKER ==
       const decidida = await pedir(puerto, { metodo: "POST", ruta: "/v1/decisiones", cuerpo: { decision: "abortar" } });
       assert.equal(decidida.estado, 202, decidida.texto);
       const fin2 = await esperar(decidida.cuerpo.id);
-      assert.match(fin2.salida, /Abortada por decisión humana/);
+      assert.match(fin2.salida, /Abortada por decisión de (la persona|la integración continua|un agente)/);
       assert.equal((await pedir(puerto, {})).cuerpo.tareas[0].situacion, "abortada");
     } finally {
       for (const k of ["FORGE_LLM_PROVIDER", "ANTHROPIC_API_KEY"]) { if (antes[k] === undefined) delete process.env[k]; else process.env[k] = antes[k]; }
@@ -534,7 +513,7 @@ describe("decisión por HTTP = decisión por CLI (Docker real)", { skip: !(proce
     try { return (await pedir(puerto, {})).cuerpo.tareas; } finally { await api.cerrar(); }
   }
 
-  for (const decision of ["aceptar", "continuar", "abortar"]) {
+  for (const decision of ["continuar", "abortar"]) {
     test(`'${decision}': el estado final y el código de salida coinciden con los de la CLI`, async () => {
       const dirCli = await pausado();
       const dirApi = await pausado();
@@ -543,7 +522,6 @@ describe("decisión por HTTP = decisión por CLI (Docker real)", { skip: !(proce
       const api = await porApi(dirApi, decision);
       assert.equal(api.codigo, cli.codigo, `API ${api.codigo} / CLI ${cli.codigo}\n${cli.salida}`);
       assert.deepEqual(api.tareas.map((t) => [t.id, t.situacion, t.motivoRevision]), tareasCli.map((t) => [t.id, t.situacion, t.motivoRevision]));
-      if (decision === "aceptar") assert.equal(api.tareas[0].situacion, "aceptada_por_humano");
       if (decision === "abortar") assert.equal(api.tareas[0].situacion, "abortada");
     });
   }

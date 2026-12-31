@@ -53,6 +53,8 @@ export function bloqueDeGarantia(cwd, resultado, o = {}) {
   } catch (e) {
     omitidos.modo = t(`el modo no se pudo leer: ${e instanceof Error ? e.message : String(e)}`, 400) ?? 'el modo no se pudo leer';
   }
+  // Una persona dio por buenos avisos graves: es un atajo, y con él no se llega a G2
+  if (resultado?.aceptacion) bypasses.push('avisos_graves_aceptados');
   if (stub) { bypasses.push('stub'); marcas.push(MARCA_STUB); }
 
   const garantia = calcularGarantia({

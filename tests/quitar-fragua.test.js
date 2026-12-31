@@ -16,6 +16,8 @@ import { planificar } from "../core/instalacion/desinstalar.js";
 import { cmdDesinstalar } from "../cli/comandos/desinstalar.js";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "cli", "index.js");
+const AQUI = dirname(fileURLToPath(import.meta.url));
+const CON_PERSONA = [join(AQUI, "ayudas", "desinstalar-con-persona.mjs"), join(AQUI, "..", "cli", "comandos", "desinstalar.js")];
 
 /** @type {string} */ let base;
 before(() => { base = mkdtempSync(join(tmpdir(), "fragua-q-")); });
@@ -33,7 +35,9 @@ function proyecto(nombre) {
 function fragua(cwd, args) {
   const casa = join(base, "casa");
   mkdirSync(casa, { recursive: true });
-  return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8", timeout: 240_000, env: { ...process.env, HOME: casa, USERPROFILE: casa, FRAGUA_HOME: join(casa, "estado") } });
+  // E1-12: confirmar el borrado exige una persona en un terminal; aquí se inyecta
+  const orden = args[0] === "desinstalar" && args[1] === "--confirmar" ? CON_PERSONA : [CLI, ...args];
+  return spawnSync(process.execPath, orden, { cwd, encoding: "utf8", timeout: 240_000, env: { ...process.env, HOME: casa, USERPROFILE: casa, FRAGUA_HOME: join(casa, "estado") } });
 }
 /** Todos los archivos (rutas relativas con /), sin entrar en .git ni en enlaces. @param {string} raiz @param {string} [sub] @returns {string[]} */
 function arbol(raiz, sub = "") {
@@ -179,7 +183,7 @@ describe("fragua desinstalar", () => {
     assert.deepEqual(arbol(p), antes);
   });
 
-  test("CA-002-14: si no puede preparar la referencia, no borra nada y sale con 1", () => {
+  test("CA-002-14: si no puede preparar la referencia, no borra nada y sale con 1", async () => {
     const p = proyecto("j");
     fragua(p, ["init", "--integracion", "claude"]);
     const antes = arbol(p);
@@ -188,7 +192,7 @@ describe("fragua desinstalar", () => {
     const original = console.error;
     console.error = (/** @type {any} */ m) => { errores.push(String(m)); };
     let codigo;
-    try { process.chdir(p); codigo = cmdDesinstalar(["--confirmar"], { cwd: p, referencia: () => { throw new Error("sin referencia"); } }); } finally { console.error = original; process.chdir(anterior); }
+    try { process.chdir(p); codigo = await cmdDesinstalar(["--confirmar"], { cwd: p, referencia: () => { throw new Error("sin referencia"); } }); } finally { console.error = original; process.chdir(anterior); }
     assert.equal(codigo, 1);
     assert.match(errores.join("\n"), /no se ha borrado nada/);
     assert.deepEqual(arbol(p), antes);
@@ -203,6 +207,43 @@ describe("fragua desinstalar", () => {
     const plan = planificar({ proyecto: p, referencias: [ref], seccionDeInstrucciones: () => null });
     assert.deepEqual(plan.editar, []);
     assert.deepEqual(plan.borrar.map((x) => x.ruta).filter((r) => !r.startsWith(".fragua/")), [".gitignore", ".gitattributes"]);
+    assert.deepEqual(arbol(p), antes);
+  });
+});
+
+describe("E1-12: quitar Fragua lo confirma una persona", () => {
+  /** @param {string} p @param {Record<string, any>} o */
+  async function conOpciones(p, o) {
+    const dicho = /** @type {string[]} */ ([]);
+    const [log, err, anterior] = [console.log, console.error, process.cwd()];
+    console.log = console.error = (/** @type {any[]} */ ...a) => { dicho.push(a.join(" ")); };
+    let codigo;
+    try { process.chdir(p); codigo = await cmdDesinstalar(["--confirmar"], { cwd: p, env: {}, ...o }); } finally { console.log = log; console.error = err; process.chdir(anterior); }
+    return { codigo, salida: dicho.join("\n") };
+  }
+
+  test("sin terminal sale con 1, lo dice y no borra nada", () => {
+    const p = proyecto("sin-terminal");
+    assert.equal(fragua(p, ["init", "--integracion", "claude"]).status, 0);
+    const antes = arbol(p);
+    const casa = join(base, "casa");
+    const r = spawnSync(process.execPath, [CLI, "desinstalar", "--confirmar"], { cwd: p, encoding: "utf8", input: "", timeout: 240_000, env: { ...process.env, HOME: casa, USERPROFILE: casa, FRAGUA_HOME: join(casa, "estado") } });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /terminal/);
+    assert.match(r.stderr, /No se ha borrado nada/);
+    assert.deepEqual(arbol(p), antes);
+  });
+
+  test("en integración continua o con el código mal tecleado no borra nada", async () => {
+    const p = proyecto("codigo-mal");
+    assert.equal(fragua(p, ["init", "--integracion", "claude"]).status, 0);
+    const antes = arbol(p);
+    const persona = { stdin: { isTTY: true }, stdout: { isTTY: true }, codigo: "QX7K" };
+    const ci = await conOpciones(p, { ...persona, env: { CI: "1" }, leerLinea: async () => "QX7K" });
+    assert.equal(ci.codigo, 1, ci.salida);
+    const mal = await conOpciones(p, { ...persona, leerLinea: async () => "OTRO" });
+    assert.equal(mal.codigo, 1, mal.salida);
+    assert.match(mal.salida, /No se ha borrado nada[\s\S]*no coincide/);
     assert.deepEqual(arbol(p), antes);
   });
 });

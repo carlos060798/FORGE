@@ -15,6 +15,7 @@
 
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { raizDeSdd } from './copia/raiz.js';
 
 export const ARCHIVO_CONFIG = '.sdd/sdd.config.yaml';
 
@@ -89,9 +90,11 @@ function exigirNombreExacto(cwd) {
 
 /**
  * Texto de `<cwd>/.sdd/sdd.config.yaml`; `''` solo si no existe. Cualquier otra imposibilidad de leerlo es un error.
- * @param {string} cwd
+ * En una copia de trabajo manda la configuración de la persona, la que firmó, no la que trajo Git.
+ * @param {string} carpeta
  */
-export function leerTextoDeConfig(cwd) {
+export function leerTextoDeConfig(carpeta) {
+  const cwd = raizDeSdd(carpeta);
   const ruta = join(cwd, '.sdd', 'sdd.config.yaml');
   let datos;
   try { datos = readFileSync(ruta); } catch (e) {

@@ -1,0 +1,14 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Taller</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;font-size:16px;background:#F3E9D8;color:#22211F}
+.resguardo{display:grid;grid-template-columns:1fr;border:2px dashed #5B5650;margin:12px}
+.numero{font-family:ui-monospace,Consolas,monospace;font-size:6rem;font-weight:800;color:#22211F;background:#F3E9D8}
+.sello{color:#B3360B;transform:rotate(-6deg);transition:transform 180ms}
+.troquel{border-top:2px dashed #5B5650}
+@media (prefers-reduced-motion:reduce){.sello{transition:none}}
+@media (min-width:900px){.resguardo{grid-template-columns:2fr 1fr}}
+</style></head><body>
+<main><section class="resguardo"><p class="numero">047</p><p class="sello">En el banco</p><div class="troquel"><p>Lámpara de pie · desde el martes</p><button>Confirmo que voy</button></div></section>
+<section data-estado="vacio"><p>Aún no has dejado nada.</p><button>Apuntar mi objeto</button></section>
+<section data-estado="error"><p>No llegó tu confirmación. El turno 047 no ha cambiado.</p><button>Reintentar</button></section></main>
+</body></html>

@@ -26,6 +26,8 @@ export const COLORES_CLAUDE = Object.freeze({
   'architecture-designer': 'teal', arquitecto: 'blue', 'asesor-datos': 'purple', critico: 'red', 'desarrollador-backend': 'green',
   'desarrollador-frontend': 'cyan', 'disenador-api': 'yellow', documentador: 'gray', investigador: 'teal', operaciones: 'brown',
   'product-designer': 'purple', revisor: 'pink', seguridad: 'orange', tester: 'lime',
+  // Departamento de diseño (consenso3 340, D1-B1/B2)
+  'director-de-arte': 'purple', 'disenador-de-producto': 'purple', 'redactor-de-interfaz': 'yellow', 'critico-visual': 'red',
 });
 
 /**

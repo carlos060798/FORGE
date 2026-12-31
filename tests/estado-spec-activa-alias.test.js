@@ -78,8 +78,13 @@ describe("fragua aprobar spec con el estado que dejan los comandos", () => {
       writeFileSync(join(cwd, ".sdd", "estado.json"), JSON.stringify({ pipeline_step: "idea" }));
       const r = forge(cwd, home, "aprobar", "spec");
       assert.match(r.salida, /No hay spec activa/);
-      assert.match(r.salida, /\/sdd\.especificar/);
-      assert.doesNotMatch(r.salida, /\/sdd\.dise/);
+      // Cada ruta remite a su primera orden, y las dos están en el perfil esencial
+      assert.match(r.salida, /\/forge/);
+      assert.doesNotMatch(r.salida, /\/sdd\./);
+      writeFileSync(join(cwd, ".sdd", "sdd.config.yaml"), "ruta: tecnico\n");
+      const tecnico = forge(cwd, home, "aprobar", "spec");
+      assert.match(tecnico.salida, /No hay spec activa[\s\S]*\/sdd\.especificar/);
+      assert.doesNotMatch(tecnico.salida, /\/sdd\.dise/);
     } finally { rmSync(cwd, { recursive: true, force: true }); rmSync(home, { recursive: true, force: true }); }
   });
 });

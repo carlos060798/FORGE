@@ -7,10 +7,12 @@
  *   .sdd/especificaciones/{ID}/.estado-tareas.json
  *     { tareas: { T001: { estado, agente, depende_de, cubre_cas } } }
  *     (formato que genera /sdd.tareas; el enunciado vive en tareas.md)
+ *     Cada tarea puede declarar además `archivos`, `seccion_plan`, `provee` y `consume` (core/datos-tarea.js).
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { leerDatosDeTarea } from './datos-tarea.js';
 
 const ESTADOS_CERRADOS = new Set(['completada', 'omitida']);
 
@@ -42,6 +44,18 @@ export function seccionesDeTareas(md) {
 }
 
 /**
+ * Las dependencias de una tarea como lista. La lista la escribe un modelo: un solo identificador suelto (`"T001"`) vale por una
+ * lista de uno; cualquier otra forma se dice, porque ignorarla iniciaría la tarea antes que sus previas.
+ * @param {any} t @returns {string[]}
+ */
+export function listaDeDependencias(t) {
+  const d = t?.depende_de ?? t?.dependencias ?? [];
+  if (typeof d === 'string') return d.trim() === '' ? [] : [d.trim()];
+  if (Array.isArray(d) && d.every((x) => typeof x === 'string')) return d;
+  throw new Error(`Las dependencias de la tarea ${t?.id} deben ser una lista de identificadores. Corrige las tareas y vuelve a ejecutar.`);
+}
+
+/**
  * @param {object} raw            contenido del JSON de estado de tareas
  * @param {string} [tareasMd]     contenido de tareas.md, si existe
  * @returns {object[]}            tareas en el formato del engine
@@ -59,12 +73,14 @@ export function normalizarTareas(raw, tareasMd = '') {
       agente:       t.agente,
       modelo:       t.modelo,
       prompt:       secciones.get(id) ?? `Tarea ${id}`,
-      dependencias: t.depende_de ?? t.dependencias ?? [],
+      dependencias: t.depende_de ?? t.dependencias ?? [],   // la forma la comprueba listaDeDependencias al ejecutar
       cubre_cas:    t.cubre_cas ?? [],
       // Exención del rojo obligatorio (ADR-20): la tarea parte de un comportamiento que ya existe
       ...(t.parte_de_codigo_existente === true ? { parte_de_codigo_existente: true } : {}),
       // Pruebas existentes que deben pasar antes y después del cambio (HU-006); se valida al empezar el ciclo, no aquí
       ...(t.no_cambiar !== undefined ? { no_cambiar: t.no_cambiar } : {}),
+      // E3-01: archivos, sección del plan, qué provee y qué consume. Sin ellos la tarea queda como siempre
+      ...leerDatosDeTarea(t).datos,
     }));
 }
 
@@ -81,9 +97,10 @@ function leerJson(ruta) {
  * @param {Map<string, { estado: string }>} [todoElMotor]  los de todo el historial. Solo se usan después de cambiar de
  *   especificación (`ciclo_desde`), y solo para tareas de la lista común que la especificación activa no trae en la suya:
  *   son de lo anterior y no pueden dejar el cierre atascado
+ * @param {string[]} [deLaSesion]  las tareas de la última ejecución del ciclo vigente. Solo cuentan si no hay ninguna lista
  * @returns {{ ok: true, abiertas: string[] } | { ok: false, motivo: string }}
  */
-export function tareasAbiertas(cwd, estado, segunElMotor = new Map(), todoElMotor = segunElMotor) {
+export function tareasAbiertas(cwd, estado, segunElMotor = new Map(), todoElMotor = segunElMotor, deLaSesion = []) {
   const spec = specActiva(estado);
   const comun = path.join(cwd, '.sdd', 'estado-tareas.json');
   const propia = spec ? path.join(cwd, '.sdd', 'especificaciones', String(spec), '.estado-tareas.json') : null;
@@ -108,7 +125,12 @@ export function tareasAbiertas(cwd, estado, segunElMotor = new Map(), todoElMoto
   const lPropia = delaPropia?.ok ? delaPropia.tareas : new Map();
 
   const motorCiclo = cerradasPor(segunElMotor);
-  const abiertas = [];
+  /** @type {string[]} */ const abiertas = [];
+  // Lo que se dio con `--tasks` no está en ninguna lista: lo que espera la decisión de una persona no se cierra, y sin listas tampoco
+  // lo que falló, se cortó o no llegó a empezar. (Con lista, una tarea retirada de ella no puede dejar el cierre atascado.)
+  const enListas = (/** @type {string} */ id) => lComun.has(id) || lPropia.has(id);
+  for (const [id, t] of segunElMotor) if (!enListas(id) && !ESTADOS_CERRADOS.has(t.estado) && (t.estado === 'en_revision' || (!delComun && !delaPropia))) abiertas.push(id);
+  if (!delComun && !delaPropia) for (const id of deLaSesion) if (!segunElMotor.has(id)) abiertas.push(id);
   // Después de cambiar de especificación: lo que cerró la anterior no cierra lo de la nueva. Las tareas de su lista mandan;
   // las de la lista común que no trae son de lo anterior y valen cerradas con todo el historial
   if (typeof /** @type {{ ciclo_desde?: unknown }} */ (estado)?.ciclo_desde === 'string' && delaPropia) {
@@ -121,6 +143,26 @@ export function tareasAbiertas(cwd, estado, segunElMotor = new Map(), todoElMoto
     if (!(lComun.get(id) || lPropia.get(id) || motorCiclo.has(id))) abiertas.push(id);
   }
   return { ok: true, abiertas };
+}
+
+/**
+ * Identificadores que los archivos de tareas dan por cerrados (`cargarTareas` los quita de la lista).
+ * @param {string} cwd
+ * @param {object} estado
+ * @param {any[]} [pedidas]  las que se van a ejecutar: si vienen abiertas, no están cerradas aunque otro archivo tenga una con su nombre
+ * @returns {string[]}
+ */
+export function tareasCerradas(cwd, estado, pedidas = []) {
+  const abiertas = new Set(pedidas.filter((t) => !ESTADOS_CERRADOS.has(t?.estado)).map((t) => String(t?.id)));
+  const spec = specActiva(estado);
+  const propia = spec ? path.join(cwd, '.sdd', 'especificaciones', String(spec), '.estado-tareas.json') : null;
+  const comun = typeof /** @type {{ ciclo_desde?: unknown }} */ (estado)?.ciclo_desde === 'string' && propia && fs.existsSync(propia)
+    ? null : path.join(cwd, '.sdd', 'estado-tareas.json');
+  return [comun, propia].flatMap((ruta) => {
+    const tareas = ruta ? leerJson(ruta)?.tareas : null;
+    const entradas = Array.isArray(tareas) ? tareas.map((t) => [t?.id, t]) : Object.entries(tareas ?? {});
+    return entradas.filter(([id, t]) => ESTADOS_CERRADOS.has(t?.estado) && !abiertas.has(String(id))).map(([id]) => String(id));
+  });
 }
 
 /**

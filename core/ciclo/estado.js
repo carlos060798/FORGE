@@ -43,6 +43,7 @@ export const ESTADOS_GASTO = ['ok', 'degradado', 'agotado'];
  * @typedef {Object} Mutacion
  * @property {number} probadas
  * @property {number} detectadas
+ * @property {number} [tiempoAgotado]  cambios que agotaron el tiempo: fuera del denominador, ni detectados ni supervivientes
  * @property {number} [noConcluyentes]  alteraciones que no compilan, no cargan o matan el entorno: fuera del denominador
  * @property {'ok'|'falla'|'infraestructura'|'no_medida'} [lineaBase]  resultado de la copia sin alterar
  * @property {number|null} puntuacion   detectadas / probadas; null si no hubo ninguna alteración concluyente
@@ -81,8 +82,9 @@ export const ESTADOS_GASTO = ['ok', 'degradado', 'agotado'];
  * @property {string} threadId
  * @property {string} taskId
  * @property {string} cwd
- * @property {{id: string, descripcion: string, agente: string, archivos: string[], cas: string[], criterioCmd?: string, parte_de_codigo_existente?: boolean, no_cambiar?: string[]}} tarea
+ * @property {{id: string, descripcion: string, agente: string, archivos: string[], cas: string[], criterioCmd?: string, parte_de_codigo_existente?: boolean, no_cambiar?: string[], seccion_plan?: string|string[], provee?: string[], consume?: string[], pantalla?: string}} tarea
  * @property {{pasos: string[], archivosObjetivo: string[]}|null} plan
+ * @property {string} [memoria]  lo que la memoria del proyecto dice de los archivos, fijado al planificar (memoria-prompt.js)
  * @property {{fragmentos: {ruta: string, origen: string, bytes: number}[], bytesTotales: number, truncado: boolean}} contexto
  * @property {{archivos: {ruta: string, sha256: string}[], comando: string}} pruebas
  * @property {{archivos: {ruta: string, sha256: string}[]}} implementacion
@@ -96,13 +98,15 @@ export const ESTADOS_GASTO = ['ok', 'degradado', 'agotado'];
  * @property {Presupuesto} presupuesto
  * @property {{motivo: string, reanudarEn: string, detalle?: string, decision?: string, ts?: string}|null} revision
  * @property {'en_curso'|'exito'|'revision_pendiente'|'aceptada_por_humano'|'abortada'} resultado
+ * @property {import('./rechazos.js').Rechazo|null} [rechazo]  último rechazo de escritura, para no pagarlo una tercera vez (E2-01)
+ * @property {import('./nota.js').Nota[]} [notas]  datos que dio la persona con `resume --nota`; llegan a los agentes sin cambiar lo aprobado
  * @property {'bloque'|'turnos'} [implementador]  modo con el que el implementador trabaja en este hilo (ADR-21); lo fija su primer intento
  * @property {number} [turnos]  turnos del implementador respondidos en esta tarea (solo en modo turnos)
  * @property {Record<string, import('./perfiles.js').Perfil>} [perfiles]  perfil efectivo de cada rol (planner, qa, coder) la primera vez que corrió; al reanudar manda la intersección con el nuevo (perfiles.js)
  */
 
 /**
- * @param {{id: string, prompt?: string, descripcion?: string, agente: string, archivos?: string[], cubre_cas?: string[], cas?: string[], criterioCmd?: string, parte_de_codigo_existente?: boolean, no_cambiar?: string[]}} tarea
+ * @param {{id: string, prompt?: string, descripcion?: string, agente: string, archivos?: string[], cubre_cas?: string[], cas?: string[], criterioCmd?: string, parte_de_codigo_existente?: boolean, no_cambiar?: string[], seccion_plan?: string, provee?: string[], consume?: string[], pantalla?: string}} tarea
  * @param {{runId: string, cwd: string, maxIteraciones?: number, tope_usd?: number, umbral_degradacion_usd?: number}} opciones
  * @returns {EstadoCiclo}
  */
@@ -120,6 +124,12 @@ export function estadoInicial(tarea, opciones) {
       archivos:    tarea.archivos ?? [],
       cas:         tarea.cas ?? tarea.cubre_cas ?? [],
       ...(tarea.criterioCmd ? { criterioCmd: tarea.criterioCmd } : {}),
+      // E3-02: la sección del plan que cita y lo que provee y consume, para el mensaje de quien escribe
+      ...((typeof tarea.seccion_plan === 'string' || Array.isArray(tarea.seccion_plan)) && tarea.seccion_plan.length > 0 ? { seccion_plan: tarea.seccion_plan } : {}),
+      ...(Array.isArray(tarea.provee) && tarea.provee.length > 0 ? { provee: tarea.provee.filter((x) => typeof x === 'string') } : {}),
+      ...(Array.isArray(tarea.consume) && tarea.consume.length > 0 ? { consume: tarea.consume.filter((x) => typeof x === 'string') } : {}),
+      // D2-04: pantalla marcada (también vale la línea «Pantalla: <id>» del enunciado)
+      ...(typeof tarea.pantalla === 'string' && tarea.pantalla ? { pantalla: tarea.pantalla } : {}),
       // La tarea declara que parte de un comportamiento que ya existe: exenta del rojo obligatorio (ADR-20)
       ...(tarea.parte_de_codigo_existente === true ? { parte_de_codigo_existente: true } : {}),
       // Pruebas existentes que no deben romperse (HU-006). Se conserva tal cual: la validación pide revisión si no vale
@@ -191,6 +201,8 @@ export function validarEstado(estado) {
   if (!RESULTADOS.includes(e.resultado)) errores.push(`resultado desconocido: ${e.resultado}`);
   if (e.revision !== null && !MOTIVOS.includes(e.revision?.motivo)) errores.push(`motivo de revisión desconocido: ${e.revision?.motivo}`);
 
+  if (e.memoria !== undefined && typeof e.memoria !== 'string') errores.push('memoria debe ser un texto');
+  if (e.notas !== undefined && !(Array.isArray(e.notas) && e.notas.every((/** @type {any} */ n) => typeof n?.texto === 'string'))) errores.push('notas debe ser una lista de notas con texto');
   // Opcional: los puntos de guardado anteriores a la regresión (HU-006) no lo llevan
   if (e.regresion !== undefined && e.regresion?.base !== 'verde') errores.push('regresion.base debe ser "verde"');
   if (e.tarea?.no_cambiar !== undefined && !(Array.isArray(e.tarea.no_cambiar) && e.tarea.no_cambiar.every((r) => typeof r === 'string'))) errores.push('tarea.no_cambiar debe ser una lista de textos');

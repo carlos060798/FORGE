@@ -11,10 +11,11 @@
  * 4 sin entorno aislado.
  */
 
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fijarVariable } from "../core/entorno.js";
+import { PREFIJOS, fijarVariable, leerVariableRestrictiva } from "../core/entorno.js";
 import { cargarTareas, validarConjunto, RAIZ } from "./arnes/conjunto.js";
 import { AVISO_AUTOPRUEBA, SALIDA, carpetaNeutral, ejecutarEvals, exigirTope } from "./arnes/ejecutar.js";
 import { CARPETA_LINEAS_BASE, compararConBase, crearLineaBase, guardarLineaBase, leerLineaBase } from "./arnes/linea-base.js";
@@ -159,6 +160,10 @@ export async function principal(argv, deps = {}) {
   }
 
   let r;
+  // J-03: las claves de sello de las sesiones de evaluación no van al estado real. Con suscripción sí: ahí vive su permiso.
+  const aislado = proveedor?.esSuscripcion ? null : mkdtempSync(join(tmpdir(), "fragua-eval-estado-"));
+  const previa = leerVariableRestrictiva("HOME", process.env, undefined);
+  if (aislado) fijarVariable("HOME", aislado);
   try {
     if (!autoprueba && proveedor.nombre !== "stub") {
       const { tienePrecio } = await import("../core/precio-llamada.js");
@@ -174,6 +179,12 @@ export async function principal(argv, deps = {}) {
   } catch (e) {
     if (/** @type {any} */ (e)?.code === "opciones") return no(/** @type {Error} */ (e).message);
     throw e;
+  } finally {
+    if (aislado) {
+      for (const p of PREFIJOS) delete process.env[`${p}HOME`];
+      if (previa !== undefined) fijarVariable("HOME", previa);
+      rmSync(aislado, { recursive: true, force: true });
+    }
   }
 
   salida(textoDelInforme(r));

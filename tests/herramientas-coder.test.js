@@ -405,7 +405,7 @@ describe("ejecutar_pruebas (HU-003)", () => {
     const e = entorno({ runner: { test: async () => ({ exitCode: null, stdout: "", stderr: "Docker no responde", infraError: true }) } });
     const r = await e.usar("ejecutar_pruebas", {});
     assert.equal(r.error, true);
-    assert.match(r.texto, /entorno aislado no pudo/);
+    assert.match(r.texto, /entorno de pruebas no pudo/);
   });
 
   test("tope de ejecuciones por intento (motor.turnos_pruebas_max)", async () => {

@@ -1,7 +1,7 @@
 # Integraciones externas: GitHub, GitLab y Jira
 
 > Tipo: Referencia
-> Última revisión: 2026-11-10 contra el commit 55a9dd9
+> Última revisión: 2026-12-30 (órdenes, variables, estado del usuario y `doctor`, contra el código de la 5.0.0-beta.4); el resto, 2026-11-10 contra el commit 55a9dd9
 
 > Estado: implementado en código, **apagado por defecto** y probado solo contra servidores simulados; ninguna operación se ha ejecutado contra una cuenta real de GitHub, GitLab o Jira. Spec: `.sdd/especificaciones/2026-10-11-integraciones-externas/spec.md` (en implementación por instrucción del dueño, **pendiente de su ratificación formal**). Decisión técnica: ADR-22.
 >
@@ -26,7 +26,7 @@ Una tarea puede **nacer de una incidencia o ticket** y su resultado puede **volv
 | Comando `fragua integraciones` (`leer`, `publicar`, `historias`, `pendientes`, `vista`, `aprobar`, `rechazar`, `estado`, `doctor`, `apagar`, `encender`) | Existe | `cli/integraciones.js`, registrado en `cli/index.js` |
 | Historias de una especificación como incidencias de GitHub (ADR-73) | Implementadas en código, **contra un servidor simulado**; sin probar contra una cuenta real | `core/integraciones/historias.js`, `core/integraciones/proveedores/github-historias.js` |
 | Tokens de Jira limitados por permisos (ADR-72) | Implementados en código, **contra un servidor simulado**; sin probar contra una cuenta real | `core/integraciones/proveedores/jira.js` |
-| Comprobaciones de integraciones (`fragua integraciones doctor`) | Existen (`core/integraciones/doctor.js`); no se ha verificado su integración en `fragua doctor` general | `core/integraciones/doctor.js` |
+| Comprobaciones de integraciones (`fragua integraciones doctor`) | Existen; `fragua doctor` las ejecuta también si hay alguna integración activa (con red, `--integraciones-red`) | `core/integraciones/doctor.js` |
 | Prueba de no filtración del token en todo el recorrido, revisión independiente | **Pendientes** (F5) | — |
 | Cliente MCP de solo lectura detrás del mismo puerto | **No empezado**; solo con decisión del dueño (F6) | — |
 
@@ -52,7 +52,7 @@ Corrección 2026-11: este documento decía que el comando `fragua integraciones`
 - **No añade dependencias** al paquete.
 - **No detecta inyección de instrucciones.** El texto de la plataforma se trata como dato por estructura (delimitado, acotado, sin autoridad sobre reglas, topes ni herramientas); no hay un filtro que adivine intenciones.
 - **No demuestra** que el token tenga el mínimo alcance en GitHub ni en Jira: ninguna de las dos APIs documentadas lo informa.
-- **Con las integraciones activas no cambia** `fragua run`, `fragua resume`, el modo clásico, el servidor MCP ni la API HTTP: los módulos se cargan solo desde su propio comando.
+- **Con las integraciones activas no cambia** `fragua run`, `fragua resume`, el servidor MCP ni la API HTTP: los módulos se cargan solo desde su propio comando.
 
 ## Configuración
 
@@ -61,18 +61,18 @@ Sección `integraciones:` de `.sdd/sdd.config.yaml`, con **claves planas** (un s
 ```yaml
 integraciones:
   github_modo: solo_lectura              # apagado | solo_lectura | comentar | proponer
-  github_token_env: FORGE_GITHUB_TOKEN   # NOMBRE de la variable de entorno; nunca el token
+  github_token_env: FRAGUA_GITHUB_TOKEN   # NOMBRE de la variable de entorno; nunca el token
   github_destinos: org/repo, org/otro    # lista cerrada, separada por comas
 
   gitlab_modo: apagado
   gitlab_host: gitlab.com                # por defecto gitlab.com; autoalojado: gitlab.empresa.com
-  gitlab_token_env: FORGE_GITLAB_TOKEN
+  gitlab_token_env: FRAGUA_GITLAB_TOKEN
   gitlab_destinos: grupo/proyecto
 
   jira_modo: apagado
   jira_sitio: ejemplo.atlassian.net      # solo Jira Cloud
-  jira_usuario_env: FORGE_JIRA_USUARIO   # variable con el correo del usuario de servicio
-  jira_token_env: FORGE_JIRA_TOKEN
+  jira_usuario_env: FRAGUA_JIRA_USUARIO   # variable con el correo del usuario de servicio
+  jira_token_env: FRAGUA_JIRA_TOKEN
   jira_token_tipo: sin_ambitos           # sin_ambitos (por defecto) | con_ambitos
   jira_destinos: ABC, DEF                # claves de proyecto
 
@@ -91,9 +91,9 @@ integraciones:
 | `<proveedor>_alcance` | No | Texto libre que describe el alcance del token (solo informativo, acotado; si parece un token se rechaza) |
 | `topes_operaciones_por_sesion` | No (20) | Entero de 1 a 1000. Cuenta intentos, no éxitos |
 
-El host de GitHub es siempre `api.github.com`. Un GitLab autoalojado o un sitio de Jira solo se usan si el usuario los autoriza en `FORGE_INTEGRACIONES_HOSTS` (ver más abajo).
+El host de GitHub es siempre `api.github.com`. Un GitLab autoalojado o un sitio de Jira solo se usan si el usuario los autoriza en `FRAGUA_INTEGRACIONES_HOSTS` (ver más abajo).
 
-**Interruptor.** `FORGE_INTEGRACIONES=apagado` en el entorno, o el archivo `.sdd/integraciones/apagado`, detiene toda operación posterior, también las ya aprobadas y aún no publicadas. No cancela una petición que ya salió (ver Límites).
+**Interruptor.** `FRAGUA_INTEGRACIONES=apagado` en el entorno (las variables `FRAGUA_INTEGRACIONES…` valen también con el prefijo antiguo, `FORGE_`), o el archivo `.sdd/integraciones/apagado`, detiene toda operación posterior, también las ya aprobadas y aún no publicadas. No cancela una petición que ya salió (ver Límites).
 
 **Quién aprueba (spec `2026-12-05-guardian-segunda-ronda`, borrador).** Fragua no comprueba quién teclea la orden. En una herramienta de código con hooks, el guardián impide que el agente apruebe una publicación, encienda el interruptor, quite el archivo `.sdd/integraciones/apagado`, ponga en la propia orden las variables `FRAGUA_INTEGRACIONES*` que conceden permisos o cambie la sección `integraciones:` de la configuración; preparar, ver, listar y apagar sí puede. Eso lo haces tú en tu terminal. Sin hooks, o por una forma indirecta (un programa guardado en un archivo, el nombre de la orden en una variable), no hay quien lo impida.
 
@@ -106,7 +106,7 @@ El host de GitHub es siempre `api.github.com`. Un GitLab autoalojado o un sitio 
 | `comentar` | Sí | Sí | No |
 | `proponer` | Sí | Sí | Sí (rama `forge/…` y solicitud en borrador) |
 
-**El modo de escritura se concede en el entorno de quien ejecuta, no en el proyecto** (revisión 2, H8): `comentar` y `proponer` en `sdd.config.yaml` son una petición; solo valen si en TU entorno defines `FORGE_INTEGRACIONES_ESCRITURA=github,gitlab` (proveedores, separados por comas, comparación exacta). Sin ella el modo efectivo es `solo_lectura` como máximo y `fragua doctor` lo dice. Con `FORGE_INTEGRACIONES_DESTINOS=org/repo,otro/repo` solo valen esos destinos aunque el proyecto liste más.
+**El modo de escritura se concede en el entorno de quien ejecuta, no en el proyecto** (revisión 2, H8): `comentar` y `proponer` en `sdd.config.yaml` son una petición; solo valen si en TU entorno defines `FRAGUA_INTEGRACIONES_ESCRITURA=github,gitlab` (proveedores, separados por comas, comparación exacta). Sin ella el modo efectivo es `solo_lectura` como máximo y `fragua doctor` lo dice. Con `FRAGUA_INTEGRACIONES_DESTINOS=org/repo,otro/repo` solo valen esos destinos aunque el proyecto liste más.
 
 El modo por defecto al activar un proveedor es `solo_lectura`. En Jira, `proponer` equivale a `comentar`. **Toda escritura exige un paso de aprobación con la huella de lo mostrado**: la opción `aprobacion: no_requerida` de la spec original **no existe** en la primera entrega (suposición 5 del plan). Que ese paso lo dé una persona no lo comprueba Fragua (ver «Quién aprueba», arriba).
 
@@ -183,7 +183,7 @@ En resumen: para `solo_lectura`, `read:jira-work`; para `comentar` y `proponer`,
 Autenticación: `Authorization: Basic base64(correo:token)` en los dos casos. Cambia la dirección:
 
 - **Token sin ámbitos** (por defecto): contra `https://<sitio>.atlassian.net`.
-- **Token con ámbitos** (`jira_token_tipo: con_ambitos`): contra `https://api.atlassian.com/ex/jira/{cloudId}`. Fragua pide el `cloudId` a `https://<sitio>.atlassian.net/_edge/tenant_info` **sin enviar credenciales**, solo al sitio que autorizaste en `FORGE_INTEGRACIONES_HOSTS`; si no llega o no tiene la forma esperada, no envía ninguna. Autorizar el sitio autoriza esa entrada.
+- **Token con ámbitos** (`jira_token_tipo: con_ambitos`): contra `https://api.atlassian.com/ex/jira/{cloudId}`. Fragua pide el `cloudId` a `https://<sitio>.atlassian.net/_edge/tenant_info` **sin enviar credenciales**, solo al sitio que autorizaste en `FRAGUA_INTEGRACIONES_HOSTS`; si no llega o no tiene la forma esperada, no envía ninguna. Autorizar el sitio autoriza esa entrada.
 
 Fuentes, leídas el 2026-12-05: [tokens de API](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/) (entrada de los tokens con ámbitos, caducidad de 1 a 365 días), [cómo obtener el cloudId](https://support.atlassian.com/jira/kb/retrieve-my-atlassian-sites-cloud-id/), [ámbitos](https://developer.atlassian.com/cloud/jira/platform/scopes-for-oauth-2-3LO-and-forge-apps/) y [especificación de la API](https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json) (ámbito de cada ruta). **No se ha probado contra una cuenta real**, ni con un tipo de token ni con el otro.
 
@@ -199,14 +199,14 @@ fragua integraciones leer github org/repo#123          (el comando existe)
   → escribe .sdd/integraciones/entrada/<id>.json y un archivo de tareas
   → muestra la descripción que el ciclo usaría; no ejecuta nada
 
-fragua run --motor ciclo --tasks .sdd/integraciones/entrada/<id>.tareas.json
+fragua run --tasks .sdd/integraciones/entrada/<id>.tareas.json
   → el ciclo verificado de siempre, sin cambios
 
-fragua integraciones publicar <id> --tipo comentario|propuesta   (el comando existe)
+fragua integraciones publicar <id> --proveedor <p> --referencia <r> [--tipo comentario|propuesta]   (el comando existe)
   → arma la publicación desde el ESTADO del ciclo (huellas, resultado, evidencia), redactada y acotada
   → la deja en pendientes con vista previa; NO escribe en la plataforma
 
-fragua integraciones aprobar <id>                      (el comando existe)
+fragua integraciones aprobar <id> --huella <huella>    (el comando existe)
   → comprueba modo, destino, tope y que la vista previa no haya cambiado (huella)
   → proveedor.comentar / proponerCambio, idempotente por identificador
   → evento integracion:publicado
@@ -261,10 +261,10 @@ fragua integraciones aprobar <id> --huella <huella>                             
 
 La configuración del proyecto no es de confianza. Por eso:
 
-- **Variables**: `*_token_env` y `jira_usuario_env` solo admiten nombres `FORGE_` + mayúsculas, dígitos y `_` (por ejemplo `FORGE_GITHUB_TOKEN`). Se rechazan variables ajenas (`AWS_SECRET_ACCESS_KEY`, `PATH`...) y las que FORGE ya usa (`FORGE_BUDGET_USD`, `FORGE_LLM_PROVIDER`, `FORGE_INTEGRACIONES`...).
-- **Hosts**: `api.github.com` y `gitlab.com` son los de defecto. Un GitLab autoalojado o cualquier sitio de Jira solo recibe credenciales si lo autorizas TÚ en tu entorno: `FORGE_INTEGRACIONES_HOSTS=gitlab.empresa.com,tuempresa.atlassian.net` (lista separada por comas, comparación exacta). Si falta, el error dice qué definir y no se lee ningún token ni se hace ninguna petición.
+- **Variables**: `*_token_env` y `jira_usuario_env` solo admiten nombres `FRAGUA_` (o `FORGE_`, el prefijo antiguo) + mayúsculas, dígitos y `_` (por ejemplo `FRAGUA_GITHUB_TOKEN`). Se rechazan variables ajenas (`AWS_SECRET_ACCESS_KEY`, `PATH`...) y las que Fragua ya usa (`FRAGUA_BUDGET_USD`, `FRAGUA_LLM_PROVIDER`, `FRAGUA_INTEGRACIONES`...).
+- **Hosts**: `api.github.com` y `gitlab.com` son los de defecto. Un GitLab autoalojado o cualquier sitio de Jira solo recibe credenciales si lo autorizas TÚ en tu entorno: `FRAGUA_INTEGRACIONES_HOSTS=gitlab.empresa.com,tuempresa.atlassian.net` (lista separada por comas, comparación exacta). Si falta, el error dice qué definir y no se lee ningún token ni se hace ninguna petición.
 - **Siempre rechazados**, aunque estén en la lista: `localhost`, `*.localhost`, `*.internal`, `*.local`, IP literales, `metadata.*` y puertos distintos de 443.
-- **Interruptor**: `FORGE_INTEGRACIONES` solo admite `normal` y `apagado`; cualquier otro valor apaga y avisa.
+- **Interruptor**: `FRAGUA_INTEGRACIONES` solo admite `normal` y `apagado`; cualquier otro valor apaga y avisa.
 - **Tope por sesión**: un archivo por sesión y recuento atómico entre procesos; la sesión por defecto es por día.
 - **Rutas de `proponerCambio`**: lista común (`.github/`, `.gitlab/`, CI, `.gitmodules`, `.gitattributes`, `.gitignore`, `CODEOWNERS`, `.git` y variantes).
 - **Marcador de idempotencia**: solo vale el comentario que escribió la cuenta del propio token; si lo escribió otro (o no se puede comprobar), se publica uno propio con un marcador derivado. Quien copia el marcador solo puede provocar una publicación adicional, nunca suprimirla.
@@ -274,11 +274,11 @@ La configuración del proyecto no es de confianza. Por eso:
 
 Un archivo del árbol del proyecto no es de confianza: lo controla quien escribió el repositorio. Por eso lo que AUTORIZA una escritura no está en el árbol:
 
-- **Cola de aprobaciones, bloqueo por alcance y contadores**: en el directorio de estado del usuario, `~/.forge/integraciones/<hash de la ruta real del proyecto>/` (en Windows `%LOCALAPPDATA%\forge\integraciones\<hash>\`; `FORGE_HOME` lo mueve, sirve para pruebas). Modo 0700 y 0600 donde el sistema los respeta; en Windows, la ACL de tu perfil.
+- **Cola de aprobaciones, bloqueo por alcance y contadores**: en el directorio de estado del usuario, `~/.fragua/integraciones/<hash de la ruta real del proyecto>/` (en Windows `%LOCALAPPDATA%\fragua\integraciones\<hash>\`; si solo existe la carpeta antigua, `.forge` o `forge`, se sigue usando esa; `FRAGUA_HOME` lo mueve, sirve para pruebas). Modo 0700 y 0600 donde el sistema los respeta; en Windows, la ACL de tu perfil.
 - **Autenticación**: cada pendiente lleva un HMAC-SHA256 con una clave aleatoria local (32 bytes, archivo `clave` de ese directorio, nunca en el proyecto). Un pendiente sin firma válida no se aprueba.
 - **Migración**: lo que hubiera en `.sdd/integraciones/pendientes/` (cola antigua) se lista como «no autenticado» y no se aprueba nunca; vuelve a prepararlo con `fragua integraciones publicar`.
 - **Aprobar**: `fragua integraciones aprobar <id> --huella <huella>`. Sin `--huella` solo muestra la vista previa (texto exacto, destino, cuenta, archivos con su huella) y el comando completo, y sale con 2. La huella cubre proveedor, operación, destino, referencia y contenido.
-- **Escritura y destinos**: `FORGE_INTEGRACIONES_ESCRITURA` y `FORGE_INTEGRACIONES_DESTINOS` (ver «Modos»). El proyecto puede restringir, no ampliar.
+- **Escritura y destinos**: `FRAGUA_INTEGRACIONES_ESCRITURA` y `FRAGUA_INTEGRACIONES_DESTINOS` (ver «Modos»). El proyecto puede restringir, no ampliar.
 - **Topes**: por sesión y, además, por día (5 veces el de sesión, con techo de 200): fabricar otro `sesion.json` no reinicia el diario.
 - **Texto saliente**: los nombres de archivo y todo texto no confiable que entra en una solicitud o comentario se neutralizan (`@`, `#`, `!`, `[`, URL y barra inicial pasan a su forma de ancho completo): no cierran incidencias ni mencionan a nadie. Todo lo que el CLI imprime pasa por un saneado de secuencias de escape.
 - **Exclusiones**: `package.json`, `Makefile`, `.vscode/`, scripts (`scripts/`, `*.sh`, `*.ps1`...), `setup.py`, `pyproject.toml`, `go.mod`... se excluyen por defecto de una propuesta, tanto al preparar como al aprobar.

@@ -1,0 +1,35 @@
+# Salida real de un ejecutor de pruebas en el entorno aislado de FORGE. NO editar a mano:
+# se regenera con `node tests/fixtures/salidas-ejecutores/capturar.mjs --lectura`.
+ejecutor: jest-ts
+situacion: sintaxis
+descripcion: error de sintaxis en el código bajo prueba
+version: 30.5.2 · Version 5.9.3 · v22.23.4
+nota: jest con ts-jest 29.4.14 (comprueba tipos al transformar)
+imagen: forge-sbx:node-c5635bbf8f920df7 (base node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202; sha256:591121803123a002f287d12ce8d22a64f97bab0051e64ae549c1eec375ce4f0c)
+comando: npx jest
+lenguaje: typescript
+archivo_alterado: src/calc.ts
+fecha: 2026-12-26
+codigo_salida: 1
+tiempo_agotado: false
+memoria_agotada: false
+duracion_ms: 29433
+=====STDOUT=====
+{"numFailedTestSuites":1,"numFailedTests":0,"numPassedTestSuites":0,"numPassedTests":0,"numPendingTestSuites":0,"numPendingTests":0,"numRuntimeErrorTestSuites":1,"numTodoTests":0,"numTotalTestSuites":1,"numTotalTests":0,"openHandles":[],"snapshot":{"added":0,"didUpdate":false,"failure":false,"filesAdded":0,"filesRemoved":0,"filesRemovedList":[],"filesUnmatched":0,"filesUpdated":0,"matched":0,"total":0,"unchecked":0,"uncheckedKeysByFile":[],"unmatched":0,"updated":0},"startTime":1798319178019,"success":false,"testResults":[{"assertionResults":[],"coverage":{},"endTime":1798319195813,"message":"  ● Test suite failed to run\n\n    \u001b[96msrc/calc.ts\u001b[0m:\u001b[93m2\u001b[0m:\u001b[93m14\u001b[0m - \u001b[91merror\u001b[0m\u001b[90m TS1109: \u001b[0mExpression expected.\n\n    \u001b[7m2\u001b[0m   return a + ;\n    \u001b[7m \u001b[0m \u001b[91m             ~\u001b[0m\n","name":"/deps/work/tests/calc.test.ts","startTime":1798319195813,"status":"failed","summary":""}],"wasInterrupted":false}
+
+=====STDERR=====
+FAIL tests/calc.test.ts
+  ● Test suite failed to run
+
+    [96msrc/calc.ts[0m:[93m2[0m:[93m14[0m - [91merror[0m[90m TS1109: [0mExpression expected.
+
+    [7m2[0m   return a + ;
+    [7m [0m [91m             ~[0m
+
+Test Suites: 1 failed, 1 total
+Tests:       0 total
+Snapshots:   0 total
+Time:        17.787 s
+Ran all test suites.
+
+=====FIN=====

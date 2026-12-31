@@ -1,0 +1,14 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Almanaque</title>
+<style>
+body{margin:0;font-family:'Iowan Old Style','Palatino Linotype',Georgia,serif;font-size:16px;background:#FBF8F1;color:#1F3D2B}
+.mes{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.mes span{border:1px solid #C9BFA8;border-radius:6px;padding:4px}
+.dia{font-size:4.5rem;font-style:italic;color:#1F3D2B;background:#FBF8F1}
+.marca{color:#9C3D1E;font-family:system-ui,sans-serif}
+</style></head><body>
+<header><p class="marca">Remiendo</p><p>Diciembre</p><p>Tus turnos</p><p>Lunes a sábado</p></header>
+<main><div class="mes"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span></div>
+<p class="dia">martes 9</p><p>a las 17:30</p><p>Lámpara de pie</p><button>Me apunto el martes</button><p>Te esperamos</p><p>Trae el cable</p>
+<section data-estado="vacio"><p>Este mes aún no hay turnos.</p></section>
+<section data-estado="error"><p>No se guardó tu día. El martes sigue libre.</p></section></main>
+</body></html>

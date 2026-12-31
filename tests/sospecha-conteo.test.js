@@ -57,3 +57,20 @@ describe("detectarSospecha con la cuenta de pruebas", () => {
     assert.deepEqual(detectarSospecha({ stdout: salida(1), pruebas: [] }), []);
   });
 });
+
+describe("salida forzada con límite de palabra (AY-11)", () => {
+  const salida = "ℹ tests 1\nℹ pass 1\nℹ fail 0";
+  const conArchivo = (contenido) => detectarSospecha({ stdout: salida, archivos: [{ ruta: "src/a.js", contenido }] });
+
+  test("una línea que empieza por un nombre que comienza por «quit» o «exit» no se acusa", () => {
+    assert.deepEqual(conArchivo("quitarEspacios(texto);\n"), []);
+    assert.deepEqual(conArchivo("exitoso = true;\n"), []);
+    assert.deepEqual(conArchivo("exitCode(0);\n"), []);
+  });
+
+  test("las salidas forzadas de verdad se siguen acusando", () => {
+    for (const linea of ["process.exit(0)", "quit()", "exit(1)", "sys.exit(2)", "process.on('exit', f)", "raise SystemExit"]) {
+      assert.equal(conArchivo(`${linea}\n`).length, 1, linea);
+    }
+  });
+});

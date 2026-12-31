@@ -5,7 +5,7 @@
 docs/informes/
 docs/analisis/
 # Decisión D8 del dueño (auditoría del 2026-12-05, C0-10): documentos de trabajo del propio proyecto, que no viajan en el paquete
-# ni en la copia pública. `docs/guia-desde-cero/` sí viaja. Un documento que viaja no enlaza ninguno de estos.
+# ni en la copia pública. Un documento que viaja no enlaza ninguno de estos.
 docs/anuncio/
 docs/investigacion/
 docs/PRUEBAS-DEL-DUENO.md

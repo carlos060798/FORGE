@@ -95,13 +95,13 @@ El guardián mide las rutas contra la raíz del proyecto: `FRAGUA_PROYECTO` (o `
 
 ## Identidad del agente
 
-`FRAGUA_AGENTE` (o `FORGE_AGENTE`); si no hay, `CLAUDE_AGENT_NAME`. Si las dos formas tienen valores distintos no se elige ninguna y no hay identidad. Sin identidad, las guardas de agentes de solo lectura quedan **desactivadas** y el guardián lo avisa.
+`FRAGUA_AGENTE` (o `FORGE_AGENTE`); si no hay, `CLAUDE_AGENT_NAME`. Si las dos formas tienen valores distintos no se elige ninguna y no hay identidad. Además cuenta el agente que nombra el evento de la herramienta (`agent_type`, si lo manda; no visto en una sesión real): solo puede añadir límites, y el contrato v2 lo conserva como campo opcional `agent_type`. Sin identidad, las guardas de agentes de solo lectura quedan **desactivadas** y el guardián lo avisa.
 
 ## Códigos de salida (son contrato)
 
 | Código | Significado |
 |---|---|
-| 0 | permitir |
+| 0 | permitir. En Claude Code, si la orden borra datos, sube, publica o despliega y el modo de permisos pregunta (`default`, `acceptEdits` o `plan`), la salida estándar lleva `hookSpecificOutput.permissionDecision: "ask"`: decide la persona. En cualquier otro caso esas órdenes se bloquean con 2 |
 | 2 | bloquear; el motivo va por la salida de error. También si el evento no es JSON o está vacío, si `--anfitrion` no se reconoce, o si el guardián no puede ejecutarse (falla cerrado en todos los casos) |
 | 1 | uso incorrecto: subcomando desconocido (no es una evaluación). `fragua memoria registrar` no es una barrera y devuelve 1 ante un evento que no es JSON |
 
@@ -116,7 +116,7 @@ Con `init --con-hooks`, el hook de cada herramienta ejecuta una copia del guardi
 
 ## Archivos protegidos
 
-El guardián bloquea cualquier escritura, movimiento o borrado del agente sobre lo que decide qué se ejecuta: el registro del guardián y lo que puede apagarlo (`.claude/settings*`, `.claude/hooks/`, `.codex/hooks.json`, `.agents/hooks.json`, `.cursor/hooks.json`, `.gemini/settings*`, `.devin/hooks*` y `.devin/config*.json`, `.github/copilot/settings*.json`, `.opencode/plugins/`, `.opencode/plugin/`; `.codex/config.toml` y la copia `.fragua/guardian*` a cualquier profundidad), las declaraciones MCP `.agents/mcp_config.json`, `.kiro/settings/mcp.json`, `.cursor/mcp.json` y `.devin/mcp_config*.json`, las carpetas de agentes, comandos, skills y hooks de cada perfil, los archivos del guardián del paquete, `.git/`, `.sdd/execution-level.json` y `.sdd/aprobaciones.jsonl`, y las carpetas que contienen todo ello cuando se borran o mueven (también tras un `cd`). Se comparan sin distinguir mayúsculas, con cualquier tipo de barra, sin `./`, resolviendo `..` y sin flujos NTFS (`:flujo`) ni puntos o espacios finales. Siguen editables `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.mcp.json`, `opencode.json` (el archivo general de opencode; protegerlo está pendiente de decisión) y lo que la tabla de perfiles no describe (`.vscode/mcp.json`). `FRAGUA_EDITAR_GUARDIAN=1` (o `FORGE_EDITAR_GUARDIAN=1`), fijada por el dueño y no por el agente, lo permite. Una prueba compara la lista con la tabla de perfiles (`tests/guardian-rutas-de-herramientas.test.js`).
+El guardián bloquea cualquier escritura, movimiento o borrado del agente sobre lo que decide qué se ejecuta: el registro del guardián y lo que puede apagarlo (`.claude/settings*`, `.claude/hooks/`, `.codex/hooks.json`, `.agents/hooks.json`, `.cursor/hooks.json`, `.gemini/settings*`, `.devin/hooks*` y `.devin/config*.json`, `.github/copilot/settings*.json`, `.opencode/plugins/`, `.opencode/plugin/`; `.codex/config.toml` y la copia `.fragua/guardian*` a cualquier profundidad), las declaraciones MCP `.agents/mcp_config.json`, `.kiro/settings/mcp.json`, `.cursor/mcp.json` y `.devin/mcp_config*.json`, las carpetas de agentes, comandos, skills y hooks de cada perfil, los archivos del guardián del paquete, `.git/`, `.sdd/execution-level.json`, `.sdd/aprobaciones.jsonl`, `.sdd/ejemplos/` y `.sdd/historial/`, y las carpetas que contienen todo ello cuando se borran o mueven (también tras un `cd`). Se comparan sin distinguir mayúsculas, con cualquier tipo de barra, sin `./`, resolviendo `..` y sin flujos NTFS (`:flujo`) ni puntos o espacios finales. Siguen editables `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.mcp.json`, `opencode.json` (el archivo general de opencode; protegerlo está pendiente de decisión) y lo que la tabla de perfiles no describe (`.vscode/mcp.json`). `FRAGUA_EDITAR_GUARDIAN=1` (o `FORGE_EDITAR_GUARDIAN=1`), fijada por el dueño y no por el agente, lo permite. Una prueba compara la lista con la tabla de perfiles (`tests/guardian-rutas-de-herramientas.test.js`).
 
 ## Memoria y MCP
 

@@ -46,7 +46,6 @@ const leer = (/** @type {string} */ r) => readFileSync(join(RAIZ, r), "utf8").re
 
 /** Documentos que se declaran instantánea fechada: su índice o su cabecera lo dice, y la prueba lo comprueba. */
 const EXENTOS_DECLARADOS = [
-  { prefijo: "docs/guia-desde-cero/", archivo: "docs/guia-desde-cero/00-indice.md", frase: /cifras y salidas de esta guía son de su fecha/i },
   { prefijo: "docs/investigacion/", archivo: null, frase: /^(?:Fecha|Consulta): \d{4}-\d{2}-\d{2}/m },
 ];
 
@@ -217,7 +216,7 @@ const INDEX = leer("cli/index.js");
 /** Órdenes del despacho de `cli/index.js` (sin opciones sueltas ni alias de ayuda). */
 const ORDENES = [...INDEX.slice(INDEX.indexOf("switch (comando)")).matchAll(/^ {4}case "([a-z][a-z-]*)":/gm)].map((m) => m[1]).filter((o) => !["help", "ayuda"].includes(o));
 const AYUDA = (() => {
-  const r = spawnSync(process.execPath, [join(RAIZ, "cli", "index.js"), "help"], { encoding: "utf8", timeout: 60_000, cwd: RAIZ });
+  const r = spawnSync(process.execPath, [join(RAIZ, "cli", "index.js"), "help", "--todo"], { encoding: "utf8", timeout: 60_000, cwd: RAIZ });
   assert.equal(r.status, 0, `fragua help salió con ${r.status}: ${r.stderr}`);
   return r.stdout;
 })();

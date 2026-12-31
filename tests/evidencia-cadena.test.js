@@ -362,7 +362,8 @@ describe('informes anteriores a la cadena y entrada hostil', () => {
     const imports = [...fuente.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
     for (const i of imports) assert.equal(/http|net|dns|tls|llm-providers|agent-registry|fetch/.test(i), false, i);
     assert.equal(/\bfetch\s*\(|XMLHttpRequest|WebSocket/.test(fuente), false);
-    const ejecuta = [...fuente.matchAll(/execFileSync\(([^,]+),\s*\[([^\]]*)/g)].map((m) => `${m[1].trim()} ${m[2]}`);
+    // El programa va por su ruta completa (core/programas.js): el primer argumento puede ser esa llamada
+    const ejecuta = [...fuente.matchAll(/execFileSync\((rutaDePrograma\([^)]*\)|[^,]+),\s*\[([^\]]*)/g)].map((m) => `${m[1].trim()} ${m[2]}`);
     assert.equal(ejecuta.length, 2);
     assert.ok(ejecuta.some((e) => /'git'/.test(e) && /rev-parse/.test(e)));
     assert.ok(ejecuta.some((e) => /bin/.test(e) && /'image', 'inspect'/.test(e)));

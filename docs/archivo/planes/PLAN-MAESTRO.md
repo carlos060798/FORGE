@@ -1,5 +1,7 @@
 # Plan maestro — FORGE frente al mercado y todo el trabajo agrupado
 
+> **Documento histórico.** No describe Fragua actual. Sus menciones a Spec Kit u OpenSpec no son promesas: hoy `fragua export` escribe un formato propio, no conforme con ninguno de los dos (ver `docs/referencia-cli.md`).
+
 > **Fecha:** 2026-10-13 · **Rama:** `feature/motor-agentico`
 > Agrupa en un solo sitio la comparación con el mercado, la posición frente a Spec Kit y todo el trabajo pendiente, ordenado para poder ejecutarlo. Detalle en `PLAN-EJECUCION-FINAL.md` (cierre), `PLAN-ESCALADO.md` (etapas) y `PLAN-INCREMENTAL.md` (incrementos).
 > Fuentes primarias consultadas el 2026-10-13 (sección 9). Se leyó una página por herramienta: «no aparece» significa que no está en esa página. Nada de lo planificado aquí está implementado.

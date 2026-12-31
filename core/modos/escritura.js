@@ -8,7 +8,34 @@
  */
 
 import { leerModoDeYaml } from './lector.js';
+import { compararCampo, resolverModo } from './resolver.js';
 import { DATOS } from './tabla.js';
+
+/** Umbrales de `motor:` que la plantilla trae escritos y un modo puede exigir más altos. */
+const UMBRALES = /** @type {const} */ (['mutacion', 'mutacion_minima', 'mutacion_max', 'mutacion_max_archivos', 'mutacion_min_concluyentes', 'mutacion_timeout_s']);
+
+/**
+ * Sube al mínimo del modo lo que la sección `motor:` declare por debajo, para que la instalación no nazca avisando de su
+ * propia configuración. Nunca baja nada y conserva los comentarios.
+ * @param {string} yaml @param {{ riesgo: string, datos?: readonly string[] }} modo @returns {string}
+ */
+export function subirUmbralesEnYaml(yaml, modo) {
+  const minimos = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (resolverModo(modo).exigencias));
+  const eol = yaml.includes('\r\n') ? '\r\n' : '\n';
+  let enMotor = false;
+  return yaml.split(/\r\n?|\n/).map((linea) => {
+    if (/^[^\s#]/.test(linea)) { enMotor = /^\uFEFF?motor\s*:/.test(linea); return linea; }
+    const m = enMotor ? /^(\s+)(\w+)(\s*:\s*)([^\s#]+)(.*)$/.exec(linea) : null;
+    const campo = UMBRALES.find((c) => c === m?.[2]);
+    if (!m || !campo) return linea;
+    const texto = m[4].replace(/^(["'])(.*)\1$/, '$2');
+    const valor = /^\d*\.?\d+$/.test(texto) ? Number(texto) : texto;
+    // Un valor que no se entiende se deja: lo dice quien lee la configuración
+    if (campo !== 'mutacion' && typeof valor !== 'number') return linea;
+    if (compararCampo(campo, valor, minimos[campo]) >= 0) return linea;
+    return `${m[1]}${m[2]}${m[3]}${minimos[campo]}${m[5]}`;
+  }).join(eol);
+}
 
 /**
  * @param {string} yaml

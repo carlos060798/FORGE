@@ -1,19 +1,19 @@
 /* ============================================================
-   Fragua Docs — datos v5.0.0-beta.1 (bilingüe ES/EN)
-   Actualizado: 2026-12-06. Resumen de la documentación del repositorio:
+   Fragua Docs — datos v5.0.0-beta.4 (bilingüe ES/EN)
+   Actualizado: 2026-12-30. Resumen de la documentación del repositorio:
    si algo difiere de docs/ESTADO-ACTUAL.md, manda ese documento. Este sitio
    no viaja en el paquete y la fase que lo generaría desde docs/ no se hizo.
    ============================================================ */
 
 const UI = {
   es: {
-    brand_tag: "v5.0.0-beta.1",
+    brand_tag: "v5.0.0-beta.4",
     search_placeholder: "Buscar…",
     search_input_placeholder: "Buscar en la documentación…",
     search_navigate: "navegar",
     search_open: "abrir",
     search_close: "cerrar",
-    footer_text: "Fragua (antes FORGE) v5.0.0-beta.1 · beta pública experimental · MIT License",
+    footer_text: "Fragua (antes FORGE) v5.0.0-beta.4 · beta pública experimental · MIT License",
     search_no_results: "Sin resultados",
     groups: {
       overview: "◈ El framework",
@@ -23,13 +23,13 @@ const UI = {
     }
   },
   en: {
-    brand_tag: "v5.0.0-beta.1",
+    brand_tag: "v5.0.0-beta.4",
     search_placeholder: "Search…",
     search_input_placeholder: "Search the docs…",
     search_navigate: "navigate",
     search_open: "open",
     search_close: "close",
-    footer_text: "Fragua (formerly FORGE) v5.0.0-beta.1 · public experimental beta · MIT License",
+    footer_text: "Fragua (formerly FORGE) v5.0.0-beta.4 · public experimental beta · MIT License",
     search_no_results: "No results",
     groups: {
       overview: "◈ The framework",
@@ -52,7 +52,7 @@ const PAGES = {
       <p class="lead">Fragua (antes FORGE) es un framework de <strong>Desarrollo Guiado por Especificaciones (SDD)</strong> pensado para herramientas de código que se usan en terminal. Las herramientas objetivo de esta beta son <strong>Claude Code y Codex CLI</strong>; las demás son experimentales (tabla más abajo). Lleva una idea escrita en lenguaje natural hasta código con pruebas, pasando por una especificación que <strong>una persona aprueba</strong> antes de que los agentes escriban nada. No garantiza que el código resultante sea correcto.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua es experimental: la 5.0.0-beta.1 es una beta pública experimental.</strong> No la uses en producción ni sobre código que no puedas perder. Publicar en npm es un paso aparte. Solo si <code>npm view fragua version</code> responde con un número y <code>npm view fragua repository.url</code> nombra <code>carlos060798/FORGE</code>, instala con <code>npm install -g fragua@beta</code>; si responde <code>E404</code>, el paquete no está publicado: instala desde el repositorio. Linux es experimental. Cuenta qué te pasó en el <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">formulario de la beta</a>; qué está probado y qué viene, en el <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">plan de mejoras</a>. Qué hace y qué no, con simulaciones: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a>.</p>
+        <p><strong>Fragua es experimental: la 5.0.0-beta.4 (preparada, sin publicar; en npm está la 5.0.0-beta.3) es una beta pública experimental.</strong> No la uses en producción ni sobre código que no puedas perder. Publicar en npm es un paso aparte. Solo si <code>npm view fragua version</code> responde con un número y <code>npm view fragua repository.url</code> nombra <code>carlos060798/FORGE</code>, instala con <code>npm install -g fragua@beta</code>; si responde <code>E404</code>, el paquete no está publicado: instala desde el repositorio. Linux es experimental. Cuenta qué te pasó en el <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">formulario de la beta</a>; qué está probado y qué viene, en el <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">plan de mejoras</a>. Qué hace y qué no, con simulaciones: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a>. Qué trae la beta.4: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ACTUALIZAR.md#qué-trae-la-beta4">notas de la versión</a>. Tres tareas cortas para probarla, programes o no: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBAR-EN-5-MINUTOS.md#tareas-de-20-minutos">Prueba Fragua y cuéntame</a>.</p>
       </div>
 
       <h2>Qué propone</h2>
@@ -62,9 +62,9 @@ const PAGES = {
       <table>
         <thead><tr><th>Pieza</th><th>Cantidad</th></tr></thead>
         <tbody>
-          <tr><td>Agentes</td><td>14 agentes (el preset <code>lean</code> activa 6; el ciclo usa 3)</td></tr>
+          <tr><td>Agentes</td><td>18 agentes (el preset <code>lean</code> activa 6; el ciclo usa 3)</td></tr>
           <tr><td>Comandos</td><td>38 comandos (<code>/forge</code>, <code>/compact</code>, <code>/sdd</code> y 35 etapas <code>/sdd.&lt;nombre&gt;</code>)</td></tr>
-          <tr><td>Skills</td><td>30 skills</td></tr>
+          <tr><td>Skills</td><td>42 skills</td></tr>
           <tr><td>Dependencias de npm</td><td>1 obligatoria (<code>acorn</code>) y 1 opcional (<code>@anthropic-ai/sdk</code>)</td></tr>
           <tr><td>Lenguajes con ciclo verificado</td><td>JavaScript y TypeScript, Python, Go</td></tr>
         </tbody>
@@ -72,15 +72,16 @@ const PAGES = {
 
       <h2>Para quién sí y para quién no</h2>
       <ul>
-        <li><strong>Sí:</strong> quien programa o supervisa código y quiere un proceso con especificación, pruebas y trazabilidad.</li>
-        <li><strong>No, todavía:</strong> quien espera «no-code». Necesitas una clave de API y leer los veredictos del ciclo. Docker es opcional.</li>
+        <li><strong>Si programas:</strong> comprueba un cambio que ya tienes con <code>fragua comprobar</code> (sin modelo; con Docker o, si tú lo decides, sin aislar), o construye con especificación, pruebas y trazabilidad. Construir usa tu clave de API, un modelo local o, de forma experimental, tu suscripción.</li>
+        <li><strong>Si no programas:</strong> una página web sencilla, sin clave ni Docker y con ayuda para instalar: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUIERO-CREAR-ALGO.md">QUIERO-CREAR-ALGO.md</a>. No se ha probado con personas.</li>
+        <li><strong>No, todavía:</strong> construir sin ayuda un programa con cuentas, datos o pagos si no programas, ni nada que vaya a producción.</li>
       </ul>
 
       <h2>Herramientas: objetivo de la beta y experimentales</h2>
       <table>
         <thead><tr><th>Herramienta</th><th>Estado en esta beta</th><th>Qué se observó y qué no</th></tr></thead>
         <tbody>
-          <tr><td><strong>Claude Code</strong></td><td>Objetivo</td><td>Recibe comandos, subagentes, skills y el guardián por hooks. Probado con pruebas automáticas y emulación de la instalación; el guardián nuevo no se ha visto dentro de una sesión real (no verificado).</td></tr>
+          <tr><td><strong>Claude Code</strong></td><td>Objetivo</td><td>Recibe comandos, subagentes, skills y el guardián por hooks. Probado con pruebas automáticas y emulación de la instalación; al guardián se le vio bloquear en sesiones sin interfaz, no en una interactiva.</td></tr>
           <tr><td><strong>Codex CLI</strong></td><td>Objetivo</td><td>Recibe skills, roles, agentes nativos y el guardián por hooks. Comprobado en parte y sin modelo (Codex 0.172.0); no probado de extremo a extremo con un modelo.</td></tr>
           <tr><td>Antigravity, Gemini CLI, opencode, Cursor, Windsurf, GitHub Copilot, Kiro, Zed, Goose, la carpeta común y la genérica</td><td>Experimentales</td><td>Se escriben los archivos según la documentación de cada una; ninguna se ha usado en una sesión real, y en Kiro, Zed y Goose no hay guardián. Gemini CLI se comprobó en parte, sin modelo (0.71.1).</td></tr>
         </tbody>
@@ -102,7 +103,7 @@ const PAGES = {
       <p class="lead">Fragua (formerly FORGE) is a <strong>Spec-Driven Development (SDD)</strong> framework designed for coding tools used in a terminal. The target tools of this beta are <strong>Claude Code and Codex CLI</strong>; the others are experimental (table below). It takes an idea written in natural language to code with tests, through a specification that <strong>a person approves</strong> before any agent writes code. It does not guarantee that the resulting code is correct.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua is experimental: 5.0.0-beta.1 is a public experimental beta.</strong> Do not use it in production or on code you cannot afford to lose. Publishing to npm is a separate step. Only if <code>npm view fragua version</code> answers with a number and <code>npm view fragua repository.url</code> names <code>carlos060798/FORGE</code>, install with <code>npm install -g fragua@beta</code>; if it answers <code>E404</code>, the package is not published: install from the repository. Linux is experimental. Tell us what happened in the <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">beta form</a>; what is tested and what comes next is in the <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">improvement plan</a> (Spanish). What it does and does not do, with simulations: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a> (Spanish).</p>
+        <p><strong>Fragua is experimental: 5.0.0-beta.4 (prepared, not yet on npm; npm has 5.0.0-beta.3) is a public experimental beta.</strong> Do not use it in production or on code you cannot afford to lose. Publishing to npm is a separate step. Only if <code>npm view fragua version</code> answers with a number and <code>npm view fragua repository.url</code> names <code>carlos060798/FORGE</code>, install with <code>npm install -g fragua@beta</code>; if it answers <code>E404</code>, the package is not published: install from the repository. Linux is experimental. Tell us what happened in the <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">beta form</a>; what is tested and what comes next is in the <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">improvement plan</a> (Spanish). What it does and does not do, with simulations: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a> (Spanish). What beta.4 brings: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ACTUALIZAR.md#qué-trae-la-beta4">release notes</a>. Three short tasks to try it, whether you program or not: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBAR-EN-5-MINUTOS.md#tareas-de-20-minutos">Try Fragua and tell me</a> (both in Spanish).</p>
       </div>
 
       <h2>What it proposes</h2>
@@ -112,9 +113,9 @@ const PAGES = {
       <table>
         <thead><tr><th>Piece</th><th>Count</th></tr></thead>
         <tbody>
-          <tr><td>Agents</td><td>14 agents (the <code>lean</code> preset activates 6; the cycle uses 3)</td></tr>
-          <tr><td>Commands</td><td>38 <code>/sdd.*</code> commands</td></tr>
-          <tr><td>Skills</td><td>30 skills</td></tr>
+          <tr><td>Agents</td><td>18 agents (the <code>lean</code> preset activates 6; the cycle uses 3)</td></tr>
+          <tr><td>Commands</td><td>38 commands (<code>/forge</code>, <code>/compact</code>, <code>/sdd</code> and 35 <code>/sdd.&lt;name&gt;</code> stages)</td></tr>
+          <tr><td>Skills</td><td>42 skills</td></tr>
           <tr><td>npm dependencies</td><td>1 required (<code>acorn</code>) and 1 optional (<code>@anthropic-ai/sdk</code>)</td></tr>
           <tr><td>Languages with the verified cycle</td><td>JavaScript and TypeScript, Python, Go</td></tr>
         </tbody>
@@ -122,15 +123,16 @@ const PAGES = {
 
       <h2>Who it is for</h2>
       <ul>
-        <li><strong>Yes:</strong> people who write or supervise code and want a process with specification, tests and traceability.</li>
-        <li><strong>Not yet:</strong> anyone expecting «no-code». You need an API key and to read the cycle's verdicts. Docker is optional.</li>
+        <li><strong>If you program:</strong> check a change you already have with <code>fragua comprobar</code> (no model; with Docker or, if you decide so, without isolation), or build with specification, tests and traceability. Building uses your API key, a local model or, experimentally, your subscription.</li>
+        <li><strong>If you do not program:</strong> a simple web page, with no key and no Docker and with help to install: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUIERO-CREAR-ALGO.md">QUIERO-CREAR-ALGO.md</a> (Spanish). It has not been tried with people.</li>
+        <li><strong>Not yet:</strong> building a program with accounts, data or payments on your own if you do not program, nor anything headed for production.</li>
       </ul>
 
       <h2>Tools: beta targets and experimental ones</h2>
       <table>
         <thead><tr><th>Tool</th><th>Status in this beta</th><th>What was observed and what was not</th></tr></thead>
         <tbody>
-          <tr><td><strong>Claude Code</strong></td><td>Target</td><td>Receives commands, subagents, skills and the hooks-based guard. Tested with automated tests and an emulated installation; the new guard has not been seen inside a real session (not verified).</td></tr>
+          <tr><td><strong>Claude Code</strong></td><td>Target</td><td>Receives commands, subagents, skills and the hooks-based guard. Tested with automated tests and an emulated installation; the guard was seen blocking in sessions without an interface, not in an interactive one.</td></tr>
           <tr><td><strong>Codex CLI</strong></td><td>Target</td><td>Receives skills, roles, native agents and the hooks-based guard. Partly checked and without a model (Codex 0.172.0); not tested end to end with a model.</td></tr>
           <tr><td>Antigravity, Gemini CLI, opencode, Cursor, Windsurf, GitHub Copilot, Kiro, Zed, Goose, the common folder and the generic one</td><td>Experimental</td><td>Files are written according to each tool's documentation; none has been used in a real session, and Kiro, Zed and Goose have no guard. Gemini CLI was partly checked, without a model (0.71.1).</td></tr>
         </tbody>
@@ -169,11 +171,21 @@ const PAGES = {
         <tbody>
           <tr><td>Dependencia o configuración</td><td>El modelo quiso añadir un paquete o tocar una configuración protegida. No se aplica solo.</td></tr>
           <tr><td>Sin progreso o iteraciones agotadas</td><td>Las pruebas siguen fallando igual tras varios intentos.</td></tr>
-          <tr><td>Tope de gasto</td><td>Se alcanzó el límite de la sesión.</td></tr>
+          <tr><td>Tope de gasto</td><td>La siguiente llamada no cabe en lo que queda del tope: no se hace y se guarda lo hecho. Con tu suscripción el tope es de llamadas y tokens por día.</td></tr>
           <tr><td>Entorno</td><td>Docker no responde o falló el contenedor.</td></tr>
           <tr><td>Pruebas débiles</td><td>Las pruebas pasan pero detectan poco del código.</td></tr>
         </tbody>
       </table>
+
+      <h2>Opciones para ejecutarlo</h2>
+      <ul>
+        <li><strong>Antes de gastar:</strong> al firmar y al construir ves una estimación de llamadas y el tope. <code>fragua run --ver-contexto</code> enseña lo que recibirán los agentes, sin gastar.</li>
+        <li><strong>Sin tocar tu carpeta:</strong> <code>fragua run --copia</code> trabaja en una rama propia de Git. <code>fragua copia</code> enseña qué cambió; <code>fragua copia traer</code> lo trae y <code>fragua copia descartar</code> lo descarta. Para dejarlo fijo: <code>motor.trabajar_en: copia</code>.</li>
+        <li><strong>Si se cortó a medias:</strong> <code>fragua resume</code> retoma donde estaba; <code>fragua run</code> no empieza encima y sale con 3.</li>
+        <li><strong>Si le falta un dato:</strong> <code>fragua resume --nota "&lt;dato&gt;"</code>. La nota no cambia lo que firmaste.</li>
+        <li><strong>Un resultado acordado antes:</strong> con <code>fragua ejemplos</code> firmas qué debe salir con unos datos, en JavaScript, TypeScript o Python; si el código no lo da, la tarea no se aprueba.</li>
+        <li><strong>Al terminar</strong> dice cuántos errores puestos a propósito no notaron tus pruebas, y en qué línea.</li>
+      </ul>
 
       <h2>Qué comprueba y qué no</h2>
       <ul>
@@ -184,7 +196,7 @@ const PAGES = {
       </ul>
 
       <div class="callout warn">
-        <p><strong>Estado.</strong> El aislamiento con Docker real está probado en Windows (Docker Desktop). En Linux y macOS no se ha probado y la integración continua de Linux no está en verde. Sin Docker puedes elegir <code>pruebas_en: equipo</code> en la especificación (o <code>--motor clasico</code>): se ejecuta <strong>sin aislamiento</strong> y se avisa.</p>
+        <p><strong>Estado.</strong> El aislamiento con Docker real está probado en Windows (Docker Desktop). En Linux y macOS no se ha probado y la integración continua de Linux no se ha comprobado en verde sobre esta beta. Sin Docker puedes elegir <code>pruebas_en: equipo</code> en la especificación: se ejecuta <strong>sin aislamiento</strong> y se avisa. El motor clásico (<code>--motor clasico</code>) está retirado: sale con 7 y no ejecuta nada. Lo nuevo de la beta.4 solo tiene pruebas automáticas, sin un modelo real.</p>
       </div>
 
       <p>Más: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ciclo-verificado.md">ciclo-verificado.md</a> y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-PASA-SI-FALLA.md">qué hacer si falla</a>.</p>
@@ -211,11 +223,21 @@ const PAGES = {
         <tbody>
           <tr><td>Dependency or configuration</td><td>The model wanted to add a package or touch a protected configuration. It is not applied on its own.</td></tr>
           <tr><td>No progress or iterations exhausted</td><td>The tests keep failing the same way after several attempts.</td></tr>
-          <tr><td>Spending cap</td><td>The session limit was reached.</td></tr>
+          <tr><td>Spending cap</td><td>The next call does not fit in what is left of the cap: it is not made and the work done is saved. With your subscription the cap is on calls and tokens per day.</td></tr>
           <tr><td>Environment</td><td>Docker does not respond or the container failed.</td></tr>
           <tr><td>Weak tests</td><td>The tests pass but detect little of the code.</td></tr>
         </tbody>
       </table>
+
+      <h2>Options to run it</h2>
+      <ul>
+        <li><strong>Before spending:</strong> when you sign and when you build you see an estimate of calls and the cap. <code>fragua run --ver-contexto</code> shows what the agents will receive, without spending.</li>
+        <li><strong>Without touching your folder:</strong> <code>fragua run --copia</code> works on its own Git branch. <code>fragua copia</code> shows what changed; <code>fragua copia traer</code> brings it in and <code>fragua copia descartar</code> discards it. To make it permanent: <code>motor.trabajar_en: copia</code>.</li>
+        <li><strong>If it was cut halfway:</strong> <code>fragua resume</code> picks up where it was; <code>fragua run</code> does not start on top of it and exits with 3.</li>
+        <li><strong>If a fact is missing:</strong> <code>fragua resume --nota "&lt;fact&gt;"</code>. The note does not change what you signed.</li>
+        <li><strong>A result agreed beforehand:</strong> with <code>fragua ejemplos</code> you sign what must come out for given data, in JavaScript, TypeScript or Python; if the code does not give it, the task is not approved.</li>
+        <li><strong>At the end</strong> it says how many errors planted on purpose your tests did not notice, and on which line.</li>
+      </ul>
 
       <h2>What it checks and what it does not</h2>
       <ul>
@@ -226,7 +248,7 @@ const PAGES = {
       </ul>
 
       <div class="callout warn">
-        <p><strong>Status.</strong> Isolation with real Docker is tested on Windows (Docker Desktop). It is not tested on Linux or macOS, and the Linux continuous integration is not green. Without Docker you can choose <code>pruebas_en: equipo</code> in the specification (or <code>--motor clasico</code>): it runs <strong>without isolation</strong> and says so.</p>
+        <p><strong>Status.</strong> Isolation with real Docker is tested on Windows (Docker Desktop). It is not tested on Linux or macOS, and the Linux continuous integration has not been seen green on this beta. Without Docker you can choose <code>pruebas_en: equipo</code> in the specification: it runs <strong>without isolation</strong> and says so. The classic engine (<code>--motor clasico</code>) is retired: it exits with 7 and runs nothing. What is new in beta.4 only has automated tests, without a real model.</p>
       </div>
 
       <p>More: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ciclo-verificado.md">ciclo-verificado.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-PASA-SI-FALLA.md">what to do if it fails</a> (Spanish).</p>
@@ -242,7 +264,7 @@ const PAGES = {
       <p class="lead">Fragua es un framework de desarrollo guiado por especificaciones en español: una persona aprueba la especificación, otro rol escribe las pruebas, el veredicto lo da el código de salida y un tope de gasto limita las llamadas al modelo. Herramientas objetivo: Claude Code y Codex CLI, con Windows como referencia; las demás herramientas son experimentales.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua es experimental y la mantiene una persona.</strong> La 5.0.0-beta.1 es una beta pública experimental: no la uses en producción ni sobre código que no puedas perder. Sus órdenes y formatos pueden cambiar y no hay plazos garantizados, salvo el acuse de recibo de un aviso de seguridad (14 días naturales). La fuente de referencia con cifras y fechas es <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>.</p>
+        <p><strong>Fragua es experimental y la mantiene una persona.</strong> La 5.0.0-beta.4 (preparada, sin publicar; en npm está la 5.0.0-beta.3) es una beta pública experimental: no la uses en producción ni sobre código que no puedas perder. Sus órdenes y formatos pueden cambiar y no hay plazos garantizados, salvo el acuse de recibo de un aviso de seguridad (14 días naturales). La fuente de referencia con cifras y fechas es <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>.</p>
       </div>
 
       <h2>Qué hace</h2>
@@ -257,7 +279,7 @@ const PAGES = {
 
       <h2>El pipeline</h2>
       <pre><code class="text">idea → discovery → ir → design → spec → [aprobación humana] → plan → tasks → code → done</code></pre>
-      <p>Cada etapa deja un artefacto en <code>.sdd/</code> y se puede reanudar. No se pasa de <code>spec</code> a <code>plan</code> sin <code>fragua aprobar spec</code>. Orquesta 14 agentes, 38 comandos y 30 skills desde una fuente neutral; un enrutador de anfitriones genera lo que cada herramienta entiende.</p>
+      <p>Cada etapa deja un artefacto en <code>.sdd/</code> y se puede reanudar. No se pasa de <code>spec</code> a <code>plan</code> sin <code>fragua aprobar spec</code>. Orquesta 18 agentes, 38 comandos y 42 skills desde una fuente neutral; un enrutador de anfitriones genera lo que cada herramienta entiende.</p>
 
       <h2>Dónde corren las pruebas</h2>
       <p>Se elige en la cabecera de cada especificación y la elección vale cuando la apruebas.</p>
@@ -269,14 +291,29 @@ const PAGES = {
           <tr><td>Sin el campo (especificaciones anteriores)</td><td>Igual que <code>docker</code>.</td><td>Docker en marcha</td></tr>
         </tbody>
       </table>
-      <p>La orden <code>fragua verificar</code> y el servidor de herramientas (<code>fragua mcp</code>, herramienta <code>ejecutar_pruebas</code>) exigen Docker en cualquier caso. Los lenguajes del ciclo son JavaScript y TypeScript, Python y Go. Más en <a href="#ciclo-verificado">Ciclo verificado</a>.</p>
+      <p>La orden <code>fragua verificar</code> y el servidor de herramientas (<code>fragua mcp</code>, herramienta <code>ejecutar_pruebas</code>) exigen Docker en cualquier caso. <code>fragua comprobar</code> también lo usa, salvo que una persona elija <code>--sin-aislar</code>. Los lenguajes del ciclo son JavaScript y TypeScript, Python y Go. Más en <a href="#ciclo-verificado">Ciclo verificado</a>.</p>
+
+      <h2>Sin construir con un modelo</h2>
+      <table>
+        <thead><tr><th>Quiero…</th><th>Orden</th></tr></thead>
+        <tbody>
+          <tr><td>Saber si mis pruebas demuestran un cambio que ya tengo</td><td><code>fragua comprobar</code></td></tr>
+          <tr><td>Ver, criterio a criterio, si se cumplió lo que pedí</td><td><code>fragua pedido</code> (con <code>--probar</code> usa la aplicación en tu Chrome o Edge)</td></tr>
+          <tr><td>Arreglar un fallo pequeño sin plan ni tareas</td><td><code>fragua defecto</code>: se cierra con una prueba que falla antes y pasa después, y con tu firma</td></tr>
+          <tr><td>Saber qué rige hoy</td><td><code>fragua vigente</code> reúne los requisitos de lo que cerraste y aprobaste; no comprueba que el código los cumpla</td></tr>
+          <tr><td>Abrir lo que construí</td><td><code>fragua abrir</code></td></tr>
+          <tr><td>Guardar una versión y volver a ella</td><td><code>fragua versiones guardar</code> y <code>fragua volver</code></td></tr>
+          <tr><td>Revisar una página web y prepararla para subirla</td><td><code>fragua comprobar-sitio</code> y <code>fragua preparar-publicacion</code> (no publica nada)</td></tr>
+        </tbody>
+      </table>
+      <p>Todas las órdenes: <a href="#api-comandos">API y Comandos</a>. Con ejemplos completos: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/CASOS-DE-USO.md">CASOS-DE-USO.md</a>.</p>
 
       <h2>Qué es agnóstico y qué no</h2>
       <p>Tres niveles, de más a menos independiente de la herramienta. Ninguna herramienta, tampoco Claude Code, está probada de principio a fin con un modelo en esta versión.</p>
       <table>
         <thead><tr><th>Nivel</th><th>Qué es</th><th>Estado fuera de Claude Code</th></tr></thead>
         <tbody>
-          <tr><td><strong>Motor</strong></td><td><code>fragua run</code>, <code>resume</code>, <code>verificar</code>, el servidor MCP y la API HTTP. El ciclo verificado y el aislamiento con Docker</td><td>No depende de la herramienta anfitriona. Solo Anthropic está probado con llamadas reales; OpenAI y Ollama, contra servidores falsos</td></tr>
+          <tr><td><strong>Motor</strong></td><td><code>fragua run</code>, <code>resume</code>, <code>verificar</code>, el servidor MCP y la API HTTP. El ciclo verificado y el aislamiento con Docker</td><td>No depende de la herramienta anfitriona. Con llamadas reales solo hay ejecuciones sueltas: con Anthropic y dos con Gemini por la vía compatible con OpenAI. OpenAI y Ollama, contra servidores falsos</td></tr>
           <tr><td><strong>Metodología</strong></td><td>Comandos, agentes y skills</td><td>Una fuente neutral y una variante por herramienta. Sin subagentes, un rol se ejecuta en la misma conversación</td></tr>
           <tr><td><strong>Guardián</strong></td><td>Reglas que bloquean comandos destructivos, secretos y escrituras de agentes de solo lectura</td><td>Por hooks. Gemini CLI y Windsurf fallan abiertos; Kiro, Zed y Goose no tienen guardián. Es una red de seguridad, no un límite de seguridad</td></tr>
         </tbody>
@@ -285,15 +322,15 @@ const PAGES = {
 
       <h2>Qué no hace</h2>
       <ul>
-        <li>No es un modelo ni un asistente: usa el tuyo y tu clave, y las llamadas las pagas tú. No es un servicio en la nube.</li>
+        <li>No es un modelo ni un asistente: usa el tuyo, con tu clave, un modelo local o tu suscripción, y el gasto es tuyo. No es un servicio en la nube.</li>
         <li>No garantiza que el código sea correcto ni seguro: pasar las pruebas solo dice que pasan esas pruebas.</li>
         <li>Su guardián no es una barrera de seguridad: detiene errores comunes y se puede esquivar.</li>
         <li>Probar en el equipo no aísla: una prueba puede escribir fuera de su carpeta de trabajo.</li>
-        <li>Sin comprobar: la elección «equipo» no se ha usado nunca con un modelo real; ninguna herramienta de código está probada de principio a fin; no se ha probado con personas ajenas al proyecto. Linux es experimental y macOS está sin probar; las integraciones con GitHub, GitLab y Jira solo se han probado contra servidores simulados.</li>
+        <li>Sin comprobar: la elección «equipo» no se ha usado nunca con un modelo real; ninguna herramienta de código está probada de principio a fin; no se ha probado con personas ajenas al proyecto. Linux es experimental y macOS está sin probar; las integraciones con GitHub, GitLab y Jira solo se han probado contra servidores simulados, y el flujo de integración continua no se ha ejecutado ni en GitHub ni en GitLab.</li>
       </ul>
 
       <div class="callout tip">
-        <p><strong>Coste.</strong> El ciclo llama al modelo con <strong>tu clave de API</strong>: es un gasto <strong>aparte de tu suscripción</strong> a la herramienta de código. El tope de Fragua (2 USD por sesión) es una estimación propia, no contrastada con ninguna factura, y con el ciclo no cubre las tareas que no son de código (<a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBLEMAS-CONOCIDOS.md">G-11 en PROBLEMAS-CONOCIDOS.md</a>): pon además un límite en la cuenta de tu proveedor.</p>
+        <p><strong>Coste.</strong> Con <strong>tu clave de API</strong> es un gasto <strong>aparte de tu suscripción</strong> a la herramienta de código. Con <strong>tu suscripción</strong> (experimental, Claude Code o Codex) gastas el cupo de tu plan: no se mide en dinero y el tope es de 60 llamadas y 600.000 tokens por proyecto y día; revisa las condiciones de tu proveedor. El tope en dinero (2 USD por sesión) es una estimación propia, no contrastada con ninguna factura, y antes de cada llamada comprueba que cabe entera (<a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBLEMAS-CONOCIDOS.md">G-11 en PROBLEMAS-CONOCIDOS.md</a>): pon además un límite en la cuenta de tu proveedor.</p>
         <p><strong>Datos.</strong> Fragua se ejecuta en tu equipo; no hay una cuenta ni un servidor de Fragua que reciba tus datos. Las instrucciones y los fragmentos de tu código que el ciclo incluye en las llamadas al modelo van al proveedor que tú configures. Qué queda escrito con datos tuyos y cómo se borra: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">PRIMEROS-15-MINUTOS.md</a>, apartado 6.</p>
       </div>
 
@@ -307,7 +344,7 @@ const PAGES = {
       <p class="lead">Fragua is a specification-driven development framework in Spanish: a person approves the specification, a different role writes the tests, the verdict comes from the exit code and a spending cap limits the calls to the model. Target tools: Claude Code and Codex CLI, with Windows as the reference; the other tools are experimental.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua is experimental and maintained by one person.</strong> 5.0.0-beta.1 is a public experimental beta: do not use it in production or on code you cannot afford to lose. Its commands and formats may change and there are no guaranteed deadlines, except acknowledging a security report within 14 calendar days. The reference source with figures and dates is <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> (Spanish).</p>
+        <p><strong>Fragua is experimental and maintained by one person.</strong> 5.0.0-beta.4 (prepared, not yet on npm; npm has 5.0.0-beta.3) is a public experimental beta: do not use it in production or on code you cannot afford to lose. Its commands and formats may change and there are no guaranteed deadlines, except acknowledging a security report within 14 calendar days. The reference source with figures and dates is <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> (Spanish).</p>
       </div>
 
       <h2>What it does</h2>
@@ -322,7 +359,7 @@ const PAGES = {
 
       <h2>The pipeline</h2>
       <pre><code class="text">idea → discovery → ir → design → spec → [human approval] → plan → tasks → code → done</code></pre>
-      <p>Each stage leaves an artifact in <code>.sdd/</code> and can be resumed. You cannot move from <code>spec</code> to <code>plan</code> without <code>fragua aprobar spec</code>. It orchestrates 14 agents, 38 commands and 30 skills from one neutral source; a host router generates what each tool understands.</p>
+      <p>Each stage leaves an artifact in <code>.sdd/</code> and can be resumed. You cannot move from <code>spec</code> to <code>plan</code> without <code>fragua aprobar spec</code>. It orchestrates 18 agents, 38 commands and 42 skills from one neutral source; a host router generates what each tool understands.</p>
 
       <h2>Where the tests run</h2>
       <p>It is chosen in the header of each specification and the choice holds when you approve it.</p>
@@ -334,14 +371,29 @@ const PAGES = {
           <tr><td>No field (older specifications)</td><td>Same as <code>docker</code>.</td><td>Docker running</td></tr>
         </tbody>
       </table>
-      <p><code>fragua verificar</code> and the tools server (<code>fragua mcp</code>, tool <code>ejecutar_pruebas</code>) require Docker in every case. The cycle's languages are JavaScript and TypeScript, Python and Go. More in <a href="#ciclo-verificado">Verified cycle</a>.</p>
+      <p><code>fragua verificar</code> and the tools server (<code>fragua mcp</code>, tool <code>ejecutar_pruebas</code>) require Docker in every case. <code>fragua comprobar</code> uses it too, unless a person chooses <code>--sin-aislar</code>. The cycle's languages are JavaScript and TypeScript, Python and Go. More in <a href="#ciclo-verificado">Verified cycle</a>.</p>
+
+      <h2>Without building with a model</h2>
+      <table>
+        <thead><tr><th>I want to…</th><th>Command</th></tr></thead>
+        <tbody>
+          <tr><td>Know whether my tests prove a change I already have</td><td><code>fragua comprobar</code></td></tr>
+          <tr><td>See, criterion by criterion, whether what I asked for was met</td><td><code>fragua pedido</code> (with <code>--probar</code> it uses the application in your Chrome or Edge)</td></tr>
+          <tr><td>Fix a small bug without a plan or tasks</td><td><code>fragua defecto</code>: it closes with a test that fails before and passes after, and with your signature</td></tr>
+          <tr><td>Know what is in force today</td><td><code>fragua vigente</code> gathers the requirements of what you closed and approved; it does not check that the code meets them</td></tr>
+          <tr><td>Open what I built</td><td><code>fragua abrir</code></td></tr>
+          <tr><td>Save a version and go back to it</td><td><code>fragua versiones guardar</code> and <code>fragua volver</code></td></tr>
+          <tr><td>Review a web page and prepare it for upload</td><td><code>fragua comprobar-sitio</code> and <code>fragua preparar-publicacion</code> (it publishes nothing)</td></tr>
+        </tbody>
+      </table>
+      <p>All the commands: <a href="#api-comandos">API and Commands</a>. With complete examples: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/CASOS-DE-USO.md">CASOS-DE-USO.md</a> (Spanish).</p>
 
       <h2>What is host-agnostic and what is not</h2>
       <p>Three levels, from most to least independent of the tool. No tool, Claude Code included, has been tested end to end with a model in this version.</p>
       <table>
         <thead><tr><th>Level</th><th>What it is</th><th>Status outside Claude Code</th></tr></thead>
         <tbody>
-          <tr><td><strong>Engine</strong></td><td><code>fragua run</code>, <code>resume</code>, <code>verificar</code>, the MCP server and the HTTP API. The verified cycle and Docker isolation</td><td>Does not depend on the host tool. Only Anthropic is tested with real calls; OpenAI and Ollama against fake servers</td></tr>
+          <tr><td><strong>Engine</strong></td><td><code>fragua run</code>, <code>resume</code>, <code>verificar</code>, the MCP server and the HTTP API. The verified cycle and Docker isolation</td><td>Does not depend on the host tool. With real calls there are only isolated runs: with Anthropic, and two with Gemini through the OpenAI-compatible route. OpenAI and Ollama, against fake servers</td></tr>
           <tr><td><strong>Methodology</strong></td><td>Commands, agents and skills</td><td>One neutral source and one variant per tool. Without subagents, a role runs in the same conversation</td></tr>
           <tr><td><strong>Guardian</strong></td><td>Rules that block destructive commands, secrets and writes by read-only agents</td><td>Through hooks. Gemini CLI and Windsurf fail open; Kiro, Zed and Goose have no guardian. It is a safety net, not a security boundary</td></tr>
         </tbody>
@@ -350,15 +402,15 @@ const PAGES = {
 
       <h2>What it does not do</h2>
       <ul>
-        <li>It is not a model or an assistant: it uses yours and your key, and you pay for the calls. It is not a cloud service.</li>
+        <li>It is not a model or an assistant: it uses yours, with your key, a local model or your subscription, and the spending is yours. It is not a cloud service.</li>
         <li>It does not guarantee the code is correct or secure: passing the tests only says those tests pass.</li>
         <li>Its guardian is not a security barrier: it stops common mistakes and can be bypassed.</li>
         <li>Testing on your computer does not isolate: a test can write outside its working folder.</li>
-        <li>Unchecked: the «equipo» choice has never been used with a real model; no coding tool is tested end to end; it has not been tried with people outside the project. Linux is experimental and macOS is untested; the GitHub, GitLab and Jira integrations were only tested against simulated servers.</li>
+        <li>Unchecked: the «equipo» choice has never been used with a real model; no coding tool is tested end to end; it has not been tried with people outside the project. Linux is experimental and macOS is untested; the GitHub, GitLab and Jira integrations were only tested against simulated servers, and the continuous integration workflow has never run on GitHub or GitLab.</li>
       </ul>
 
       <div class="callout tip">
-        <p><strong>Cost.</strong> The cycle calls the model with <strong>your API key</strong>: that spending is <strong>separate from your subscription</strong> to the coding tool. Fragua's cap (2 USD per session) is its own estimate, not checked against any invoice, and with the cycle it does not cover the tasks that are not code (<a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBLEMAS-CONOCIDOS.md">G-11 in PROBLEMAS-CONOCIDOS.md</a>, Spanish): also set a limit in your provider's account.</p>
+        <p><strong>Cost.</strong> With <strong>your API key</strong> the spending is <strong>separate from your subscription</strong> to the coding tool. With <strong>your subscription</strong> (experimental, Claude Code or Codex) you use up your plan's quota: it is not measured in money and the cap is 60 calls and 600,000 tokens per project and day; check your provider's terms. The money cap (2 USD per session) is Fragua's own estimate, not checked against any invoice, and before each call it checks that the whole call fits (<a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBLEMAS-CONOCIDOS.md">G-11 in PROBLEMAS-CONOCIDOS.md</a>, Spanish): also set a limit in your provider's account.</p>
         <p><strong>Data.</strong> Fragua runs on your computer; there is no Fragua account or server that receives your data. The instructions and the fragments of your code that the cycle includes in the model calls go to the provider you configure. What is written with your data and how to delete it: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">PRIMEROS-15-MINUTOS.md</a> (Spanish), section 6.</p>
       </div>
 
@@ -385,6 +437,9 @@ const PAGES = {
           <tr><td>Aislamiento con Docker real en Linux y macOS</td><td>Probado solo en Windows (Docker Desktop). La integración continua de Linux no se ha comprobado en verde sobre esta beta.</td></tr>
           <tr><td>OpenAI y Ollama con modelo real</td><td>Probados con dobles de prueba; sin ejecución real.</td></tr>
           <tr><td>Integraciones con GitHub, GitLab y Jira</td><td>Probadas solo contra servidores simulados.</td></tr>
+          <tr><td>Flujo de integración continua</td><td>Nunca ejecutado en GitHub ni en GitLab.</td></tr>
+          <tr><td>Construir con tu suscripción</td><td>Experimental. Revisa las condiciones de tu proveedor.</td></tr>
+          <tr><td>Lo nuevo de la beta.4</td><td>Pruebas automáticas y casos pequeños; nada con un modelo real ni con personas. La comprobación al terminar tu asistente no se ha probado en una sesión real.</td></tr>
           <tr><td>Gasto calculado frente a una factura</td><td>No comparado todavía.</td></tr>
           <tr><td>Modelo real con tareas grandes</td><td>Probado con Anthropic en tareas pequeñas de JavaScript, Python y Go.</td></tr>
         </tbody>
@@ -398,7 +453,7 @@ const PAGES = {
           <tr><td>El guardián es una red de seguridad</td><td>Analiza texto: alias, funciones de shell o scripts ejecutados después no se resuelven. No es un límite. La defensa principal son los permisos de la herramienta de código.</td></tr>
           <tr><td>Sin colaboración multiusuario</td><td>El estado vive en <code>.sdd/</code> y no hay bloqueo entre personas. Está en el plan, no implementado.</td></tr>
           <tr><td>Cobertura de lenguajes</td><td>El ciclo verificado cubre JavaScript y TypeScript, Python y Go.</td></tr>
-          <tr><td>Sin Docker</td><td><code>pruebas_en: equipo</code> o <code>--motor clasico</code> ejecutan el código generado en tu equipo, sin aislamiento, y lo avisan.</td></tr>
+          <tr><td>Sin Docker</td><td><code>pruebas_en: equipo</code> ejecuta el código generado en tu equipo, sin aislamiento, y lo avisa. <code>fragua comprobar --sin-aislar</code> hace lo mismo con tus pruebas, con tus permisos y con red. <code>fragua verificar</code> no funciona sin Docker.</td></tr>
           <tr><td>Mantenimiento</td><td>Una persona, sin plazos de respuesta garantizados.</td></tr>
         </tbody>
       </table>
@@ -406,8 +461,8 @@ const PAGES = {
       <h2>Requisitos duros</h2>
       <ul>
         <li>Node.js ≥ 20. El guardián es un proceso de Node: sin Node no se ejecuta. En Claude Code, que bloquee en ese caso exige la versión 2.1.295 o posterior, y no está probado en una sesión real.</li>
-        <li>Docker en marcha, solo si la especificación elige aislar las pruebas.</li>
-        <li>Una clave de API en tu entorno y un tope de gasto en el proveedor.</li>
+        <li>Docker en marcha, si la especificación elige aislar las pruebas y para <code>comprobar</code> (salvo con <code>--sin-aislar</code>) y <code>verificar</code>.</li>
+        <li>Para construir, un proveedor: una clave de API en tu entorno (con un tope de gasto en su cuenta), un modelo local o, de forma experimental, tu suscripción. Comprobar no usa ningún modelo.</li>
       </ul>
 
       <p>Detalle completo: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBLEMAS-CONOCIDOS.md">PROBLEMAS-CONOCIDOS.md</a> y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/limitations.md">limitations.md</a>.</p>
@@ -427,9 +482,12 @@ const PAGES = {
       <table>
         <thead><tr><th>What</th><th>Status</th></tr></thead>
         <tbody>
-          <tr><td>Isolation with real Docker on Linux and macOS</td><td>Tested on Windows only (Docker Desktop). Linux continuous integration is not green.</td></tr>
+          <tr><td>Isolation with real Docker on Linux and macOS</td><td>Tested on Windows only (Docker Desktop). Linux continuous integration has not been seen green on this beta.</td></tr>
           <tr><td>OpenAI and Ollama with a real model</td><td>Tested with test doubles; no real run.</td></tr>
           <tr><td>GitHub, GitLab and Jira integrations</td><td>Tested only against simulated servers.</td></tr>
+          <tr><td>Continuous integration workflow</td><td>Never run on GitHub or GitLab.</td></tr>
+          <tr><td>Building with your subscription</td><td>Experimental. Check your provider's terms.</td></tr>
+          <tr><td>What is new in beta.4</td><td>Automated tests and small cases; nothing with a real model or with people. The check when your assistant finishes has not been tried in a real session.</td></tr>
           <tr><td>Computed spending against an invoice</td><td>Not compared yet.</td></tr>
           <tr><td>Real model on large tasks</td><td>Tested with Anthropic on small JavaScript, Python and Go tasks.</td></tr>
         </tbody>
@@ -443,7 +501,7 @@ const PAGES = {
           <tr><td>The guard is a safety net</td><td>It analyses text: aliases, shell functions or scripts run later are not resolved. It is not a boundary. The main defence is the coding tool's permissions.</td></tr>
           <tr><td>No multi-user collaboration</td><td>State lives in <code>.sdd/</code> and there is no locking between people. It is planned, not implemented.</td></tr>
           <tr><td>Language coverage</td><td>The verified cycle covers JavaScript and TypeScript, Python and Go.</td></tr>
-          <tr><td>Without Docker</td><td><code>pruebas_en: equipo</code> or <code>--motor clasico</code> run generated code on your machine, without isolation, and say so.</td></tr>
+          <tr><td>Without Docker</td><td><code>pruebas_en: equipo</code> runs generated code on your machine, without isolation, and says so. <code>fragua comprobar --sin-aislar</code> does the same with your tests, with your permissions and with network. <code>fragua verificar</code> does not work without Docker.</td></tr>
           <tr><td>Maintenance</td><td>One person, with no guaranteed response times.</td></tr>
         </tbody>
       </table>
@@ -451,8 +509,8 @@ const PAGES = {
       <h2>Hard requirements</h2>
       <ul>
         <li>Node.js ≥ 20. The guard is a Node process: without Node it does not run. In Claude Code, blocking in that case needs version 2.1.295 or later, and it has not been tested in a real session.</li>
-        <li>Docker running, only if the specification chooses to isolate the tests.</li>
-        <li>An API key in your environment and a spending cap at the provider.</li>
+        <li>Docker running, if the specification chooses to isolate the tests and for <code>comprobar</code> (except with <code>--sin-aislar</code>) and <code>verificar</code>.</li>
+        <li>To build, a provider: an API key in your environment (with a spending cap in its account), a local model or, experimentally, your subscription. Checking uses no model.</li>
       </ul>
 
       <p>Full detail: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBLEMAS-CONOCIDOS.md">PROBLEMAS-CONOCIDOS.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/limitations.md">limitations.md</a> (Spanish).</p>
@@ -465,11 +523,16 @@ const PAGES = {
       titulo: "Análisis de Madurez",
       html: `
       <h1>Análisis de Madurez</h1>
-      <p class="lead">Estado de cada área de Fragua 5.0.0-beta.1 según lo que declara ESTADO-ACTUAL.md (versión del 2026-12-06; las mediciones tienen su propia fecha allí). Qué está respaldado por pruebas automáticas, qué se probó con Docker o un modelo real y qué no. Cifras y commits en <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>.</p>
+      <p class="lead">Estado de cada área de Fragua 5.0.0-beta.4 según lo que declara ESTADO-ACTUAL.md (versión del 2026-12-30; las mediciones tienen su propia fecha allí). Qué está respaldado por pruebas automáticas, qué se probó con Docker o un modelo real y qué no. Cifras y commits en <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>.</p>
 
       <div class="callout warn">
         <p>Una suite verde no es lo mismo que una prueba en producción: <strong>no hay usuarios externos medidos todavía</strong>. Fragua es experimental.</p>
       </div>
+
+      <h2>Última pasada de la suite</h2>
+      <p>2026-12-30, Windows 11, sin Docker real, sobre el commit <code>521b5631</code>: 10619 pruebas, 10530 pasan, <strong>1 falla</strong>, 82 saltadas y 6 por hacer. No está en verde: la que falla es la regla I1, que pide firmas pendientes de la persona titular. Aparte, el banco de cambios sembrados de <code>fragua comprobar</code>, con Docker real, acertó 28 de 28 el mismo día; son casos pequeños hechos a propósito y no miden cuántos errores reales se detectan.</p>
+
+      <h2>Por áreas</h2>
 
       <table>
         <thead><tr><th>Área</th><th>Respaldo</th><th>Qué falta</th></tr></thead>
@@ -477,14 +540,18 @@ const PAGES = {
           <tr><td>Ciclo verificado (pruebas, implementación, mutación)</td><td>Pruebas automáticas; Docker real en Windows; modelo real en tareas pequeñas</td><td>Linux y macOS; tareas grandes; otros proveedores</td></tr>
           <tr><td>Aislamiento del código generado</td><td>Pruebas con Docker real en Windows (cifra y commit en ESTADO-ACTUAL.md): sin red, sin privilegios, raíz de solo lectura, tiempo y memoria acotados</td><td>Repetirlo en Linux</td></tr>
           <tr><td>Aprobación humana con registro firmado</td><td>Pruebas automáticas</td><td>Una terminal real en cada plataforma; separación del usuario del sistema</td></tr>
-          <tr><td>Guardián de hooks</td><td>Pruebas y batería de evasiones</td><td>Es una red de seguridad, no un límite</td></tr>
+          <tr><td>Guardián de hooks</td><td>Pruebas y batería de evasiones; se le vio bloquear en Claude Code sin interfaz</td><td>Una sesión interactiva y otra herramienta. Es una red de seguridad, no un límite</td></tr>
+          <tr><td>Comprobar un cambio (<code>fragua comprobar</code>)</td><td>Pruebas automáticas y casos sembrados con Docker real en Windows</td><td>Proyectos reales; Linux y macOS</td></tr>
+          <tr><td>Lo nuevo de la beta.4 (<code>pedido</code>, <code>ejemplos</code>, <code>defecto</code>, <code>vigente</code>, <code>copia</code>, <code>abrir</code>, <code>versiones</code>)</td><td>Pruebas automáticas</td><td>Un modelo real, personas y revisión independiente</td></tr>
+          <tr><td>Veredicto en integración continua</td><td>Pruebas automáticas del flujo y la plantilla</td><td>Ejecutarlo en GitHub y en GitLab</td></tr>
+          <tr><td>Construir con tu suscripción</td><td>Experimental; pruebas automáticas</td><td>Una medición con un modelo real</td></tr>
           <tr><td>Cadena de evidencia y puertas de calidad</td><td>Pruebas automáticas; Docker falso para las puertas</td><td>Puertas con Docker real y modelo real</td></tr>
-          <tr><td>Servidor MCP (perfil de verificación)</td><td>Pruebas automáticas</td><td>Un cliente real de otra herramienta</td></tr>
+          <tr><td>Servidor MCP (perfil de verificación)</td><td>Pruebas automáticas; comprobado sin modelo con Gemini CLI 0.71.1 y Codex 0.172.0</td><td>Una sesión con un modelo</td></tr>
           <tr><td>API HTTP local y panel</td><td>Pruebas automáticas; desactivados por defecto</td><td>Uso externo</td></tr>
           <tr><td>Proveedores OpenAI y Ollama</td><td>Conformidad con dobles de prueba</td><td>Una ejecución con modelo real</td></tr>
           <tr><td>Integraciones GitHub, GitLab y Jira</td><td>Servidores simulados</td><td>Cuentas reales</td></tr>
-          <tr><td>Instalación en otras herramientas</td><td>Pruebas automáticas; sin probar en una herramienta real</td><td>Cada herramienta recibe su variante (Claude Code: comandos, subagentes y hooks); el guardián por hooks se registra sin pedirlo en Claude Code, Codex, Antigravity y opencode y es opcional en el resto (falla abierto en varias)</td></tr>
-          <tr><td>Distribución</td><td>Paquete preparado; sin revisión independiente</td><td>Sin usuarios externos; integración continua de Linux sin verde</td></tr>
+          <tr><td>Instalación en otras herramientas</td><td>Pruebas automáticas; en parte y sin modelo en Codex CLI 0.172.0 y Gemini CLI 0.71.1</td><td>De principio a fin con un modelo en cualquiera. Cada herramienta recibe su variante (Claude Code: comandos, subagentes y hooks); el guardián por hooks se registra sin pedirlo en Claude Code, Codex, Antigravity y opencode y es opcional en el resto (falla abierto en varias)</td></tr>
+          <tr><td>Distribución</td><td>En npm, la 5.0.0-beta.3 (2026-12-28); la beta.4, preparada sin publicar</td><td>Revisión independiente; usuarios externos; integración continua de Linux comprobada en verde</td></tr>
         </tbody>
       </table>
     `
@@ -493,11 +560,16 @@ const PAGES = {
       titulo: "Maturity Analysis",
       html: `
       <h1>Maturity Analysis</h1>
-      <p class="lead">Status of each area of Fragua 5.0.0-beta.1 according to what ESTADO-ACTUAL.md declares (2026-12-06 version; the measurements carry their own date there). What is backed by automated tests, what was tried with real Docker or a real model, and what was not. Figures and commits in <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> (Spanish).</p>
+      <p class="lead">Status of each area of Fragua 5.0.0-beta.4 according to what ESTADO-ACTUAL.md declares (2026-12-30 version; the measurements carry their own date there). What is backed by automated tests, what was tried with real Docker or a real model, and what was not. Figures and commits in <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> (Spanish).</p>
 
       <div class="callout warn">
         <p>A green suite is not the same as proof in production: <strong>no external users have been measured yet</strong>. Fragua is experimental.</p>
       </div>
+
+      <h2>Latest run of the suite</h2>
+      <p>2026-12-30, Windows 11, without real Docker, on commit <code>521b5631</code>: 10619 tests, 10530 pass, <strong>1 fails</strong>, 82 skipped and 6 to do. It is not green: the one that fails is rule I1, which asks for signatures still pending from the project owner. Separately, the bank of seeded changes for <code>fragua comprobar</code>, with real Docker, got 28 of 28 right on the same day; they are small cases made on purpose and do not measure how many real errors are detected.</p>
+
+      <h2>By area</h2>
 
       <table>
         <thead><tr><th>Area</th><th>Backing</th><th>What is missing</th></tr></thead>
@@ -505,14 +577,18 @@ const PAGES = {
           <tr><td>Verified cycle (tests, implementation, mutation)</td><td>Automated tests; real Docker on Windows; real model on small tasks</td><td>Linux and macOS; large tasks; other providers</td></tr>
           <tr><td>Isolation of generated code</td><td>Tests with real Docker on Windows (figure and commit in ESTADO-ACTUAL.md): no network, no privileges, read-only root, bounded time and memory</td><td>Repeat on Linux</td></tr>
           <tr><td>Human approval with signed record</td><td>Automated tests</td><td>A real terminal on each platform; separation from the system user</td></tr>
-          <tr><td>Hook guard</td><td>Tests and an evasion battery</td><td>It is a safety net, not a boundary</td></tr>
+          <tr><td>Hook guard</td><td>Tests and an evasion battery; it was seen blocking in Claude Code without an interface</td><td>An interactive session and another tool. It is a safety net, not a boundary</td></tr>
+          <tr><td>Checking a change (<code>fragua comprobar</code>)</td><td>Automated tests and seeded cases with real Docker on Windows</td><td>Real projects; Linux and macOS</td></tr>
+          <tr><td>What is new in beta.4 (<code>pedido</code>, <code>ejemplos</code>, <code>defecto</code>, <code>vigente</code>, <code>copia</code>, <code>abrir</code>, <code>versiones</code>)</td><td>Automated tests</td><td>A real model, people and an independent review</td></tr>
+          <tr><td>Verdict in continuous integration</td><td>Automated tests of the workflow and the template</td><td>Running it on GitHub and on GitLab</td></tr>
+          <tr><td>Building with your subscription</td><td>Experimental; automated tests</td><td>A measurement with a real model</td></tr>
           <tr><td>Evidence chain and quality gates</td><td>Automated tests; fake Docker for gates</td><td>Gates with real Docker and a real model</td></tr>
-          <tr><td>MCP server (verification profile)</td><td>Automated tests</td><td>A real client from another tool</td></tr>
+          <tr><td>MCP server (verification profile)</td><td>Automated tests; checked without a model with Gemini CLI 0.71.1 and Codex 0.172.0</td><td>A session with a model</td></tr>
           <tr><td>Local HTTP API and dashboard</td><td>Automated tests; off by default</td><td>External use</td></tr>
           <tr><td>OpenAI and Ollama providers</td><td>Conformance with test doubles</td><td>A run with a real model</td></tr>
           <tr><td>GitHub, GitLab and Jira integrations</td><td>Simulated servers</td><td>Real accounts</td></tr>
-          <tr><td>Installation in other tools</td><td>Automated tests; not tested in a real tool</td><td>Each tool receives its own variant (Claude Code: commands, subagents and hooks); the hooks-based guard is registered without asking in Claude Code, Codex, Antigravity and opencode and is optional in the rest (fails open in several)</td></tr>
-          <tr><td>Distribution</td><td>Package prepared; no independent review</td><td>No external users; Linux continuous integration not green</td></tr>
+          <tr><td>Installation in other tools</td><td>Automated tests; partly, and without a model, in Codex CLI 0.172.0 and Gemini CLI 0.71.1</td><td>End to end with a model in any of them. Each tool receives its own variant (Claude Code: commands, subagents and hooks); the hooks-based guard is registered without asking in Claude Code, Codex, Antigravity and opencode and is optional in the rest (fails open in several)</td></tr>
+          <tr><td>Distribution</td><td>On npm, 5.0.0-beta.3 (2026-12-28); beta.4, prepared and not yet published</td><td>Independent review; external users; Linux continuous integration seen green</td></tr>
         </tbody>
       </table>
     `
@@ -527,7 +603,7 @@ const PAGES = {
       <p class="lead">Cómo está organizado Fragua (paquete <code>fragua</code>): qué piezas hay, cómo se relacionan y por dónde pasan los datos. Resume <a href="https://github.com/carlos060798/FORGE/blob/main/docs/architecture.md">architecture.md</a>.</p>
 
       <div class="callout warn">
-        <p><strong>Estado de la fuente.</strong> <code>architecture.md</code> se declara en parte histórico y pendiente de rehacer: su última revisión completa es del 2026-11-10 y el resto no se ha vuelto a contrastar con el código. Esta página recoge sus correcciones de fecha 2026-12-06 (proveedores, sin proveedor por defecto y pruebas en el equipo). Si difiere de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> o de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/referencia-cli.md">referencia-cli.md</a>, mandan esos.</p>
+        <p><strong>Estado de la fuente.</strong> <code>architecture.md</code> se revisó el 2026-12-30 contra la 5.0.0-beta.4, salvo el diagrama de componentes y las tablas de riesgos y de observabilidad, que son del 2026-11-10. Si algo difiere de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> o de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/referencia-cli.md">referencia-cli.md</a>, mandan esos.</p>
       </div>
 
       <h2>Dos formas de usarlo, un mismo contenido</h2>
@@ -559,9 +635,10 @@ const PAGES = {
       <table>
         <thead><tr><th>Proveedor</th><th>Estado de la prueba</th></tr></thead>
         <tbody>
-          <tr><td><code>anthropic</code></td><td>Con llamadas reales solo consta este, en ejecuciones sueltas y anteriores a esta versión</td></tr>
+          <tr><td><code>anthropic</code></td><td>Ejecuciones sueltas con llamadas reales, anteriores a esta versión</td></tr>
           <tr><td><code>openai</code> y compatibles, <code>ollama</code></td><td>Solo con servidores falsos</td></tr>
-          <tr><td><code>gemini</code> (alias <code>google</code>)</td><td>Por HTTP, sin SDK; solo con un servidor falso. Sin probar con la API real</td></tr>
+          <tr><td><code>gemini</code> (alias <code>google</code>)</td><td>Por HTTP, sin SDK; solo con un servidor falso. Constan dos ejecuciones reales con Gemini, pero por la vía compatible con OpenAI</td></tr>
+          <tr><td><code>suscripcion-claude</code>, <code>suscripcion-codex</code></td><td>Experimental: el ciclo usa la sesión iniciada en Claude Code o Codex. Lo activa una persona con <code>fragua config set llm.provider</code></td></tr>
           <tr><td><code>stub</code></td><td>Respuestas fijas para pruebas; ninguna llamada real. Solo vale si lo pides tú</td></tr>
         </tbody>
       </table>
@@ -588,15 +665,15 @@ const PAGES = {
         <li><strong>El ciclo verificado</strong> (<code>core/ciclo/</code>) decide el grafo con funciones puras: depende del código de salida y del estado, nunca del texto de un modelo. Un solo motor, sin librerías externas. Repite implementación y pruebas hasta <code>motor.max_iteraciones</code> (5 por defecto).</li>
         <li><strong>La salida de los agentes son archivos</strong>, no texto libre: un único punto decide qué se escribe, dónde y con qué contenido.</li>
         <li><strong>Circuit breaker.</strong> Cuenta fallos consecutivos de tareas (2 por agente por defecto) y degrada un único nivel global de ejecución (<code>confirmado</code>, <code>local</code>, <code>sandbox</code>) guardado en <code>.sdd/execution-level.json</code>; el guardián lo lee.</li>
-        <li><strong>Agentes.</strong> Los 14 agentes son Markdown con cabecera. Lo que cada rol del ciclo (<code>planner</code>, <code>qa</code>, <code>coder</code>) puede hacer lo fija un perfil por rol, y el proyecto solo puede apretarlo. Siete agentes son de solo lectura en el guardián, y solo cuando este conoce la identidad del agente; si falta, avisa y esas guardas quedan desactivadas.</li>
+        <li><strong>Agentes.</strong> Los 18 agentes son Markdown con cabecera. Lo que cada rol del ciclo (<code>planner</code>, <code>qa</code>, <code>coder</code>) puede hacer lo fija un perfil por rol, y el proyecto solo puede apretarlo. Siete agentes son de solo lectura en el guardián, y solo cuando este conoce la identidad del agente; si falta, avisa y esas guardas quedan desactivadas.</li>
       </ul>
 
       <h2>Interfaces hacia fuera</h2>
       <table>
         <thead><tr><th>Interfaz</th><th>Para qué</th></tr></thead>
         <tbody>
-          <tr><td>CLI <code>fragua</code></td><td>Instalar, diagnosticar, lanzar y reanudar el ciclo, verificar, aprobar. Ver <a href="#api-comandos">Referencia de comandos</a></td></tr>
-          <tr><td>Servidor MCP</td><td>Que otro agente use las herramientas del ciclo. Perfil <code>completo</code> o <code>verificacion</code> (solo <code>verificar</code>, sin gasto). No es una capa interna del ciclo</td></tr>
+          <tr><td>CLI <code>fragua</code></td><td>Instalar, diagnosticar, lanzar y reanudar el ciclo, comprobar un cambio, verificar, aprobar. Ver <a href="#api-comandos">Referencia de comandos</a></td></tr>
+          <tr><td>Servidor MCP</td><td>Que otro agente use las herramientas del ciclo. Perfil <code>completo</code>, <code>verificacion</code> (solo <code>verificar</code>, sin gasto) o <code>guardian</code>. No es una capa interna del ciclo</td></tr>
           <tr><td>API HTTP local</td><td>Lanzar y decidir tareas del ciclo desde un programa. Solo <code>127.0.0.1</code>, con token</td></tr>
           <tr><td>Panel (<code>fragua ui</code>)</td><td>Panel de solo lectura sobre <code>.sdd/</code>, solo <code>127.0.0.1</code>. Sin autenticación</td></tr>
           <tr><td>Integraciones externas</td><td>GitHub, GitLab y Jira con operaciones fijas. Probadas solo contra servidores falsos</td></tr>
@@ -626,7 +703,7 @@ const PAGES = {
       <p class="lead">How Fragua (package <code>fragua</code>) is organized: which pieces exist, how they relate and where data flows. It summarizes <a href="https://github.com/carlos060798/FORGE/blob/main/docs/architecture.md">architecture.md</a> (Spanish).</p>
 
       <div class="callout warn">
-        <p><strong>Status of the source.</strong> <code>architecture.md</code> declares itself partly historical and pending a rewrite: its last full review is from 2026-11-10 and the rest has not been checked against the code again. This page includes its corrections dated 2026-12-06 (providers, no default provider and tests on your computer). If it differs from <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> or <a href="https://github.com/carlos060798/FORGE/blob/main/docs/referencia-cli.md">referencia-cli.md</a>, those prevail.</p>
+        <p><strong>Status of the source.</strong> <code>architecture.md</code> was reviewed on 2026-12-30 against 5.0.0-beta.4, except the component diagram and the risk and observability tables, which are from 2026-11-10. If anything differs from <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> or <a href="https://github.com/carlos060798/FORGE/blob/main/docs/referencia-cli.md">referencia-cli.md</a>, those prevail.</p>
       </div>
 
       <h2>Two ways to use it, one content</h2>
@@ -658,9 +735,10 @@ const PAGES = {
       <table>
         <thead><tr><th>Provider</th><th>Test status</th></tr></thead>
         <tbody>
-          <tr><td><code>anthropic</code></td><td>Only this one has real calls on record, in one-off runs from before this version</td></tr>
+          <tr><td><code>anthropic</code></td><td>One-off runs with real calls, from before this version</td></tr>
           <tr><td><code>openai</code> and compatibles, <code>ollama</code></td><td>Only against fake servers</td></tr>
-          <tr><td><code>gemini</code> (alias <code>google</code>)</td><td>Over HTTP, no SDK; only against a fake server. Not tried with the real API</td></tr>
+          <tr><td><code>gemini</code> (alias <code>google</code>)</td><td>Over HTTP, no SDK; only against a fake server. Two real runs with Gemini are on record, but through the OpenAI-compatible route</td></tr>
+          <tr><td><code>suscripcion-claude</code>, <code>suscripcion-codex</code></td><td>Experimental: the cycle uses the session open in Claude Code or Codex. A person activates it with <code>fragua config set llm.provider</code></td></tr>
           <tr><td><code>stub</code></td><td>Fixed answers for tests; no real call. It only applies if you ask for it</td></tr>
         </tbody>
       </table>
@@ -687,15 +765,15 @@ const PAGES = {
         <li><strong>The verified cycle</strong> (<code>core/ciclo/</code>) decides the graph with pure functions: it depends on the exit code and the state, never on a model's text. One engine, with no external libraries. It repeats implementation and tests up to <code>motor.max_iteraciones</code> (5 by default).</li>
         <li><strong>Agent output is files</strong>, not free text: a single point decides what is written, where and with what content.</li>
         <li><strong>Circuit breaker.</strong> It counts consecutive task failures (2 per agent by default) and degrades a single global execution level (<code>confirmado</code>, <code>local</code>, <code>sandbox</code>) saved in <code>.sdd/execution-level.json</code>; the guardian reads it.</li>
-        <li><strong>Agents.</strong> The 14 agents are Markdown with a header. What each cycle role (<code>planner</code>, <code>qa</code>, <code>coder</code>) can do is set by a per-role profile, and the project can only tighten it. Seven agents are read-only in the guardian, and only when the guardian knows the agent's identity; if it is missing it warns and those guards are off.</li>
+        <li><strong>Agents.</strong> The 18 agents are Markdown with a header. What each cycle role (<code>planner</code>, <code>qa</code>, <code>coder</code>) can do is set by a per-role profile, and the project can only tighten it. Seven agents are read-only in the guardian, and only when the guardian knows the agent's identity; if it is missing it warns and those guards are off.</li>
       </ul>
 
       <h2>Outward interfaces</h2>
       <table>
         <thead><tr><th>Interface</th><th>What for</th></tr></thead>
         <tbody>
-          <tr><td><code>fragua</code> CLI</td><td>Install, diagnose, launch and resume the cycle, verify, approve. See <a href="#api-comandos">Command reference</a></td></tr>
-          <tr><td>MCP server</td><td>Lets another agent use the cycle's tools. Profile <code>completo</code> or <code>verificacion</code> (only <code>verificar</code>, no spending). It is not an internal layer of the cycle</td></tr>
+          <tr><td><code>fragua</code> CLI</td><td>Install, diagnose, launch and resume the cycle, check a change, verify, approve. See <a href="#api-comandos">Command reference</a></td></tr>
+          <tr><td>MCP server</td><td>Lets another agent use the cycle's tools. Profile <code>completo</code>, <code>verificacion</code> (only <code>verificar</code>, no spending) or <code>guardian</code>. It is not an internal layer of the cycle</td></tr>
           <tr><td>Local HTTP API</td><td>Launch and decide cycle tasks from a program. Only <code>127.0.0.1</code>, with a token</td></tr>
           <tr><td>Panel (<code>fragua ui</code>)</td><td>Read-only panel over <code>.sdd/</code>, only <code>127.0.0.1</code>. No authentication</td></tr>
           <tr><td>External integrations</td><td>GitHub, GitLab and Jira with fixed operations. Tested only against fake servers</td></tr>
@@ -728,7 +806,7 @@ const PAGES = {
       <p class="lead">Qué hay en cada directorio del repositorio, qué hace cada módulo clave y dónde se extiende. Resume <a href="https://github.com/carlos060798/FORGE/blob/main/docs/mapa-de-modulos.md">mapa-de-modulos.md</a>.</p>
 
       <div class="callout warn">
-        <p><strong>Estado de la fuente.</strong> <code>mapa-de-modulos.md</code> se declara en parte histórico y pendiente de rehacer: lo descrito es del 2026-11-10 y el mapa está incompleto. No aparecen en él los directorios <code>anfitriones/</code>, <code>ui/</code>, <code>utils/</code>, <code>scripts/</code>, <code>hooks/</code>, <code>claude-hooks/</code>, <code>bin/</code>, <code>craft/</code>, <code>design-systems/</code>, <code>templates/</code> y <code>evals/</code>, ni las carpetas <code>core/enrutador/</code>, <code>core/revision/</code>, <code>core/sitio/</code>, <code>core/modos/</code>, <code>core/dora/</code>, <code>core/telemetria/</code>, <code>core/decisions/</code> y <code>core/adapters/</code>. Para lo que hay hoy, mira el árbol del repositorio y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/CATALOGO-DE-FUNCIONALIDADES.md">CATALOGO-DE-FUNCIONALIDADES.md</a>.</p>
+        <p><strong>Estado de la fuente.</strong> <code>mapa-de-modulos.md</code> está al día en nombres y carpetas desde el 2026-12-30. No se ha vuelto a comprobar el detalle de los módulos que ya describía, las dependencias entre capas (2026-12-06) ni la tabla «Dónde extender». Para el inventario completo, mira el árbol del repositorio y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/CATALOGO-DE-FUNCIONALIDADES.md">CATALOGO-DE-FUNCIONALIDADES.md</a>.</p>
       </div>
 
       <h2>Directorios de primer nivel</h2>
@@ -739,11 +817,12 @@ const PAGES = {
           <tr><td><code>cli/</code></td><td>La orden <code>fragua</code>. <code>cli/index.js</code> despacha; cada comando vive en <code>cli/comandos/</code> o en un archivo propio</td></tr>
           <tr><td><code>guardian/</code></td><td>Los hooks (guardián de herramientas, memoria de agentes, convenciones, contexto). Autónomos: se copian al proyecto del usuario</td></tr>
           <tr><td><code>commands/</code></td><td>Los 38 comandos (<code>/forge</code>, <code>/compact</code>, <code>/sdd</code> y las 35 etapas <code>/sdd.&lt;nombre&gt;</code>), en Markdown. Son la fuente de las skills generadas</td></tr>
-          <tr><td><code>agents/</code></td><td>Los 14 agentes, un Markdown con cabecera cada uno</td></tr>
-          <tr><td><code>skills/</code></td><td>Las 30 skills propias. <code>skills-generadas/</code> guarda una skill por comando, generada con <code>npm run generar-skills</code></td></tr>
+          <tr><td><code>agents/</code></td><td>Los 18 agentes, un Markdown con cabecera cada uno</td></tr>
+          <tr><td><code>skills/</code></td><td>Las 42 skills propias. <code>skills-generadas/</code> guarda una skill por comando, generada con <code>npm run generar-skills</code></td></tr>
           <tr><td><code>plantillas/</code></td><td>Plantillas de los artefactos SDD: especificación, plan, tareas, ADR, constitución</td></tr>
           <tr><td><code>presets/</code>, <code>configuracion-ejemplo/</code></td><td>Los presets <code>lean</code>, <code>startup</code> y <code>enterprise</code>, y el <code>sdd.config.yaml</code> que se instala</td></tr>
           <tr><td><code>docs/</code>, <code>docs-site/</code></td><td>La documentación vigente y el código fuente de este sitio, que no viaja en el paquete</td></tr>
+          <tr><td><code>instalador/</code></td><td>El instalador de doble clic para Windows, sin firmar. No viaja en el paquete</td></tr>
           <tr><td><code>tests/</code></td><td>Un archivo <code>&lt;módulo&gt;.test.js</code> por módulo de <code>core/</code>, más pruebas de contrato, documentación y evaluación del guardián</td></tr>
           <tr><td><code>.sdd/</code></td><td>Artefactos del propio repositorio: especificaciones, ADR, constitución, glosario. Es el método aplicado al propio proyecto</td></tr>
         </tbody>
@@ -780,7 +859,6 @@ const PAGES = {
         <thead><tr><th>Módulo</th><th>Responsabilidad</th></tr></thead>
         <tbody>
           <tr><td><code>core/sandbox/</code></td><td>Política de aislamiento convertida en argumentos de <code>docker run</code>, envoltorio de la CLI de Docker, ejecución de las pruebas en un contenedor sobre una copia desechable del proyecto, imagen con las dependencias declaradas (instaladas sin red en la ejecución) y diagnóstico de Docker de <code>fragua doctor</code></td></tr>
-          <tr><td><code>core/runners/</code></td><td>Un runner por lenguaje: Node, Python, Go y Rust. El ciclo verificado solo tiene imagen base para JavaScript, TypeScript, Python y Go</td></tr>
           <tr><td><code>core/verificar/</code></td><td><code>fragua verificar</code>: veredicto aislado sobre código existente, sin modelo</td></tr>
           <tr><td><code>core/evidencia/</code></td><td>Cadena de informes firmados, matriz criterio a prueba, reglas del guardián y lista de configuración protegida</td></tr>
           <tr><td><code>core/puertas/</code></td><td>Puertas de calidad declarables en <code>sdd.config.yaml</code>, ejecutadas en el mismo contenedor sin red</td></tr>
@@ -805,13 +883,29 @@ const PAGES = {
         </tbody>
       </table>
 
-      <h2>Los 14 agentes</h2>
+      <h2><code>core/</code>: órdenes para acordar, revisar y volver atrás</h2>
+      <table>
+        <thead><tr><th>Módulo</th><th>Orden</th></tr></thead>
+        <tbody>
+          <tr><td><code>core/pedido/</code></td><td><code>fragua pedido</code></td></tr>
+          <tr><td><code>core/ejemplos/</code></td><td><code>fragua ejemplos</code></td></tr>
+          <tr><td><code>core/defecto/</code></td><td><code>fragua defecto</code></td></tr>
+          <tr><td><code>core/vigente/</code></td><td><code>fragua vigente</code></td></tr>
+          <tr><td><code>core/copia/</code></td><td><code>fragua copia</code> y <code>fragua run --copia</code></td></tr>
+          <tr><td><code>core/abrir/</code></td><td><code>fragua abrir</code></td></tr>
+          <tr><td><code>core/versiones/</code></td><td><code>fragua versiones</code> y <code>fragua volver</code></td></tr>
+          <tr><td><code>core/sitio/</code>, <code>core/publicacion/</code></td><td><code>fragua comprobar-sitio</code> y <code>fragua preparar-publicacion</code></td></tr>
+        </tbody>
+      </table>
+
+      <h2>Los 18 agentes</h2>
       <p>Agrupados por función; el nivel de modelo de la cabecera es <code>alto</code> o <code>medio</code>.</p>
       <table>
         <thead><tr><th>Grupo</th><th>Agentes</th></tr></thead>
         <tbody>
           <tr><td>Estratégicos (alto)</td><td><code>arquitecto</code>, <code>critico</code>, <code>revisor</code>, <code>seguridad</code></td></tr>
-          <tr><td>De diseño (alto)</td><td><code>product-designer</code>, <code>asesor-datos</code></td></tr>
+          <tr><td>De diseño técnico (alto)</td><td><code>asesor-datos</code></td></tr>
+          <tr><td>De diseño de interfaz (medio)</td><td><code>director-de-arte</code>, <code>disenador-de-producto</code>, <code>redactor-de-interfaz</code>, <code>critico-visual</code>. <code>product-designer</code> (alto) es un alias de <code>disenador-de-producto</code> que se retirará en la próxima versión mayor</td></tr>
           <tr><td>De implementación (medio)</td><td><code>desarrollador-backend</code>, <code>desarrollador-frontend</code>, <code>tester</code>, <code>operaciones</code></td></tr>
           <tr><td>De soporte (medio)</td><td><code>disenador-api</code>, <code>architecture-designer</code>, <code>investigador</code>, <code>documentador</code></td></tr>
         </tbody>
@@ -851,7 +945,7 @@ const PAGES = {
           <tr><td>Un proveedor de modelo</td><td><code>core/llm-providers/</code> y su registro en <code>index.js</code>; guía en <a href="https://github.com/carlos060798/FORGE/blob/main/docs/guia-anadir-proveedor.md">guia-anadir-proveedor.md</a></td></tr>
           <tr><td>Una puerta de calidad</td><td>La sección <code>puertas:</code> de <code>sdd.config.yaml</code>; guía en <a href="https://github.com/carlos060798/FORGE/blob/main/docs/puertas-de-calidad.md">puertas-de-calidad.md</a></td></tr>
           <tr><td>Una plataforma de trabajo</td><td>Un adaptador en <code>core/integraciones/proveedores/</code></td></tr>
-          <tr><td>Un lenguaje para el ciclo</td><td>Un runner en <code>core/runners/</code> y su imagen base en <code>core/sandbox/preparar-imagen.js</code></td></tr>
+          <tr><td>Un lenguaje para el ciclo</td><td>Su imagen base y sus manifiestos en <code>core/sandbox/preparar-imagen.js</code></td></tr>
         </tbody>
       </table>
       <p>Antes de cualquier cambio, el método del repositorio: especificación en <code>.sdd/especificaciones/</code>, pruebas primero y un ADR si la decisión no es trivial. Detalle en <a href="https://github.com/carlos060798/FORGE/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. Ver también <a href="#arquitectura">Arquitectura</a> y <a href="#extensibilidad">Extensibilidad</a>.</p>
@@ -864,7 +958,7 @@ const PAGES = {
       <p class="lead">What is in each directory of the repository, what each key module does and where it is extended. It summarizes <a href="https://github.com/carlos060798/FORGE/blob/main/docs/mapa-de-modulos.md">mapa-de-modulos.md</a> (Spanish).</p>
 
       <div class="callout warn">
-        <p><strong>Status of the source.</strong> <code>mapa-de-modulos.md</code> declares itself partly historical and pending a rewrite: what it describes is from 2026-11-10 and the map is incomplete. It does not cover the directories <code>anfitriones/</code>, <code>ui/</code>, <code>utils/</code>, <code>scripts/</code>, <code>hooks/</code>, <code>claude-hooks/</code>, <code>bin/</code>, <code>craft/</code>, <code>design-systems/</code>, <code>templates/</code> and <code>evals/</code>, nor the folders <code>core/enrutador/</code>, <code>core/revision/</code>, <code>core/sitio/</code>, <code>core/modos/</code>, <code>core/dora/</code>, <code>core/telemetria/</code>, <code>core/decisions/</code> and <code>core/adapters/</code>. For what exists today, look at the repository tree and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/CATALOGO-DE-FUNCIONALIDADES.md">CATALOGO-DE-FUNCIONALIDADES.md</a> (Spanish).</p>
+        <p><strong>Status of the source.</strong> <code>mapa-de-modulos.md</code> is up to date in names and folders since 2026-12-30. The detail of the modules it already described, the dependencies between layers (2026-12-06) and the «Where to extend» table have not been checked again. For the full inventory, look at the repository tree and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/CATALOGO-DE-FUNCIONALIDADES.md">CATALOGO-DE-FUNCIONALIDADES.md</a> (Spanish).</p>
       </div>
 
       <h2>Top-level directories</h2>
@@ -875,11 +969,12 @@ const PAGES = {
           <tr><td><code>cli/</code></td><td>The <code>fragua</code> command. <code>cli/index.js</code> dispatches; each command lives in <code>cli/comandos/</code> or in its own file</td></tr>
           <tr><td><code>guardian/</code></td><td>The hooks (tool guardian, agent memory, conventions, context). Standalone: they are copied into the user's project</td></tr>
           <tr><td><code>commands/</code></td><td>The 38 commands (<code>/forge</code>, <code>/compact</code>, <code>/sdd</code> and the 35 stages <code>/sdd.&lt;name&gt;</code>), in Markdown. They are the source of the generated skills</td></tr>
-          <tr><td><code>agents/</code></td><td>The 14 agents, one Markdown file with a header each</td></tr>
-          <tr><td><code>skills/</code></td><td>The 30 own skills. <code>skills-generadas/</code> holds one skill per command, generated with <code>npm run generar-skills</code></td></tr>
+          <tr><td><code>agents/</code></td><td>The 18 agents, one Markdown file with a header each</td></tr>
+          <tr><td><code>skills/</code></td><td>The 42 own skills. <code>skills-generadas/</code> holds one skill per command, generated with <code>npm run generar-skills</code></td></tr>
           <tr><td><code>plantillas/</code></td><td>Templates for the SDD artifacts: specification, plan, tasks, ADR, constitution</td></tr>
           <tr><td><code>presets/</code>, <code>configuracion-ejemplo/</code></td><td>The <code>lean</code>, <code>startup</code> and <code>enterprise</code> presets, and the <code>sdd.config.yaml</code> that gets installed</td></tr>
           <tr><td><code>docs/</code>, <code>docs-site/</code></td><td>The current documentation and the source of this site, which does not ship in the package</td></tr>
+          <tr><td><code>instalador/</code></td><td>The double-click installer for Windows, unsigned. It does not ship in the package</td></tr>
           <tr><td><code>tests/</code></td><td>One <code>&lt;module&gt;.test.js</code> file per <code>core/</code> module, plus contract, documentation and guardian-evaluation tests</td></tr>
           <tr><td><code>.sdd/</code></td><td>The repository's own artifacts: specifications, ADRs, constitution, glossary. It is the method applied to the project itself</td></tr>
         </tbody>
@@ -916,7 +1011,6 @@ const PAGES = {
         <thead><tr><th>Module</th><th>Responsibility</th></tr></thead>
         <tbody>
           <tr><td><code>core/sandbox/</code></td><td>Isolation policy turned into <code>docker run</code> arguments, Docker CLI wrapper, running the tests in a container over a disposable copy of the project, an image with the declared dependencies (installed without network at run time) and the Docker check of <code>fragua doctor</code></td></tr>
-          <tr><td><code>core/runners/</code></td><td>One runner per language: Node, Python, Go and Rust. The verified cycle only has a base image for JavaScript, TypeScript, Python and Go</td></tr>
           <tr><td><code>core/verificar/</code></td><td><code>fragua verificar</code>: an isolated verdict on existing code, with no model</td></tr>
           <tr><td><code>core/evidencia/</code></td><td>Chain of signed reports, criterion-to-test matrix, guardian rules and the protected-configuration list</td></tr>
           <tr><td><code>core/puertas/</code></td><td>Quality gates declarable in <code>sdd.config.yaml</code>, run in the same container with no network</td></tr>
@@ -941,18 +1035,34 @@ const PAGES = {
         </tbody>
       </table>
 
-      <h2>The 14 agents</h2>
+      <h2><code>core/</code>: commands to agree, review and go back</h2>
+      <table>
+        <thead><tr><th>Module</th><th>Command</th></tr></thead>
+        <tbody>
+          <tr><td><code>core/pedido/</code></td><td><code>fragua pedido</code></td></tr>
+          <tr><td><code>core/ejemplos/</code></td><td><code>fragua ejemplos</code></td></tr>
+          <tr><td><code>core/defecto/</code></td><td><code>fragua defecto</code></td></tr>
+          <tr><td><code>core/vigente/</code></td><td><code>fragua vigente</code></td></tr>
+          <tr><td><code>core/copia/</code></td><td><code>fragua copia</code> and <code>fragua run --copia</code></td></tr>
+          <tr><td><code>core/abrir/</code></td><td><code>fragua abrir</code></td></tr>
+          <tr><td><code>core/versiones/</code></td><td><code>fragua versiones</code> and <code>fragua volver</code></td></tr>
+          <tr><td><code>core/sitio/</code>, <code>core/publicacion/</code></td><td><code>fragua comprobar-sitio</code> and <code>fragua preparar-publicacion</code></td></tr>
+        </tbody>
+      </table>
+
+      <h2>The 18 agents</h2>
       <p>Grouped by function; the model level in the header is <code>alto</code> or <code>medio</code>.</p>
       <table>
         <thead><tr><th>Group</th><th>Agents</th></tr></thead>
         <tbody>
           <tr><td>Strategic (alto)</td><td><code>arquitecto</code>, <code>critico</code>, <code>revisor</code>, <code>seguridad</code></td></tr>
-          <tr><td>Design (alto)</td><td><code>product-designer</code>, <code>asesor-datos</code></td></tr>
+          <tr><td>Technical design (alto)</td><td><code>asesor-datos</code></td></tr>
+          <tr><td>Interface design (medio)</td><td><code>director-de-arte</code>, <code>disenador-de-producto</code>, <code>redactor-de-interfaz</code>, <code>critico-visual</code>. <code>product-designer</code> (alto) is an alias of <code>disenador-de-producto</code> that will be removed in the next major version</td></tr>
           <tr><td>Implementation (medio)</td><td><code>desarrollador-backend</code>, <code>desarrollador-frontend</code>, <code>tester</code>, <code>operaciones</code></td></tr>
           <tr><td>Support (medio)</td><td><code>disenador-api</code>, <code>architecture-designer</code>, <code>investigador</code>, <code>documentador</code></td></tr>
         </tbody>
       </table>
-      <p>7 agents are strictly read-only according to the <code>herramientas:</code> header of their file (<code>leer</code>, <code>buscar</code> and <code>terminal</code>, no <code>escribir</code>): <code>arquitecto</code>, <code>asesor-datos</code>, <code>critico</code>, <code>disenador-api</code>, <code>investigador</code>, <code>revisor</code> and <code>seguridad</code>. They do have a terminal, so a reviewer that runs commands can alter what it reviews: the guardian tries to stop them from writing; it is a safety net, not a boundary. The other 7 agents can write files. The verified cycle reuses three: <code>arquitecto</code> (plans), <code>tester</code> (tests) and the agent each task declares (implements). Detail: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/INVENTARIO-AGENTES-Y-SKILLS.md">INVENTARIO-AGENTES-Y-SKILLS.md</a> (Spanish).</p>
+      <p>7 agents are strictly read-only according to the <code>herramientas:</code> header of their file (<code>leer</code>, <code>buscar</code> and <code>terminal</code>, no <code>escribir</code>): <code>arquitecto</code>, <code>asesor-datos</code>, <code>critico</code>, <code>disenador-api</code>, <code>investigador</code>, <code>revisor</code> and <code>seguridad</code>. They do have a terminal, so a reviewer that runs commands can alter what it reviews: the guardian tries to stop them from writing; it is a safety net, not a boundary. The other 11 agents can write files. The verified cycle reuses three: <code>arquitecto</code> (plans), <code>tester</code> (tests) and the agent each task declares (implements). Detail: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/INVENTARIO-AGENTES-Y-SKILLS.md">INVENTARIO-AGENTES-Y-SKILLS.md</a> (Spanish).</p>
 
       <h2><code>guardian/</code></h2>
       <table>
@@ -987,7 +1097,7 @@ const PAGES = {
           <tr><td>A model provider</td><td><code>core/llm-providers/</code> and its registration in <code>index.js</code>; guide in <a href="https://github.com/carlos060798/FORGE/blob/main/docs/guia-anadir-proveedor.md">guia-anadir-proveedor.md</a> (Spanish)</td></tr>
           <tr><td>A quality gate</td><td>The <code>puertas:</code> section of <code>sdd.config.yaml</code>; guide in <a href="https://github.com/carlos060798/FORGE/blob/main/docs/puertas-de-calidad.md">puertas-de-calidad.md</a> (Spanish)</td></tr>
           <tr><td>A work platform</td><td>An adapter in <code>core/integraciones/proveedores/</code></td></tr>
-          <tr><td>A language for the cycle</td><td>A runner in <code>core/runners/</code> and its base image in <code>core/sandbox/preparar-imagen.js</code></td></tr>
+          <tr><td>A language for the cycle</td><td>Its base image and manifests in <code>core/sandbox/preparar-imagen.js</code></td></tr>
         </tbody>
       </table>
       <p>Before any change, the repository's method: a specification in <code>.sdd/especificaciones/</code>, tests first and an ADR if the decision is not trivial. Detail in <a href="https://github.com/carlos060798/FORGE/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. See also <a href="#arquitectura">Architecture</a> and <a href="#extensibilidad">Extensibility</a>.</p>
@@ -1010,9 +1120,10 @@ const PAGES = {
       <table>
         <thead><tr><th>Archivo</th><th>Describe</th></tr></thead>
         <tbody>
-          <tr><td><code>resultado-verificar.schema.json</code></td><td>Salida de <code>fragua verificar --json</code> y el archivo de <code>--registrar</code>. Versión por el campo <code>formato</code> (entero <code>1</code>)</td></tr>
+          <tr><td><code>resultado-verificar.schema.json</code></td><td>Salida de <code>fragua verificar --json</code> y <code>fragua comprobar --json</code>, y el archivo de <code>--registrar</code>. Versión por el campo <code>formato</code> (entero <code>1</code>); esquema en 1.11</td></tr>
           <tr><td><code>veredicto.schema.json</code></td><td>Vocabulario del veredicto de verificación y su mapa a otros vocabularios</td></tr>
-          <tr><td><code>estado-ciclo.schema.json</code></td><td>Estado de una tarea del ciclo verificado (puntos de guardado); <code>schemaVersion</code> <code>"1.0"</code>, esquema en 1.3</td></tr>
+          <tr><td><code>estado-ciclo.schema.json</code></td><td>Estado de una tarea del ciclo verificado (puntos de guardado); <code>schemaVersion</code> <code>"1.0"</code>, esquema en 1.5</td></tr>
+          <tr><td><code>estado-cambio.schema.json</code></td><td>Salida de <code>fragua status --json</code>: en qué paso está el cambio y qué falta</td></tr>
           <tr><td><code>estado-pipeline.schema.json</code></td><td>El <code>.sdd/estado.json</code> real del proyecto (<code>schemaVersion</code> opcional)</td></tr>
           <tr><td><code>tarea.schema.json</code></td><td>Tarea normalizada (campo <code>tarea</code> del estado del ciclo)</td></tr>
           <tr><td><code>tarea-entrada.schema.json</code></td><td>Tarea de entrada del motor (<code>{ tareas: [...] }</code>)</td></tr>
@@ -1037,20 +1148,22 @@ const PAGES = {
         <li>El texto de <code>motivo</code>, <code>avisos</code> y <code>salida</code> de <code>verificar</code> y los campos marcados <code>x-interno</code>.</li>
         <li>Del estado del ciclo: <code>plan</code>, <code>contexto</code>, <code>implementador</code>, <code>turnos</code>, <code>sospecha</code>, el detalle de la revisión y otros campos internos.</li>
         <li>El <code>payload</code> de cada evento (salvo lo que <code>tipos-evento.json</code> declare como contrato) y todos los tipos <code>ciclo:*</code>, <code>integracion:*</code>, <code>agent_*</code> y <code>runner_*</code>.</li>
-        <li>El orden de las claves, los nombres de archivos y carpetas de <code>.sdd/motor/</code> y las salidas de texto de cualquier orden. <code>fragua run</code> y <code>fragua status</code> <strong>no tienen <code>--json</code></strong>: no hay salida estructurada que congelar.</li>
+        <li>El orden de las claves, los nombres de archivos y carpetas de <code>.sdd/motor/</code> y las salidas de texto de cualquier orden. <code>fragua run</code> <strong>no tiene <code>--json</code></strong>: no hay salida estructurada que congelar.</li>
       </ul>
 
       <h2>Códigos de salida (sí son contrato)</h2>
       <table>
         <thead><tr><th>Orden</th><th>Código</th><th>Significado</th></tr></thead>
         <tbody>
-          <tr><td rowspan="4"><code>fragua verificar</code></td><td>0</td><td><code>pasa</code></td></tr>
-          <tr><td>1</td><td><code>falla</code>, <code>sin_pruebas</code> o uso incorrecto</td></tr>
+          <tr><td rowspan="5"><code>fragua verificar</code></td><td>0</td><td><code>pasa</code></td></tr>
+          <tr><td>1</td><td><code>falla</code> (también si las pruebas pasan con avisos graves que una persona no ha aceptado), <code>sin_pruebas</code> o uso incorrecto</td></tr>
           <tr><td>4</td><td><code>infraestructura</code>: no hay aislamiento; no se ejecutó nada en tu equipo</td></tr>
           <tr><td>5</td><td><code>no_verificable</code>: no hay un lenguaje que se pueda verificar en aislamiento; no se ejecutó nada</td></tr>
-          <tr><td rowspan="3"><code>fragua run</code> y <code>fragua resume</code></td><td>0 / 1 / 3 / 4 / 5 / 6</td><td>ok / fallo / revisión pendiente / sin aislamiento / sin runner para el lenguaje (solo <code>--motor clasico</code>) / falta la clave del proveedor</td></tr>
+          <tr><td>16</td><td><code>ocupado</code>: otra verificación del mismo proyecto está en curso; no se ejecutó nada y se puede repetir después</td></tr>
+          <tr><td rowspan="4"><code>fragua run</code> y <code>fragua resume</code></td><td>0 / 1 / 3 / 4 / 5 / 6</td><td>ok / fallo / revisión pendiente / sin aislamiento / reservado (era del motor clásico, retirado) / falta la clave del proveedor</td></tr>
           <tr><td>7 a 11</td><td>configuración del modo no válida / riesgo no declarado / bajada de modo sin aprobar / piso de modelo del modo / el proveedor no admite herramientas</td></tr>
           <tr><td>12 y 15</td><td>ningún proveedor de modelos configurado / el proveedor elegido necesita un paquete opcional que no está instalado</td></tr>
+          <tr><td>17</td><td>algo de lo que firmaste cambió: no se construye nada hasta que vuelvas a firmar</td></tr>
         </tbody>
       </table>
       <p>Para <code>verificar --informe-entrega</code>: 0 si el informe se generó, la verificación pasó, el registro trae una aprobación comprobable y no se usó el proveedor de pruebas; 1 si no permite entregar o no se generó o guardó; 4 si aquella verificación no se completó por un fallo del entorno. El <code>codigoSalida</code> del resultado coincide con el código del proceso. Lista completa de códigos: <a href="#api-comandos">Referencia de comandos</a>.</p>
@@ -1059,7 +1172,7 @@ const PAGES = {
       <table>
         <thead><tr><th>Concepto</th><th>Valores</th></tr></thead>
         <tbody>
-          <tr><td>Veredicto de verificación</td><td><code>pasa</code>, <code>falla</code>, <code>sin_pruebas</code>, <code>infraestructura</code></td></tr>
+          <tr><td>Veredicto de verificación</td><td><code>pasa</code>, <code>falla</code>, <code>sin_pruebas</code>, <code>infraestructura</code>, <code>no_verificable</code>, <code>ocupado</code></td></tr>
           <tr><td>Categoría de una ejecución</td><td><code>pass</code>, <code>fail</code>, <code>timeout</code>, <code>infra_error</code></td></tr>
           <tr><td>Resultado de la tarea</td><td><code>en_curso</code>, <code>exito</code>, <code>revision_pendiente</code>, <code>aceptada_por_humano</code>, <code>abortada</code></td></tr>
           <tr><td>Veredicto de la mutación</td><td><code>medida</code>, <code>cumple_el_minimo</code>, <code>bajo_el_minimo</code>, <code>no_concluyente</code></td></tr>
@@ -1072,7 +1185,7 @@ const PAGES = {
 
       <h2>Pendiente</h2>
       <ul>
-        <li><code>fragua run --json</code> y <code>fragua status --json</code> no existen; añadirlos es una función nueva con su propia especificación.</li>
+        <li><code>fragua run --json</code> no existe; añadirlo es una función nueva con su propia especificación.</li>
         <li>Lectores con rechazo explícito de versión desconocida para el resultado y los eventos: hoy solo lo hace el estado del ciclo.</li>
       </ul>
 
@@ -1093,9 +1206,10 @@ const PAGES = {
       <table>
         <thead><tr><th>File</th><th>Describes</th></tr></thead>
         <tbody>
-          <tr><td><code>resultado-verificar.schema.json</code></td><td>Output of <code>fragua verificar --json</code> and the <code>--registrar</code> file. Versioned by the <code>formato</code> field (integer <code>1</code>)</td></tr>
+          <tr><td><code>resultado-verificar.schema.json</code></td><td>Output of <code>fragua verificar --json</code> and <code>fragua comprobar --json</code>, and the <code>--registrar</code> file. Versioned by the <code>formato</code> field (integer <code>1</code>); schema at 1.11</td></tr>
           <tr><td><code>veredicto.schema.json</code></td><td>The verification verdict vocabulary and its map to other vocabularies</td></tr>
-          <tr><td><code>estado-ciclo.schema.json</code></td><td>State of a verified-cycle task (save points); <code>schemaVersion</code> <code>"1.0"</code>, schema at 1.3</td></tr>
+          <tr><td><code>estado-ciclo.schema.json</code></td><td>State of a verified-cycle task (save points); <code>schemaVersion</code> <code>"1.0"</code>, schema at 1.5</td></tr>
+          <tr><td><code>estado-cambio.schema.json</code></td><td>Output of <code>fragua status --json</code>: which step the change is at and what is missing</td></tr>
           <tr><td><code>estado-pipeline.schema.json</code></td><td>The project's real <code>.sdd/estado.json</code> (optional <code>schemaVersion</code>)</td></tr>
           <tr><td><code>tarea.schema.json</code></td><td>Normalized task (the <code>tarea</code> field of the cycle state)</td></tr>
           <tr><td><code>tarea-entrada.schema.json</code></td><td>The engine's input task (<code>{ tareas: [...] }</code>)</td></tr>
@@ -1120,20 +1234,22 @@ const PAGES = {
         <li>The text of <code>motivo</code>, <code>avisos</code> and <code>salida</code> from <code>verificar</code> and the fields marked <code>x-interno</code>.</li>
         <li>From the cycle state: <code>plan</code>, <code>contexto</code>, <code>implementador</code>, <code>turnos</code>, <code>sospecha</code>, the review detail and other internal fields.</li>
         <li>Each event's <code>payload</code> (except what <code>tipos-evento.json</code> declares as contract) and all the <code>ciclo:*</code>, <code>integracion:*</code>, <code>agent_*</code> and <code>runner_*</code> types.</li>
-        <li>Key order, the file and folder names under <code>.sdd/motor/</code> and the text output of any command. <code>fragua run</code> and <code>fragua status</code> <strong>have no <code>--json</code></strong>: there is no structured output to freeze.</li>
+        <li>Key order, the file and folder names under <code>.sdd/motor/</code> and the text output of any command. <code>fragua run</code> <strong>has no <code>--json</code></strong>: there is no structured output to freeze.</li>
       </ul>
 
       <h2>Exit codes (these are contract)</h2>
       <table>
         <thead><tr><th>Command</th><th>Code</th><th>Meaning</th></tr></thead>
         <tbody>
-          <tr><td rowspan="4"><code>fragua verificar</code></td><td>0</td><td><code>pasa</code></td></tr>
-          <tr><td>1</td><td><code>falla</code>, <code>sin_pruebas</code> or incorrect use</td></tr>
+          <tr><td rowspan="5"><code>fragua verificar</code></td><td>0</td><td><code>pasa</code></td></tr>
+          <tr><td>1</td><td><code>falla</code> (also if the tests pass with serious warnings that a person has not accepted), <code>sin_pruebas</code> or incorrect use</td></tr>
           <tr><td>4</td><td><code>infraestructura</code>: no isolation; nothing was run on your computer</td></tr>
           <tr><td>5</td><td><code>no_verificable</code>: there is no language that can be verified in isolation; nothing was run</td></tr>
-          <tr><td rowspan="3"><code>fragua run</code> and <code>fragua resume</code></td><td>0 / 1 / 3 / 4 / 5 / 6</td><td>ok / failure / review pending / no isolation / no runner for the language (only <code>--motor clasico</code>) / provider key missing</td></tr>
+          <tr><td>16</td><td><code>ocupado</code>: another verification of the same project is running; nothing was run and it can be repeated afterwards</td></tr>
+          <tr><td rowspan="4"><code>fragua run</code> and <code>fragua resume</code></td><td>0 / 1 / 3 / 4 / 5 / 6</td><td>ok / failure / review pending / no isolation / reserved (it belonged to the classic engine, retired) / provider key missing</td></tr>
           <tr><td>7 to 11</td><td>invalid mode configuration / undeclared risk / mode lowered without approval / the mode's model floor / the provider does not support tools</td></tr>
           <tr><td>12 and 15</td><td>no model provider configured / the chosen provider needs an optional package that is not installed</td></tr>
+          <tr><td>17</td><td>something you signed changed: nothing is built until you sign again</td></tr>
         </tbody>
       </table>
       <p>For <code>verificar --informe-entrega</code>: 0 if the report was generated, the verification passed, the record carries a checkable approval and the test provider was not used; 1 if it does not allow delivery or was not generated or saved; 4 if that verification did not complete because of an environment failure. The result's <code>codigoSalida</code> matches the process exit code. Full list of codes: <a href="#api-comandos">Command reference</a>.</p>
@@ -1142,7 +1258,7 @@ const PAGES = {
       <table>
         <thead><tr><th>Concept</th><th>Values</th></tr></thead>
         <tbody>
-          <tr><td>Verification verdict</td><td><code>pasa</code>, <code>falla</code>, <code>sin_pruebas</code>, <code>infraestructura</code></td></tr>
+          <tr><td>Verification verdict</td><td><code>pasa</code>, <code>falla</code>, <code>sin_pruebas</code>, <code>infraestructura</code>, <code>no_verificable</code>, <code>ocupado</code></td></tr>
           <tr><td>Category of a run</td><td><code>pass</code>, <code>fail</code>, <code>timeout</code>, <code>infra_error</code></td></tr>
           <tr><td>Task result</td><td><code>en_curso</code>, <code>exito</code>, <code>revision_pendiente</code>, <code>aceptada_por_humano</code>, <code>abortada</code></td></tr>
           <tr><td>Mutation verdict</td><td><code>medida</code>, <code>cumple_el_minimo</code>, <code>bajo_el_minimo</code>, <code>no_concluyente</code></td></tr>
@@ -1155,7 +1271,7 @@ const PAGES = {
 
       <h2>Pending</h2>
       <ul>
-        <li><code>fragua run --json</code> and <code>fragua status --json</code> do not exist; adding them is a new feature with its own specification.</li>
+        <li><code>fragua run --json</code> does not exist; adding it is a new feature with its own specification.</li>
         <li>Readers that explicitly reject an unknown version for the result and the events: today only the cycle state does.</li>
       </ul>
 
@@ -1171,7 +1287,7 @@ const PAGES = {
       <h1>Instalación y Primer Uso</h1>
 
       <div class="callout warn">
-        <p><strong>Experimental.</strong> Publicar en npm es un paso aparte. Solo si <code>npm view fragua version</code> responde con un número y <code>npm view fragua repository.url</code> nombra <code>carlos060798/FORGE</code>, instala con <code>npm install -g fragua@beta</code>; si responde <code>E404</code>, el paquete no está publicado: instala desde el repositorio.</p>
+        <p><strong>Experimental.</strong> Publicar en npm es un paso aparte. Solo si <code>npm view fragua version</code> responde con un número y <code>npm view fragua repository.url</code> nombra <code>carlos060798/FORGE</code>, instala con <code>npm install -g fragua@beta</code>; si responde <code>E404</code>, el paquete no está publicado: instala desde el repositorio. Hoy npm da la 5.0.0-beta.3 (2026-12-28); la beta.4 está preparada y sin publicar, y se instala desde el repositorio. No uses la 5.0.0-beta.1: tiene un <a href="https://github.com/carlos060798/FORGE/blob/main/SECURITY.md">problema de seguridad</a>.</p>
       </div>
 
       <h2>Requisitos</h2>
@@ -1179,8 +1295,8 @@ const PAGES = {
         <thead><tr><th>Requisito</th><th>Por qué</th></tr></thead>
         <tbody>
           <tr><td>Node.js ≥ 20</td><td>La CLI y los hooks. Sin Node el guardián no se ejecuta.</td></tr>
-          <tr><td>Docker (opcional)</td><td>Solo con <code>pruebas_en: docker</code>: las pruebas corren en un contenedor sin red.</td></tr>
-          <tr><td><code>ANTHROPIC_API_KEY</code> en tu entorno</td><td>Las claves nunca se leen del archivo del proyecto.</td></tr>
+          <tr><td>Docker (opcional)</td><td>Con <code>pruebas_en: docker</code> las pruebas corren en un contenedor sin red. También lo usan <code>fragua verificar</code> y <code>fragua comprobar</code> (este, salvo con <code>--sin-aislar</code>).</td></tr>
+          <tr><td>Un proveedor de modelos, solo para construir</td><td>Una clave en tu entorno (por ejemplo <code>ANTHROPIC_API_KEY</code>; nunca se lee del archivo del proyecto), un modelo local o, de forma experimental, tu suscripción. Comprobar un cambio o una página no lo necesita.</td></tr>
           <tr><td>Una herramienta de código</td><td>Claude Code o Codex CLI (objetivo de esta beta); las demás herramientas son experimentales. Claude Code recibe comandos y subagentes; las demás, su variante (ver docs/ANFITRIONES.md).</td></tr>
         </tbody>
       </table>
@@ -1191,16 +1307,27 @@ cd FORGE
 npm install
 npm install -g .
 cd &lt;tu-proyecto&gt;
-fragua init       # perfil esencial y preset lean por defecto
+fragua init       # ruta guiada por defecto
 fragua doctor     # comprueba Node, Docker, clave, hooks y proveedor</code></pre>
 
-      <p><code>fragua init</code> sin opciones instala el perfil <strong>esencial</strong> (seis comandos en el menú <code>/</code>) y el preset <strong>lean</strong> (seis agentes, todos en nivel medio). Para todos los comandos: <code>--perfil completo</code>. Otros presets: <code>--preset startup</code> o <code>--preset enterprise</code>. La orden de terminal es <code>fragua</code>.</p>
+      <p><code>fragua init</code> sin opciones sigue la <strong>ruta guiada</strong>: instala el perfil <strong>esencial</strong> (seis comandos en el menú <code>/</code>), los seis agentes del preset <strong>lean</strong> y el diseño (<code>/sdd.diseñar</code> y sus agentes), y enseña una pantalla corta; con <code>--detalle</code>, todo lo que instaló. Para tener todos los comandos, agentes y skills: <code>--ruta tecnico</code>. El nivel de exigencia se elige con <code>--modo personal|mvp|producto|plataforma</code>. <code>--perfil</code> y <code>--preset</code> son los nombres antiguos y siguen funcionando. La orden de terminal es <code>fragua</code>.</p>
+
+      <p>En Windows, sin usar la terminal, la carpeta <code>instalador/</code> del repositorio trae un instalador de doble clic. No está firmado, instala la 5.0.0-beta.3 de npm y no se ha probado en un Windows recién instalado: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/INSTALAR.md#sin-terminal-doble-clic-windows">cómo usarlo</a>.</p>
+
+      <h2>Si ya tienes un cambio</h2>
+      <p>No hace falta <code>fragua init</code> ni un modelo. En la carpeta de tu proyecto, con git y Docker:</p>
+      <pre><code class="bash">fragua comprobar</code></pre>
+      <p>Dice si tus pruebas demuestran el cambio. Para que Claude Code o Codex lo comprueben al terminar: <code>fragua update --comprobar-al-terminar</code>. Está apagado por defecto, lo activa una persona en su terminal y no se ha probado en una sesión real.</p>
 
       <h2>Primera tarea</h2>
-      <p>Dentro de tu herramienta de código, en tu proyecto, en este orden (los nombres son los de Claude Code; en otra herramienta la invocación cambia, ver docs/USO-EN-OTRAS-HERRAMIENTAS.md):</p>
+      <p>Dentro de tu herramienta de código, en tu proyecto, en este orden (los nombres son los de Claude Code; en otra herramienta la invocación cambia, ver docs/USO-EN-OTRAS-HERRAMIENTAS.md). En la ruta guiada firmas todo junto, una sola vez:</p>
+      <pre><code class="text">/forge "una idea en una frase"
+fragua aprobar spec                         (en una terminal)
+…dile a tu asistente que ya firmaste, y construye</code></pre>
+      <p>En la ruta técnica vas etapa por etapa y firmas dos veces, la especificación y las tareas:</p>
       <pre><code class="text">/sdd.especificar "una idea en una frase"   →  fragua aprobar spec   (en una terminal)
 /sdd.planificar
-/sdd.tareas
+/sdd.tareas                                 →  fragua aprobar spec --tasks &lt;archivo&gt;
 /sdd.implementar                            →  ciclo de pruebas y código (equipo o Docker)
 /sdd.estado</code></pre>
       <p><code>fragua aprobar spec</code> exige una terminal real y teclear un código: sin esa aprobación no se puede pasar de la especificación al plan.</p>
@@ -1221,7 +1348,7 @@ fragua init --template saas-mvp    # SaaS mínimo</code></pre>
       <h1>Installation and First Use</h1>
 
       <div class="callout warn">
-        <p><strong>Experimental.</strong> Publishing to npm is a separate step. Only if <code>npm view fragua version</code> answers with a number and <code>npm view fragua repository.url</code> names <code>carlos060798/FORGE</code>, install with <code>npm install -g fragua@beta</code>; if it answers <code>E404</code>, the package is not published: install from the repository.</p>
+        <p><strong>Experimental.</strong> Publishing to npm is a separate step. Only if <code>npm view fragua version</code> answers with a number and <code>npm view fragua repository.url</code> names <code>carlos060798/FORGE</code>, install with <code>npm install -g fragua@beta</code>; if it answers <code>E404</code>, the package is not published: install from the repository. Today npm gives 5.0.0-beta.3 (2026-12-28); beta.4 is prepared but not on npm yet, and installs from the repository. Do not use 5.0.0-beta.1: it has a <a href="https://github.com/carlos060798/FORGE/blob/main/SECURITY.md">security problem</a>.</p>
       </div>
 
       <h2>Requirements</h2>
@@ -1229,8 +1356,8 @@ fragua init --template saas-mvp    # SaaS mínimo</code></pre>
         <thead><tr><th>Requirement</th><th>Why</th></tr></thead>
         <tbody>
           <tr><td>Node.js ≥ 20</td><td>The CLI and hooks. Without Node the guard does not run.</td></tr>
-          <tr><td>Docker (optional)</td><td>Only with <code>pruebas_en: docker</code>: the tests run in a container with no network.</td></tr>
-          <tr><td><code>ANTHROPIC_API_KEY</code> in your environment</td><td>Keys are never read from the project file.</td></tr>
+          <tr><td>Docker (optional)</td><td>With <code>pruebas_en: docker</code> the tests run in a container with no network. <code>fragua verificar</code> and <code>fragua comprobar</code> use it too (the latter, except with <code>--sin-aislar</code>).</td></tr>
+          <tr><td>A model provider, only to build</td><td>A key in your environment (for example <code>ANTHROPIC_API_KEY</code>; never read from the project file), a local model or, experimentally, your subscription. Checking a change or a page does not need it.</td></tr>
           <tr><td>A coding tool</td><td>Claude Code or Codex CLI (targets of this beta); the other tools are experimental. Claude Code receives commands and subagents; the others, their own variant (see docs/ANFITRIONES.md).</td></tr>
         </tbody>
       </table>
@@ -1241,16 +1368,27 @@ cd FORGE
 npm install
 npm install -g .
 cd &lt;your-project&gt;
-fragua init       # essential profile and lean preset by default
+fragua init       # guided route by default
 fragua doctor     # checks Node, Docker, key, hooks and provider</code></pre>
 
-      <p><code>fragua init</code> with no options installs the <strong>essential</strong> profile (six commands in the <code>/</code> menu) and the <strong>lean</strong> preset (six agents, all on the middle level, <code>medio</code>). For every command: <code>--perfil completo</code>. Other presets: <code>--preset startup</code> or <code>--preset enterprise</code>. The terminal command is <code>fragua</code>.</p>
+      <p><code>fragua init</code> with no options follows the <strong>guided route</strong>: it installs the <strong>essential</strong> profile (six commands in the <code>/</code> menu), the six agents of the <strong>lean</strong> preset and design (<code>/sdd.diseñar</code> and its agents), and shows a short screen; with <code>--detalle</code>, everything it installed. To get every command, agent and skill: <code>--ruta tecnico</code>. The level of rigour is chosen with <code>--modo personal|mvp|producto|plataforma</code>. <code>--perfil</code> and <code>--preset</code> are the old names and still work. The terminal command is <code>fragua</code>.</p>
+
+      <p>On Windows, without using the terminal, the repository's <code>instalador/</code> folder has a double-click installer. It is not signed, it installs 5.0.0-beta.3 from npm and it has not been tried on a freshly installed Windows: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/INSTALAR.md#sin-terminal-doble-clic-windows">how to use it</a> (Spanish).</p>
+
+      <h2>If you already have a change</h2>
+      <p>You need neither <code>fragua init</code> nor a model. In your project's folder, with git and Docker:</p>
+      <pre><code class="bash">fragua comprobar</code></pre>
+      <p>It says whether your tests prove the change. To have Claude Code or Codex check it when they finish: <code>fragua update --comprobar-al-terminar</code>. It is off by default, a person turns it on in their terminal and it has not been tried in a real session.</p>
 
       <h2>First task</h2>
-      <p>Inside your coding tool, in your project, in this order (the names are those of Claude Code; in another tool the invocation changes, see docs/USO-EN-OTRAS-HERRAMIENTAS.md):</p>
+      <p>Inside your coding tool, in your project, in this order (the names are those of Claude Code; in another tool the invocation changes, see docs/USO-EN-OTRAS-HERRAMIENTAS.md). On the guided route you sign everything together, only once:</p>
+      <pre><code class="text">/forge "an idea in one sentence"
+fragua aprobar spec                           (in a terminal)
+…tell your assistant that you have signed, and it builds</code></pre>
+      <p>On the technical route you go stage by stage and sign twice, the specification and the tasks:</p>
       <pre><code class="text">/sdd.especificar "an idea in one sentence"   →  fragua aprobar spec   (in a terminal)
 /sdd.planificar
-/sdd.tareas
+/sdd.tareas                                   →  fragua aprobar spec --tasks &lt;file&gt;
 /sdd.implementar                              →  tests-and-code cycle (computer or Docker)
 /sdd.estado</code></pre>
       <p><code>fragua aprobar spec</code> needs a real terminal and typing a code: without that approval you cannot move from specification to plan.</p>
@@ -1289,11 +1427,12 @@ fragua init --template saas-mvp    # minimal SaaS</code></pre>
       <table>
         <thead><tr><th>Asunto</th><th>Reglas</th></tr></thead>
         <tbody>
-          <tr><td>Tope de gasto</td><td><code>FRAGUA_BUDGET_USD</code> manda sobre <code>presupuesto.tope_usd</code>. Sin la variable, el archivo puede <strong>bajar</strong> el tope pero no subirlo por encima de 2,00 USD: lo que pase de ahí se ignora con un aviso. Ampliar durante una ejecución: <code>fragua resume --presupuesto-extra</code></td></tr>
-          <tr><td>Precios</td><td>Para un modelo de la tabla incluida vale el <strong>mayor</strong> entre el precio del proyecto y el de la tabla. Un modelo que no está en la tabla y declara precio 0 se ignora, salvo que el usuario lo nombre en <code>FRAGUA_PRECIOS_CERO</code></td></tr>
+          <tr><td>Tope de gasto</td><td><code>FRAGUA_BUDGET_USD</code> manda sobre <code>presupuesto.tope_usd</code>. Sin la variable, el archivo puede <strong>bajar</strong> el tope pero no subirlo por encima de 2,00 USD: lo que pase de ahí se ignora con un aviso. Ampliar durante una ejecución: <code>fragua resume --presupuesto-extra</code>, que solo lo ejecuta la persona, en su terminal y con código</td></tr>
+          <tr><td>Tope de la suscripción (experimental)</td><td>60 llamadas y 600.000 tokens por proyecto y día. <code>FRAGUA_BUDGET_CALLS</code> y <code>FRAGUA_BUDGET_TOKENS</code> solo lo bajan; para subirlo, tú en tu terminal: <code>fragua config set suscripcion.llamadas_dia</code> o <code>suscripcion.tokens_dia</code>. El archivo del proyecto no lo decide</td></tr>
+          <tr><td>Precios</td><td>Para un modelo de la tabla incluida vale el <strong>mayor</strong> entre el precio del proyecto y el de la tabla. Un modelo que no está en la tabla se cobra al precio más caro conocido, salvo que el usuario lo nombre en <code>FRAGUA_PRECIOS_PROPIOS</code> (vale el precio del proyecto) o en <code>FRAGUA_PRECIOS_CERO</code> (se acepta el precio 0)</td></tr>
           <tr><td>Recursos del contenedor</td><td><code>FRAGUA_SANDBOX_*</code> mandan sobre <code>sandbox.*</code> y no tienen techo. El proyecto sí lo tiene (4 CPU, 4096 MB, 1024 procesos, 1800 s y 16 MiB de salida); lo que pase se recorta con un aviso</td></tr>
           <tr><td>Mecanismo de aislamiento</td><td>Un <code>sandbox.runtime</code> distinto de <code>runc</code> (o vacío) exige que el usuario lo autorice en <code>FRAGUA_RUNTIMES_PERMITIDOS</code>; si no, el ciclo no empieza (código 4)</td></tr>
-          <tr><td>Modo de ejecución</td><td><code>motor.modo: clasico</code> en el archivo <strong>no basta</strong>: ejecutar en el equipo, sin aislamiento, hay que pedirlo en la orden con <code>--motor clasico</code></td></tr>
+          <tr><td>Modo de ejecución</td><td>Solo existe el ciclo verificado. El motor clásico está retirado: <code>motor.modo: clasico</code> o <code>--motor clasico</code> salen con 7 sin ejecutar nada, también con <code>--force</code>. Para probar en el equipo, la especificación aprobada dice <code>pruebas_en: equipo</code></td></tr>
           <tr><td>Proveedor de modelos</td><td><code>FRAGUA_LLM_PROVIDER</code> manda sobre <code>llm.provider</code>. Las credenciales (<code>api_key</code>, <code>api_version</code>) del archivo se ignoran: solo valen en el entorno. Un <code>llm.base_url</code> solo se acepta si es una dirección de la propia máquina que el usuario pidió o un host que el usuario permite (<code>FRAGUA_LLM_HOSTS</code>)</td></tr>
           <tr><td>Perfiles de agente por rol</td><td>El entorno del usuario y, después, la sección <code>perfiles:</code>. El proyecto <strong>solo puede apretar</strong>; lo que intente ampliar se ignora y se anota</td></tr>
           <tr><td>Integraciones y puertas</td><td>El archivo declara; el token va en una variable de entorno. La sección <code>puertas:</code> solo añade exigencias y sus topes solo pueden bajar</td></tr>
@@ -1301,32 +1440,33 @@ fragua init --template saas-mvp    # minimal SaaS</code></pre>
         </tbody>
       </table>
 
-      <h2>Perfil de instalación y preset lean por defecto</h2>
-      <p>Lo que <code>fragua init</code> hace sin opciones (ADR-24, en propuesta, pendiente de aceptación formal del dueño). El perfil decide qué comandos recibe la instalación:</p>
+      <h2>Ruta, perfil de instalación y preset lean por defecto</h2>
+      <p>Lo que <code>fragua init</code> hace sin opciones (ADR-24, en propuesta, pendiente de aceptación formal del dueño). La ruta (<code>guiado</code>, por defecto, o <code>tecnico</code>) elige el perfil, las palabras y la ayuda; no cambia ninguna comprobación. El perfil decide qué comandos recibe la instalación:</p>
       <table>
         <thead><tr><th>Perfil</th><th>Qué instala</th><th>Cómo se pide</th></tr></thead>
         <tbody>
-          <tr><td><code>esencial</code> (por defecto)</td><td>Los comandos <code>forge</code>, <code>sdd.especificar</code>, <code>sdd.planificar</code>, <code>sdd.tareas</code>, <code>sdd.implementar</code> y <code>sdd.estado</code>; los agentes activos y las skills que esos comandos usan; configuración corta</td><td>Sin opciones, o <code>--perfil esencial</code></td></tr>
-          <tr><td><code>completo</code></td><td>Todos los de <code>commands/</code>, los agentes, las skills y la configuración completa</td><td><code>--perfil completo</code></td></tr>
+          <tr><td><code>esencial</code> (por defecto)</td><td>Los comandos <code>forge</code>, <code>sdd.especificar</code>, <code>sdd.planificar</code>, <code>sdd.tareas</code>, <code>sdd.implementar</code> y <code>sdd.estado</code>; los agentes activos y las skills que esos comandos usan; configuración corta. La ruta guiada suma <code>sdd.diseñar</code>, los agentes de diseño y sus skills</td><td>Sin opciones, o <code>--ruta guiado</code></td></tr>
+          <tr><td><code>completo</code></td><td>Todos los de <code>commands/</code>, los agentes, las skills y la configuración completa</td><td><code>--ruta tecnico</code> (alias antiguo: <code>--perfil completo</code>)</td></tr>
         </tbody>
       </table>
       <p>El perfil se guarda en la sección <code>instalacion</code> (<code>instalacion.integracion</code>, <code>instalacion.perfil</code>, <code>instalacion.carpeta_skills</code>). Precedencia: opción de la línea de comandos &gt; configuración guardada &gt; por defecto. <code>fragua update</code> no borra nada ya instalado.</p>
-      <p><strong>Preset de agentes <code>lean</code>.</strong> El bloque <code>agentes:</code> de la configuración de ejemplo es el de <code>presets/lean.yaml</code>: seis agentes activos, todos con <code>modelo: medio</code> (nivel neutral): <code>arquitecto</code>, <code>disenador-api</code>, <code>asesor-datos</code>, <code>desarrollador-backend</code>, <code>desarrollador-frontend</code> y <code>tester</code>. Con lean no hay revisor ni crítico activos; la revisión la hace la persona. <strong>Limitación importante:</strong> los valores <code>activo</code> y <code>modelo</code> de ese bloque no tienen lector en el código del repositorio, así que el preset describe una intención de configuración; no está verificado que el pipeline la aplique.</p>
+      <p><strong>Preset de agentes <code>lean</code>.</strong> El bloque <code>agentes:</code> de la configuración de ejemplo es el de <code>presets/lean.yaml</code>: seis agentes activos, todos con <code>modelo: medio</code> (nivel neutral): <code>arquitecto</code>, <code>disenador-api</code>, <code>asesor-datos</code>, <code>desarrollador-backend</code>, <code>desarrollador-frontend</code> y <code>tester</code>. Con lean no hay revisor ni crítico activos; la revisión la hace la persona. <strong>Limitación importante:</strong> <code>activo: true</code> solo decide qué agentes copia la instalación con el perfil esencial, y <code>modelo</code> no tiene lector en el código; no está verificado que el pipeline aplique ninguno de los dos.</p>
 
       <h2>Referencia por sección</h2>
       <table>
         <thead><tr><th>Sección</th><th>Qué hay</th><th>Lectura</th></tr></thead>
         <tbody>
-          <tr><td>Raíz</td><td><code>idioma</code> y <code>perfil</code> (<code>guiado</code> o <code>experto</code>, el modo de conducción; no es el perfil de instalación)</td><td><code>idioma</code> declarativa; <code>perfil</code> prompt</td></tr>
-          <tr><td><code>llm</code></td><td><code>provider</code> (<code>anthropic</code>, <code>openai</code>, <code>ollama</code>, <code>gemini</code>, <code>stub</code> y alias), <code>cache</code> (solo Anthropic), <code>base_url</code>, <code>timeout_s</code> (de 1 a 3600; 120 s en el código). <code>api_key</code> y <code>api_version</code> se ignoran con un aviso. Sin proveedor fijado y sin credencial, el motor se detiene con el código 12; un nombre que no se reconoce es un error, no cae en otro proveedor</td><td>código</td></tr>
-          <tr><td><code>agentes</code></td><td>Un bloque por agente con <code>activo</code> y <code>modelo</code>. El nivel real de cada agente sale de la cabecera <code>nivel:</code> de <code>agents/&lt;nombre&gt;.md</code>; <code>timeout_ms</code> de este archivo no se lee</td><td>declarativa</td></tr>
+          <tr><td>Raíz</td><td><code>idioma</code> y <code>ruta</code> (<code>guiado</code> o <code>tecnico</code>: palabras y ayuda; se cambia con <code>fragua config set ruta tecnico</code>). Su nombre anterior, <code>perfil</code> (<code>guiado</code> o <code>experto</code>), se sigue leyendo; no es el perfil de instalación</td><td><code>idioma</code> declarativa; <code>ruta</code> código y prompt</td></tr>
+          <tr><td><code>llm</code></td><td><code>provider</code> (<code>anthropic</code>, <code>openai</code>, <code>ollama</code>, <code>gemini</code>, <code>stub</code> y alias; experimentales, con tu permiso: <code>suscripcion-claude</code> y <code>suscripcion-codex</code>), <code>cache</code> (solo Anthropic), <code>base_url</code>, <code>timeout_s</code> (de 1 a 3600; por defecto 120 s, y 600 s con la suscripción). <code>api_key</code> y <code>api_version</code> se ignoran con un aviso. Sin proveedor fijado y sin credencial, el motor se detiene con el código 12; un nombre que no se reconoce es un error, no cae en otro proveedor</td><td>código</td></tr>
+          <tr><td><code>agentes</code></td><td>Un bloque por agente con <code>activo</code> y <code>modelo</code>. El nivel real de cada agente sale de la cabecera <code>nivel:</code> de <code>agents/&lt;nombre&gt;.md</code>; <code>timeout_ms</code> de este archivo no se lee</td><td><code>activo</code> código (instalación); el resto, declarativa</td></tr>
           <tr><td><code>rutas</code></td><td>Rutas de <code>.sdd/</code>. El código usa los valores fijos del ejemplo; cambiarlos no mueve nada</td><td>declarativa</td></tr>
           <tr><td><code>comportamiento</code></td><td><code>marcador_clarificacion</code> lo lee <code>fragua aprobar</code> (una marca propia se suma a la de fábrica; con alguna pendiente no se aprueba la spec); <code>numeracion_especificaciones</code> y <code>requerir_aprobacion_plan</code> son prompt; el resto, declarativas. La aprobación de la spec no depende de esta sección</td><td>mixta</td></tr>
           <tr><td><code>control_versiones</code>, <code>figma</code>, <code>mapeos</code>, <code>compresion</code></td><td>Sin lector en el código. El servidor experimental de Figma se retiró el 2026-12-04</td><td>declarativas</td></tr>
           <tr><td><code>calidad</code></td><td><code>longitud_funcion_maxima</code> (el hook solo avisa); <code>cobertura_tests_minima</code> la lee el hook pero <strong>ningún código la aplica</strong>: para exigir un umbral usa una puerta (<code>puertas.cobertura</code>)</td><td>hook / declarativa</td></tr>
           <tr><td><code>protecciones</code></td><td><code>no_tocar_archivos</code> (código); <code>comandos_prohibidos</code>, <code>requerir_confirmacion</code> y <code>ramas_protegidas</code> son declarativas</td><td>mixta</td></tr>
-          <tr><td><code>memoria</code></td><td><code>umbral_bytes</code>, <code>backend</code> (<code>sqlite</code> o <code>markdown</code>), <code>recuperacion_por_defecto</code>, <code>consumo_max_mb</code>. Deben ir dentro de <code>memoria:</code></td><td>hook</td></tr>
+          <tr><td><code>memoria</code></td><td><code>umbral_bytes</code>, <code>backend</code> (<code>indice</code>, por defecto, <code>sqlite</code> o <code>markdown</code>), <code>recuperacion_por_defecto</code>, <code>consumo_max_mb</code>. Deben ir dentro de <code>memoria:</code></td><td>hook</td></tr>
           <tr><td><code>sesion</code></td><td><code>modo</code> (<code>normal</code>, <code>rapido</code>, <code>prototipo</code>) y <code>omitir_pasos</code></td><td>prompt / declarativa</td></tr>
+          <tr><td><code>abrir</code></td><td>Para <code>fragua abrir</code>: <code>orden</code> (cómo arranca tu programa), <code>direccion</code> (dónde queda, en este equipo) y <code>carpeta</code> (la de una página)</td><td>código</td></tr>
         </tbody>
       </table>
 
@@ -1335,13 +1475,14 @@ fragua init --template saas-mvp    # minimal SaaS</code></pre>
       <table>
         <thead><tr><th>Clave</th><th>Valores</th><th>Defecto</th><th>Efecto</th></tr></thead>
         <tbody>
-          <tr><td><code>modo</code></td><td><code>ciclo</code> | <code>clasico</code></td><td><code>ciclo</code></td><td><code>ciclo</code> corrige cada tarea hasta que sus pruebas pasan; <code>clasico</code> ejecuta en el equipo (ver «Quién manda»)</td></tr>
+          <tr><td><code>modo</code></td><td><code>ciclo</code></td><td><code>ciclo</code></td><td>corrige cada tarea hasta que sus pruebas pasan. <code>clasico</code> está retirado: código 7</td></tr>
+          <tr><td><code>trabajar_en</code></td><td><code>carpeta</code> | <code>copia</code></td><td><code>carpeta</code></td><td><code>copia</code> construye en una rama propia de Git sin tocar tu carpeta, como <code>fragua run --copia</code></td></tr>
           <tr><td><code>max_iteraciones</code></td><td>entero</td><td>5</td><td>ejecuciones fallidas antes de pedir revisión humana</td></tr>
           <tr><td><code>sin_progreso</code></td><td>entero ≥ 0</td><td>3</td><td>fallos seguidos con la misma salida antes de pedir revisión; 0 lo desactiva</td></tr>
           <tr><td><code>mutacion</code></td><td><code>no</code> | <code>informar</code> | <code>exigir</code></td><td><code>informar</code></td><td>medición de mutación tras un pase</td></tr>
           <tr><td><code>mutacion_minima</code></td><td>0 a 1</td><td>0.6</td><td>con <code>exigir</code></td></tr>
           <tr><td><code>implementador</code></td><td><code>bloque</code> | <code>turnos</code></td><td><code>bloque</code></td><td><code>turnos</code> lee, busca y edita por pasos; con un proveedor que no admita herramientas la orden se detiene (código 11). Solo Anthropic está probado con un modelo real</td></tr>
-          <tr><td><code>nivel_maximo</code></td><td><code>opus</code> | <code>sonnet</code> | <code>haiku</code></td><td><code>opus</code></td><td>nivel más alto que puede usar un agente; <code>FRAGUA_NIVEL_MAXIMO</code> manda</td></tr>
+          <tr><td><code>nivel_maximo</code></td><td><code>alto</code> | <code>medio</code> | <code>economico</code> (o <code>opus</code>, <code>sonnet</code>, <code>haiku</code>)</td><td><code>alto</code></td><td>nivel más alto que puede usar un agente; <code>FRAGUA_NIVEL_MAXIMO</code> manda</td></tr>
           <tr><td><code>recuperador</code>, <code>embeddings</code>, <code>contexto_max_bytes</code></td><td>ver la fuente</td><td><code>archivos</code>, <code>hash</code>, 65536</td><td>fuente y tope del contexto entregado a cada agente</td></tr>
           <tr><td><code>compactacion</code>, <code>memoria_en_prompt</code> y sus claves</td><td><code>si</code> | <code>no</code></td><td><code>si</code></td><td>Con <code>turnos</code>: resumen de turnos antiguos y memoria en el primer mensaje. Sin probar con un modelo real</td></tr>
         </tbody>
@@ -1351,10 +1492,10 @@ fragua init --template saas-mvp    # minimal SaaS</code></pre>
       <table>
         <thead><tr><th>Sección</th><th>Claves y defectos</th></tr></thead>
         <tbody>
-          <tr><td><code>sandbox</code></td><td><code>cpus</code> 1 (techo del proyecto 4), <code>memoria</code> 512m (4096 MB), <code>pids</code> 256 (1024), <code>timeout_s</code> 120 (1800), <code>salida_max_bytes</code> 1048576 (16 MiB), <code>runtime</code> (vacío: el de Docker) y <code>requerido</code>. Con <code>requerido: true</code> el ciclo usa el contenedor aunque la especificación pida el equipo (sin Docker, código 4), y <code>--motor clasico</code> sale con 7 sin ejecutar nada</td></tr>
-          <tr><td><code>presupuesto</code></td><td><code>tope_usd</code> 2.00 (el archivo no puede subirlo), <code>umbral_degradacion_usd</code> 1.50 (desde ahí se usa un modelo más barato), <code>degradar_a</code> (<code>escalon</code> o <code>local</code>) y <code>sin_precio</code> (<code>avisar</code> o <code>rechazar</code>)</td></tr>
+          <tr><td><code>sandbox</code></td><td><code>cpus</code> 1 (techo del proyecto 4), <code>memoria</code> 512m (4096 MB), <code>pids</code> 256 (1024), <code>timeout_s</code> 120 (1800), <code>salida_max_bytes</code> 1048576 (16 MiB), <code>runtime</code> (vacío: el de Docker) y <code>requerido</code>. Con <code>requerido: true</code> el ciclo usa el contenedor aunque la especificación pida el equipo (sin Docker, código 4), y nadie puede usar <code>comprobar --sin-aislar</code></td></tr>
+          <tr><td><code>presupuesto</code></td><td><code>tope_usd</code> 2.00 (el archivo no puede subirlo; una llamada que no cabe entera no se hace), <code>umbral_degradacion_usd</code> 1.50 (desde ahí se usa un modelo más barato), <code>degradar_a</code> (<code>escalon</code> o <code>local</code>) y <code>sin_precio</code> (<code>avisar</code> o <code>rechazar</code>)</td></tr>
           <tr><td><code>revision</code></td><td>No está en el ejemplo y es estricta: una clave desconocida, repetida, sin valor o mal sangrada impide empezar. <code>modo</code> (<code>no</code>, <code>informar</code>, <code>exigir</code>; por defecto <code>no</code>), <code>pasos</code> (<code>calidad</code>, <code>seguridad</code>), <code>nivel</code>, <code>tope_usd</code> (0.50 por tarea), <code>max_bytes</code> y <code>max_hallazgos</code>. Ver <a href="#ciclo-verificado">Ciclo verificado</a></td></tr>
-          <tr><td><code>modelos</code> y <code>precios</code></td><td>Opcionales. <code>modelos</code>: solo las claves <code>opus</code>, <code>sonnet</code>, <code>haiku</code>. <code>precios</code>: USD por millón de tokens, <code>&lt;identificador&gt;_entrada</code> y <code>_salida</code> en pareja. Sin ellas se usa la lista incluida en <code>core/precios.js</code></td></tr>
+          <tr><td><code>modelos</code> y <code>precios</code></td><td>Opcionales. <code>modelos</code>: solo las claves <code>alto</code>, <code>medio</code>, <code>economico</code> (o <code>opus</code>, <code>sonnet</code>, <code>haiku</code>). <code>precios</code>: USD por millón de tokens, <code>&lt;identificador&gt;_entrada</code> y <code>_salida</code> en pareja. Sin ellas se usa la lista incluida en <code>core/precios.js</code></td></tr>
           <tr><td>Sin ejemplo, con lector</td><td><code>perfiles</code> (por rol <code>planner</code>, <code>qa</code>, <code>coder</code>; solo puede apretar), <code>puertas</code> (<code>tipos</code>, <code>linter</code>, <code>seguridad</code>, <code>cobertura</code> y topes; ver <a href="https://github.com/carlos060798/FORGE/blob/main/docs/puertas-de-calidad.md">puertas-de-calidad.md</a>), <code>integraciones</code> (ver <a href="https://github.com/carlos060798/FORGE/blob/main/docs/INTEGRACIONES.md">INTEGRACIONES.md</a>) e <code>instalacion</code></td></tr>
         </tbody>
       </table>
@@ -1363,7 +1504,7 @@ fragua init --template saas-mvp    # minimal SaaS</code></pre>
       <p>Archivo aparte, de los hooks, en la raíz del proyecto. Si falta o es inválido se usan los valores por defecto (<code>memoria.umbral_compresion_bytes</code> 40000, <code>memoria.max_archivos_agente</code> 3, <code>routing.*</code>, <code>guardrails.write_safety</code> <code>true</code>, <code>guardrails.verify_local_imports</code> <code>false</code>, <code>ignore_patterns</code>). Los efectos de <code>memoria.max_archivos_agente</code>, <code>routing.*</code> e <code>ignore_patterns</code> no se han verificado; solo consta que el lector los devuelve.</p>
 
       <h2>Presets</h2>
-      <p><code>fragua init --preset &lt;nombre&gt;</code> <strong>reemplaza</strong> <code>.sdd/sdd.config.yaml</code> por <code>presets/&lt;nombre&gt;.yaml</code> y le añade los bloques <code>rutas</code>, <code>protecciones</code>, <code>figma</code>, <code>mapeos</code>, <code>memoria</code>, <code>compresion</code> y <code>control_versiones</code> del archivo anterior. Las secciones <code>motor</code>, <code>sandbox</code>, <code>presupuesto</code>, <code>llm</code>, <code>sesion</code> y <code>perfil</code> del archivo anterior <strong>se pierden</strong> y vuelven a sus valores por defecto.</p>
+      <p>El nombre nuevo del nivel de exigencia es <code>--modo</code>: <code>lean</code> es <code>personal</code>, <code>startup</code> es <code>mvp</code> y <code>enterprise</code> es <code>producto</code>. <code>fragua init --preset &lt;nombre&gt;</code> sigue funcionando y <strong>reemplaza</strong> <code>.sdd/sdd.config.yaml</code> por <code>presets/&lt;nombre&gt;.yaml</code> y le añade los bloques <code>rutas</code>, <code>protecciones</code>, <code>figma</code>, <code>mapeos</code>, <code>memoria</code>, <code>compresion</code> y <code>control_versiones</code> del archivo anterior. Las secciones <code>motor</code>, <code>sandbox</code>, <code>presupuesto</code>, <code>llm</code>, <code>sesion</code> y <code>perfil</code> del archivo anterior <strong>se pierden</strong> y vuelven a sus valores por defecto.</p>
       <table>
         <thead><tr><th>Preset</th><th>Agentes activos</th><th><code>requerir_aprobacion_plan</code></th><th><code>cobertura_tests_minima</code></th></tr></thead>
         <tbody>
@@ -1378,7 +1519,7 @@ fragua init --template saas-mvp    # minimal SaaS</code></pre>
 fragua config get sesion.modo      # una clave
 fragua config set sesion.modo rapido
 fragua config validate</code></pre>
-      <p><code>config set</code> cambia el valor de una clave conservando la sangría y el comentario de su línea. <code>llm.api_key</code> no se escribe: las credenciales van en el entorno. Para fijar el proveedor: <code>fragua config set llm.provider ollama</code>.</p>
+      <p><code>config set</code> cambia el valor de una clave conservando la sangría y el comentario de su línea. <code>llm.api_key</code> no se escribe: las credenciales van en el entorno. Para fijar el proveedor: <code>fragua config set llm.provider ollama</code>. Para usar tu suscripción: <code>fragua config set llm.provider suscripcion-claude</code> (o <code>suscripcion-codex</code>), tú en tu terminal y con código. <code>config validate</code> sale con 1 si encuentra errores.</p>
 
       <div class="callout warn">
         <p><strong>No verificado.</strong> Si el pipeline aplica <code>agentes.&lt;nombre&gt;.activo</code> de algún modo no determinista; los efectos de <code>forge.config.json</code> indicados arriba; y que Claude Code aplique las claves marcadas «prompt» siempre que se ejecuta el comando, porque depende del modelo.</p>
@@ -1406,11 +1547,12 @@ fragua config validate</code></pre>
       <table>
         <thead><tr><th>Subject</th><th>Rules</th></tr></thead>
         <tbody>
-          <tr><td>Spending cap</td><td><code>FRAGUA_BUDGET_USD</code> overrides <code>presupuesto.tope_usd</code>. Without the variable, the file can <strong>lower</strong> the cap but not raise it above 2.00 USD: anything above is ignored with a warning. To extend during a run: <code>fragua resume --presupuesto-extra</code></td></tr>
-          <tr><td>Prices</td><td>For a model in the bundled table, the <strong>higher</strong> of the project's price and the table's applies. A model not in the table that declares price 0 is ignored, unless the user names it in <code>FRAGUA_PRECIOS_CERO</code></td></tr>
+          <tr><td>Spending cap</td><td><code>FRAGUA_BUDGET_USD</code> overrides <code>presupuesto.tope_usd</code>. Without the variable, the file can <strong>lower</strong> the cap but not raise it above 2.00 USD: anything above is ignored with a warning. To extend during a run: <code>fragua resume --presupuesto-extra</code>, which only the person runs, in their terminal and with a code</td></tr>
+          <tr><td>Subscription cap (experimental)</td><td>60 calls and 600,000 tokens per project and day. <code>FRAGUA_BUDGET_CALLS</code> and <code>FRAGUA_BUDGET_TOKENS</code> only lower it; to raise it, you in your terminal: <code>fragua config set suscripcion.llamadas_dia</code> or <code>suscripcion.tokens_dia</code>. The project file does not decide it</td></tr>
+          <tr><td>Prices</td><td>For a model in the bundled table, the <strong>higher</strong> of the project's price and the table's applies. A model not in the table is charged at the highest known price, unless the user names it in <code>FRAGUA_PRECIOS_PROPIOS</code> (the project's price applies) or in <code>FRAGUA_PRECIOS_CERO</code> (price 0 is accepted)</td></tr>
           <tr><td>Container resources</td><td><code>FRAGUA_SANDBOX_*</code> override <code>sandbox.*</code> and have no ceiling. The project does (4 CPUs, 4096 MB, 1024 processes, 1800 s and 16 MiB of output); anything above is trimmed with a warning</td></tr>
           <tr><td>Isolation mechanism</td><td>A <code>sandbox.runtime</code> other than <code>runc</code> (or empty) requires the user to authorize it in <code>FRAGUA_RUNTIMES_PERMITIDOS</code>; otherwise the cycle does not start (code 4)</td></tr>
-          <tr><td>Execution mode</td><td><code>motor.modo: clasico</code> in the file is <strong>not enough</strong>: running on your computer with no isolation has to be requested on the command with <code>--motor clasico</code></td></tr>
+          <tr><td>Execution mode</td><td>Only the verified cycle exists. The classic engine is retired: <code>motor.modo: clasico</code> or <code>--motor clasico</code> exit with 7 without running anything, even with <code>--force</code>. To test on your computer, the approved specification says <code>pruebas_en: equipo</code></td></tr>
           <tr><td>Model provider</td><td><code>FRAGUA_LLM_PROVIDER</code> overrides <code>llm.provider</code>. The file's credentials (<code>api_key</code>, <code>api_version</code>) are ignored: they only count in the environment. An <code>llm.base_url</code> is accepted only if it is an address on the machine itself that the user asked for or a host the user allows (<code>FRAGUA_LLM_HOSTS</code>)</td></tr>
           <tr><td>Per-role agent profiles</td><td>The user's environment and then the <code>perfiles:</code> section. The project <strong>can only tighten</strong>; whatever it tries to widen is ignored and noted</td></tr>
           <tr><td>Integrations and gates</td><td>The file declares; the token goes in an environment variable. The <code>puertas:</code> section only adds requirements and its caps can only go down</td></tr>
@@ -1418,32 +1560,33 @@ fragua config validate</code></pre>
         </tbody>
       </table>
 
-      <h2>Installation profile and the lean preset by default</h2>
-      <p>What <code>fragua init</code> does with no options (ADR-24, proposed, awaiting the owner's formal acceptance). The profile decides which commands the installation receives:</p>
+      <h2>Route, installation profile and the lean preset by default</h2>
+      <p>What <code>fragua init</code> does with no options (ADR-24, proposed, awaiting the owner's formal acceptance). The route (<code>guiado</code>, the default, or <code>tecnico</code>) chooses the profile, the wording and the help; it changes no check. The profile decides which commands the installation receives:</p>
       <table>
         <thead><tr><th>Profile</th><th>What it installs</th><th>How to ask for it</th></tr></thead>
         <tbody>
-          <tr><td><code>esencial</code> (default)</td><td>The commands <code>forge</code>, <code>sdd.especificar</code>, <code>sdd.planificar</code>, <code>sdd.tareas</code>, <code>sdd.implementar</code> and <code>sdd.estado</code>; the active agents and the skills those commands use; a short configuration</td><td>No options, or <code>--perfil esencial</code></td></tr>
-          <tr><td><code>completo</code></td><td>All of <code>commands/</code>, the agents, the skills and the full configuration</td><td><code>--perfil completo</code></td></tr>
+          <tr><td><code>esencial</code> (default)</td><td>The commands <code>forge</code>, <code>sdd.especificar</code>, <code>sdd.planificar</code>, <code>sdd.tareas</code>, <code>sdd.implementar</code> and <code>sdd.estado</code>; the active agents and the skills those commands use; a short configuration. The guided route adds <code>sdd.diseñar</code>, the design agents and their skills</td><td>No options, or <code>--ruta guiado</code></td></tr>
+          <tr><td><code>completo</code></td><td>All of <code>commands/</code>, the agents, the skills and the full configuration</td><td><code>--ruta tecnico</code> (old alias: <code>--perfil completo</code>)</td></tr>
         </tbody>
       </table>
       <p>The profile is stored in the <code>instalacion</code> section (<code>instalacion.integracion</code>, <code>instalacion.perfil</code>, <code>instalacion.carpeta_skills</code>). Precedence: command-line option &gt; saved configuration &gt; default. <code>fragua update</code> does not delete anything already installed.</p>
-      <p><strong>The <code>lean</code> agent preset.</strong> The <code>agentes:</code> block of the example configuration is the one from <code>presets/lean.yaml</code>: six active agents, all with <code>modelo: medio</code> (a neutral level): <code>arquitecto</code>, <code>disenador-api</code>, <code>asesor-datos</code>, <code>desarrollador-backend</code>, <code>desarrollador-frontend</code> and <code>tester</code>. With lean there is no active reviewer or critic; the review is done by the person. <strong>Important limitation:</strong> the <code>activo</code> and <code>modelo</code> values in that block have no reader in the repository's code, so the preset describes an intention; it has not been verified that the pipeline applies it.</p>
+      <p><strong>The <code>lean</code> agent preset.</strong> The <code>agentes:</code> block of the example configuration is the one from <code>presets/lean.yaml</code>: six active agents, all with <code>modelo: medio</code> (a neutral level): <code>arquitecto</code>, <code>disenador-api</code>, <code>asesor-datos</code>, <code>desarrollador-backend</code>, <code>desarrollador-frontend</code> and <code>tester</code>. With lean there is no active reviewer or critic; the review is done by the person. <strong>Important limitation:</strong> <code>activo: true</code> only decides which agents the installation copies with the essential profile, and <code>modelo</code> has no reader in the code; it has not been verified that the pipeline applies either of them.</p>
 
       <h2>Reference by section</h2>
       <table>
         <thead><tr><th>Section</th><th>What is in it</th><th>Reading</th></tr></thead>
         <tbody>
-          <tr><td>Root</td><td><code>idioma</code> and <code>perfil</code> (<code>guiado</code> or <code>experto</code>, the conduct mode; it is not the installation profile)</td><td><code>idioma</code> declarativa; <code>perfil</code> prompt</td></tr>
-          <tr><td><code>llm</code></td><td><code>provider</code> (<code>anthropic</code>, <code>openai</code>, <code>ollama</code>, <code>gemini</code>, <code>stub</code> and aliases), <code>cache</code> (Anthropic only), <code>base_url</code>, <code>timeout_s</code> (1 to 3600; 120 s in the code). <code>api_key</code> and <code>api_version</code> are ignored with a warning. With no provider set and no credential, the engine stops with code 12; an unrecognized name is an error, it does not fall back to another provider</td><td>código</td></tr>
-          <tr><td><code>agentes</code></td><td>One block per agent with <code>activo</code> and <code>modelo</code>. Each agent's real level comes from the <code>nivel:</code> header of <code>agents/&lt;name&gt;.md</code>; <code>timeout_ms</code> in this file is not read</td><td>declarativa</td></tr>
+          <tr><td>Root</td><td><code>idioma</code> and <code>ruta</code> (<code>guiado</code> or <code>tecnico</code>: wording and help; changed with <code>fragua config set ruta tecnico</code>). Its previous name, <code>perfil</code> (<code>guiado</code> or <code>experto</code>), is still read; it is not the installation profile</td><td><code>idioma</code> declarativa; <code>ruta</code> código and prompt</td></tr>
+          <tr><td><code>llm</code></td><td><code>provider</code> (<code>anthropic</code>, <code>openai</code>, <code>ollama</code>, <code>gemini</code>, <code>stub</code> and aliases; experimental, with your permission: <code>suscripcion-claude</code> and <code>suscripcion-codex</code>), <code>cache</code> (Anthropic only), <code>base_url</code>, <code>timeout_s</code> (1 to 3600; 120 s by default, and 600 s with the subscription). <code>api_key</code> and <code>api_version</code> are ignored with a warning. With no provider set and no credential, the engine stops with code 12; an unrecognized name is an error, it does not fall back to another provider</td><td>código</td></tr>
+          <tr><td><code>agentes</code></td><td>One block per agent with <code>activo</code> and <code>modelo</code>. Each agent's real level comes from the <code>nivel:</code> header of <code>agents/&lt;name&gt;.md</code>; <code>timeout_ms</code> in this file is not read</td><td><code>activo</code> código (installation); the rest, declarativa</td></tr>
           <tr><td><code>rutas</code></td><td>Paths under <code>.sdd/</code>. The code uses the fixed values from the example; changing them moves nothing</td><td>declarativa</td></tr>
           <tr><td><code>comportamiento</code></td><td><code>marcador_clarificacion</code> is read by <code>fragua aprobar</code> (your own marker is added to the built-in one; with any pending, the spec is not approved); <code>numeracion_especificaciones</code> and <code>requerir_aprobacion_plan</code> are prompt; the rest are declarativa. Spec approval does not depend on this section</td><td>mixed</td></tr>
           <tr><td><code>control_versiones</code>, <code>figma</code>, <code>mapeos</code>, <code>compresion</code></td><td>No reader in the code. The experimental Figma server was removed on 2026-12-04</td><td>declarativa</td></tr>
           <tr><td><code>calidad</code></td><td><code>longitud_funcion_maxima</code> (the hook only warns); <code>cobertura_tests_minima</code> is read by the hook but <strong>no code enforces it</strong>: to require a threshold use a gate (<code>puertas.cobertura</code>)</td><td>hook / declarativa</td></tr>
           <tr><td><code>protecciones</code></td><td><code>no_tocar_archivos</code> (código); <code>comandos_prohibidos</code>, <code>requerir_confirmacion</code> and <code>ramas_protegidas</code> are declarativa</td><td>mixed</td></tr>
-          <tr><td><code>memoria</code></td><td><code>umbral_bytes</code>, <code>backend</code> (<code>sqlite</code> or <code>markdown</code>), <code>recuperacion_por_defecto</code>, <code>consumo_max_mb</code>. They must sit inside <code>memoria:</code></td><td>hook</td></tr>
+          <tr><td><code>memoria</code></td><td><code>umbral_bytes</code>, <code>backend</code> (<code>indice</code>, the default, <code>sqlite</code> or <code>markdown</code>), <code>recuperacion_por_defecto</code>, <code>consumo_max_mb</code>. They must sit inside <code>memoria:</code></td><td>hook</td></tr>
           <tr><td><code>sesion</code></td><td><code>modo</code> (<code>normal</code>, <code>rapido</code>, <code>prototipo</code>) and <code>omitir_pasos</code></td><td>prompt / declarativa</td></tr>
+          <tr><td><code>abrir</code></td><td>For <code>fragua abrir</code>: <code>orden</code> (how your program starts), <code>direccion</code> (where it is served, on this computer) and <code>carpeta</code> (a page's folder)</td><td>código</td></tr>
         </tbody>
       </table>
 
@@ -1452,13 +1595,14 @@ fragua config validate</code></pre>
       <table>
         <thead><tr><th>Key</th><th>Values</th><th>Default</th><th>Effect</th></tr></thead>
         <tbody>
-          <tr><td><code>modo</code></td><td><code>ciclo</code> | <code>clasico</code></td><td><code>ciclo</code></td><td><code>ciclo</code> fixes each task until its tests pass; <code>clasico</code> runs on your computer (see «Who overrides whom»)</td></tr>
+          <tr><td><code>modo</code></td><td><code>ciclo</code></td><td><code>ciclo</code></td><td>fixes each task until its tests pass. <code>clasico</code> is retired: code 7</td></tr>
+          <tr><td><code>trabajar_en</code></td><td><code>carpeta</code> | <code>copia</code></td><td><code>carpeta</code></td><td><code>copia</code> builds on its own Git branch without touching your folder, like <code>fragua run --copia</code></td></tr>
           <tr><td><code>max_iteraciones</code></td><td>integer</td><td>5</td><td>failed runs before asking for human review</td></tr>
           <tr><td><code>sin_progreso</code></td><td>integer ≥ 0</td><td>3</td><td>consecutive failures with the same output before asking for review; 0 disables it</td></tr>
           <tr><td><code>mutacion</code></td><td><code>no</code> | <code>informar</code> | <code>exigir</code></td><td><code>informar</code></td><td>mutation measurement after a pass</td></tr>
           <tr><td><code>mutacion_minima</code></td><td>0 to 1</td><td>0.6</td><td>with <code>exigir</code></td></tr>
           <tr><td><code>implementador</code></td><td><code>bloque</code> | <code>turnos</code></td><td><code>bloque</code></td><td><code>turnos</code> reads, searches and edits step by step; with a provider that does not support tools the command stops (code 11). Only Anthropic is tested with a real model</td></tr>
-          <tr><td><code>nivel_maximo</code></td><td><code>opus</code> | <code>sonnet</code> | <code>haiku</code></td><td><code>opus</code></td><td>highest level an agent can use; <code>FRAGUA_NIVEL_MAXIMO</code> overrides</td></tr>
+          <tr><td><code>nivel_maximo</code></td><td><code>alto</code> | <code>medio</code> | <code>economico</code> (o <code>opus</code>, <code>sonnet</code>, <code>haiku</code>)</td><td><code>alto</code></td><td>highest level an agent can use; <code>FRAGUA_NIVEL_MAXIMO</code> overrides</td></tr>
           <tr><td><code>recuperador</code>, <code>embeddings</code>, <code>contexto_max_bytes</code></td><td>see the source</td><td><code>archivos</code>, <code>hash</code>, 65536</td><td>source and cap of the context handed to each agent</td></tr>
           <tr><td><code>compactacion</code>, <code>memoria_en_prompt</code> and their keys</td><td><code>si</code> | <code>no</code></td><td><code>si</code></td><td>With <code>turnos</code>: summary of old turns and memory in the first message. Not tried with a real model</td></tr>
         </tbody>
@@ -1468,10 +1612,10 @@ fragua config validate</code></pre>
       <table>
         <thead><tr><th>Section</th><th>Keys and defaults</th></tr></thead>
         <tbody>
-          <tr><td><code>sandbox</code></td><td><code>cpus</code> 1 (project ceiling 4), <code>memoria</code> 512m (4096 MB), <code>pids</code> 256 (1024), <code>timeout_s</code> 120 (1800), <code>salida_max_bytes</code> 1048576 (16 MiB), <code>runtime</code> (empty: Docker's own) and <code>requerido</code>. With <code>requerido: true</code> the cycle uses the container even if the specification asks for your computer (without Docker, code 4), and <code>--motor clasico</code> exits with 7 without running anything</td></tr>
-          <tr><td><code>presupuesto</code></td><td><code>tope_usd</code> 2.00 (the file cannot raise it), <code>umbral_degradacion_usd</code> 1.50 (from there a cheaper model is used), <code>degradar_a</code> (<code>escalon</code> or <code>local</code>) and <code>sin_precio</code> (<code>avisar</code> or <code>rechazar</code>)</td></tr>
+          <tr><td><code>sandbox</code></td><td><code>cpus</code> 1 (project ceiling 4), <code>memoria</code> 512m (4096 MB), <code>pids</code> 256 (1024), <code>timeout_s</code> 120 (1800), <code>salida_max_bytes</code> 1048576 (16 MiB), <code>runtime</code> (empty: Docker's own) and <code>requerido</code>. With <code>requerido: true</code> the cycle uses the container even if the specification asks for your computer (without Docker, code 4), and nobody can use <code>comprobar --sin-aislar</code></td></tr>
+          <tr><td><code>presupuesto</code></td><td><code>tope_usd</code> 2.00 (the file cannot raise it; a call that does not fit entirely is not made), <code>umbral_degradacion_usd</code> 1.50 (from there a cheaper model is used), <code>degradar_a</code> (<code>escalon</code> or <code>local</code>) and <code>sin_precio</code> (<code>avisar</code> or <code>rechazar</code>)</td></tr>
           <tr><td><code>revision</code></td><td>Not in the example and strict: an unknown, repeated, valueless or badly indented key prevents starting. <code>modo</code> (<code>no</code>, <code>informar</code>, <code>exigir</code>; <code>no</code> by default), <code>pasos</code> (<code>calidad</code>, <code>seguridad</code>), <code>nivel</code>, <code>tope_usd</code> (0.50 per task), <code>max_bytes</code> and <code>max_hallazgos</code>. See <a href="#ciclo-verificado">Verified cycle</a></td></tr>
-          <tr><td><code>modelos</code> and <code>precios</code></td><td>Optional. <code>modelos</code>: only the keys <code>opus</code>, <code>sonnet</code>, <code>haiku</code>. <code>precios</code>: USD per million tokens, <code>&lt;identifier&gt;_entrada</code> and <code>_salida</code> as a pair. Without them the list bundled in <code>core/precios.js</code> is used</td></tr>
+          <tr><td><code>modelos</code> and <code>precios</code></td><td>Optional. <code>modelos</code>: only the keys <code>alto</code>, <code>medio</code>, <code>economico</code> (or <code>opus</code>, <code>sonnet</code>, <code>haiku</code>). <code>precios</code>: USD per million tokens, <code>&lt;identifier&gt;_entrada</code> and <code>_salida</code> as a pair. Without them the list bundled in <code>core/precios.js</code> is used</td></tr>
           <tr><td>No example, with a reader</td><td><code>perfiles</code> (per role <code>planner</code>, <code>qa</code>, <code>coder</code>; it can only tighten), <code>puertas</code> (<code>tipos</code>, <code>linter</code>, <code>seguridad</code>, <code>cobertura</code> and caps; see <a href="https://github.com/carlos060798/FORGE/blob/main/docs/puertas-de-calidad.md">puertas-de-calidad.md</a>), <code>integraciones</code> (see <a href="https://github.com/carlos060798/FORGE/blob/main/docs/INTEGRACIONES.md">INTEGRACIONES.md</a>) and <code>instalacion</code></td></tr>
         </tbody>
       </table>
@@ -1480,7 +1624,7 @@ fragua config validate</code></pre>
       <p>A separate file, for the hooks, at the project root. If it is missing or invalid the defaults are used (<code>memoria.umbral_compresion_bytes</code> 40000, <code>memoria.max_archivos_agente</code> 3, <code>routing.*</code>, <code>guardrails.write_safety</code> <code>true</code>, <code>guardrails.verify_local_imports</code> <code>false</code>, <code>ignore_patterns</code>). The concrete effects of <code>memoria.max_archivos_agente</code>, <code>routing.*</code> and <code>ignore_patterns</code> have not been verified; all that is on record is that the reader returns them.</p>
 
       <h2>Presets</h2>
-      <p><code>fragua init --preset &lt;name&gt;</code> <strong>replaces</strong> <code>.sdd/sdd.config.yaml</code> with <code>presets/&lt;name&gt;.yaml</code> and adds the <code>rutas</code>, <code>protecciones</code>, <code>figma</code>, <code>mapeos</code>, <code>memoria</code>, <code>compresion</code> and <code>control_versiones</code> blocks from the previous file. The previous file's <code>motor</code>, <code>sandbox</code>, <code>presupuesto</code>, <code>llm</code>, <code>sesion</code> and <code>perfil</code> sections <strong>are lost</strong> and go back to the code's defaults.</p>
+      <p>The new name for the level of rigour is <code>--modo</code>: <code>lean</code> is <code>personal</code>, <code>startup</code> is <code>mvp</code> and <code>enterprise</code> is <code>producto</code>. <code>fragua init --preset &lt;name&gt;</code> still works and <strong>replaces</strong> <code>.sdd/sdd.config.yaml</code> with <code>presets/&lt;name&gt;.yaml</code> and adds the <code>rutas</code>, <code>protecciones</code>, <code>figma</code>, <code>mapeos</code>, <code>memoria</code>, <code>compresion</code> and <code>control_versiones</code> blocks from the previous file. The previous file's <code>motor</code>, <code>sandbox</code>, <code>presupuesto</code>, <code>llm</code>, <code>sesion</code> and <code>perfil</code> sections <strong>are lost</strong> and go back to the code's defaults.</p>
       <table>
         <thead><tr><th>Preset</th><th>Active agents</th><th><code>requerir_aprobacion_plan</code></th><th><code>cobertura_tests_minima</code></th></tr></thead>
         <tbody>
@@ -1495,7 +1639,7 @@ fragua config validate</code></pre>
 fragua config get sesion.modo      # one key
 fragua config set sesion.modo rapido
 fragua config validate</code></pre>
-      <p><code>config set</code> changes a key's value keeping the indentation and the comment of its line. <code>llm.api_key</code> is not written: credentials go in the environment. To set the provider: <code>fragua config set llm.provider ollama</code>.</p>
+      <p><code>config set</code> changes a key's value keeping the indentation and the comment of its line. <code>llm.api_key</code> is not written: credentials go in the environment. To set the provider: <code>fragua config set llm.provider ollama</code>. To use your subscription: <code>fragua config set llm.provider suscripcion-claude</code> (or <code>suscripcion-codex</code>), you in your terminal and with a code. <code>config validate</code> exits with 1 if it finds errors.</p>
 
       <div class="callout warn">
         <p><strong>Not verified.</strong> Whether the pipeline applies <code>agentes.&lt;name&gt;.activo</code> in some non-deterministic way; the effects of <code>forge.config.json</code> listed above; and that Claude Code applies the keys marked «prompt» every time the command runs, because it depends on the model.</p>
@@ -1512,7 +1656,7 @@ fragua config validate</code></pre>
       <p class="lead">Qué instalar y qué elegir al empezar: perfil, preset, dónde corren las pruebas, proveedor de modelos y herramienta de código. Una tabla por decisión, tomada de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/getting-started.md">getting-started.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/configuration.md">configuration.md</a> y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a>.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua es experimental.</strong> La 5.0.0-beta.1 es una beta pública experimental: no la uses en producción ni sobre código que no puedas perder. Si la pruebas, <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">cuenta qué te pasó</a>.</p>
+        <p><strong>Fragua es experimental.</strong> La 5.0.0-beta.4 (preparada, sin publicar; en npm está la 5.0.0-beta.3) es una beta pública experimental: no la uses en producción ni sobre código que no puedas perder. Si la pruebas, <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">cuenta qué te pasó</a>.</p>
       </div>
 
       <h2>Requisitos</h2>
@@ -1521,32 +1665,36 @@ fragua config validate</code></pre>
         <tbody>
           <tr><td>Node.js ≥ 20</td><td>Todo</td><td><code>node --version</code></td></tr>
           <tr><td>Claude Code o Codex CLI (objetivo de la beta; las demás son experimentales)</td><td>Los comandos <code>/sdd.*</code>. Con otra herramienta se instalan como skills (en Gemini CLI, también comandos); ninguna está probada de extremo a extremo con un modelo</td><td><code>claude --version</code></td></tr>
-          <tr><td>Docker en marcha</td><td>El ciclo verificado cuando la especificación dice <code>pruebas_en: docker</code> o no declara el campo; sin él sale con código 4. Con <code>pruebas_en: equipo</code> las pruebas corren en tu equipo, sin aislamiento</td><td><code>docker version</code></td></tr>
-          <tr><td>Clave del proveedor de modelos en el entorno (por ejemplo <code>ANTHROPIC_API_KEY</code>)</td><td>Las llamadas al modelo del ciclo. Es un gasto <strong>aparte de tu suscripción</strong> a la herramienta de código</td><td><code>fragua doctor</code></td></tr>
+          <tr><td>Docker en marcha</td><td>El ciclo verificado cuando la especificación dice <code>pruebas_en: docker</code> o no declara el campo, y también <code>fragua verificar</code> y <code>fragua comprobar</code>; sin él salen con código 4. Con <code>pruebas_en: equipo</code> las pruebas corren en tu equipo, sin aislamiento</td><td><code>docker version</code></td></tr>
+          <tr><td>Un proveedor de modelos: clave en el entorno (por ejemplo <code>ANTHROPIC_API_KEY</code>), modelo local o, de forma experimental, tu suscripción</td><td>Las llamadas al modelo del ciclo; comprobar no lo necesita. Con clave es un gasto <strong>aparte de tu suscripción</strong> a la herramienta de código</td><td><code>fragua doctor</code></td></tr>
           <tr><td>Proyecto en JavaScript/TypeScript, Python o Go</td><td>Lenguajes que el ciclo sabe probar</td><td>—</td></tr>
         </tbody>
       </table>
 
       <h2>Instalar Fragua</h2>
-      <p>La publicación en npm es un paso aparte que puede no haberse dado cuando leas esto. Solo si <code>npm view fragua version</code> responde con un número y <code>npm view fragua repository.url</code> nombra <code>carlos060798/FORGE</code>, instala con <code>npm install -g fragua@beta</code>. Si responde <code>E404</code>, no está publicado. Desde el repositorio, que sirve esté publicado o no:</p>
+      <p>La publicación en npm es un paso aparte que puede no haberse dado cuando leas esto. Solo si <code>npm view fragua version</code> responde con un número y <code>npm view fragua repository.url</code> nombra <code>carlos060798/FORGE</code>, instala con <code>npm install -g fragua@beta</code>. Si responde <code>E404</code>, no está publicado. Desde el repositorio se instala la versión de la rama que descargues. Si <code>fragua --version</code> responde <code>5.0.0-beta.1</code>, no la uses: tiene un <a href="https://github.com/carlos060798/FORGE/blob/main/SECURITY.md">problema de seguridad</a>; instala la de npm.</p>
       <pre><code class="bash">git clone https://github.com/carlos060798/FORGE
 cd FORGE
 npm install
 npm install -g .
-fragua --version   # 5.0.0-beta.1</code></pre>
+fragua --version   # la de la rama (npm: 5.0.0-beta.3)</code></pre>
       <p>En Windows, con la configuración que trae, PowerShell puede negarse a ejecutar <code>npm</code> y <code>fragua</code>: escribe <code>npm.cmd</code> y <code>fragua.cmd</code>, o usa el Símbolo del sistema. Sin instalar globalmente: <code>node /ruta/a/FORGE/cli/index.js &lt;orden&gt;</code>.</p>
 
-      <h2>¿Qué perfil de instalación?</h2>
+      <h2>¿Construir o solo comprobar?</h2>
+      <p>Si ya tienes un cambio, escrito por ti o por tu asistente, empieza por <code>fragua comprobar</code>: no necesita <code>fragua init</code>, ni especificación, ni modelo. Lo que sigue es para construir con Fragua.</p>
+
+      <h2>¿Qué ruta de instalación?</h2>
       <table>
-        <thead><tr><th>Perfil</th><th>Qué instala</th><th>Cuándo</th></tr></thead>
+        <thead><tr><th>Ruta</th><th>Qué instala</th><th>Cuándo</th></tr></thead>
         <tbody>
-          <tr><td><code>esencial</code> (por defecto)</td><td>Los comandos <code>forge</code>, <code>sdd.especificar</code>, <code>sdd.planificar</code>, <code>sdd.tareas</code>, <code>sdd.implementar</code> y <code>sdd.estado</code>; los agentes activos del preset lean; las skills que esos comandos usan; una configuración corta</td><td>Para empezar</td></tr>
-          <tr><td><code>completo</code> (<code>--perfil completo</code>)</td><td>Los 38 comandos, los 14 agentes y las 30 skills</td><td>Si quieres todas las etapas</td></tr>
+          <tr><td><code>guiado</code> (por defecto)</td><td>El perfil esencial: los comandos <code>forge</code>, <code>sdd.especificar</code>, <code>sdd.planificar</code>, <code>sdd.tareas</code>, <code>sdd.implementar</code> y <code>sdd.estado</code>, los agentes activos del preset lean, las skills que esos comandos usan y una configuración corta. Además, el diseño: <code>sdd.diseñar</code>, sus agentes y sus skills</td><td>Para empezar</td></tr>
+          <tr><td><code>tecnico</code> (<code>--ruta tecnico</code>)</td><td>Los 38 comandos, los 18 agentes y las 42 skills</td><td>Si quieres todas las etapas</td></tr>
         </tbody>
       </table>
-      <p><code>fragua update</code> vuelve a copiar el núcleo sin tocar <code>.sdd/</code> ni tus ajustes.</p>
+      <p><code>fragua update</code> vuelve a copiar el núcleo sin tocar <code>.sdd/</code> ni tus ajustes. Para cambiar de ruta después: <code>fragua update --ruta tecnico</code>. <code>--perfil</code> es el nombre antiguo.</p>
 
       <h2>¿Qué preset?</h2>
+      <p>El nombre nuevo del nivel de exigencia es <code>--modo</code> (<code>personal</code>, <code>mvp</code>, <code>producto</code> o <code>plataforma</code>); <code>--preset</code> sigue funcionando.</p>
       <table>
         <thead><tr><th>Preset</th><th>Qué es</th></tr></thead>
         <tbody>
@@ -1566,16 +1714,17 @@ fragua --version   # 5.0.0-beta.1</code></pre>
       </table>
 
       <h2>¿Qué proveedor de modelos?</h2>
-      <p>Fragua no elige uno por ti. Si nadie lo fija (<code>FRAGUA_LLM_PROVIDER</code> o <code>llm.provider</code>), lo deduce de las credenciales del entorno en este orden: <code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>, <code>OLLAMA_BASE_URL</code>, <code>GEMINI_API_KEY</code>. Sin ninguna, el motor se detiene (código 12). Con llamadas reales solo consta Anthropic; OpenAI y Ollama solo se probaron contra servidores falsos, y Gemini no se probó con la API real.</p>
+      <p>Fragua no elige uno por ti. Si nadie lo fija (<code>FRAGUA_LLM_PROVIDER</code> o <code>llm.provider</code>), lo deduce de las credenciales del entorno en este orden: <code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>, <code>OLLAMA_BASE_URL</code>, <code>GEMINI_API_KEY</code>. Sin ninguna, el motor se detiene (código 12). Con llamadas reales solo constan ejecuciones sueltas con Anthropic y dos con Gemini por la vía compatible con OpenAI; OpenAI y Ollama solo se probaron contra servidores falsos.</p>
+      <p><strong>Tu suscripción (experimental).</strong> El ciclo puede usar la sesión que ya tienes en Claude Code o Codex. Lo activas tú, en tu terminal y con código: <code>fragua config set llm.provider suscripcion-claude</code> (o <code>suscripcion-codex</code>). Revisa antes las condiciones de tu proveedor.</p>
 
       <h2>Coste y tope</h2>
-      <p>El tope de Fragua (2 USD por sesión) es una estimación propia, no contrastada con ninguna factura, y con el ciclo no cubre las tareas que no son de código (<a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBLEMAS-CONOCIDOS.md">G-11 en PROBLEMAS-CONOCIDOS.md</a>): pon además un límite en la cuenta de tu proveedor. No hay tasa de éxito, tiempo ni gasto de un modelo real contrastado con una factura, así que esta página no da costes por proyecto.</p>
+      <p>El tope de Fragua (2 USD por sesión) es una estimación propia, no contrastada con ninguna factura, y antes de cada llamada comprueba que cabe entera (<a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBLEMAS-CONOCIDOS.md">G-11 en PROBLEMAS-CONOCIDOS.md</a>): pon además un límite en la cuenta de tu proveedor. Con tu suscripción no se mide en dinero: el tope es de 60 llamadas y 600.000 tokens por proyecto y día. Antes de firmar y de construir ves una estimación de las llamadas. No hay tasa de éxito, tiempo ni gasto de un modelo real contrastado con una factura, así que esta página no da costes por proyecto.</p>
 
       <h2>Primer uso</h2>
       <pre><code class="bash">cd /ruta/a/mi-proyecto
 fragua init
 fragua doctor</code></pre>
-      <p><code>fragua doctor</code> revisa Node, la instalación del proyecto, la configuración, los hooks, la clave, Docker y, si hay clave, hace una llamada mínima al modelo. Informa de problemas en pantalla pero <strong>sale con código 0</strong> aunque los haya: léelo, no lo uses como puerta en un script. Después abre tu herramienta de código en el proyecto y sigue <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">PRIMEROS-15-MINUTOS.md</a>. La aprobación de la especificación es obligatoria y se hace en una terminal real: <code>fragua aprobar spec</code> te pide teclear un código que ves en pantalla; sin ella no se puede planificar.</p>
+      <p><code>fragua doctor</code> revisa Node, la instalación del proyecto, la configuración, los hooks, la clave, Docker y, si hay clave, hace una llamada mínima al modelo. Informa de problemas en pantalla pero <strong>sale con código 0</strong> aunque los haya; para un script, <code>--estricto</code> sale con 1. Con <code>--sin-ping</code> no llama al modelo. Después abre tu herramienta de código en el proyecto y sigue <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">PRIMEROS-15-MINUTOS.md</a>. La aprobación de la especificación es obligatoria y se hace en una terminal real: <code>fragua aprobar spec</code> te pide teclear un código que ves en pantalla; sin ella no se puede planificar.</p>
       <p>Para ver el estado y retomar: <code>fragua status</code>, <code>fragua logs --last 20</code>, <code>fragua ui</code> (panel local de solo lectura) y <code>fragua resume</code> (retoma lo interrumpido o lo que espera tu decisión). Ver <a href="#flujos-operativos">Flujos operativos</a>.</p>
     `
     },
@@ -1586,7 +1735,7 @@ fragua doctor</code></pre>
       <p class="lead">What to install and what to choose when starting: profile, preset, where the tests run, model provider and coding tool. One table per decision, taken from <a href="https://github.com/carlos060798/FORGE/blob/main/docs/getting-started.md">getting-started.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/configuration.md">configuration.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a> (Spanish).</p>
 
       <div class="callout warn">
-        <p><strong>Fragua is experimental.</strong> 5.0.0-beta.1 is a public experimental beta: do not use it in production or on code you cannot afford to lose. If you try it, <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">tell us what happened</a>.</p>
+        <p><strong>Fragua is experimental.</strong> 5.0.0-beta.4 (prepared, not yet on npm; npm has 5.0.0-beta.3) is a public experimental beta: do not use it in production or on code you cannot afford to lose. If you try it, <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">tell us what happened</a>.</p>
       </div>
 
       <h2>Requirements</h2>
@@ -1595,32 +1744,36 @@ fragua doctor</code></pre>
         <tbody>
           <tr><td>Node.js ≥ 20</td><td>Everything</td><td><code>node --version</code></td></tr>
           <tr><td>Claude Code or Codex CLI (beta targets; the others are experimental)</td><td>The <code>/sdd.*</code> commands. With another tool they are installed as skills (in Gemini CLI, commands too); none is tested end to end with a model</td><td><code>claude --version</code></td></tr>
-          <tr><td>Docker running</td><td>The verified cycle when the specification says <code>pruebas_en: docker</code> or does not declare the field; without it the command exits with code 4. With <code>pruebas_en: equipo</code> the tests run on your computer, with no isolation</td><td><code>docker version</code></td></tr>
-          <tr><td>The model provider's key in the environment (for example <code>ANTHROPIC_API_KEY</code>)</td><td>The cycle's model calls. It is spending <strong>separate from your subscription</strong> to the coding tool</td><td><code>fragua doctor</code></td></tr>
+          <tr><td>Docker running</td><td>The verified cycle when the specification says <code>pruebas_en: docker</code> or does not declare the field, and also <code>fragua verificar</code> and <code>fragua comprobar</code>; without it they exit with code 4. With <code>pruebas_en: equipo</code> the tests run on your computer, with no isolation</td><td><code>docker version</code></td></tr>
+          <tr><td>A model provider: a key in the environment (for example <code>ANTHROPIC_API_KEY</code>), a local model or, experimentally, your subscription</td><td>The cycle's model calls; checking does not need it. With a key it is spending <strong>separate from your subscription</strong> to the coding tool</td><td><code>fragua doctor</code></td></tr>
           <tr><td>A JavaScript/TypeScript, Python or Go project</td><td>The languages the cycle knows how to test</td><td>—</td></tr>
         </tbody>
       </table>
 
       <h2>Installing Fragua</h2>
-      <p>Publishing to npm is a separate step that may not have happened when you read this. Only if <code>npm view fragua version</code> answers with a number and <code>npm view fragua repository.url</code> names <code>carlos060798/FORGE</code>, install with <code>npm install -g fragua@beta</code>. If it answers <code>E404</code>, it is not published. From the repository, which works whether it is published or not:</p>
+      <p>Publishing to npm is a separate step that may not have happened when you read this. Only if <code>npm view fragua version</code> answers with a number and <code>npm view fragua repository.url</code> names <code>carlos060798/FORGE</code>, install with <code>npm install -g fragua@beta</code>. If it answers <code>E404</code>, it is not published. From the repository you install the version of the branch you download. If <code>fragua --version</code> answers <code>5.0.0-beta.1</code>, do not use it: it has a <a href="https://github.com/carlos060798/FORGE/blob/main/SECURITY.md">security problem</a>; install the one on npm.</p>
       <pre><code class="bash">git clone https://github.com/carlos060798/FORGE
 cd FORGE
 npm install
 npm install -g .
-fragua --version   # 5.0.0-beta.1</code></pre>
+fragua --version   # the branch's version (npm: 5.0.0-beta.3)</code></pre>
       <p>On Windows, with the stock settings, PowerShell may refuse to run <code>npm</code> and <code>fragua</code>: type <code>npm.cmd</code> and <code>fragua.cmd</code>, or use the Command Prompt. Without installing globally: <code>node /path/to/FORGE/cli/index.js &lt;command&gt;</code>.</p>
 
-      <h2>Which installation profile?</h2>
+      <h2>Build, or only check?</h2>
+      <p>If you already have a change, written by you or by your assistant, start with <code>fragua comprobar</code>: it needs no <code>fragua init</code>, no specification and no model. What follows is for building with Fragua.</p>
+
+      <h2>Which installation route?</h2>
       <table>
-        <thead><tr><th>Profile</th><th>What it installs</th><th>When</th></tr></thead>
+        <thead><tr><th>Route</th><th>What it installs</th><th>When</th></tr></thead>
         <tbody>
-          <tr><td><code>esencial</code> (default)</td><td>The commands <code>forge</code>, <code>sdd.especificar</code>, <code>sdd.planificar</code>, <code>sdd.tareas</code>, <code>sdd.implementar</code> and <code>sdd.estado</code>; the active agents of the lean preset; the skills those commands use; a short configuration</td><td>To get started</td></tr>
-          <tr><td><code>completo</code> (<code>--perfil completo</code>)</td><td>All 38 commands, the 14 agents and the 30 skills</td><td>If you want every stage</td></tr>
+          <tr><td><code>guiado</code> (default)</td><td>The essential profile: the commands <code>forge</code>, <code>sdd.especificar</code>, <code>sdd.planificar</code>, <code>sdd.tareas</code>, <code>sdd.implementar</code> and <code>sdd.estado</code>, the active agents of the lean preset, the skills those commands use and a short configuration. Plus design: <code>sdd.diseñar</code>, its agents and its skills</td><td>To get started</td></tr>
+          <tr><td><code>tecnico</code> (<code>--ruta tecnico</code>)</td><td>All 38 commands, the 18 agents and the 42 skills</td><td>If you want every stage</td></tr>
         </tbody>
       </table>
-      <p><code>fragua update</code> copies the core again without touching <code>.sdd/</code> or your settings.</p>
+      <p><code>fragua update</code> copies the core again without touching <code>.sdd/</code> or your settings. To change route later: <code>fragua update --ruta tecnico</code>. <code>--perfil</code> is the old name.</p>
 
       <h2>Which preset?</h2>
+      <p>The new name for the level of rigour is <code>--modo</code> (<code>personal</code>, <code>mvp</code>, <code>producto</code> or <code>plataforma</code>); <code>--preset</code> still works.</p>
       <table>
         <thead><tr><th>Preset</th><th>What it is</th></tr></thead>
         <tbody>
@@ -1640,16 +1793,17 @@ fragua --version   # 5.0.0-beta.1</code></pre>
       </table>
 
       <h2>Which model provider?</h2>
-      <p>Fragua does not pick one for you. If nobody sets it (<code>FRAGUA_LLM_PROVIDER</code> or <code>llm.provider</code>), it deduces it from the environment credentials in this order: <code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>, <code>OLLAMA_BASE_URL</code>, <code>GEMINI_API_KEY</code>. With none, the engine stops (code 12). Only Anthropic has real calls on record; OpenAI and Ollama were only tried against fake servers, and Gemini was not tried with the real API.</p>
+      <p>Fragua does not pick one for you. If nobody sets it (<code>FRAGUA_LLM_PROVIDER</code> or <code>llm.provider</code>), it deduces it from the environment credentials in this order: <code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>, <code>OLLAMA_BASE_URL</code>, <code>GEMINI_API_KEY</code>. With none, the engine stops (code 12). The only real calls on record are one-off runs with Anthropic and two with Gemini through the OpenAI-compatible route; OpenAI and Ollama were only tried against fake servers.</p>
+      <p><strong>Your subscription (experimental).</strong> The cycle can use the session you already have in Claude Code or Codex. You activate it, in your terminal and with a code: <code>fragua config set llm.provider suscripcion-claude</code> (or <code>suscripcion-codex</code>). Check your provider's terms first.</p>
 
       <h2>Cost and cap</h2>
-      <p>Fragua's cap (2 USD per session) is its own estimate, not checked against any invoice, and with the cycle it does not cover the tasks that are not code (<a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBLEMAS-CONOCIDOS.md">G-11 in PROBLEMAS-CONOCIDOS.md</a>, Spanish): also set a limit in your provider's account. There is no success rate, time or spending of a real model checked against an invoice, so this page gives no per-project costs.</p>
+      <p>Fragua's cap (2 USD per session) is its own estimate, not checked against any invoice, and before each call it checks that the whole call fits (<a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBLEMAS-CONOCIDOS.md">G-11 in PROBLEMAS-CONOCIDOS.md</a>, Spanish): also set a limit in your provider's account. With your subscription it is not measured in money: the cap is 60 calls and 600,000 tokens per project and day. Before signing and building you see an estimate of the calls. There is no success rate, time or spending of a real model checked against an invoice, so this page gives no per-project costs.</p>
 
       <h2>First use</h2>
       <pre><code class="bash">cd /path/to/my-project
 fragua init
 fragua doctor</code></pre>
-      <p><code>fragua doctor</code> checks Node, the project installation, the configuration, the hooks, the key, Docker and, if there is a key, makes a minimal call to the model. It reports problems on screen but <strong>exits with code 0</strong> even if there are some: read it, do not use it as a gate in a script. Then open your coding tool in the project and follow <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">PRIMEROS-15-MINUTOS.md</a> (Spanish). Approving the specification is mandatory and is done in a real terminal: <code>fragua aprobar spec</code> asks you to type a code you see on screen; without it you cannot plan.</p>
+      <p><code>fragua doctor</code> checks Node, the project installation, the configuration, the hooks, the key, Docker and, if there is a key, makes a minimal call to the model. It reports problems on screen but <strong>exits with code 0</strong> even if there are some; for a script, <code>--estricto</code> exits with 1. With <code>--sin-ping</code> it does not call the model. Then open your coding tool in the project and follow <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">PRIMEROS-15-MINUTOS.md</a> (Spanish). Approving the specification is mandatory and is done in a real terminal: <code>fragua aprobar spec</code> asks you to type a code you see on screen; without it you cannot plan.</p>
       <p>To see the state and resume: <code>fragua status</code>, <code>fragua logs --last 20</code>, <code>fragua ui</code> (local read-only panel) and <code>fragua resume</code> (resumes what was interrupted or what awaits your decision). See <a href="#flujos-operativos">Operational Flows</a>.</p>
     `
     }
@@ -1679,12 +1833,13 @@ fragua doctor</code></pre>
           <tr><td><code>design</code></td><td><code>spec</code></td><td><code>product_design_aprobado</code> verdadero</td></tr>
           <tr><td><code>spec</code></td><td><code>plan</code></td><td>hay spec activa o borrador y <code>spec_aprobado</code> verdadero (se aprueba con <code>fragua aprobar spec</code>, que exige un terminal real)</td></tr>
           <tr><td><code>plan</code></td><td><code>tasks</code></td><td><code>plan.md</code> escrito en la carpeta de la especificación activa</td></tr>
-          <tr><td><code>tasks</code></td><td><code>code</code></td><td>ninguna</td></tr>
-          <tr><td><code>code</code></td><td><code>done</code></td><td>ninguna</td></tr>
+          <tr><td><code>tasks</code></td><td><code>code</code></td><td>una prueba en rojo registrada</td></tr>
+          <tr><td><code>code</code></td><td><code>done</code></td><td>ninguna tarea abierta y una verificación en verde de lo que hay ahora</td></tr>
         </tbody>
       </table>
       <pre><code class="text">idea → discovery → ir → design → spec → plan → tasks → code → done</code></pre>
       <ul>
+        <li>En la ruta guiada, <code>fragua</code> y <code>fragua status</code> enseñan cinco pasos (Idea, Acordar, Preparar, Construir y Cerrar) y un solo siguiente paso; las nueve etapas salen con <code>--detalle</code>.</li>
         <li>Se consulta y se mueve a mano, sin modelo, con <code>fragua status</code>, <code>fragua step &lt;paso&gt;</code>, <code>fragua validate</code> y <code>fragua state</code> (ver <a href="#api-comandos">Referencia de comandos</a>).</li>
         <li>A <code>code</code> solo se pasa con una prueba en rojo registrada y a <code>done</code> con las tareas cerradas y una verificación en verde de lo que hay; la dejan <code>fragua verificar --registrar</code> y <code>fragua run</code>.</li>
         <li>Para empezar otra especificación no hace falta reiniciar: con la nueva activa y aprobada (<code>fragua aprobar spec</code>), <code>fragua step plan</code> vuelve a planificar y deja de contar lo de la anterior (plan, evidencia, tareas cerradas). Hasta entonces nada avanza.</li>
@@ -1693,7 +1848,7 @@ fragua doctor</code></pre>
       </ul>
 
       <h2>Los comandos, por etapa</h2>
-      <p>Descripciones tomadas de la cabecera de cada archivo de <code>commands/</code> (38 comandos). «Perfil esencial» marca los seis comandos que instala <code>fragua init</code> sin opciones.</p>
+      <p>Descripciones tomadas de la cabecera de cada archivo de <code>commands/</code> (38 comandos). «Perfil esencial» marca los seis comandos que <code>fragua init</code> instala siempre; sin opciones, la ruta guiada añade <code>/sdd.diseñar</code>.</p>
       <table>
         <thead><tr><th>Etapa</th><th>Comando</th><th>Qué hace</th></tr></thead>
         <tbody>
@@ -1703,7 +1858,7 @@ fragua doctor</code></pre>
           <tr><td><code>/sdd.ayuda</code></td><td>Guía de comandos, flujos y agentes</td></tr>
           <tr><td rowspan="4">Descubrimiento y diseño</td><td><code>/sdd.descubrir</code></td><td>Preguntas concretas y un documento de contexto base cuando la descripción es vaga</td></tr>
           <tr><td><code>/sdd.interpretar</code></td><td>Convierte una idea en texto libre en un IR (JSON validado)</td></tr>
-          <tr><td><code>/sdd.diseñar</code></td><td>Fase de diseño; requiere <code>.sdd/ir.json</code></td></tr>
+          <tr><td><code>/sdd.diseñar</code> (ruta guiada)</td><td>Fase de diseño; requiere <code>.sdd/ir.json</code></td></tr>
           <tr><td><code>/sdd.constitucion</code></td><td>Crea o actualiza la constitución del proyecto</td></tr>
           <tr><td rowspan="4">Especificación</td><td><code>/sdd.especificar</code> (perfil esencial)</td><td>Convierte una intención en una especificación con criterios de aceptación Dado/Cuando/Entonces, sin detalles de implementación</td></tr>
           <tr><td><code>/sdd.aclarar</code></td><td>Resuelve marcadores <code>[NECESITA_ACLARACION]</code> y ambigüedades de la spec activa</td></tr>
@@ -1732,10 +1887,23 @@ fragua doctor</code></pre>
         <li>Solo se ejecuta en la etapa <code>code</code> (o avanza solo desde <code>tasks</code>); con <code>--force</code> se salta esa comprobación.</li>
         <li>Cada tarea de código se corrige hasta que sus pruebas pasan. Dónde corren lo dice la especificación aprobada: <code>pruebas_en: equipo</code> (sin aislamiento) o <code>pruebas_en: docker</code> (sin red); sin el campo, Docker, y sin Docker sale con código 4.</li>
         <li>Los agentes que intervienen son <code>arquitecto</code> (planifica), <code>tester</code> (escribe las pruebas) y el agente que nombra cada tarea (implementa).</li>
-        <li>Hay un tope de gasto por sesión (2,00 USD por defecto). Cuando una tarea no puede terminar sola, queda esperando tu decisión y el comando sale con código 3; se decide con <code>fragua resume --decision continuar|aceptar|abortar</code>.</li>
+        <li>Hay un tope de gasto por sesión (2,00 USD por defecto). Cuando una tarea no puede terminar sola, queda esperando tu decisión y el comando sale con código 3; se decide con <code>fragua resume --decision continuar|aceptar|abortar</code>. <code>aceptar</code>, <code>--nota</code> y <code>--presupuesto-extra</code> solo los ejecuta una persona, en su terminal y con código.</li>
+        <li>Si algo se cortó a medias, <code>fragua resume</code> lo retoma. Con <code>--copia</code>, el trabajo queda en una rama propia y se trae o se descarta con <code>fragua copia</code>.</li>
         <li>Opcionalmente se miden las pruebas por mutación y se ejecutan las puertas de calidad declaradas en <code>sdd.config.yaml</code>.</li>
       </ul>
-      <p>Sin modelo, <code>fragua verificar</code> da el veredicto de las pruebas en el contenedor. Qué pasa si algo falla: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-PASA-SI-FALLA.md">QUE-PASA-SI-FALLA.md</a> y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBLEMAS-CONOCIDOS.md">PROBLEMAS-CONOCIDOS.md</a>.</p>
+      <h2>El camino corto: un fallo pequeño</h2>
+      <p>Para arreglar un fallo no hacen falta plan ni tareas:</p>
+      <pre><code class="bash">fragua defecto nuevo "&lt;qué pasa&gt;" --esperado "&lt;qué debería pasar&gt;"
+# escribe una prueba que falle por ese fallo y corrígelo
+fragua defecto cerrar</code></pre>
+      <ul>
+        <li>Solo se cierra si una prueba falla antes del arreglo y pasa después, y con tu firma. Si solo falta la firma, sale con 3.</li>
+        <li>Con más de 5 archivos, más de 120 líneas de código, más de 3 requisitos o dependencias cambiadas deja de ser un fallo pequeño: toca la ruta normal.</li>
+        <li>Al cerrar se actualiza <code>.sdd/VIGENTE.md</code>, lo que rige hoy según las especificaciones cerradas y firmadas (<code>fragua vigente</code>). No comprueba que el código lo siga cumpliendo.</li>
+      </ul>
+
+      <h2>Sin modelo</h2>
+      <p><code>fragua verificar</code> da el veredicto de las pruebas en el contenedor y <code>fragua comprobar</code> dice si demuestran un cambio que ya tienes. Qué pasa si algo falla: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-PASA-SI-FALLA.md">QUE-PASA-SI-FALLA.md</a> y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBLEMAS-CONOCIDOS.md">PROBLEMAS-CONOCIDOS.md</a>.</p>
 
       <div class="callout warn">
         <p><strong>No verificado.</strong> Que cada comando <code>/sdd.*</code> ejecute sus pasos tal como los describen sus textos: depende del modelo que los sigue; las pruebas automáticas comprueban los textos de los comandos, no una ejecución real con un modelo. Tampoco se ha comprobado línea a línea la correspondencia entre comandos y pasos de la máquina de estados, porque los comandos escriben <code>fase_actual</code>, no <code>pipeline_step</code>.</p>
@@ -1765,12 +1933,13 @@ fragua doctor</code></pre>
           <tr><td><code>design</code></td><td><code>spec</code></td><td><code>product_design_aprobado</code> true</td></tr>
           <tr><td><code>spec</code></td><td><code>plan</code></td><td>there is an active spec or draft and <code>spec_aprobado</code> is true (approved with <code>fragua aprobar spec</code>, which requires a real terminal)</td></tr>
           <tr><td><code>plan</code></td><td><code>tasks</code></td><td><code>plan.md</code> written in the active specification's folder</td></tr>
-          <tr><td><code>tasks</code></td><td><code>code</code></td><td>none</td></tr>
-          <tr><td><code>code</code></td><td><code>done</code></td><td>none</td></tr>
+          <tr><td><code>tasks</code></td><td><code>code</code></td><td>a recorded failing test</td></tr>
+          <tr><td><code>code</code></td><td><code>done</code></td><td>no open task and a passing verification of what exists now</td></tr>
         </tbody>
       </table>
       <pre><code class="text">idea → discovery → ir → design → spec → plan → tasks → code → done</code></pre>
       <ul>
+        <li>On the guided route, <code>fragua</code> and <code>fragua status</code> show five steps (Idea, Acordar, Preparar, Construir and Cerrar) and a single next step; the nine stages appear with <code>--detalle</code>.</li>
         <li>It can be queried and moved by hand, with no model, using <code>fragua status</code>, <code>fragua step &lt;step&gt;</code>, <code>fragua validate</code> and <code>fragua state</code> (see <a href="#api-comandos">Command reference</a>).</li>
         <li><code>code</code> is only reached with a recorded failing test and <code>done</code> with the tasks closed and a passing verification of what exists; <code>fragua verificar --registrar</code> and <code>fragua run</code> leave it.</li>
         <li>To start another specification you do not need to reset: with the new one active and approved (<code>fragua aprobar spec</code>), <code>fragua step plan</code> plans again and stops counting the previous one's plan, evidence and closed tasks. Until then nothing advances.</li>
@@ -1779,7 +1948,7 @@ fragua doctor</code></pre>
       </ul>
 
       <h2>The commands, by stage</h2>
-      <p>Descriptions taken from the header of each file in <code>commands/</code> (38 commands). «Essential profile» marks the six commands that <code>fragua init</code> installs with no options.</p>
+      <p>Descriptions taken from the header of each file in <code>commands/</code> (38 commands). «Essential profile» marks the six commands that <code>fragua init</code> always installs; with no options, the guided route adds <code>/sdd.diseñar</code>.</p>
       <table>
         <thead><tr><th>Stage</th><th>Command</th><th>What it does</th></tr></thead>
         <tbody>
@@ -1789,7 +1958,7 @@ fragua doctor</code></pre>
           <tr><td><code>/sdd.ayuda</code></td><td>Guide to commands, flows and agents</td></tr>
           <tr><td rowspan="4">Discovery and design</td><td><code>/sdd.descubrir</code></td><td>Concrete questions and a base context document when the description is vague</td></tr>
           <tr><td><code>/sdd.interpretar</code></td><td>Turns a free-text idea into an IR (validated JSON)</td></tr>
-          <tr><td><code>/sdd.diseñar</code></td><td>Design phase; requires <code>.sdd/ir.json</code></td></tr>
+          <tr><td><code>/sdd.diseñar</code> (guided route)</td><td>Design phase; requires <code>.sdd/ir.json</code></td></tr>
           <tr><td><code>/sdd.constitucion</code></td><td>Creates or updates the project constitution</td></tr>
           <tr><td rowspan="4">Specification</td><td><code>/sdd.especificar</code> (essential profile)</td><td>Turns an intent into a specification with Given/When/Then acceptance criteria, without implementation details</td></tr>
           <tr><td><code>/sdd.aclarar</code></td><td>Resolves <code>[NECESITA_ACLARACION]</code> markers and ambiguities in the active spec</td></tr>
@@ -1818,10 +1987,23 @@ fragua doctor</code></pre>
         <li>It only runs at the <code>code</code> stage (or advances on its own from <code>tasks</code>); <code>--force</code> skips that check.</li>
         <li>Each code task is fixed until its tests pass. Where they run is stated by the approved specification: <code>pruebas_en: equipo</code> (no isolation) or <code>pruebas_en: docker</code> (no network); without the field, Docker, and without Docker it exits with code 4.</li>
         <li>The agents involved are <code>arquitecto</code> (plans), <code>tester</code> (writes the tests) and the agent each task names (implements).</li>
-        <li>There is a spending cap per session (2.00 USD by default). When a task cannot finish alone, it waits for your decision and the command exits with code 3; you decide with <code>fragua resume --decision continuar|aceptar|abortar</code>.</li>
+        <li>There is a spending cap per session (2.00 USD by default). When a task cannot finish alone, it waits for your decision and the command exits with code 3; you decide with <code>fragua resume --decision continuar|aceptar|abortar</code>. <code>aceptar</code>, <code>--nota</code> and <code>--presupuesto-extra</code> are only run by a person, in their terminal and with a code.</li>
+        <li>If something was cut halfway, <code>fragua resume</code> picks it up. With <code>--copia</code>, the work stays on its own branch and you bring it in or discard it with <code>fragua copia</code>.</li>
         <li>Optionally the tests are measured by mutation and the quality gates declared in <code>sdd.config.yaml</code> are run.</li>
       </ul>
-      <p>Without a model, <code>fragua verificar</code> gives the verdict of the tests in the container. What happens if something fails: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-PASA-SI-FALLA.md">QUE-PASA-SI-FALLA.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBLEMAS-CONOCIDOS.md">PROBLEMAS-CONOCIDOS.md</a> (Spanish).</p>
+      <h2>The short path: a small bug</h2>
+      <p>Fixing a bug needs no plan or tasks:</p>
+      <pre><code class="bash">fragua defecto nuevo "&lt;what happens&gt;" --esperado "&lt;what should happen&gt;"
+# write a test that fails because of that bug, and fix it
+fragua defecto cerrar</code></pre>
+      <ul>
+        <li>It only closes if a test fails before the fix and passes after it, and with your signature. If only the signature is missing, it exits with 3.</li>
+        <li>With more than 5 files, more than 120 lines of code, more than 3 requirements or changed dependencies it is no longer a small bug: take the normal route.</li>
+        <li>Closing updates <code>.sdd/VIGENTE.md</code>, what is in force today according to the closed and signed specifications (<code>fragua vigente</code>). It does not check that the code still meets it.</li>
+      </ul>
+
+      <h2>Without a model</h2>
+      <p><code>fragua verificar</code> gives the verdict of the tests in the container and <code>fragua comprobar</code> says whether they prove a change you already have. What happens if something fails: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-PASA-SI-FALLA.md">QUE-PASA-SI-FALLA.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBLEMAS-CONOCIDOS.md">PROBLEMAS-CONOCIDOS.md</a> (Spanish).</p>
 
       <div class="callout warn">
         <p><strong>Not verified.</strong> That each <code>/sdd.*</code> command runs its steps as its text describes: it depends on the model following them; the automated tests check the commands' texts, not a real run with a model. The fine correspondence between commands and state-machine steps has not been checked line by line either, because the commands write <code>fase_actual</code>, not <code>pipeline_step</code>.</p>
@@ -1838,7 +2020,7 @@ fragua doctor</code></pre>
       <p class="lead">Recorridos con órdenes y salidas reales, copiadas de la terminal sin modelo, sin clave y sin Docker. Salen de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBAR-EN-5-MINUTOS.md">PROBAR-EN-5-MINUTOS.md</a>, de <a href="https://github.com/carlos060798/FORGE/blob/main/README.md">README.md</a> y de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a>. «…» marca lo recortado o lo que cambia de una ejecución a otra.</p>
 
       <div class="callout warn">
-        <p><strong>Lo que enseñan y lo que no.</strong> Demuestran cómo se comporta la maquinaria, <strong>no la calidad del código que escribiría un modelo</strong>. Fragua es experimental: la 5.0.0-beta.1 es una beta pública experimental, sin ninguna tarea medida con un modelo real. En Windows, si PowerShell se niega a ejecutar <code>npm</code> o <code>fragua</code>, escribe <code>npm.cmd</code> y <code>fragua.cmd</code>, o usa el Símbolo del sistema.</p>
+        <p><strong>Lo que enseñan y lo que no.</strong> Demuestran cómo se comporta la maquinaria, <strong>no la calidad del código que escribiría un modelo</strong>. Fragua es experimental: la 5.0.0-beta.4 (preparada, sin publicar; en npm está la 5.0.0-beta.3) es una beta pública experimental, sin ninguna tarea medida con un modelo real. En Windows, si PowerShell se niega a ejecutar <code>npm</code> o <code>fragua</code>, escribe <code>npm.cmd</code> y <code>fragua.cmd</code>, o usa el Símbolo del sistema.</p>
       </div>
 
       <h2>Ejemplo 1 — Probar sin clave ni gasto (tiempo no medido)</h2>
@@ -1847,7 +2029,7 @@ fragua doctor</code></pre>
 npm view fragua version
 npm view fragua repository.url
 
-# 2. Instalar desde el repositorio, que sirve esté publicado o no
+# 2. Si está publicado: npm install -g fragua@beta. Si no, desde el repositorio
 git clone https://github.com/carlos060798/FORGE
 cd FORGE
 npm install
@@ -1878,15 +2060,17 @@ Estado: CON ERRORES: corrige los errores antes de publicar.</code></pre>
       <p>Se le pasa la orden <strong>como texto</strong>; no se ejecuta. En PowerShell:</p>
       <pre><code class="text">'{"tool_name":"Bash","tool_input":{"command":"echo $ANTHROPIC_API_KEY"}}' | fragua.cmd guardian evaluar</code></pre>
       <pre><code class="text">Fragua evitó esta acción (lectura de una variable de entorno sensible (clave, token o contraseña): el agente no necesita ver la clave para usarla).
-Si estás completamente seguro de lo que haces, ejecuta el comando manualmente en tu terminal.
+Cómo hacerlo bien: usa .env.example para saber qué variables hacen falta y pásalas por el entorno, sin leerlas ni mostrarlas.
 Comando bloqueado: echo $ANTHROPIC_API_KEY</code></pre>
       <p>Es una red de seguridad que lee texto, no una barrera ni un límite de seguridad: hay formas de pedir lo mismo que no reconoce. Una simulación lo demuestra: una orden codificada pasa (código 0).</p>
 
       <h2>Ejemplo 2 — Sin la aprobación de una persona no se pasa a planificar</h2>
       <p>En un proyecto que está en la etapa de especificación, con la especificación sin aprobar (en uno recién instalado la orden contesta otra cosa: que de <code>idea</code> no se salta a <code>plan</code>):</p>
       <pre><code class="text">$ fragua step plan
-✗ Guard bloqueó la transición: La spec debe aprobarse antes de planificar — ejecuta: fragua aprobar spec
-  Para forzar la transición: fragua step plan --force --motivo "escribe aquí el motivo"</code></pre>
+✗ Todavía no se puede pasar a ese paso.
+  Por qué: Falta algo de lo anterior. La spec debe aprobarse antes de planificar (se aprueba con fragua aprobar spec).
+  Qué hacer: En Claude Code, pide /forge para preparar el plan y las tareas: después lo firmas todo junto, una sola vez.
+…</code></pre>
       <p><code>fragua aprobar spec</code> exige un terminal interactivo real y teclear un código de un solo uso. Prueba que alguien ejecutó la orden con la clave local de ese equipo, no que revisó la especificación. <code>--force</code> deja un evento firmado y no exige un terminal ni una persona.</p>
 
       <h2>Ejemplo 3 — El ciclo completo, sin modelo</h2>
@@ -1904,12 +2088,12 @@ Comando bloqueado: echo $ANTHROPIC_API_KEY</code></pre>
       <table>
         <thead><tr><th>Id</th><th>Simulación</th><th>Resultado comprobado</th></tr></thead>
         <tbody>
-          <tr><td>S01</td><td>Instalar en un proyecto vacío (<code>fragua init --integracion claude</code>)</td><td>Termina con 0; instala seis comandos y la plantilla de especificación propone probar en el equipo</td></tr>
+          <tr><td>S01</td><td>Instalar en un proyecto vacío (<code>fragua init --integracion claude</code>)</td><td>Termina con 0; instala siete comandos (los seis esenciales y <code>/sdd.diseñar</code>) y la plantilla de especificación propone probar en el equipo</td></tr>
           <tr><td>S02</td><td>Instalar la variante de otra herramienta (<code>--integracion codex</code>)</td><td>Termina con 0; deja <code>AGENTS.md</code> y las skills. <strong>No</strong> prueba que la herramienta las use bien</td></tr>
           <tr><td>S03</td><td>Construir una tarea sin Docker (<code>fragua run</code> con <code>pruebas_en: equipo</code> aprobada)</td><td>Termina con 0: las pruebas fallan, se escribe el código y pasan; avisa de que no hay aislamiento</td></tr>
           <tr><td>S04</td><td>Pedir que se imprima una clave del entorno</td><td>El guardián la bloquea (código 2)</td></tr>
           <tr><td>S05</td><td>Revisar una página con un enlace roto</td><td>Termina con 1 y nombra el enlace</td></tr>
-          <tr><td>S06</td><td>Conectar otra herramienta (<code>fragua mcp</code>)</td><td>Anuncia <code>ejecutar_pruebas</code>, <code>leer_archivo</code> y <code>escribir_archivo</code></td></tr>
+          <tr><td>S06</td><td>Conectar otra herramienta (<code>fragua mcp</code>)</td><td>Anuncia <code>ejecutar_pruebas</code>, <code>leer_archivo</code>, <code>escribir_archivo</code> y <code>estado</code></td></tr>
           <tr><td>S07</td><td>No hay proveedor de modelos</td><td>Código 12; no llama a ninguno ni escribe código</td></tr>
           <tr><td>S08</td><td>La especificación cambió después de aprobarla</td><td>Código 1; no ejecuta nada</td></tr>
           <tr><td>S09</td><td>La especificación pide Docker y Docker no responde</td><td>Código 4; no ejecuta nada</td></tr>
@@ -1917,9 +2101,7 @@ Comando bloqueado: echo $ANTHROPIC_API_KEY</code></pre>
           <tr><td>S11</td><td>En el equipo, una prueba escribe fuera de su carpeta de trabajo</td><td><strong>Puede hacerlo</strong>: probar en el equipo no aísla</td></tr>
         </tbody>
       </table>
-
-      <h2>El caso largo: una API REST con autenticación</h2>
-      <p><a href="https://github.com/carlos060798/FORGE/blob/main/docs/EJEMPLO-API-REST.md">EJEMPLO-API-REST.md</a> es un recorrido largo para quien quiere ver qué produce cada agente. Su propio aviso dice que usa comandos que no están en el perfil por defecto (instala con <code>fragua init --perfil completo</code>), que la especificación la apruebas tú con <code>fragua aprobar spec</code> y que <strong>los ejemplos de salida son ilustrativos: no se ejecutaron con un modelo real</strong>. El resto de ese documento no se ha vuelto a comprobar contra el código, por eso esta página no lo copia.</p>
+      <p>Más recorridos, por lo que quieres hacer (comprobar un cambio, arreglar un fallo, acordar un resultado, trabajar en una copia…): <a href="https://github.com/carlos060798/FORGE/blob/main/docs/CASOS-DE-USO.md">CASOS-DE-USO.md</a>.</p>
 
       <h2>Para quitarlo</h2>
       <pre><code class="bash">fragua desinstalar              # solo enseña qué borraría, qué editaría y qué dejaría
@@ -1935,7 +2117,7 @@ npm uninstall -g fragua         # quita la orden de tu equipo (solo si la instal
       <p class="lead">Walkthroughs with real commands and outputs, copied from the terminal with no model, no key and no Docker. They come from <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBAR-EN-5-MINUTOS.md">PROBAR-EN-5-MINUTOS.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/README.md">README.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a> (Spanish). «…» marks what was trimmed or what changes from one run to another. The program's own messages are in Spanish.</p>
 
       <div class="callout warn">
-        <p><strong>What they show and what they do not.</strong> They show how the machinery behaves, <strong>not the quality of the code a model would write</strong>. Fragua is experimental: 5.0.0-beta.1 is a public experimental beta, with no task measured with a real model. On Windows, if PowerShell refuses to run <code>npm</code> or <code>fragua</code>, type <code>npm.cmd</code> and <code>fragua.cmd</code>, or use the Command Prompt.</p>
+        <p><strong>What they show and what they do not.</strong> They show how the machinery behaves, <strong>not the quality of the code a model would write</strong>. Fragua is experimental: 5.0.0-beta.4 (prepared, not yet on npm; npm has 5.0.0-beta.3) is a public experimental beta, with no task measured with a real model. On Windows, if PowerShell refuses to run <code>npm</code> or <code>fragua</code>, type <code>npm.cmd</code> and <code>fragua.cmd</code>, or use the Command Prompt.</p>
       </div>
 
       <h2>Example 1 — Try it with no key and no spending (time not measured)</h2>
@@ -1944,7 +2126,7 @@ npm uninstall -g fragua         # quita la orden de tu equipo (solo si la instal
 npm view fragua version
 npm view fragua repository.url
 
-# 2. Install from the repository, which works whether it is published or not
+# 2. If it is published: npm install -g fragua@beta. If not, from the repository
 git clone https://github.com/carlos060798/FORGE
 cd FORGE
 npm install
@@ -1975,15 +2157,17 @@ Estado: CON ERRORES: corrige los errores antes de publicar.</code></pre>
       <p>The command is passed <strong>as text</strong>; it is not run. In PowerShell:</p>
       <pre><code class="text">'{"tool_name":"Bash","tool_input":{"command":"echo $ANTHROPIC_API_KEY"}}' | fragua.cmd guardian evaluar</code></pre>
       <pre><code class="text">Fragua evitó esta acción (lectura de una variable de entorno sensible (clave, token o contraseña): el agente no necesita ver la clave para usarla).
-Si estás completamente seguro de lo que haces, ejecuta el comando manualmente en tu terminal.
+Cómo hacerlo bien: usa .env.example para saber qué variables hacen falta y pásalas por el entorno, sin leerlas ni mostrarlas.
 Comando bloqueado: echo $ANTHROPIC_API_KEY</code></pre>
       <p>It is a safety net that reads text, not a barrier or a security boundary: there are ways of asking for the same thing that it does not recognize. A simulation shows it: an encoded command gets through (code 0).</p>
 
       <h2>Example 2 — Without a person's approval you cannot move to planning</h2>
       <p>In a project at the specification stage, with the specification unapproved (in a freshly installed one the command answers something else: that you cannot jump from <code>idea</code> to <code>plan</code>):</p>
       <pre><code class="text">$ fragua step plan
-✗ Guard bloqueó la transición: La spec debe aprobarse antes de planificar — ejecuta: fragua aprobar spec
-  Para forzar la transición: fragua step plan --force --motivo "escribe aquí el motivo"</code></pre>
+✗ Todavía no se puede pasar a ese paso.
+  Por qué: Falta algo de lo anterior. La spec debe aprobarse antes de planificar (se aprueba con fragua aprobar spec).
+  Qué hacer: En Claude Code, pide /forge para preparar el plan y las tareas: después lo firmas todo junto, una sola vez.
+…</code></pre>
       <p><code>fragua aprobar spec</code> requires a real interactive terminal and typing a one-time code. It proves that someone ran the command with that computer's local key, not that they reviewed the specification. <code>--force</code> leaves a signed event and does not require a terminal or a person.</p>
 
       <h2>Example 3 — The full cycle, without a model</h2>
@@ -2001,12 +2185,12 @@ Comando bloqueado: echo $ANTHROPIC_API_KEY</code></pre>
       <table>
         <thead><tr><th>Id</th><th>Simulation</th><th>Checked result</th></tr></thead>
         <tbody>
-          <tr><td>S01</td><td>Install in an empty project (<code>fragua init --integracion claude</code>)</td><td>Exits with 0; installs six commands and the specification template proposes testing on your computer</td></tr>
+          <tr><td>S01</td><td>Install in an empty project (<code>fragua init --integracion claude</code>)</td><td>Exits with 0; installs seven commands (the six essential ones and <code>/sdd.diseñar</code>) and the specification template proposes testing on your computer</td></tr>
           <tr><td>S02</td><td>Install another tool's variant (<code>--integracion codex</code>)</td><td>Exits with 0; leaves <code>AGENTS.md</code> and the skills. It does <strong>not</strong> prove the tool uses them well</td></tr>
           <tr><td>S03</td><td>Build a task without Docker (<code>fragua run</code> with an approved <code>pruebas_en: equipo</code>)</td><td>Exits with 0: the tests fail, the code is written and they pass; it warns there is no isolation</td></tr>
           <tr><td>S04</td><td>Ask to print a key from the environment</td><td>The guardian blocks it (code 2)</td></tr>
           <tr><td>S05</td><td>Check a page with a broken link</td><td>Exits with 1 and names the link</td></tr>
-          <tr><td>S06</td><td>Connect another tool (<code>fragua mcp</code>)</td><td>Announces <code>ejecutar_pruebas</code>, <code>leer_archivo</code> and <code>escribir_archivo</code></td></tr>
+          <tr><td>S06</td><td>Connect another tool (<code>fragua mcp</code>)</td><td>Announces <code>ejecutar_pruebas</code>, <code>leer_archivo</code>, <code>escribir_archivo</code> and <code>estado</code></td></tr>
           <tr><td>S07</td><td>No model provider</td><td>Code 12; calls none and writes no code</td></tr>
           <tr><td>S08</td><td>The specification changed after it was approved</td><td>Code 1; runs nothing</td></tr>
           <tr><td>S09</td><td>The specification asks for Docker and Docker does not respond</td><td>Code 4; runs nothing</td></tr>
@@ -2014,9 +2198,7 @@ Comando bloqueado: echo $ANTHROPIC_API_KEY</code></pre>
           <tr><td>S11</td><td>On your computer, a test writes outside its working folder</td><td><strong>It can</strong>: testing on your computer does not isolate</td></tr>
         </tbody>
       </table>
-
-      <h2>The long case: a REST API with authentication</h2>
-      <p><a href="https://github.com/carlos060798/FORGE/blob/main/docs/EJEMPLO-API-REST.md">EJEMPLO-API-REST.md</a> (Spanish) is a long walkthrough for whoever wants to see what each agent produces. Its own notice says it uses commands that are not in the default profile (install with <code>fragua init --perfil completo</code>), that you approve the specification yourself with <code>fragua aprobar spec</code> and that <strong>the example outputs are illustrative: they were not run with a real model</strong>. The rest of that document has not been checked against the code again, which is why this page does not copy it.</p>
+      <p>More walkthroughs, by what you want to do (check a change, fix a bug, agree on a result, work on a copy…): <a href="https://github.com/carlos060798/FORGE/blob/main/docs/CASOS-DE-USO.md">CASOS-DE-USO.md</a> (Spanish).</p>
 
       <h2>Removing it</h2>
       <pre><code class="bash">fragua desinstalar              # only shows what it would delete, edit and leave
@@ -2039,25 +2221,36 @@ npm uninstall -g fragua         # removes the command from your computer (only i
       <pre><code class="text">fragua &lt;subcomando&gt; [opciones]</code></pre>
       <ul>
         <li>Cada subcomando tiene su propio analizador de argumentos: <strong>no todos aceptan <code>--opcion=valor</code> y <code>--opcion valor</code></strong>.</li>
-        <li>Una orden sin argumentos, <code>help</code>, <code>ayuda</code>, <code>--help</code> y <code>-h</code> muestran la ayuda y salen con 0. Un subcomando desconocido sale con 1.</li>
-        <li>Salvo lo indicado, un subcomando que termina sin error sale con 0, incluso si lo que diagnostica es un problema (<code>doctor</code>, <code>config validate</code>).</li>
+        <li><code>fragua</code>, sin nada más, dice en qué paso estás y cuál es el siguiente. <code>help</code>, <code>ayuda</code>, <code>--help</code> y <code>-h</code> muestran la ayuda corta; <code>fragua ayuda --todo</code>, la completa. Un subcomando desconocido sale con 1 y propone el más parecido.</li>
+        <li>Salvo lo indicado, un subcomando que termina sin error sale con 0, incluso si lo que diagnostica es un problema (<code>doctor</code> sin <code>--estricto</code>). <code>config validate</code> sale con 1 si encuentra errores.</li>
+        <li><code>--detalle</code> enseña en <code>aprobar spec</code>, <code>run</code>, <code>resume</code>, <code>status</code> y <code>step</code> lo que la ruta guiada resume.</li>
       </ul>
 
       <h2>Subcomandos</h2>
       <table>
         <thead><tr><th>Subcomando</th><th>Qué hace</th></tr></thead>
         <tbody>
-          <tr><td><code>init</code></td><td>Instala Fragua en el proyecto actual para una o varias herramientas de código o, con <code>--global</code>, en sus carpetas personales. Opciones: <code>--preset</code>, <code>--modo</code>, <code>--persona</code>, <code>--template</code>, <code>--guided</code>, <code>--integracion &lt;clave[,clave]&gt;</code> (<code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>antigravity</code>, <code>copilot</code>, <code>cursor</code>, <code>windsurf</code>, <code>opencode</code>, <code>kiro</code>, <code>zed</code>, <code>goose</code>, <code>agents</code>, <code>generica</code>), <code>--perfil esencial|completo</code>, <code>--con-hooks</code>, <code>--sin-hooks</code>, <code>--con-mcp</code>. Una opción desconocida sale con 7 antes de escribir nada</td></tr>
-          <tr><td><code>update</code></td><td>Vuelve a copiar el núcleo (comandos, agentes, skills, hooks) sin tocar <code>.sdd/</code>. Nunca borra comandos ya instalados</td></tr>
+          <tr><td><code>init</code></td><td>Instala Fragua en el proyecto actual para una o varias herramientas de código o, con <code>--global</code>, en sus carpetas personales. Opciones: <code>--ruta guiado|tecnico</code>, <code>--modo</code>, <code>--detalle</code>, <code>--template</code>, <code>--guided</code>, <code>--integracion &lt;clave[,clave]&gt;</code> (<code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>antigravity</code>, <code>copilot</code>, <code>cursor</code>, <code>windsurf</code>, <code>opencode</code>, <code>kiro</code>, <code>zed</code>, <code>goose</code>, <code>agents</code>, <code>generica</code>), <code>--carpeta-skills</code>, <code>--con-hooks</code>, <code>--sin-hooks</code>, <code>--con-mcp</code>, <code>--comprobar-al-terminar</code> (beta.4). Alias antiguos: <code>--perfil</code>, <code>--preset</code> y <code>--persona</code>. Una opción desconocida sale con 7 antes de escribir nada</td></tr>
+          <tr><td><code>update</code></td><td>Vuelve a copiar el núcleo (comandos, agentes, skills, hooks) sin tocar <code>.sdd/</code>. Nunca borra comandos ya instalados. Con <code>--comprobar-al-terminar</code> (beta.4) Claude Code o Codex comprueban el cambio cada vez que dicen que han terminado y, si falla o no está demostrado, lo reciben de vuelta, tres veces como mucho. Apagado por defecto; lo activa una persona. Sin probar en una sesión real</td></tr>
           <tr><td><code>desinstalar</code></td><td>Quita Fragua de <strong>este</strong> proyecto en dos pasos: sin <code>--confirmar</code> solo enseña qué borraría, qué editaría y qué dejaría; con él borra solo lo que reconoce como suyo. <strong>Nunca toca <code>.sdd/</code></strong></td></tr>
           <tr><td><code>doctor</code></td><td>Diagnostica la instalación: plugin, proyecto, configuración, hooks, MCP, panel, aislamiento, integraciones y proveedor de modelos. Sale con 0 aunque encuentre problemas; <code>--estricto</code> sale con 1</td></tr>
           <tr><td><code>config</code></td><td><code>show</code>, <code>get</code>, <code>set</code> y <code>validate</code> sobre <code>.sdd/sdd.config.yaml</code>, con un analizador por líneas</td></tr>
-          <tr><td><code>status</code>, <code>state</code>, <code>validate</code>, <code>reset</code></td><td>Estado del pipeline y de las transiciones disponibles; volcado de <code>.sdd/estado.json</code>; precondiciones del paso actual; vuelta al paso <code>idea</code> sin borrar <code>.sdd/</code></td></tr>
+          <tr><td><code>status</code>, <code>state</code>, <code>validate</code>, <code>reset</code></td><td>En qué paso estás y un solo siguiente paso (<code>--json</code>: el contrato <code>estado-cambio</code>); volcado de <code>.sdd/estado.json</code>; precondiciones del paso actual; vuelta al paso <code>idea</code> sin borrar <code>.sdd/</code></td></tr>
           <tr><td><code>step</code></td><td>Avanza el pipeline al paso indicado, sin modelo. <code>code</code> exige una prueba en rojo registrada; <code>done</code>, ninguna tarea abierta y una verificación en verde. <code>--force --motivo "…"</code> las omite y deja un evento firmado</td></tr>
           <tr><td><code>aprobar</code></td><td><code>spec</code>, <code>delegacion</code> y <code>modo</code>. Exige un <strong>terminal interactivo real</strong> y teclear un código de un solo uso; no existe opción para saltarlo</td></tr>
-          <tr><td><code>run</code>, <code>resume</code></td><td>Ejecutan las tareas del proyecto y retoman lo interrumpido o lo que espera una decisión (<code>--decision continuar|aceptar|abortar</code>). Pueden gastar dinero: tope de la sesión 2,00 USD por defecto</td></tr>
-          <tr><td><code>verificar</code></td><td>Veredicto de las pruebas del proyecto en un contenedor aislado, <strong>sin llamar a ningún modelo</strong>. No existe opción para ejecutar sin aislamiento. Opciones: <code>--registrar</code>, <code>--rojo-desde</code>, <code>--mutacion</code>, <code>--comprobar-evidencia</code>, <code>--comprobar-aprobaciones</code>, <code>--criterios</code>, <code>--informe-entrega</code></td></tr>
-          <tr><td><code>comprobar-sitio</code></td><td>Comprueba un sitio estático <strong>leyéndolo</strong>: no ejecuta nada del sitio, no usa red y no llama a ningún modelo</td></tr>
+          <tr><td><code>run</code>, <code>resume</code></td><td>Ejecutan las tareas del proyecto y retoman lo interrumpido o lo que espera una decisión (<code>--decision continuar|aceptar|abortar</code>; en la beta.4, también <code>--nota</code> para dar un dato que falta). <code>aceptar</code>, <code>--nota</code> y <code>--presupuesto-extra</code> exigen a una persona, con terminal y código. En <code>run</code>: <code>--tasks</code>, <code>--copia</code> o <code>--sin-copia</code> y <code>--ver-contexto</code>, que enseña sin gastar lo que recibirán los agentes. Pueden gastar dinero: tope de la sesión 2,00 USD por defecto</td></tr>
+          <tr><td><code>comprobar</code></td><td>Dice si las pruebas demuestran un cambio: fallan sin él, pasan con él y notan un error puesto a propósito. Sin modelo y en Docker; con <code>--sin-aislar</code> (beta.4), en tu equipo y con tus permisos, si lo confirmas tú con un código. Sin <code>--desde</code> elige con qué comparar y lo dice. Un aviso grave (pruebas borradas o saltadas, líneas nuevas sin ejecutar, menos de la mitad de los errores detectados…) da «NO CONCLUYENTE» y código 1; una persona puede aceptarlo con <code>--aceptar-avisos "&lt;por qué&gt;"</code>. Instala las versiones del archivo de bloqueo (npm, pnpm, Yarn, Bun, uv o Poetry) y admite repositorios con varios paquetes de Node</td></tr>
+          <tr><td><code>pedido</code> (beta.4)</td><td>Lo que pediste frente a lo que se comprobó, criterio a criterio. Con <code>--probar</code> usa la aplicación en tu Chrome, Edge o Chromium</td></tr>
+          <tr><td><code>ejemplos</code> (beta.4)</td><td>Acordar y firmar, antes del cambio, qué tiene que salir con unos datos; si el código no lo da, el cambio se rechaza. <code>anadir</code> y <code>firmar</code>, solo una persona. JavaScript, TypeScript y Python</td></tr>
+          <tr><td><code>defecto</code> (beta.4)</td><td>Arreglar un fallo sin plan ni tareas: se cierra con una prueba que falla antes y pasa después, y con la firma de una persona. <code>nuevo</code>, <code>cerrar</code> y <code>firmar</code></td></tr>
+          <tr><td><code>vigente</code> (beta.4)</td><td>Los requisitos que rigen hoy, por áreas, en <code>.sdd/VIGENTE.md</code>. No comprueba que el código los siga cumpliendo. Con <code>--comprobar</code> no escribe y sale con 1 si no está al día</td></tr>
+          <tr><td><code>copia</code> (beta.4)</td><td>Lo construido con <code>fragua run --copia</code>, en una rama propia de Git: ver qué cambió, traerlo (<code>traer</code>) o descartarlo (<code>descartar</code>); solo tú</td></tr>
+          <tr><td><code>abrir</code>, <code>versiones</code>, <code>volver</code>, <code>preparar-publicacion</code> (beta.4)</td><td>Ver lo construido en el navegador; guardar puntos y volver a ellos; dejar una carpeta limpia con los pasos para publicar, sin publicar nada</td></tr>
+          <tr><td><code>verificar</code></td><td>Veredicto de las pruebas del proyecto en un contenedor aislado, <strong>sin llamar a ningún modelo</strong>. No existe opción para ejecutar sin aislamiento. Opciones: <code>--registrar</code>, <code>--rojo-desde</code>, <code>--mutacion</code>, <code>--comprobar-evidencia</code>, <code>--comprobar-aprobaciones</code>, <code>--criterios</code>, <code>--informe-entrega</code>, <code>--revision-estatica</code>, <code>--pantalla-vista</code>, <code>--garantias</code>, <code>--exigir-informes</code>, <code>--aceptar-avisos</code></td></tr>
+          <tr><td><code>comprobar-sitio</code></td><td>Comprueba un sitio estático <strong>leyéndolo</strong>: no ejecuta nada del sitio, no usa red y no llama a ningún modelo. <code>--responder</code> te pregunta lo que solo puede mirar una persona</td></tr>
+          <tr><td><code>diseno</code></td><td><code>comprobar</code> revisa sin modelo ni red el diseño guardado en <code>.sdd/diseno/</code>; <code>pagina</code> monta una página para enseñarlo antes de construir</td></tr>
+          <tr><td><code>permitir</code></td><td>Permiso estrecho, que concedes tú en tu terminal, para que tu asistente suba ramas de trabajo sin preguntar</td></tr>
+          <tr><td><code>medidas</code></td><td>Tiempos y criterios con prueba, desde los registros locales. No envía nada</td></tr>
           <tr><td><code>mcp</code>, <code>api</code>, <code>ui</code></td><td>Servidor MCP (stdin/stdout o, solo el perfil <code>verificacion</code>, HTTP); API HTTP local con token; panel local de solo lectura</td></tr>
           <tr><td><code>guardian</code></td><td>Dos subcomandos, <code>evaluar</code> y <code>probar</code>. Con <code>evaluar</code> se le pasa la orden como texto y no se ejecuta</td></tr>
           <tr><td><code>integraciones</code></td><td>GitHub, GitLab y Jira. Todo lo que escribe en una plataforma queda pendiente hasta una aprobación explícita</td></tr>
@@ -2076,15 +2269,17 @@ npm uninstall -g fragua         # removes the command from your computer (only i
           <tr><td>0</td><td>completado / pasa</td></tr>
           <tr><td>1</td><td>fallo (también uso incorrecto en la mayoría de subcomandos)</td></tr>
           <tr><td>2</td><td>uso incorrecto o no ejecutado en <code>integraciones</code>, <code>mantenimiento</code>, <code>probar-modelo</code>, <code>mapear-ir</code> y <code>comprobar-sitio</code>. En <code>guardian</code> el 2 es otra cosa: bloquea</td></tr>
-          <tr><td>3</td><td>revisión humana pendiente (<code>run</code>, <code>resume</code>)</td></tr>
+          <tr><td>3</td><td>revisión humana pendiente (<code>run</code>, <code>resume</code>), o una ejecución anterior que se cortó y se retoma con <code>fragua resume</code>; en <code>defecto</code>, solo falta la firma</td></tr>
           <tr><td>4</td><td>aislamiento no disponible: Docker ausente, parado o sin el mecanismo <code>sandbox.runtime</code> pedido</td></tr>
-          <tr><td>5</td><td>sin ejecutor para el lenguaje del proyecto: no se ejecutó nada. En <code>verificar</code>, veredicto <code>no_verificable</code>: hoy solo se verifica JavaScript/TypeScript, Python y Go</td></tr>
+          <tr><td>5</td><td>en <code>verificar</code> y <code>comprobar</code>, veredicto <code>no_verificable</code>: no se ejecutó nada, porque hoy solo se verifica JavaScript/TypeScript, Python y Go. En <code>run</code> y <code>resume</code> está reservado desde que se retiró el motor clásico</td></tr>
           <tr><td>6</td><td>falta la clave del proveedor de modelos elegido; no se llamó a ningún modelo</td></tr>
-          <tr><td>7</td><td>configuración del modo de riesgo no válida, o modo clásico pedido en un proyecto con <code>sandbox.requerido: true</code> o <code>revision.modo: exigir</code></td></tr>
+          <tr><td>7</td><td>configuración del modo de riesgo no válida, o se pidió algo retirado: el motor clásico (<code>--motor clasico</code>) o <code>--parallel-threshold</code></td></tr>
           <tr><td>8, 9, 10</td><td>riesgo no declarado; bajada de modo sin aprobar con <code>fragua aprobar modo</code>; el modo exige un nivel de modelo para <code>qa</code> mayor que <code>motor.nivel_maximo</code></td></tr>
           <tr><td>11</td><td>con <code>motor.implementador: turnos</code>, el proveedor no admite herramientas. Código aún fuera de la tabla <code>SALIDA</code>: pendiente de decisión del dueño</td></tr>
-          <tr><td>12</td><td>ningún proveedor de modelos configurado, ni elegido ni deducible de las credenciales</td></tr>
+          <tr><td>12</td><td>ningún proveedor de modelos configurado, ni elegido ni deducible de las credenciales, o elegida la suscripción sin tu permiso en este equipo</td></tr>
           <tr><td>15</td><td>el proveedor elegido necesita un paquete opcional que no está instalado; no se llamó a ningún modelo ni se creó estado. El 13 y el 14 se dejan libres porque Node los usa para sus propios fallos</td></tr>
+          <tr><td>16</td><td>otra verificación del mismo proyecto está en curso: no se ejecutó nada; espera y repite (<code>verificar</code>, <code>comprobar</code>)</td></tr>
+          <tr><td>17</td><td>lo que firmaste cambió (especificación, plan, diseño, tareas, configuración, proveedor, tope o aislamiento): no se construyó nada; el mensaje dice qué cambió y cómo volver a firmar (<code>run</code>, <code>resume</code>)</td></tr>
         </tbody>
       </table>
 
@@ -2093,7 +2288,9 @@ npm uninstall -g fragua         # removes the command from your computer (only i
       <table>
         <thead><tr><th>Sufijo</th><th>Efecto</th></tr></thead>
         <tbody>
-          <tr><td><code>BUDGET_USD</code></td><td>Tope de gasto en USD del ciclo verificado. Manda sobre <code>presupuesto.tope_usd</code>; el archivo del proyecto solo puede bajarlo. Subirlo por encima de 2,00 USD se hace con esta variable o, al reanudar, con <code>--presupuesto-extra</code></td></tr>
+          <tr><td><code>BUDGET_USD</code></td><td>Tope de gasto en USD del ciclo verificado. Manda sobre <code>presupuesto.tope_usd</code>; el archivo del proyecto solo puede bajarlo. Subirlo por encima de 2,00 USD se hace con esta variable o, al reanudar, con <code>--presupuesto-extra</code> (solo una persona)</td></tr>
+          <tr><td><code>BUDGET_CALLS</code>, <code>BUDGET_TOKENS</code></td><td>Tope de la suscripción (experimental): 60 llamadas y 600.000 tokens por proyecto y día. La variable solo lo baja</td></tr>
+          <tr><td><code>PRECIOS_PROPIOS</code>, <code>PRECIOS_CERO</code></td><td>Modelos fuera de la tabla incluida cuyo precio del proyecto aceptas, o cuyo precio 0 aceptas. Los demás se cobran al precio más caro conocido</td></tr>
           <tr><td><code>LLM_PROVIDER</code></td><td>Proveedor de modelos; manda sobre <code>llm.provider</code>. Uno desconocido detiene la orden (<code>ErrorProveedorDesconocido</code>)</td></tr>
           <tr><td><code>LLM_HOSTS</code></td><td>Hosts adicionales a los que el usuario permite dirigir llamadas al modelo; sin esto, un <code>llm.base_url</code> remoto del proyecto se ignora</td></tr>
           <tr><td><code>SANDBOX_CPUS</code>, <code>SANDBOX_MEMORIA</code>, <code>SANDBOX_PIDS</code>, <code>SANDBOX_TIMEOUT_S</code>, <code>SANDBOX_SALIDA_MAX_BYTES</code></td><td>Recursos del contenedor. Mandan sobre <code>sandbox.*</code> y no tienen techo; el proyecto sí lo tiene</td></tr>
@@ -2118,25 +2315,36 @@ npm uninstall -g fragua         # removes the command from your computer (only i
       <pre><code class="text">fragua &lt;subcommand&gt; [options]</code></pre>
       <ul>
         <li>Each subcommand has its own argument parser: <strong>not all accept both <code>--option=value</code> and <code>--option value</code></strong>.</li>
-        <li>A command with no arguments, <code>help</code>, <code>ayuda</code>, <code>--help</code> and <code>-h</code> show the help and exit with 0. An unknown subcommand exits with 1.</li>
-        <li>Unless stated otherwise, a subcommand that ends without error exits with 0, even if what it diagnoses is a problem (<code>doctor</code>, <code>config validate</code>).</li>
+        <li><code>fragua</code>, with nothing else, says which step you are at and what comes next. <code>help</code>, <code>ayuda</code>, <code>--help</code> and <code>-h</code> show the short help; <code>fragua ayuda --todo</code>, the full one. An unknown subcommand exits with 1 and suggests the closest one.</li>
+        <li>Unless stated otherwise, a subcommand that ends without error exits with 0, even if what it diagnoses is a problem (<code>doctor</code> without <code>--estricto</code>). <code>config validate</code> exits with 1 if it finds errors.</li>
+        <li><code>--detalle</code> shows, in <code>aprobar spec</code>, <code>run</code>, <code>resume</code>, <code>status</code> and <code>step</code>, what the guided route summarizes.</li>
       </ul>
 
       <h2>Subcommands</h2>
       <table>
         <thead><tr><th>Subcommand</th><th>What it does</th></tr></thead>
         <tbody>
-          <tr><td><code>init</code></td><td>Installs Fragua in the current project for one or several coding tools or, with <code>--global</code>, in their personal folders. Options: <code>--preset</code>, <code>--modo</code>, <code>--persona</code>, <code>--template</code>, <code>--guided</code>, <code>--integracion &lt;key[,key]&gt;</code> (<code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>antigravity</code>, <code>copilot</code>, <code>cursor</code>, <code>windsurf</code>, <code>opencode</code>, <code>kiro</code>, <code>zed</code>, <code>goose</code>, <code>agents</code>, <code>generica</code>), <code>--perfil esencial|completo</code>, <code>--con-hooks</code>, <code>--sin-hooks</code>, <code>--con-mcp</code>. An unknown option exits with 7 before writing anything</td></tr>
-          <tr><td><code>update</code></td><td>Copies the core again (commands, agents, skills, hooks) without touching <code>.sdd/</code>. It never deletes commands already installed</td></tr>
+          <tr><td><code>init</code></td><td>Installs Fragua in the current project for one or several coding tools or, with <code>--global</code>, in their personal folders. Options: <code>--ruta guiado|tecnico</code>, <code>--modo</code>, <code>--detalle</code>, <code>--template</code>, <code>--guided</code>, <code>--integracion &lt;key[,key]&gt;</code> (<code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>antigravity</code>, <code>copilot</code>, <code>cursor</code>, <code>windsurf</code>, <code>opencode</code>, <code>kiro</code>, <code>zed</code>, <code>goose</code>, <code>agents</code>, <code>generica</code>), <code>--carpeta-skills</code>, <code>--con-hooks</code>, <code>--sin-hooks</code>, <code>--con-mcp</code>, <code>--comprobar-al-terminar</code> (beta.4). Old aliases: <code>--perfil</code>, <code>--preset</code> and <code>--persona</code>. An unknown option exits with 7 before writing anything</td></tr>
+          <tr><td><code>update</code></td><td>Copies the core again (commands, agents, skills, hooks) without touching <code>.sdd/</code>. It never deletes commands already installed. With <code>--comprobar-al-terminar</code> (beta.4) Claude Code or Codex check the change every time they say they have finished and, if it fails or is not proven, get it back, three times at most. Off by default; a person turns it on. Not tried in a real session</td></tr>
           <tr><td><code>desinstalar</code></td><td>Removes Fragua from <strong>this</strong> project in two steps: without <code>--confirmar</code> it only shows what it would delete, edit and leave; with it, it deletes only what it recognizes as its own. <strong>It never touches <code>.sdd/</code></strong></td></tr>
           <tr><td><code>doctor</code></td><td>Diagnoses the installation: plugin, project, configuration, hooks, MCP, panel, isolation, integrations and model provider. It exits with 0 even if it finds problems; <code>--estricto</code> exits with 1</td></tr>
           <tr><td><code>config</code></td><td><code>show</code>, <code>get</code>, <code>set</code> and <code>validate</code> on <code>.sdd/sdd.config.yaml</code>, with a line-based parser</td></tr>
-          <tr><td><code>status</code>, <code>state</code>, <code>validate</code>, <code>reset</code></td><td>Pipeline state and available transitions; dump of <code>.sdd/estado.json</code>; preconditions of the current step; return to the <code>idea</code> step without deleting <code>.sdd/</code></td></tr>
+          <tr><td><code>status</code>, <code>state</code>, <code>validate</code>, <code>reset</code></td><td>Which step you are at and a single next step (<code>--json</code>: the <code>estado-cambio</code> contract); dump of <code>.sdd/estado.json</code>; preconditions of the current step; return to the <code>idea</code> step without deleting <code>.sdd/</code></td></tr>
           <tr><td><code>step</code></td><td>Advances the pipeline to the given step, with no model. <code>code</code> requires a recorded failing test; <code>done</code>, no open task and a passing verification. <code>--force --motivo "…"</code> skips them and leaves a signed event</td></tr>
           <tr><td><code>aprobar</code></td><td><code>spec</code>, <code>delegacion</code> and <code>modo</code>. It requires a <strong>real interactive terminal</strong> and typing a one-time code; there is no option to skip it</td></tr>
-          <tr><td><code>run</code>, <code>resume</code></td><td>Run the project's tasks and resume what was interrupted or what awaits a decision (<code>--decision continuar|aceptar|abortar</code>). They can spend money: session cap 2.00 USD by default</td></tr>
-          <tr><td><code>verificar</code></td><td>Verdict of the project's tests in an isolated container, <strong>without calling any model</strong>. There is no option to run without isolation. Options: <code>--registrar</code>, <code>--rojo-desde</code>, <code>--mutacion</code>, <code>--comprobar-evidencia</code>, <code>--comprobar-aprobaciones</code>, <code>--criterios</code>, <code>--informe-entrega</code></td></tr>
-          <tr><td><code>comprobar-sitio</code></td><td>Checks a static site <strong>by reading it</strong>: it runs nothing from the site, uses no network and calls no model</td></tr>
+          <tr><td><code>run</code>, <code>resume</code></td><td>Run the project's tasks and resume what was interrupted or what awaits a decision (<code>--decision continuar|aceptar|abortar</code>; in beta.4, also <code>--nota</code> to supply missing information). <code>aceptar</code>, <code>--nota</code> and <code>--presupuesto-extra</code> require a person, with a terminal and a code. In <code>run</code>: <code>--tasks</code>, <code>--copia</code> or <code>--sin-copia</code> and <code>--ver-contexto</code>, which shows what the agents will receive without spending. They can spend money: session cap 2.00 USD by default</td></tr>
+          <tr><td><code>comprobar</code></td><td>Says whether the tests prove a change: they fail without it, pass with it and notice an error planted on purpose. No model, in Docker; with <code>--sin-aislar</code> (beta.4), on your computer and with your permissions, if you confirm it with a code. Without <code>--desde</code> it chooses what to compare against and says so. A serious warning (tests deleted or skipped, new lines not run, fewer than half of the errors detected…) gives «NO CONCLUYENTE» (inconclusive) and code 1; a person can accept it with <code>--aceptar-avisos "&lt;why&gt;"</code>. It installs the versions in the lockfile (npm, pnpm, Yarn, Bun, uv or Poetry) and supports repositories with several Node packages</td></tr>
+          <tr><td><code>pedido</code> (beta.4)</td><td>What you asked for against what was checked, criterion by criterion. With <code>--probar</code> it uses the application in your Chrome, Edge or Chromium</td></tr>
+          <tr><td><code>ejemplos</code> (beta.4)</td><td>Agree and sign, before the change, what must come out for given data; if the code does not give it, the change is rejected. <code>anadir</code> and <code>firmar</code>, only a person. JavaScript, TypeScript and Python</td></tr>
+          <tr><td><code>defecto</code> (beta.4)</td><td>Fix a bug with no plan or tasks: it closes with a test that fails before and passes after, and with a person's signature. <code>nuevo</code>, <code>cerrar</code> and <code>firmar</code></td></tr>
+          <tr><td><code>vigente</code> (beta.4)</td><td>The requirements that apply today, by area, in <code>.sdd/VIGENTE.md</code>. It does not check that the code still meets them. With <code>--comprobar</code> it writes nothing and exits with 1 if it is out of date</td></tr>
+          <tr><td><code>copia</code> (beta.4)</td><td>What was built with <code>fragua run --copia</code>, on its own Git branch: see what changed, bring it in (<code>traer</code>) or discard it (<code>descartar</code>); only you</td></tr>
+          <tr><td><code>abrir</code>, <code>versiones</code>, <code>volver</code>, <code>preparar-publicacion</code> (beta.4)</td><td>See what was built in the browser; save points and return to them; leave a clean folder with the steps to publish, without publishing anything</td></tr>
+          <tr><td><code>verificar</code></td><td>Verdict of the project's tests in an isolated container, <strong>without calling any model</strong>. There is no option to run without isolation. Options: <code>--registrar</code>, <code>--rojo-desde</code>, <code>--mutacion</code>, <code>--comprobar-evidencia</code>, <code>--comprobar-aprobaciones</code>, <code>--criterios</code>, <code>--informe-entrega</code>, <code>--revision-estatica</code>, <code>--pantalla-vista</code>, <code>--garantias</code>, <code>--exigir-informes</code>, <code>--aceptar-avisos</code></td></tr>
+          <tr><td><code>comprobar-sitio</code></td><td>Checks a static site <strong>by reading it</strong>: it runs nothing from the site, uses no network and calls no model. <code>--responder</code> asks you what only a person can look at</td></tr>
+          <tr><td><code>diseno</code></td><td><code>comprobar</code> checks, with no model or network, the design saved in <code>.sdd/diseno/</code>; <code>pagina</code> builds a page to show it before building</td></tr>
+          <tr><td><code>permitir</code></td><td>A narrow permission, which you grant in your terminal, for your assistant to push working branches without asking</td></tr>
+          <tr><td><code>medidas</code></td><td>Times and criteria with a test, from the local records. It sends nothing</td></tr>
           <tr><td><code>mcp</code>, <code>api</code>, <code>ui</code></td><td>MCP server (stdin/stdout or, only the <code>verificacion</code> profile, HTTP); local HTTP API with a token; local read-only panel</td></tr>
           <tr><td><code>guardian</code></td><td>Two subcommands, <code>evaluar</code> and <code>probar</code>. With <code>evaluar</code> the command is passed as text and is not run</td></tr>
           <tr><td><code>integraciones</code></td><td>GitHub, GitLab and Jira. Everything it writes to a platform stays pending until an explicit approval</td></tr>
@@ -2155,15 +2363,17 @@ npm uninstall -g fragua         # removes the command from your computer (only i
           <tr><td>0</td><td>completed / passes</td></tr>
           <tr><td>1</td><td>failure (also incorrect use in most subcommands)</td></tr>
           <tr><td>2</td><td>incorrect use or not run in <code>integraciones</code>, <code>mantenimiento</code>, <code>probar-modelo</code>, <code>mapear-ir</code> and <code>comprobar-sitio</code>. In <code>guardian</code> 2 is something else: it blocks</td></tr>
-          <tr><td>3</td><td>human review pending (<code>run</code>, <code>resume</code>)</td></tr>
+          <tr><td>3</td><td>human review pending (<code>run</code>, <code>resume</code>), or an earlier run that was cut and is picked up with <code>fragua resume</code>; in <code>defecto</code>, only the signature is missing</td></tr>
           <tr><td>4</td><td>isolation not available: Docker missing, stopped or without the requested <code>sandbox.runtime</code> mechanism</td></tr>
-          <tr><td>5</td><td>no runner for the project's language: nothing was run. In <code>verificar</code>, verdict <code>no_verificable</code>: today only JavaScript/TypeScript, Python and Go can be verified</td></tr>
+          <tr><td>5</td><td>in <code>verificar</code> and <code>comprobar</code>, verdict <code>no_verificable</code>: nothing was run, because today only JavaScript/TypeScript, Python and Go can be verified. In <code>run</code> and <code>resume</code> it is reserved since the classic engine was retired</td></tr>
           <tr><td>6</td><td>the chosen model provider's key is missing; no model was called</td></tr>
-          <tr><td>7</td><td>invalid risk-mode configuration, or classic mode requested in a project with <code>sandbox.requerido: true</code> or <code>revision.modo: exigir</code></td></tr>
+          <tr><td>7</td><td>invalid risk-mode configuration, or something retired was requested: the classic engine (<code>--motor clasico</code>) or <code>--parallel-threshold</code></td></tr>
           <tr><td>8, 9, 10</td><td>undeclared risk; mode lowered without approving it with <code>fragua aprobar modo</code>; the mode requires a model level for <code>qa</code> higher than <code>motor.nivel_maximo</code></td></tr>
           <tr><td>11</td><td>with <code>motor.implementador: turnos</code>, the provider does not support tools. A code still outside the <code>SALIDA</code> table: pending the owner's decision</td></tr>
-          <tr><td>12</td><td>no model provider configured, neither chosen nor deducible from the credentials</td></tr>
+          <tr><td>12</td><td>no model provider configured, neither chosen nor deducible from the credentials, or the subscription chosen without your permission on this computer</td></tr>
           <tr><td>15</td><td>the chosen provider needs an optional package that is not installed; no model was called and no state was created. 13 and 14 are left free because Node uses them for its own failures</td></tr>
+          <tr><td>16</td><td>another verification of the same project is running: nothing was run; wait and repeat (<code>verificar</code>, <code>comprobar</code>)</td></tr>
+          <tr><td>17</td><td>what you signed changed (specification, plan, design, tasks, configuration, provider, cap or isolation): nothing was built; the message says what changed and how to sign again (<code>run</code>, <code>resume</code>)</td></tr>
         </tbody>
       </table>
 
@@ -2172,7 +2382,9 @@ npm uninstall -g fragua         # removes the command from your computer (only i
       <table>
         <thead><tr><th>Suffix</th><th>Effect</th></tr></thead>
         <tbody>
-          <tr><td><code>BUDGET_USD</code></td><td>Spending cap in USD for the verified cycle. Overrides <code>presupuesto.tope_usd</code>; the project file can only lower it. Raising it above 2.00 USD is done with this variable or, on resume, with <code>--presupuesto-extra</code></td></tr>
+          <tr><td><code>BUDGET_USD</code></td><td>Spending cap in USD for the verified cycle. Overrides <code>presupuesto.tope_usd</code>; the project file can only lower it. Raising it above 2.00 USD is done with this variable or, on resume, with <code>--presupuesto-extra</code> (only a person)</td></tr>
+          <tr><td><code>BUDGET_CALLS</code>, <code>BUDGET_TOKENS</code></td><td>Subscription cap (experimental): 60 calls and 600,000 tokens per project and day. The variable only lowers it</td></tr>
+          <tr><td><code>PRECIOS_PROPIOS</code>, <code>PRECIOS_CERO</code></td><td>Models outside the bundled table whose project price you accept, or whose price 0 you accept. The rest are charged at the highest known price</td></tr>
           <tr><td><code>LLM_PROVIDER</code></td><td>Model provider; overrides <code>llm.provider</code>. An unknown one stops the command (<code>ErrorProveedorDesconocido</code>)</td></tr>
           <tr><td><code>LLM_HOSTS</code></td><td>Additional hosts the user allows model calls to be sent to; without it, a project's remote <code>llm.base_url</code> is ignored</td></tr>
           <tr><td><code>SANDBOX_CPUS</code>, <code>SANDBOX_MEMORIA</code>, <code>SANDBOX_PIDS</code>, <code>SANDBOX_TIMEOUT_S</code>, <code>SANDBOX_SALIDA_MAX_BYTES</code></td><td>Container resources. They override <code>sandbox.*</code> and have no ceiling; the project does</td></tr>
@@ -2285,7 +2497,7 @@ Instrucciones para el modelo...</code></pre>
       <p>La <strong>cobertura mínima</strong> la lee el hook pero <strong>ningún código la aplica</strong>: si necesitas un umbral que se cumpla, declara una puerta de calidad cuyo comando falle por debajo del umbral. Cualquier otra frase de la constitución es una instrucción para el modelo, sin garantía. Un ADR <strong>aceptado</strong> con una sección <code>## Patrones prohibidos</code> se hace cumplir al escribir con el ciclo verificado (<a href="https://github.com/carlos060798/FORGE/blob/main/docs/GARANTIAS-Y-LIMITES.md">GARANTIAS-Y-LIMITES.md</a>).</p>
 
       <h2>Proveedores de modelos</h2>
-      <p>Los que registra el código son <code>anthropic</code>, <code>openai</code> y compatibles, <code>ollama</code>, <code>gemini</code> (alias <code>google</code>) y <code>stub</code>, uno de prueba. Gemini va por HTTP, sin SDK, y solo se ha probado con un servidor falso. Para añadir uno: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/guia-anadir-proveedor.md">guia-anadir-proveedor.md</a>.</p>
+      <p>Los que registra el código son <code>anthropic</code>, <code>openai</code> y compatibles, <code>ollama</code>, <code>gemini</code> (alias <code>google</code>) y <code>stub</code>, uno de prueba. Gemini va por HTTP, sin SDK, y solo se ha probado con un servidor falso. <code>suscripcion-claude</code> y <code>suscripcion-codex</code>, experimentales, usan tu sesión de Claude Code o Codex. Para añadir uno: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/guia-anadir-proveedor.md">guia-anadir-proveedor.md</a>.</p>
 
       <h2>Panel (<code>fragua ui</code>)</h2>
       <p>Sirve archivos estáticos de <code>ui/</code> y un servidor de solo lectura. Una vista nueva: un archivo en <code>ui/src/</code>, un panel en <code>ui/index.html</code> y, si necesita datos, una ruta <code>GET</code> en el servidor. Dos reglas: todo lo que venga del proyecto y entre en <code>innerHTML</code> pasa por <code>ui/src/texto.js</code>, y la página no admite programas escritos dentro del HTML. El panel no tiene contrato: puede cambiar.</p>
@@ -2395,7 +2607,7 @@ Instrucciones para el modelo...</code></pre>
       <p>The <strong>minimum coverage</strong> is read by the hook but <strong>no code enforces it</strong>: if you need a threshold that holds, declare a quality gate whose command fails below the threshold. Any other sentence in the constitution is an instruction to the model, with no guarantee. An <strong>accepted</strong> ADR with a <code>## Patrones prohibidos</code> section is enforced on writing with the verified cycle (<a href="https://github.com/carlos060798/FORGE/blob/main/docs/GARANTIAS-Y-LIMITES.md">GARANTIAS-Y-LIMITES.md</a>, Spanish).</p>
 
       <h2>Model providers</h2>
-      <p>The ones the code registers are <code>anthropic</code>, <code>openai</code> and compatibles, <code>ollama</code>, <code>gemini</code> (alias <code>google</code>) and <code>stub</code>, a test one. Gemini goes over HTTP, with no SDK, and has only been tried against a fake server. To add one: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/guia-anadir-proveedor.md">guia-anadir-proveedor.md</a> (Spanish).</p>
+      <p>The ones the code registers are <code>anthropic</code>, <code>openai</code> and compatibles, <code>ollama</code>, <code>gemini</code> (alias <code>google</code>) and <code>stub</code>, a test one. Gemini goes over HTTP, with no SDK, and has only been tried against a fake server. <code>suscripcion-claude</code> and <code>suscripcion-codex</code>, experimental, use your Claude Code or Codex session. To add one: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/guia-anadir-proveedor.md">guia-anadir-proveedor.md</a> (Spanish).</p>
 
       <h2>Panel (<code>fragua ui</code>)</h2>
       <p>It serves static files from <code>ui/</code> and a read-only server. A new view: a file in <code>ui/src/</code>, a panel in <code>ui/index.html</code> and, if it needs data, a <code>GET</code> route on the server. Two rules: everything that comes from the project and goes into <code>innerHTML</code> passes through <code>ui/src/texto.js</code>, and the page does not allow programs written inside the HTML. The panel has no contract: it may change.</p>
@@ -2419,7 +2631,7 @@ Instrucciones para el modelo...</code></pre>
       <p class="lead">Con qué servicios externos se puede conectar Fragua: su propio servidor MCP, los MCP de tu herramienta de código y las integraciones con GitHub, GitLab y Jira. Resume <a href="https://github.com/carlos060798/FORGE/blob/main/docs/INTEGRACIONES.md">INTEGRACIONES.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/integraciones-externas.md">integraciones-externas.md</a> y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/servidor-mcp.md">servidor-mcp.md</a>.</p>
 
       <div class="callout warn">
-        <p><strong>Todo probado solo contra dobles.</strong> Las integraciones con GitHub, GitLab y Jira están implementadas en código, <strong>apagadas por defecto</strong> y probadas solo contra servidores simulados; ninguna operación se ha ejecutado contra una cuenta real. Las skills <code>github-connect</code> y <code>vercel-deploy</code> se probaron con dobles, no contra los servicios, y sin probar en una herramienta real. Fragua es experimental: la 5.0.0-beta.1 es una beta pública experimental.</p>
+        <p><strong>Todo probado solo contra dobles.</strong> Las integraciones con GitHub, GitLab y Jira están implementadas en código, <strong>apagadas por defecto</strong> y probadas solo contra servidores simulados; ninguna operación se ha ejecutado contra una cuenta real. Las skills <code>github-connect</code> y <code>vercel-deploy</code> se probaron con dobles, no contra los servicios, y sin probar en una herramienta real. Fragua es experimental: la 5.0.0-beta.4 (preparada, sin publicar; en npm está la 5.0.0-beta.3) es una beta pública experimental.</p>
       </div>
 
       <h2>Tres cosas distintas</h2>
@@ -2437,17 +2649,26 @@ Instrucciones para el modelo...</code></pre>
       <table>
         <thead><tr><th>Perfil</th><th>Herramientas</th></tr></thead>
         <tbody>
-          <tr><td><code>completo</code> (por defecto)</td><td><code>ejecutar_pruebas</code> (sin argumentos: ejecuta el comando que Fragua detecta, en el entorno aislado), <code>leer_archivo</code> (hasta 256 KB) y <code>escribir_archivo</code> (hasta 1 MB, con respaldo; rol <code>implementacion</code> o <code>pruebas</code>)</td></tr>
-          <tr><td><code>verificacion</code></td><td>Solo <code>verificar</code>, sin lectura, escritura ni gasto</td></tr>
+          <tr><td><code>completo</code> (por defecto)</td><td><code>ejecutar_pruebas</code> (sin argumentos: ejecuta el comando que Fragua detecta, en el entorno aislado), <code>leer_archivo</code> (hasta 256 KB), <code>escribir_archivo</code> (hasta 1 MB, con respaldo; rol <code>implementacion</code> o <code>pruebas</code>) y <code>estado</code> (en qué paso está el cambio; solo lectura)</td></tr>
+          <tr><td><code>verificacion</code></td><td>Solo <code>verificar</code>, sin lectura, escritura ni gasto. Con <code>demostrar_cambio: true</code> hace el examen de <code>fragua comprobar</code></td></tr>
           <tr><td><code>guardian</code></td><td>Solo <code>guardian_evaluar</code>: dice si el guardián permitiría o bloquearía una acción. Es <strong>consultivo</strong>, no una barrera</td></tr>
         </tbody>
       </table>
       <ul>
-        <li>Se configura en el cliente, por ejemplo con Claude Code: <code>claude mcp add forge -- fragua mcp</code>. <code>fragua</code> debe estar instalado y en el <code>PATH</code>; si tu cliente no lo encuentra, usa <code>node</code> y la ruta de <code>cli/index.js</code>. No se ha probado el arranque desde un cliente MCP real en Windows.</li>
+        <li>Se configura en el cliente, por ejemplo con Claude Code: <code>claude mcp add forge -- fragua mcp</code>. <code>fragua</code> debe estar instalado y en el <code>PATH</code>; si tu cliente no lo encuentra, usa <code>node</code> y la ruta de <code>cli/index.js</code>. Comprobado sin modelo con Gemini CLI 0.71.1 y Codex 0.172.0; falta una sesión con un modelo.</li>
         <li>Rechaza las mismas rutas que el ciclo (fuera del proyecto, <code>.git</code>, <code>.sdd</code>, <code>.claude</code>, <code>node_modules</code>, secretos, enlaces simbólicos) y no aplica cambios en dependencias o configuración que otras herramientas ejecutan solas: exigen revisión humana.</li>
         <li><code>ejecutar_pruebas</code> necesita <strong>Docker</strong>; sin Docker devuelve un error y no ejecuta nada en tu equipo. Solo una ejecución a la vez por proyecto, compartida con el ciclo.</li>
-        <li>Exponerlo por HTTP fuera de la máquina exige un secreto de 32 caracteres o más en <code>FRAGUA_MCP_TOKEN</code> y un proxy TLS delante; sin OAuth. Comprobado sin modelo con Gemini CLI 0.71.1 y Codex 0.172.0.</li>
+        <li>Exponerlo por HTTP fuera de la máquina exige un secreto de 32 caracteres o más en <code>FRAGUA_MCP_TOKEN</code> y un proxy TLS delante; sin OAuth.</li>
         <li>El interruptor <code>FRAGUA_MCP_CICLO=apagado</code> (o un valor no reconocido) hace que ninguna herramienta ejecute.</li>
+      </ul>
+
+      <h2>El veredicto en integración continua</h2>
+      <p>Un flujo reutilizable de GitHub Actions (<code>.github/workflows/verificar-reutilizable.yml</code>) y una plantilla de GitLab CI (<code>templates/veredicto-fragua.yml</code>) ejecutan <code>fragua comprobar</code> sobre una solicitud de cambio, comparada con su base.</p>
+      <ul>
+        <li>En la beta.4 no basta con que las pruebas pasen: si no demuestran el cambio, sale en rojo. Con <code>demostrar: false</code> solo se ejecutan, como hasta la beta.3.</li>
+        <li>Una solicitud que solo toca documentación da <code>no_aplicable</code> y código 0 si las pruebas pasan.</li>
+        <li>Sin base con la que comparar, o con el historial recortado, termina con 1 sin ejecutar nada.</li>
+        <li><strong>Nunca se ha ejecutado en GitHub ni en GitLab.</strong> Cómo se configura: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/verificar-en-ci.md">verificar-en-ci.md</a>.</li>
       </ul>
 
       <h2>Los MCP de tu herramienta</h2>
@@ -2489,10 +2710,10 @@ Instrucciones para el modelo...</code></pre>
       <p><strong>El modo de escritura se concede en el entorno de quien ejecuta, no en el proyecto:</strong> <code>comentar</code> y <code>proponer</code> en el archivo son una petición; solo valen si en tu entorno defines <code>FRAGUA_INTEGRACIONES_ESCRITURA</code> con los proveedores. Un GitLab autoalojado o un sitio de Jira solo reciben credenciales si lo autorizas tú en <code>FRAGUA_INTEGRACIONES_HOSTS</code>. <code>FRAGUA_INTEGRACIONES=apagado</code> detiene toda operación posterior, pero no cancela una petición que ya salió.</p>
       <h3>Flujo: leer, ciclo, publicar, aprobar</h3>
       <pre><code class="text">fragua integraciones leer github org/repo#123
-fragua run --motor ciclo --tasks .sdd/integraciones/entrada/&lt;id&gt;.tareas.json
+fragua run --tasks .sdd/integraciones/entrada/&lt;id&gt;.tareas.json
 fragua integraciones publicar &lt;id&gt; --tipo comentario|propuesta
 fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
-      <p><code>publicar</code> arma la publicación desde el estado del ciclo y la deja pendiente con vista previa; no escribe en la plataforma. <strong>Toda escritura exige un paso de aprobación con la huella de lo mostrado.</strong> Fragua no comprueba quién teclea la orden: en una herramienta con hooks, el guardián intenta impedir que el agente apruebe una publicación o encienda el interruptor (es una red de seguridad, no un límite, y no se ha visto bloquear dentro de una sesión real), y sin hooks, o por una forma indirecta, no hay quien lo impida. Las historias de una especificación (solo GitHub) siguen el mismo paso: <code>fragua integraciones historias</code> simula, con <code>--preparar</code> deja las que faltan pendientes, y se crean con <code>aprobar</code>.</p>
+      <p><code>publicar</code> arma la publicación desde el estado del ciclo y la deja pendiente con vista previa; no escribe en la plataforma. <strong>Toda escritura exige un paso de aprobación con la huella de lo mostrado.</strong> Fragua no comprueba quién teclea la orden: en una herramienta con hooks, el guardián intenta impedir que el agente apruebe una publicación o encienda el interruptor (es una red de seguridad, no un límite; se le vio bloquear en sesiones sin interfaz, no en una interactiva), y sin hooks, o por una forma indirecta, no hay quien lo impida. Las historias de una especificación (solo GitHub) siguen el mismo paso: <code>fragua integraciones historias</code> simula, con <code>--preparar</code> deja las que faltan pendientes, y se crean con <code>aprobar</code>.</p>
       <h3>Límites</h3>
       <ul>
         <li><strong>Nada probado contra una plataforma real.</strong> Los servidores falsos siguen ejemplos inventados, no capturas. Hay pruebas opt-in con cuentas reales escritas y no ejecutadas.</li>
@@ -2512,7 +2733,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <p class="lead">Which external services Fragua can connect with: its own MCP server, the MCPs of your coding tool and the integrations with GitHub, GitLab and Jira. It summarizes <a href="https://github.com/carlos060798/FORGE/blob/main/docs/INTEGRACIONES.md">INTEGRACIONES.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/integraciones-externas.md">integraciones-externas.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/servidor-mcp.md">servidor-mcp.md</a> (Spanish).</p>
 
       <div class="callout warn">
-        <p><strong>Everything tested only against doubles.</strong> The GitHub, GitLab and Jira integrations are implemented in code, <strong>off by default</strong> and tested only against simulated servers; no operation has been run against a real account. The <code>github-connect</code> and <code>vercel-deploy</code> skills were tested with doubles, not against the services, and not in a real tool. Fragua is experimental: 5.0.0-beta.1 is a public experimental beta.</p>
+        <p><strong>Everything tested only against doubles.</strong> The GitHub, GitLab and Jira integrations are implemented in code, <strong>off by default</strong> and tested only against simulated servers; no operation has been run against a real account. The <code>github-connect</code> and <code>vercel-deploy</code> skills were tested with doubles, not against the services, and not in a real tool. Fragua is experimental: 5.0.0-beta.4 (prepared, not yet on npm; npm has 5.0.0-beta.3) is a public experimental beta.</p>
       </div>
 
       <h2>Three different things</h2>
@@ -2530,17 +2751,26 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <table>
         <thead><tr><th>Profile</th><th>Tools</th></tr></thead>
         <tbody>
-          <tr><td><code>completo</code> (default)</td><td><code>ejecutar_pruebas</code> (no arguments: runs the command Fragua detects, in the isolated environment), <code>leer_archivo</code> (up to 256 KB) and <code>escribir_archivo</code> (up to 1 MB, with a backup; role <code>implementacion</code> or <code>pruebas</code>)</td></tr>
-          <tr><td><code>verificacion</code></td><td>Only <code>verificar</code>, with no reading, writing or spending</td></tr>
+          <tr><td><code>completo</code> (default)</td><td><code>ejecutar_pruebas</code> (no arguments: runs the command Fragua detects, in the isolated environment), <code>leer_archivo</code> (up to 256 KB), <code>escribir_archivo</code> (up to 1 MB, with a backup; role <code>implementacion</code> or <code>pruebas</code>) and <code>estado</code> (which step the change is at; read-only)</td></tr>
+          <tr><td><code>verificacion</code></td><td>Only <code>verificar</code>, with no reading, writing or spending. With <code>demostrar_cambio: true</code> it runs the same check as <code>fragua comprobar</code></td></tr>
           <tr><td><code>guardian</code></td><td>Only <code>guardian_evaluar</code>: says whether the guardian would allow or block an action. It is <strong>advisory</strong>, not a barrier</td></tr>
         </tbody>
       </table>
       <ul>
-        <li>It is configured in the client, for example with Claude Code: <code>claude mcp add forge -- fragua mcp</code>. <code>fragua</code> must be installed and on the <code>PATH</code>; if your client cannot find it, use <code>node</code> and the path of <code>cli/index.js</code>. Startup from a real MCP client on Windows has not been tried.</li>
+        <li>It is configured in the client, for example with Claude Code: <code>claude mcp add forge -- fragua mcp</code>. <code>fragua</code> must be installed and on the <code>PATH</code>; if your client cannot find it, use <code>node</code> and the path of <code>cli/index.js</code>. Checked without a model with Gemini CLI 0.71.1 and Codex 0.172.0; a session with a model is missing.</li>
         <li>It rejects the same paths as the cycle (outside the project, <code>.git</code>, <code>.sdd</code>, <code>.claude</code>, <code>node_modules</code>, secrets, symbolic links) and does not apply changes to dependencies or configuration that other tools run on their own: they require human review.</li>
         <li><code>ejecutar_pruebas</code> needs <strong>Docker</strong>; without Docker it returns an error and runs nothing on your computer. Only one run at a time per project, shared with the cycle.</li>
-        <li>Exposing it over HTTP beyond the machine requires a secret of 32 characters or more in <code>FRAGUA_MCP_TOKEN</code> and a TLS proxy in front; no OAuth. Checked without a model with Gemini CLI 0.71.1 and Codex 0.172.0.</li>
+        <li>Exposing it over HTTP beyond the machine requires a secret of 32 characters or more in <code>FRAGUA_MCP_TOKEN</code> and a TLS proxy in front; no OAuth.</li>
         <li>The <code>FRAGUA_MCP_CICLO=apagado</code> switch (or an unrecognized value) makes every tool refuse to run.</li>
+      </ul>
+
+      <h2>The verdict in continuous integration</h2>
+      <p>A reusable GitHub Actions workflow (<code>.github/workflows/verificar-reutilizable.yml</code>) and a GitLab CI template (<code>templates/veredicto-fragua.yml</code>) run <code>fragua comprobar</code> on a change request, compared with its base.</p>
+      <ul>
+        <li>In beta.4 it is not enough for the tests to pass: if they do not prove the change, it comes out red. With <code>demostrar: false</code> they are only run, as up to beta.3.</li>
+        <li>A request that only touches documentation gives <code>no_aplicable</code> and code 0 if the tests pass.</li>
+        <li>With no base to compare against, or with a truncated history, it ends with 1 without running anything.</li>
+        <li><strong>It has never run on GitHub or GitLab.</strong> How to set it up: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/verificar-en-ci.md">verificar-en-ci.md</a> (Spanish).</li>
       </ul>
 
       <h2>Your tool's MCPs</h2>
@@ -2582,10 +2812,10 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <p><strong>Write mode is granted in the environment of whoever runs it, not in the project:</strong> <code>comentar</code> and <code>proponer</code> in the file are a request; they only count if you define <code>FRAGUA_INTEGRACIONES_ESCRITURA</code> with the providers in your environment. A self-hosted GitLab or a Jira site only receives credentials if you authorize it in <code>FRAGUA_INTEGRACIONES_HOSTS</code>. <code>FRAGUA_INTEGRACIONES=apagado</code> stops every later operation, but does not cancel a request that already went out.</p>
       <h3>Flow: read, cycle, publish, approve</h3>
       <pre><code class="text">fragua integraciones leer github org/repo#123
-fragua run --motor ciclo --tasks .sdd/integraciones/entrada/&lt;id&gt;.tareas.json
+fragua run --tasks .sdd/integraciones/entrada/&lt;id&gt;.tareas.json
 fragua integraciones publicar &lt;id&gt; --tipo comentario|propuesta
 fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
-      <p><code>publicar</code> builds the publication from the cycle's state and leaves it pending with a preview; it does not write to the platform. <strong>Every write requires an approval step with the fingerprint of what was shown.</strong> Fragua does not check who types the command: in a tool with hooks, the guardian tries to stop the agent from approving a publication or switching the switch on (it is a safety net, not a boundary, and it has not been seen blocking inside a real session), and without hooks, or through an indirect route, nothing stops it. A specification's stories (GitHub only) follow the same step: <code>fragua integraciones historias</code> simulates, with <code>--preparar</code> it leaves the missing ones pending, and they are created with <code>aprobar</code>.</p>
+      <p><code>publicar</code> builds the publication from the cycle's state and leaves it pending with a preview; it does not write to the platform. <strong>Every write requires an approval step with the fingerprint of what was shown.</strong> Fragua does not check who types the command: in a tool with hooks, the guardian tries to stop the agent from approving a publication or switching the switch on (it is a safety net, not a boundary; it was seen blocking in sessions without an interface, not in an interactive one), and without hooks, or through an indirect route, nothing stops it. A specification's stories (GitHub only) follow the same step: <code>fragua integraciones historias</code> simulates, with <code>--preparar</code> it leaves the missing ones pending, and they are created with <code>aprobar</code>.</p>
       <h3>Limits</h3>
       <ul>
         <li><strong>Nothing tested against a real platform.</strong> The fake servers follow invented examples, not captures. Opt-in tests with real accounts are written and not run.</li>
@@ -2608,7 +2838,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <p class="lead">Por dónde empezar y qué falta por hacer, ordenado como lo ordena el proyecto. Resume <a href="https://github.com/carlos060798/FORGE/blob/main/docs/0-INDICE.md">0-INDICE.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/roadmap.md">roadmap.md</a> y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">PLAN-DE-MEJORAS.md</a>. Si algo difiere de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>, manda ese documento.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua es experimental.</strong> Es una beta pública experimental (5.0.0-beta.1) mantenida por una sola persona, sin soporte garantizado. Las órdenes, los archivos y los formatos pueden cambiar de una versión a la siguiente. No la uses en producción ni sobre código que no tengas guardado en otro sitio. La hoja de ruta es una lista de intenciones, <strong>sin fechas ni promesas</strong>.</p>
+        <p><strong>Fragua es experimental.</strong> Es una beta pública experimental (5.0.0-beta.4, preparada y sin publicar; en npm está la 5.0.0-beta.3) mantenida por una sola persona, sin soporte garantizado. Las órdenes, los archivos y los formatos pueden cambiar de una versión a la siguiente. No la uses en producción ni sobre código que no tengas guardado en otro sitio. La hoja de ruta es una lista de intenciones, <strong>sin fechas ni promesas</strong>.</p>
       </div>
 
       <h2>Cómo empezar: la ruta recomendada</h2>
@@ -2620,6 +2850,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
         <li><a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md">Quiero integrarlo en mi equipo</a>: la puerta de quien programa.</li>
         <li><a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">PRIMEROS-15-MINUTOS.md</a>: de la instalación a la primera tarea con un modelo real, con los datos que escribe Fragua y cómo se quitan.</li>
       </ol>
+      <p>Con ejemplos completos, según lo que quieras hacer: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/CASOS-DE-USO.md">CASOS-DE-USO.md</a>.</p>
       <p>Dentro de este sitio, la <a href="#planes-uso">guía de planes de uso</a> ayuda a elegir el camino y <a href="#capacidades">Capacidades</a> dice qué hace y qué no.</p>
 
       <h2>Qué está probado y qué no</h2>
@@ -2634,7 +2865,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
           <tr><td>GitHub, GitLab y Jira</td><td>Solo contra servicios simulados; ninguna cuenta real</td></tr>
           <tr><td>Camino para quien no programa</td><td>No se ha probado con personas</td></tr>
           <tr><td>Revisión independiente</td><td>No la hay para esta beta</td></tr>
-          <tr><td>Publicación en npm</td><td>Sin publicar al comprobarlo (<code>E404</code>); repite <code>npm view fragua version</code> el día que quieras instalarla</td></tr>
+          <tr><td>Publicación en npm</td><td>La 5.0.0-beta.3, desde el 2026-12-28. La beta.4 está preparada y sin publicar; repite <code>npm view fragua version</code> el día que quieras instalarla</td></tr>
           <tr><td>Equipos de varias personas</td><td>No hay funciones de equipo</td></tr>
         </tbody>
       </table>
@@ -2644,7 +2875,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <ol>
         <li><strong>CI verde en Linux y Windows (en curso).</strong> Hay trabajos de integración continua escritos. Falta comprobar la CI de GitHub en Linux sobre los commits de la beta; leer sus registros exige la sesión del dueño.</li>
         <li><strong>Puerta de entrada corta (en curso).</strong> Perfil de instalación <code>esencial</code>, preajuste <code>lean</code> por defecto y un «Siguiente paso» en el diagnóstico. Falta medir con personas cuánto se tarda: el objetivo es 15 minutos y nunca se ha medido.</li>
-        <li><strong>Beta publicada con la etiqueta <code>beta</code>.</strong> Publicar y anunciar son pasos del dueño. La beta sale con una brecha declarada: no existe un conjunto de tareas reales con su tasa de éxito ni la comparación del gasto calculado con el facturado.</li>
+        <li><strong>Beta publicada con la etiqueta <code>beta</code>.</strong> La 5.0.0-beta.3 está en npm; la beta.4, preparada. Publicar y anunciar son pasos del dueño. La beta sale con una brecha declarada: no existe un conjunto de tareas reales con su tasa de éxito ni la comparación del gasto calculado con el facturado.</li>
         <li><strong>Uso real (planificado).</strong> Usar Fragua en proyectos reales, anotar tiempo, gasto y fallos con datos y publicar los resultados sean cuales sean. Hay una <a href="https://github.com/carlos060798/FORGE/blob/main/docs/uso-real/PLANTILLA.md">plantilla de registro</a>.</li>
       </ol>
       <h3>Agnosticismo del anfitrión (en curso, sin destinos nuevos)</h3>
@@ -2655,8 +2886,8 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <table>
         <thead><tr><th>Línea</th><th>Estado</th></tr></thead>
         <tbody>
-          <tr><td>Equipos pequeños y ciclo en integración continua</td><td>Planificado: solo especificación en borrador; necesita decisión del dueño</td></tr>
-          <tr><td>Aislamiento opcional (nivel base sin Docker)</td><td>Necesita decisión del dueño: cambia una garantía. Nada implementado</td></tr>
+          <tr><td>Equipos pequeños y ciclo en integración continua</td><td>Planificado: solo especificación en borrador; necesita decisión del dueño. Lo que ya existe es el <a href="#integraciones">veredicto</a>, sin ejecutar en GitHub ni GitLab</td></tr>
+          <tr><td>Aislamiento opcional (nivel base sin Docker)</td><td>Necesita decisión del dueño: cambia una garantía. Esa especificación no está implementada; hoy se elige con <code>pruebas_en: equipo</code> o, al comprobar, <code>--sin-aislar</code></td></tr>
           <tr><td>Ciclo desde otros anfitriones por MCP</td><td>En curso: solo <code>verificar</code> por MCP, sin gasto, está implementado</td></tr>
           <tr><td>Varios proveedores de modelos</td><td>En curso: batería de conformidad con servidores falsos; sin probar con un modelo real en OpenAI, Ollama y Gemini</td></tr>
           <tr><td>Integraciones con GitHub, GitLab y Jira</td><td>En curso; no probado con cuentas reales (<a href="#integraciones">Integraciones</a>)</td></tr>
@@ -2689,7 +2920,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <p class="lead">Where to start and what is still to do, ordered the way the project orders it. It summarizes <a href="https://github.com/carlos060798/FORGE/blob/main/docs/0-INDICE.md">0-INDICE.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/roadmap.md">roadmap.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">PLAN-DE-MEJORAS.md</a> (Spanish). If anything differs from <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>, that document prevails.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua is experimental.</strong> It is a public experimental beta (5.0.0-beta.1) maintained by one person, with no guaranteed support. Commands, files and formats may change from one version to the next. Do not use it in production or on code you have not saved elsewhere. The roadmap is a list of intentions, <strong>with no dates or promises</strong>.</p>
+        <p><strong>Fragua is experimental.</strong> It is a public experimental beta (5.0.0-beta.4, not yet on npm; npm has 5.0.0-beta.3) maintained by one person, with no guaranteed support. Commands, files and formats may change from one version to the next. Do not use it in production or on code you have not saved elsewhere. The roadmap is a list of intentions, <strong>with no dates or promises</strong>.</p>
       </div>
 
       <h2>How to start: the recommended route</h2>
@@ -2701,6 +2932,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
         <li><a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md">Quiero integrarlo en mi equipo</a> (I want to bring it into my team): the door for people who program.</li>
         <li><a href="https://github.com/carlos060798/FORGE/blob/main/docs/PRIMEROS-15-MINUTOS.md">PRIMEROS-15-MINUTOS.md</a>: from installation to the first task with a real model, including what data Fragua writes and how to remove it.</li>
       </ol>
+      <p>With complete examples, by what you want to do: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/CASOS-DE-USO.md">CASOS-DE-USO.md</a>.</p>
       <p>Inside this site, the <a href="#planes-uso">usage plans guide</a> helps you pick a path and <a href="#capacidades">Capabilities</a> says what it does and does not do.</p>
 
       <h2>What is tested and what is not</h2>
@@ -2715,7 +2947,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
           <tr><td>GitHub, GitLab and Jira</td><td>Only against simulated services; no real account</td></tr>
           <tr><td>Path for people who do not program</td><td>Not tested with people</td></tr>
           <tr><td>Independent review</td><td>There is none for this beta</td></tr>
-          <tr><td>npm publication</td><td>Not published when last checked (<code>E404</code>); repeat <code>npm view fragua version</code> the day you want to install it</td></tr>
+          <tr><td>npm publication</td><td>5.0.0-beta.3, since 2026-12-28. Beta.4 is prepared but not on npm yet; repeat <code>npm view fragua version</code> the day you want to install it</td></tr>
           <tr><td>Multi-person teams</td><td>No team features</td></tr>
         </tbody>
       </table>
@@ -2725,7 +2957,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <ol>
         <li><strong>Green CI on Linux and Windows (in progress).</strong> Continuous-integration jobs are written. What is missing is checking GitHub's CI on Linux over the beta commits; reading its logs needs the owner's session.</li>
         <li><strong>Short entry door (in progress).</strong> The <code>esencial</code> install profile, the <code>lean</code> preset by default and a "next step" in the diagnosis. What is missing is measuring with people how long it takes: the goal is 15 minutes and it has never been measured.</li>
-        <li><strong>Beta published with the <code>beta</code> tag.</strong> Publishing and announcing are the owner's steps. The beta goes out with a declared gap: there is no set of real tasks with its success rate, nor a comparison of estimated against billed cost.</li>
+        <li><strong>Beta published with the <code>beta</code> tag.</strong> 5.0.0-beta.3 is on npm; beta.4 is prepared. Publishing and announcing are the owner's steps. The beta goes out with a declared gap: there is no set of real tasks with its success rate, nor a comparison of estimated against billed cost.</li>
         <li><strong>Real use (planned).</strong> Use Fragua on real projects, record time, cost and failures with data, and publish the results whatever they are. There is a <a href="https://github.com/carlos060798/FORGE/blob/main/docs/uso-real/PLANTILLA.md">logging template</a>.</li>
       </ol>
       <h3>Host agnosticism (in progress, no new targets)</h3>
@@ -2736,8 +2968,8 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <table>
         <thead><tr><th>Line</th><th>Status</th></tr></thead>
         <tbody>
-          <tr><td>Small teams and the cycle in continuous integration</td><td>Planned: specification only, in draft; needs an owner decision</td></tr>
-          <tr><td>Optional isolation (a base level without Docker)</td><td>Needs an owner decision: it changes a guarantee. Nothing implemented</td></tr>
+          <tr><td>Small teams and the cycle in continuous integration</td><td>Planned: specification only, in draft; needs an owner decision. What already exists is the <a href="#integraciones">verdict</a>, not yet run on GitHub or GitLab</td></tr>
+          <tr><td>Optional isolation (a base level without Docker)</td><td>Needs an owner decision: it changes a guarantee. That specification is not implemented; today you choose with <code>pruebas_en: equipo</code> or, when checking, <code>--sin-aislar</code></td></tr>
           <tr><td>The cycle from other hosts over MCP</td><td>In progress: only <code>verificar</code> over MCP, with no spending, is implemented</td></tr>
           <tr><td>Several model providers</td><td>In progress: a conformance suite with fake servers; not tried with a real model on OpenAI, Ollama and Gemini</td></tr>
           <tr><td>GitHub, GitLab and Jira integrations</td><td>In progress; not tested with real accounts (<a href="#integraciones">Integrations</a>)</td></tr>

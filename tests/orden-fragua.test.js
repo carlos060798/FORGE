@@ -82,13 +82,15 @@ describe("CA-002: el diagnóstico y la instalación lo dicen", () => {
     const cwd = temporal("fragua-orden-"), env = sinFragua();
     const i = ejecutar(cwd, env, ["init"]);
     assert.equal(i.status, 0, i.salida);
-    assert.match(i.salida, /La orden «fragua» no se encuentra[\s\S]*Qué hacer:/);
+    // La pantalla corta lo dice con otras palabras; el diagnóstico conserva el detalle (spec 2026-12-29-una-sola-puerta-de-entrada)
+    assert.match(i.salida, /no encuentra la orden «fragua»[^\n]*\n\s+Qué hacer:[^\n]*npm install/);
     const d = ejecutar(cwd, env, ["doctor"]);
     const trozo = /La orden «fragua» no se encuentra[^\n]*\n\s+Qué hacer:[^\n]*/.exec(d.salida)?.[0] ?? "";
     assert.match(trozo, /\d+ órdenes y skills instaladas/);
     assert.match(trozo, /npm install --save-dev/);
     assert.match(trozo, /node "[^"]*cli\/index\.js"/);
-    assert.match(trozo, /no está publicado/);
+    assert.match(trozo, /npm install -g fragua@beta/);
+    assert.doesNotMatch(trozo, /no está publicado/);
   });
 
   test("CA-002-01: un servidor MCP declarado con esa orden se nombra", () => {

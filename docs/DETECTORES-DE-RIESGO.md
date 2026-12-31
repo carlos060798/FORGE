@@ -14,7 +14,7 @@ Corpus: [`tests/corpus/disparadores.json`](https://github.com/carlos060798/FORGE
 |---|---|---|---|---|
 | personales | 2 | 0 | 2 | 0 |
 | pagos | 10 | 6 | 4 | 0 |
-| auth | 7 | 7 | 0 | 2 |
+| auth | 7 | 7 | 0 | 1 |
 | borrado | 1 | 1 | 0 | 0 |
 | publico | 4 | 3 | 1 | 0 |
 
@@ -26,7 +26,7 @@ La misma cifra, legible por la comprobación (`tests/modos-corpus.test.js`):
   "por_dato": {
     "personales": { "esperados": 2, "detectados": 0, "no_detectados": 2, "falsas_alarmas": 0 },
     "pagos": { "esperados": 10, "detectados": 6, "no_detectados": 4, "falsas_alarmas": 0 },
-    "auth": { "esperados": 7, "detectados": 7, "no_detectados": 0, "falsas_alarmas": 2 },
+    "auth": { "esperados": 7, "detectados": 7, "no_detectados": 0, "falsas_alarmas": 1 },
     "borrado": { "esperados": 1, "detectados": 1, "no_detectados": 0, "falsas_alarmas": 0 },
     "publico": { "esperados": 4, "detectados": 3, "no_detectados": 1, "falsas_alarmas": 0 }
   }
@@ -41,7 +41,6 @@ La misma cifra, legible por la comprobación (`tests/modos-corpus.test.js`):
 
 ## Falsas alarmas
 
-- Una variable de entorno cuyo nombre contiene `AUTH` aunque hable de autoría (`AUTHOR_NAME`).
 - Una librería de contraseñas usada en un script local.
 
 Ante una falsa alarma, la salida es subir a `mvp` o quitar lo que la dispara: ningún comando permite ignorarla.

@@ -207,7 +207,7 @@ Ya entiendes cómo funciona la fábrica. Ahora es momento de usarla.
 
 ### Si nunca lo has usado
 
-**Recomendación:** Lee primero [EJEMPLO-API-REST.md](../EJEMPLO-API-REST.md). Verás exactamente qué escribes y qué responde Claude, sin sorpresas.
+**Recomendación:** Lee primero [CASOS-DE-USO.md](../CASOS-DE-USO.md). Verás exactamente qué escribes y qué responde Claude, sin sorpresas.
 
 Luego: Escribe `/sdd.constitucion` en Claude Code y sigue las preguntas (son amigables).
 

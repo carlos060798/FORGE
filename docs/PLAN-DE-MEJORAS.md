@@ -3,7 +3,7 @@
 > **Fragua es experimental.** No la uses en producción ni sobre código que no puedas perder. Qué es, qué hace y qué no, con simulaciones: [QUE-ES-FRAGUA.md](QUE-ES-FRAGUA.md).
 
 > Tipo: Explicación
-> Última revisión: 2026-12-05
+> Última revisión: 2026-12-30 (la fila F7 y las mejoras anotadas, contra el código de la 5.0.0-beta.4; el resto, 2026-12-05)
 > Para quien va a probar la beta, programe o no.
 
 > **Estado (2026-12-06): vigente.** Las herramientas objetivo de esta beta son Claude Code y Codex CLI; las demás son experimentales o no se han probado en una sesión real ([SOPORTE-POR-HERRAMIENTA.md](SOPORTE-POR-HERRAMIENTA.md)). Si algo difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md), manda esa página.
@@ -36,7 +36,7 @@ Probado con pruebas automáticas, casi todo solo en **Windows 11**. Windows 10 e
 | Un **modelo real** | **No se ha medido ninguno**: no sabemos cuántas tareas resuelve, cuánto tarda ni si el gasto calculado coincide con la factura. Hubo ejecuciones sueltas, anteriores a la beta, en tareas pequeñas |
 | **Linux** | Experimental. Las pruebas automáticas se pasaron el 2026-12-05 en un contenedor, sin Docker dentro; no se ha usado de verdad ni se ha visto la integración continua sobre esta beta |
 | **macOS** | Sin probar. Hay un trabajo de integración continua preparado que no bloquea y no se ha ejecutado |
-| Herramientas de código | **Ninguna probada de principio a fin con un modelo.** El guardián nuevo para Claude Code no se ha visto actuar en una sesión real |
+| Herramientas de código | **Ninguna probada de principio a fin con un modelo.** El guardián de Claude Code solo se vio actuar en sesiones sin interfaz |
 | GitHub, GitLab y Jira | Solo contra servicios **simulados**. Ninguna cuenta real |
 | Camino para quien no programa | No se ha probado con personas |
 | **Revisión independiente** | **No la hay para esta beta.** Quien escribió los cambios (agentes de inteligencia artificial) también los comprobó, y las especificaciones siguen sin aprobar por una persona |
@@ -57,9 +57,45 @@ Hay partes que declaramos expresamente como experimentales, entre ellas la integ
 | F4. Herramientas y conexiones | Conexión con otras aplicaciones por red según el protocolo vigente, y puesta al día de lo que se instala para cada herramienta de código | Incluida; la conexión se probó en local y las herramientas se contrastaron con su documentación, **sin ejecutarlas** |
 | F5. Integraciones | GitLab, permisos limitados en Jira, historias como incidencias de GitHub | Incluida, **solo probada con servicios simulados** |
 | F6. Método y medición | No aprobar con dudas abiertas; revisión opcional del cambio y trazas para observabilidad (apagadas de serie); métricas de entrega con los datos que tú anotes; guía para Scrum y Kanban | Incluida; sin probar con un modelo real ni con un equipo |
-| F7. Calidad y otras plataformas | Código más ordenado, Linux completo y pruebas en macOS | **No se ha hecho** en lo principal: las funciones centrales del guardián y del diagnóstico siguen sin partir ni caracterizar, las reglas del guardián han crecido mucho, el tipado estricto apenas mejoró (de 918 a 905 avisos) y macOS sigue sin ejecutar. Sí se midió Linux, solo en un contenedor |
+| F7. Calidad y otras plataformas | Código más ordenado, Linux completo y pruebas en macOS | **No se ha hecho** en lo principal: las funciones centrales del guardián y del diagnóstico siguen sin partir ni caracterizar, las reglas del guardián han crecido mucho, el tipado estricto apenas mejoró (de 918 a 905 avisos al preparar la beta; 800 el 2026-12-30) y macOS sigue sin ejecutar. Sí se midió Linux, solo en un contenedor |
 
 La idea es publicar versiones beta sucesivas a medida que las fases se cierren. El orden puede cambiar.
+
+## Mejoras anotadas
+
+Salen de pruebas de uso. Están **anotadas**, y salvo donde se dice otra cosa, no hechas. Cada una empezará por su especificación.
+
+### Que no haya que cambiar de carpeta (anotada el 2026-12-08)
+
+Qué se vio: Fragua se instaló en una subcarpeta y en el editor estaba abierta la carpeta de arriba. Los comandos `/sdd.*` no aparecieron. Además, el aviso «Siguiente paso: /sdd.planificar en Claude Code» se escribió en la terminal, como si fuera una orden.
+
+Qué se quiere: la carpeta abierta en el editor es la raíz del proyecto, y allí quedan los comandos, el guardián y las especificaciones.
+
+- Al instalar un proyecto nuevo, crear su carpeta y ofrecer abrirla en el editor.
+- Si se instala en una subcarpeta de un repositorio, proponer su raíz y preguntar.
+- Terminar la instalación diciendo qué carpeta abrir, y que los comandos `/sdd.*` van en el chat y no en la terminal.
+- Que el diagnóstico avise cuando hay instalaciones en subcarpetas y ninguna en la raíz.
+- Por comprobar: si al abrir la carpeta de arriba tampoco se carga el guardián de la subcarpeta. No se ha probado.
+
+Fuera de esta beta: varios proyectos dentro de una misma carpeta con uno activo, porque cambia cómo funcionan las aprobaciones y el guardián.
+
+### Lo que salió del consenso del 2026-12-08
+
+Está **anotado, no aprobado**.
+
+- Primero, cerrar huecos de gasto, evidencia y seguridad.
+- Que, cuando algo se detenga, diga por qué. Hecho en parte.
+- Que el plan que apruebas llegue a quien escribe el código. Hecho en parte.
+- Menos pasos y una sola firma. La firma única ya existe: `fragua aprobar spec` cubre especificación, plan y tareas.
+- Elegir la tecnología según lo que necesitas, o decidirla tú si sabes cuál quieres.
+- Pantallas mejores, comprobadas de verdad.
+
+### Lo que salió de la ronda «Fragua 2.0» (2026-12-08)
+
+Una evaluación externa se comparó con el consenso anterior. El resultado es un plan en entregas, de garantías a diseño, **propuesto y no aprobado**.
+
+- Siete correcciones pequeñas se aplicaron y van en npm desde la 5.0.0-beta.3: la exportación deja de prometer compatibilidad con Spec Kit y OpenSpec, el servidor de herramientas respeta las rutas que proteges, el panel comprueba el puerto y avisa si no abre el navegador, y otras cuatro de menor alcance.
+- Lo demás sigue el orden de arriba: primero garantías, después textos y versión estable, y luego flujo, tecnología, diseño y catálogo.
 
 ## Cómo influye tu opinión (tu review)
 

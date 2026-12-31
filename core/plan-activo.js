@@ -4,9 +4,9 @@
  * (spec 2026-12-04-recorrido-por-comandos-sin-atascos). Se mira el archivo, no lo que diga `.sdd/estado.json`: el campo
  * `plan_activo` lo puede escribir cualquiera con acceso al estado. No juzga la calidad del plan.
  */
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
-import { specActivaDeEstado, specDeEstado } from './aprobaciones-identidad.js';
+import { specActivaDeEstado, specDeEstado } from './aprobaciones-registro.js';
 
 const COMO = 'Escríbelo con la orden de planificar (sdd.planificar) y repite.';
 
@@ -25,6 +25,19 @@ export function tieneContenido(/** @type {string} */ texto) {
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/^[ \t]*(?:[-*>]|\d+\.)?[ \t]*\[[^\]]*\][ \t]*$/gm, '');
   return cuerpo.split('\n').some((l) => !/^\s*(#|```|~~~|-{3,}\s*$|$)/.test(l));
+}
+
+/**
+ * ¿Están escritas las tareas junto a la especificación activa? Solo orienta el siguiente paso: no mira la lista común del
+ * proyecto, que puede ser de otra especificación, ni juzga lo que contienen.
+ * @param {string} cwd @param {Record<string, any>} estado @returns {boolean}
+ */
+export function hayTareasDeLaSpec(cwd, estado) {
+  if (!specActivaDeEstado(estado) && !estado?.spec_draft_path) return false;
+  try {
+    const carpeta = dirname(specDeEstado(cwd, estado).ruta);
+    return ['tareas.md', 'tasks.md', '.estado-tareas.json'].some((n) => existsSync(join(carpeta, n)));
+  } catch { return false; }
 }
 
 /**

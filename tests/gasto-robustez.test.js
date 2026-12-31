@@ -79,7 +79,7 @@ describe("H13 — tiempo máximo por intento", () => {
 
   test("un fallo reintentable que no es por tiempo sigue reintentándose con la señal del intento", async () => {
     let n = 0;
-    const p = /** @type {any} */ ({ nombre: "anthropic", resolveModelId: () => "m", complete: async () => { n++; if (n === 1) throw new Error("503 no disponible"); return OK; } });
+    const p = /** @type {any} */ ({ nombre: "anthropic", resolveModelId: () => "m", complete: async () => { n++; if (n === 1) throw Object.assign(new Error("no disponible"), { status: 503 }); return OK; } });
     const a = new LlmAgentAdapter(def({ timeout_ms: 5000 }), "k", undefined, tmp(), p);
     const r = /** @type {any} */ (await a.execute({ cwd: tmp(), userPrompt: "u" }));
     assert.equal(r.ok, true);
@@ -187,15 +187,21 @@ describe("ciclo — consumo no informado, tope e intención", () => {
   test("N-06: 7 `continuar` seguidos tras un consumo no informado topan con el presupuesto, sin pagar sin fin", async () => {
     let reales = 0;
     const llamar = async () => { reales++; return { ok: true, output: "texto sin bloque", modelo: "claude-sonnet-4-6", proveedor: "anthropic", inputTokens: undefined, outputTokens: undefined }; };
-    const e = entorno(llamar, { presupuesto: { tope_usd: 0.004, umbral_degradacion_usd: 0.003, degradar_a: "escalon" } });
+    const e = entorno(llamar, {
+      presupuesto: { tope_usd: 0.004, umbral_degradacion_usd: 0.003, degradar_a: "escalon" },
+      // La respuesta, sin coste: si no, el máximo de una sola llamada ya no cabría en este tope y no se haría ninguna
+      precios: { "claude-sonnet-4-6": { input: 3e-6, output: 0 } },
+    });
+    /** @type {any} */ (e.ciclo).o.destino = () => ({ proveedor: "anthropic", modelo: "claude-sonnet-4-6" });
     let r = await e.ciclo.ejecutar(TAREA);
     assert.equal(r.estado.revision?.motivo, "infraestructura", "la primera vez se pausa por consumo no informado");
     assert.ok(e.ciclo.libro.total().usd > 0, "la llamada quedó anotada con una estimación, no en cero");
-    // Con el tope alcanzado, `continuar` ya no se acepta («el presupuesto sigue agotado») y no paga nada
+    // Con el tope alcanzado, `continuar` ya no se acepta («el presupuesto sigue agotado»); si la siguiente no cabe, vuelve a la pausa. No paga nada
     let rechazadas = 0;
     for (let i = 0; i < 7; i++) {
       try {
         r = await e.ciclo.ejecutar(TAREA, { decision: "continuar" });
+        if (r.estado.revision?.motivo === "presupuesto") rechazadas++;
       } catch (err) {
         assert.match(String(/** @type {Error} */ (err).message), /presupuesto sigue agotado/);
         rechazadas++;
@@ -203,7 +209,7 @@ describe("ciclo — consumo no informado, tope e intención", () => {
     }
     assert.ok(rechazadas > 0, "el tope acabó mordiendo");
     assert.ok(reales < 8, `llamadas reales ${reales}`);
-    assert.ok(e.ciclo.libro.total().usd >= 0.004, "el gasto anotado llega al tope");
+    assert.ok(e.ciclo.libro.total().usd <= 0.004, "el gasto anotado no pasa del tope");
 
     const lineas = readFileSync(join(e.cwd, ".sdd", "motor", "r1", "gasto.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     assert.ok(lineas.every((l) => l.estimado === true));

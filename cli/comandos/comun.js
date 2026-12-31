@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
-import { execSync } from "node:child_process";
+import { buscarPrograma } from "../../core/programas.js";
 import { PERFILES, perfilesQue } from "../../core/enrutador/perfiles.js";
 import { copiarArbol, copiarArchivo, crearArchivo, crearDirectorio, ErrorEnlace, escribirArchivo, leerArchivo } from "../../core/escritura-segura.js";
 
@@ -33,13 +33,30 @@ export function comandoParaDefinirVariable(nombre, plataforma = process.platform
 }
 
 export const info = (msg) => console.log(`${c.verde("✓")} ${msg}`);
+/** Lo que se dice pero no se ha comprobado, falta o se omite: sin ✓, que solo acompaña a lo hecho o comprobado. */
+export const nota = (/** @type {string} */ msg) => console.log(`· ${msg}`);
+
+/**
+ * La vista corta de `init` en la ruta guiada: mientras está activa, aquí se apunta lo que esa pantalla tiene que decir.
+ * `anadidos` y `conservados`: archivos que ya eran de la persona. null: se imprime todo, como siempre.
+ * `notas`: lo que hay que saber sin tener que hacer nada. `claudeDesde`: la versión que hace falta cuando no se pudo saber la instalada.
+ * @type {{ avisos: { msg: string, hacer?: string }[], notas: string[], claudeDesde: string | null, anadidos: Set<string>, conservados: Set<string> } | null}
+ */
+let corta = null;
+export const vistaCorta = () => corta;
+/** @param {typeof corta} v */
+export const fijarVistaCorta = (v) => { corta = v; };
 /**
  * Aviso: qué pasó y, en su propia línea, qué hacer (spec 2026-12-04-un-solo-nombre-y-avisos-accionables).
- * @param {string} msg @param {string} [hacer]
+ * `llano`: cómo se dice en la vista corta; null si allí lo cuenta otra línea. Sin él, el aviso sale tal cual: callarlo se decide a mano.
+ * @param {string} msg @param {string} [hacer] @param {{ que: string, hacer?: string } | null} [llano]
+ * @param {boolean} [enUnaLinea]  para una pantalla con muchos avisos
  */
-export const aviso = (msg, hacer) => {
-  console.log(`${c.amarillo("⚠")}  ${msg}`);
-  if (typeof hacer === "string" && hacer) console.log(`   Qué hacer: ${hacer}`);
+export const aviso = (msg, hacer, llano, enUnaLinea = false) => {
+  if (corta && llano !== null) corta.avisos.push(llano ? { msg: llano.que, hacer: llano.hacer } : { msg, hacer });
+  const paso = typeof hacer === "string" && hacer ? `Qué hacer: ${hacer}` : "";
+  console.log(`${c.amarillo("⚠")}  ${msg}${paso && enUnaLinea ? ` ${paso}` : ""}`);
+  if (paso && !enUnaLinea) console.log(`   ${paso}`);
 };
 export const titulo = (msg) => console.log(`${c.azul("❯")} ${msg}`);
 /** @param {string} msg @param {number} [codigo] */
@@ -190,7 +207,7 @@ export function copyMd(srcDir, destDir, incluir = null) {
   const archivos = readdirSync(srcDir).filter((f) => f.endsWith(".md") && (incluir === null || incluir(f)));
   let n = 0;
   for (const f of archivos) {
-    if (protegido(() => { copiarArchivo(raizPara(destDir), join(srcDir, f), join(destDir, f)); return true; }, join(destDir, f))) n++;
+    if (protegido(() => { copiarArchivo(raizPara(destDir), join(srcDir, f), join(destDir, f.normalize("NFC"))); return true; }, join(destDir, f))) n++;
   }
   return n;
 }
@@ -220,12 +237,5 @@ export function pluginVersion() {
 /** ¿Está esa orden en el PATH? El nombre sale del perfil (`ejecutable`); uno con caracteres de shell no se busca. @param {string} orden */
 export function ejecutableEnPath(orden) {
   if (!/^[\w.-]+$/.test(orden)) return false;
-  try {
-    execSync(process.platform === "win32" ? `where ${orden}` : `command -v ${orden}`, {
-      stdio: "ignore",
-    });
-    return true;
-  } catch {
-    return false;
-  }
+  return buscarPrograma(orden, { extensiones: ["", ".com", ".exe", ".bat", ".cmd", ".ps1"] }) !== null;
 }

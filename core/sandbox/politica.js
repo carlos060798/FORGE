@@ -41,6 +41,9 @@ export function usuarioContenedor({ plataforma = process.platform, uid = process
 export const DIR_TRABAJO = '/work';
 
 export const LIMITES_POR_DEFECTO = { cpus: 1, memoria: '512m', pids: 256 };
+/** Archivos abiertos por proceso y tamaño máximo (bytes) de un archivo escrito. */
+export const LIMITE_ARCHIVOS = 1024;
+export const LIMITE_TAMANO = 104857600;
 
 /**
  * Nombre de un mecanismo de aislamiento (`sandbox.runtime`, lo que Docker llama runtime):
@@ -74,7 +77,7 @@ export const RUNTIMES_SIEMPRE_PERMITIDOS = Object.freeze(['runc']);
  * ¿Autoriza el usuario este `sandbox.runtime`? El archivo del proyecto (`.sdd/sdd.config.yaml`)
  * puede venir de un repositorio hostil, así que lo que el proyecto pide no basta: un mecanismo
  * distinto de `runc` y del de Docker por defecto exige estar en la lista del lado del usuario
- * (variable `FORGE_RUNTIMES_PERMITIDOS`, comparación exacta, sin comodines). Revisión H-05.
+ * (variable `FRAGUA_RUNTIMES_PERMITIDOS`, comparación exacta, sin comodines). Revisión H-05.
  * @param {string} runtime  ya validado con `validarRuntime`; '' = el de Docker por defecto
  * @param {NodeJS.ProcessEnv} [env]
  * @returns {{ ok: true } | { ok: false, error: string }}
@@ -129,6 +132,7 @@ export function nombreContenedor(runId, n) {
  *   runtime?: string,
  *   usuario?: string,   // `uid:gid`; por defecto usuarioContenedor()
  *   soloLectura?: boolean,   // monta la copia de solo lectura (la sonda de E-03)
+ *   vigilado?: boolean,   // contenedor de una medición (contenedor-medicion.js): entrada abierta, `init` y otro usuario
  * }} opciones
  * @returns {string[]} argumentos para `docker`
  */
@@ -157,10 +161,12 @@ export function argvRun(opciones) {
   if (opciones.usuario !== undefined && !/^[1-9][0-9]*:[1-9][0-9]*$/.test(opciones.usuario)) {
     throw new Error(`politica: usuario inválido (debe ser uid:gid numéricos y distintos de root): "${opciones.usuario}"`);
   }
-  const usuario = opciones.usuario ?? usuarioContenedor();
+  const usuario = opciones.vigilado ? usuarioVigilante(opciones.usuario) : opciones.usuario ?? usuarioContenedor();
 
   return [
     'run', '--rm',
+    // Con la entrada abierta, si Fragua muere el vigilante lee el fin de la entrada, termina, y `--rm` borra el contenedor
+    ...(opciones.vigilado ? ['-i', '--init'] : []),
     '--name', nombre,
     '--label', ETIQUETA,
     ...(opciones.proyectoId ? ['--label', etiquetaProyecto(opciones.proyectoId)] : []),
@@ -177,8 +183,8 @@ export function argvRun(opciones) {
     '--pids-limit', String(limites.pids),
     // La imagen ya está preparada: un contenedor del ciclo nunca descarga nada
     '--pull', 'never',
-    '--ulimit', 'nofile=1024:1024',
-    '--ulimit', 'fsize=104857600',
+    '--ulimit', `nofile=${LIMITE_ARCHIVOS}:${LIMITE_ARCHIVOS}`,
+    '--ulimit', `fsize=${LIMITE_TAMANO}`,
     '--read-only',
     '--tmpfs', `/tmp:rw,noexec,nosuid,size=${tmpfsMb}m`,
     // --mount, no -v: una ruta con ":" (Linux, macOS) rompería el formato de -v
@@ -191,4 +197,28 @@ export function argvRun(opciones) {
     imagen,
     ...comando.slice(1),
   ];
+}
+
+/**
+ * Usuario del proceso que vigila un contenedor de medición. Nunca es el de las pruebas: así el código probado no puede matarlo,
+ * depurarlo ni escribir en su entrada o su salida. Tampoco es root.
+ * @param {string} [usuarioPruebas]  `uid:gid`
+ */
+export function usuarioVigilante(usuarioPruebas = usuarioContenedor()) {
+  return usuarioPruebas.startsWith('65533:') ? '65532:65532' : '65533:65533';
+}
+
+/**
+ * Argumentos de `docker exec` para una ejecución dentro de un contenedor de medición. Red, memoria, procesos, capacidades y
+ * variables son las del contenedor (`argvRun`); aquí solo se elige el usuario de las pruebas y la carpeta.
+ * @param {{ nombre: string, comando: string[], dirTrabajo?: string, usuario?: string }} o
+ * @returns {string[]}
+ */
+export function argvExec(o) {
+  sinGuion('nombre', o.nombre);
+  if (!Array.isArray(o.comando) || o.comando.length === 0) throw new Error('politica: comando vacío');
+  sinGuion('comando', o.comando[0]);
+  const usuario = o.usuario ?? usuarioContenedor();
+  if (!/^[1-9][0-9]*:[1-9][0-9]*$/.test(usuario)) throw new Error(`politica: usuario inválido (debe ser uid:gid numéricos y distintos de root): "${usuario}"`);
+  return ['exec', '--user', usuario, '-w', o.dirTrabajo ?? DIR_TRABAJO, o.nombre, ...o.comando];
 }

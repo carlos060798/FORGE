@@ -9,7 +9,6 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { agentesActivos } from "../../core/instalacion/perfiles.js";
 import { leerModoDelProyecto } from "../../core/modos/proyecto.js";
-import { leerPersona } from "../../core/modos/estado.js";
 import { comprobarModo } from "../../core/modos/puerta.js";
 import { graduacion } from "../../core/modos/graduacion.js";
 import { recomendarModo } from "../../core/modos/selector.js";
@@ -59,14 +58,14 @@ function registroDelAsistente(cwd) {
  * @returns {number} problemas
  */
 export function comprobarModoDeRiesgo(cwd, { verSiguiente = false } = {}) {
-  titulo("Modo de riesgo y persona...");
+  titulo("Modo de riesgo...");
   let modo;
   try { modo = leerModoDelProyecto(cwd); } catch (e) {
     aviso(`No se entiende la sección «modo:»: ${e instanceof Error ? e.message : e}`, "corrígela en .sdd/sdd.config.yaml; fragua run se detiene mientras tanto.");
     return 1;
   }
   let problemas = 0;
-  info(`Modo: ${modo.riesgo} («${NOMBRES_RIESGO[modo.riesgo].es}»${modo.declarado ? "" : ", sin declarar: es el de por defecto"}) · persona: ${leerPersona()}`);
+  info(`Modo: ${modo.riesgo} («${NOMBRES_RIESGO[modo.riesgo].es}»${modo.declarado ? "" : ", sin declarar: es el de por defecto"})`);
 
   const r = comprobarModo(cwd, { registrar: false });
   if (r.ok === false) {

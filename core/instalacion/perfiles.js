@@ -8,7 +8,7 @@
  * `completo`: todo lo de `commands/`, `agents/` y `skills/`, y la configuración completa.
  *
  * El valor por defecto es `esencial` desde el 2026-11-09 (ADR-24, spec 2026-11-09-puerta-de-entrada-solo-dev):
- * una instalación nueva sin opciones recibe el camino principal; `--perfil completo` instala todo.
+ * una instalación nueva sin opciones recibe el camino principal; `--ruta tecnico` (o el alias `--perfil completo`) instala todo.
  * Las instalaciones existentes no pierden nada: `update` nunca borra y refresca lo que ya estaba.
  */
 
@@ -24,7 +24,7 @@ export const PERFILES = Object.freeze({
     // Los activos en la configuración corta. Los que el proyecto o un preset activen se instalan además
     agentes: Object.freeze(['arquitecto', 'disenador-api', 'asesor-datos', 'desarrollador-backend', 'desarrollador-frontend', 'tester']),
     skills: Object.freeze([
-      'modo-guiado', 'explicame', 'share-progress', 'deploy-vercel', 'vercel-deploy', // /forge (vercel-deploy la usa deploy-vercel)
+      'modo-guiado', 'explicame', 'share-progress', // /forge (desplegar es opcional y viene con el perfil completo, J-08)
       'constitucion-constraint', 'resource-selector', // /sdd.planificar
       'indexar-proyecto', 'observabilidad-consumo', // /sdd.estado
     ]),
@@ -33,8 +33,27 @@ export const PERFILES = Object.freeze({
   completo: { descripcion: 'Todos los comandos, agentes y skills', comandos: null, agentes: null, skills: null, configuracion: 'sdd.config.yaml' },
 });
 
-/** Skills que además recibe una persona (spec 2026-11-27-modos-de-riesgo-y-persona §6.1). */
-export const SKILLS_DE_PERSONA = Object.freeze({ guiado: Object.freeze(['descubrir-idea']) });
+/**
+ * Piezas de diseño que recibe la ruta guiada, la de por defecto: el departamento de diseño (consenso3 340 §2-§3,
+ * ficha D1-B7). La ruta técnica instala el perfil completo, que ya las trae. Van aparte del perfil esencial para no romper sus topes medidos (spec 2026-12-04-perfil-esencial-solo-lo-que-usa);
+ * el perfil completo ya las trae todas. Se instalan en todos los anfitriones con el mecanismo de siempre (skills y roles).
+ */
+const SKILLS_DISENO = Object.freeze([
+  'entrevista-de-diseno', 'referencias-visuales', 'marca-desde-cero', 'diagramas', 'direccion-de-arte', 'critica-con-ojo-externo',
+  'presentar-diseno', 'wireframe-mvp', 'microtexto', 'design-md', 'interfaz-base', 'web-moderna',
+  // Los alias retirados (catalogo.js) no van aquí: quien ya los tiene los conserva y `update` los refresca
+]);
+
+/** Skills que además recibe una ruta (spec 2026-11-27-modos-de-riesgo-y-persona §6.1; diseño: D1-B7). */
+export const SKILLS_DE_RUTA = Object.freeze({ guiado: Object.freeze(['descubrir-idea', 'eleccion-tecnologia', ...SKILLS_DISENO]) });
+
+/** Agentes que además recibe una ruta (D1-B7): los cuatro de diseño y el que propone el stack en /sdd.diseñar. */
+export const AGENTES_DE_RUTA = Object.freeze({
+  guiado: Object.freeze(['director-de-arte', 'disenador-de-producto', 'redactor-de-interfaz', 'critico-visual', 'architecture-designer']),
+});
+
+/** Órdenes que además recibe una ruta (D1-B7): la fase de diseño. */
+export const COMANDOS_DE_RUTA = Object.freeze({ guiado: Object.freeze(['sdd.diseñar']) });
 
 export const PERFIL_POR_DEFECTO = 'esencial';
 
@@ -53,12 +72,13 @@ export function resolverPerfil(perfil) {
 const incluido = (lista, nombre, extra) => lista === null || lista === undefined || lista.includes(nombre) || extra.includes(nombre);
 
 /**
- * ¿El comando (nombre de archivo sin `.md`, p. ej. `sdd.planificar`) entra en el perfil?
+ * ¿El comando (nombre de archivo sin `.md`, p. ej. `sdd.planificar`) entra en el perfil? `extra`: los de la ruta.
  * @param {string} perfil
  * @param {string} comando
+ * @param {readonly string[]} [extra]
  */
-export function incluyeComando(perfil, comando) {
-  return incluido(PERFILES[perfil]?.comandos, comando, []);
+export function incluyeComando(perfil, comando, extra = []) {
+  return incluido(PERFILES[perfil]?.comandos, comando, extra);
 }
 
 /** ¿El agente entra en el perfil? `extra`: los que el proyecto activa. @param {string} perfil @param {string} agente @param {readonly string[]} [extra] */

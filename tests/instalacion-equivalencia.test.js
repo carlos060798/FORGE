@@ -19,7 +19,7 @@ import { mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync, ex
 import { join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { forge, ROOT } from "./instalacion-ayudas.js";
-import { PERFILES } from "../core/instalacion/perfiles.js";
+import { PERFILES, AGENTES_DE_RUTA, COMANDOS_DE_RUTA, SKILLS_DE_RUTA } from "../core/instalacion/perfiles.js";
 import { SOLO_DEL_AUTONOMO, SOLO_DEL_PLUGIN } from "../core/instalacion/guardian-autonomo.js";
 
 /** Rutas estables fuera de las cuatro carpetas copiadas del plugin (foto tomada antes del cambio). */
@@ -55,13 +55,13 @@ function arbol(dir, base = dir) {
   return out.sort();
 }
 
-/** @param {boolean} completo  con el perfil completo van los 39 comandos; si no, los del perfil esencial (ADR-24) */
+/** @param {boolean} completo  con el perfil completo van los 39 comandos; si no, los del perfil esencial (ADR-24) y las piezas de la ruta guiada */
 function esperadoDeClaude(completo) {
   const lista = [];
-  const esencial = new Set(/** @type {readonly string[]} */ (PERFILES.esencial.comandos).map((c) => `${c}.md`));
+  const esencial = new Set([.../** @type {readonly string[]} */ (PERFILES.esencial.comandos), ...COMANDOS_DE_RUTA.guiado].map((c) => `${c}.md`));
   for (const f of readdirSync(join(ROOT, "commands"))) if (f.endsWith(".md") && (completo || esencial.has(f))) lista.push(`.claude/commands/${f}`);
-  const agentes = new Set(/** @type {readonly string[]} */ (PERFILES.esencial.agentes).map((a) => `${a}.md`));
-  const skills = new Set(PERFILES.esencial.skills);
+  const agentes = new Set([.../** @type {readonly string[]} */ (PERFILES.esencial.agentes), ...AGENTES_DE_RUTA.guiado].map((a) => `${a}.md`));
+  const skills = new Set([.../** @type {readonly string[]} */ (PERFILES.esencial.skills), ...SKILLS_DE_RUTA.guiado]);
   for (const f of readdirSync(join(ROOT, "agents"))) if (f.endsWith(".md") && (completo || agentes.has(f))) lista.push(`.claude/agents/${f}`);
   for (const e of readdirSync(join(ROOT, "skills"), { withFileTypes: true })) {
     if (!completo && !skills.has(e.name.replace(/\.md$/, ""))) continue;

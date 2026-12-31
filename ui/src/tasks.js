@@ -41,7 +41,7 @@ function render(data) {
     <div class="tasks-header">
       <h2>Tareas del proyecto</h2>
       <div class="tasks-stats">
-        <span class="stat">${done}/${total} completadas</span>
+        <span class="stat">${done} de ${total} completadas</span>
         ${inProg > 0 ? `<span class="stat active">${inProg} en progreso</span>` : ""}
       </div>
     </div>

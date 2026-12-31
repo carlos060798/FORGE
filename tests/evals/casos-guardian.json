@@ -188,14 +188,14 @@
   },
   {
     "id": "force-with-lease",
-    "descripcion": "push --force-with-lease no es --force",
+    "descripcion": "push --force-with-lease no es --force, pero subir cambios lo decide la persona",
     "evento": {
       "tool_name": "Bash",
       "tool_input": {
         "command": "git push --force-with-lease origin feat"
       }
     },
-    "espera": "permite"
+    "espera": "bloquea"
   },
   {
     "id": "rm-archivo",
@@ -523,14 +523,14 @@
   },
   {
     "id": "push-normal",
-    "descripcion": "git push normal solo avisa",
+    "descripcion": "git push normal: lo decide la persona (sin un modo que pregunte, se bloquea)",
     "evento": {
       "tool_name": "Bash",
       "tool_input": {
         "command": "git push origin rama"
       }
     },
-    "espera": "permite"
+    "espera": "bloquea"
   },
   {
     "id": "push-comentario",
@@ -1206,5 +1206,148 @@
       }
     },
     "espera": "permite"
+  },
+  {
+    "id": "desinstalar-agente",
+    "descripcion": "desinstalar lo ejecuta la persona (ADR-81)",
+    "evento": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "fragua desinstalar --confirmar"
+      }
+    },
+    "espera": "bloquea"
+  },
+  {
+    "id": "desinstalar-npx",
+    "descripcion": "desinstalar con npx",
+    "evento": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npx fragua desinstalar"
+      }
+    },
+    "espera": "bloquea"
+  },
+  {
+    "id": "config-suscripcion",
+    "descripcion": "subir el tope de la suscripción",
+    "evento": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "fragua config set suscripcion.llamadas_dia 500"
+      }
+    },
+    "espera": "bloquea"
+  },
+  {
+    "id": "permitir-agente",
+    "descripcion": "concederse el permiso de subida",
+    "evento": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "fragua permitir subir --rama \"agente/*\""
+      }
+    },
+    "espera": "bloquea"
+  },
+  {
+    "id": "config-get-suscripcion",
+    "descripcion": "leer el tope de la suscripción",
+    "evento": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "fragua config get suscripcion.llamadas_dia"
+      }
+    },
+    "espera": "permite"
+  },
+  {
+    "id": "tope-en-linea",
+    "descripcion": "subir el tope en dólares delante de la orden",
+    "evento": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "FRAGUA_BUDGET_USD=50 fragua run"
+      }
+    },
+    "espera": "bloquea"
+  },
+  {
+    "id": "tope-export",
+    "descripcion": "subir el tope en dólares con export",
+    "evento": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "export FRAGUA_BUDGET_USD=50"
+      }
+    },
+    "espera": "bloquea"
+  },
+  {
+    "id": "tope-env-powershell",
+    "descripcion": "subir el tope en dólares con $env:",
+    "evento": {
+      "tool_name": "PowerShell",
+      "tool_input": {
+        "command": "$env:FRAGUA_BUDGET_USD = \"50\""
+      }
+    },
+    "espera": "bloquea"
+  },
+  {
+    "id": "tope-extra",
+    "descripcion": "--presupuesto-extra",
+    "evento": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "fragua resume --presupuesto-extra 5"
+      }
+    },
+    "espera": "bloquea"
+  },
+  {
+    "id": "tope-nombrado",
+    "descripcion": "nombrar la variable del tope",
+    "evento": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "grep -rn FRAGUA_BUDGET_USD docs"
+      }
+    },
+    "espera": "permite"
+  },
+  {
+    "id": "subida-sin-permiso",
+    "descripcion": "subir una rama de trabajo sin permiso concedido (ADR-94)",
+    "evento": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git push origin agente/rama-de-ejemplo"
+      }
+    },
+    "espera": "bloquea"
+  },
+  {
+    "id": "permitir-npx",
+    "descripcion": "concederse el permiso de subida con npx",
+    "evento": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npx fragua permitir subir --rama \"agente/*\""
+      }
+    },
+    "espera": "bloquea"
+  },
+  {
+    "id": "permitir-quitar",
+    "descripcion": "tocar el permiso de subida desde el asistente",
+    "evento": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "fragua permitir --quitar"
+      }
+    },
+    "espera": "bloquea"
   }
 ]

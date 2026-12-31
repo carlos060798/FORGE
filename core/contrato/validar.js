@@ -5,6 +5,8 @@
  *
  * Es cerrado: una palabra clave que no conoce LANZA (un esquema con algo fuera del subconjunto no se
  * valida «a medias»). `format` es solo anotación: NO se valida (`date-time` incluido).
+ * Desde el contrato 1.6 (E1-10) entiende además `allOf`, `anyOf`, `oneOf`, `not`, `if`, `then` y `else`: el resultado de
+ * verificar ata cada veredicto a su código de salida con ellas. Siguen fuera `$ref` y las demás.
  * Lo usan las pruebas de contrato y herramientas de solo lectura; NO se ejecuta en caliente en `verificar`.
  */
 
@@ -12,7 +14,12 @@ const ANOTACIONES = new Set(['$schema', '$id', 'title', 'description', 'default'
 const VALIDAS = new Set([
   'type', 'properties', 'required', 'additionalProperties', 'items', 'enum', 'const',
   'minimum', 'maximum', 'minLength', 'maxLength', 'minItems', 'maxItems', 'pattern',
+  'allOf', 'anyOf', 'oneOf', 'not', 'if', 'then', 'else',
 ]);
+/** Las que llevan una lista no vacía de esquemas */
+const LISTAS = ['allOf', 'anyOf', 'oneOf'];
+/** Las que llevan un esquema */
+const UNO = ['not', 'if', 'then', 'else'];
 const TIPOS = new Set(['string', 'number', 'integer', 'boolean', 'object', 'array', 'null']);
 
 /** Tope de errores devueltos y de longitud de cadena sobre la que se aplica `pattern` (anti-ReDoS). */
@@ -37,6 +44,12 @@ export function comprobarEsquema(esquema, ruta = '$') {
     if (Array.isArray(esquema.items)) throw new Error(`items en forma de lista no soportado en ${ruta}`);
     comprobarEsquema(esquema.items, `${ruta}[]`);
   }
+  for (const k of LISTAS) {
+    if (!(k in esquema)) continue;
+    if (!Array.isArray(esquema[k]) || esquema[k].length === 0) throw new Error(`${k} debe ser una lista no vacía de esquemas en ${ruta}`);
+    esquema[k].forEach((/** @type {any} */ s, /** @type {number} */ i) => comprobarEsquema(s, `${ruta}.${k}[${i}]`));
+  }
+  for (const k of UNO) if (k in esquema) comprobarEsquema(esquema[k], `${ruta}.${k}`);
   for (const [n, s] of Object.entries(esquema.properties ?? {})) comprobarEsquema(s, `${ruta}.${n}`);
   if (esquema.additionalProperties && typeof esquema.additionalProperties === 'object') comprobarEsquema(esquema.additionalProperties, `${ruta}.*`);
   if (typeof esquema.pattern === 'string') new RegExp(esquema.pattern);
@@ -72,11 +85,30 @@ export function validar(esquema, valor) {
   return errores.slice(0, MAX_ERRORES + 1);
 }
 
+/** ¿Valida `v` contra `s`? Sin acumular errores fuera. @param {any} s @param {any} v @param {string} ruta */
+function cumple(s, v, ruta) {
+  /** @type {string[]} */ const e = [];
+  visitar(s, v, ruta, e);
+  return e.length === 0;
+}
+
 /** @param {any} s @param {any} v @param {string} ruta @param {string[]} out */
 function visitar(s, v, ruta, out) {
   if (out.length > MAX_ERRORES) return;
   if (s === true) return;
   if (s === false) { out.push(`${ruta}: no admitido`); return; }
+  // Combinaciones (1.6): allOf suma los errores de cada parte; las demás dicen solo qué regla no se cumple
+  for (const x of s.allOf ?? []) visitar(x, v, ruta, out);
+  if (s.anyOf && !s.anyOf.some((/** @type {any} */ x) => cumple(x, v, ruta))) out.push(`${ruta}: no cumple ninguna opción de anyOf`);
+  if (s.oneOf) {
+    const n = s.oneOf.filter((/** @type {any} */ x) => cumple(x, v, ruta)).length;
+    if (n !== 1) out.push(`${ruta}: cumple ${n} opciones de oneOf (debe ser exactamente una)`);
+  }
+  if ('not' in s && cumple(s.not, v, ruta)) out.push(`${ruta}: cumple un esquema prohibido (not)`);
+  if ('if' in s) {
+    if (cumple(s.if, v, ruta)) { if ('then' in s) visitar(s.then, v, ruta, out); }
+    else if ('else' in s) visitar(s.else, v, ruta, out);
+  }
   if (s.type !== undefined) {
     const tipos = [].concat(s.type);
     if (!tipos.some((t) => esDeTipo(v, t))) { out.push(`${ruta}: tipo ${tipos.join('|')} esperado`); return; }

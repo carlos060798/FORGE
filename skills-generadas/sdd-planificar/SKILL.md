@@ -19,32 +19,39 @@ Eres el **Orquestador del Plan**. Coordinas a los agentes especializados configu
 
 **Si el usuario escribió `/sdd.planificar cambios [descripción]`**: registra feedback específico, edita el plan, y regresa al PASO 8 (pedir aprobación).
 
-**Si el usuario escribió `/sdd.planificar rapido`** (o `sesion.modo = "rapido"` en sdd.config.yaml): omite la crítica del agente `critico` en el PASO 3. Útil en iteraciones rápidas donde el plan es corregible.
+**Si el usuario escribió `/sdd.planificar rapido`** (o, en una configuración antigua, `sesion.modo = "rapido"`): omite la crítica del agente `critico` en el PASO 3. Útil en iteraciones rápidas donde el plan es corregible.
 
-**Si el usuario escribió `/sdd.planificar prototipo`** (o `sesion.modo = "prototipo"`): omite `critico`, `seguridad` y generación de ADR. Solo genera el plan mínimo viable para prototipado exploratorio. Advierte al usuario antes de continuar que este plan **no es apto para producción**.
+**Si el usuario escribió `/sdd.planificar prototipo`** (o, en una configuración antigua, `sesion.modo = "prototipo"`): omite `critico`, `seguridad` y generación de ADR. Solo genera el plan mínimo viable para prototipado exploratorio. Advierte al usuario antes de continuar que este plan **no es apto para producción**.
+
+## Modo preparación (desde /forge)
+
+La especificación, el plan y las tareas se firman juntos al final. Aquí: no ejecutes `fragua step plan` ni exijas la aprobación todavía, y no pidas aprobar el plan (salta los PASOS 8 y 9). Escribe `plan.md` y sigue con las tareas. La persona lo verá en el resumen de la firma.
 
 ## Órdenes fuera del perfil esencial
 
-La instalación por defecto no trae las órdenes de abajo. Si este comando te lleva a una que no está instalada, no finjas ejecutarla: dilo, indica que se instala con `fragua update --perfil completo` (o `fragua init --perfil completo` en un proyecto nuevo) y haz mientras tanto lo siguiente.
+La instalación por defecto no trae las órdenes de abajo. Si este comando te lleva a una que no está instalada, no finjas ejecutarla: dilo, indica que se instala con `fragua update --ruta tecnico` (perfil completo) (o `fragua init --ruta tecnico` en un proyecto nuevo) y haz mientras tanto lo siguiente.
 
 - `/sdd.analizar`: compara tú especificación, plan y tareas y lista las contradicciones y los criterios sin cubrir.
 
 ## Agentes fuera del perfil esencial
 
-La instalación por defecto trae los agentes activos en la configuración: `arquitecto`, `disenador-api`, `asesor-datos`, `desarrollador-backend`, `desarrollador-frontend` y `tester`. Los demás (`revisor`, `critico`, `seguridad`, `documentador`, `operaciones`, `investigador` y los de producto) están desactivados y no se instalan. Si este comando te lleva a uno que no está instalado, no finjas que participó: dilo, deja ese paso como no hecho e indica que se instala con `fragua update --perfil completo` (perfil completo), o poniendo `activo: true` en `.sdd/sdd.config.yaml` y ejecutando `fragua update`.
+La instalación por defecto trae los agentes activos en la configuración: `arquitecto`, `disenador-api`, `asesor-datos`, `desarrollador-backend`, `desarrollador-frontend` y `tester`. Los demás (`revisor`, `critico`, `seguridad`, `documentador`, `operaciones`, `investigador` y los de producto) están desactivados y no se instalan. Si este comando te lleva a uno que no está instalado, no finjas que participó: dilo, deja ese paso como no hecho e indica que se instala con `fragua update --ruta tecnico` (perfil completo), o poniendo `activo: true` en `.sdd/sdd.config.yaml` y ejecutando `fragua update`.
 
 ## VERIFICACIONES PRE-EJECUCIÓN
 
 ```bash
-[ -f ".sdd/hooks/antes_planificar.sh" ] && bash .sdd/hooks/antes_planificar.sh
+if [ -f ".sdd/hooks/antes_planificar.sh" ]; then bash .sdd/hooks/antes_planificar.sh; fi
 
 SPEC_ID=$(grep -o '"especificacion_activa": "[^"]*"' .sdd/estado.json | cut -d'"' -f4)
 SPEC_DIR=".sdd/especificaciones/${SPEC_ID}"
 
 # La spec debe existir
-[ ! -f "${SPEC_DIR}/spec.md" ] && echo "ERROR: no hay spec activa" && exit 1
+if [ ! -f "${SPEC_DIR}/spec.md" ]; then echo "ERROR: no hay spec activa"; exit 1; fi
+```
 
-# La etapa pasa a «plan» con el motor, que exige la especificación aprobada
+Fuera del modo preparación (en él, sáltate este bloque), la etapa pasa a «plan» con el motor, que exige la especificación aprobada:
+
+```bash
 fragua step plan
 ```
 
@@ -142,6 +149,8 @@ Cada agente recibe:
 - Las secciones generadas por agentes anteriores en este ciclo
 
 ## PASO 4 — Generar el plan completo
+
+Regla: quien escriba las pruebas de una tarea verá del plan solo las secciones que la tarea cite (`seccion_plan`). Escribe en cada contrato los formatos de datos que necesita, o deja esos formatos en una sección con título propio que la tarea pueda citar además.
 
 Lee plantilla `plantillas/plan.md`. Si no existe, usa esta estructura:
 
@@ -317,6 +326,12 @@ Antes de implementar, verifica:
 [Consideraciones de seguridad]
 ```
 
+### Cómo se abre
+
+Si lo construido se ve en un navegador y hay que arrancar un programa, añade al plan la sección «Cómo se abre» con esta línea, que lee `fragua abrir`: `- **Orden para arrancar:** ` y la orden entre comillas invertidas. Una sola orden, sin `&&`, que use el puerto de la variable `PORT` o escriba su dirección al arrancar. Haz que una tarea la cree y la pruebe. En una página con `index.html`, una biblioteca o una herramienta de terminal, no la pongas.
+
+---
+
 ## PASO 5 — Verificación de Constitución (Constitutional AI Constraint)
 
 Antes de presentar el plan al usuario, aplica el skill `constitucion-constraint`. Si la skill `constitucion-constraint` no está disponible, lee `.sdd/memoria/constitucion.md` y haz tú la comprobación con estos mismos pasos:
@@ -459,9 +474,10 @@ grep -q "## 11. Riesgos Técnicos"            "$PLAN_FILE" || echo "FALTA: Riesg
 grep -q "## 12. Plan de Implementación"      "$PLAN_FILE" || echo "FALTA: Plan de Fases"
 
 # No debe haber incumplimientos de constitución sin justificación
-INCUMPL=$(grep -c "❌" "$PLAN_FILE" 2>/dev/null || echo 0)
-[ "$INCUMPL" -gt 0 ] && grep -q "## 15. Complejidad Justificada" "$PLAN_FILE" \
-  || echo "ADVERTENCIA: hay ❌ en Constitution Check sin sección Complejidad Justificada"
+INCUMPL=$(grep -c "❌" "$PLAN_FILE" 2>/dev/null)
+if [ "${INCUMPL:-0}" -gt 0 ] && ! grep -q "## 15. Complejidad Justificada" "$PLAN_FILE"; then
+  echo "ADVERTENCIA: hay ❌ en Constitution Check sin sección Complejidad Justificada"
+fi
 
 # El frontmatter debe existir
 grep -q "^spec_id:" "$PLAN_FILE"  || echo "FALTA: spec_id en frontmatter del plan"
@@ -486,5 +502,5 @@ Si falta alguna sección requerida, complétala antes de pedir aprobación.
 ## VERIFICACIONES POST-EJECUCIÓN
 
 ```bash
-[ -f ".sdd/hooks/despues_planificar.sh" ] && bash .sdd/hooks/despues_planificar.sh
+if [ -f ".sdd/hooks/despues_planificar.sh" ]; then bash .sdd/hooks/despues_planificar.sh; fi
 ```

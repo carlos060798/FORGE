@@ -106,7 +106,7 @@ describe("agenteARol", () => {
     assert.equal(nivelDeModelo("haiku"), "economico");
   });
   test("cada agente da una skill rol-* válida con nivel y herramientas", () => {
-    assert.equal(agentes.length, 14);
+    assert.equal(agentes.length, 18);
     for (const a of agentes) {
       const r = agenteARol(a, readFileSync(join(ROOT, "agents", a + ".md"), "utf8"), { prefijo: "", comandos });
       assert.deepEqual(r.errores, [], a);
@@ -152,18 +152,18 @@ function require_generar() {
 }
 
 describe("instalación real", () => {
-  test("init --integracion cursor --perfil completo instala 14 roles y los comandos con la sintaxis de Cursor", () => {
+  test("init --integracion cursor --perfil completo instala 18 roles y los comandos con la sintaxis de Cursor", () => {
     const cwd = realpathSync(mkdtempSync(join(tmpdir(), "forge-anf-"))), home = realpathSync(mkdtempSync(join(tmpdir(), "forge-anf-h-")));
     // Los 14 roles son de la instalación completa (spec 2026-12-04-perfil-esencial-solo-lo-que-usa)
     const r = forge(cwd, home, "init", "--integracion", "cursor", "--perfil", "completo");
     assert.equal(r.status, 0, r.salida);
     const carpeta = join(cwd, ".cursor", "skills");
     const roles = readdirSync(carpeta).filter((n) => n.startsWith("rol-"));
-    assert.equal(roles.length, 14);
+    assert.equal(roles.length, 18);
     const plan = readFileSync(join(carpeta, "sdd-planificar", "SKILL.md"), "utf8");
     assert.match(plan, /Nota de anfitrión/);
     assert.ok(!/allowed-tools/.test(plan));
-    assert.match(r.salida, /14 roles/);
+    assert.match(r.salida, /18 roles/);
     // Segunda pasada idéntica: no avisa de archivos ajenos ni cambia nada
     const r2 = forge(cwd, home, "init", "--integracion", "cursor", "--perfil", "completo");
     assert.equal(r2.status, 0, r2.salida);
@@ -219,7 +219,7 @@ describe("pseudocódigo de Claude Code fuera de Claude (paquete I)", () => {
 describe("resumen de la instalación y .claudeignore (paquete I)", () => {
   test("sin --con-hooks dice que no hay hooks; con --con-hooks dice cuál se registró y no afirma que falten", () => {
     const cwd = realpathSync(mkdtempSync(join(tmpdir(), "forge-i-"))), home = realpathSync(mkdtempSync(join(tmpdir(), "forge-i-h-")));
-    const sin = forge(cwd, home, "init", "--integracion", "cursor");
+    const sin = forge(cwd, home, "init", "--integracion", "cursor", "--detalle");
     assert.equal(sin.status, 0, sin.salida);
     assert.match(sin.salida, /No instalado: hooks \(guardián, memoria de agentes\)/);
     const cwd2 = realpathSync(mkdtempSync(join(tmpdir(), "forge-i-"))), home2 = realpathSync(mkdtempSync(join(tmpdir(), "forge-i-h-")));
@@ -229,6 +229,17 @@ describe("resumen de la instalación y .claudeignore (paquete I)", () => {
     assert.ok(!/No instalado: hooks \(guardián/.test(con.salida), con.salida);
     // Los hooks posteriores ya no son exclusivos de Claude Code: se dice cuáles se registran en esta herramienta
     assert.match(con.salida, /tras la herramienta, memoria, convenciones/);
+  });
+  test("informe 540, 3.22: en un anfitrión sin guardián, init y el resumen de doctor lo dicen en una línea", () => {
+    const cwd = realpathSync(mkdtempSync(join(tmpdir(), "forge-i-"))), home = realpathSync(mkdtempSync(join(tmpdir(), "forge-i-h-")));
+    const init = forge(cwd, home, "init", "--integracion", "gemini");
+    assert.equal(init.status, 0, init.salida);
+    assert.match(init.salida, /⚠ +Sin guardián en Gemini CLI: nada frena una acción peligrosa/);
+    assert.match(forge(cwd, home, "init", "--detalle").salida, /No instalado: hooks \(guardián[^\n]*se piden, no se imponen/);
+    // La pantalla corta remite al detalle del diagnóstico: allí está la orden para ponerlo
+    assert.match(forge(cwd, home, "doctor", "--detalle", "--sin-ping").salida, /fragua init --integracion gemini --con-hooks/);
+    const doctor = forge(cwd, home, "doctor", "--resumen", "--sin-ping");
+    assert.match(doctor.salida, /Guardián: no está puesto[^\n]*se piden, no se imponen/);
   });
   test(".claudeignore solo se crea con la integración claude; el README de hooks se crea siempre", () => {
     const cwd = realpathSync(mkdtempSync(join(tmpdir(), "forge-i-"))), home = realpathSync(mkdtempSync(join(tmpdir(), "forge-i-h-")));

@@ -13,6 +13,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { createHash } from 'crypto';
 import { problemaConPytest } from '../pytest-deteccion.js';
+import { bloqueoDe } from './gestores.js';
+import { instalacionDeNode } from './instalacion-node.js';
+import { paquetesDelEspacio } from './manifiestos.js';
+import { bloqueoTrae, instalacionDePython } from './instalacion-python.js';
 
 export const DIR_DEPS    = '/deps';
 export const DIR_TRABAJO = '/deps/work';
@@ -28,8 +32,8 @@ export const IMAGENES_BASE = {
 };
 
 const MANIFIESTOS = {
-  javascript: ['package.json', 'package-lock.json'],
-  typescript: ['package.json', 'package-lock.json'],
+  javascript: ['package.json', 'package-lock.json', 'npm-shrinkwrap.json'],
+  typescript: ['package.json', 'package-lock.json', 'npm-shrinkwrap.json'],
   python:     ['requirements.txt'],
   go:         ['go.mod', 'go.sum'],
 };
@@ -60,15 +64,84 @@ export function comprobarProyecto(cwd, lenguaje, testCmd) {
   if (lenguaje === 'go' && !fs.existsSync(path.join(cwd, 'go.mod'))) {
     return 'El proyecto Go no tiene go.mod en la raíz: el ciclo lo necesita para resolver los módulos.';
   }
-  if (lenguaje === 'python' && !fs.existsSync(path.join(cwd, 'requirements.txt')) && fs.existsSync(path.join(cwd, 'pyproject.toml'))) {
-    return 'El proyecto Python declara sus dependencias solo en pyproject.toml; el ciclo las instala únicamente desde requirements.txt. Añade un requirements.txt.';
+  const bloqueo = lenguaje === 'python' ? bloqueoDe(cwd, lenguaje) : null;
+  if (bloqueo?.motivo === null) {
+    return !/pytest/.test(testCmd ?? '') || bloqueoTrae(cwd, bloqueo.archivo, 'pytest') ? null
+      : `El proyecto se prueba con pytest, pero ${bloqueo.archivo} no lo trae: las pruebas fallarían siempre con «No module named pytest». Añádelo a las dependencias de desarrollo y actualiza ese archivo.`;
+  }
+  if (lenguaje === 'python' && !fs.existsSync(path.join(cwd, 'requirements.txt')) && fs.existsSync(path.join(cwd, 'pyproject.toml'))
+    && !sinDependencias(fs.readFileSync(path.join(cwd, 'pyproject.toml'), 'utf8'))) {
+    return 'El proyecto Python declara dependencias en pyproject.toml y el entorno aislado las instala desde uv.lock, poetry.lock o requirements.txt. '
+      + (bloqueo ? `No se puede usar ${bloqueo.archivo}: ${bloqueo.motivo}. ` : '')
+      + 'Crea un requirements.txt con esas mismas dependencias, una por línea.';
   }
   // Elegir pytest sin que la imagen lo instale gastaría todas las iteraciones en un fallo que nadie puede arreglar
   if (lenguaje === 'python') {
-    const problema = problemaConPytest(cwd, testCmd);
+    const problema = problemaConPytest(cwd, testCmd) ?? requisitosDelProyecto(cwd);
     if (problema) return problema;
   }
   return null;
+}
+
+/**
+ * ¿Es seguro que este pyproject.toml no declara ninguna dependencia? No se interpreta TOML: cualquier mención a dependencias que
+ * no sea una lista vacía cuenta como que las hay. Ante la duda se pide requirements.txt, como antes.
+ * @param {string} texto
+ */
+function sinDependencias(texto) {
+  const resto = texto
+    .replace(/^[ \t]*#.*$/gm, '')
+    .replace(/^[ \t]*dependencies[ \t]*=[ \t]*\[\s*\][ \t]*(#.*)?$/gm, '');
+  return !/dependenc/i.test(resto);
+}
+
+// Lo único que se admite en requirements.txt (E2-05). pip aplica las opciones del archivo DESPUÉS de las de la orden: un
+// `--no-binary` anula `--only-binary=:all:` y construye desde el código fuente, que ejecuta `setup.py` con red. Lista cerrada
+// (y nombres completos, porque pip acepta abreviaturas): lo que no se reconoce, no se construye.
+// `--only-binary :none:` vacía la lista que pone la orden, así que tampoco vale
+const OPCION_ADMITIDA = /^--only-binary[= \t]+(?!\S*:none:)\S+$|^(--require-hashes|--prefer-binary|--no-index)$/;
+/** CA-001-14 (decisión 540 §3.17): por qué no se admite cada una; el resto recibe el motivo general. @type {[RegExp, string][]} */
+const MOTIVOS_DE_RECHAZO = [
+  [/^(-i|--index-url|--extra-index-url|-f|--find-links)/, 'cambia de dónde se descargan los paquetes'],
+  [/^--trusted-host/, 'deja de comprobar el certificado de ese servidor'],
+  [/^--pre(\s|$)/, 'permite instalar versiones preliminares'],
+  [/^(-e|--editable)/, 'instala en modo editable, construyendo el código de esa carpeta o repositorio'],
+  [/^(--no-binary|--only-binary)/, 'obliga o permite construir desde el código fuente, que ejecuta setup.py con red'],
+];
+const REQUISITO = /^[A-Za-z0-9][A-Za-z0-9._-]*[ \t]*(\[[A-Za-z0-9._, \t-]*\])?[ \t]*(\(?[ \t]*([<>=!~]{1,3}[ \t]*[A-Za-z0-9.*+!_]+[ \t]*,?[ \t]*)+\)?)?[ \t]*(;[^@]*)?$/;
+/** Una rueda ya construida por dirección: no ejecuta nada al instalarse. */
+const RUEDA = /^[A-Za-z0-9][A-Za-z0-9._-]*[ \t]*(\[[A-Za-z0-9._, \t-]*\])?[ \t]*@[ \t]*https?:\/\/\S+\.whl(#sha256=[0-9a-f]+)?[ \t]*(;[^@]*)?$/;
+/** pip corta las líneas con las mismas marcas que Python, no solo con el salto de línea. */
+const FIN_DE_LINEA = /\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/;
+
+/**
+ * @param {string} texto  contenido de requirements.txt
+ * @returns {string|null} qué línea no se admite, o null si todas valen
+ */
+export function problemaConRequisitos(texto) {
+  const lineas = texto.replace(/^\uFEFF/, '').split(FIN_DE_LINEA);
+  const no = (/** @type {number} */ i, /** @type {string} */ por) => `requirements.txt, línea ${i + 1}: ${por}. La imagen solo instala paquetes ya construidos (--only-binary): quita esa línea o deja un requisito normal («nombre==versión»).`;
+  for (let i = 0; i < lineas.length; i++) {
+    if (i < 2 && /^[ \t\f]*#.*coding[:=][ \t]*(?!utf-?8)[-\w.]+/i.test(lineas[i])) return no(i, 'declara otra codificación y pip leería un texto distinto del que se ve');
+    let linea = lineas[i];
+    const inicio = i;
+    while (linea.endsWith('\\') && !/^\s*#/.test(linea) && i + 1 < lineas.length) linea = linea.slice(0, -1) + lineas[++i];
+    linea = linea.replace(/(^|\s+)#.*$/, '').trim();
+    if (!linea) continue;
+    if (linea.startsWith('-')) {
+      if (!OPCION_ADMITIDA.test(linea)) return no(inicio, `es una opción de pip que no se admite${MOTIVOS_DE_RECHAZO.filter(([re]) => re.test(linea)).map(([, motivo]) => `: ${motivo}`)[0] ?? ''}`);
+      continue;
+    }
+    const sinHashes = linea.replace(/[ \t]+--hash[= ]sha(256|384|512):[0-9a-f]+/g, '').trim();
+    if (!REQUISITO.test(sinHashes) && !RUEDA.test(sinHashes)) return no(inicio, 'no es un requisito por nombre y versión ni una rueda (.whl)');
+  }
+  return null;
+}
+
+/** @param {string} cwd @returns {string|null} */
+function requisitosDelProyecto(cwd) {
+  const ruta = path.join(cwd, 'requirements.txt');
+  return fs.existsSync(ruta) ? problemaConRequisitos(fs.readFileSync(ruta, 'utf8')) : null;
 }
 
 /** @param {string} lenguaje */
@@ -125,7 +198,7 @@ export function dockerfile(lenguaje, base, presentes, conHashes = false) {
     lineas.push('RUN mkdir -p /tmp/calienta && cd /tmp/calienta && go mod init calienta && printf \'package calienta\\n\' > c.go && printf \'package calienta\\n\\nimport "testing"\\n\\nfunc TestC(t *testing.T) {}\\n\' > c_test.go && go test ./... && cd / && rm -rf /tmp/calienta');
   } else {
     // --ignore-scripts: los scripts de instalación de un paquete son código ajeno con red
-    const instalar = presentes.includes('package-lock.json') ? 'npm ci' : 'npm install';
+    const instalar = presentes.includes('package-lock.json') || presentes.includes('npm-shrinkwrap.json') ? 'npm ci' : 'npm install';
     const base = `${instalar} --ignore-scripts --no-audit --no-fund`;
     // Sin lockfile, `npm install` de npm 10 puede morir resolviendo pares con «Cannot read properties of null (reading 'edgesOut')»
     // (bug de arborist, reproducido con vitest 5.0.3 + vite 8.3.4). Solo si falla se reintenta con --legacy-peer-deps;
@@ -137,6 +210,50 @@ export function dockerfile(lenguaje, base, presentes, conHashes = false) {
 }
 
 /**
+ * La imagen con las dependencias de este proyecto, esté o no construida; null: no hay nada que instalar y le basta la imagen base.
+ * La etiqueta sale del contenido: cambiar el archivo de bloqueo, un manifiesto o la versión de una herramienta da otra imagen.
+ * Lanza ErrorPreparacion si no se puede preparar.
+ * @param {string} cwd @param {string} lenguaje @param {string} [imagenBase]
+ * @param {{ raiz: string, rel: string }|null} [espacio]  `cwd` es un paquete de un repositorio con varios: mandan los archivos de su raíz
+ * @returns {{ imagen: string, huella: string, texto: string, archivos: { ruta: string, contenido: string|Buffer }[], paquetes?: string[], sinBloqueo?: string, deQue?: string }|null}
+ *   `paquetes`: las carpetas de un repositorio con varios paquetes; `sinBloqueo`: el archivo de bloqueo cuyas versiones NO se instalan;
+ *   `deQue`: el archivo de bloqueo que se respeta con su propio gestor
+ */
+export function imagenDelProyecto(cwd, lenguaje, imagenBase, espacio) {
+  if (!lenguajeCubierto(lenguaje)) return null;
+  const base    = imagenBase ?? IMAGENES_BASE[/** @type {keyof typeof IMAGENES_BASE} */ (lenguaje)];
+  const esNode  = lenguaje === 'javascript' || lenguaje === 'typescript';
+  const raiz    = (esNode ? espacio?.raiz : null) ?? cwd;
+  const bloqueo = bloqueoDe(raiz, lenguaje);
+  if (esNode && !bloqueo && fs.existsSync(path.join(raiz, 'pnpm-workspace.yaml')) && paquetesDelEspacio(raiz).length > 0) {
+    throw new ErrorPreparacion('Este repositorio tiene varios paquetes de pnpm y no tiene pnpm-lock.yaml: ejecuta «pnpm install» y guarda ese archivo.');
+  }
+  // Con varios paquetes, o con un archivo de bloqueo que no sea el de npm: su propio gestor o su propia conversión (P3)
+  const deNode   = esNode && !bloqueo?.motivo ? instalacionDeNode(raiz, base, bloqueo) : null;
+  if (deNode) return { ...etiquetar(lenguaje, deNode.dockerfile, deNode.archivos, true), paquetes: deNode.paquetes, deQue: bloqueo?.archivo };
+  const dePython = bloqueo && bloqueo.motivo === null && lenguaje === 'python' ? instalacionDePython(cwd, base, bloqueo) : null;
+  if (dePython) return dePython.vacia ? null : { ...etiquetar(lenguaje, dePython.dockerfile, dePython.archivos, true), deQue: bloqueo?.archivo };
+
+  const problema = lenguaje === 'python' ? requisitosDelProyecto(cwd) : null;
+  if (problema) throw new ErrorPreparacion(problema);
+  const presentes = manifiestosPresentes(cwd, lenguaje);
+  // Go siempre usa imagen propia: lleva la cache de compilacion de la biblioteca estandar ya calentada
+  if (lenguaje !== 'go' && !declaraDependencias(cwd, lenguaje, presentes)) return null;
+  const conHashes = lenguaje === 'python' && /--hash=sha256:/.test(fs.readFileSync(path.join(cwd, 'requirements.txt'), 'utf8'));
+  const archivos  = presentes.map((m) => ({ ruta: m, contenido: fs.readFileSync(path.join(cwd, m)) }));
+  return { ...etiquetar(lenguaje, dockerfile(lenguaje, base, presentes, conHashes), archivos, false), ...(bloqueo?.motivo ? { sinBloqueo: bloqueo.archivo } : {}) };
+}
+
+/** @param {string} lenguaje @param {string} texto @param {{ ruta: string, contenido: string|Buffer }[]} archivos @param {boolean} conTamano */
+function etiquetar(lenguaje, texto, archivos, conTamano) {
+  const hash   = createHash('sha256').update(texto);
+  // Con el gestor del proyecto entran varios archivos: su nombre y su tamaño separan uno de otro. La forma corta conserva las imágenes ya hechas
+  for (const a of archivos) hash.update(conTamano ? `${a.ruta}\0${Buffer.byteLength(a.contenido)}\0` : a.ruta).update(a.contenido);
+  const huella = hash.digest('hex').slice(0, 16);
+  return { imagen: `forge-sbx:${ETIQUETA[lenguaje] ?? 'node'}-${huella}`, huella, texto, archivos };
+}
+
+/**
  * `dirConstruccion` es una carpeta temporal para el contexto; se elimina al terminar.
  *
  * @param {{
@@ -145,21 +262,21 @@ export function dockerfile(lenguaje, base, presentes, conHashes = false) {
  *   cli: import('./docker-cli.js').DockerCli,
  *   dirConstruccion: string,
  *   base?: string,
+ *   espacio?: { raiz: string, rel: string }|null,
  *   descargarBase?: boolean,   // descargar la imagen base (con red) si no esta en el equipo; solo lo pide el CLI
  * }} opciones
- * @returns {Promise<{ imagen: string, construida: boolean, huella: string|null }>}
+ * @returns {Promise<{ imagen: string, construida: boolean, huella: string|null, sinBloqueo?: string, paquetes?: string[] }>}  `paquetes` y `sinBloqueo`: como en imagenDelProyecto
  */
 export async function prepararImagen(opciones) {
   const { cwd, lenguaje, cli, dirConstruccion } = opciones;
   if (!lenguajeCubierto(lenguaje)) {
     throw new ErrorPreparacion(`El ciclo verificado no cubre todavía proyectos en "${lenguaje}" (solo ${SOPORTADOS}).`);
   }
-  const base      = opciones.base ?? IMAGENES_BASE[lenguaje];
-  const presentes = manifiestosPresentes(cwd, lenguaje);
+  const base  = opciones.base ?? IMAGENES_BASE[lenguaje];
+  const suya  = imagenDelProyecto(cwd, lenguaje, base, opciones.espacio);
 
   // Sin dependencias declaradas no hay nada que instalar: se usa la imagen base
-  // Go siempre usa imagen propia: lleva la cache de compilacion de la biblioteca estandar ya calentada
-  if (lenguaje !== 'go' && !declaraDependencias(cwd, lenguaje, presentes)) {
+  if (suya === null) {
     // La ejecucion usa --pull never: en un equipo que nunca ha descargado la base, la primera vez fallaria
     if (opciones.descargarBase && !(await cli.existeImagen(base))) {
       const p = await cli.descargar(base);
@@ -168,24 +285,22 @@ export async function prepararImagen(opciones) {
     return { imagen: base, construida: false, huella: null };
   }
 
-  const conHashes = lenguaje === 'python' && /--hash=sha256:/.test(fs.readFileSync(path.join(cwd, 'requirements.txt'), 'utf8'));
-  const texto  = dockerfile(lenguaje, base, presentes, conHashes);
-  const hash   = createHash('sha256').update(texto);
-  for (const m of presentes) hash.update(m).update(fs.readFileSync(path.join(cwd, m)));
-  const huella = hash.digest('hex').slice(0, 16);
-  const imagen = `forge-sbx:${ETIQUETA[lenguaje] ?? 'node'}-${huella}`;
-
-  if (await cli.existeImagen(imagen)) return { imagen, construida: false, huella };
+  const { imagen, huella, texto, archivos, deQue } = suya;
+  const mas = { ...(suya.paquetes ? { paquetes: suya.paquetes } : {}), ...(suya.sinBloqueo ? { sinBloqueo: suya.sinBloqueo } : {}) };
+  if (await cli.existeImagen(imagen)) return { imagen, construida: false, huella, ...mas };
 
   fs.rmSync(dirConstruccion, { recursive: true, force: true });
   fs.mkdirSync(dirConstruccion, { recursive: true });
   try {
-    for (const m of presentes) fs.copyFileSync(path.join(cwd, m), path.join(dirConstruccion, m));
+    for (const a of archivos) {
+      fs.mkdirSync(path.dirname(path.join(dirConstruccion, a.ruta)), { recursive: true });
+      fs.writeFileSync(path.join(dirConstruccion, a.ruta), a.contenido);
+    }
     fs.writeFileSync(path.join(dirConstruccion, 'Dockerfile'), texto, 'utf8');
     const r = await cli.build(imagen, dirConstruccion);
-    if (!r.ok) throw new ErrorPreparacion(`No se pudo preparar la imagen con las dependencias: ${r.error}`);
+    if (!r.ok) throw new ErrorPreparacion(`No se pudo preparar la imagen con las dependencias${deQue ? ` de ${deQue} (tiene que concordar con lo que declara el proyecto; Fragua no lee la configuración ni los programas propios del gestor)` : ''}: ${r.error}`);
   } finally {
     fs.rmSync(dirConstruccion, { recursive: true, force: true });
   }
-  return { imagen, construida: true, huella };
+  return { imagen, construida: true, huella, ...mas };
 }

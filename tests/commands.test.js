@@ -78,13 +78,16 @@ describe("commands — handoffs", () => {
 
 // ─── 3. sdd.ayuda menciona todos los comandos sdd.*.md ───────────────────────
 
+/** Órdenes retiradas: siguen para quien ya las usa, pero no se ofrecen. */
+const RETIRADAS = new Set(["sdd.modo"]);
+
 describe("commands — sdd.ayuda.md es exhaustiva", () => {
   const ayudaPath = join(ROOT, COMMANDS_DIR, "sdd.ayuda.md");
   const ayudaContent = readFile(ayudaPath);
 
   // Solo los comandos sdd.*.md (excluye sdd.md porque es el hub sin nombre propio)
   const publicCommands = commandFiles.filter(
-    (f) => stem(f).startsWith("sdd.") && stem(f) !== "sdd"
+    (f) => stem(f).startsWith("sdd.") && stem(f) !== "sdd" && !RETIRADAS.has(stem(f))
   );
 
   for (const file of publicCommands) {
@@ -124,7 +127,7 @@ describe("commands — sdd.md enruta a todos los comandos", () => {
   const routableCommands = commandFiles.filter((f) => {
     const n = stem(f);
     // sdd.md y sdd.ayuda no necesitan ser enrutados por el hub
-    return n.startsWith("sdd.") && n !== "sdd" && n !== "sdd.ayuda";
+    return n.startsWith("sdd.") && n !== "sdd" && n !== "sdd.ayuda" && !RETIRADAS.has(n);
   });
 
   for (const file of routableCommands) {

@@ -63,9 +63,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 if [ -z "$NOMBRE" ]; then NOMBRE=${PWD##*/}; fi
-case "$VISIBILIDAD" in private|public) ;; *) uso "la visibilidad debe ser private o public, no «$VISIBILIDAD»" ;; esac
-case "$NOMBRE" in ""|.|..|-*|*[!A-Za-z0-9._-]*) uso "nombre de repositorio no válido: «$NOMBRE» (indica otro con --nombre)" ;; esac
-case "$RAMA" in ""|-*|*[!A-Za-z0-9._/-]*) uso "nombre de rama no válido: «$RAMA»" ;; esac
+case "$VISIBILIDAD" in private|public) ;; *) uso "la visibilidad debe ser private o public, no «${VISIBILIDAD}»" ;; esac
+case "$NOMBRE" in ""|.|..|-*|*[!A-Za-z0-9._-]*) uso "nombre de repositorio no válido: «${NOMBRE}» (indica otro con --nombre)" ;; esac
+case "$RAMA" in ""|-*|*[!A-Za-z0-9._/-]*) uso "nombre de rama no válido: «${RAMA}»" ;; esac
 
 # ── Precondiciones (código 4) ────────────────────────────────────────────────
 command -v git > /dev/null || fallar 4 "git no está instalado"
@@ -74,7 +74,7 @@ command -v gh > /dev/null || fallar 4 "la CLI gh no está instalada: https://cli
 export GH_TOKEN="$GITHUB_TOKEN"
 gh auth status > /dev/null 2>&1 || fallar 4 "gh no acepta la credencial (inválida, caducada o sin red)"
 prefijo=$(git rev-parse --show-prefix 2> /dev/null) || fallar 4 "este directorio no es un repositorio git (ejecuta: git init)"
-[ -z "$prefijo" ] || fallar 4 "ejecútalo desde la raíz del repositorio, no desde «$prefijo»"
+[ -z "$prefijo" ] || fallar 4 "ejecútalo desde la raíz del repositorio, no desde «${prefijo}»"
 git config user.name > /dev/null && git config user.email > /dev/null || fallar 4 "git no tiene user.name y user.email configurados"
 
 USUARIO=$(gh api user --jq .login) || fallar 1 "no se pudo obtener el usuario de GitHub"
@@ -95,13 +95,13 @@ EXISTE=0
 if VIS_REMOTA=$(gh repo view "$USUARIO/$NOMBRE" --json visibility --jq .visibility 2> /dev/null); then
   EXISTE=1
   shopt -s nocasematch
-  [[ "$VIS_REMOTA" == "$VISIBILIDAD" ]] || fallar 1 "el repositorio $USUARIO/$NOMBRE ya existe con visibilidad «$VIS_REMOTA» y pediste «$VISIBILIDAD»: no se le sube nada"
+  [[ "$VIS_REMOTA" == "$VISIBILIDAD" ]] || fallar 1 "el repositorio $USUARIO/$NOMBRE ya existe con visibilidad «${VIS_REMOTA}» y pediste «${VISIBILIDAD}»: no se le sube nada"
   shopt -u nocasematch
 fi
 
 RAMA_ACTUAL=$(git symbolic-ref --quiet --short HEAD) || fallar 1 "HEAD no apunta a ninguna rama: cámbiate a una antes de publicar"
 if [ "$RAMA_ACTUAL" != "$RAMA" ] && git show-ref --verify --quiet "refs/heads/$RAMA"; then
-  fallar 1 "estás en «$RAMA_ACTUAL» y ya existe la rama «$RAMA»: cámbiate a ella o indica --rama $RAMA_ACTUAL"
+  fallar 1 "estás en «${RAMA_ACTUAL}» y ya existe la rama «${RAMA}»: cámbiate a ella o indica --rama $RAMA_ACTUAL"
 fi
 HAY_COMMITS=0
 if COMMIT=$(git rev-parse --verify --quiet --short HEAD); then HAY_COMMITS=1; fi
@@ -150,13 +150,13 @@ while IFS= read -r -d '' f; do GRANDES+=("${f#./}"); done < <(find . -name .git 
 
 # 1) Lo ya versionado se publica entero con el push: si hay algo vetado, se para
 while IFS= read -r -d '' f; do
-  if vetado "$f"; then fallar 1 "«$f» está versionado y no debe publicarse: sácalo (git rm --cached), añádelo a .gitignore y rehaz el historial"; fi
-  if en_lista "$f" ${CON_SECRETO[@]+"${CON_SECRETO[@]}"}; then fallar 1 "«$f» está versionado y contiene lo que parece una credencial: quítala y rótala"; fi
+  if vetado "$f"; then fallar 1 "«${f}» está versionado y no debe publicarse: sácalo (git rm --cached), añádelo a .gitignore y rehaz el historial"; fi
+  if en_lista "$f" ${CON_SECRETO[@]+"${CON_SECRETO[@]}"}; then fallar 1 "«${f}» está versionado y contiene lo que parece una credencial: quítala y rótala"; fi
 done < <(git ls-files -z)
 if [ "$HAY_COMMITS" = 1 ]; then
   while IFS= read -r -d '' f; do
     f=${f#$'\n'}
-    if [ -n "$f" ] && vetado "$f"; then fallar 1 "«$f» está en el historial de commits: el push lo publicaría. Limpia el historial antes"; fi
+    if [ -n "$f" ] && vetado "$f"; then fallar 1 "«${f}» está en el historial de commits: el push lo publicaría. Limpia el historial antes"; fi
   done < <(git log -z --name-only --no-renames --pretty=format: HEAD)
 fi
 
@@ -259,7 +259,7 @@ if [ "$HAY_ORIGEN" = 0 ]; then correr git remote add origin "$URL" || fallar 1 "
 correr git push -u origin "$RAMA" || fallar 1 "falló el push: el repositorio $USUARIO/$NOMBRE puede haber quedado creado y sin tu código"
 
 # ── Anotar la conexión en un archivo propio (nunca en el estado ni en la configuración) ──
-if [ -L .sdd ] || [ -L "$CONEXION" ]; then fallar 1 "el código se subió, pero «$CONEXION» es un enlace: no se escribe a través de él"; fi
+if [ -L .sdd ] || [ -L "$CONEXION" ]; then fallar 1 "el código se subió, pero «${CONEXION}» es un enlace: no se escribe a través de él"; fi
 mkdir -p .sdd
 {
   printf '# Conexión con GitHub (lo escribe la skill github-connect; no contiene credenciales)\n'

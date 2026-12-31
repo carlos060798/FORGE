@@ -111,7 +111,8 @@ describe("001: empezar otra especificación", () => {
     const p = trasLaPrimera("done", { especificacion_activa: "alfa" });
     const r = p.fragua("step", "plan");
     assert.notEqual(r.codigo, 0, r.salida);
-    assert.match(r.salida, /sdd\.especificar/);
+    assert.match(r.salida, /pide \/forge para contar otra idea/);
+    assert.match(p.fragua("step", "plan", "--detalle").salida, /sdd\.especificar/);
     assert.equal(p.estado().pipeline_step, "done");
     // La salida explícita la pide una persona, con motivo, y queda anotada
     const forzado = p.fragua("step", "plan", "--force", "--motivo", "cambió el alcance de la misma especificación");
@@ -249,23 +250,30 @@ describe("003: reiniciar y los mensajes", () => {
     assert.equal(p.fragua("reset", "--force").codigo, 0);
     assert.equal(p.estado().fase_actual, undefined);
     p.cambiar({ fase_actual: "implementacion_completa" });
-    assert.match(p.fragua("status").salida, /Paso actual:\s+idea/);
+    assert.match(p.fragua("status").salida, /Paso 1 de 5/);
+    assert.match(p.fragua("status", "--detalle").salida, /Paso actual:\s+idea/);
   });
 
   test("CA-003-02: un rechazo no propone forzar lo que no se puede forzar", () => {
     const p = proyecto({ pipeline_step: "idea" });
-    const r = p.fragua("step", "done");
+    const r = p.fragua("step", "done", "--detalle");
     assert.notEqual(r.codigo, 0, r.salida);
     assert.match(r.salida, /Transición inválida/);
     assert.doesNotMatch(r.salida, /--force/);
+    assert.doesNotMatch(p.fragua("step", "done").salida, /--force|Transición/);
   });
 
   test("CA-003-03: con el trabajo cerrado, el estado dice cómo empezar otra", () => {
     const p = trasLaPrimera("done", { especificacion_activa: "alfa" });
     const r = p.fragua("status");
     assert.equal(r.codigo, 0, r.salida);
-    assert.match(r.salida, /sdd\.especificar/);
-    assert.match(r.salida, /fragua aprobar spec/);
+    // Ruta guiada: la misma puerta de siempre, dicho que es para otra idea. La técnica conserva la receta completa
+    assert.match(r.salida, /Siguiente paso: \/forge[\s\S]*otra idea: esta ya está cerrada[\s\S]*una sola vez/);
+    p.escribir(".sdd/sdd.config.yaml", "ruta: tecnico\n");
+    const tecnico = p.fragua("status").salida;
+    assert.match(tecnico, /sdd\.especificar/);
+    assert.match(tecnico, /fragua aprobar spec/);
+    assert.match(tecnico, /fragua step plan/);
   });
 });
 

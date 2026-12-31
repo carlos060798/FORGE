@@ -65,7 +65,7 @@ export const TABLA = {
     'claude-sonnet-5-5':          { entrada: 2,   salida: 10,  cache_escritura_5m: 2.5,   cache_escritura_1h: 4,   cache_lectura: 0.1 },
     'claude-sonnet-5':            { entrada: 2,   salida: 10,  cache_escritura_5m: 2.5,   cache_escritura_1h: 4,   cache_lectura: 0.2 },
     'claude-sonnet-4-6':          { entrada: 3,   salida: 15,  cache_escritura_5m: 3.75,  cache_escritura_1h: 6,   cache_lectura: 0.3 },
-    // Sonnet 4.5: obsoleto desde el 2026-09-30, se retira el 2026-11-30
+    // Sonnet 4.5: obsoleto desde el 2026-09-30, con retirada anunciada para el 2026-11-30
     'claude-sonnet-4-5-20250929': { entrada: 3,   salida: 15,  cache_escritura_5m: 3.75,  cache_escritura_1h: 6,   cache_lectura: 0.3 },
     // Haiku 5.5 cobra por tramos: estos precios valen para peticiones de hasta 100 000 tokens de
     // entrada. Por encima, la petición entera cuesta 0,50 / 2,50 (5 veces más) y FORGE NO lo
@@ -104,9 +104,10 @@ export const TABLA = {
   // `cache_escritura_5m` se usa entrada × 1,25: nunca por debajo). El almacenamiento de caché por hora no se cuenta.
   // Los Pro cobran por tramos: estos precios valen hasta 200 000 tokens de entrada; por encima, la petición entera
   // cuesta más (3.1 Pro: 4 / 18; 2.5 Pro: 2,5 / 15) y FORGE NO lo contempla (su contexto por defecto no llega).
-  // Fuera a propósito: `gemini-3.8-flash` (sube a 1,50 / 7,50 el 2027-01-01) y los `gemini-4-*` (su precio cambia el
-  // 2026-12-01): una tabla que quedaría por debajo del cobro real. Un modelo ausente se cuenta al precio más caro.
-  // `gemini-2.5-pro` y `gemini-2.5-flash` figuran como obsoletos: el 2026-12-01 pasan a enrutarse a otros modelos.
+  // Fuera a propósito: `gemini-3.8-flash` (subida anunciada a 1,50 / 7,50 el 2027-01-01) y los `gemini-4-*` (cambio de
+  // precio anunciado para el 2026-12-01): con un precio propio la tabla podría quedar por debajo del cobro real; un
+  // modelo ausente se cuenta al precio más caro. `gemini-2.5-pro` y `gemini-2.5-flash` figuraban como obsoletos, con
+  // enrutado a otros modelos anunciado para el 2026-12-01. Nada de esto se ha vuelto a comprobar desde REVISADA_GEMINI.
   gemini: {
     'gemini-3.1-pro-preview':  { entrada: 2,    salida: 12,   cache_lectura: 0.2 },
     'gemini-3.6-flash':        { entrada: 0.75, salida: 3.75, cache_lectura: 0.075 },

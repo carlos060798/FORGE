@@ -32,9 +32,9 @@ describe("al terminar de instalar (CA-001-01)", () => {
   test("se propone una sola forma de pedir la primera tarea", () => {
     const r = ejecutar(proyecto(), ["init"]);
     assert.equal(r.status, 0, r.out + r.err);
-    // Enmendado por 2026-12-05-panel-marca-y-guiado (CA-004-02): la forma propuesta es la de la portada y el diagnóstico
-    assert.match(r.out, /\/sdd\.especificar "describe tu idea aquí"/);
-    assert.doesNotMatch(r.out, /\/forge "|camino de cinco comandos/);
+    // Enmendado por 2026-12-29-una-sola-puerta-de-entrada: la ruta guiada empieza siempre por /forge
+    assert.match(r.out, /1\. EN EL CHAT\s+\/forge\b/);
+    assert.doesNotMatch(r.out, /\/sdd\.especificar|camino de cinco comandos/);
   });
 });
 
@@ -43,7 +43,7 @@ describe("la instalación guiada a la que se le acaba la entrada (CA-002)", () =
     const cwd = proyecto();
     const r = ejecutar(cwd, ["init", "--guided"], { input: "\n\n\n\n" });
     assert.equal(r.status, 1);
-    assert.match(r.out, /Son 11 preguntas/);
+    assert.match(r.out, /Son 8 preguntas/);
     assert.match(r.err, /después de 4 respuesta\(s\)/);
     assert.match(r.err, /antes de contestar «/);
     assert.match(r.err, /Enter/);
@@ -51,7 +51,7 @@ describe("la instalación guiada a la que se le acaba la entrada (CA-002)", () =
   });
 
   test("con una respuesta vacía por pregunta termina bien", () => {
-    const r = ejecutar(proyecto(), ["init", "--guided"], { input: "\n".repeat(11) });
+    const r = ejecutar(proyecto(), ["init", "--guided"], { input: "\n".repeat(8) });
     assert.equal(r.status, 0, r.out + r.err);
   });
 });

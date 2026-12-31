@@ -217,7 +217,7 @@ describe("CA-002: lo que lee una persona dice Fragua", () => {
   });
 
   test("CA-002-02: las guías enseñan el mensaje de ahora", () => {
-    for (const r of ["README.md", "README.en.md", "docs/PROBAR-EN-5-MINUTOS.md", "docs/TROUBLESHOOTING.md", "docs/PRUEBA-MANUAL-F5.md", "docs/guia-desde-cero/04-ciclo-y-seguridad.md", "docs/guia-desde-cero/06-ejemplos.md"].filter((r) => existsSync(join(ROOT, r)))) {
+    for (const r of ["README.md", "README.en.md", "docs/PROBAR-EN-5-MINUTOS.md", "docs/TROUBLESHOOTING.md", "docs/PRUEBA-MANUAL-F5.md"].filter((r) => existsSync(join(ROOT, r)))) {
       assert.doesNotMatch(leer(r), /FORGE (detuvo|evitó|detectó) /, r);
     }
   });
@@ -243,19 +243,18 @@ function fragua(cwd, args, input = "") {
   return { codigo: r.status, salida: `${r.stdout ?? ""}\n${r.stderr ?? ""}` };
 }
 
-/** Las seis de riesgo y la confirmación con Enter; `programas` es la séptima. Perfil, nivel y sesión, Enter. */
-const respuestas = (/** @type {string} */ programas) => ["", "", "", "", "", "", programas, "", "", "", ""].map((l) => `${l}\n`).join("");
+/** Las seis de riesgo con Enter; `programas` es la séptima. Confirmación y nivel, Enter. */
+const respuestas = (/** @type {string} */ programas) => ["", "", "", "", "", "", programas, "", ""].map((l) => `${l}\n`).join("");
 
 describe("CA-003: quien no programa", () => {
-  for (const [programas, perfil] of /** @type {const} */ ([["3", "guiado"], ["1", "experto"], ["", "experto"]])) {
-    test(`CA-003-01: con la respuesta «${programas || "Enter"}» a si programa, Enter deja el perfil ${perfil}`, () => {
+  for (const [programas, perfil] of /** @type {const} */ ([["3", "guiado"], ["1", "tecnico"], ["", "guiado"]])) {
+    test(`CA-003-01: con la respuesta «${programas || "Enter"}» a si programa, la ruta queda en ${perfil}`, () => {
       const dir = temporal("panel-guiado-");
       const r = fragua(dir, ["init", "--guided"], respuestas(programas));
       assert.equal(r.codigo, 0, r.salida);
-      assert.match(r.salida, new RegExp(`Perfil:\\s+${perfil}`));
-      assert.match(readFileSync(join(dir, ".sdd", "sdd.config.yaml"), "utf8"), new RegExp(`^perfil: ${perfil}`, "m"));
-      const pregunta = r.salida.slice(r.salida.indexOf("¿Cómo prefieres trabajar?"), r.salida.indexOf("¿Qué balance"));
-      assert.doesNotMatch(pregunta, /\/sdd(?![.\w])/, pregunta);
+      assert.match(r.salida, new RegExp(`Ruta:\\s+${perfil}`));
+      assert.match(readFileSync(join(dir, ".sdd", "sdd.config.yaml"), "utf8"), new RegExp(`^ruta: ${perfil}`, "m"));
+      assert.doesNotMatch(r.salida, /¿Cómo prefieres trabajar\?/);
     });
   }
 });
@@ -282,16 +281,16 @@ describe("CA-004: textos de entrada", () => {
   });
 
   test("CA-004-02: la instalación propone la misma primera orden que la portada y el diagnóstico", () => {
-    // Los dos cierres: el de siempre (sin opciones) y el resumen por herramienta (con --integracion)
+    // En la ruta guiada, la de por defecto: la pantalla corta, el detalle y el diagnóstico
     const sin = temporal("panel-init-sin-");
-    const r = fragua(sin, ["init"]);
-    assert.equal(r.codigo, 0, r.salida);
-    for (const salida of [r.salida.slice(r.salida.indexOf("Comprueba el entorno")), instalar().salida.slice(instalar().salida.indexOf("Cómo invocar"))]) {
-      const especificar = salida.indexOf('/sdd.especificar "describe tu idea aquí"');
-      assert.ok(especificar >= 0, salida);
-      assert.doesNotMatch(salida, /\/forge "/, "una sola forma de pedir la primera tarea");
-    }
-    for (const r of ["README.md", "README.en.md"]) assert.match(leer(r), /\/forge[^\n]*\n?[^\n]*(te lleva|guided|guides you|guiad)/i, r);
+    const detalle = fragua(sin, ["init", "--detalle"]);
+    assert.equal(detalle.codigo, 0, detalle.salida);
+    assert.match(detalle.salida, /\/forge "describe tu idea aquí"/);
+    assert.match(instalar().salida, /EN EL CHAT\s+\/forge\s/);
+    const diagnostico = fragua(sin, ["doctor"]).salida;
+    assert.match(diagnostico, /En el chat de tu asistente: \/forge/);
+    for (const salida of [detalle.salida, instalar().salida, diagnostico]) assert.doesNotMatch(salida, /\/sdd\.especificar "/, "una sola forma de pedir la primera tarea");
+    for (const r of ["README.md", "README.en.md"]) assert.match(leer(r), /\n## [^\n]*\n[^#]*?```\r?\n\/forge "[^\n]*fragua aprobar spec/, r);
   });
 
   test("CA-004-03: el archivo para agentes de la instalación esencial no pide órdenes que no trae sin decir de dónde salen", () => {

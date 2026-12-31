@@ -261,6 +261,43 @@ describe("archivos, cabeceras y frontera del panel", () => {
     await sigueVivo(p.puerto);
   });
 
+  test("la memoria de un agente sale del índice, solo con lo suyo, aunque no haya notas", async () => {
+    mkdirSync(join(p.dir, ".sdd", "memoria"), { recursive: true });
+    const entrada = (/** @type {string} */ agente, /** @type {string} */ resumen) => JSON.stringify({ fecha: "2026-12-24", agente, archivo: "src/a.js", resumen, origen: "hook" });
+    writeFileSync(join(p.dir, ".sdd", "memoria", "indice.jsonl"), [entrada("tester", "LO-MIO"), entrada("otro", "LO-AJENO"), "línea rota"].join("\n"));
+    const { memoria } = JSON.parse((await pedir(p.puerto, "/agente/tester")).texto);
+    rmSync(join(p.dir, ".sdd", "memoria"), { recursive: true });
+    assert.match(memoria, /src\/a\.js.*LO-MIO/);
+    assert.doesNotMatch(memoria, /LO-AJENO/);
+  });
+
+  test("E2-09: un enlace que sale de .sdd/ no se lee", async () => {
+    const fuera = join(p.dir, "fuera-de-sdd");
+    mkdirSync(fuera, { recursive: true });
+    writeFileSync(join(fuera, "agente-ajeno.md"), "CONTENIDO-DE-FUERA");
+    symlinkSync(fuera, join(p.dir, ".sdd", "memoria"), "junction");
+    const r = await pedir(p.puerto, "/agente/ajeno");
+    assert.equal(r.estado, 200);
+    assert.doesNotMatch(r.texto, /CONTENIDO-DE-FUERA/);
+  });
+
+  test("E2-09: las definiciones de agentes, que están fuera de .sdd/, no se sirven", async () => {
+    mkdirSync(join(p.dir, "FORGE", "agents"), { recursive: true });
+    writeFileSync(join(p.dir, "FORGE", "agents", "propio.md"), "---\ndescription: CONTENIDO-DE-FUERA\n---\n");
+    const r = await pedir(p.puerto, "/agente/propio");
+    assert.doesNotMatch(r.texto, /CONTENIDO-DE-FUERA/);
+  });
+
+  test("E2-09: el panel no pinta porcentajes ni pide nada fuera", () => {
+    const archivos = [join(ROOT, "ui", "index.html"), ...readdirSync(join(ROOT, "ui", "src")).map((n) => join(ROOT, "ui", "src", n))];
+    for (const f of archivos) {
+      const texto = readFileSync(f, "utf8");
+      assert.doesNotMatch(texto, /https?:\/\/(?!www\.w3\.org)/, f);
+      assert.doesNotMatch(texto, /\}%|Math\.round|progress-/, f);
+    }
+    assert.match(readFileSync(join(ROOT, "ui", "index.html"), "utf8"), /prefers-color-scheme: light/);
+  });
+
   test("CA-003-03: un nombre de agente no sirve para buscar en otra carpeta", async () => {
     for (const ruta of ["/agente/sub%5Cinterno", "/agente/sub%2Finterno", "/agente/..%5Cx", "/agente/a%00b"]) {
       const r = await pedir(p.puerto, ruta);
@@ -272,10 +309,11 @@ describe("archivos, cabeceras y frontera del panel", () => {
 
 // ─── Vistas: lo que viene del proyecto es texto ──────────────────────────────
 
-const ETIQUETAS = new Set(["aside", "button", "code", "div", "h2", "h3", "li", "line", "p", "polygon", "pre", "rect", "span", "strong", "svg", "text", "ul"]);
+const ETIQUETAS = new Set(["aside", "button", "code", "div", "h2", "h3", "li", "line", "p", "polygon", "pre", "rect", "section", "span", "strong", "svg", "text", "ul", "ol"]);
 const ATRIBUTOS = new Set([
   "aria-label", "class", "data-nombre", "dominant-baseline", "fill", "font-family", "font-size", "height", "id", "points", "role", "rx", "ry",
   "stroke", "stroke-width", "style", "text-anchor", "title", "viewBox", "width", "x", "x1", "x2", "xmlns", "y", "y1", "y2",
+  "aria-current", "aria-labelledby", "tabindex",
 ]);
 /** Texto del proyecto que intenta salirse de un atributo y abrir elementos. */
 const HOSTIL = `x" onmouseover="alert(1)" y='<img src=x onerror=alert(2)>`;
@@ -422,15 +460,22 @@ describe("las vistas muestran el contenido del proyecto como texto", () => {
     revisarMarcado(html("actividad-indicador"));
   });
 
-  test("CA-002-03: la vista del flujo se dibuja con los datos del proyecto, como texto", async () => {
-    datos["/estado"] = {
-      pipeline_step: "code", spec_activa: `2026-01-01-${HOSTIL}`, ultima_actualizacion: HOSTIL,
-      artefactos_sesion: { ir_confidence: HOSTIL, stack_decidido: HOSTIL, complejidad_estimada: HOSTIL },
+  test("CA-002-03: la vista de pasos se dibuja con los datos del proyecto, como texto", async () => {
+    datos["/cambio"] = {
+      schemaVersion: "1.0", lectura: "ok", ruta: "guiado", cambio: `2026-01-01-${HOSTIL}`, completado: false, sinConfirmar: true,
+      paso: { numero: HOSTIL, total: HOSTIL, id: HOSTIL, nombre: HOSTIL, interno: HOSTIL },
+      pasos: [{ numero: HOSTIL, id: HOSTIL, nombre: HOSTIL, situacion: HOSTIL }, { numero: 2, nombre: "x", situacion: "actual" }],
+      forzados: [{ de: HOSTIL, a: HOSTIL, cuando: HOSTIL }],
+      aprobacion: { estado: HOSTIL, huellaAprobada: HOSTIL, cuando: HOSTIL },
+      constancia: { tipo: HOSTIL, origen: HOSTIL, cuando: HOSTIL, sirveParaAvanzar: HOSTIL },
+      siguiente: { actor: HOSTIL, accion: HOSTIL, donde: HOSTIL, orden: HOSTIL, texto: HOSTIL },
     };
     modulos.pipeline.init();
     await reposo();
-    assert.match(html("view-pipeline"), /pipeline-svg/);
+    assert.match(html("view-pipeline"), /Siguiente paso/);
     assert.match(html("view-pipeline"), /id="agents-inline"/);
+    assert.match(html("view-pipeline"), /class="bloque neutro"/, "una constancia que no dice que sirve va en tono neutro");
+    assert.doesNotMatch(html("view-pipeline"), /\d\s?%/);
     revisarMarcado(html("view-pipeline"));
   });
 });

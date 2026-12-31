@@ -268,13 +268,13 @@ describe("CA-002-03 — los clientes de las revisiones con saludo siguen funcion
     assert.deepEqual(respuestas[0].result, { content: [{ type: "text", text: "eco: hola" }] });
   });
 
-  test("una cancelación con saludo no cambia nada: la respuesta llega como siempre", async () => {
+  test("E1-06: una cancelación con saludo también corta: la petición cancelada no recibe respuesta", async () => {
     const { respuestas } = await conversar([
       init("2025-06-18"),
       req(2, "tools/call", { name: "lenta", arguments: { ms: "60" } }),
       JSON.stringify({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 2 } }),
     ], { pausaMs: 10 });
-    assert.deepEqual(respuestas.map((r) => r.id).sort(), [1, 2]);
+    assert.deepEqual(respuestas.map((r) => r.id).sort(), [1]);
   });
 
   test("las dos épocas conviven en el mismo proceso", async () => {
@@ -330,7 +330,7 @@ const proyecto = (archivos = {}) => {
 const texto = (m) => m.result.content.map((c) => c.text).join("\n");
 
 describe("CA-002-02 — `forge mcp` real, sin saludo", () => {
-  test("descubre, lista las tres herramientas y usa las de leer y escribir", async () => {
+  test("descubre, lista las cuatro herramientas y usa las de leer y escribir", async () => {
     const dir = proyecto({ "src/a.js": "hola" });
     const c = lanzar(dir);
     const d = await c.pedir("server/discover");
@@ -338,7 +338,7 @@ describe("CA-002-02 — `forge mcp` real, sin saludo", () => {
     assert.equal(d.result._meta[META.SERVIDOR].name, "forge");
 
     const lista = await c.pedir("tools/list");
-    assert.deepEqual(lista.result.tools.map((t) => t.name).sort(), ["ejecutar_pruebas", "escribir_archivo", "leer_archivo"]);
+    assert.deepEqual(lista.result.tools.map((t) => t.name).sort(), ["ejecutar_pruebas", "escribir_archivo", "estado", "leer_archivo"]);
 
     // H-5: el archivo llega dentro de un bloque de dato no confiable
     assert.match(texto(await c.pedir("tools/call", { name: "leer_archivo", arguments: { ruta: "src/a.js" } })), /^<<<forge-dato:[0-9a-f]{24} inicio · src\/a\.js>>>\nhola\n<<<forge-dato:[0-9a-f]{24} fin>>>$/);

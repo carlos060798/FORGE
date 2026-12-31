@@ -34,11 +34,14 @@ const PRECIO = precioDe("anthropic", MODELO);
 /** Coste de una llamada de un solo mensaje (planificador, pruebas) y de un turno, con los tokens del guion. */
 const COSTE_LLAMADA = 100 * PRECIO.input + 10 * PRECIO.output;
 const COSTE_TURNO = 1000 * PRECIO.input + 50 * PRECIO.output;
+/** Un doble que cobra más de lo que se pudo prever y apartar (unos 0,14 USD): así se puede agotar el tope. */
+const COSTE_TURNO_LARGO = 1000 * PRECIO.input + 20_000 * PRECIO.output;
+const largo = (/** @type {any} */ paso) => (/** @type {any} */ p, /** @type {number} */ n) => ({ ...(typeof paso === "function" ? paso(p, n) : paso), inputTokens: 1000, outputTokens: 20_000 });
 
 const PLAN = '{"pasos":["cambiar tres constantes"],"archivosObjetivo":["src/grande.js"]}';
 const PRUEBAS = '```json\n{"archivos":[{"ruta":"tests/grande.test.js","contenido":"import \'../src/grande.js\';\\n"}]}\n```';
 const BLOQUE = '```json\n{"archivos":[{"ruta":"src/nuevo.js","contenido":"export const n = 1;\\n"}]}\n```';
-const TAREA = { id: "T1", agente: "desarrollador-backend", prompt: "Cambia v1000, v1001 y v1002 a negativos", archivos: ["src/grande.js"] };
+const TAREA = { id: "T1", agente: "desarrollador-backend", prompt: "Cambia v1000, v1001 y v1002 a negativos", archivos: ["src/grande.js", "src/"] };
 const PASA = { exitCode: 0, stdout: "# tests 1\n# pass 1\n" };
 const FALLA = { exitCode: 1, stdout: "# tests 1\n# fail 1\n" };
 const GRANDE = Array.from({ length: 2000 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n";
@@ -70,6 +73,8 @@ function entorno({ turnos = [], ejecuciones = [], motor = {}, presupuesto = {}, 
     nuevoCiclo(/** @type {any} */ cambios = {}) {
       const opciones = {
         cwd, runId: "r1", testCmd: "npm test",
+        // Quién responde: decide cuánto se aparta antes de cada llamada (como mucho, unos 0,13 USD)
+        destino: () => ({ proveedor: "anthropic", modelo: MODELO }),
         config: {
           ...POR_DEFECTO,
           motor: { ...POR_DEFECTO.motor, grafo: "propio", mutacion: "no", implementador: "turnos", ...motor, ...cambios.motor },
@@ -247,17 +252,17 @@ describe("HU-004 — gasto y pasos acotados", () => {
   });
 
   test("CA-004-01: cada turno cuenta para el tope de gasto; agotado, no se inicia otro turno", async () => {
-    const tope = 2 * COSTE_LLAMADA + 1.5 * COSTE_TURNO;
+    const tope = 2 * COSTE_LLAMADA + 1.95 * COSTE_TURNO_LARGO;
     const e = entorno({
       presupuesto: { tope_usd: tope, umbral_degradacion_usd: tope },
-      turnos: [pide(uso("editar", { ruta: "src/nuevo.js", contenido: "x\n" })), siempreLee, siempreLee],
+      turnos: [pide(uso("editar", { ruta: "src/nuevo.js", contenido: "x\n" })), siempreLee, siempreLee].map(largo),
       ejecuciones: [FALLA, FALLA],
     });
     const ciclo = e.nuevoCiclo();
     const r = await ciclo.ejecutar(TAREA);
     assert.equal(e.conversaciones.length, 2, "el tercer turno no se pidió");
     assert.equal(r.estado.presupuesto.estado, "agotado");
-    assert.ok(Math.abs(ciclo.libro.total().usd - (2 * COSTE_LLAMADA + 2 * COSTE_TURNO)) < 1e-12);
+    assert.ok(Math.abs(ciclo.libro.total().usd - (2 * COSTE_LLAMADA + 2 * COSTE_TURNO_LARGO)) < 1e-12);
     assert.equal(ciclo.libro.total().llamadas, 4);
     // Con algo escrito, las pruebas finales (que no cuestan) se ejecutan; como fallan, la parada es por gasto
     assert.equal(r.estado.ejecuciones.length, 1);
@@ -266,8 +271,8 @@ describe("HU-004 — gasto y pasos acotados", () => {
   });
 
   test("CA-004-01: sin nada escrito y con el gasto agotado, se pide revisión sin ejecutar nada", async () => {
-    const tope = 2 * COSTE_LLAMADA + 0.5 * COSTE_TURNO;
-    const e = entorno({ presupuesto: { tope_usd: tope, umbral_degradacion_usd: tope }, turnos: [siempreLee, siempreLee], ejecuciones: [FALLA] });
+    const tope = 2 * COSTE_LLAMADA + 0.95 * COSTE_TURNO_LARGO;
+    const e = entorno({ presupuesto: { tope_usd: tope, umbral_degradacion_usd: tope }, turnos: [siempreLee, siempreLee].map(largo), ejecuciones: [FALLA] });
     const r = await e.nuevoCiclo().ejecutar(TAREA);
     assert.equal(e.conversaciones.length, 1);
     assert.equal(r.estado.revision?.motivo, "presupuesto");

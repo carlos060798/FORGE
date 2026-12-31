@@ -1,7 +1,7 @@
 # API HTTP local — `fragua api`
 
 > Tipo: Referencia
-> Última revisión: 2026-11-10 contra el commit 55a9dd9
+> Última revisión: 2026-12-30, contra la 5.0.0-beta.4: rutas, protecciones, validación de tareas y códigos
 
 Una API para que un programa de tu equipo lance el ciclo verificado, consulte su estado y decida las revisiones, sin abrir una terminal. Spec `2026-10-03-api-http`, decisión en `ADR-13`.
 
@@ -11,7 +11,7 @@ Una API para que un programa de tu equipo lance el ciclo verificado, consulte su
 fragua api [--port 3002] [--cwd <proyecto>]
 ```
 
-`fragua` es el binario del paquete, que puede no estar publicado en npm (`npm view fragua version` responde `E404` si no está): instálalo desde el repositorio (`npm install -g .`) o ejecuta `node <ruta-al-clon>/cli/index.js api`.
+`fragua` es el binario del paquete. La 5.0.0-beta.1 está en npm desde el 2026-12-07 y la 5.0.0-beta.3, desde el 2026-12-28; la 5.0.0-beta.4 del repositorio está preparada y sin publicar (`npm view fragua version` dice qué versión hay). Para lo de la beta.4, instálalo desde el repositorio (`npm install -g .`) o ejecuta `node <ruta-al-clon>/cli/index.js api`.
 
 Escribe **una línea JSON** por la salida estándar con la dirección y el secreto, y el resto por la de errores:
 
@@ -41,17 +41,17 @@ El secreto es aleatorio, se genera en cada arranque y no se guarda en disco. Par
 | `GET /v1/estado` | — | `{etapa, sesion, tareas[], gasto, ejecucion}`. Cada tarea lleva su situación y, si espera una decisión, `motivoRevision` y detalle |
 | `POST /v1/ejecuciones` | `{"tareas":[{id, agente, prompt, dependencias?, archivos?, no_cambiar?, cubre_cas?}]}` (opcional: sin él se usan las tareas del proyecto) | `202 {id, …}` |
 | `GET /v1/ejecuciones/<id>` | — | `{estado: "en_curso"\|"terminada", codigoSalida, salida}`; la salida es el final de lo que escribió la terminal, sin secretos |
-| `POST /v1/decisiones` | `{"decision":"continuar"\|"aceptar"\|"abortar", "tarea"?, "iteracionesExtra"?, "presupuestoExtra"?}` | `202 {id, …}` |
+| `POST /v1/decisiones` | `{"decision":"continuar"\|"abortar", "tarea"?, "iteracionesExtra"?}` | `202 {id, …}` |
 
-**Validación de tareas** (`validarTareas`, `core/api/servidor.js:90-117`): 1 a 200 tareas; `id` de letras, números, punto y guion (1-64) sin repetir; `agente` `[\w-]` (1-64); `prompt` de 1 a 20000 caracteres; `dependencias` y `archivos` hasta 100 textos de 512 caracteres, y `archivos` sin rutas absolutas ni `..`; `no_cambiar` de 1 a 20 rutas relativas; `cubre_cas` hasta 100 ids `CA-xxx-yy`. Cualquier otro campo (`criterioCmd`, `parte_de_codigo_existente`, `modelo`…) se rechaza con 400: una petición HTTP no los fija. Esquema de tarea: [`contrato/tarea-entrada.schema.json`](contrato/tarea-entrada.schema.json). `POST /v1/ejecuciones` solo admite el campo `tareas`.
+**Validación de tareas** (`validarTareas`, `core/api/servidor.js`): 1 a 200 tareas; `id` de letras, números, punto y guion (1-64) sin repetir; `agente` `[\w-]` (1-64); `prompt` de 1 a 20000 caracteres; `dependencias` y `archivos` hasta 100 textos de 512 caracteres, y `archivos` sin rutas absolutas ni `..`; `no_cambiar` de 1 a 20 rutas relativas; `cubre_cas` hasta 100 ids `CA-xxx-yy`. Cualquier otro campo (`criterioCmd`, `parte_de_codigo_existente`, `modelo`…) se rechaza con 400: una petición HTTP no los fija. Esquema de tarea: [`contrato/tarea-entrada.schema.json`](contrato/tarea-entrada.schema.json). `POST /v1/ejecuciones` solo admite el campo `tareas`.
 
-En `POST /v1/decisiones`, `tarea` es un identificador válido; `iteracionesExtra` es un entero y `presupuestoExtra` un número, ambos entre 0 y 1000 (antes de aplicar los techos siguientes).
+En `POST /v1/decisiones`, `tarea` es un identificador válido e `iteracionesExtra` un entero entre 0 y 1000.
 
-**Techo del presupuesto extra.** `presupuestoExtra` amplía el gasto de una tarea (queda firmado en el libro de gasto). Para que quien tenga el secreto no pueda gastar sin límite, la API aplica dos techos que fija el USUARIO en el entorno con el que arranca la API (no la petición ni el proyecto): `FRAGUA_API_PRESUPUESTO_EXTRA_MAX` por llamada (por defecto 5 USD) y `FRAGUA_API_PRESUPUESTO_EXTRA_TOTAL` acumulado en la sesión de la API (por defecto 20 USD; se reinicia al reiniciar la API). Superarlos devuelve 400 con el nombre de la variable; un valor vacío, no numérico o negativo vuelve al defecto. Solo cuentan las decisiones que llegaron a lanzarse.
+**Lo que la API no decide** (spec `2026-12-28-beta4-tanda-4`, borrador). `"decision":"aceptar"` y `presupuestoExtra` responden 403 sin arrancar nada: dar una tarea por buena y gastar más son de la persona, en su terminal. Antes la API los admitía.
 
 Errores: 400 validación, 401 sin secreto o incorrecto, 403 origen, host o tareas en la petición con las pruebas en tu equipo, 404, 405, 409 ya hay una ejecución (el mensaje dice cuál), 413 cuerpo grande, 415 tipo de contenido.
 
-El código de salida de una ejecución es el de la terminal: 0 completadas (o abortada por decisión), 1 fallo, 3 hay tareas esperando decisión, 4 sin Docker. Ver `docs/ciclo-verificado.md`.
+El código de salida de una ejecución es el de la terminal: 0 completadas (o abortada por decisión), 1 fallo, 3 hay tareas esperando decisión, 4 sin Docker; también 6 a 12, 15 y 17, si no puede empezar. La tabla entera, en [ciclo-verificado.md](ciclo-verificado.md#códigos-de-salida).
 
 ## Ejemplo
 

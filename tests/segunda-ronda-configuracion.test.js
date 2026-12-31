@@ -147,9 +147,8 @@ describe("CA-002: el modo antiguo no pasa por encima de la exigencia de aislamie
 
   function comprobarDetenido(/** @type {{ codigo: number|null, salida: string }} */ r, /** @type {ReturnType<typeof conExigencia>} */ p) {
     assert.equal(r.codigo, 7, r.salida);
-    assert.match(r.salida, /sandbox\.requerido: true/);
+    assert.match(r.salida, /motor clásico .*se retiró/i);
     assert.match(r.salida, /No se ejecutó nada/);
-    assert.doesNotMatch(r.salida, /Modo clásico \(--motor clasico\): las pruebas/);
     assert.equal(existsSync(p.marca), false, "las pruebas no se ejecutaron en el equipo");
     assert.equal(lineas(p.e.llamadas).length, 0, "no se llamó a ningún modelo");
   }
@@ -180,30 +179,34 @@ describe("CA-002: el modo antiguo no pasa por encima de la exigencia de aislamie
 
   test("CA-002-02: sin Docker no se propone el modo antiguo ni probar en el equipo", async () => {
     const p = conExigencia("sandbox:\n  requerido: true\n");
-    const r = await ejecutar(p.e, RUN, { real: true, env: SIN_DOCKER });
+    const r = await ejecutar(p.e, [...RUN, "--detalle"], { real: true, env: SIN_DOCKER });
     assert.equal(r.codigo, 4, r.salida);
     assert.match(r.salida, /sandbox\.requerido/);
     assert.doesNotMatch(r.salida, /--motor clasico|motor\.modo: clasico|pruebas_en: equipo/);
+    const claro = await ejecutar(p.e, RUN, { real: true, env: SIN_DOCKER });
+    assert.equal(claro.codigo, 4, claro.salida);
+    assert.match(claro.salida, /exige probar el código dentro de Docker/);
+    assert.doesNotMatch(claro.salida, /--motor clasico|motor\.modo: clasico|probar en tu equipo|pruebas_en: equipo/);
   });
 
   test("CA-002-02: fuera de la etapa de código tampoco se propone", async () => {
     const p = conExigencia("sandbox:\n  requerido: true\n");
     writeFileSync(join(p.e.dir, ".sdd", "estado.json"), JSON.stringify({ pipeline_step: "idea" }));
-    const r = await ejecutar(p.e, RUN, { real: true, env: SIN_DOCKER });
+    const r = await ejecutar(p.e, [...RUN, "--detalle"], { real: true, env: SIN_DOCKER });
     assert.notEqual(r.codigo, 0, r.salida);
     assert.match(r.salida, /etapa "code"/);
     assert.doesNotMatch(r.salida, /--motor clasico|motor\.modo: clasico/);
   });
 
-  test("CA-002-03: sin la exigencia, el modo antiguo se pide en la orden como antes", async () => {
+  test("CA-002-03: sin la exigencia, el modo antiguo tampoco existe (E2-12) y sin Docker no se propone", async () => {
     const p = conExigencia("sandbox:\n  requerido: false\n");
     const r = await ejecutar(p.e, [...RUN, "--motor", "clasico"], { real: true, env: SIN_DOCKER });
-    assert.notEqual(r.codigo, 7, r.salida);
-    assert.match(r.salida, /Modo clásico \(--motor clasico\)/);
+    comprobarDetenido(r, p);
     const q = conExigencia("motor:\n  mutacion: no\n");
-    const sin = await ejecutar(q.e, RUN, { real: true, env: SIN_DOCKER });
+    const sin = await ejecutar(q.e, [...RUN, "--detalle"], { real: true, env: SIN_DOCKER });
     assert.equal(sin.codigo, 4, sin.salida);
-    assert.match(sin.salida, /--motor clasico/);
+    assert.match(sin.salida, /pruebas_en: equipo/);
+    assert.doesNotMatch(sin.salida, /--motor clasico/);
   });
 });
 
@@ -237,7 +240,7 @@ describe("CA-003: lo forzado sigue a la vista", () => {
     const eventos = p.forzados();
     assert.equal(eventos.length, 2);
     assert.equal(eventoForzadoValido(p.d, eventos[1], p.env), true, "la firma del reinicio vale");
-    const estado = p.fragua("status").salida;
+    const estado = p.fragua("status", "--detalle").salida;
     assert.match(estado, /discovery → idea/);
     assert.match(estado, new RegExp(motivo));
   });

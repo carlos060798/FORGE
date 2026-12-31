@@ -95,6 +95,7 @@ describe("mensajes cortos", () => {
   test("CA-001-03: Docker instalado pero parado dice que lo arranque", () => {
     const r = crearResultado({ veredicto: "infraestructura", motivo: "Docker no está disponible: error during connect: open //./pipe/dockerDesktopLinuxEngine", comando: "npm test" });
     assert.match(textoDelResultado(r), /^Qué hacer: arranca Docker/m);
+    assert.match(textoDelResultado(/** @type {any} */ ({ ...r, garantias: [] })), /repite fragua comprobar\.$/m, "quien usó comprobar repite comprobar");
   });
 });
 

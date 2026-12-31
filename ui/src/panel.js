@@ -1,7 +1,7 @@
 // @ts-check
 // Arranque de la página: navegación, vistas e indicador de conexión. Va aparte del HTML porque la política de carga
 // del panel no admite programas escritos dentro de la página.
-import { init as initPipeline } from "/src/pipeline.js";
+import { init as initPipeline, recargar as recargarPasos } from "/src/pipeline.js";
 import { init as initTasks, recargar as recargarTareas } from "/src/tasks.js";
 import { init as initVerify, recargar as recargarVerificacion } from "/src/verify.js";
 import { init as initAgents   } from "/src/agents.js";
@@ -16,7 +16,7 @@ const views   = document.querySelectorAll(".view");
 buttons.forEach(btn => {
   btn.addEventListener("click", () => {
     const target = /** @type {HTMLElement} */ (btn).dataset.view;
-    buttons.forEach(b => b.classList.toggle("active", b === btn));
+    buttons.forEach(b => { b.classList.toggle("active", b === btn); b.setAttribute("aria-pressed", String(b === btn)); });
     views.forEach(v => v.classList.toggle("active", v.id === `view-${target}`));
   });
 });
@@ -28,8 +28,8 @@ initVerify();
 initAgents();
 initAgentPanel();
 
-// El ciclo escribe en su carpeta de sesión sin tocar estado.json: tareas y verificación se vuelven a preguntar
-setInterval(() => { recargarTareas(); recargarVerificacion(); }, 5000);
+// El ciclo, la aprobación y la constancia cambian sin tocar estado.json: se vuelven a preguntar
+setInterval(() => { recargarPasos(); recargarTareas(); recargarVerificacion(); }, 5000);
 
 // ── Indicador de conexión (SSE-aware) ──────────────────────────────
 const dot = document.getElementById("connection-dot");

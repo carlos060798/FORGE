@@ -1,5 +1,5 @@
 ---
-description: Ajusta la configuración de SDD-ES — activar/desactivar agentes, cambiar el modelo asignado a cada uno, modificar comportamientos.
+description: Ajusta la configuración de Fragua — activar/desactivar agentes, cambiar el modelo asignado a cada uno, modificar comportamientos.
 allowed-tools: Read, Write, Edit, Bash
 ---
 
@@ -24,7 +24,7 @@ El usuario pasa la intención como argumento. Mapea a la acción:
 | (vacío) o "mostrar" | Mostrar config actual de forma legible |
 | `show` | Mostrar yaml completo de sdd.config.yaml |
 | `show [sección]` | Mostrar solo esa sección (ej: `show agentes`, `show memoria`) |
-| `set [clave] [valor]` | Cambiar un valor específico (ej: `set sesion.modo rapido`) |
+| `set [clave] [valor]` | Cambiar un valor específico (ej: `set memoria.umbral_bytes 40000`) |
 | "preset:lean" | Aplicar preset lean |
 | "preset:startup" | Aplicar preset startup |
 | "preset:enterprise" | Aplicar preset enterprise |
@@ -57,15 +57,15 @@ Formato: `/sdd.configurar set clave.subclave valor`
 ```bash
 CONFIG=".sdd/sdd.config.yaml"
 
-# Ejemplo: /sdd.configurar set sesion.modo rapido
-# Actualiza la línea "  modo: ..." dentro de la sección "sesion:"
+# Ejemplo: /sdd.configurar set memoria.umbral_bytes 40000
+# Actualiza la línea "  umbral_bytes: ..." dentro de la sección "memoria:"
 # Ejemplo: /sdd.configurar set agentes.arquitecto.modelo medio
 
 # Estrategia: usa sed o Python para edición segura sin romper el yaml
-# Para claves de un nivel de profundidad (ej: sesion.modo):
-SECCION=$(echo "$CLAVE" | cut -d. -f1)   # "sesion"
-SUBCLAVE=$(echo "$CLAVE" | cut -d. -f2)  # "modo"
-sed -i "s/^  ${SUBCLAVE}: .*/  ${SUBCLAVE}: \"${VALOR}\"/" "$CONFIG"
+# Para claves de un nivel de profundidad (ej: memoria.umbral_bytes):
+SECCION=$(echo "$CLAVE" | cut -d. -f1)   # "memoria"
+SUBCLAVE=$(echo "$CLAVE" | cut -d. -f2)  # "umbral_bytes"
+sed -i.bak "s/^  ${SUBCLAVE}: .*/  ${SUBCLAVE}: \"${VALOR}\"/" "$CONFIG" && rm -f "$CONFIG.bak"
 ```
 
 Antes de cambiar, muestra el valor actual y el nuevo, y pide confirmación:
@@ -111,7 +111,7 @@ Presenta la config en formato legible:
 
 ```
 ═══════════════════════════════════════════════════════════
-                  CONFIGURACIÓN SDD-ES
+                  CONFIGURACIÓN Fragua
 ═══════════════════════════════════════════════════════════
 
 🤖 AGENTES ACTIVOS:
@@ -228,7 +228,7 @@ Los cambios se aplican a la próxima ejecución de comandos SDD.
 
 El **esfuerzo** (o nivel de razonamiento) controla cuánto piensa el modelo antes de responder: más esfuerzo es más preciso y más lento y caro. No es un campo de agente: es un ajuste de la sesión de tu herramienta, y cada herramienta lo expone a su manera (ver los apartados «En <herramienta>» al final de este comando). Fragua usa tres valores neutrales: `bajo`, `medio` y `alto`.
 
-**Recomendación SDD-ES por fase:**
+**Recomendación Fragua por fase:**
 
 | Fase | Esfuerzo recomendado | Razón |
 |------|----------------------|-------|

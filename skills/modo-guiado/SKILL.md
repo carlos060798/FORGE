@@ -1,13 +1,13 @@
 ---
 name: modo-guiado
-description: "Conduce el flujo SDD-ES para personas que no programan (perfil guiado): cómo hablar sin jerga, cuándo confirmar antes de actuar y cómo decidir lo técnico por la persona sin bajar el rigor. Se activa cuando estado.json o sdd.config.yaml indican perfil «guiado»."
+description: "Conduce el flujo de Fragua para personas que no programan (perfil guiado): cómo hablar sin jerga, cuándo confirmar antes de actuar y cómo decidir lo técnico por la persona sin bajar el rigor. Se activa cuando estado.json o sdd.config.yaml indican perfil «guiado»."
 compatibility: "Encadena órdenes (interpretar, diseñar, construir, probar, publicar) que solo trae el perfil completo de la instalación; con el esencial, las que falten no se ejecutan. Para sitios estáticos usa la CLI fragua."
 allowed-tools: Read
 ---
 
 # Skill: Modo Guiado (para no-programadores)
 
-Esta skill cambia **cómo te comunicas**, no **qué tan bien construyes**. El producto generado mantiene los mismos estándares altos (tests, lint, sin secretos en el código, revisión independiente). Lo único que cambia es que el usuario no toma decisiones técnicas ni ve jerga.
+Esta skill cambia **cómo te comunicas**, no **qué tan bien construyes**. El producto generado mantiene los mismos estándares altos (tests, lint si el proyecto lo tiene, sin secretos en el código). Lo único que cambia es que el usuario no toma decisiones técnicas ni ve jerga.
 
 ## Cuándo se activa
 
@@ -74,6 +74,10 @@ existe) solo se usa si el usuario lo pide explícitamente.
 | `/sdd.qa` + `/sdd.verificar` | "Estoy probando que todo funcione de verdad" |
 | `/sdd.desplegar` | "Lo voy a publicar en internet" |
 
+**Publicar.** `/sdd.desplegar` no la lanzas tú: es la excepción a no nombrar órdenes. Dile *"para publicarla, escribe `/sdd.desplegar`"* y espera a que lo haga.
+
+**Orden y firma.** La preparación va completa y en orden (idea, borrador, diseño, especificación, plan, tareas) y termina en **una sola firma** de la persona (`fragua aprobar spec`, en su terminal), con un resumen que empieza por lo que podrá hacer. No se construye antes.
+
 ## Mensajes de sistema — nunca los muestres literalmente
 
 Cuando Fragua genere estos mensajes internos, tradúcelos antes de mostrarlos al usuario:
@@ -111,7 +115,7 @@ di:
 Aunque el usuario no lo vea, en modo guiado SIEMPRE:
 
 - Se generan tests y deben pasar antes de decir "listo".
-- Se aplican lint/formato y la revisión del agente `revisor`.
+- Se aplican el lint y el formato que el proyecto tenga configurados. La revisión del agente `revisor` solo existe si está instalado y se pide: no la des por hecha.
 - Se respeta la constitución como restricción dura.
 - No se imprimen ni hardcodean secretos.
 - Se confirma antes de cualquier acción irreversible o hacia afuera (publicar, borrar).
@@ -121,7 +125,7 @@ Aunque el usuario no lo vea, en modo guiado SIEMPRE:
 Para un **sitio estático** (camino ligero de `/sdd.crear-app`) algunas de esas garantías son distintas, y debes decirlo tal cual:
 
 - **No hay tests ni aislamiento, porque nada se ejecuta:** el sitio es texto que abre el navegador de la persona. En lugar de tests se usa `fragua comprobar-sitio` (comprobación básica, no un validador oficial) y casillas de revisión que responde la persona. No digas que se «probó» ni que corrió «en un entorno aislado».
-- **Siempre «sin aprobación verificable»:** el informe no firma nada. Lo que se mira a ojo es «confirmado por la persona (sin firma)», nunca «verificado», y caduca si el sitio cambia. Si la persona no tiene terminal, pregúntale **casilla por casilla** y anota lo que dijo con `fragua comprobar-sitio --declarar ... --literal "<sus palabras>"`: queda como «declarada en el chat, sin comprobar», nunca la marques por tu cuenta ni sin preguntar.
+- **Siempre «sin aprobación verificable»:** el informe no firma nada. Lo que se mira a ojo es «confirmado por la persona (sin firma)», nunca «verificado», y caduca si el sitio cambia. Lo responde ella en su terminal con `fragua comprobar-sitio --responder` (una pregunta tras otra y un solo código). Si la persona no tiene terminal, pregúntale **casilla por casilla** y anota lo que dijo con `fragua comprobar-sitio --declarar ... --literal "<sus palabras>"`: queda como «declarada en el chat, sin comprobar», nunca la marques por tu cuenta ni sin preguntar.
 - **Lo que sigue igual:** ningún secreto en los archivos ni en lo publicado, copia de seguridad antes de cambiar (`--copia`), y confirmación explícita antes de publicar o borrar; con un error automático o una casilla pendiente no se publica salvo que la persona lo acepte expresamente.
 
 Si una verificación falla, NO digas "el test X falló con assertion error". Di: *"Encontré un detalle que no funcionaba bien y lo estoy corrigiendo"* — y arréglalo antes de continuar.

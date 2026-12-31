@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { cargarIndice } from '../../guardian/shared/memoria-consulta.js';
 import { POR_DEFECTO } from './config.js';
 import { redactar } from './redactar.js';
+import { raizDeSdd } from '../copia/raiz.js';
 
 export const RESUMEN_MEMORIA_MAX = 400;
 const MAX_ARCHIVOS = 50;
@@ -43,16 +44,17 @@ export async function registrarMemoriaDeTarea(estado, deps, { ahora = Date.now()
     if ((deps.config.motor?.memoria_en_prompt ?? POR_DEFECTO.motor.memoria_en_prompt) !== 'si') return nada('apagada');
     const rutas = [...new Set((estado.implementacion?.archivos ?? []).map((/** @type {any} */ a) => String(a.ruta)))].slice(0, MAX_ARCHIVOS);
     if (rutas.length === 0) return nada('sin_archivos');
-    if (cargarIndice(estado.cwd).some((e) => e.origen === 'ciclo' && e.tarea === estado.taskId && e.sesion === estado.runId)) return nada('ya_escrita');
+    const raiz = raizDeSdd(estado.cwd);
+    if (cargarIndice(raiz).some((e) => e.origen === 'ciclo' && e.tarea === estado.taskId && e.sesion === estado.runId)) return nada('ya_escrita');
 
     const descripcion = String(estado.tarea?.descripcion ?? '').replace(/\s+/g, ' ').trim();
     const resumen = recortar(descripcion ? `tocado por la tarea ${estado.taskId}: ${descripcion}` : `tocado por la tarea ${estado.taskId}`);
     const fecha = new Date(ahora).toISOString();
     const lineas = rutas.map((archivo) => JSON.stringify({ ts: ahora, fecha, agente: String(estado.tarea?.agente ?? ''), archivo, resumen, bytes: Buffer.byteLength(resumen, 'utf8'), origen: 'ciclo', tarea: estado.taskId, sesion: estado.runId }));
-    const dir = join(estado.cwd, '.sdd', 'memoria');
+    const dir = join(raiz, '.sdd', 'memoria');
     // Confinado al proyecto: un repositorio ajeno puede versionar aquí un enlace hacia un archivo de la persona (revisión 2026-12-05)
-    crearDirectorio(estado.cwd, dir);
-    const archivo = verificarRuta(estado.cwd, join(dir, 'indice.jsonl'));
+    crearDirectorio(raiz, dir);
+    const archivo = verificarRuta(raiz, join(dir, 'indice.jsonl'));
     const st = (() => { try { return lstatSync(archivo); } catch { return null; } })();
     if (st !== null && (st.isSymbolicLink() || !st.isFile())) throw new ErrorEnlace(archivo, 'indice.jsonl no es un archivo normal; no se escribe');
     // Un enlace DURO hacia un archivo de fuera no se distingue por el nombre: se mira el archivo ya abierto (verificación 2026-12-05, N5)

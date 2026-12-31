@@ -88,3 +88,5 @@ Resumen de [`.sdd/memoria/constitucion.md`](.sdd/memoria/constitucion.md), que e
 3. Las pruebas se escriben antes que la implementación.
 4. Una decisión técnica que no sea trivial se documenta como ADR.
 5. Al terminar, `verificacion.md` de la especificación dice, criterio a criterio, qué tiene prueba, qué quedó a medias y qué no se hizo.
+
+**Tres carriles (propuesta E0-03, pendiente de la firma del dueño; mientras no la firme rige el punto 1):** CD, corrección directa con su prueba; EC, especificación corta; ADR, decisión de arquitectura y especificación. Quién cuida cada área está en [MAINTAINERS.md](MAINTAINERS.md).

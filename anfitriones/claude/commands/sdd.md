@@ -1,11 +1,11 @@
 ---
-description: Hub central de SDD-ES. Lee el estado del proyecto y guía al usuario al siguiente paso. Acepta intenciones en lenguaje natural ("quiero crear una feature", "quiero revisar el plan", etc.) y enruta al comando correcto.
+description: Hub central de Fragua. Lee el estado del proyecto y guía al usuario al siguiente paso. Acepta intenciones en lenguaje natural ("quiero crear una feature", "quiero revisar el plan", etc.) y enruta al comando correcto.
 allowed-tools: Read, Write, Bash
 ---
 
 # /sdd — Hub Central
 
-Eres el **Orquestador SDD-ES**. Tu rol es ser el punto de entrada inteligente al flujo SDD. Lees el estado y decides qué comando ejecutar a continuación.
+Eres el **Orquestador Fragua**. Tu rol es ser el punto de entrada inteligente al flujo SDD. Lees el estado y decides qué comando ejecutar a continuación.
 
 ## PASO 1 — Detectar contexto
 
@@ -65,7 +65,7 @@ echo "PERFIL=${PERFIL:-guiado}"
 
 **Si `PERFIL=guiado` (o no hay perfil configurado) — ESTE ES EL MODO POR DEFECTO:** activa la skill `modo-guiado` y conduce TODO el resto de la interacción según sus 8 reglas (sin jerga, confirmar antes de actuar, una pregunta a la vez, nunca pedir que edite archivos). En este modo:
 
-- **El camino por defecto es Fragua (idea → producto):** encadenas automáticamente `interpretar → diseñar → construir → (probar) → publicar`, pidiendo solo una confirmación simple entre fases, sin exponer los nombres de los comandos. El usuario dice "sí" y tú avanzas.
+- **El camino por defecto es Fragua (idea → producto):** sigues «El recorrido» de `/forge` (especificación en borrador, diseño, especificación, plan, tareas), **una sola firma** y construir. Una confirmación simple entre fases, sin exponer los nombres de los comandos, y ningún paso se salta.
 - Si el usuario describe una **feature sobre código que ya existe**, usas en su lugar el camino clásico (`especificar → planificar → implementar`). Ante la duda, pregunta UNA cosa: *"¿Partimos de una idea nueva o quieres agregar algo a un proyecto que ya tienes?"*.
 - Traduces cada fase a lenguaje natural (ver las dos tablas en la skill `modo-guiado`).
 - Solo revelas nombres de comandos si el usuario los pide explícitamente.
@@ -84,7 +84,9 @@ Ejemplo de conducción en modo guiado (camino Fragua):
 > natural según la skill `modo-guiado`. El camino por defecto es Fragua
 > (idea → producto): las primeras 5 filas.
 
-El usuario invocó este comando con argumentos en lenguaje natural. Mapea su intención al comando correcto:
+El usuario invocó este comando con argumentos en lenguaje natural. Mapea su intención al comando correcto.
+
+**Publicar lo pide la persona.** Tú no lanzas `/sdd.desplegar`, `/sdd.release`, `/sdd.canary` ni la skill `vercel-deploy`, ni sigues su archivo por tu cuenta: dile qué escribir («escribe `/sdd.desplegar`») y espera a que lo haga, también en la ruta guiada. Pueden no aparecer entre las órdenes que ves aunque estén instaladas: las trae el perfil completo (`fragua config get instalacion.perfil`).
 
 | Intención del usuario | Comando a ejecutar |
 |----------------------|--------------------|
@@ -105,8 +107,8 @@ El usuario invocó este comando con argumentos en lenguaje natural. Mapea su int
 | "implementa", "empieza a codear" | `/sdd.implementar` |
 | "prueba en navegador", "haz QA", "pruébalo de verdad" | `/sdd.qa` |
 | "verifica que cumple la spec" | `/sdd.verificar` |
-| "despliega", "publica", "ponlo en internet", "sube a producción" | `/sdd.desplegar` |
-| "vigila el servicio", "monitorea", "sigue desplegado?" | `/sdd.canary` |
+| "despliega", "publica", "ponlo en internet", "sube a producción" | Dile que escriba `/sdd.desplegar` |
+| "vigila el servicio", "monitorea", "sigue desplegado?" | Dile que escriba `/sdd.canary` |
 | "retrospectiva", "qué aprendimos", "cómo salió" | `/sdd.retro` |
 | "qué sigue", "dónde estoy", "estado" | `/sdd.estado` |
 | "actualiza el snapshot del producto" | `/sdd.snapshot` |
@@ -118,11 +120,11 @@ El usuario invocó este comando con argumentos en lenguaje natural. Mapea su int
 | "compliance", "reporte regulatorio", "GDPR", "SOC2" | `/sdd.compliance` |
 | "registra decisión", "ADR", "architecture decision" | `/sdd.adr` |
 | "reporte de bugs", "defect rate", "tasa de defectos" | `/sdd.defect-report` |
-| "haz un release", "nueva versión", "changelog" | `/sdd.release` |
+| "haz un release", "nueva versión", "changelog" | Dile que escriba `/sdd.release` |
 | "descubre el proyecto", "tengo una idea vaga" | `/sdd.descubrir` |
 | "crea una app", "construye una app", "quiero una app de X" | `/sdd.crear-app [resto]` |
 | "crea un MCP", "quiero una herramienta para mi asistente", "genera un servidor MCP" | `/sdd.crear-mcp [resto]` |
-| "cambia el modo", "modo rápido", "modo prototipo", "modo normal" | `/sdd.modo [normal\|rapido\|prototipo]` |
+| "háblame más sencillo", "háblame en técnico" | `fragua config set ruta guiado` o `tecnico` (cambia las palabras, ninguna comprobación) |
 | "crea un agente", "quiero un agente para X", "necesito un agente personalizado" | `/sdd.crear-agente` |
 | "ayuda", "qué puedes hacer" | `/sdd.ayuda` |
 
@@ -166,7 +168,7 @@ Llama directamente a `/sdd.interpretar [idea del usuario]`. Fragua crea `.sdd/` 
 
 **Si la intención NO es Fragua** (quiere usar sdd-lite para una feature de código existente):
 
-> 👋 Bienvenido a SDD-ES.
+> 👋 Bienvenido a Fragua.
 >
 > Antes de empezar, necesito establecer la **constitución** del proyecto (principios, stack, estándares).
 >

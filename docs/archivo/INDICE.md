@@ -13,7 +13,6 @@ Advertencia: los enlaces dentro de estos archivos apuntan a rutas de cuando se e
 | `planes/PLAN-ESCALADO.md` | Plan de FORGE agnóstico y orquestador | Las especificaciones de instalación agnóstica en `.sdd/especificaciones/` |
 | `planes/PLAN-INCREMENTAL.md` | Qué tomar de herramientas parecidas y por dónde empezar | Sin sustituto: decisiones ya tomadas en el código |
 | `planes/PLAN-MAESTRO.md` | Plan frente al mercado y trabajo agrupado (versión 4.2) | ESTADO-ACTUAL.md |
-| `planes/PLAN-MIGRACION-NUCLEO-REAL.md` | Plan de migración a un framework agnóstico | Las especificaciones de 2026-10-13 y 2026-10-14 |
 | `planes/PLAN-MOTOR-AGENTICO.md` | Plan maestro del motor agéntico (antes «FORGE v2») | ESTADO-ACTUAL.md y `.sdd/INDICE.md` |
 
 ## Otros

@@ -75,6 +75,17 @@
  *   importan para el guardián (`x.y.z`): `conArgs` es desde la que entiende el registro que escribe Fragua y `anteFallos` desde la que
  *   detiene la acción ante cualquier fallo del hook; `comando` es la orden (la del `ejecutable`, con sus argumentos) que dice la versión.
  *   Ausente o null: Fragua no exige ninguna.
+ * @property {GanchoAlTerminar} [alTerminar]  El gancho de fin de turno, para comprobar cuando el asistente dice que ha terminado
+ *   (opcional, lo activa una persona: core/instalacion/al-terminar.js). Ausente: la herramienta no lo tiene o Fragua no lo ha escrito.
+ *
+ * @typedef {Object} GanchoAlTerminar
+ * @property {string} evento      Nombre del evento de fin de turno.
+ * @property {string} archivo     Dónde se registra (relativo al proyecto). En Claude Code, el personal: lleva una ruta de este equipo.
+ * @property {'node'|'orden'} registro  `node`: programa y argumentos por separado; `orden`: una orden de terminal (con su forma de Windows).
+ * @property {number} limite_s    Límite que se pide a la herramienta; Fragua para antes por su cuenta.
+ * @property {string} fuente      URL de la documentación oficial.
+ * @property {string} consultado  AAAA-MM-DD
+ * @property {string|null} aprobacion  Lo que la persona tiene que aprobar además en la herramienta.
  *
  * @typedef {Object} PerfilMcp
  * @property {string} archivo         Archivo del proyecto donde se declara el servidor.
@@ -136,6 +147,8 @@
 const CAMPOS_ESTANDAR = Object.freeze(['name', 'description', 'license', 'compatibility', 'metadata']);
 /** Los mismos más `allowed-tools`: solo donde la herramienta lo documenta (nunca es una garantía de seguridad: la sostiene el guardián). */
 const CAMPOS_CON_PERMISOS = Object.freeze([...CAMPOS_ESTANDAR, 'allowed-tools']);
+/** Clave propia de Claude Code: la orden solo la inicia la persona, el modelo no puede invocarla. La fuente la lleva en lo que publica. */
+const CAMPO_SOLO_PERSONA = 'disable-model-invocation';
 
 const SIN_PUENTE = null;
 const NO_GLOBAL_CONFIRMADO = (/** @type {string} */ nombre) => ({ admitido: false, base: null, motivo: `la carpeta personal de ${nombre} para skills no está confirmada en su documentación; instala por proyecto` });
@@ -203,7 +216,10 @@ const INSTALACION = Object.freeze({
     // Las dos primeras las define Claude Code al arrancar; las otras dos, solo en un hook o un agente suyo
     senalesDeEntorno: ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'], senalesEnHooks: ['CLAUDE_AGENT_NAME', 'CLAUDE_SESSION_ID'], identidadAgente: 'CLAUDE_AGENT_NAME',
   },
-  codex: { senales: ['.codex'], rutasGlobales: { skills: '~/.agents/skills', comandos: null, agentes: '~/.codex/agents' } },
+  codex: {
+    // Las que Codex pone a las órdenes que lanza; CODEX_HOME no, que la puede tener la terminal de una persona
+    senalesDeEntorno: ['CODEX_SANDBOX', 'CODEX_SANDBOX_NETWORK_DISABLED', 'CODEX_THREAD_ID'],
+    senales: ['.codex'], rutasGlobales: { skills: '~/.agents/skills', comandos: null, agentes: '~/.codex/agents' } },
   gemini: {
     senales: ['.gemini', 'GEMINI.md'], rutasGlobales: { skills: '~/.gemini/skills', comandos: '~/.gemini/commands', agentes: null },
     // `.agents/skills` es un alias documentado y comprobado el 2026-12-02 en Gemini CLI 0.71.1: con las dos carpetas avisa de 51 conflictos
@@ -253,7 +269,7 @@ const FORMATOS = Object.freeze({
     clave: 'claude', nombre: 'Claude Code',
     fuente: 'https://code.claude.com/docs/en/skills', consultado: '2026-12-01',
     invocacion: '/<comando> en Claude Code', ejemplo: '/forge "describe tu idea"', prefijo: '/',
-    skills: { proyecto: '.claude/skills', usuario: '~/.claude/skills', descripcionMax: 1536, cuerpoMaxBytes: null, campos: CAMPOS_CON_PERMISOS },
+    skills: { proyecto: '.claude/skills', usuario: '~/.claude/skills', descripcionMax: 1536, cuerpoMaxBytes: null, campos: Object.freeze([...CAMPOS_CON_PERMISOS, CAMPO_SOLO_PERSONA]) },
     // Los comandos se fusionaron con las skills, pero `.claude/commands/` sigue funcionando y es lo que recibe el plugin
     comandos: { formato: 'md', carpeta: '.claude/commands', extension: '.md', argumentos: '$ARGUMENTS' },
     agentes: { formato: 'claude', carpeta: '.claude/agents' },
@@ -269,6 +285,7 @@ const FORMATOS = Object.freeze({
       // Versiones citadas en ADR-67 (documentación leída el 2026-12-04): no comprobadas en una sesión real
       plantillaPaquete: '.claude-plugin/.claude/settings.json',
       versionMinima: { comando: ['claude', '--version'], conArgs: '2.1.139', anteFallos: '2.1.295' },
+      alTerminar: { evento: 'Stop', archivo: '.claude/settings.local.json', registro: 'node', limite_s: 900, fuente: 'https://code.claude.com/docs/en/hooks', consultado: '2026-12-30', aprobacion: null },
     },
     mcp: {
       archivo: '.mcp.json', formato: 'json', raiz: 'mcpServers', urlHttp: 'url', tipoHttp: 'http',
@@ -295,6 +312,7 @@ const FORMATOS = Object.freeze({
       archivo: '.codex/hooks.json', tipo: 'orden', eventoAntes: 'PreToolUse', eventoDespues: 'PostToolUse', posteriores: ['memoria', 'contexto', 'convenciones'],
       bloqueo: 'codigo-2-o-json', fallaAbierto: true, aprobacionHumana: true,
       aprobacion: 'Los hooks no administrados deben revisarse y aprobarse en Codex antes de ejecutarse, y `.codex/` del proyecto solo se carga si es de confianza (en la versión instalada se activan con la característica `hooks`: `codex features list`).',
+      alTerminar: { evento: 'Stop', archivo: '.codex/hooks.json', registro: 'orden', limite_s: 900, fuente: 'https://learn.chatgpt.com/docs/hooks', consultado: '2026-12-30', aprobacion: 'Codex no lo ejecuta hasta que revises y apruebes el gancho con /hooks, y cada vez que cambie.' },
     },
     mcp: {
       archivo: '.codex/config.toml', formato: 'toml', raiz: 'mcp_servers', urlHttp: 'url', tipoHttp: null,

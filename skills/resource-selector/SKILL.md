@@ -7,7 +7,7 @@ allowed-tools: Read Bash
 
 # Skill: resource-selector
 
-> **Solo lo instalado.** La instalación por defecto (perfil esencial) trae pocos agentes y skills. Si algo de esta guía nombra uno que no está en este proyecto, no finjas usarlo: dilo y di que se instala con `fragua update --perfil completo` (perfil completo).
+> **Solo lo instalado.** La instalación por defecto (perfil esencial) trae pocos agentes y skills. Si algo de esta guía nombra uno que no está en este proyecto, no finjas usarlo: dilo y di que se instala con `fragua update --ruta tecnico` (perfil completo).
 
 ## Propósito
 
@@ -64,7 +64,7 @@ Evalúa cada agente y skill contra estas reglas. El manifiesto canónico viene e
 | `asesor-datos` | `MENCIONA_BD > 0` O `complexity in [medium, high]` |
 | `disenador-api` | `TIPO in [api, saas]` O `complexity in [medium, high]` |
 | `desarrollador-frontend` | `TIENE_FRONTEND > 0` O `TIPO in [saas, web, mobile]` |
-| `product-designer` | `STEP in [design]` O `TIPO in [saas, web, mobile]` |
+| `disenador-de-producto` | `STEP in [design]` O `TIPO in [saas, web, mobile]` |
 | `architecture-designer` | `STEP in [design, plan]` Y `complexity in [medium, high]` |
 | `operaciones` | `MENCIONA_DEPLOY > 0` O `complexity == high` O `STEP in [deploy]` |
 | `investigador` | `complexity == high` O `STEP in [discovery]` |
@@ -93,8 +93,7 @@ Evalúa cada agente y skill contra estas reglas. El manifiesto canónico viene e
 | `critica-diseno` | `STEP in [design]` Y `TIENE_FRONTEND > 0` |
 | `modo-guiado` | `perfil == guiado` (leer de sdd.config.yaml) |
 | `explicame` | `perfil == guiado` |
-| `deploy-vercel` | `MENCIONA_DEPLOY > 0` Y destino Vercel |
-| `vercel-deploy` | igual que `deploy-vercel` |
+| `vercel-deploy` | `MENCIONA_DEPLOY > 0`, solo para proponérsela a la persona: la invoca ella; no viene en la instalación por defecto (se añade con el perfil completo) |
 | `github-connect` | `STEP in [deploy]` Y repo no conectado |
 | `indexador` | `STEP in [plan, code]` Y `complexity in [medium, high]` |
 | `indexar-proyecto` | igual que `indexador` |
@@ -148,8 +147,8 @@ Escribe `.sdd/recursos-sesion.json` con los recursos activos para esta sesión:
     "memory-compactor",
     "adr-indexer"
   ],
-  "agentes_excluidos": ["product-designer", "operaciones", "investigador", "documentador", "architecture-designer"],
-  "skills_excluidas": ["descubrir-idea", "interpretar-idea", "elegir-direccion", "wireframe-mvp", "critica-diseno", "deploy-vercel", "vercel-deploy", "github-connect", "cache-audit", "orquestacion-ptc", "share-progress", "observabilidad-consumo", "explicame", "mejorar-prompt", "indexador", "indexar-proyecto", "mutation-detector", "verificador-implementacion"]
+  "agentes_excluidos": ["disenador-de-producto", "operaciones", "investigador", "documentador", "architecture-designer"],
+  "skills_excluidas": ["descubrir-idea", "interpretar-idea", "elegir-direccion", "wireframe-mvp", "critica-diseno", "vercel-deploy", "github-connect", "cache-audit", "orquestacion-ptc", "share-progress", "observabilidad-consumo", "explicame", "mejorar-prompt", "indexador", "indexar-proyecto", "mutation-detector", "verificador-implementacion"]
 }
 ```
 
@@ -157,8 +156,8 @@ Escribe `.sdd/recursos-sesion.json` con los recursos activos para esta sesión:
 
 **Modo guiado:**
 ```
-Fragua cargó 9 de 14 agentes y 8 de 30 skills para esta spec.
-Recursos excluidos: product-designer, operaciones, investigador,
+Fragua cargó 9 de 18 agentes y 8 de 42 skills para esta spec.
+Recursos excluidos: disenador-de-producto, operaciones, investigador,
 documentador, architecture-designer (no necesarios para API medium).
 ```
 

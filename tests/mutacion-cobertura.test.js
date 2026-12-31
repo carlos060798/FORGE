@@ -295,7 +295,9 @@ describe("motor.mutacion_max_archivos", () => {
   };
   test("por defecto 5, configurable, y un valor no válido impide empezar", () => {
     assert.equal(leerConfigCiclo(conYaml("motor:\n  mutacion: informar\n")).motor.mutacion_max_archivos, 5);
-    assert.equal(leerConfigCiclo(conYaml("motor:\n  mutacion_max_archivos: 3\n")).motor.mutacion_max_archivos, 3);
+    assert.equal(leerConfigCiclo(conYaml("motor:\n  mutacion_max_archivos: 8\n")).motor.mutacion_max_archivos, 8);
+    // E1-01 (P10): bajarlo se ignora con aviso
+    assert.equal(leerConfigCiclo(conYaml("motor:\n  mutacion_max_archivos: 3\n")).motor.mutacion_max_archivos, 5);
     for (const v of ["0", "-1", "2.5", "varios"]) assert.throws(() => leerConfigCiclo(conYaml(`motor:\n  mutacion_max_archivos: ${v}\n`)), /motor\.mutacion_max_archivos/, v);
   });
 });

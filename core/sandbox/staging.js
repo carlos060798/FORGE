@@ -23,13 +23,45 @@ export const EXCLUIDOS_BASE = ['__pycache__', '.venv', 'venv', '.vscode', '.idea
  * @param {string} ruta
  * @param {boolean} esDirectorio
  */
-function abrirPermisos(ruta, esDirectorio, privada = false) {
+export function abrirPermisos(ruta, esDirectorio, privada = false) {
   if (process.platform === 'win32') return;
   try {
     // Privada: solo el usuario que la crea (copias que lee el anfitrión, no el contenedor)
     if (privada) fs.chmodSync(ruta, esDirectorio ? 0o700 : (fs.statSync(ruta).mode & 0o100) | 0o600);
     else fs.chmodSync(ruta, esDirectorio ? 0o777 : (fs.statSync(ruta).mode & 0o111) | 0o666);
   } catch { /* sistema de archivos sin permisos POSIX */ }
+}
+
+/**
+ * Recorre lo que se copia de un proyecto, cada carpeta antes que su contenido: ni lo vetado, ni lo excluido, ni enlaces.
+ * @param {string} cwd @param {string} destino  si está dentro del proyecto, no se copia a sí misma @param {string[]|undefined} excluir
+ * @param {(rel: string, esCarpeta: boolean) => void} visitar  ruta relativa con "/"
+ * @returns {string[]} lo excluido
+ */
+export function recorrerCopiable(cwd, destino, excluir, visitar) {
+  const raiz     = path.resolve(cwd);
+  const patrones = [...EXCLUIDOS_BASE, ...(excluir ?? [])];
+  const destinoAbs = path.resolve(destino);
+  /** @type {string[]} */
+  const excluidos = [];
+
+  /** @param {string} rel  ruta relativa con "/" ('' para la raíz) */
+  const recorrer = (rel) => {
+    for (const entrada of fs.readdirSync(path.join(raiz, rel), { withFileTypes: true })) {
+      const hijo = rel ? `${rel}/${entrada.name}` : entrada.name;
+
+      // La copia puede vivir dentro del proyecto (.sdd/motor/...): nunca copiarse a sí misma
+      if (path.join(raiz, hijo) === destinoAbs) continue;
+      if (esVetada(hijo) || patrones.some((p) => coincide(hijo, p))) { excluidos.push(hijo); continue; }
+      // Un enlace simbólico podría apuntar fuera del proyecto
+      if (entrada.isSymbolicLink()) { excluidos.push(hijo); continue; }
+
+      if (entrada.isDirectory()) { visitar(hijo, true); recorrer(hijo); }
+      else if (entrada.isFile()) visitar(hijo, false);
+    }
+  };
+  recorrer('');
+  return excluidos;
 }
 
 /**
@@ -40,7 +72,6 @@ function abrirPermisos(ruta, esDirectorio, privada = false) {
  */
 export function crearCopia(cwd, destino, opciones = {}) {
   const raiz     = path.resolve(cwd);
-  const patrones = [...EXCLUIDOS_BASE, ...(opciones.excluir ?? [])];
   const destinoAbs = path.resolve(destino);
   const privada = opciones.privada === true;
 
@@ -49,33 +80,12 @@ export function crearCopia(cwd, destino, opciones = {}) {
   abrirPermisos(destinoAbs, true, privada);
 
   let copiados = 0;
-  /** @type {string[]} */
-  const excluidos = [];
-
-  /** @param {string} rel  ruta relativa con "/" ('' para la raíz) */
-  const recorrer = (rel) => {
-    for (const entrada of fs.readdirSync(path.join(raiz, rel), { withFileTypes: true })) {
-      const hijo = rel ? `${rel}/${entrada.name}` : entrada.name;
-      const abs  = path.join(raiz, hijo);
-
-      // La copia puede vivir dentro del proyecto (.sdd/motor/...): nunca copiarse a sí misma
-      if (abs === destinoAbs) continue;
-      if (esVetada(hijo) || patrones.some((p) => coincide(hijo, p))) { excluidos.push(hijo); continue; }
-      // Un enlace simbólico podría apuntar fuera del proyecto
-      if (entrada.isSymbolicLink()) { excluidos.push(hijo); continue; }
-
-      if (entrada.isDirectory()) {
-        fs.mkdirSync(path.join(destinoAbs, hijo), { recursive: true });
-        abrirPermisos(path.join(destinoAbs, hijo), true, privada);
-        recorrer(hijo);
-      } else if (entrada.isFile()) {
-        fs.copyFileSync(abs, path.join(destinoAbs, hijo));
-        abrirPermisos(path.join(destinoAbs, hijo), false, privada);
-        copiados++;
-      }
-    }
-  };
-  recorrer('');
+  const excluidos = recorrerCopiable(raiz, destinoAbs, opciones.excluir, (hijo, esCarpeta) => {
+    const abs = path.join(destinoAbs, hijo);
+    if (esCarpeta) fs.mkdirSync(abs, { recursive: true });
+    else { fs.copyFileSync(path.join(raiz, hijo), abs); copiados++; }
+    abrirPermisos(abs, esCarpeta, privada);
+  });
 
   return { copiados, excluidos };
 }

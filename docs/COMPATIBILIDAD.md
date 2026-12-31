@@ -1,7 +1,7 @@
 # Contrato de los hooks con Claude Code
 
 > Tipo: Referencia
-> Última revisión: solo la tabla de campos del evento y la lista de herramientas que inspecciona el guardián se revisaron el 2026-12-01, contra el código de entonces (`a5557f2`); el resto se leyó el 2026-11-10 contra `55a9dd9` y no se ha vuelto a comprobar (no verificado). Ninguna de las dos fechas es la de esta beta
+> Última revisión: 2026-12-30, eventos, códigos de salida y variables contra el código de la 5.0.0-beta.4. Antes, solo la tabla de campos del evento y la lista de herramientas que inspecciona el guardián se revisaron el 2026-12-01, contra el código de entonces (`a5557f2`); el resto se leyó el 2026-11-10 contra `55a9dd9` y no se ha vuelto a comprobar (no verificado). Los datos de otras herramientas son de la fecha que anota su sección
 
 > **Estado (2026-12-06): vigente como referencia del contrato con Claude Code; el resto de secciones son lectura de documentación ajena.** Las herramientas objetivo de esta beta son Claude Code y Codex CLI; las demás son experimentales o sin probar en una sesión real ([SOPORTE-POR-HERRAMIENTA.md](SOPORTE-POR-HERRAMIENTA.md)). Los datos de terceros pueden haber cambiado desde la fecha anotada en cada sección.
 
@@ -9,7 +9,7 @@ Qué espera Fragua de Claude Code en sus hooks, comprobado contra `guardian/` y 
 
 ## Versión de Claude Code
 
-**No verificado.** No hay una versión de Claude Code fijada ni probada: la tabla «CLI ≥ 1.0, verificado 2026-06-21» de la versión anterior no tenía respaldo en el código y se retiró. Fragua no comprueba la versión de Claude Code al ejecutarse. El protocolo de hooks es el de la documentación de Claude Code, que puede cambiar.
+**No verificado.** No hay una versión de Claude Code fijada ni probada: la tabla «CLI ≥ 1.0, verificado 2026-06-21» de la versión anterior no tenía respaldo en el código y se retiró. Los hooks no comprueban la versión de Claude Code; `fragua doctor` sí la pregunta (`claude --version`), si encuentra el programa, para decir si el guardián frena también cuando falla él. El protocolo de hooks es el de la documentación de Claude Code, que puede cambiar.
 
 ## Node
 
@@ -30,7 +30,7 @@ Los registra el `settings.json` que escribe `fragua init` o, con el plugin, su `
 | `PostToolUse` | `ast-indexer.js` (solo el `settings.json` de este repositorio) | `Write\|Edit` |
 | `PostToolUse` | `context-manager.js` (la plantilla de `fragua init` y el plugin; no el de este repositorio) | Ninguno |
 
-No usa otros eventos de Claude Code (`SessionStart`, `Stop`, etc.): no aparecen en ningún `settings.json` del repositorio.
+Hay un evento más, opcional y apagado: con `fragua update --comprobar-al-terminar`, una persona registra `Stop` en `.claude/settings.local.json` ([hooks.md](hooks.md#el-gancho-de-fin-de-turno-opcional)). No usa otros (`SessionStart`, etc.): no aparecen en ningún `settings.json` del repositorio.
 
 ## Entrada: JSON por stdin
 
@@ -53,7 +53,7 @@ Si el evento no es un objeto, el guardián bloquea.
 | Código | Efecto | Dónde se emite |
 |---|---|---|
 | `0` | Permite / continúa | todos |
-| `2` | Bloquea; el mensaje de stderr se muestra | `pre-tool-guard.js` (varios puntos, incluido `fallarCerrado`); `post-write-conventions.js` sale con `2` si hay errores (`guardian/post-write-conventions.js:411`) |
+| `2` | Bloquea; el mensaje de stderr se muestra | `pre-tool-guard.js` (varios puntos, incluido `fallarCerrado`); `post-write-conventions.js` sale con `2` si hay errores (`guardian/post-write-conventions.js`) |
 
 En `PostToolUse` la herramienta ya se ejecutó, así que el `2` solo informa al agente. `agent-memory.js` termina con `0` incluso si falla (`main(...).catch(() => process.exit(0))`). Qué hace Claude Code exactamente con otros códigos: no verificado aquí.
 
@@ -62,11 +62,13 @@ En `PostToolUse` la herramienta ya se ejecutó, así que el `2` solo informa al 
 | Variable | La lee | Para qué |
 |---|---|---|
 | `CLAUDE_AGENT_NAME` | `pre-tool-guard.js`, `agent-memory.js` | Identidad del agente. Sin ella, el guardián avisa y las reglas por agente (agentes de solo lectura) no actúan |
+| `CLAUDE_PROJECT_DIR` | todos | Raíz del proyecto. `FRAGUA_PROYECTO` (o `FORGE_PROYECTO`) manda sobre ella |
+| `FRAGUA_AGENTE` / `FORGE_AGENTE` | `pre-tool-guard.js`, `agent-memory.js` | Identidad del agente; va antes que `CLAUDE_AGENT_NAME` |
 | `FRAGUA_EDITAR_GUARDIAN` / `FORGE_EDITAR_GUARDIAN` | `pre-tool-guard.js` | `1` permite editar los archivos del guardián; la fija el dueño, no un agente. Si discrepan, no permite |
 
 Que Claude Code entregue `CLAUDE_AGENT_NAME` a los hooks en todas sus versiones: no verificado (el propio guardián emite un aviso para ese caso).
 
-Las demás variables `FORGE_*` y `FRAGUA_*` son del motor, no de Claude Code.
+Las demás variables `FORGE_*` y `FRAGUA_*` son de Fragua, no de Claude Code: [referencia-cli.md](referencia-cli.md).
 
 ## Qué comprueba la prueba de contrato
 

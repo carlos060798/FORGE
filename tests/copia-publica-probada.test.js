@@ -90,6 +90,18 @@ describe("CA-001-02: una orden que prueba la copia tal como se recibe", () => {
     assert.equal(existsSync(join(raiz, "node_modules", "dependencia", "i.js")), true, "borrar la extracción no sigue el enlace a las dependencias");
   });
 
+  test("CA-001-02: con la zona temporal en un nombre corto de Windows, la copia se abre con su nombre completo", { skip: process.platform === "win32" ? false : "solo Windows" }, (t) => {
+    const larga = join(temporal(), "zona temporal con nombre largo");
+    mkdirSync(larga);
+    const cmd = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "cmd.exe");
+    const corta = spawnSync(cmd, ["/d", "/s", "/c", `"for %I in ("${larga}") do @echo %~sI"`], { encoding: "utf8", windowsVerbatimArguments: true }).stdout.trim();
+    if (!/~\d/.test(corta)) return t.skip("NO VERIFICADO: este disco no crea nombres cortos");
+    const testigo = join(temporal(), "donde.txt");
+    const r = probar(repositorio(), { TEMP: corta, TMP: corta, TESTIGO: testigo }, "--", "node", "sonda.mjs");
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.doesNotMatch(readFileSync(testigo, "utf8"), /~\d/);
+  });
+
   test("CA-001-02: falla si las pruebas fallan, con su código", () => {
     const raiz = repositorio();
     const r = probar(raiz, { SALIR: "5" }, "--", "node", "sonda.mjs");
@@ -130,6 +142,16 @@ const MIRAN_EL_ARBOL = [
   "alcance-plataforma", "garantias-documentadas", "sitio-docs", "textos-beta-publica",
 ].map((n) => `tests/${n}.test.js`);
 
+/** De una salida TAP, cada prueba que falla con su explicación entera, y el recuento. @param {string} tap */
+function loQueFallo(tap) {
+  let dentro = false;
+  return tap.split("\n").filter((l) => {
+    if (/^\s*not ok /.test(l)) dentro = true;
+    else if (/^\s*(ok |# Subtest)/.test(l)) dentro = false;
+    return dentro || /^# (pass|fail)/.test(l);
+  }).join("\n");
+}
+
 const conGit = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: RAIZ, env: entorno() }).status === 0;
 
 describe("CA-001-03: dentro de una copia de lo confirmado", () => {
@@ -137,7 +159,7 @@ describe("CA-001-03: dentro de una copia de lo confirmado", () => {
     const presentes = MIRAN_EL_ARBOL.filter((a) => existsSync(join(RAIZ, a)));
     assert.equal(presentes.length, MIRAN_EL_ARBOL.length, "una prueba de la lista ya no existe: ponla al día");
     const r = probar(RAIZ, {}, "--", "node", "--test", "--test-concurrency=1", "--test-reporter=tap", ...presentes);
-    assert.equal(r.status, 0, `${r.stdout.split("\n").filter((l) => /^\s*not ok|^# (pass|fail)|error:/.test(l)).join("\n")}\n${r.stderr}`);
+    assert.equal(r.status, 0, `${loQueFallo(r.stdout)}\n${r.stderr}`);
     assert.match(r.stdout, /^# fail 0$/m);
   });
 });

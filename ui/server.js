@@ -4,6 +4,7 @@
  * Fragua UI — servidor local del dashboard (zero-deps, solo loopback).
  *
  * Endpoints:
+ *   GET /cambio       → el objeto `estado-cambio` (el mismo de `fragua status --json` y de la herramienta MCP `estado`)
  *   GET /estado       → .sdd/estado.json
  *   GET /tareas       → las tareas de la sesión actual del ciclo; sin ciclo, .sdd/estado-tareas.json (o vacío)
  *   GET /verificar    → en qué quedó esa sesión; sin ciclo, .sdd/verificacion.json (o vacío)
@@ -11,7 +12,7 @@
  *   GET /eventlog     → últimas 50 entradas de .sdd/events.jsonl (EventLog del engine)
  *   GET /actividad    → últimas 50 entradas de consumo.jsonl en formato legible
  *   GET /agentes      → agentes activos en los últimos 60s (de consumo.jsonl)
- *   GET /agente/:n    → frontmatter + memoria + actividad reciente del agente n
+ *   GET /agente/:n    → memoria + actividad reciente del agente n
  *   GET /             → sirve ui/index.html
  *   GET /src/*        → sirve los módulos de ui/src/
  *
@@ -19,6 +20,7 @@
  *   - Solo escucha en 127.0.0.1 (loopback)
  *   - Valida la cabecera Host y rechaza peticiones con otro Origin; no abre CORS; solo admite GET
  *   - Un estático solo sale de su carpeta publicada, también si hay un enlace de por medio
+ *   - Del proyecto solo se lee lo que está de verdad bajo .sdd/: un enlace que salga de ahí se rechaza
  *   - Toda respuesta lleva política de carga propia y no deja adivinar el tipo
  *   - Ni una petición ni un archivo del proyecto detienen el servidor
  *   - Se cierra automáticamente tras 30 minutos sin peticiones
@@ -29,6 +31,9 @@ import { existsSync, readFileSync, realpathSync, statSync, watch } from "node:fs
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { leerVariable } from "../core/entorno.js";
+import { leerEstadoDeRuta } from "../core/state-store.js";
+import { estadoCambio } from "../core/estado-local.js";
+import { cargarIndice, formatearMemoria } from "../guardian/shared/memoria-consulta.js";
 import { leerCiclo, verificacionDelCiclo } from "./motor.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
@@ -71,7 +76,7 @@ function iniciarWatchers() {
       const vigia = watch(ruta, { persistent: false }, (_evt) => {
         try {
           const datos = tipo === "estado"
-            ? (readJson(ruta) ?? {})
+            ? (() => { const r = leerEstadoPanel(ruta); return r.error ? { error: r.error } : r.estado; })()
             : readLastJsonlLines(ruta, tipo === "eventlog" ? 20 : 1);
           sseEmit(tipo, datos);
         } catch (err) { avisar(`no se pudo releer «${tipo}»`, err); }
@@ -113,14 +118,36 @@ export function safeStaticPath(rel, baseDir) {
 
 // ─── Lectores de datos SDD ────────────────────────────────────────────────────
 
+/** ¿Es `ruta` algo que existe de verdad dentro de .sdd/, y .sdd/ está dentro del proyecto? Los enlaces no valen para salir. */
+function bajoSdd(ruta) {
+  try {
+    const sdd = realpathSync(SDD_DIR);
+    return estaDentro(realpathSync(process.cwd()), sdd) && estaDentro(sdd, realpathSync(ruta));
+  } catch { return false; }
+}
+
 function readJson(filePath) {
-  if (!existsSync(filePath)) return null;
+  if (!bajoSdd(filePath)) return null;
   try { return JSON.parse(readFileSync(filePath, "utf8")); }
   catch { return null; }
 }
 
+/** El estado está donde no se puede leer: el archivo existe pero lleva fuera de .sdd/. */
+const fueraDeSdd = (ruta) => existsSync(ruta) && !bajoSdd(ruta);
+
+/**
+ * Estado del proyecto por el lector común (E1-08): BOM aceptado. Ilegible: `{ error }` en lugar de un estado vacío, que
+ * el panel mostraría como un proyecto sin empezar. Nunca escribe.
+ * @param {string} ruta
+ */
+function leerEstadoPanel(ruta) {
+  if (fueraDeSdd(ruta)) return { estado: null, error: "El archivo de estado lleva fuera de .sdd/: no se lee." };
+  try { return { estado: leerEstadoDeRuta(ruta), error: null }; }
+  catch (e) { return { estado: null, error: e instanceof Error ? e.message : String(e) }; }
+}
+
 function readLastJsonlLines(filePath, n = 50) {
-  if (!existsSync(filePath)) return [];
+  if (!bajoSdd(filePath)) return [];
   try {
     const lines = readFileSync(filePath, "utf8").trim().split("\n").filter(Boolean);
     return lines.slice(-n).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
@@ -128,6 +155,7 @@ function readLastJsonlLines(filePath, n = 50) {
 }
 
 function leerTexto(filePath) {
+  if (!bajoSdd(filePath)) return null;
   try { return readFileSync(filePath, "utf8"); }
   catch { return null; }
 }
@@ -191,6 +219,7 @@ function staticFile(res, filePath) {
 
 /** La sesión del ciclo, si se puede leer: un archivo roto no deja al panel sin respuesta. */
 function cicloActual() {
+  if (fueraDeSdd(join(SDD_DIR, "motor"))) return null;
   try { return leerCiclo(process.cwd()); }
   catch (err) { avisar("no se pudo leer la sesión del ciclo", err); return null; }
 }
@@ -237,9 +266,22 @@ function handleRequest(req, res) {
   }
 
   // API endpoints
+  if (path === "/cambio") {
+    const aviso = fueraDeSdd(join(SDD_DIR, "estado.json")) ? "El archivo de estado lleva fuera de .sdd/: no se lee." : null;
+    if (aviso) { json(res, { error: aviso }, 500); return; }
+    estadoCambio(process.cwd())
+      .then((cambio) => json(res, cambio))
+      .catch((err) => {
+        avisar("no se pudo calcular el estado del cambio", err);
+        if (res.headersSent) res.destroy();
+        else json(res, { error: "Error interno del panel" }, 500);
+      });
+    return;
+  }
   if (path === "/estado") {
-    const estado = readJson(join(SDD_DIR, "estado.json"));
-    json(res, estado ?? {});
+    const r = leerEstadoPanel(join(SDD_DIR, "estado.json"));
+    if (r.error) json(res, { error: r.error }, 500);
+    else json(res, r.estado);
     return;
   }
   if (path === "/tareas") {
@@ -309,25 +351,14 @@ function handleRequest(req, res) {
       notFound(res);
       return;
     }
-    // Buscar en .claude/agents/ (directorio global de Claude Code)
-    const globalAgentPath = join(process.env.USERPROFILE ?? process.env.HOME ?? "", ".claude", "agents", nombre + ".md");
-    const localAgentPath  = join(process.cwd(), "FORGE", "agents", nombre + ".md");
-    const agentPath = existsSync(localAgentPath) ? localAgentPath : existsSync(globalAgentPath) ? globalAgentPath : null;
-    let frontmatter = null;
-    if (agentPath) {
-      const match = leerTexto(agentPath)?.match(/^---\n([\s\S]*?)\n---/);
-      if (match) {
-        frontmatter = {};
-        match[1].split("\n").forEach(line => {
-          const [k, ...v] = line.split(":");
-          if (k && v.length) frontmatter[k.trim()] = v.join(":").trim().replace(/^"|"$/g, "");
-        });
-      }
-    }
-    const memoria = leerTexto(join(SDD_DIR, "memoria", `agente-${nombre}.md`))?.split("\n").slice(0, 25).join("\n") ?? null;
+    // La memoria vive en el índice; las notas `agente-*.md` solo existen si se piden
+    const recientes = bajoSdd(join(SDD_DIR, "memoria", "indice.jsonl")) ? cargarIndice(process.cwd()).filter((e) => e.agente === nombre && typeof e.archivo === "string").slice(-20).reverse() : [];
+    const memoria = recientes.length > 0 ? formatearMemoria(recientes, 8_000)
+      : leerTexto(join(SDD_DIR, "memoria", `agente-${nombre}.md`))?.split("\n").slice(0, 25).join("\n") ?? null;
     // Última actividad del agente
     const ultimaActividad = leerConsumo(100).filter(e => e.agente === nombre).slice(-5);
-    json(res, { nombre, frontmatter, memoria, ultimaActividad });
+    // Las definiciones de agentes están fuera de .sdd/ (en el proyecto o en la carpeta de la persona): no se leen
+    json(res, { nombre, frontmatter: null, memoria, ultimaActividad });
     return;
   }
 
@@ -339,8 +370,8 @@ function handleRequest(req, res) {
       "Connection":    "keep-alive",
     });
     // Enviar estado inicial inmediatamente
-    const estadoActual = readJson(join(SDD_DIR, "estado.json"));
-    const primero = estadoActual ? mensajeSse("estado", estadoActual) : null;
+    const leido = leerEstadoPanel(join(SDD_DIR, "estado.json"));
+    const primero = leido.error ? mensajeSse("estado", { error: leido.error }) : existsSync(join(SDD_DIR, "estado.json")) ? mensajeSse("estado", leido.estado) : null;
     if (primero) res.write(primero);
     // Enviar últimas 20 entradas del event log al conectar
     const eventLogEntries = readLastJsonlLines(join(SDD_DIR, "events.jsonl"), 20);

@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 import { CLAVES, INTEGRACIONES, resolverIntegracion, validarCarpetaSkills } from "../core/instalacion/herramientas-destino.js";
-import { PERFILES, PERFIL_POR_DEFECTO, incluyeComando, resolverPerfil } from "../core/instalacion/perfiles.js";
+import { PERFILES, PERFIL_POR_DEFECTO, incluyeComando, resolverPerfil, AGENTES_DE_RUTA, COMANDOS_DE_RUTA, SKILLS_DE_RUTA } from "../core/instalacion/perfiles.js";
 import { SKILLS_SOLO_CLAUDE } from "../core/instalacion/adaptar-anfitrion.js";
 import { nombreDeSkill } from "../core/instalacion/skills-de-comandos.js";
 import { forge, ROOT } from "./instalacion-ayudas.js";
@@ -106,9 +106,11 @@ describe("F1.3 — forge init --integracion", () => {
       // Perfil por defecto esencial (ADR-24): sus skills propias + 6 generadas + un rol por agente del perfil
       // (spec 2026-12-04-perfil-esencial-solo-lo-que-usa; antes: las 31 skills y un rol por cada uno de los 14 agentes)
       // Menos las skills solo de Claude Code (CA-004-05), que no se instalan aquí
-      const skillsPropias = /** @type {readonly string[]} */ (PERFILES.esencial.skills).filter((s) => !SKILLS_SOLO_CLAUDE.includes(s)).length;
-      const generadas = /** @type {readonly string[]} */ (PERFILES.esencial.comandos).filter((c) => !SKILLS_SOLO_CLAUDE.includes(nombreDeSkill(c))).length;
-      assert.equal(readdirSync(join(cwd, ...carpeta.split("/"))).length, skillsPropias + generadas + /** @type {readonly string[]} */ (PERFILES.esencial.agentes).length);
+      // Y, como ruta por defecto, las piezas de la ruta guiada (diseño)
+      const unir = (/** @type {readonly string[]} */ a, /** @type {readonly string[]} */ b) => [...new Set([...a, ...b])];
+      const skillsPropias = unir(/** @type {readonly string[]} */ (PERFILES.esencial.skills), SKILLS_DE_RUTA.guiado).filter((s) => !SKILLS_SOLO_CLAUDE.includes(s)).length;
+      const generadas = unir(/** @type {readonly string[]} */ (PERFILES.esencial.comandos), COMANDOS_DE_RUTA.guiado).filter((c) => !SKILLS_SOLO_CLAUDE.includes(nombreDeSkill(c))).length;
+      assert.equal(readdirSync(join(cwd, ...carpeta.split("/"))).length, skillsPropias + generadas + unir(/** @type {readonly string[]} */ (PERFILES.esencial.agentes), AGENTES_DE_RUTA.guiado).length);
       assert.ok(!existsSync(join(cwd, ".claude")));
     });
   }
@@ -150,7 +152,7 @@ describe("F1.4 — escritura segura en los destinos nuevos", () => {
     const r = forge(cwd, home, "init", "--integracion", "gemini");
     assert.equal(r.status, 0, r.salida);
     assert.match(readFileSync(skill, "utf8"), /MÍA/);
-    assert.match(r.salida, /no se pisa/);
+    assert.match(r.salida, /⚠[^\n]*no se tocaron[^\n]*\.gemini\/skills\/forge\/SKILL\.md[^\n]*no quedó instalada/);
   });
 });
 
@@ -162,7 +164,7 @@ describe("F1.5 / F3 — integración y perfil en la configuración, respetados e
     assert.match(yaml, /^instalacion:\n {2}integracion: "cursor"\n {2}perfil: "esencial"/m);
 
     const carpeta = join(cwd, ".cursor", "skills");
-    assert.equal(lista(carpeta).filter((n) => n.startsWith("sdd-")).length, 5, "esencial: forge + 5 sdd-*");
+    assert.equal(lista(carpeta).filter((n) => n.startsWith("sdd-")).length, 6, "esencial: forge + 5 sdd-* + sdd-disenar (ruta guiada)");
     assert.ok(existsSync(join(carpeta, "forge", "SKILL.md")));
     writeFileSync(join(carpeta, "sdd-estado", "SKILL.md"), "VIEJO");
     const r = forge(cwd, home, "update");
@@ -188,7 +190,7 @@ describe("F1.5 / F3 — integración y perfil en la configuración, respetados e
     const r = forge(cwd, home, "update");
     assert.equal(r.status, 0, r.salida);
     assert.equal(readFileSync(fuera, "utf8"), original, "update actualizó también los comandos fuera del perfil esencial");
-    assert.match(r.salida, /perfil completo/);
+    assert.match(r.salida, /se actualizan todos/);
     assert.deepEqual(lista(join(cwd, ".claude", "commands")), antes);
     assert.doesNotMatch(readFileSync(join(cwd, ".sdd", "sdd.config.yaml"), "utf8"), /^instalacion:/m);
   });
@@ -209,17 +211,17 @@ describe("F3 — perfiles", () => {
     assert.equal(resolverPerfil("raro").ok, false);
   });
   test("claude + esencial instala solo esos comandos; sin --perfil, los mismos; con completo, todos (CA-001-01)", () => {
-    const ESENCIAL = ["forge.md", "sdd.especificar.md", "sdd.estado.md", "sdd.implementar.md", "sdd.planificar.md", "sdd.tareas.md"];
+    const ESENCIAL = ["forge.md", "sdd.diseñar.md", "sdd.especificar.md", "sdd.estado.md", "sdd.implementar.md", "sdd.planificar.md", "sdd.tareas.md"]; // con la ruta guiada
     const cwd = proyecto(), home = temporal("forge-h-");
     assert.equal(forge(cwd, home, "init", "--perfil", "esencial").status, 0);
     assert.deepEqual(lista(join(cwd, ".claude", "commands")), ESENCIAL);
     assert.ok(existsSync(join(cwd, ".claude", "settings.json")));
     const cwd2 = proyecto(), home2 = temporal("forge-h-");
-    const r = forge(cwd2, home2, "init");
+    const r = forge(cwd2, home2, "init", "--detalle");
     assert.equal(r.status, 0, r.salida);
     assert.deepEqual(lista(join(cwd2, ".claude", "commands")), ESENCIAL, "sin --perfil manda el perfil por defecto");
     assert.match(r.salida, /fragua doctor/, "el mensaje final nombra fragua doctor (CA-001-04)");
-    assert.match(r.salida, /--perfil completo/, "el mensaje final dice cómo tener todos los comandos");
+    assert.match(r.salida, /fragua update --ruta tecnico/, "el mensaje final dice cómo tener todos los comandos");
     const cwd3 = proyecto(), home3 = temporal("forge-h-");
     assert.equal(forge(cwd3, home3, "init", "--perfil", "completo").status, 0);
     assert.ok(lista(join(cwd3, ".claude", "commands")).length >= 38);
@@ -240,7 +242,7 @@ describe("F3 — perfiles", () => {
     const antes = lista(join(cwd, ".claude", "commands"));
     assert.equal(forge(cwd, home, "update").status, 0);
     assert.deepEqual(lista(join(cwd, ".claude", "commands")), antes);
-    assert.equal(antes.length, 6);
+    assert.equal(antes.length, 7);
   });
   test("perfil desconocido se rechaza sin escribir", () => {
     const cwd = proyecto(), home = temporal("forge-h-");

@@ -30,6 +30,8 @@ const REGISTRO = {
   "core/ciclo/nodos.js::seccionProyecto": "delimitado",
   "core/ciclo/nodos.js::seccionMapa": "delimitado",
   "core/ciclo/nodos.js::seccionImplementacionActual": "delimitado",
+  "core/ciclo/nodos.js::sinEnviarEnteros": "no_va_al_modelo",                      // solo mira si es binario; devuelve rutas
+  "core/ciclo/nodos.js::fragmentoEntero": "no_va_al_modelo",                       // compara el fragmento con el archivo
   // Lee las rutas que guarda el estado (validadas con validarRuta). Devuelve el contenido en bruto: SUS DOS LLAMADORES
   // (nodos.js::leerPruebas y pruebas-confiables.js::textoDeArchivos) lo envuelven con comoArchivo; lo vigila
   // tests/estado-rutas-validadas.test.js ("los llamadores delimitan")

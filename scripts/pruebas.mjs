@@ -10,6 +10,9 @@
  * Cada entrada de cuarentena lleva incidencia, fecha y motivo; caduca a los DIAS_CADUCIDAD días; hay un tope.
  * No se mueve ningún archivo: las especificaciones citan las pruebas por su ruta.
  *
+ * Sin tocar el estado real (plan Fragua 2.0, J-03): la ejecución recibe además una casa de usuario desechable (aislar-estado.mjs).
+ * Quien lance `node --test` a mano no pasa por aquí.
+ *
  * Sin residuos (spec 2026-12-04-pruebas-sin-residuos): cada ejecución tiene su carpeta temporal propia, a la que apuntan
  * TEMP, TMP y TMPDIR, y se borra al terminar, también si las pruebas fallan o se interrumpe con una señal. El borrado
  * actúa solo sobre esa carpeta y no sigue enlaces. Una terminación forzosa (matar el proceso) no se puede atender.
@@ -30,6 +33,7 @@ import { availableParallelism, freemem, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { leerVariable, leerVariableRestrictiva } from '../core/entorno.js';
+import { aislarEstadoDeUsuario } from './aislar-estado.mjs';
 
 /** Las carpetas de la suite (antes, los globs del script `test` de package.json). */
 const CARPETAS = ['tests', 'tests/e2e', 'tests/evals'];
@@ -258,7 +262,8 @@ export async function ejecutarConCarpetaPropia(o) {
     const enGrupo = process.platform !== 'win32' && (o.atenderSenales === true || o.senal !== undefined);
     codigo = await new Promise((resolver) => {
       const salida = o.stdio ?? 'inherit';
-      const hijo = spawn(process.execPath, o.argumentos, { cwd: o.raiz, env: entornoDeEjecucion(o.env, carpeta), stdio: ['ignore', salida, salida], detached: enGrupo });
+      // J-03: con una casa de usuario desechable, ninguna prueba escribe en el estado real
+      const hijo = spawn(process.execPath, o.argumentos, { cwd: o.raiz, env: aislarEstadoDeUsuario(entornoDeEjecucion(o.env, carpeta), carpeta), stdio: ['ignore', salida, salida], detached: enGrupo });
       const cortar = (/** @type {number} */ c) => { interrumpido ||= c; detener(hijo, enGrupo); };
       if (o.atenderSenales === true) {
         for (const [nombre, c] of Object.entries(SENALES)) {

@@ -31,13 +31,19 @@ export function ejecutarHook(cual, entrada, { cwd = process.cwd(), env = process
   return ejecutarHookEn(cual, entrada, { dirScripts: join(PLUGIN_DIR, "guardian"), cwd, env });
 }
 
+/** `--anfitrion codex` y `--anfitrion=codex`; sin la opción, el de por defecto. @param {string[]} args */
+function anfitrionPedido(args) {
+  const i = args.findIndex((a) => a === "--anfitrion" || a.startsWith("--anfitrion="));
+  if (i === -1) return INTEGRACION_POR_DEFECTO;
+  return args[i].includes("=") ? args[i].slice(args[i].indexOf("=") + 1) : (args[i + 1] ?? "");
+}
+
 /** @param {string[]} args  p. ej. ["evaluar"] o ["probar", "--anfitrion", "codex"] @returns {number|Promise<number>} */
 export function cmdGuardian(args) {
   const USO = "Uso: fragua guardian evaluar [--anfitrion " + ANFITRIONES_CON_HOOK.join("|") + "]   (evento JSON por la entrada estándar; 0 permite, 2 bloquea)   |   fragua guardian probar --anfitrion " + ANFITRIONES_PROBABLES.join("|");
   if (args[0] === "probar") return cmdProbar(args);
   if (args[0] !== "evaluar") { console.error(USO); return 1; }
-  const i = args.indexOf("--anfitrion");
-  const anfitrion = i === -1 ? INTEGRACION_POR_DEFECTO : (args[i + 1] ?? "");
+  const anfitrion = anfitrionPedido(args);
   // Falla cerrado: un anfitrión que no se reconoce no se evalúa «sin reglas», se bloquea (CA-002-03)
   if (!esAnfitrionConocido(anfitrion)) { console.error(`Fragua detuvo esta acción: anfitrión desconocido "${anfitrion}". ${USO}`); return 2; }
   return correr("guardian", anfitrion);
@@ -50,8 +56,7 @@ export function cmdGuardian(args) {
  * @returns {Promise<number>}
  */
 async function cmdProbar(args) {
-  const i = args.indexOf("--anfitrion");
-  const anfitrion = i === -1 ? INTEGRACION_POR_DEFECTO : (args[i + 1] ?? "");
+  const anfitrion = anfitrionPedido(args);
   const { probarAnfitrion } = await import("../../core/instalacion/prueba-guardian.js");
   const r = await probarAnfitrion(anfitrion, process.cwd());
   if (r.error) { console.error(`✗ ${r.error}`); return 1; }

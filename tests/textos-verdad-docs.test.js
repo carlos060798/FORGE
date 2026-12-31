@@ -8,7 +8,7 @@
 import "./helpers-sin-residuos.js"; // primero: su zona temporal propia, que se borra al terminar
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -27,15 +27,21 @@ describe("C0-07: una sola frase sobre qué pasa si el guardián falla en Codex y
   const FRASE = plano("la herramienta deja pasar si el hook falla; la orden de Fragua convierte error, demora o respuesta vacía en bloqueo; si la herramienta no llega a lanzar node, la acción pasa");
 
   for (const anfitrion of ["codex", "antigravity"]) {
-    test(`la salida de init --integracion ${anfitrion} trae la frase y no dice «deja pasar la acción» sin matiz`, () => {
+    test(`el detalle de init --integracion ${anfitrion} trae la frase y no dice «deja pasar la acción» sin matiz`, () => {
       const cwd = temporal("fragua-c007-"), home = temporal("fragua-c007-h-");
-      const r = forge(cwd, home, "init", "--integracion", anfitrion);
+      const r = forge(cwd, home, "init", "--integracion", anfitrion, "--detalle");
       assert.equal(r.status, 0, r.salida);
       const t = plano(r.salida);
       assert.ok(t.includes(FRASE), `falta la frase única en la salida de ${anfitrion}`);
       assert.doesNotMatch(t, /falla abierto: un error del hook deja pasar la acción\./);
       // Quien lea «deja pasar la acción» tiene que ver en la misma salida lo que sí bloquea
       assert.match(t, /bloqueo/);
+    });
+
+    test(`la pantalla corta de init --integracion ${anfitrion} dice lo mismo sin jerga: cuándo frena y cuándo la acción pasa`, () => {
+      const r = forge(temporal("fragua-c007-"), temporal("fragua-c007-h-"), "init", "--integracion", anfitrion);
+      assert.equal(r.status, 0, r.salida);
+      assert.match(plano(r.salida), /si el guardián falla o tarda, la acción se frena; si [^;.]+ no llega a arrancarlo, la acción pasa/);
     });
   }
 
@@ -157,7 +163,7 @@ describe("C0-09 (documentos): lo que quedó a medias se declara", () => {
 });
 
 describe("C1-01: una sola frase sobre Docker en los cinco documentos", () => {
-  for (const doc of ["PREGUNTAS-FRECUENTES", "getting-started", "USO-EN-OTRAS-HERRAMIENTAS", "examples", "QUIERO-INTEGRARLO-EN-MI-EQUIPO"]) {
+  for (const doc of ["PREGUNTAS-FRECUENTES", "getting-started", "USO-EN-OTRAS-HERRAMIENTAS", "CASOS-DE-USO", "QUIERO-INTEGRARLO-EN-MI-EQUIPO"]) {
     test(`${doc}.md dice que Docker es opcional según la especificación y no dice «no implementado»`, () => {
       const t = leer(`docs/${doc}.md`);
       assert.match(t, /pruebas_en: equipo/);
@@ -205,20 +211,140 @@ describe("C1-02: cifras y listas de los documentos contra el código", () => {
     }
   });
 
-  test("FORGE-5.0-GUIA.md avisa arriba de que es histórica", () => {
-    const cabecera = leer("docs/FORGE-5.0-GUIA.md").split("\n").slice(0, 8).join("\n");
+  test("la guía 5.0 archivada avisa arriba de que es histórica", () => {
+    const cabecera = leer("docs/archivo/FORGE-5.0-GUIA.md").split("\n").slice(0, 8).join("\n");
     assert.match(plano(cabecera), /guía histórica|documento histórico|es histórica/);
   });
 });
 
-describe("C1-05: el tutorial de la API REST avisa del perfil y nombra la aprobación", () => {
-  const t = leer("docs/EJEMPLO-API-REST.md");
-  test("aviso arriba con --perfil completo y fecha", () => {
-    const cabecera = t.split("\n").slice(0, 12).join("\n");
-    assert.match(cabecera, /--perfil completo/);
-    assert.match(cabecera, /20\d\d-\d\d-\d\d/);
+describe("AY-05 (borrador 2026-12-08-fragua-2-aplicables-ya): sin promesas de formato Spec Kit u OpenSpec", () => {
+  // Lista cerrada, escrita antes del cambio. Prohíbe frases de promesa, no palabras: los valores de las opciones
+  // (`--format=speckit`, `--from=openspec`) y el nombre del archivo `openspec.json` se quedan.
+  const PROMESAS = [
+    /formato (?:portable )?\(?(?:spec kit|openspec)\b/,
+    /compatibles? con (?:spec ?kit|openspec)/,
+    /export(?:ar|arse)? a (?:spec kit|openspec)/,
+    /importad[oa] desde (?:spec kit|openspec)/,
+    /traer un proyecto de (?:spec kit|openspec)/,
+    /un openspec válido/,
+    /adaptador spec ?kit portable/,
+    /spec ?kit (?:export|handoff)\b/,
+    /\(github spec kit\)/,
+    /sin necesitar (?:forge|fragua) instalado/,
+    /spec kit y openspec \|[^|]*\|\s*hecho/,
+  ];
+  const promesa = (/** @type {string} */ t) => PROMESAS.find((p) => p.test(plano(t)));
+  const FUERA = ["docs/informes/", "docs/analisis/", "docs/anuncio/", "docs/investigacion/", "docs/archivo/"];
+  const recorrer = (/** @type {string} */ rel) => readdirSync(join(RAIZ, rel), { withFileTypes: true }).flatMap((e) => {
+    const r = `${rel}/${e.name}`;
+    return e.isDirectory() ? recorrer(r) : [r];
   });
-  test("nombra fragua aprobar spec", () => {
-    assert.match(t, /fragua aprobar spec/);
+
+  test("la lista detecta las frases de promesa y deja pasar los valores de las opciones", () => {
+    for (const malo of ["Exporta .sdd/ a formato portable (Spec Kit / OpenSpec)", "✅ Exportado en formato OpenSpec", "| Importar y exportar | Spec Kit y OpenSpec | `cli/export.js` | Hecho |", "puede exportarse a Spec Kit y OpenSpec"]) {
+      assert.ok(promesa(malo), malo);
+    }
+    for (const bueno of ["fragua export [--format=speckit|openspec]", "`openspec` escribe `openspec.json`", "Spec Kit | MIT | Técnica con código propio", "Formato desconocido: \"x\". Usa: speckit, openspec"]) {
+      assert.equal(promesa(bueno), undefined, bueno);
+    }
+  });
+
+  test("ni el código de cli/ y core/adapters/ ni los documentos que viajan prometen esos formatos", () => {
+    const archivos = [
+      ...recorrer("cli").filter((r) => r.endsWith(".js")),
+      ...recorrer("core/adapters").filter((r) => r.endsWith(".js")),
+      ...readdirSync(RAIZ).filter((n) => n.endsWith(".md") && n !== "CHANGELOG.md"),
+      ...recorrer("docs").filter((r) => r.endsWith(".md") && !FUERA.some((p) => r.startsWith(p))),
+    ];
+    const con = archivos.flatMap((a) => { const p = promesa(leer(a)); return p ? [`${a}: ${p}`] : []; });
+    assert.deepEqual(con, []);
+  });
+
+  test("los documentos históricos de docs/archivo/ que nombran esos formatos lo avisan arriba", () => {
+    for (const r of recorrer("docs/archivo").filter((x) => x.endsWith(".md"))) {
+      const t = leer(r);
+      if (!/spec ?kit|openspec/i.test(t)) continue;
+      assert.match(plano(t.split("\n").slice(0, 8).join("\n")), /documento histórico|guía histórica/, r);
+    }
+  });
+
+  test("lo que escribe y dice `fragua export` tampoco lo promete", () => {
+    const cwd = temporal("fragua-ay05-"), home = temporal("fragua-ay05-h-");
+    // E2-08: un proyecto sin nada que exportar es un error; basta un dato del producto
+    mkdirSync(join(cwd, ".sdd"));
+    writeFileSync(join(cwd, ".sdd", "ir.json"), JSON.stringify({ product: { name: "Demo" } }));
+    for (const formato of ["speckit", "openspec"]) {
+      const r = forge(cwd, home, "export", `--format=${formato}`, `--out=salida-${formato}`);
+      assert.equal(r.status, 0, r.salida);
+      assert.equal(promesa(r.salida), undefined, r.salida);
+    }
+    for (const f of readdirSync(join(cwd, "salida-speckit"))) assert.equal(promesa(readFileSync(join(cwd, "salida-speckit", f), "utf8")), undefined, f);
+  });
+});
+
+describe("E1-15 (P16): ninguna frase retirada vuelve", () => {
+  // Lista cerrada. Cada entrada es una afirmación que se demostró falsa (informe de mentiras del 2026-12-08 y E1-11), con un
+  // ejemplo que debe detectar. Prohíbe frases, no palabras.
+  /** @type {[string, RegExp, string][]} id, patrón sobre texto plano, ejemplo prohibido */
+  const RETIRADAS = [
+    ["compresión sin pérdida", /100% reversibles/, "Aplica estas transformaciones al español (100% reversibles)"],
+    ["cita de un mensaje que ya no existe", /no se llam[oó] a ning[uú]n modelo\. fragua no elige uno por ti/, "así que no se llamó a ningún modelo. Fragua no elige uno por ti."],
+    ["contenedor sin condición", /(?<!, )el código generado s[oó]lo corre en un contenedor/, "| El código generado solo corre en un contenedor sin red |"],
+    ["solo tú puedes", /solo t[uú] puedes cambiarlo/, "Solo tú puedes cambiarlo, con FRAGUA_BUDGET_CALLS"],
+    ["reiniciar abriendo otra sesión", /nueva sesi[oó]n para resetear/, "Abre una nueva sesión para resetear el contador"],
+    ["límite silencioso", /l[ií]mite silencioso/, "hay un límite silencioso"],
+    ["orden de registros que no es la instalada", /node cli\/index\.js logs/, "ejecuta node cli/index.js logs"],
+    ["variable antigua en el aviso", /sube forge_budget_block_usd/, "sube FORGE_BUDGET_BLOCK_USD"],
+    ["subir el tope por variable", /sube (?:fragua|forge)_budget_(?:calls|tokens)/, "Con suscripción: sube FRAGUA_BUDGET_CALLS"],
+    ["cifra de la prueba de notas", /5 de 8 fallos entre la pantalla/, "5 de 8 fallos entre la pantalla y el servidor"],
+    ["enlace a un ADR sin publicar", /github\.com\/[^ )]*\/blob\/main\/\.sdd\/arquitectura\/adr-8/, "https://github.com/x/FORGE/blob/main/.sdd/arquitectura/ADR-80-x.md"],
+    ["segunda aprobación del tutorial", /aprobando de nuevo y lanzando otra sesi[oó]n/, "añadiendo a mano, aprobando de nuevo y lanzando otra sesión"],
+    ["aprobación que cubre tareas", /así cubre las tareas y las [oó]rdenes de prueba\. (?!en esta prueba no)/, "así cubre las tareas y las órdenes de prueba. "],
+    ["se recuerda que probar aísla", /(?:las pruebas|run_tests|probar)[^.]{0,40}siempre (?:en un entorno )?aislad/, "las pruebas corren siempre aisladas"],
+    // I3 (J-09): de un marco externo solo se dice que un control «mapea a» él
+    ["marco externo afirmado", /(?:cumple[n]? (?:con )?|conforme[s]? (?:a|con) |certificad[oa]s? |alinead[oa]s? con )[^.|;]{0,40}(?:owasp|nist|slsa|ssdf|mcp)(?![a-z])/, "Fragua cumple con OWASP y está certificado SLSA 3"],
+  ];
+  const FUERA = ["docs/informes/", "docs/analisis/", "docs/anuncio/", "docs/investigacion/", "docs/archivo/"];
+  const recorrer = (/** @type {string} */ rel) => (existsSync(join(RAIZ, rel)) ? readdirSync(join(RAIZ, rel), { withFileTypes: true }) : []).flatMap((e) => {
+    const r = `${rel}/${e.name}`;
+    return e.isDirectory() ? recorrer(r) : [r];
+  });
+  const retirada = (/** @type {string} */ t) => { const p = plano(t); return RETIRADAS.filter(([, re]) => re.test(p)).map(([id]) => id); };
+
+  const viajan = () => [
+      ...readdirSync(RAIZ).filter((n) => n.endsWith(".md") && n !== "CHANGELOG.md"),
+      ...recorrer("docs").filter((r) => r.endsWith(".md") && !FUERA.some((p) => r.startsWith(p))),
+      ...["commands", "skills", "agents", "skills-generadas", "anfitriones"].flatMap(recorrer).filter((r) => r.endsWith(".md")),
+      ...["cli", "core", "guardian"].flatMap(recorrer).filter((r) => r.endsWith(".js")),
+      ...recorrer("docs-site").filter((r) => /\.(js|html)$/.test(r)),
+  ];
+
+  test("la lista detecta cada ejemplo y deja pasar las frases corregidas", () => {
+    for (const [id, , ejemplo] of RETIRADAS) assert.ok(retirada(ejemplo).includes(id), `${id}: no detecta «${ejemplo}»`);
+    for (const bueno of [
+      "Salvo que la especificación aprobada diga `pruebas_en: equipo` (G70), el código generado solo corre en un contenedor sin red",
+      "Con `pruebas_en: docker`, el código generado solo corre en un contenedor sin red.",
+      "Aplica estas transformaciones (con pérdida: solo se recupera desde la copia)",
+      "Súbelo con fragua config set suscripcion.llamadas_dia <N>",
+    ]) assert.deepEqual(retirada(bueno), [], bueno);
+  });
+
+  test("el nombre antiguo «SDD-ES» no aparece en lo que viaja (la orden retirada `sdd-es`, en minúsculas, sí)", () => {
+    // Solo textos: en el código quedan comentarios con el nombre antiguo, que nadie lee como promesa
+    assert.deepEqual(viajan().filter((a) => a.endsWith(".md") && leer(a).includes("SDD-ES")), []);
+  });
+
+  test("ni los documentos que viajan, ni comandos, skills, agentes, sus variantes, la CLI o el sitio las dicen", () => {
+    const archivos = viajan();
+    assert.ok(archivos.length > 300, `solo ${archivos.length} archivos`);
+    const con = archivos.flatMap((a) => retirada(leer(a)).map((id) => `${a}: ${id}`));
+    assert.deepEqual(con, []);
+  });
+
+  test("«aislado» no se dice de una verificación sin imagen de contenedor (ejecutor local)", () => {
+    const t = leer("core/evidencia/entrega.js");
+    // La frase «en un entorno aislado» solo sale de un registro con imagen; sin ella se dice lo contrario.
+    assert.match(t, /inf\.imagen !== '' \? 'en un entorno aislado' : 'sin que el registro diga que fue en un entorno aislado'/);
+    assert.match(t, /aislado: typeof inf\.imagen === 'string' && inf\.imagen !== ''/);
   });
 });

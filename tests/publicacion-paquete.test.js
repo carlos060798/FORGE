@@ -157,14 +157,14 @@ describe("CA-004-01: ni rutas personales ni credenciales", () => {
       const dentro = archivos.filter((a) => NO_VIAJAN.some((r) => (r.endsWith("/") ? a.startsWith(r) : a === r)));
       assert.deepEqual(dentro, []);
       // Lo que sí viaja del complemento y de la guía sigue ahí
-      for (const a of [".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "docs/0-INDICE.md", "docs/guia-desde-cero/01-la-idea.md"]) assert.ok(archivos.includes(a), `falta ${a}`);
+      for (const a of [".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "docs/0-INDICE.md"]) assert.ok(archivos.includes(a), `falta ${a}`);
     });
   });
 });
 
 /**
- * Documentos y carpetas de la lista de exclusión del paquete (C0-10, decisión D8 del dueño). `docs/guia-desde-cero/` queda
- * dentro. Las carpetas acaban en «/».
+ * Documentos y carpetas de la lista de exclusión del paquete (C0-10, decisión D8 del dueño).
+ * Las carpetas acaban en «/».
  */
 const NO_VIAJAN = [
   "docs/anuncio/", "docs/PRUEBAS-DEL-DUENO.md", "docs/LISTA-PREVIA-BETA.md", "docs/PRUEBA-MANUAL-F5.md", "docs/PLAN-AGNOSTICO.md",
@@ -182,6 +182,11 @@ describe("F-13: el contenido Apache-2.0 lleva su aviso", () => {
     assert.ok(aviso.includes("Apache License, Version 2.0"), "NOTICE no nombra la licencia");
     assert.ok(aviso.includes("https://www.apache.org/licenses/LICENSE-2.0"), "NOTICE no enlaza el texto de la licencia");
     for (const a of conApache) assert.ok(aviso.includes(a), `NOTICE no nombra ${a}`);
+    // Informe 540, 3.1: la licencia pide entregar copia de su texto, no solo el enlace
+    assert.ok(JSON.parse(leer("package.json")).files.includes("licencias/"), "package.json#files no lleva licencias/");
+    assert.match(leer("licencias/Apache-2.0.txt"), /Apache License\s+Version 2\.0[\s\S]*END OF TERMS AND CONDITIONS/);
+    assert.ok(aviso.includes("licencias/Apache-2.0.txt"), "NOTICE no nombra el archivo de la licencia");
+    for (const a of ["anti-ai-slop", "accessibility-baseline", "color", "typography"]) assert.ok(aviso.includes(`craft/${a}.md`), a);
     // Cada archivo de craft/ que dice «Adoptado» o «adaptad» remite a NOTICE
     for (const a of arbol().filter((f) => f.startsWith("craft/") && f.endsWith(".md"))) {
       const t = leer(a);
