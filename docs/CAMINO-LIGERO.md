@@ -13,7 +13,7 @@ Esta guía es para ti si quieres una página web sencilla (para tus alumnos, par
 
 - **Windows.** Es el único sistema en el que esto se ha probado. En Linux es experimental, y macOS no se ha probado.
 - **Un asistente de código** con su cuenta: Claude Code o Codex CLI, que son los dos para los que está pensada esta versión. Con otros es experimental; qué escribir en cada uno para empezar: [USO-EN-OTRAS-HERRAMIENTAS.md](USO-EN-OTRAS-HERRAMIENTAS.md#si-no-programas-el-camino-para-cualquier-herramienta). Este camino no se ha probado con una persona ni con un modelo en ninguna herramienta.
-- **Instalar Fragua.** La versión publicada es la 5.0.0-beta.3: `npm install -g fragua@beta`. Lo marcado con **(beta.4)** llega con la siguiente, preparada y sin publicar. No uses la 5.0.0-beta.1, que tiene un [problema de seguridad](../SECURITY.md#carpetas-ajenas). Fechas: la 5.0.0-beta.1 está en npm desde el 2026-12-07 (la 5.0.0-beta.3 desde el 2026-12-28; la 5.0.0-beta.4 aún no). Otras formas, también con doble clic: [INSTALAR.md](INSTALAR.md). Esto es lo más difícil para una persona sin experiencia, y por eso al principio conviene hacerlo con alguien que sepa.
+- **Instalar Fragua.** `npm install -g fragua@beta`. Esta guía describe la 5.0.0-beta.4. No uses la 5.0.0-beta.1, que tiene un [problema de seguridad](../SECURITY.md#carpetas-ajenas). Fechas: la 5.0.0-beta.1 está en npm desde el 2026-12-07 (la 5.0.0-beta.3, desde el 2026-12-28); la 5.0.0-beta.4 es del 2026-12-31. Otras formas, también con doble clic: [INSTALAR.md](INSTALAR.md). Esto es lo más difícil para una persona sin experiencia, y por eso al principio conviene hacerlo con alguien que sepa.
 - **No hacen falta** clave de ningún modelo ni Docker. Tu asistente sí puede ser de pago; eso depende de su empresa.
 
 **Dónde se escribe cada cosa.** Cada paso lo dice. **CHAT** es la ventana de tu asistente, donde escribes con tus palabras. **TERMINAL** es la ventana de órdenes (PowerShell). Lo que es de una no funciona en la otra.
@@ -39,7 +39,7 @@ Empieza con la palabra de inicio de tu herramienta (`/forge` en Claude Code, `$f
 
 **Qué deberías ver:** el asistente te dice si esto se hace por el camino ligero, te hace preguntas y escribe los archivos. Lo que responde depende del asistente: tu salida variará. La instalación por defecto basta: si le falta alguna orden, sus instrucciones le dicen cómo seguir sin ella.
 
-Para verla en tu navegador, en la TERMINAL: `fragua abrir` **(beta.4)**, o doble clic en `index.html`. Cuando algo te guste, `fragua versiones guardar "Con fotos"` guarda un punto y `fragua volver 1` lo recupera **(beta.4)**.
+Para verla en tu navegador, en la TERMINAL: `fragua abrir`, o doble clic en `index.html`. Cuando algo te guste, `fragua versiones guardar "Con fotos"` guarda un punto y `fragua volver 1` lo recupera.
 
 ### 2. Pide la comprobación
 
@@ -57,7 +57,7 @@ Si dice **FALLA**, cada error trae una línea **«Cómo arreglarlo»** en palabr
 
 Son preguntas como «Abrí el sitio en un móvil y se ve bien». Tienes estas formas:
 
-- **Dónde: TERMINAL.** `fragua comprobar-sitio --responder` **(beta.4)**. Te enseña cada cosa y cómo mirarla, y te pregunta si la has comprobado («sí», «no» o «no lo sé») y qué viste («bien», «mal: qué falla» o «no lo sé»). Al final repasa tus respuestas y pide **un solo código**: «Para confirmar que eres una persona y has revisado esto, teclea el código: …». Escríbelo y pulsa Intro. Si no coincide, o si la página cambió mientras respondías, no se guarda nada y hay que repetir. «No» y «no lo sé» no cuentan como hechas: la casilla sigue pendiente y, cuando vuelvas a escribir la orden, solo te preguntará lo que falte. Tienes que responder tú, en una terminal de verdad (no sirve un agente, un guion ni la integración continua). Es la forma que cuenta como **«confirmada por ti»**. El nombre y lo que escribas quedan guardados en la carpeta `.sdd/sitio/` de tu proyecto.
+- **Dónde: TERMINAL.** `fragua comprobar-sitio --responder`. Te enseña cada cosa y cómo mirarla, y te pregunta si la has comprobado («sí», «no» o «no lo sé») y qué viste («bien», «mal: qué falla» o «no lo sé»). Al final repasa tus respuestas y pide **un solo código**: «Para confirmar que eres una persona y has revisado esto, teclea el código: …». Escríbelo y pulsa Intro. Si no coincide, o si la página cambió mientras respondías, no se guarda nada y hay que repetir. «No» y «no lo sé» no cuentan como hechas: la casilla sigue pendiente y, cuando vuelvas a escribir la orden, solo te preguntará lo que falte. Tienes que responder tú, en una terminal de verdad (no sirve un agente, un guion ni la integración continua). Es la forma que cuenta como **«confirmada por ti»**. El nombre y lo que escribas quedan guardados en la carpeta `.sdd/sitio/` de tu proyecto.
 - **Una sola casilla**, también en la TERMINAL: `fragua comprobar-sitio --marcar <casilla> --si --quien "Tu nombre"` (o `--no`). El nombre de cada casilla sale entre corchetes en el apartado «PENDIENTE», por ejemplo `abre-bien-en-el-movil`. Pide un código cada vez.
 - **Dónde: CHAT**, si no usas terminal: tu asistente te preguntará cada casilla, una por una, y anotará lo que tú le digas. Eso queda como **«declarada por ti»**.
 
@@ -65,7 +65,7 @@ Son preguntas como «Abrí el sitio en un móvil y se ve bien». Tienes estas fo
 
 ### 4. Lee el estado final
 
-**Dónde:** en el mismo informe. Antes de publicar, asegúrate de que no queda ninguna casilla pendiente y de que entiendes qué significa cada estado (abajo). `fragua preparar-publicacion` **(beta.4)** deja aparte una carpeta con solo tu página y te dice los pasos para subirla; no publica nada.
+**Dónde:** en el mismo informe. Antes de publicar, asegúrate de que no queda ninguna casilla pendiente y de que entiendes qué significa cada estado (abajo). `fragua preparar-publicacion` deja aparte una carpeta con solo tu página y te dice los pasos para subirla; no publica nada.
 
 ## Qué significan las palabras del informe
 
@@ -106,7 +106,7 @@ Si sigues atascado, esta guía no puede sustituir a una persona que te acompañe
 
 ## Otro recorrido corto: el cambio pequeño
 
-Si es un fallo suelto, hay uno más corto todavía: `fragua defecto` **(beta.4)**, con un documento, una prueba que lo reproduce y tu firma. Si es un cambio que ya está hecho, `fragua comprobar` dice si las pruebas lo demuestran.
+Si es un fallo suelto, hay uno más corto todavía: `fragua defecto`, con un documento, una prueba que lo reproduce y tu firma. Si es un cambio que ya está hecho, `fragua comprobar` dice si las pruebas lo demuestran.
 
 Para un cambio acotado en un proyecto con código (una corrección, un campo más, un texto), Fragua puede proponer el recorrido «cambio pequeño» y tú decides. Se escribe una especificación corta con la línea `Recorrido: cambio pequeño`, un plan de pocas líneas y las tareas; se omiten la idea por separado y los documentos de diseño que no cambien. Lo confirmas al firmar: si la línea se pone o se quita, hay que firmar otra vez. No se ha probado con personas. Escribir menos documentos es una instrucción al asistente: ningún código lo hace ni lo comprueba.
 

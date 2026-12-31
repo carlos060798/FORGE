@@ -7,7 +7,7 @@
 
 > **Estado (2026-12-06): vigente; no se redujo a una remisión.** No repite [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md) (el recorrido paso a paso y sus pausas) ni [QUE-ES-FRAGUA.md](QUE-ES-FRAGUA.md) (qué es): entre los documentos de entrada, solo aquí están los requisitos, la tabla de opciones de `fragua init` y el uso de `fragua doctor`. Contrastado el 2026-12-06: las opciones de `init` con la ayuda de `cli/index.js` y el perfil esencial (6 comandos, 6 agentes, 7 skills; revisado el 2026-12-09) con `core/instalacion/perfiles.js`. Otros documentos y pruebas lo citan (README, `tests/recorrido-usuario-nuevo.test.js`, `tests/textos-verdad-docs.test.js`). Si difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) o de [referencia-cli.md](referencia-cli.md), mandan esos. Desde el 2026-12-06, instalar, actualizar, quitar y los datos tienen página propia, que manda sobre los apartados de esta: [INSTALAR.md](INSTALAR.md), [ACTUALIZAR.md](ACTUALIZAR.md), [DESINSTALAR.md](DESINSTALAR.md) y [DATOS-Y-PRIVACIDAD.md](DATOS-Y-PRIVACIDAD.md). Herramientas objetivo de esta beta: Claude Code y Codex CLI en Windows; las demás son experimentales.
 
-La 5.0.0-beta.4 (preparada, sin publicar; en npm está la 5.0.0-beta.3) es una **beta pública experimental**: si la pruebas, [cuenta qué te pasó](https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md).
+La 5.0.0-beta.4 (2026-12-31) es una **beta pública experimental**: si la pruebas, [cuenta qué te pasó](https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md).
 
 Esta guía instala Fragua y explica qué hacen `fragua init` y `fragua doctor`. El recorrido de cinco comandos con sus pausas está en [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md) y no se repite aquí. Referencia de cada opción: [referencia-cli.md](referencia-cli.md).
 
@@ -17,7 +17,7 @@ Esta guía instala Fragua y explica qué hacen `fragua init` y `fragua doctor`. 
 |---|---|---|
 | Node.js ≥ 20 | Todo (`engines` de `package.json`) | `node --version` |
 | Claude Code (u otra herramienta de código) | Los comandos `/sdd.*`. Con otra herramienta se instalan como skills (en Gemini CLI, también comandos); ninguna probada de extremo a extremo con un modelo: [USO-EN-OTRAS-HERRAMIENTAS.md](USO-EN-OTRAS-HERRAMIENTAS.md) | `claude --version` |
-| Docker en marcha | El ciclo verificado cuando la especificación dice `pruebas_en: docker` o no declara el campo (`fragua run`, `/sdd.implementar`); sin él sale con código 4. Con `pruebas_en: equipo` en una especificación que apruebas, las pruebas corren en tu equipo, sin aislamiento. También lo usan `fragua verificar`, siempre, y `fragua comprobar`, salvo con `--sin-aislar` (beta.4) | `docker version` |
+| Docker en marcha | El ciclo verificado cuando la especificación dice `pruebas_en: docker` o no declara el campo (`fragua run`, `/sdd.implementar`); sin él sale con código 4. Con `pruebas_en: equipo` en una especificación que apruebas, las pruebas corren en tu equipo, sin aislamiento. También lo usan `fragua verificar`, siempre, y `fragua comprobar`, salvo con `--sin-aislar` | `docker version` |
 | Git | Clonar el repositorio, `fragua comprobar`, `fragua defecto` y `fragua run --copia` | `git --version` |
 | Un proveedor de modelos: `ANTHROPIC_API_KEY` en el entorno (el único probado con llamadas reales), `OPENAI_API_KEY`, `GEMINI_API_KEY`, Ollama en tu equipo o tu suscripción (experimental: `fragua config set llm.provider suscripcion-claude` o `suscripcion-codex`) | Solo para construir con `fragua run` y `fragua resume` | `fragua doctor` |
 | Proyecto en JavaScript/TypeScript, Python o Go | Lenguajes que el ciclo sabe probar | [MIGRACION-5.0.md](MIGRACION-5.0.md) 2.2 |
@@ -28,7 +28,7 @@ Con Node ≥ 22.5 se usa `node:sqlite` para el almacén de decisiones; con menos
 
 > **En Windows:** si PowerShell dice que la ejecución de scripts está deshabilitada, escribe `npm.cmd` donde dice `npm` y `fragua.cmd` donde dice `fragua`, o usa el **Símbolo del sistema** (búscalo como `cmd` en el menú Inicio). No hace falta cambiar la seguridad de tu equipo.
 
-En npm está la `5.0.0-beta.3`, del 2026-12-28. Solo si `npm view fragua version` responde con un número y `npm view fragua repository.url` nombra `carlos060798/FORGE`, instala con `npm install -g fragua@beta`. Si responde `E404`, no está publicado.
+La última versión es la `5.0.0-beta.4` (2026-12-31). Solo si `npm view fragua version` responde con un número y `npm view fragua repository.url` nombra `carlos060798/FORGE`, instala con `npm install -g fragua@beta`. Si responde `E404`, no está publicado.
 
 Desde el repositorio se instala la versión de la rama que descargues. Si `fragua --version` responde `5.0.0-beta.1`, no la uses: tiene un [problema de seguridad](../SECURITY.md#carpetas-ajenas).
 
@@ -60,7 +60,7 @@ Sin opciones, `fragua init` instala la ruta **guiada**. Parte del perfil esencia
 | `--template api-rest\|cli-tool\|saas-mvp` | Parte de una plantilla de IR, spec y configuración |
 | `--integracion <clave[,clave]>` | Instala para otra herramienta (codex, gemini, antigravity, cursor, copilot…), o varias. Qué recibe y qué está probado: [ANFITRIONES.md](ANFITRIONES.md) |
 | `--con-hooks`, `--sin-hooks` | Registra el guardián donde no viene de serie, o lo evita. `--con-mcp` declara el servidor MCP |
-| `--comprobar-al-terminar` (beta.4) | Cuando Claude Code o Codex dicen que han terminado, comprueba el cambio y se lo devuelve si no está demostrado. Lo activas tú, con un código; sin ver en una sesión real. [Detalle](referencia-cli.md#comprobar-cuando-el-asistente-termina) |
+| `--comprobar-al-terminar` | Cuando Claude Code o Codex dicen que han terminado, comprueba el cambio y se lo devuelve si no está demostrado. Lo activas tú, con un código; sin ver en una sesión real. [Detalle](referencia-cli.md#comprobar-cuando-el-asistente-termina) |
 | `--global` | Instala en tu carpeta personal (`claude`, `codex`, `gemini`, `antigravity`) |
 | `--ui` | No copia nada: el panel viene con el paquete y se abre con `fragua ui` |
 
@@ -95,15 +95,15 @@ fragua status          # en qué paso vas y qué sigue
 fragua logs --last 20  # consumo de tokens
 fragua ui              # dashboard en http://localhost:3001 (solo lectura)
 fragua resume          # retoma lo interrumpido o lo que espera tu decisión
-fragua pedido          # lo que pediste y lo que se comprobó (beta.4)
-fragua versiones       # puntos guardados; fragua volver <número> los recupera (beta.4)
-fragua copia           # lo construido con fragua run --copia (beta.4)
-fragua vigente         # los requisitos que rigen hoy (beta.4)
-fragua ejemplos        # resultados que acuerdas y firmas antes del cambio (beta.4)
-fragua defecto         # arreglar un fallo sin plan ni tareas (beta.4)
+fragua pedido          # lo que pediste y lo que se comprobó
+fragua versiones       # puntos guardados; fragua volver <número> los recupera
+fragua copia           # lo construido con fragua run --copia
+fragua vigente         # los requisitos que rigen hoy
+fragua ejemplos        # resultados que acuerdas y firmas antes del cambio
+fragua defecto         # arreglar un fallo sin plan ni tareas
 ```
 
-Lo marcado con (beta.4) no está en la 5.0.0-beta.3 de npm. Antes de firmar y de construir, la beta.4 enseña además una estimación de llamadas y el tope. Sin especificación ni clave puedes usar `fragua comprobar` sobre un cambio que ya tengas: [caso 3](CASOS-DE-USO.md#3-comprobar-un-cambio-hecho-por-otro-asistente).
+Antes de firmar y de construir, la beta.4 enseña además una estimación de llamadas y el tope. Sin especificación ni clave puedes usar `fragua comprobar` sobre un cambio que ya tengas: [caso 3](CASOS-DE-USO.md#3-comprobar-un-cambio-hecho-por-otro-asistente).
 
 Dentro de Claude Code: `/sdd.estado` e `/sdd.implementar continuar`. En otras herramientas, las mismas órdenes se invocan como skills (`sdd-estado`, `sdd-implementar`) con la sintaxis de cada una.
 

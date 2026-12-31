@@ -1,7 +1,7 @@
 # Qué es Fragua, qué hace y qué no
 
 > Tipo: Explicación
-> Última revisión: 2026-12-30, versión 5.0.0-beta.4 (preparada, sin publicar; en npm está la 5.0.0-beta.3). Las simulaciones son del 2026-12-06.
+> Última revisión: 2026-12-30, versión 5.0.0-beta.4 (2026-12-31). Las simulaciones son del 2026-12-06.
 
 **Fragua es experimental.** No la uses en producción ni sobre código o datos que no puedas perder. Sus órdenes y formatos pueden cambiar. La mantiene una persona, sin garantías ni plazos.
 
@@ -49,23 +49,23 @@ Los rombos son las dos decisiones que no toma un modelo. Cómo está hecho por d
 
 ## Qué puedes hacer hoy
 
-Todo esto lo recorren las pruebas del proyecto en Windows 11, sin modelo o con respuestas fijas. Lo nuevo no se ha probado con un modelo real, y nada de ello con personas ajenas al proyecto. Lo marcado con (β4) no está en la versión publicada en npm.
+Todo esto lo recorren las pruebas del proyecto en Windows 11, sin modelo o con respuestas fijas. Lo nuevo no se ha probado con un modelo real, y nada de ello con personas ajenas al proyecto.
 
 | Quieres… | Orden | Qué obtienes |
 |---|---|---|
-| Revisar una página sencilla | `fragua comprobar-sitio` | Sus errores y lo que tienes que mirar tú. Con `--responder` (β4) contestas esas preguntas de una vez |
-| Ver lo construido (β4) | `fragua abrir` | La página o el programa en tu navegador |
-| Entender lo que firmas (β4) | `fragua aprobar spec` | Un resumen en lenguaje claro, calculado de tus archivos y no por una inteligencia artificial |
-| Saber el gasto antes (β4) | `fragua aprobar spec` y `fragua run` | Una estimación de llamadas y el tope. Sin datos, no inventa un importe |
-| Seguir tras un corte, o dar un dato que falta | `fragua resume`; `fragua resume --nota "<dato>"` (β4) | Continúa sin repetir lo hecho |
-| Saber si hace lo que pediste (β4) | `fragua pedido`, con `--probar` para usarla en tu navegador | Cada cosa pedida: comprobada, no cumple, míralo tú o sin comprobar |
-| Saber si tus pruebas demuestran un cambio | `fragua comprobar`; sin Docker, `--sin-aislar` (β4) | DEMOSTRADO o qué falta |
-| Fijar un resultado antes del cambio (β4) | `fragua ejemplos` | Lo firmas. Si el código no lo da, se rechaza aunque sus pruebas pasen |
-| Arreglar un fallo suelto (β4) | `fragua defecto` | Un documento, una prueba que lo reproduce y tu firma, sin plan ni tareas |
-| Saber qué rige hoy (β4) | `fragua vigente` | Los requisitos cerrados y firmados, con los que chocan |
-| Construir sin tocar tu carpeta (β4) | `fragua run --copia` y `fragua copia` | Los cambios aparte, para traerlos o descartarlos |
-| Volver atrás (β4) | `fragua versiones` y `fragua volver <número>` | Tus archivos como estaban |
-| Preparar la publicación (β4) | `fragua preparar-publicacion` | Una carpeta limpia y los pasos. No publica |
+| Revisar una página sencilla | `fragua comprobar-sitio` | Sus errores y lo que tienes que mirar tú. Con `--responder` contestas esas preguntas de una vez |
+| Ver lo construido | `fragua abrir` | La página o el programa en tu navegador |
+| Entender lo que firmas | `fragua aprobar spec` | Un resumen en lenguaje claro, calculado de tus archivos y no por una inteligencia artificial |
+| Saber el gasto antes | `fragua aprobar spec` y `fragua run` | Una estimación de llamadas y el tope. Sin datos, no inventa un importe |
+| Seguir tras un corte, o dar un dato que falta | `fragua resume`; `fragua resume --nota "<dato>"` | Continúa sin repetir lo hecho |
+| Saber si hace lo que pediste | `fragua pedido`, con `--probar` para usarla en tu navegador | Cada cosa pedida: comprobada, no cumple, míralo tú o sin comprobar |
+| Saber si tus pruebas demuestran un cambio | `fragua comprobar`; sin Docker, `--sin-aislar` | DEMOSTRADO o qué falta |
+| Fijar un resultado antes del cambio | `fragua ejemplos` | Lo firmas. Si el código no lo da, se rechaza aunque sus pruebas pasen |
+| Arreglar un fallo suelto | `fragua defecto` | Un documento, una prueba que lo reproduce y tu firma, sin plan ni tareas |
+| Saber qué rige hoy | `fragua vigente` | Los requisitos cerrados y firmados, con los que chocan |
+| Construir sin tocar tu carpeta | `fragua run --copia` y `fragua copia` | Los cambios aparte, para traerlos o descartarlos |
+| Volver atrás | `fragua versiones` y `fragua volver <número>` | Tus archivos como estaban |
+| Preparar la publicación | `fragua preparar-publicacion` | Una carpeta limpia y los pasos. No publica |
 
 Así empieza el resumen que ves antes de firmar (salida real de un proyecto de ensayo, recortada con «…»):
 
@@ -103,11 +103,97 @@ QUÉ QUEDA SIN COMPROBAR
 - **Si no programas:** hoy sirve para una página web sencilla, con ayuda para instalar, y para entender qué se construye y qué se comprobó en un programa que haces con alguien que programa. No se ha probado con personas. Entrada: [Quiero crear algo](QUIERO-CREAR-ALGO.md).
 - **No es para** producción, ni para equipos que necesiten garantías o funciones de equipo, ni para construir una aplicación sin ayuda y sin saber programar.
 
+## Comparación con otros marcos
+
+> **Método:** lectura de código y documentación públicos el 2026-12-29. **No se instaló ni ejecutó ninguna otra herramienta.** Que algo esté documentado no prueba que funcione, y «no encontrado» no significa que no exista. Los datos cambian deprisa: comprueba la fuente antes de decidir. La hizo el propio proyecto, así que léela con esa reserva.
+
+- **Lo que distingue a Fragua** es comprobar el cambio: exige que las pruebas fallen sin él, pasen con él y noten errores puestos a propósito, en un contenedor sin red. No se encontró otra de las revisadas que reúna las tres cosas.
+- **En lo que está por detrás:** adopción, pruebas de principio a fin con un modelo real, trabajo en paralelo, lenguajes y funciones de equipo.
+- **Fragua es un marco independiente.** Tiene su propia especificación, su firma, su ciclo y su verificación, y no necesita otro marco debajo.
+
+### Quién es quién
+
+| Herramienta | Versión leída | Estrellas (29-12) | Qué es |
+|---|---|---|---|
+| **Fragua** | 5.0.0-beta.4 | 17 | Marco con especificación firmada y verificación por ejecución. MIT |
+| [Superpowers](https://github.com/obra/superpowers) | 7.1.0 | 345 615 | Método y skills dentro del asistente |
+| [Spec Kit](https://github.com/github/spec-kit) | 1.5.1 | 157 567 | Especificaciones y flujos, de GitHub |
+| [OpenSpec](https://github.com/Fission-AI/OpenSpec) | 2.5.0 | 78 074 | Especificaciones por diferencias |
+| [BMAD](https://github.com/bmad-code-org/BMAD-METHOD) | 7.3.0 | 57 513 | Método ágil con agentes |
+| [Loki Mode](https://github.com/asklokesh/loki-mode) | 13.115.0 | 1 141 | Constructor autónomo con verificación. Licencia BSL |
+| [ApexCluster](https://github.com/Johnson-Durui/ApexCluster) | 3.0.0 | 337 | Varios agentes con recibos de comprobación |
+| [bmad-loop](https://github.com/bmad-code-org/bmad-loop) | 0.13.2 | 215 | Motor que ejecuta el método BMAD |
+| [Truedone](https://github.com/Truedone/truedone) | 0.1.1 | 0 | Comprueba si un cambio está probado |
+| [Kiro](https://kiro.dev/docs/) | Documentación del 04-08 al 25-12 | — | Editor comercial con especificaciones; de 0 a 200 USD al mes |
+
+### Quienes comprueban cambios
+
+| | Fragua β4 | Loki Mode | Truedone | ApexCluster | bmad-loop |
+|---|---|---|---|---|---|
+| Las pruebas fallan antes y pasan después | **Sí:** 2 y 3 veces | Sí | Sí: 2 y 3 veces | No: repite en copia limpia | No encontrado |
+| Errores sembrados en el código nuevo | **Sí** | No encontrado | No encontrado | No encontrado | No encontrado |
+| Contenedor sin red | **Sí**, si usas Docker | Sí al verificar | Docker opcional; no se vio corte de red | En su banco de trabajo | Copia de Git |
+| Funciona sin Docker | Sí, sin aislar | Sí al construir | Sí | Sí | Sí |
+| Especificación con aprobación | **Sí**, firmada y ligada al contenido | Convierte el encargo en condiciones | No | Parcial | La de BMAD |
+| Construye en una copia aparte | Sí | Sí | No aplica | Sí, varias a la vez | Opcional |
+| Actúa al terminar el asistente | Sí, sin ver en sesión real | No consta en lo leído | Sí | Sí | No consta en lo leído |
+| Lenguajes | JavaScript, TypeScript, Python, Go | Los mismos, según la función | JavaScript, TypeScript, Python | Cualquier orden | Cualquier orden |
+| Tope de gasto de serie | **2 USD** | Opcional | No usa modelo | Tokens y tiempo | Tokens, configurable |
+
+### Marcos de trabajo
+
+| | Fragua β4 | Spec Kit | OpenSpec | Superpowers | BMAD | Kiro |
+|---|---|---|---|---|---|---|
+| Especificación y plan | Sí | Sí | Sí | Sí | Sí | Sí |
+| Quién decide si está bien | **El resultado de las pruebas** | El asistente; admite pasos de terminal | El asistente | Instrucciones y otro agente | Revisión con contexto nuevo | Ejecuta pruebas de propiedades, opcionales |
+| Lo que rige hoy, reunido | Sí | No comparado | Sí | No comparado | No comparado | No comparado |
+| Ruta corta para defectos | Sí | Sí | No comparado | No comparado | No comparado | Sí |
+| Aislamiento | Docker sin red | No encontrado | No encontrado | Copia de Git | Copias de Git | Del sistema; apagado de serie |
+| Herramientas de código | 11, ninguna probada entera | Unas 40 | Más de 30 | 16 | 6 y skills | La suya |
+| Documentación en español | Sí | No: 4 idiomas, sin español | No comparado | No comparado | No comparado | No comparado |
+
+### Si no programas
+
+Las plataformas de creación desde el navegador (Lovable, Bolt, Replit, v0) y las de escritorio o código abierto (Dyad, bolt.diy) son **más cómodas para empezar**: enseñan una vista previa al momento y varias publican por ti. Fragua pide instalar programas y trabajar con un asistente de código.
+
+Lo que Fragua aporta a esa persona es otra cosa: **le dice qué no se ha comprobado**. También permite ver el resultado, volver atrás y preparar la publicación, pero no publica ni aloja nada, y ninguna persona ajena al proyecto lo ha probado.
+
+### Dónde gana
+
+1. Detecta pruebas flojas que un «falla y luego pasa» acepta.
+2. La firma humana está ligada al contenido: si cambia el texto, deja de valer.
+3. Un tope de gasto activo de serie.
+4. Windows y español primero.
+5. Licencia MIT.
+
+### Dónde pierde
+
+1. **Adopción:** 17 estrellas y ningún usuario externo conocido.
+2. **Evidencia:** ninguna herramienta anfitriona probada de principio a fin con un modelo.
+3. **Velocidad:** las tareas van de una en una.
+4. **Lenguajes:** sin Java, Rust ni otros.
+5. **Equipos:** la firma solo se comprueba en el equipo de quien firmó.
+6. **Integración continua:** su plantilla no se ha ejecutado en GitHub ni en GitLab. La del propio proyecto está en verde desde el 2026-12-31.
+
+### Cuál elegir
+
+| Si necesitas | Mira primero |
+|---|---|
+| Saber si las pruebas demuestran un cambio, con errores sembrados y aislamiento | Fragua |
+| Un examen rápido sin Docker ni instalación | Truedone, ApexCluster |
+| Muchas herramientas de código y una comunidad grande | Spec Kit, OpenSpec, Superpowers |
+| Varios agentes en paralelo | ApexCluster, Loki Mode, Kiro |
+| Un método ágil completo por roles | BMAD |
+| Un producto con soporte comercial | Kiro |
+| Crear una aplicación sin instalar nada | Lovable, Bolt, Replit, v0 |
+
+¿Ves un dato mal? [Abre una incidencia](https://github.com/carlos060798/FORGE/issues).
+
 ## Instalar
 
 **Antes de la primera orden necesitas:** Node 20 o posterior, una de las herramientas objetivo ya instalada con tu cuenta, Git (para clonar, para `fragua comprobar` y para `--copia`) y, solo para construir con modelo, un proveedor: una clave de API en tu entorno, que se paga aparte de la suscripción de la herramienta, un modelo local o, de forma experimental, tu suscripción. Windows 10 u 11 es la referencia; Linux es experimental y macOS está sin probar. En PowerShell, si dice que la ejecución de scripts está deshabilitada, escribe `npm.cmd` y `fragua.cmd`.
 
-En npm está la `5.0.0-beta.3`, del 2026-12-28. Solo si `npm view fragua version` responde con un número y `npm view fragua repository.url` nombra `carlos060798/FORGE`, instala con `npm install -g fragua@beta`. Si responde `E404`, no está publicado. Esa versión no trae lo marcado con (β4) en la tabla de arriba.
+La última versión es la `5.0.0-beta.4` (2026-12-31). Solo si `npm view fragua version` responde con un número y `npm view fragua repository.url` nombra `carlos060798/FORGE`, instala con `npm install -g fragua@beta`. Si responde `E404`, no está publicado.
 
 Desde el repositorio, que sirve esté publicado o no: clónalo, entra en su carpeta y ejecuta `npm install` y `npm install -g .` ([getting-started.md](getting-started.md)). Instala la versión de esa rama: mírala con `fragua --version`. Si dice `5.0.0-beta.1`, no la uses: tiene un [problema de seguridad](../SECURITY.md#carpetas-ajenas).
 

@@ -1,6 +1,6 @@
 # Migración de 4.2.0 a 5.0.0
 
-> Estado: **la 5.0.0 final no existe.** Lo disponible son las betas: la primera en npm fue la `5.0.0-beta.1` (2026-12-07) y la última publicada es la `5.0.0-beta.3` (2026-12-28); la `5.0.0-beta.4`, la que describe esta copia, está preparada y sin publicar. En npm, `forja-mvp` es el paquete anterior (4.2.0 en `latest`, consultado el 2026-10-10): no contiene esta versión ni sus correcciones.
+> Estado: **la 5.0.0 final no existe.** Lo disponible son las betas: la primera en npm fue la `5.0.0-beta.1` (2026-12-07) y la última es la `5.0.0-beta.4` (2026-12-31). En npm, `forja-mvp` es el paquete anterior (4.2.0 en `latest`, consultado el 2026-10-10): no contiene esta versión ni sus correcciones.
 > Cabecera y nombre de las órdenes puestos al día para la beta (2026-12-05; la cabecera anterior describía la rama `feature/motor-agentico` en el commit `82815b4`).
 > La 4.3.0 tampoco se publicó: quien actualiza desde 4.2.0 recibe de una vez sus cambios y los de 5.0.0. Aquí están juntos.
 > Cada punto se comprobó en el código o en una prueba el 2026-10-10; la última columna dice dónde. Lo que no se pudo comprobar está marcado. Lo añadido el 2026-10-12 (punto 7.13 y las integraciones externas) se leyó en el código y en los commits, sin una migración real. **Esas comprobaciones no se han repetido enteras sobre la beta.** El 2026-12-30 se releyó en el código de la `5.0.0-beta.4` lo que toca al motor clásico (retirado), los requisitos de `fragua run` y las dependencias de Python.

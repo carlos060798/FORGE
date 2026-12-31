@@ -28,7 +28,7 @@ Fragua no gestiona el proceso de un equipo. Ayuda a llevar **un elemento** desde
 | «Listo para empezar» | `fragua aprobar spec`: lo hace una persona, y no aprueba con aclaraciones pendientes |
 | Cómo se hará | `/sdd.planificar` y `/sdd.tareas` |
 | Construcción | `/sdd.implementar`, que lanza `fragua run`: cada tarea se corrige hasta que sus pruebas pasan o se detiene para que decidáis, con tope de gasto |
-| Un fallo suelto | `fragua defecto` (beta.4): un documento corto, una prueba que lo reproduce y una firma, sin plan ni tareas |
+| Un fallo suelto | `fragua defecto`: un documento corto, una prueba que lo reproduce y una firma, sin plan ni tareas |
 | Bloqueo | La tarea queda en revisión con su motivo; decide una persona con `fragua resume --decision` |
 | Dónde estamos | `/sdd.estado` en tu herramienta o `fragua status` en la terminal |
 
@@ -39,8 +39,8 @@ La especificación se aprueba entera. Si un elemento no cabe en una tanda de tra
 Que `fragua run` termine bien significa que las pruebas de cada tarea pasaron donde la especificación dijo, normalmente en tu equipo y sin aislamiento. No significa que el elemento cumpla vuestra definición de terminado. Podéis apoyaros en:
 
 - `fragua status`: cuántos criterios de la especificación tienen una prueba que los cita (citarlo no demuestra que lo prueben).
-- `fragua pedido` (beta.4): cada criterio, comprobado, no cumple, por mirar o sin comprobar.
-- `fragua vigente` (beta.4): los requisitos que rigen tras cerrar, con los que chocan.
+- `fragua pedido`: cada criterio, comprobado, no cumple, por mirar o sin comprobar.
+- `fragua vigente`: los requisitos que rigen tras cerrar, con los que chocan.
 - `fragua verificar`: veredicto de las pruebas, y de las puertas de calidad que declaréis, en un contenedor aislado; exige Docker.
 - La [revisión automática opcional](ciclo-verificado.md#revisión-y-seguridad-opcional): consultiva, no probada con un modelo real.
 

@@ -12,7 +12,7 @@ Para dos públicos que aceptan que es una beta: quien programa y ya usa una herr
 
 ## ¿Cómo se instala, se actualiza y se quita?
 
-- Instalar: [INSTALAR.md](INSTALAR.md). En npm está la 5.0.0-beta.3 (`npm install -g fragua@beta`); la beta.4, desde el repositorio. Si tienes la 5.0.0-beta.1, cámbiala: tiene un [problema de seguridad](../SECURITY.md#carpetas-ajenas).
+- Instalar: [INSTALAR.md](INSTALAR.md). La última versión es la 5.0.0-beta.4: `npm install -g fragua@beta`. Si tienes la 5.0.0-beta.1, cámbiala: tiene un [problema de seguridad](../SECURITY.md#carpetas-ajenas).
 - Actualizar, y qué cambia en la beta.4: [ACTUALIZAR.md](ACTUALIZAR.md). `fragua update` no descarga nada: vuelve a copiar al proyecto lo que trae el paquete instalado, y sobrescribe sin avisar los archivos de Fragua que hayas editado.
 - Quitar: [DESINSTALAR.md](DESINSTALAR.md). `fragua desinstalar` enseña qué quitaría y `--confirmar` lo hace; no toca `.sdd/`. Verificado solo en Windows.
 
@@ -30,7 +30,7 @@ No las detecta. Busca que un error en el código lo atrape una prueba escrita po
 
 ## ¿Puedo usarlo sin Docker?
 
-Sí, si lo eliges tú. Docker es opcional: si la especificación que apruebas dice `pruebas_en: equipo`, las pruebas del ciclo corren en tu equipo, sin aislamiento; con `pruebas_en: docker` o sin el campo hace falta Docker, y sin él sale con código 4. `fragua comprobar` usa Docker; con `--sin-aislar` (beta.4) corre en tu equipo, con tus permisos y con red, y lo confirmas tú cada vez con un código. `fragua verificar` exige Docker. `aislado-so` (bubblewrap en Linux, sandbox-exec en macOS) está escrito, pero nunca se ha ejecutado en Linux ni en macOS ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)). Para una página web estática existe el [camino ligero](CAMINO-LIGERO.md), que no ejecuta nada.
+Sí, si lo eliges tú. Docker es opcional: si la especificación que apruebas dice `pruebas_en: equipo`, las pruebas del ciclo corren en tu equipo, sin aislamiento; con `pruebas_en: docker` o sin el campo hace falta Docker, y sin él sale con código 4. `fragua comprobar` usa Docker; con `--sin-aislar` corre en tu equipo, con tus permisos y con red, y lo confirmas tú cada vez con un código. `fragua verificar` exige Docker. `aislado-so` (bubblewrap en Linux, sandbox-exec en macOS) está escrito, pero nunca se ha ejecutado en Linux ni en macOS ([ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)). Para una página web estática existe el [camino ligero](CAMINO-LIGERO.md), que no ejecuta nada.
 
 ## ¿Puedo verlo funcionar sin clave ni gasto?
 
@@ -53,8 +53,8 @@ No hay un coste por tarea que anunciar. Antes de firmar y de construir, la beta.
 No. Las tres salidas cortas son de la terminal y no usan ningún modelo:
 
 - **Un cambio que ya tienes:** `fragua comprobar` dice si tus pruebas lo demuestran.
-- **Un fallo pequeño:** `fragua defecto` (beta.4), con un documento corto, una prueba que lo reproduce y tu firma. Si el cambio crece, propone la ruta normal.
-- **Una página web sencilla:** `fragua comprobar-sitio`, y `--responder` (beta.4) para lo que solo puede mirar una persona.
+- **Un fallo pequeño:** `fragua defecto`, con un documento corto, una prueba que lo reproduce y tu firma. Si el cambio crece, propone la ruta normal.
+- **Una página web sencilla:** `fragua comprobar-sitio`, y `--responder` para lo que solo puede mirar una persona.
 
 ## ¿Cómo sé que hace lo que pedí y no solo que pasan las pruebas?
 
@@ -62,7 +62,7 @@ Del todo, solo mirándolo tú. Ayudan tres cosas de la beta.4: `fragua ejemplos`
 
 ## ¿Construye encima de mi trabajo?
 
-Con `fragua run`, sí, en tu carpeta: guarda antes un punto al que vuelves con `fragua volver`. Con `fragua run --copia` (beta.4) trabaja en una rama propia de Git y tú decides con `fragua copia` si lo traes o lo descartas.
+Con `fragua run`, sí, en tu carpeta: guarda antes un punto al que vuelves con `fragua volver`. Con `fragua run --copia` trabaja en una rama propia de Git y tú decides con `fragua copia` si lo traes o lo descartas.
 
 ## ¿Sirve en un repositorio con varios paquetes?
 

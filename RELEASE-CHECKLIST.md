@@ -1,6 +1,6 @@
 # Checklist de release de Fragua
 
-> Las secciones «Pre-publish», «Publish» y «Post-publish» son las de la versión **estable** (`5.0.0`, etiqueta `latest`). El paquete declara hoy `5.0.0-beta.4`, preparada y sin publicar; en npm está la `5.0.0-beta.3` desde el 2026-12-28 (la `beta.2` no llegó a publicarse). **Para la beta.4:** los pasos 1 a 3 de la «Secuencia del dueño», «Textos que cambian en el commit que se publica» y «Publicar con procedencia» (`publicar.yml` sobre la etiqueta `v5.0.0-beta.4`). Los pasos 5 y 7 de esa secuencia, los de la primera publicación (`5.0.0-beta.1`), quedan como registro. Los pasos que escriben fuera del equipo (subir, publicar, etiquetar, anunciar) los hace el dueño.
+> Las secciones «Pre-publish», «Publish» y «Post-publish» son las de la versión **estable** (`5.0.0`, etiqueta `latest`). El paquete declara hoy `5.0.0-beta.4`, del 2026-12-31 (antes, la `5.0.0-beta.3`, del 2026-12-28; la `beta.2` no llegó a publicarse). **Para la beta.4:** los pasos 1 a 3 de la «Secuencia del dueño», «Textos que cambian en el commit que se publica» y «Publicar con procedencia» (`publicar.yml` sobre la etiqueta `v5.0.0-beta.4`). Los pasos 5 y 7 de esa secuencia, los de la primera publicación (`5.0.0-beta.1`), quedan como registro. Los pasos que escriben fuera del equipo (subir, publicar, etiquetar, anunciar) los hace el dueño.
 
 ## Pre-publish
 - [ ] `npm run typecheck` — sin errores (`npm run build` es un `echo` y no comprueba nada)
@@ -166,13 +166,13 @@ Imprime un commit nuevo sin lo listado y marcado como copia (`docs/COPIA-PUBLICA
 
 ### Textos que cambian en el commit que se publica
 
-En la beta.4, antes de poner la etiqueta, y no después (el paquete lleva dentro el README y el CHANGELOG):
+En la beta.4 se hizo el 2026-12-31. En la siguiente, antes de poner la etiqueta, y no después (el paquete lleva dentro el README y el CHANGELOG):
 
-- [ ] `CHANGELOG.md`: «preparada, sin publicar» del título de la 5.0.0-beta.4 → la fecha; quitar «No está en npm» del aviso de debajo.
-- [ ] `tests/beta4-cierre.test.js` y los documentos que dicen que la beta.4 está preparada: ponerlos al día.
-- [ ] `README.md` y `README.en.md`, fila «Paquete en npm» de la tabla de estado: qué versiones están publicadas y cuándo.
-- [ ] `docs/ESTADO-ACTUAL.md`: título, «Fecha», segundo párrafo y las cifras de la suite sobre el commit que se publica.
-- [ ] Buscar lo que quede: `git grep -n "sin publicar\|not published\|preparada" -- README.md README.en.md CHANGELOG.md docs/ESTADO-ACTUAL.md docs/INSTALAR.md SECURITY.md`.
+- [x] `CHANGELOG.md`: «preparada, sin publicar» del título de la 5.0.0-beta.4 → la fecha; quitar «No está en npm» del aviso de debajo.
+- [x] `tests/beta4-cierre.test.js` y los documentos que dicen que la beta.4 está preparada: ponerlos al día.
+- [x] `README.md` y `README.en.md`, fila «Paquete en npm» de la tabla de estado: qué versiones están publicadas y cuándo.
+- [x] `docs/ESTADO-ACTUAL.md`: título, «Fecha», segundo párrafo y las cifras de la suite sobre el commit que se publica.
+- [x] Buscar lo que quede: `git grep -n "sin publicar\|not published\|preparada" -- README.md README.en.md CHANGELOG.md docs/ESTADO-ACTUAL.md docs/INSTALAR.md SECURITY.md`.
 
 ### El instalador de doble clic, después de publicar
 

@@ -12,7 +12,7 @@ Quitar Fragua son tres cosas separadas: lo instalado **en el proyecto**, la **or
 - La orden `fragua` todavía instalada: desinstala primero del proyecto y después quita la orden. Al revés, ya no tienes con qué quitar lo del proyecto.
 - La misma versión de Fragua que instaló el proyecto: solo reconoce como suyo lo que escribe la versión instalada.
 
-- Si construiste con `fragua run --copia` (beta.4), cierra antes esa copia con `fragua copia traer` o `fragua copia descartar`. `fragua copia limpiar` borra las que ya no usa ningún proyecto. Después de quitar la orden solo podrás hacerlo a mano.
+- Si construiste con `fragua run --copia`, cierra antes esa copia con `fragua copia traer` o `fragua copia descartar`. `fragua copia limpiar` borra las que ya no usa ningún proyecto. Después de quitar la orden solo podrás hacerlo a mano.
 
 > **En Windows:** si PowerShell dice que la ejecución de scripts está deshabilitada, escribe `fragua.cmd` y `npm.cmd`, o usa el Símbolo del sistema.
 
@@ -65,7 +65,7 @@ Solo lo que reconoce como suyo: igual, byte a byte, a lo que escribe la versión
 | Servidor MCP | Solo la entrada de Fragua en la configuración de cada herramienta |
 | Instrucciones | `AGENTS.md` y `CLAUDE.md` si son lo que Fragua generaría hoy; si no, solo su sección de `CLAUDE.md` |
 | `.claudeignore` y las líneas de `.gitignore` y `.gitattributes` que añadió `init` | En la raíz del proyecto |
-| La comprobación al terminar, si la activaste (beta.4) | Su gancho en `.claude/settings.local.json` o `.codex/hooks.json` |
+| La comprobación al terminar, si la activaste | Su gancho en `.claude/settings.local.json` o `.codex/hooks.json` |
 | Carpetas que quedan vacías | Las que vació la propia orden |
 
 ## Qué no borra

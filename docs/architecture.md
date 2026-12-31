@@ -5,7 +5,7 @@
 
 Si algo difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) o de [referencia-cli.md](referencia-cli.md), mandan esos.
 
-Este documento describe cómo está organizada Fragua (paquete `fragua`; antes FORGE): qué piezas hay, cómo se relacionan y por dónde pasan los datos. El inventario por directorio, con los módulos clave y los puntos de extensión, está en [mapa-de-modulos.md](mapa-de-modulos.md). Los conceptos (SDD, IR, constitución, ciclo verificado) están en [core-concepts.md](core-concepts.md). El estado real del proyecto (beta pública experimental, `5.0.0-beta.4`, preparada y sin publicar) está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y no se repite aquí.
+Este documento describe cómo está organizada Fragua (paquete `fragua`; antes FORGE): qué piezas hay, cómo se relacionan y por dónde pasan los datos. El inventario por directorio, con los módulos clave y los puntos de extensión, está en [mapa-de-modulos.md](mapa-de-modulos.md). Los conceptos (SDD, IR, constitución, ciclo verificado) están en [core-concepts.md](core-concepts.md). El estado real del proyecto (beta pública experimental, `5.0.0-beta.4`, del 2026-12-31) está en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md) y no se repite aquí.
 
 ---
 

@@ -379,11 +379,11 @@ describe("detalles del recorrido (CA-007)", () => {
     assert.equal(lock.packages[""].version, JSON.parse(leer("package.json")).version);
   });
 
-  test("CA-007-06: un solo bloque para la versión sin publicar", () => {
+  test("CA-007-06: la versión del paquete tiene un solo bloque, con su fecha", () => {
     const t = leer("CHANGELOG.md");
     const pendiente = t.split(/^## \[Unreleased\][^\n]*\n/m)[1]?.split(/^## /m)[0] ?? "";
     assert.doesNotMatch(pendiente, /^### /m, "hay entradas fuera del bloque de la versión");
-    assert.equal([...t.matchAll(/^## .*[Ss]in publicar/gm)].length, 1);
+    assert.equal([...t.matchAll(/^## \[5\.0\.0-beta\.4\] — \d{4}-\d{2}-\d{2}\s*$/gm)].length, 1);
   });
 
   test("CA-007-07: los enlaces del archivo histórico llevan a algo que existe", () => {

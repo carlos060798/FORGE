@@ -1,6 +1,6 @@
 name: Deploy docs site to GitHub Pages
 
-# Solo a mano (F-24): el sitio conserva páginas pendientes de actualizar y no se anuncia con la beta.
+# Solo a mano (F-24). El sitio se puso al día el 2026-12-31 (5.0.0-beta.4).
 # Se vuelve a activar el despliegue al subir a main cuando la persona titular decida publicarlo.
 on:
   workflow_dispatch:

@@ -62,7 +62,7 @@ Spec `2026-11-09-puerta-de-entrada-solo-dev` y ADR-24 (propuesta).
 
 ### Fase 3 — Beta publicada con dist-tag `beta`: **público decidido (beta pública y experimental); publicar es un paso del dueño**
 
-- La publicada en npm es la 5.0.0-beta.3 (2026-12-28); la 5.0.0-beta.4, la de este repositorio, está preparada y sin publicar. Las siguientes versiones preliminares se publican con la etiqueta `beta` (ver «Qué pasa con `latest`» en la lista de release).
+- La última versión es la 5.0.0-beta.4 (2026-12-31). Las siguientes versiones preliminares se publican con la etiqueta `beta` (ver «Qué pasa con `latest`» en la lista de release).
 - Los criterios de salida B1 a B5 están en [RELEASE-CHECKLIST.md](https://github.com/carlos060798/FORGE/blob/main/RELEASE-CHECKLIST.md): la CI verde (Fase 1) es B1; B2 no está cumplido sobre la beta (el detalle de cada pasada, en esa lista); B3 (conjunto de tareas reales con su tasa de éxito, con umbral fijado por el dueño) y B4 (gasto calculado frente al facturado) no existen y la beta pública sale con esa brecha declarada; B5 (cuarta revisión independiente) está pendiente.
 - Decisiones y pasos del dueño: publicar y anunciar, comprobar marca y dominio de «Fragua», rotar claves expuestas en conversaciones, aprobar las specs.
 

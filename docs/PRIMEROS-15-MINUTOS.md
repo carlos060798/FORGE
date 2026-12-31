@@ -28,7 +28,7 @@
 
 > **En Windows, antes de copiar órdenes:** con la configuración que trae Windows, PowerShell puede negarse a ejecutar `npm` y `fragua` («la ejecución de scripts está deshabilitada en este sistema»). Escribe `npm.cmd` donde dice `npm` y `fragua.cmd` donde dice `fragua`, o usa el **Símbolo del sistema** (búscalo como `cmd` en el menú Inicio). No hace falta cambiar la seguridad de tu equipo.
 
-En npm está la `5.0.0-beta.3`, del 2026-12-28. Solo si `npm view fragua version` responde con un número y `npm view fragua repository.url` nombra `carlos060798/FORGE`, instala con `npm install -g fragua@beta`. Si responde `E404`, no está publicado.
+La última versión es la `5.0.0-beta.4` (2026-12-31). Solo si `npm view fragua version` responde con un número y `npm view fragua repository.url` nombra `carlos060798/FORGE`, instala con `npm install -g fragua@beta`. Si responde `E404`, no está publicado.
 
 Desde el repositorio se instala la versión de la rama que descargues. Si `fragua --version` responde `5.0.0-beta.1`, no la uses: tiene un [problema de seguridad](../SECURITY.md#carpetas-ajenas). Línea por línea:
 
@@ -120,7 +120,7 @@ En vez de una clave puedes usar el plan de Claude Code o de Codex: `fragua confi
 
 ## Lo que añade la 5.0.0-beta.4
 
-La 5.0.0-beta.3 de npm no tiene estas opciones; mira la tuya con `fragua --version`.
+La 5.0.0-beta.3 no tiene estas opciones; mira la tuya con `fragua --version`.
 
 | Quieres… | TERMINAL |
 |---|---|
@@ -158,10 +158,10 @@ Fragua es un programa que se ejecuta en tu equipo, no un servicio: no hay una cu
 | `.sdd/memoria/agente-*.md` | Notas por agente: fecha, archivo y resumen del cambio | No | Borra los archivos |
 | `.sdd/observabilidad/` | Registros de consumo y de archivos modificados: fecha, agente, herramienta y archivo | Sí | Borra la carpeta |
 | `.sdd/indice/` | Índice semántico de tu código: posiciones y vectores, sin campo de identidad | Sí | Borra la carpeta |
-| `.sdd/versiones/` (beta.4) | Copias de los archivos de tu proyecto, para `fragua volver`. No guarda los que reconoce como claves | Sí (la carpeta se excluye sola) | Borra la carpeta (pierdes los puntos a los que volver) |
+| `.sdd/versiones/` | Copias de los archivos de tu proyecto, para `fragua volver`. No guarda los que reconoce como claves | Sí (la carpeta se excluye sola) | Borra la carpeta (pierdes los puntos a los que volver) |
 | `.sdd/sitio/` | Solo si usas `fragua comprobar-sitio` y guardas algo: informes, copias y tus respuestas, con el nombre y lo que escribas | No | Borra la carpeta |
 | `.sdd/historial/` y `.sdd/VIGENTE.md` | Lo que escribiste en las especificaciones y defectos ya cerrados | No | Borra la carpeta y el archivo: Fragua deja de saber qué se cerró |
-| Copia de `fragua run --copia` (beta.4), en la carpeta de datos de tu usuario | Los archivos de tu proyecto que están en Git, sin claves | No aplica: está fuera del proyecto | `fragua copia descartar`; las sueltas, `fragua copia limpiar` |
+| Copia de `fragua run --copia`, en la carpeta de datos de tu usuario | Los archivos de tu proyecto que están en Git, sin claves | No aplica: está fuera del proyecto | `fragua copia descartar`; las sueltas, `fragua copia limpiar` |
 | Memoria global de Claude Code: `memory/agente-<agente>.md` dentro de la carpeta que Claude Code guarda para tu proyecto en tu carpeta personal (`.claude/projects/`) | Fecha, nombre de archivo y hasta 120 caracteres del resumen de cada cambio. Solo con Claude Code y solo si esa carpeta ya existe: Fragua no la crea | No aplica: está fuera del proyecto | A mano |
 | Clave local de aprobaciones, en la carpeta de datos de tu usuario (en Windows, `%LOCALAPPDATA%\fragua\integraciones\`), fuera del proyecto | Una clave aleatoria; no lleva datos tuyos | No aplica | A mano. Sin ella dejan de poder comprobarse las aprobaciones ya registradas |
 

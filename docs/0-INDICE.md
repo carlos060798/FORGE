@@ -22,6 +22,7 @@ Node 20 o posterior, Git, una de las herramientas objetivo ya instalada con tu c
 | Qué necesitas | Empieza aquí | Qué obtienes | Qué NO obtienes |
 |---|---|---|---|
 | Entender qué es antes de instalar nada | [QUE-ES-FRAGUA.md](QUE-ES-FRAGUA.md) | La idea, sus límites y once simulaciones que puedes repetir | Ninguna medición con un modelo real |
+| Compararla con Spec Kit, OpenSpec, Superpowers, BMAD, Kiro y otras | [La comparación, en QUE-ES-FRAGUA.md](QUE-ES-FRAGUA.md#comparación-con-otros-marcos) | Cuál elegir según lo que necesites, dónde gana y dónde pierde Fragua | Una prueba de las otras: se leyó su documentación, no se ejecutaron |
 | Verlo funcionar sin clave, sin gasto y sin Docker | [PROBAR-EN-5-MINUTOS.md](PROBAR-EN-5-MINUTOS.md) | La comprobación de una página y el guardián respondiendo a una orden de ejemplo | Lo que haría un modelo; el tiempo del recorrido no se ha medido |
 | Programas y quieres probarlo en tu repositorio | [Quiero integrarlo en mi equipo](QUIERO-INTEGRARLO-EN-MI-EQUIPO.md) y [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md) | Una especificación que apruebas tú, pruebas escritas antes que el código y un veredicto por código de salida | Aislamiento si pruebas en tu equipo; funciones de equipo; un resultado medido con modelo real |
 | No programas y quieres una página web sencilla | [Quiero crear algo](QUIERO-CREAR-ALGO.md) | Un informe que revisa la página sin ejecutarla | Una aplicación; hacerlo sin la ayuda de alguien que maneje la terminal; un camino probado con personas |

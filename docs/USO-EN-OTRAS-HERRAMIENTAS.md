@@ -37,7 +37,7 @@ Pensado para quien ya usa una terminal y una de las herramientas de la tabla de 
 
 - Un equipo con Windows 10 u 11 y Node 20 o superior.
 - Tu asistente de código (una de la tabla de abajo; las objetivo son Claude Code y Codex CLI), con su cuenta.
-- Fragua instalada. La 5.0.0-beta.1 está en npm desde el 2026-12-07 y la 5.0.0-beta.3, desde el 2026-12-28; la 5.0.0-beta.4 del repositorio está preparada y sin publicar. Cómo instalarla, desde npm o copiando el repositorio, en [INSTALAR.md](INSTALAR.md). Pide a alguien que te ayude esta primera vez.
+- Fragua instalada. La 5.0.0-beta.1 está en npm desde el 2026-12-07 y la 5.0.0-beta.3, desde el 2026-12-28; la 5.0.0-beta.4 es del 2026-12-31. Cómo instalarla, desde npm o copiando el repositorio, en [INSTALAR.md](INSTALAR.md). Pide a alguien que te ayude esta primera vez.
 
 **Pasos**
 
@@ -257,7 +257,6 @@ Para reportar un fallo en una herramienta concreta, usa la plantilla de [fallo.m
 ## Lo que falta
 
 - La prueba manual por herramienta con un modelo: pendiente de la persona titular (`PRUEBA-MANUAL-F5.md` (documento interno, no publicado)).
-- Publicar la 5.0.0-beta.4 en npm: hoy la última publicada es la 5.0.0-beta.3.
 
 ## Próximos pasos
 

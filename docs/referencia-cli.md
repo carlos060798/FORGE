@@ -7,13 +7,13 @@
 
 > **Estado (2026-12-06): vigente; revisado contra `cli/index.js` y `cli/comandos/`.** Cada orden del despacho de `cli/index.js` tiene su apartado, y todos los apartados corresponden a una orden que existe (además lo vigilan `tests/referencia-cli.test.js` y `tests/coherencia-docs-codigo.test.js`). El 2026-12-06 se contrastaron con el código las opciones de `init`, `desinstalar`, `doctor`, `ui`, `logs`, `api`, `mcp` (`core/mcp/argumentos.js`), `probar-modelo`, `mantenimiento`, `decisions`, `integraciones`, `verificar` (`cli/verificar.js`) y las de `run` y `resume` que nombra `core/engine-cli.js`; se corrigieron el mensaje de orden desconocida y la opción `--exigir-informes` de `verificar`, que faltaba. **No verificado en esa pasada:** los códigos de salida de cada orden uno por uno, la tabla de variables de entorno (revisada el 2026-12-30) y los detalles de `step`, `dora`, `comprobar-sitio`, `export`, `import`, `dispatch` y `guardian`; para ellos vale la revisión anterior de cada apartado. Si difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md), manda ese.
 
-Referencia de la línea de comandos de Fragua. La fuente de verdad es el despacho de `cli/index.js` y el código de cada comando (`cli/comandos/*.js`, `cli/*.js`, `core/engine-cli.js`); lo que imprime `fragua help` es un resumen y no lista todos los subcomandos. Estado del proyecto (beta pública experimental, `5.0.0-beta.4`, preparada y sin publicar): [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
+Referencia de la línea de comandos de Fragua. La fuente de verdad es el despacho de `cli/index.js` y el código de cada comando (`cli/comandos/*.js`, `cli/*.js`, `core/engine-cli.js`); lo que imprime `fragua help` es un resumen y no lista todos los subcomandos. Estado del proyecto (beta pública experimental, `5.0.0-beta.4`, del 2026-12-31): [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
 
 ## Órdenes y nombres
 
 El paquete (`package.json`, `bin`) instala una sola orden, `fragua`, que arranca `cli/index.js`. Las órdenes `forge` y `sdd-es` se retiraron en la 5.0.0 (spec `2026-12-06-solo-la-orden-fragua`): quien las use en guiones debe cambiarlas por `fragua`. La instrucción `/forge` dentro de la herramienta de código no cambia.
 
-**Instalación:** La publicada en npm es la 5.0.0-beta.3 (2026-12-28); la 5.0.0-beta.4, la de este repositorio, está preparada y sin publicar. Ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Lo que esta referencia describe puede ser posterior a lo publicado, así que sus órdenes suponen `fragua` instalado desde el repositorio (`npm install -g .` dentro del clon) o, sin instalar, `node <ruta-al-clon>/cli/index.js <orden>`. Por eso no se usa `npx`.
+**Instalación:** La última versión es la 5.0.0-beta.4 (2026-12-31). Ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Lo que esta referencia describe puede ser posterior a lo publicado, así que sus órdenes suponen `fragua` instalado desde el repositorio (`npm install -g .` dentro del clon) o, sin instalar, `node <ruta-al-clon>/cli/index.js <orden>`. Por eso no se usa `npx`.
 
 ```text
 fragua <subcomando> [opciones]

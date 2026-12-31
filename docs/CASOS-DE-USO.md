@@ -1,7 +1,7 @@
 # Casos de uso y proyectos a los que aplica
 
 > Tipo: Explicación
-> Última revisión: 2026-12-30 (5.0.0-beta.4, preparada y sin publicar)
+> Última revisión: 2026-12-30 (5.0.0-beta.4, del 2026-12-31)
 > Para quien decide si probarlo. Fragua es una beta experimental: las herramientas objetivo son Claude Code y Codex CLI en Windows 10 u 11, las demás son experimentales o no se han probado en una sesión real, y estos casos están pensados para quien ya usa una de ellas en una terminal. Ningún caso de esta página está medido con un modelo real. A qué personas va dirigido y con qué evidencia: `PUBLICO-OBJETIVO.md` (documento interno, no publicado). Lo que no remite a una ejecución registrada es encaje por diseño, no experiencia.
 
 ## Índice
@@ -28,7 +28,7 @@ Cuando dudes, escribe `fragua status`: dice en qué paso de cinco vas y **un** s
 
 ## 1. Instalar desde el archivo .tgz
 
-Para probar la versión de este repositorio, que todavía no está en npm (en npm la última es la 5.0.0-beta.3). Necesitas Node 20 o superior y git.
+Para probar la versión de este repositorio sin pasar por npm. Necesitas Node 20 o superior y git.
 
 Si te han entregado el archivo `fragua-5.0.0-beta.4.tgz`, sáltate este primer paso. Desde el repositorio clonado, para crearlo:
 
@@ -125,9 +125,9 @@ Dos cosas que sorprenden: `comprobar` puede tardar varios minutos, y `--desde ma
 
 Lo que no dice: que el código haga lo que querías. Eso lo miras tú.
 
-**Sin Docker** (beta.4): `fragua comprobar --sin-aislar` hace el mismo examen en tu equipo, con tus permisos y con red. Lo confirmas tú con un código, y el resultado dice «SIN AISLAR».
+**Sin Docker**: `fragua comprobar --sin-aislar` hace el mismo examen en tu equipo, con tus permisos y con red. Lo confirmas tú con un código, y el resultado dice «SIN AISLAR».
 
-**Para acordar antes qué tiene que salir** (beta.4), en JavaScript, TypeScript o Python:
+**Para acordar antes qué tiene que salir**, en JavaScript, TypeScript o Python:
 
 ```bash
 fragua ejemplos anadir --que "El descuento es del 10 %" --archivo src/descuento.js --funcion descuento --entrada 100 --salida 90
@@ -140,7 +140,7 @@ SIN AISLAR · NO CUMPLE LO ACORDADO: las pruebas pasan, pero el código no da el
 Motivo: No se cumple un ejemplo de 1: descuento(100) tiene que dar 90 y dio 99 (El descuento es del 10 %).
 ```
 
-**Para un fallo suelto** (beta.4): `fragua defecto nuevo "<qué pasa>"`, una prueba que falle por él, el arreglo y `fragua defecto cerrar`. Sin una prueba que falle antes y pase después, no cierra. `fragua vigente` enseña los requisitos que rigen tras cerrarlo. Paso a paso: [Prueba Fragua y cuéntame](PROBAR-EN-5-MINUTOS.md#si-programas).
+**Para un fallo suelto**: `fragua defecto nuevo "<qué pasa>"`, una prueba que falle por él, el arreglo y `fragua defecto cerrar`. Sin una prueba que falle antes y pase después, no cierra. `fragua vigente` enseña los requisitos que rigen tras cerrarlo. Paso a paso: [Prueba Fragua y cuéntame](PROBAR-EN-5-MINUTOS.md#si-programas).
 
 ## 4. Proyecto Python con pantallas: un taller de reservas
 
@@ -252,10 +252,10 @@ No tomes `--force` como salida: se salta las comprobaciones y queda anotado. Má
 | Trabajar con menos pasos en un prototipo | CHAT | `/sdd.modo prototipo` |
 | Proyecto que ya existe (`fragua init --ruta tecnico`) | CHAT | `/sdd.mapear`, `/sdd.constitucion` |
 | Revisar la coherencia antes de construir (perfil técnico) | CHAT | `/sdd.checklist`, `/sdd.analizar` |
-| Construir sin tocar tu carpeta (beta.4) | TERMINAL | `fragua run --copia`, y después `fragua copia` |
-| Volver a un punto anterior (beta.4) | TERMINAL | `fragua versiones` y `fragua volver <número>` |
-| Lo que pediste frente a lo comprobado (beta.4) | TERMINAL | `fragua pedido` |
-| Responder las comprobaciones de una página (beta.4) | TERMINAL | `fragua comprobar-sitio --responder` |
+| Construir sin tocar tu carpeta | TERMINAL | `fragua run --copia`, y después `fragua copia` |
+| Volver a un punto anterior | TERMINAL | `fragua versiones` y `fragua volver <número>` |
+| Lo que pediste frente a lo comprobado | TERMINAL | `fragua pedido` |
+| Responder las comprobaciones de una página | TERMINAL | `fragua comprobar-sitio --responder` |
 | Historial de un agente | TERMINAL | `fragua memoria consultar --agente desarrollador-backend` |
 | Llevar la especificación a otro agente | TERMINAL | `fragua export --format=speckit --out=export` |
 

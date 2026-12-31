@@ -526,10 +526,10 @@ describe("F-24: autoría con asistentes de IA y sitio de documentación fuera de
     assert.match(leer("README.en.md"), /^\| Authorship \|[^\n]*written with AI assistants/m);
   });
 
-  test("el sitio de documentación no viaja en el paquete, no se anuncia y ningún texto que viaja enlaza su dirección", () => {
+  test("el sitio de documentación no viaja en el paquete y ningún texto que viaja enlaza su dirección", () => {
     const archivos = JSON.parse(leer("package.json")).files;
     assert.ok(!archivos.some((/** @type {string} */ f) => f.startsWith("docs-site")), "docs-site/ no va en el paquete");
-    assert.match(leer("README.md"), /`docs-site\/` no viaja en el paquete[^\n]*no se anuncia con esta beta/);
+    assert.match(leer("README.md"), /`docs-site\/` no viaja en el paquete[^\n]*manda `docs\/`/);
     assert.ok(existsSync(join(RAIZ, "docs-site", "assets", "data.js")), "la decisión no mueve ni borra docs-site/");
     assert.deepEqual(textosQueViajan().filter((r) => !r.startsWith("docs-site/") && /carlos060798\.github\.io/.test(leer(r))), []);
   });

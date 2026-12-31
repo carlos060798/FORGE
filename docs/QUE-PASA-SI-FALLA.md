@@ -11,7 +11,7 @@ Qué puedes recuperar, qué no, y a quién preguntar. Herramientas objetivo: Cla
 
 ## Requisitos
 
-- Git instalado y tu proyecto dentro de un repositorio. Sin Git puedes volver a los puntos que guarda la beta.4 (ver la premisa); con la 5.0.0-beta.3 de npm, casi nada de esta página se puede deshacer.
+- Git instalado y tu proyecto dentro de un repositorio. Sin Git puedes volver a los puntos que guarda la beta.4 (ver la premisa); con la 5.0.0-beta.3, casi nada de esta página se puede deshacer.
 - La orden `fragua` en la terminal ([INSTALAR.md](INSTALAR.md)).
 
 Lo que solo describe el comportamiento esperado de un comando, sin que se haya ejecutado de extremo a extremo, se marca como **no verificado**. Para un síntoma concreto (un mensaje, un código de salida), ve a [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
@@ -56,15 +56,15 @@ Dáselo tú, en tu terminal: `fragua resume --nota "la API devuelve la fecha en 
 ## Escenario 2: «Cambié de idea a mitad del proceso»
 
 - Las especificaciones y planes anteriores siguen en `.sdd/especificaciones/`; una spec nueva no borra la anterior.
-- El código que ya se escribió está en tu árbol de trabajo. Si lo habías confirmado con Git, vuelve a ese commit; si no, mira `fragua versiones` (beta.4): puede haber un punto anterior.
+- El código que ya se escribió está en tu árbol de trabajo. Si lo habías confirmado con Git, vuelve a ese commit; si no, mira `fragua versiones`: puede haber un punto anterior.
 - Para cambiar los principios del proyecto, `/sdd.constitucion` (perfil completo). Ratificar la constitución es decisión tuya: Fragua no la ratifica por ti.
-- Si usas Git, `fragua run --copia` (beta.4) construye aparte y no toca tu carpeta. Si no te convence, `fragua copia descartar` lo tira.
+- Si usas Git, `fragua run --copia` construye aparte y no toca tu carpeta. Si no te convence, `fragua copia descartar` lo tira.
 
 ## Escenario 3: «Quiero deshacer un cambio»
 
 **Dónde:** TERMINAL. Con Git: `git revert <commit>` crea un commit que lo deshace; `git checkout <commit> -- <archivo>` recupera un archivo. Solo funciona para lo que estaba en un commit.
 
-Con Fragua, con o sin Git: `fragua versiones` enseña los puntos que hay y `fragua volver <n>` dice qué cambiará, guarda lo que tienes ahora, te pide un código y devuelve tu carpeta a ese punto. Llegó en la 5.0.0-beta.4: la 5.0.0-beta.3 de npm no lo tiene.
+Con Fragua, con o sin Git: `fragua versiones` enseña los puntos que hay y `fragua volver <n>` dice qué cambiará, guarda lo que tienes ahora, te pide un código y devuelve tu carpeta a ese punto. Llegó en la 5.0.0-beta.4: la 5.0.0-beta.3 no lo tiene.
 
 ## Escenario 4: «El despliegue falló»
 
@@ -76,7 +76,7 @@ Con Fragua, con o sin Git: `fragua versiones` enseña los puntos que hay y `frag
 
 ## Escenario 5: «Un cliente dice que algo no funciona»
 
-Describe el problema con exactitud (qué hizo, qué esperaba, qué vio) y pásalo a una tarea nueva con su prueba. Para un fallo suelto hay una ruta corta: `fragua defecto` (beta.4), con un documento, una prueba que falla antes y pasa después, y tu firma. Si el fallo se puede reproducir con una prueba que falla, el ciclo verificado puede arreglarlo con esa prueba como criterio. Sin una forma de reproducirlo, no hay nada que verificar. No se ha medido con qué frecuencia el ciclo logra arreglarlo solo.
+Describe el problema con exactitud (qué hizo, qué esperaba, qué vio) y pásalo a una tarea nueva con su prueba. Para un fallo suelto hay una ruta corta: `fragua defecto`, con un documento, una prueba que falla antes y pasa después, y tu firma. Si el fallo se puede reproducir con una prueba que falla, el ciclo verificado puede arreglarlo con esa prueba como criterio. Sin una forma de reproducirlo, no hay nada que verificar. No se ha medido con qué frecuencia el ciclo logra arreglarlo solo.
 
 ## Escenario 6: «¿Y si alguien hackea mi sitio?»
 
@@ -123,8 +123,8 @@ Tres líneas de una ejecución real del 2026-12-06, en un proyecto recién insta
 | «se cortó a medias» (código 3) | El equipo se apagó o la orden se cerró a mitad | `fragua resume` para seguir, o `fragua resume --decision abortar` para deshacer esa tarea |
 | «El ciclo verificado no ejecuta código generado fuera del entorno aislado.» (código 4) | La especificación pide Docker y Docker no responde | Abre Docker Desktop, o `pruebas_en: equipo` en la especificación y apruébala de nuevo (sin aislamiento) |
 | «La spec debe aprobarse antes de planificar — ejecuta: fragua aprobar spec» | Falta tu aprobación, o la especificación cambió después | `fragua aprobar spec` en una terminal real |
-| Cambié de idea a mitad | — | Git (una rama o un commit anterior), si hiciste commit antes; o `fragua volver <n>` (beta.4), si hay un punto guardado |
-| Un cambio mal hecho | El modelo o tú escribisteis algo que no querías | `git revert` o `git checkout`, si ese cambio está en un commit; o `fragua volver <n>` (beta.4), si hay un punto anterior |
+| Cambié de idea a mitad | — | Git (una rama o un commit anterior), si hiciste commit antes; o `fragua volver <n>`, si hay un punto guardado |
+| Un cambio mal hecho | El modelo o tú escribisteis algo que no querías | `git revert` o `git checkout`, si ese cambio está en un commit; o `fragua volver <n>`, si hay un punto anterior |
 | Tras `fragua update` falta un cambio tuyo en un archivo de Fragua | `update` sobrescribe sin avisar lo que Fragua instaló | Recupéralo de Git. Condición: haber hecho commit antes |
 | Despliegue fallido | Casi siempre, una variable de entorno o un error de compilación | Corregir y repetir `/sdd.desplegar`. Condición: que el error se pueda corregir en el proyecto |
 

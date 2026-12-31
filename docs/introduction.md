@@ -7,7 +7,7 @@
 
 > **Estado (2026-12-06): vigente como resumen; no se redujo a una remisión.** «Qué es» y «Qué no puede hacer» se solapan con [QUE-ES-FRAGUA.md](QUE-ES-FRAGUA.md) y [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md); para quien llega por primera vez, manda [QUE-ES-FRAGUA.md](QUE-ES-FRAGUA.md). Lo que solo recoge este documento es la tabla «Qué puede hacer», con el respaldo en código y pruebas de cada capacidad y el estado de su prueba, y las cifras de comandos, agentes y skills que vigila `tests/consistencia-cifras.test.js`. Si difiere de [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md), manda ese.
 
-Términos poco claros (SDD, agente, comando, skill, hook, pipeline): [Glosario](GLOSARIO.md). Estado real y cifras de pruebas: [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Versión 5.0.0-beta.4, preparada y sin publicar; en npm está la 5.0.0-beta.3, que no trae lo marcado con (β4).
+Términos poco claros (SDD, agente, comando, skill, hook, pipeline): [Glosario](GLOSARIO.md). Estado real y cifras de pruebas: [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Versión 5.0.0-beta.4, del 2026-12-31.
 
 ## Qué es
 
@@ -23,10 +23,10 @@ La parte de código propia es el **ciclo verificado** (`core/ciclo/`): un agente
 |---|---|---|
 | Ciclo: pruebas rojas, implementación y pase por código de salida; en Docker sin red si se elige aislar | `core/ciclo/`, `tests/sandbox-real.test.js`, `tests/corte-real.test.js` | Docker real probado solo en Windows 11 con Docker Desktop (2026-11-10). Sin probar en Linux ni macOS. Modelo real: ejecuciones sueltas y pequeñas con Anthropic, anteriores a la beta (2026-10) |
 | Veredicto de pruebas sin modelo: `fragua verificar` (con mutación y cadena de evidencia) | `core/verificar/`, `tests/verificar-mutacion.test.js` | Pruebas automáticas; Docker real en Windows |
-| Decir si las pruebas demuestran un cambio ya hecho, sin especificación ni modelo: `fragua comprobar`; sin Docker, con `--sin-aislar` (β4) | `core/verificar/demostracion.js`, `core/verificar/sin-aislar.js`, `tests/comprobar-sin-aislar.test.js` | Pruebas automáticas y casos pequeños; Docker real en Windows |
-| Acordar un resultado antes del cambio (`fragua ejemplos`) y arreglar un fallo sin plan ni tareas (`fragua defecto`) (β4) | `core/ejemplos/`, `core/defecto/`, `tests/ejemplos-acordados.test.js`, `tests/defecto.test.js` | Pruebas automáticas; sin modelo real |
-| Lo pedido frente a lo comprobado (`fragua pedido`) y lo que rige hoy (`fragua vigente`) (β4) | `core/pedido/`, `core/vigente/`, `tests/pedido-lista.test.js`, `tests/vigente.test.js` | Pruebas automáticas; sin modelo real |
-| Construir en una copia (`fragua run --copia`) y volver a un punto guardado (`fragua volver`) (β4) | `core/copia/`, `core/versiones/`, `tests/copia-de-trabajo.test.js`, `tests/versiones.test.js` | Pruebas automáticas; sin modelo real |
+| Decir si las pruebas demuestran un cambio ya hecho, sin especificación ni modelo: `fragua comprobar`; sin Docker, con `--sin-aislar` | `core/verificar/demostracion.js`, `core/verificar/sin-aislar.js`, `tests/comprobar-sin-aislar.test.js` | Pruebas automáticas y casos pequeños; Docker real en Windows |
+| Acordar un resultado antes del cambio (`fragua ejemplos`) y arreglar un fallo sin plan ni tareas (`fragua defecto`) | `core/ejemplos/`, `core/defecto/`, `tests/ejemplos-acordados.test.js`, `tests/defecto.test.js` | Pruebas automáticas; sin modelo real |
+| Lo pedido frente a lo comprobado (`fragua pedido`) y lo que rige hoy (`fragua vigente`) | `core/pedido/`, `core/vigente/`, `tests/pedido-lista.test.js`, `tests/vigente.test.js` | Pruebas automáticas; sin modelo real |
+| Construir en una copia (`fragua run --copia`) y volver a un punto guardado (`fragua volver`) | `core/copia/`, `core/versiones/`, `tests/copia-de-trabajo.test.js`, `tests/versiones.test.js` | Pruebas automáticas; sin modelo real |
 | Aprobación humana de la spec desde un terminal real, con código de un solo uso | `cli/comandos/aprobar.js`, `tests/aprobaciones-identidad.test.js`, `tests/state-machine-aprobacion.test.js` | Pruebas automáticas. Con el mismo usuario del sistema no hay separación criptográfica |
 | Contención ante archivos hostiles del proyecto (rutas vetadas, secretos, dependencias, red) | [GARANTIAS-Y-LIMITES.md](GARANTIAS-Y-LIMITES.md) (filas G1 en adelante), `tests/proyecto-hostil.test.js` | Modelo guionizado que obedece al ataque; sin revisión independiente ni modelo real |
 | Puertas de calidad (tipos, lint) tras las pruebas | `core/puertas/`, `tests/puertas-ciclo-completo.test.js` | Docker falso y modelo guionizado; no con modelo real |
@@ -48,6 +48,6 @@ La parte de código propia es el **ciclo verificado** (`core/ciclo/`): un agente
 | Los agentes son prompts; pueden desviarse de su rol | [limitations.md](limitations.md), hooks solo mitigan escrituras | Aprueba la spec y revisa los cambios |
 | El flujo interactivo lo conduce el modelo de tu herramienta; no consta ninguna sesión interactiva de prueba de esta versión en ninguna herramienta | [limitations.md](limitations.md), [USO-EN-OTRAS-HERRAMIENTAS.md](USO-EN-OTRAS-HERRAMIENTAS.md) | `run`, `verificar`, `mcp` y `api` no dependen de la herramienta |
 | La 5.0.0 final no existe todavía: solo la beta experimental | `docs/ESTADO-ACTUAL.md` | Instala la etiqueta `beta` o desde el repositorio ([getting-started.md](getting-started.md)) |
-| El recorrido completo no está pensado para cambios pequeños: spec, plan y tareas añaden pasos y gasto de modelo (no se ha medido cuánto) | [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md) | Para un fallo suelto, `fragua defecto` (β4); para un cambio ya hecho, `fragua comprobar`. Lo demás, con tu herramienta directamente |
+| El recorrido completo no está pensado para cambios pequeños: spec, plan y tareas añaden pasos y gasto de modelo (no se ha medido cuánto) | [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md) | Para un fallo suelto, `fragua defecto`; para un cambio ya hecho, `fragua comprobar`. Lo demás, con tu herramienta directamente |
 
 Lista detallada, con la evidencia de cada fila: [limitations.md](limitations.md). Cómo empezar: [PRIMEROS-15-MINUTOS.md](PRIMEROS-15-MINUTOS.md) o [getting-started.md](getting-started.md).

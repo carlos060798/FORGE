@@ -1,6 +1,6 @@
 /* ============================================================
    Fragua Docs — datos v5.0.0-beta.4 (bilingüe ES/EN)
-   Actualizado: 2026-12-30. Resumen de la documentación del repositorio:
+   Actualizado: 2026-12-31. Resumen de la documentación del repositorio:
    si algo difiere de docs/ESTADO-ACTUAL.md, manda ese documento. Este sitio
    no viaja en el paquete y la fase que lo generaría desde docs/ no se hizo.
    ============================================================ */
@@ -16,10 +16,11 @@ const UI = {
     footer_text: "Fragua (antes FORGE) v5.0.0-beta.4 · beta pública experimental · MIT License",
     search_no_results: "Sin resultados",
     groups: {
-      overview: "◈ El framework",
-      technical: "⬡ Arquitectura",
-      operate: "▶ Operación",
-      extend: "✦ Extensibilidad"
+      start: "Empezar",
+      overview: "El framework",
+      technical: "Arquitectura",
+      operate: "Operación",
+      extend: "Extensibilidad"
     }
   },
   en: {
@@ -32,17 +33,496 @@ const UI = {
     footer_text: "Fragua (formerly FORGE) v5.0.0-beta.4 · public experimental beta · MIT License",
     search_no_results: "No results",
     groups: {
-      overview: "◈ The framework",
-      technical: "⬡ Architecture",
-      operate: "▶ Operation",
-      extend: "✦ Extensibility"
+      start: "Start",
+      overview: "The framework",
+      technical: "Architecture",
+      operate: "Operation",
+      extend: "Extensibility"
     }
   }
 };
 
-const GROUP_ORDER = ["overview", "technical", "operate", "extend"];
+const GROUP_ORDER = ["start", "overview", "technical", "operate", "extend"];
+
+/* Diagramas en SVG, sin librerías: los colores salen del tema (styles.css). */
+const DIAGRAMAS = {
+  camino: {
+    es: `<div class="diagrama" tabindex="0" role="group" aria-label="El camino de una idea: contar, acordar, firmar, construir y comprobar"><svg viewBox="0 0 860 250" role="img" aria-label="El camino de una idea: contar, acordar, firmar, construir y comprobar"><defs><marker id="f1058036365" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt " d="M0 0L10 5L0 10z"/></marker><marker id="f1058036365mal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt mal" d="M0 0L10 5L0 10z"/></marker><marker id="f1058036365bien" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt bien" d="M0 0L10 5L0 10z"/></marker></defs><rect class="d-caja " x="10" y="70" width="148" height="86" rx="9"/><text class="d-tit" x="84" y="100.5" text-anchor="middle">1 · Contar</text><text class="d-sub" x="84" y="117.5" text-anchor="middle">CHAT</text><text class="d-sub" x="84" y="134.5" text-anchor="middle">/forge «tu idea»</text><path class="d-fl " d="M158 113H180" marker-end="url(#f1058036365)"/><rect class="d-caja " x="182" y="70" width="148" height="86" rx="9"/><text class="d-tit" x="256" y="100.5" text-anchor="middle">2 · Acordar</text><text class="d-sub" x="256" y="117.5" text-anchor="middle">CHAT</text><text class="d-sub" x="256" y="134.5" text-anchor="middle">spec, plan y tareas</text><path class="d-fl " d="M330 113H352" marker-end="url(#f1058036365)"/><rect class="d-caja persona" x="354" y="70" width="148" height="86" rx="9"/><text class="d-tit" x="428" y="100.5" text-anchor="middle">3 · Firmar</text><text class="d-sub" x="428" y="117.5" text-anchor="middle">TERMINAL</text><text class="d-sub" x="428" y="134.5" text-anchor="middle">fragua aprobar spec</text><path class="d-fl " d="M502 113H524" marker-end="url(#f1058036365)"/><rect class="d-caja motor" x="526" y="70" width="148" height="86" rx="9"/><text class="d-tit" x="600" y="100.5" text-anchor="middle">4 · Construir</text><text class="d-sub" x="600" y="117.5" text-anchor="middle">MOTOR</text><text class="d-sub" x="600" y="134.5" text-anchor="middle">fragua run</text><path class="d-fl " d="M674 113H696" marker-end="url(#f1058036365)"/><rect class="d-caja bien" x="698" y="70" width="148" height="86" rx="9"/><text class="d-tit" x="772" y="100.5" text-anchor="middle">5 · Comprobar</text><text class="d-sub" x="772" y="117.5" text-anchor="middle">TERMINAL</text><text class="d-sub" x="772" y="134.5" text-anchor="middle">pedido · verificar</text><path class="d-fl " d="M428 156V205H256V158" marker-end="url(#f1058036365)"/><text class="d-et " x="342" y="224" text-anchor="middle">cambia lo acordado: se firma de nuevo</text><path class="d-fl " d="M600 70V32H428V68" marker-end="url(#f1058036365)"/><text class="d-et " x="514" y="24" text-anchor="middle">se detiene y te pregunta</text></svg></div>`,
+    en: `<div class="diagrama" tabindex="0" role="group" aria-label="The path of an idea: tell, agree, sign, build and check"><svg viewBox="0 0 860 250" role="img" aria-label="The path of an idea: tell, agree, sign, build and check"><defs><marker id="f1058036365" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt " d="M0 0L10 5L0 10z"/></marker><marker id="f1058036365mal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt mal" d="M0 0L10 5L0 10z"/></marker><marker id="f1058036365bien" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt bien" d="M0 0L10 5L0 10z"/></marker></defs><rect class="d-caja " x="10" y="70" width="148" height="86" rx="9"/><text class="d-tit" x="84" y="100.5" text-anchor="middle">1 · Tell</text><text class="d-sub" x="84" y="117.5" text-anchor="middle">CHAT</text><text class="d-sub" x="84" y="134.5" text-anchor="middle">/forge "your idea"</text><path class="d-fl " d="M158 113H180" marker-end="url(#f1058036365)"/><rect class="d-caja " x="182" y="70" width="148" height="86" rx="9"/><text class="d-tit" x="256" y="100.5" text-anchor="middle">2 · Agree</text><text class="d-sub" x="256" y="117.5" text-anchor="middle">CHAT</text><text class="d-sub" x="256" y="134.5" text-anchor="middle">spec, plan and tasks</text><path class="d-fl " d="M330 113H352" marker-end="url(#f1058036365)"/><rect class="d-caja persona" x="354" y="70" width="148" height="86" rx="9"/><text class="d-tit" x="428" y="100.5" text-anchor="middle">3 · Sign</text><text class="d-sub" x="428" y="117.5" text-anchor="middle">TERMINAL</text><text class="d-sub" x="428" y="134.5" text-anchor="middle">fragua aprobar spec</text><path class="d-fl " d="M502 113H524" marker-end="url(#f1058036365)"/><rect class="d-caja motor" x="526" y="70" width="148" height="86" rx="9"/><text class="d-tit" x="600" y="100.5" text-anchor="middle">4 · Build</text><text class="d-sub" x="600" y="117.5" text-anchor="middle">ENGINE</text><text class="d-sub" x="600" y="134.5" text-anchor="middle">fragua run</text><path class="d-fl " d="M674 113H696" marker-end="url(#f1058036365)"/><rect class="d-caja bien" x="698" y="70" width="148" height="86" rx="9"/><text class="d-tit" x="772" y="100.5" text-anchor="middle">5 · Check</text><text class="d-sub" x="772" y="117.5" text-anchor="middle">TERMINAL</text><text class="d-sub" x="772" y="134.5" text-anchor="middle">pedido · verificar</text><path class="d-fl " d="M428 156V205H256V158" marker-end="url(#f1058036365)"/><text class="d-et " x="342" y="224" text-anchor="middle">the agreement changes: sign again</text><path class="d-fl " d="M600 70V32H428V68" marker-end="url(#f1058036365)"/><text class="d-et " x="514" y="24" text-anchor="middle">it stops and asks you</text></svg></div>`
+  },
+  contexto: {
+    es: `<div class="diagrama" tabindex="0" role="group" aria-label="Quién habla con quién: persona, asistente, Fragua, modelo y contenedor"><svg viewBox="0 0 860 430" role="img" aria-label="Quién habla con quién: persona, asistente, Fragua, modelo y contenedor"><defs><marker id="f1831271870" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt " d="M0 0L10 5L0 10z"/></marker><marker id="f1831271870mal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt mal" d="M0 0L10 5L0 10z"/></marker><marker id="f1831271870bien" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt bien" d="M0 0L10 5L0 10z"/></marker></defs><rect class="d-zona" x="20" y="100" width="300" height="220" rx="12"/><text class="d-zt" x="34" y="120">Tu asistente de código</text><rect class="d-zona" x="400" y="100" width="240" height="220" rx="12"/><text class="d-zt" x="414" y="120">Fragua, en tu equipo</text><rect class="d-caja persona" x="330" y="14" width="170" height="50" rx="9"/><text class="d-tit" x="415" y="35" text-anchor="middle">Persona</text><text class="d-sub" x="415" y="52" text-anchor="middle">cuenta, firma y decide</text><rect class="d-caja " x="45" y="140" width="250" height="58" rx="9"/><text class="d-tit" x="170" y="165" text-anchor="middle">Chat</text><text class="d-sub" x="170" y="182" text-anchor="middle">comandos, skills y agentes</text><rect class="d-caja " x="45" y="240" width="250" height="58" rx="9"/><text class="d-tit" x="170" y="265" text-anchor="middle">Guardián</text><text class="d-sub" x="170" y="282" text-anchor="middle">intenta frenar lo peligroso</text><rect class="d-caja motor" x="425" y="140" width="190" height="58" rx="9"/><text class="d-tit" x="520" y="165" text-anchor="middle">fragua run</text><text class="d-sub" x="520" y="182" text-anchor="middle">ciclo verificado</text><rect class="d-caja motor" x="425" y="240" width="190" height="58" rx="9"/><text class="d-tit" x="520" y="265" text-anchor="middle">comprobar · verificar</text><text class="d-sub" x="520" y="282" text-anchor="middle">sin ningún modelo</text><rect class="d-caja " x="700" y="140" width="150" height="58" rx="9"/><text class="d-tit" x="775" y="165" text-anchor="middle">Modelo</text><text class="d-sub" x="775" y="182" text-anchor="middle">API, local, plan</text><rect class="d-caja " x="700" y="240" width="150" height="58" rx="9"/><text class="d-tit" x="775" y="265" text-anchor="middle">Contenedor</text><text class="d-sub" x="775" y="282" text-anchor="middle">Docker, sin red</text><rect class="d-caja dato" x="230" y="360" width="280" height="54" rx="9"/><text class="d-tit" x="370" y="383" text-anchor="middle">.sdd/ en tu proyecto</text><text class="d-sub" x="370" y="400" text-anchor="middle">spec, firmas, estado y registro</text><path class="d-fl " d="M330 40H170V138" marker-end="url(#f1831271870)"/><text class="d-et " x="205" y="32" text-anchor="middle">la idea</text><path class="d-fl " d="M500 40H590V138" marker-end="url(#f1831271870)"/><text class="d-et " x="600" y="70" text-anchor="start">la firma</text><path class="d-fl " d="M170 198V238" marker-end="url(#f1831271870)"/><path class="d-fl " d="M170 298V387H228" marker-end="url(#f1831271870)"/><text class="d-et " x="180" y="345" text-anchor="start">escribe</text><path class="d-fl " d="M615 162H698" marker-end="url(#f1831271870)"/><text class="d-et " x="657" y="154" text-anchor="middle">pide</text><path class="d-fl " d="M615 185L698 252" marker-end="url(#f1831271870)"/><text class="d-et " x="676" y="216" text-anchor="middle">prueba</text><path class="d-fl " d="M615 272H698" marker-end="url(#f1831271870)"/><path class="d-fl " d="M425 170H362V358" marker-end="url(#f1831271870)"/><text class="d-et " x="370" y="345" text-anchor="start">estado</text></svg></div>`,
+    en: `<div class="diagrama" tabindex="0" role="group" aria-label="Who talks to whom: person, assistant, Fragua, model and container"><svg viewBox="0 0 860 430" role="img" aria-label="Who talks to whom: person, assistant, Fragua, model and container"><defs><marker id="f1831271870" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt " d="M0 0L10 5L0 10z"/></marker><marker id="f1831271870mal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt mal" d="M0 0L10 5L0 10z"/></marker><marker id="f1831271870bien" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt bien" d="M0 0L10 5L0 10z"/></marker></defs><rect class="d-zona" x="20" y="100" width="300" height="220" rx="12"/><text class="d-zt" x="34" y="120">Your coding assistant</text><rect class="d-zona" x="400" y="100" width="240" height="220" rx="12"/><text class="d-zt" x="414" y="120">Fragua, on your computer</text><rect class="d-caja persona" x="330" y="14" width="170" height="50" rx="9"/><text class="d-tit" x="415" y="35" text-anchor="middle">Person</text><text class="d-sub" x="415" y="52" text-anchor="middle">tells, signs, decides</text><rect class="d-caja " x="45" y="140" width="250" height="58" rx="9"/><text class="d-tit" x="170" y="165" text-anchor="middle">Chat</text><text class="d-sub" x="170" y="182" text-anchor="middle">commands, skills and agents</text><rect class="d-caja " x="45" y="240" width="250" height="58" rx="9"/><text class="d-tit" x="170" y="265" text-anchor="middle">Guard</text><text class="d-sub" x="170" y="282" text-anchor="middle">tries to stop what is dangerous</text><rect class="d-caja motor" x="425" y="140" width="190" height="58" rx="9"/><text class="d-tit" x="520" y="165" text-anchor="middle">fragua run</text><text class="d-sub" x="520" y="182" text-anchor="middle">verified cycle</text><rect class="d-caja motor" x="425" y="240" width="190" height="58" rx="9"/><text class="d-tit" x="520" y="265" text-anchor="middle">comprobar · verificar</text><text class="d-sub" x="520" y="282" text-anchor="middle">no model at all</text><rect class="d-caja " x="700" y="140" width="150" height="58" rx="9"/><text class="d-tit" x="775" y="165" text-anchor="middle">Model</text><text class="d-sub" x="775" y="182" text-anchor="middle">API, local, plan</text><rect class="d-caja " x="700" y="240" width="150" height="58" rx="9"/><text class="d-tit" x="775" y="265" text-anchor="middle">Container</text><text class="d-sub" x="775" y="282" text-anchor="middle">Docker, no network</text><rect class="d-caja dato" x="230" y="360" width="280" height="54" rx="9"/><text class="d-tit" x="370" y="383" text-anchor="middle">.sdd/ in your project</text><text class="d-sub" x="370" y="400" text-anchor="middle">spec, signatures, state and log</text><path class="d-fl " d="M330 40H170V138" marker-end="url(#f1831271870)"/><text class="d-et " x="205" y="32" text-anchor="middle">the idea</text><path class="d-fl " d="M500 40H590V138" marker-end="url(#f1831271870)"/><text class="d-et " x="600" y="70" text-anchor="start">the signature</text><path class="d-fl " d="M170 198V238" marker-end="url(#f1831271870)"/><path class="d-fl " d="M170 298V387H228" marker-end="url(#f1831271870)"/><text class="d-et " x="180" y="345" text-anchor="start">writes</text><path class="d-fl " d="M615 162H698" marker-end="url(#f1831271870)"/><text class="d-et " x="657" y="154" text-anchor="middle">asks</text><path class="d-fl " d="M615 185L698 252" marker-end="url(#f1831271870)"/><text class="d-et " x="676" y="216" text-anchor="middle">tests</text><path class="d-fl " d="M615 272H698" marker-end="url(#f1831271870)"/><path class="d-fl " d="M425 170H362V358" marker-end="url(#f1831271870)"/><text class="d-et " x="370" y="345" text-anchor="start">state</text></svg></div>`
+  },
+  ciclo: {
+    es: `<div class="diagrama" tabindex="0" role="group" aria-label="El ciclo de una tarea: pruebas que fallan, código, ejecución y errores a propósito"><svg viewBox="0 0 860 330" role="img" aria-label="El ciclo de una tarea: pruebas que fallan, código, ejecución y errores a propósito"><defs><marker id="f985231557" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt " d="M0 0L10 5L0 10z"/></marker><marker id="f985231557mal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt mal" d="M0 0L10 5L0 10z"/></marker><marker id="f985231557bien" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt bien" d="M0 0L10 5L0 10z"/></marker></defs><rect class="d-caja " x="10" y="90" width="120" height="66" rx="9"/><text class="d-tit" x="70" y="119" text-anchor="middle">planner</text><text class="d-sub" x="70" y="136" text-anchor="middle">divide la tarea</text><rect class="d-caja " x="170" y="90" width="130" height="66" rx="9"/><text class="d-tit" x="235" y="119" text-anchor="middle">qa</text><text class="d-sub" x="235" y="136" text-anchor="middle">escribe pruebas</text><rect class="d-caja " x="350" y="90" width="130" height="66" rx="9"/><text class="d-tit" x="415" y="119" text-anchor="middle">coder</text><text class="d-sub" x="415" y="136" text-anchor="middle">implementa</text><rect class="d-caja motor" x="530" y="90" width="130" height="66" rx="9"/><text class="d-tit" x="595" y="119" text-anchor="middle">Ejecución</text><text class="d-sub" x="595" y="136" text-anchor="middle">código de salida</text><rect class="d-caja motor" x="710" y="90" width="140" height="66" rx="9"/><text class="d-tit" x="780" y="119" text-anchor="middle">Mutación</text><text class="d-sub" x="780" y="136" text-anchor="middle">siembra errores</text><path class="d-fl " d="M130 123H168" marker-end="url(#f985231557)"/><path class="d-fl " d="M300 123H348" marker-end="url(#f985231557)"/><text class="d-et " x="324" y="114" text-anchor="middle">fallan</text><path class="d-fl " d="M480 123H528" marker-end="url(#f985231557)"/><path class="d-fl bien" d="M660 123H708" marker-end="url(#f985231557bien)"/><text class="d-et bien" x="684" y="114" text-anchor="middle">pasan</text><path class="d-fl mal" d="M595 90V40H415V88" marker-end="url(#f985231557mal)"/><text class="d-et mal" x="505" y="30" text-anchor="middle">fallan y quedan intentos</text><path class="d-fl bien" d="M780 156V238" marker-end="url(#f985231557bien)"/><text class="d-et bien" x="788" y="190" text-anchor="start">las notan</text><rect class="d-caja bien" x="690" y="240" width="160" height="56" rx="9"/><text class="d-tit" x="770" y="264" text-anchor="middle">Tarea completada</text><text class="d-sub" x="770" y="281" text-anchor="middle">con su registro</text><path class="d-fl " d="M595 156V238" marker-end="url(#f985231557)"/><text class="d-et " x="585" y="200" text-anchor="end">tope, gasto o entorno</text><rect class="d-caja persona" x="470" y="240" width="180" height="56" rx="9"/><text class="d-tit" x="560" y="264" text-anchor="middle">Decide una persona</text><text class="d-sub" x="560" y="281" text-anchor="middle">fragua resume</text></svg></div>`,
+    en: `<div class="diagrama" tabindex="0" role="group" aria-label="One task's cycle: failing tests, code, run and planted errors"><svg viewBox="0 0 860 330" role="img" aria-label="One task's cycle: failing tests, code, run and planted errors"><defs><marker id="f985231557" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt " d="M0 0L10 5L0 10z"/></marker><marker id="f985231557mal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt mal" d="M0 0L10 5L0 10z"/></marker><marker id="f985231557bien" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt bien" d="M0 0L10 5L0 10z"/></marker></defs><rect class="d-caja " x="10" y="90" width="120" height="66" rx="9"/><text class="d-tit" x="70" y="119" text-anchor="middle">planner</text><text class="d-sub" x="70" y="136" text-anchor="middle">splits the task</text><rect class="d-caja " x="170" y="90" width="130" height="66" rx="9"/><text class="d-tit" x="235" y="119" text-anchor="middle">qa</text><text class="d-sub" x="235" y="136" text-anchor="middle">writes tests</text><rect class="d-caja " x="350" y="90" width="130" height="66" rx="9"/><text class="d-tit" x="415" y="119" text-anchor="middle">coder</text><text class="d-sub" x="415" y="136" text-anchor="middle">implements</text><rect class="d-caja motor" x="530" y="90" width="130" height="66" rx="9"/><text class="d-tit" x="595" y="119" text-anchor="middle">Run</text><text class="d-sub" x="595" y="136" text-anchor="middle">exit code</text><rect class="d-caja motor" x="710" y="90" width="140" height="66" rx="9"/><text class="d-tit" x="780" y="119" text-anchor="middle">Mutation</text><text class="d-sub" x="780" y="136" text-anchor="middle">plants errors</text><path class="d-fl " d="M130 123H168" marker-end="url(#f985231557)"/><path class="d-fl " d="M300 123H348" marker-end="url(#f985231557)"/><text class="d-et " x="324" y="114" text-anchor="middle">fail</text><path class="d-fl " d="M480 123H528" marker-end="url(#f985231557)"/><path class="d-fl bien" d="M660 123H708" marker-end="url(#f985231557bien)"/><text class="d-et bien" x="684" y="114" text-anchor="middle">pass</text><path class="d-fl mal" d="M595 90V40H415V88" marker-end="url(#f985231557mal)"/><text class="d-et mal" x="505" y="30" text-anchor="middle">they fail, attempts left</text><path class="d-fl bien" d="M780 156V238" marker-end="url(#f985231557bien)"/><text class="d-et bien" x="788" y="190" text-anchor="start">noticed</text><rect class="d-caja bien" x="690" y="240" width="160" height="56" rx="9"/><text class="d-tit" x="770" y="264" text-anchor="middle">Task completed</text><text class="d-sub" x="770" y="281" text-anchor="middle">with its record</text><path class="d-fl " d="M595 156V238" marker-end="url(#f985231557)"/><text class="d-et " x="585" y="200" text-anchor="end">cap, spending or environment</text><rect class="d-caja persona" x="470" y="240" width="180" height="56" rx="9"/><text class="d-tit" x="560" y="264" text-anchor="middle">A person decides</text><text class="d-sub" x="560" y="281" text-anchor="middle">fragua resume</text></svg></div>`
+  },
+  puerta: {
+    es: `<div class="diagrama" tabindex="0" role="group" aria-label="Lo que propone un modelo y lo que llega al disco"><svg viewBox="0 0 860 250" role="img" aria-label="Lo que propone un modelo y lo que llega al disco"><defs><marker id="f671172546" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt " d="M0 0L10 5L0 10z"/></marker><marker id="f671172546mal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt mal" d="M0 0L10 5L0 10z"/></marker><marker id="f671172546bien" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt bien" d="M0 0L10 5L0 10z"/></marker></defs><rect class="d-caja " x="10" y="95" width="170" height="62" rx="9"/><text class="d-tit" x="95" y="122" text-anchor="middle">Propuesta</text><text class="d-sub" x="95" y="139" text-anchor="middle">archivos, no órdenes</text><rect class="d-caja motor" x="250" y="95" width="170" height="62" rx="9"/><text class="d-tit" x="335" y="122" text-anchor="middle">Una sola puerta</text><text class="d-sub" x="335" y="139" text-anchor="middle">aplicarArchivos</text><rect class="d-caja mal" x="540" y="10" width="310" height="62" rx="9"/><text class="d-tit" x="695" y="37" text-anchor="middle">Se rechaza</text><text class="d-sub" x="695" y="54" text-anchor="middle">fuera del proyecto, pruebas, secretos</text><rect class="d-caja persona" x="540" y="95" width="310" height="62" rx="9"/><text class="d-tit" x="695" y="122" text-anchor="middle">Se detiene y te pregunta</text><text class="d-sub" x="695" y="139" text-anchor="middle">dependencia, configuración o red nueva</text><rect class="d-caja bien" x="540" y="180" width="310" height="62" rx="9"/><text class="d-tit" x="695" y="207" text-anchor="middle">Se escribe y se prueba</text><text class="d-sub" x="695" y="224" text-anchor="middle">dentro del alcance de la tarea</text><path class="d-fl " d="M180 126H248" marker-end="url(#f671172546)"/><path class="d-fl mal" d="M420 115L538 45" marker-end="url(#f671172546mal)"/><path class="d-fl " d="M420 126H538" marker-end="url(#f671172546)"/><path class="d-fl bien" d="M420 137L538 208" marker-end="url(#f671172546bien)"/></svg></div>`,
+    en: `<div class="diagrama" tabindex="0" role="group" aria-label="What a model proposes and what reaches the disk"><svg viewBox="0 0 860 250" role="img" aria-label="What a model proposes and what reaches the disk"><defs><marker id="f671172546" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt " d="M0 0L10 5L0 10z"/></marker><marker id="f671172546mal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt mal" d="M0 0L10 5L0 10z"/></marker><marker id="f671172546bien" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt bien" d="M0 0L10 5L0 10z"/></marker></defs><rect class="d-caja " x="10" y="95" width="170" height="62" rx="9"/><text class="d-tit" x="95" y="122" text-anchor="middle">Proposal</text><text class="d-sub" x="95" y="139" text-anchor="middle">files, not commands</text><rect class="d-caja motor" x="250" y="95" width="170" height="62" rx="9"/><text class="d-tit" x="335" y="122" text-anchor="middle">A single gate</text><text class="d-sub" x="335" y="139" text-anchor="middle">aplicarArchivos</text><rect class="d-caja mal" x="540" y="10" width="310" height="62" rx="9"/><text class="d-tit" x="695" y="37" text-anchor="middle">Rejected</text><text class="d-sub" x="695" y="54" text-anchor="middle">outside the project, tests, secrets</text><rect class="d-caja persona" x="540" y="95" width="310" height="62" rx="9"/><text class="d-tit" x="695" y="122" text-anchor="middle">It stops and asks you</text><text class="d-sub" x="695" y="139" text-anchor="middle">new dependency, configuration or network</text><rect class="d-caja bien" x="540" y="180" width="310" height="62" rx="9"/><text class="d-tit" x="695" y="207" text-anchor="middle">Written and tested</text><text class="d-sub" x="695" y="224" text-anchor="middle">within the task's scope</text><path class="d-fl " d="M180 126H248" marker-end="url(#f671172546)"/><path class="d-fl mal" d="M420 115L538 45" marker-end="url(#f671172546mal)"/><path class="d-fl " d="M420 126H538" marker-end="url(#f671172546)"/><path class="d-fl bien" d="M420 137L538 208" marker-end="url(#f671172546bien)"/></svg></div>`
+  },
+  comprobar: {
+    es: `<div class="diagrama" tabindex="0" role="group" aria-label="Las tres preguntas de fragua comprobar"><svg viewBox="0 0 860 230" role="img" aria-label="Las tres preguntas de fragua comprobar"><defs><marker id="f1893621763" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt " d="M0 0L10 5L0 10z"/></marker><marker id="f1893621763mal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt mal" d="M0 0L10 5L0 10z"/></marker><marker id="f1893621763bien" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt bien" d="M0 0L10 5L0 10z"/></marker></defs><rect class="d-caja motor" x="10" y="20" width="170" height="66" rx="9"/><text class="d-tit" x="95" y="49" text-anchor="middle">Sin el cambio</text><text class="d-sub" x="95" y="66" text-anchor="middle">¿tus pruebas fallan?</text><path class="d-fl bien" d="M180 53H228" marker-end="url(#f1893621763bien)"/><text class="d-et bien" x="204" y="44" text-anchor="middle">sí</text><path class="d-fl mal" d="M95 86V158" marker-end="url(#f1893621763mal)"/><text class="d-et mal" x="105" y="125" text-anchor="start">no</text><rect class="d-caja motor" x="230" y="20" width="170" height="66" rx="9"/><text class="d-tit" x="315" y="49" text-anchor="middle">Con el cambio</text><text class="d-sub" x="315" y="66" text-anchor="middle">¿pasan?</text><path class="d-fl bien" d="M400 53H448" marker-end="url(#f1893621763bien)"/><text class="d-et bien" x="424" y="44" text-anchor="middle">sí</text><path class="d-fl mal" d="M315 86V158" marker-end="url(#f1893621763mal)"/><text class="d-et mal" x="325" y="125" text-anchor="start">no</text><rect class="d-caja motor" x="450" y="20" width="170" height="66" rx="9"/><text class="d-tit" x="535" y="49" text-anchor="middle">Con un error puesto</text><text class="d-sub" x="535" y="66" text-anchor="middle">¿lo notan?</text><path class="d-fl bien" d="M620 53H668" marker-end="url(#f1893621763bien)"/><text class="d-et bien" x="644" y="44" text-anchor="middle">sí</text><path class="d-fl mal" d="M535 86V158" marker-end="url(#f1893621763mal)"/><text class="d-et mal" x="545" y="125" text-anchor="start">no</text><rect class="d-caja bien" x="670" y="20" width="180" height="66" rx="9"/><text class="d-tit" x="760" y="49" text-anchor="middle">DEMOSTRADO</text><text class="d-sub" x="760" y="66" text-anchor="middle">salvo aviso grave</text><rect class="d-caja mal" x="10" y="160" width="610" height="52" rx="9"/><text class="d-tit" x="315" y="190.5" text-anchor="middle">Dice qué falta, y termina con error</text></svg></div>`,
+    en: `<div class="diagrama" tabindex="0" role="group" aria-label="The three questions of fragua comprobar"><svg viewBox="0 0 860 230" role="img" aria-label="The three questions of fragua comprobar"><defs><marker id="f1893621763" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt " d="M0 0L10 5L0 10z"/></marker><marker id="f1893621763mal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt mal" d="M0 0L10 5L0 10z"/></marker><marker id="f1893621763bien" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-pt bien" d="M0 0L10 5L0 10z"/></marker></defs><rect class="d-caja motor" x="10" y="20" width="170" height="66" rx="9"/><text class="d-tit" x="95" y="49" text-anchor="middle">Without the change</text><text class="d-sub" x="95" y="66" text-anchor="middle">do your tests fail?</text><path class="d-fl bien" d="M180 53H228" marker-end="url(#f1893621763bien)"/><text class="d-et bien" x="204" y="44" text-anchor="middle">yes</text><path class="d-fl mal" d="M95 86V158" marker-end="url(#f1893621763mal)"/><text class="d-et mal" x="105" y="125" text-anchor="start">no</text><rect class="d-caja motor" x="230" y="20" width="170" height="66" rx="9"/><text class="d-tit" x="315" y="49" text-anchor="middle">With the change</text><text class="d-sub" x="315" y="66" text-anchor="middle">do they pass?</text><path class="d-fl bien" d="M400 53H448" marker-end="url(#f1893621763bien)"/><text class="d-et bien" x="424" y="44" text-anchor="middle">yes</text><path class="d-fl mal" d="M315 86V158" marker-end="url(#f1893621763mal)"/><text class="d-et mal" x="325" y="125" text-anchor="start">no</text><rect class="d-caja motor" x="450" y="20" width="170" height="66" rx="9"/><text class="d-tit" x="535" y="49" text-anchor="middle">With a planted error</text><text class="d-sub" x="535" y="66" text-anchor="middle">do they notice it?</text><path class="d-fl bien" d="M620 53H668" marker-end="url(#f1893621763bien)"/><text class="d-et bien" x="644" y="44" text-anchor="middle">yes</text><path class="d-fl mal" d="M535 86V158" marker-end="url(#f1893621763mal)"/><text class="d-et mal" x="545" y="125" text-anchor="start">no</text><rect class="d-caja bien" x="670" y="20" width="180" height="66" rx="9"/><text class="d-tit" x="760" y="49" text-anchor="middle">DEMOSTRADO</text><text class="d-sub" x="760" y="66" text-anchor="middle">unless a serious warning</text><rect class="d-caja mal" x="10" y="160" width="610" height="52" rx="9"/><text class="d-tit" x="315" y="190.5" text-anchor="middle">It says what is missing, and exits with an error</text></svg></div>`
+  },
+};
 
 const PAGES = {
+  "inicio": {
+    seccion: "start",
+    es: {
+      titulo: "Inicio",
+      html: `
+      <div class="hero">
+        <h1>Tu asistente escribe el código. Fragua lo comprueba.</h1>
+        <p class="lead">Fragua es un marco de desarrollo guiado por especificaciones, en español. Tú apruebas qué se construye, y un cambio se acepta cuando sus pruebas lo demuestran, no cuando un modelo dice que está listo.</p>
+        <div class="acciones">
+          <a class="boton principal" href="#instalacion">Instalar Fragua</a>
+          <a class="boton" href="#como-funciona">Ver cómo funciona</a>
+          <a class="boton" href="#comparacion">Comparar con otros marcos</a>
+        </div>
+        <p class="estado">5.0.0-beta.4 · beta pública experimental · licencia MIT · Windows 10 y 11 · Claude Code y Codex CLI. No la uses en producción.</p>
+      </div>
+
+      <h2>Pruébalo con un cambio que ya tienes</h2>
+      <p>Sin especificación, sin clave y sin gastar en modelos. Necesitas Node 20, Git, Docker en marcha y un proyecto en JavaScript, TypeScript, Python o Go con pruebas.</p>
+      <pre><code class="bash">npm install -g fragua@beta
+cd tu-proyecto
+fragua comprobar</code></pre>
+      <p>En Windows, si PowerShell se niega a ejecutarlo, escribe <code>npm.cmd</code> y <code>fragua.cmd</code>. Salida real de un cambio de una línea:</p>
+      <pre><code class="text">$ fragua comprobar
+…
+DEMOSTRADO: tus pruebas fallan sin el cambio, pasan con él y notan un error puesto a propósito.
+Comparado con: HEAD, el último commit (tienes cambios sin confirmar)
+Código cambiado: src/total.js
+Pruebas que lo demuestran: tests/total.test.js: total
+Errores puestos a propósito: detectan 1 de 1</code></pre>
+      <p>Si falta algo, dice qué. «Demostrado» habla de tus pruebas: no asegura que el código haga lo que querías. ¿Sin Docker? <code>fragua comprobar --sin-aislar</code>, en tu equipo y con tus permisos.</p>
+
+      <h2>Elige tu entrada</h2>
+      <div class="tarjetas">
+        <a class="tarjeta" href="https://github.com/carlos060798/FORGE/blob/main/docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md"><b>Programo</b><span>Comprobar cambios o construir con especificación, pruebas y registro.</span></a>
+        <a class="tarjeta" href="https://github.com/carlos060798/FORGE/blob/main/docs/QUIERO-CREAR-ALGO.md"><b>No programo</b><span>Una página web sencilla con ayuda para instalar, y entender qué te están construyendo.</span></a>
+        <a class="tarjeta" href="#por-que-fragua"><b>Estoy evaluando</b><span>Qué problema resuelve, qué ganas, qué cuesta y qué falta.</span></a>
+      </div>
+
+      <h2>El camino completo</h2>
+      ${DIAGRAMAS.camino.es}
+      <p>Los pasos 1 y 2 van en el chat de tu asistente; la firma y la comprobación, en tu terminal. Cada flecha tiene su explicación en <a href="#como-funciona">Cómo funciona</a>.</p>
+
+      <h2>Qué hay en esta documentación</h2>
+      <div class="tarjetas pares">
+        <a class="tarjeta" href="#ciclo-verificado"><b>Ciclo verificado</b><span>Qué pasa con cada tarea y cuándo se detiene.</span></a>
+        <a class="tarjeta" href="#arquitectura"><b>Arquitectura</b><span>Piezas, proveedores, estado e interfaces.</span></a>
+        <a class="tarjeta" href="#api-comandos"><b>Comandos</b><span>Las órdenes de la terminal y del chat.</span></a>
+        <a class="tarjeta" href="#limitaciones"><b>Limitaciones</b><span>Lo que no hace y lo que está sin probar.</span></a>
+      </div>
+    `
+    },
+    en: {
+      titulo: "Home",
+      html: `
+      <div class="hero">
+        <h1>Your assistant writes the code. Fragua checks it.</h1>
+        <p class="lead">Fragua is a spec-driven development framework, in Spanish. You approve what gets built, and a change is accepted when its tests prove it, not when a model says it is ready.</p>
+        <div class="acciones">
+          <a class="boton principal" href="#instalacion">Install Fragua</a>
+          <a class="boton" href="#como-funciona">See how it works</a>
+          <a class="boton" href="#comparacion">Compare with other frameworks</a>
+        </div>
+        <p class="estado">5.0.0-beta.4 · public experimental beta · MIT license · Windows 10 and 11 · Claude Code and Codex CLI. Do not use it in production.</p>
+      </div>
+
+      <h2>Try it on a change you already have</h2>
+      <p>No specification, no key and no model spending. You need Node 20, Git, Docker running and a JavaScript, TypeScript, Python or Go project with tests.</p>
+      <pre><code class="bash">npm install -g fragua@beta
+cd your-project
+fragua comprobar</code></pre>
+      <p>On Windows, if PowerShell refuses to run it, type <code>npm.cmd</code> and <code>fragua.cmd</code>. Real output for a one-line change. Fragua speaks Spanish; this says that the tests fail without the change, pass with it and notice an error planted on purpose:</p>
+      <pre><code class="text">$ fragua comprobar
+…
+DEMOSTRADO: tus pruebas fallan sin el cambio, pasan con él y notan un error puesto a propósito.
+Comparado con: HEAD, el último commit (tienes cambios sin confirmar)
+Código cambiado: src/total.js
+Pruebas que lo demuestran: tests/total.test.js: total
+Errores puestos a propósito: detectan 1 de 1</code></pre>
+      <p>If something is missing, it says what. «Demostrado» (proven) is about your tests: it does not assure that the code does what you wanted. No Docker? <code>fragua comprobar --sin-aislar</code>, on your computer and with your permissions.</p>
+
+      <h2>Choose your way in</h2>
+      <div class="tarjetas">
+        <a class="tarjeta" href="https://github.com/carlos060798/FORGE/blob/main/docs/QUIERO-INTEGRARLO-EN-MI-EQUIPO.md"><b>I program</b><span>Check changes, or build with a specification, tests and a record (Spanish).</span></a>
+        <a class="tarjeta" href="https://github.com/carlos060798/FORGE/blob/main/docs/QUIERO-CREAR-ALGO.md"><b>I do not program</b><span>A simple web page with help to install, and understanding what is being built for you (Spanish).</span></a>
+        <a class="tarjeta" href="#por-que-fragua"><b>I am evaluating</b><span>What problem it solves, what you gain, what it costs and what is missing.</span></a>
+      </div>
+
+      <h2>The whole path</h2>
+      ${DIAGRAMAS.camino.en}
+      <p>Steps 1 and 2 happen in your assistant's chat; signing and checking, in your terminal. Every arrow is explained in <a href="#como-funciona">How it works</a>.</p>
+
+      <h2>What this documentation has</h2>
+      <div class="tarjetas pares">
+        <a class="tarjeta" href="#ciclo-verificado"><b>Verified cycle</b><span>What happens to each task and when it stops.</span></a>
+        <a class="tarjeta" href="#arquitectura"><b>Architecture</b><span>Pieces, providers, state and interfaces.</span></a>
+        <a class="tarjeta" href="#api-comandos"><b>Commands</b><span>Terminal and chat commands.</span></a>
+        <a class="tarjeta" href="#limitaciones"><b>Limitations</b><span>What it does not do and what is untested.</span></a>
+      </div>
+    `
+    }
+  },
+  "por-que-fragua": {
+    seccion: "start",
+    es: {
+      titulo: "Por qué Fragua",
+      html: `
+      <h1>Por qué Fragua</h1>
+      <p class="lead">Un asistente de código escribe deprisa y suele terminar diciendo que todo funciona. Fragua existe para que esa frase no sea la prueba.</p>
+
+      <h2>El problema y la respuesta</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Lo que pasa</th><th>Qué hace Fragua</th><th>Qué queda en tus manos</th></tr></thead>
+        <tbody>
+          <tr><td>El asistente dice «listo» y no lo está</td><td>Decide el código de salida de las pruebas, no el texto de un modelo</td><td>Que las pruebas midan lo que te importa</td></tr>
+          <tr><td>Las pruebas pasan aunque el código esté mal</td><td>Exige que fallen sin el cambio y siembra errores para ver si los notan</td><td>Mirar los errores que no notaron</td></tr>
+          <tr><td>Quien escribe el código ajusta las pruebas</td><td>En el ciclo, un rol escribe las pruebas y otro implementa sin poder tocarlas</td><td>Aceptar o no los avisos</td></tr>
+          <tr><td>Se construye algo distinto de lo pedido</td><td>Firmas una especificación; si el texto cambia, la firma deja de valer</td><td>Leer el resumen antes de firmar</td></tr>
+          <tr><td>El gasto se descontrola</td><td>Tope de 2 USD por sesión con clave, o de llamadas y tokens al día con tu plan</td><td>Poner también un límite en tu proveedor</td></tr>
+          <tr><td>El código generado corre con tus permisos</td><td>Puede ejecutarse en un contenedor Docker sin red</td><td>Elegir Docker al escribir la especificación</td></tr>
+          <tr><td>No queda rastro de quién decidió qué</td><td>Especificación, firmas, estado y registro viven en <code>.sdd/</code>, dentro de tu proyecto</td><td>Guardar esa carpeta en Git</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2>Qué ganas</h2>
+      <ul>
+        <li><strong>Un sí o un no que puedes repetir.</strong> <code>fragua comprobar</code> da el mismo examen a un cambio tuyo, de un asistente o de otra persona, sin usar ningún modelo.</li>
+        <li><strong>Saber qué no se comprobó.</strong> <code>fragua pedido</code> pone cada cosa que pediste como comprobada, no cumple, míralo tú o sin comprobar.</li>
+        <li><strong>Una firma tuya de verdad.</strong> Se hace en un terminal, con un código, y queda ligada al contenido exacto.</li>
+        <li><strong>Marcha atrás.</strong> <code>fragua run --copia</code> trabaja aparte, y <code>fragua volver</code> devuelve tus archivos a un punto guardado.</li>
+        <li><strong>Libertad de modelo.</strong> Clave de API, modelo local o, de forma experimental, tu suscripción.</li>
+        <li><strong>Todo en español,</strong> con una ruta en lenguaje claro para quien no programa.</li>
+      </ul>
+
+      <h2>Qué cuesta</h2>
+      <ul>
+        <li><strong>Más pasos.</strong> Para un retoque, usa <code>fragua defecto</code> o solo <code>fragua comprobar</code>; la especificación completa sobra.</li>
+        <li><strong>Más llamadas al modelo</strong> que pedir el código una vez. No se ha medido cuánto; ves una estimación antes de firmar.</li>
+        <li><strong>Docker,</strong> si quieres aislamiento.</li>
+        <li><strong>Las tareas van de una en una.</strong></li>
+      </ul>
+
+      <h2>Qué falta por demostrar</h2>
+      <div class="callout warn">
+        <p>Ninguna herramienta está probada de principio a fin con un modelo real en esta versión, no hay tasa de éxito medida y no la ha usado nadie ajeno al proyecto, que se sepa. Fragua es experimental y la mantiene una persona. Más: <a href="#limitaciones">Limitaciones</a> y <a href="#madurez">Análisis de madurez</a>.</p>
+      </div>
+
+      <h2>¿Es para ti?</h2>
+      <div class="compare">
+        <div class="compare-col good"><div class="compare-label">Sí, si</div><ul>
+          <li>Usas Claude Code o Codex y ya no te fías de un «funciona».</li>
+          <li>Quieres saber si las pruebas de un cambio sirven de algo.</li>
+          <li>Necesitas que conste qué se acordó y quién lo aprobó.</li></ul></div>
+        <div class="compare-col bad"><div class="compare-label">No, todavía, si</div><ul>
+          <li>Buscas algo para producción o con soporte.</li>
+          <li>Tu proyecto es de Java, Rust u otro lenguaje no admitido.</li>
+          <li>Necesitas varios agentes en paralelo o funciones de equipo.</li></ul></div>
+      </div>
+      <p>¿Dudas entre varios? <a href="#comparacion">Comparación con otros marcos</a>.</p>
+    `
+    },
+    en: {
+      titulo: "Why Fragua",
+      html: `
+      <h1>Why Fragua</h1>
+      <p class="lead">A coding assistant writes fast and usually ends by saying that everything works. Fragua exists so that this sentence is not the proof.</p>
+
+      <h2>The problem and the answer</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>What happens</th><th>What Fragua does</th><th>What is left to you</th></tr></thead>
+        <tbody>
+          <tr><td>The assistant says «done» and it is not</td><td>The tests' exit code decides, not a model's text</td><td>That the tests measure what matters to you</td></tr>
+          <tr><td>Tests pass even though the code is wrong</td><td>It requires them to fail without the change and plants errors to see if they notice</td><td>Looking at the errors they missed</td></tr>
+          <tr><td>Whoever writes the code adjusts the tests</td><td>In the cycle, one role writes the tests and another implements without being able to touch them</td><td>Accepting the warnings or not</td></tr>
+          <tr><td>Something different from the request gets built</td><td>You sign a specification; if the text changes, the signature is no longer valid</td><td>Reading the summary before signing</td></tr>
+          <tr><td>Spending gets out of hand</td><td>A cap of 2 USD per session with a key, or of calls and tokens per day with your plan</td><td>Also setting a limit at your provider</td></tr>
+          <tr><td>Generated code runs with your permissions</td><td>It can run in a Docker container with no network</td><td>Choosing Docker when writing the specification</td></tr>
+          <tr><td>There is no trace of who decided what</td><td>Specification, signatures, state and log live in <code>.sdd/</code>, inside your project</td><td>Keeping that folder in Git</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2>What you gain</h2>
+      <ul>
+        <li><strong>A yes or no you can repeat.</strong> <code>fragua comprobar</code> gives the same exam to a change of yours, an assistant's or someone else's, with no model.</li>
+        <li><strong>Knowing what was not checked.</strong> <code>fragua pedido</code> marks each thing you asked for as checked, not met, look at it yourself or unchecked.</li>
+        <li><strong>A signature that is really yours.</strong> It is made in a terminal, with a code, and is tied to the exact content.</li>
+        <li><strong>A way back.</strong> <code>fragua run --copia</code> works separately, and <code>fragua volver</code> returns your files to a saved point.</li>
+        <li><strong>Your choice of model.</strong> API key, local model or, experimentally, your subscription.</li>
+        <li><strong>All in Spanish,</strong> with a plain-language route for people who do not program.</li>
+      </ul>
+
+      <h2>What it costs</h2>
+      <ul>
+        <li><strong>More steps.</strong> For a small fix use <code>fragua defecto</code> or just <code>fragua comprobar</code>; the full specification is too much.</li>
+        <li><strong>More model calls</strong> than asking for the code once. How many has not been measured; you see an estimate before signing.</li>
+        <li><strong>Docker,</strong> if you want isolation.</li>
+        <li><strong>Tasks run one at a time.</strong></li>
+      </ul>
+
+      <h2>What is still to be proven</h2>
+      <div class="callout warn">
+        <p>No tool has been tested end to end with a real model in this version, there is no measured success rate and nobody outside the project is known to have used it. Fragua is experimental and maintained by one person. More: <a href="#limitaciones">Limitations</a> and <a href="#madurez">Maturity analysis</a>.</p>
+      </div>
+
+      <h2>Is it for you?</h2>
+      <div class="compare">
+        <div class="compare-col good"><div class="compare-label">Yes, if</div><ul>
+          <li>You use Claude Code or Codex and no longer trust an «it works».</li>
+          <li>You want to know whether a change's tests are worth anything.</li>
+          <li>You need a record of what was agreed and who approved it.</li></ul></div>
+        <div class="compare-col bad"><div class="compare-label">Not yet, if</div><ul>
+          <li>You want something for production or with support.</li>
+          <li>Your project is in Java, Rust or another unsupported language.</li>
+          <li>You need several agents in parallel or team features.</li></ul></div>
+      </div>
+      <p>Torn between several? <a href="#comparacion">Comparison with other frameworks</a>.</p>
+    `
+    }
+  },
+  "como-funciona": {
+    seccion: "start",
+    es: {
+      titulo: "Cómo funciona",
+      html: `
+      <h1>Cómo funciona</h1>
+      <p class="lead">El marco entero en cinco diagramas: el camino de una idea, quién participa, qué pasa con cada tarea, qué puede escribir un modelo y qué se exige para aceptar un cambio.</p>
+      <p class="leyenda">En los diagramas, el borde ámbar es una decisión tuya; el azul, código de Fragua que decide sin modelo; el verde, un final bueno; y el rojo, un rechazo.</p>
+
+      <h2>1. El camino de una idea</h2>
+      ${DIAGRAMAS.camino.es}
+      <ol>
+        <li><strong>Contar.</strong> En el chat, <code>/forge</code> y lo que quieres, con tus palabras. El asistente pregunta lo que falta.</li>
+        <li><strong>Acordar.</strong> Prepara la especificación (qué y por qué, con criterios que se puedan comprobar), el plan y las tareas.</li>
+        <li><strong>Firmar.</strong> Lees un resumen y firmas con <code>fragua aprobar spec</code>. Si después cambia algo de lo aprobado, hay que firmar otra vez.</li>
+        <li><strong>Construir.</strong> <code>fragua run</code> hace las tareas de una en una. Si no puede seguir, se detiene y pregunta.</li>
+        <li><strong>Comprobar.</strong> <code>fragua pedido</code> compara lo pedido con lo comprobado, y <code>fragua verificar</code> ejecuta las pruebas.</li>
+      </ol>
+      <p>Hay rutas más cortas: <code>fragua defecto</code> para un fallo suelto, <code>fragua comprobar</code> para un cambio ya hecho y <code>fragua comprobar-sitio</code> para una página. Las condiciones exactas de cada paso, en <a href="#flujos-operativos">Flujos operativos</a>.</p>
+
+      <h2>2. Quién habla con quién</h2>
+      ${DIAGRAMAS.contexto.es}
+      <p>El asistente conversa y propone; la terminal es donde decides tú. El motor pide archivos al modelo y ejecuta las pruebas en el contenedor o, si lo eliges, en tu equipo y sin aislamiento. El guardián es una red de seguridad que se puede esquivar, no un límite.</p>
+
+      <h2>3. El ciclo de una tarea</h2>
+      ${DIAGRAMAS.ciclo.es}
+      <p>Las pruebas se escriben antes y tienen que fallar. Quien implementa no puede tocarlas. Cada flecha la decide un código de salida y el estado guardado, nunca el texto de una respuesta. Si las pruebas notan pocos errores sembrados, el ciclo avisa o, si así lo configuraste, las refuerza antes de aceptar. Detalle: <a href="#ciclo-verificado">Ciclo verificado</a>.</p>
+
+      <h2>4. Lo que propone un modelo y lo que llega al disco</h2>
+      ${DIAGRAMAS.puerta.es}
+      <p>En el ciclo, un modelo no ejecuta órdenes ni escribe directamente: devuelve archivos y una sola puerta decide. En el chat de tu asistente esa puerta no existe; ahí solo está el guardián.</p>
+
+      <h2>5. Qué exige <code>fragua comprobar</code></h2>
+      ${DIAGRAMAS.comprobar.es}
+      <p>Tres preguntas, y las tres tienen que salir bien. La tercera descubre pruebas que pasan sin comprobar nada.</p>
+
+      <h2>Las cuatro capas del marco</h2>
+      <div class="tarjetas pares">
+        <div class="tarjeta"><b>Metodología</b><span>Comandos, skills, agentes y plantillas en Markdown que sigue tu asistente.</span></div>
+        <div class="tarjeta"><b>Motor</b><span>El ciclo, los topes, el aislamiento y los proveedores, en JavaScript.</span></div>
+        <div class="tarjeta"><b>Controles</b><span>Firma, guardián, comprobaciones y registro.</span></div>
+        <div class="tarjeta"><b>Adaptadores</b><span>La variante que recibe cada herramienta de código, generada de la misma fuente.</span></div>
+      </div>
+      <p>Es una forma de explicarlo, no una regla del código. Las piezas reales y sus límites están en <a href="#arquitectura">Arquitectura</a> y <a href="#componentes">Componentes</a>.</p>
+    `
+    },
+    en: {
+      titulo: "How it works",
+      html: `
+      <h1>How it works</h1>
+      <p class="lead">The whole framework in five diagrams: the path of an idea, who takes part, what happens to each task, what a model may write and what it takes to accept a change.</p>
+      <p class="leyenda">In the diagrams, an amber border is a decision of yours; blue, Fragua code that decides with no model; green, a good ending; and red, a rejection.</p>
+
+      <h2>1. The path of an idea</h2>
+      ${DIAGRAMAS.camino.en}
+      <ol>
+        <li><strong>Tell.</strong> In the chat, <code>/forge</code> and what you want, in your own words. The assistant asks for what is missing.</li>
+        <li><strong>Agree.</strong> It prepares the specification (what and why, with criteria that can be checked), the plan and the tasks.</li>
+        <li><strong>Sign.</strong> You read a summary and sign with <code>fragua aprobar spec</code>. If anything approved changes afterwards, it must be signed again.</li>
+        <li><strong>Build.</strong> <code>fragua run</code> does the tasks one at a time. If it cannot go on, it stops and asks.</li>
+        <li><strong>Check.</strong> <code>fragua pedido</code> compares what was asked with what was checked, and <code>fragua verificar</code> runs the tests.</li>
+      </ol>
+      <p>There are shorter routes: <code>fragua defecto</code> for a single bug, <code>fragua comprobar</code> for a change already made and <code>fragua comprobar-sitio</code> for a page. The exact conditions of each step are in <a href="#flujos-operativos">Operational flows</a>.</p>
+
+      <h2>2. Who talks to whom</h2>
+      ${DIAGRAMAS.contexto.en}
+      <p>The assistant converses and proposes; the terminal is where you decide. The engine asks the model for files and runs the tests in the container or, if you choose so, on your computer with no isolation. The guard is a safety net that can be bypassed, not a boundary.</p>
+
+      <h2>3. One task's cycle</h2>
+      ${DIAGRAMAS.ciclo.en}
+      <p>Tests are written first and must fail. Whoever implements cannot touch them. Each arrow is decided by an exit code and the saved state, never by the text of an answer. If the tests notice few planted errors, the cycle warns or, if you configured it so, strengthens them before accepting. Detail: <a href="#ciclo-verificado">Verified cycle</a>.</p>
+
+      <h2>4. What a model proposes and what reaches the disk</h2>
+      ${DIAGRAMAS.puerta.en}
+      <p>In the cycle, a model does not run commands or write directly: it returns files and a single gate decides. That gate does not exist in your assistant's chat; there, only the guard does.</p>
+
+      <h2>5. What <code>fragua comprobar</code> requires</h2>
+      ${DIAGRAMAS.comprobar.en}
+      <p>Three questions, and all three must come out right. The third uncovers tests that pass without checking anything.</p>
+
+      <h2>The framework's four layers</h2>
+      <div class="tarjetas pares">
+        <div class="tarjeta"><b>Methodology</b><span>Commands, skills, agents and templates in Markdown that your assistant follows.</span></div>
+        <div class="tarjeta"><b>Engine</b><span>The cycle, the caps, the isolation and the providers, in JavaScript.</span></div>
+        <div class="tarjeta"><b>Controls</b><span>Signature, guard, checks and log.</span></div>
+        <div class="tarjeta"><b>Adapters</b><span>The variant each coding tool receives, generated from the same source.</span></div>
+      </div>
+      <p>This is a way of explaining it, not a rule of the code. The real pieces and their limits are in <a href="#arquitectura">Architecture</a> and <a href="#componentes">Components</a>.</p>
+    `
+    }
+  },
+  "comparacion": {
+    seccion: "start",
+    es: {
+      titulo: "Comparación",
+      html: `
+      <h1>Comparación con otros marcos</h1>
+      <p class="lead">Casi todos ayudan a escribir una especificación. Lo que cambia es quién decide si el resultado está bien.</p>
+      <div class="callout">
+        <p><strong>Cómo se hizo.</strong> Leyendo código y documentación públicos el 2026-12-29, <strong>sin instalar ni ejecutar</strong> las otras herramientas. «No encontrado» no significa que no exista. La hizo el propio proyecto: léela con esa reserva y comprueba la fuente antes de decidir.</p>
+      </div>
+
+      <h2>Cuál elegir</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Si necesitas</th><th>Mira primero</th></tr></thead>
+        <tbody>
+          <tr><td>Saber si las pruebas demuestran un cambio, con errores sembrados y aislamiento</td><td><strong>Fragua</strong></td></tr>
+          <tr><td>Una firma humana ligada al texto exacto de la especificación</td><td><strong>Fragua</strong></td></tr>
+          <tr><td>Trabajar en español de principio a fin</td><td><strong>Fragua</strong></td></tr>
+          <tr><td>Muchas herramientas de código y una comunidad grande</td><td><a href="https://github.com/github/spec-kit">Spec Kit</a>, <a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a> o <a href="https://github.com/obra/superpowers">Superpowers</a></td></tr>
+          <tr><td>Especificaciones ligeras, por diferencias, sobre un proyecto existente</td><td><a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a></td></tr>
+          <tr><td>Un método ágil completo por roles</td><td><a href="https://github.com/bmad-code-org/BMAD-METHOD">BMAD</a></td></tr>
+          <tr><td>Varios agentes en paralelo</td><td><a href="https://github.com/Johnson-Durui/ApexCluster">ApexCluster</a>, <a href="https://github.com/asklokesh/loki-mode">Loki Mode</a> o <a href="https://kiro.dev/docs/">Kiro</a></td></tr>
+          <tr><td>Un examen rápido, sin Docker</td><td><a href="https://github.com/Truedone/truedone">Truedone</a> o <a href="https://github.com/Johnson-Durui/ApexCluster">ApexCluster</a></td></tr>
+          <tr><td>Un producto con soporte comercial</td><td><a href="https://kiro.dev/docs/">Kiro</a></td></tr>
+        </tbody>
+      </table></div>
+
+      <h2>Marcos de especificación</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th></th><th>Fragua β4</th><th><a href="https://github.com/github/spec-kit">Spec Kit</a> 1.5.1</th><th><a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a> 2.5.0</th><th><a href="https://github.com/obra/superpowers">Superpowers</a> 7.1.0</th><th><a href="https://github.com/bmad-code-org/BMAD-METHOD">BMAD</a> 7.3.0</th><th><a href="https://kiro.dev/docs/">Kiro</a></th></tr></thead>
+        <tbody>
+          <tr><td>Especificación y plan</td><td class="gana">Sí</td><td>Sí</td><td>Sí</td><td>Sí</td><td>Sí</td><td>Sí</td></tr>
+          <tr><td>Quién decide si está bien</td><td class="gana">El resultado de las pruebas</td><td>El asistente; admite pasos de terminal</td><td>El asistente</td><td>Instrucciones y otro agente</td><td>Revisión con contexto nuevo</td><td>Pruebas de propiedades, opcionales</td></tr>
+          <tr><td>Lo que rige hoy, reunido</td><td class="gana">Sí</td><td>No comparado</td><td>Sí</td><td>No comparado</td><td>No comparado</td><td>No comparado</td></tr>
+          <tr><td>Ruta corta para defectos</td><td class="gana">Sí</td><td>Sí</td><td>No comparado</td><td>No comparado</td><td>No comparado</td><td>Sí</td></tr>
+          <tr><td>Aislamiento</td><td class="gana">Docker sin red</td><td>No encontrado</td><td>No encontrado</td><td>Copia de Git</td><td>Copias de Git</td><td>Del sistema; apagado de serie</td></tr>
+          <tr><td>Herramientas de código</td><td class="gana">11, ninguna probada entera</td><td>Unas 40</td><td>Más de 30</td><td>16</td><td>6 y skills</td><td>La suya</td></tr>
+          <tr><td>Estrellas en GitHub</td><td class="gana">17</td><td>157 567</td><td>78 074</td><td>345 615</td><td>57 513</td><td>—</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2>Herramientas que comprueban cambios</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th></th><th>Fragua β4</th><th><a href="https://github.com/asklokesh/loki-mode">Loki Mode</a></th><th><a href="https://github.com/Truedone/truedone">Truedone</a></th><th><a href="https://github.com/Johnson-Durui/ApexCluster">ApexCluster</a></th><th><a href="https://github.com/bmad-code-org/bmad-loop">bmad-loop</a></th></tr></thead>
+        <tbody>
+          <tr><td>Las pruebas fallan antes y pasan después</td><td class="gana">Sí</td><td>Sí</td><td>Sí</td><td>No: repite en copia limpia</td><td>No encontrado</td></tr>
+          <tr><td>Errores sembrados en el código nuevo</td><td class="gana">Sí</td><td>No encontrado</td><td>No encontrado</td><td>No encontrado</td><td>No encontrado</td></tr>
+          <tr><td>Contenedor sin red</td><td class="gana">Sí, si usas Docker</td><td>Sí al verificar</td><td>Docker opcional; no se vio corte de red</td><td>En su banco de trabajo</td><td>Copia de Git</td></tr>
+          <tr><td>Especificación con aprobación</td><td class="gana">Sí, firmada</td><td>Convierte el encargo en condiciones</td><td>No</td><td>Parcial</td><td>La de BMAD</td></tr>
+          <tr><td>Lenguajes</td><td class="gana">JavaScript, TypeScript, Python, Go</td><td>Los mismos, según la función</td><td>JavaScript, TypeScript, Python</td><td>Cualquier orden</td><td>Cualquier orden</td></tr>
+          <tr><td>Tope de gasto de serie</td><td class="gana">2 USD por sesión</td><td>Opcional</td><td>No usa modelo</td><td>Tokens y tiempo</td><td>Tokens, configurable</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2>Dónde gana Fragua</h2>
+      <ul>
+        <li>Detecta pruebas flojas que un «falla y luego pasa» acepta. En lo revisado no se encontró otra que reúna rojo, verde, errores sembrados y contenedor sin red.</li>
+        <li>La firma está ligada al contenido: si cambia el texto, deja de valer.</li>
+        <li>Trae un tope de gasto activo de serie.</li>
+        <li>Está pensada primero para Windows y en español.</li>
+      </ul>
+
+      <h2>Dónde pierde</h2>
+      <ul>
+        <li><strong>Adopción:</strong> ningún usuario externo conocido, frente a comunidades de decenas de miles.</li>
+        <li><strong>Evidencia:</strong> ninguna herramienta anfitriona probada de principio a fin con un modelo.</li>
+        <li><strong>Velocidad:</strong> las tareas van de una en una.</li>
+        <li><strong>Lenguajes:</strong> sin Java, Rust ni otros.</li>
+        <li><strong>Equipos:</strong> la firma solo se comprueba en el equipo de quien firmó.</li>
+      </ul>
+      <p>Fragua es un marco independiente: tiene su especificación, su firma, su ciclo y su verificación, y no necesita otro debajo. La misma comparación, en el repositorio: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md#comparación-con-otros-marcos">QUE-ES-FRAGUA.md</a>. ¿Ves un dato mal? <a href="https://github.com/carlos060798/FORGE/issues">Avísanos</a>.</p>
+    `
+    },
+    en: {
+      titulo: "Comparison",
+      html: `
+      <h1>Comparison with other frameworks</h1>
+      <p class="lead">Almost all of them help you write a specification. What changes is who decides whether the result is right.</p>
+      <div class="callout">
+        <p><strong>How it was done.</strong> By reading public code and documentation on 2026-12-29, <strong>without installing or running</strong> the other tools. «Not found» does not mean it does not exist. The project itself made it: read it with that caveat and check the source before deciding.</p>
+      </div>
+
+      <h2>Which one to choose</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>If you need</th><th>Look first at</th></tr></thead>
+        <tbody>
+          <tr><td>To know whether the tests prove a change, with planted errors and isolation</td><td><strong>Fragua</strong></td></tr>
+          <tr><td>A human signature tied to the exact text of the specification</td><td><strong>Fragua</strong></td></tr>
+          <tr><td>To work in Spanish from start to finish</td><td><strong>Fragua</strong></td></tr>
+          <tr><td>Many coding tools and a large community</td><td><a href="https://github.com/github/spec-kit">Spec Kit</a>, <a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a> or <a href="https://github.com/obra/superpowers">Superpowers</a></td></tr>
+          <tr><td>Light specifications, by differences, on an existing project</td><td><a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a></td></tr>
+          <tr><td>A complete agile method by roles</td><td><a href="https://github.com/bmad-code-org/BMAD-METHOD">BMAD</a></td></tr>
+          <tr><td>Several agents in parallel</td><td><a href="https://github.com/Johnson-Durui/ApexCluster">ApexCluster</a>, <a href="https://github.com/asklokesh/loki-mode">Loki Mode</a> or <a href="https://kiro.dev/docs/">Kiro</a></td></tr>
+          <tr><td>A quick exam, without Docker</td><td><a href="https://github.com/Truedone/truedone">Truedone</a> or <a href="https://github.com/Johnson-Durui/ApexCluster">ApexCluster</a></td></tr>
+          <tr><td>A product with commercial support</td><td><a href="https://kiro.dev/docs/">Kiro</a></td></tr>
+        </tbody>
+      </table></div>
+
+      <h2>Specification frameworks</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th></th><th>Fragua β4</th><th><a href="https://github.com/github/spec-kit">Spec Kit</a> 1.5.1</th><th><a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a> 2.5.0</th><th><a href="https://github.com/obra/superpowers">Superpowers</a> 7.1.0</th><th><a href="https://github.com/bmad-code-org/BMAD-METHOD">BMAD</a> 7.3.0</th><th><a href="https://kiro.dev/docs/">Kiro</a></th></tr></thead>
+        <tbody>
+          <tr><td>Specification and plan</td><td class="gana">Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+          <tr><td>Who decides if it is right</td><td class="gana">The result of the tests</td><td>The assistant; allows terminal steps</td><td>The assistant</td><td>Instructions and another agent</td><td>Review with fresh context</td><td>Property tests, optional</td></tr>
+          <tr><td>What applies today, gathered</td><td class="gana">Yes</td><td>Not compared</td><td>Yes</td><td>Not compared</td><td>Not compared</td><td>Not compared</td></tr>
+          <tr><td>Short route for bugs</td><td class="gana">Yes</td><td>Yes</td><td>Not compared</td><td>Not compared</td><td>Not compared</td><td>Yes</td></tr>
+          <tr><td>Isolation</td><td class="gana">Docker, no network</td><td>Not found</td><td>Not found</td><td>Git worktree</td><td>Git worktrees</td><td>From the system; off by default</td></tr>
+          <tr><td>Coding tools</td><td class="gana">11, none tested end to end</td><td>About 40</td><td>More than 30</td><td>16</td><td>6 and skills</td><td>Its own</td></tr>
+          <tr><td>GitHub stars</td><td class="gana">17</td><td>157,567</td><td>78,074</td><td>345,615</td><td>57,513</td><td>—</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2>Tools that check changes</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th></th><th>Fragua β4</th><th><a href="https://github.com/asklokesh/loki-mode">Loki Mode</a></th><th><a href="https://github.com/Truedone/truedone">Truedone</a></th><th><a href="https://github.com/Johnson-Durui/ApexCluster">ApexCluster</a></th><th><a href="https://github.com/bmad-code-org/bmad-loop">bmad-loop</a></th></tr></thead>
+        <tbody>
+          <tr><td>Tests fail before and pass after</td><td class="gana">Yes</td><td>Yes</td><td>Yes</td><td>No: repeats in a clean copy</td><td>Not found</td></tr>
+          <tr><td>Errors planted in the new code</td><td class="gana">Yes</td><td>Not found</td><td>Not found</td><td>Not found</td><td>Not found</td></tr>
+          <tr><td>Container with no network</td><td class="gana">Yes, if you use Docker</td><td>Yes when verifying</td><td>Docker optional; no network cut seen</td><td>In its benchmark</td><td>Git worktree</td></tr>
+          <tr><td>Specification with approval</td><td class="gana">Yes, signed</td><td>Turns the request into conditions</td><td>No</td><td>Partial</td><td>BMAD's</td></tr>
+          <tr><td>Languages</td><td class="gana">JavaScript, TypeScript, Python, Go</td><td>The same, depending on the function</td><td>JavaScript, TypeScript, Python</td><td>Any command</td><td>Any command</td></tr>
+          <tr><td>Spending cap by default</td><td class="gana">2 USD per session</td><td>Optional</td><td>Uses no model</td><td>Tokens and time</td><td>Tokens, configurable</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2>Where Fragua wins</h2>
+      <ul>
+        <li>It catches weak tests that a «fails, then passes» accepts. Among those reviewed, no other was found that combines red, green, planted errors and a container with no network.</li>
+        <li>The signature is tied to the content: if the text changes, it is no longer valid.</li>
+        <li>It has a spending cap active by default.</li>
+        <li>It is designed for Windows first, and in Spanish.</li>
+      </ul>
+
+      <h2>Where it loses</h2>
+      <ul>
+        <li><strong>Adoption:</strong> no known external users, against communities of tens of thousands.</li>
+        <li><strong>Evidence:</strong> no host tool tested end to end with a model.</li>
+        <li><strong>Speed:</strong> tasks run one at a time.</li>
+        <li><strong>Languages:</strong> no Java, Rust or others.</li>
+        <li><strong>Teams:</strong> the signature can only be checked on the computer of whoever signed.</li>
+      </ul>
+      <p>Fragua is an independent framework: it has its own specification, signature, cycle and verification, and needs no other one underneath. The same comparison, in the repository: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md#comparación-con-otros-marcos">QUE-ES-FRAGUA.md</a> (Spanish). See a wrong fact? <a href="https://github.com/carlos060798/FORGE/issues">Tell us</a>.</p>
+    `
+    }
+  },
   "vision-general": {
     seccion: "overview",
     es: {
@@ -52,7 +532,7 @@ const PAGES = {
       <p class="lead">Fragua (antes FORGE) es un framework de <strong>Desarrollo Guiado por Especificaciones (SDD)</strong> pensado para herramientas de código que se usan en terminal. Las herramientas objetivo de esta beta son <strong>Claude Code y Codex CLI</strong>; las demás son experimentales (tabla más abajo). Lleva una idea escrita en lenguaje natural hasta código con pruebas, pasando por una especificación que <strong>una persona aprueba</strong> antes de que los agentes escriban nada. No garantiza que el código resultante sea correcto.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua es experimental: la 5.0.0-beta.4 (preparada, sin publicar; en npm está la 5.0.0-beta.3) es una beta pública experimental.</strong> No la uses en producción ni sobre código que no puedas perder. Publicar en npm es un paso aparte. Solo si <code>npm view fragua version</code> responde con un número y <code>npm view fragua repository.url</code> nombra <code>carlos060798/FORGE</code>, instala con <code>npm install -g fragua@beta</code>; si responde <code>E404</code>, el paquete no está publicado: instala desde el repositorio. Linux es experimental. Cuenta qué te pasó en el <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">formulario de la beta</a>; qué está probado y qué viene, en el <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">plan de mejoras</a>. Qué hace y qué no, con simulaciones: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a>. Qué trae la beta.4: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ACTUALIZAR.md#qué-trae-la-beta4">notas de la versión</a>. Tres tareas cortas para probarla, programes o no: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBAR-EN-5-MINUTOS.md#tareas-de-20-minutos">Prueba Fragua y cuéntame</a>.</p>
+        <p><strong>Fragua es experimental: la 5.0.0-beta.4 (2026-12-31) es una beta pública experimental.</strong> No la uses en producción ni sobre código que no puedas perder. Publicar en npm es un paso aparte. Solo si <code>npm view fragua version</code> responde con un número y <code>npm view fragua repository.url</code> nombra <code>carlos060798/FORGE</code>, instala con <code>npm install -g fragua@beta</code>; si responde <code>E404</code>, el paquete no está publicado: instala desde el repositorio. Linux es experimental. Cuenta qué te pasó en el <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">formulario de la beta</a>; qué está probado y qué viene, en el <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">plan de mejoras</a>. Qué hace y qué no, con simulaciones: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a>. Qué trae la beta.4: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ACTUALIZAR.md#qué-trae-la-beta4">notas de la versión</a>. Tres tareas cortas para probarla, programes o no: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBAR-EN-5-MINUTOS.md#tareas-de-20-minutos">Prueba Fragua y cuéntame</a>.</p>
       </div>
 
       <h2>Qué propone</h2>
@@ -103,7 +583,7 @@ const PAGES = {
       <p class="lead">Fragua (formerly FORGE) is a <strong>Spec-Driven Development (SDD)</strong> framework designed for coding tools used in a terminal. The target tools of this beta are <strong>Claude Code and Codex CLI</strong>; the others are experimental (table below). It takes an idea written in natural language to code with tests, through a specification that <strong>a person approves</strong> before any agent writes code. It does not guarantee that the resulting code is correct.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua is experimental: 5.0.0-beta.4 (prepared, not yet on npm; npm has 5.0.0-beta.3) is a public experimental beta.</strong> Do not use it in production or on code you cannot afford to lose. Publishing to npm is a separate step. Only if <code>npm view fragua version</code> answers with a number and <code>npm view fragua repository.url</code> names <code>carlos060798/FORGE</code>, install with <code>npm install -g fragua@beta</code>; if it answers <code>E404</code>, the package is not published: install from the repository. Linux is experimental. Tell us what happened in the <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">beta form</a>; what is tested and what comes next is in the <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">improvement plan</a> (Spanish). What it does and does not do, with simulations: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a> (Spanish). What beta.4 brings: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ACTUALIZAR.md#qué-trae-la-beta4">release notes</a>. Three short tasks to try it, whether you program or not: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBAR-EN-5-MINUTOS.md#tareas-de-20-minutos">Try Fragua and tell me</a> (both in Spanish).</p>
+        <p><strong>Fragua is experimental: 5.0.0-beta.4 (2026-12-31) is a public experimental beta.</strong> Do not use it in production or on code you cannot afford to lose. Publishing to npm is a separate step. Only if <code>npm view fragua version</code> answers with a number and <code>npm view fragua repository.url</code> names <code>carlos060798/FORGE</code>, install with <code>npm install -g fragua@beta</code>; if it answers <code>E404</code>, the package is not published: install from the repository. Linux is experimental. Tell us what happened in the <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">beta form</a>; what is tested and what comes next is in the <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">improvement plan</a> (Spanish). What it does and does not do, with simulations: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a> (Spanish). What beta.4 brings: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ACTUALIZAR.md#qué-trae-la-beta4">release notes</a>. Three short tasks to try it, whether you program or not: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBAR-EN-5-MINUTOS.md#tareas-de-20-minutos">Try Fragua and tell me</a> (both in Spanish).</p>
       </div>
 
       <h2>What it proposes</h2>
@@ -156,6 +636,8 @@ const PAGES = {
       <h1>Ciclo verificado</h1>
       <p class="lead">Es el modo por defecto de la 5.0 para tareas de código. Una tarea solo se da por buena si sus pruebas pasan (con <code>pruebas_en: docker</code>, en un contenedor sin red; con <code>pruebas_en: equipo</code>, en tu equipo y sin aislamiento), y lo decide el código de salida, no un modelo.</p>
 
+      ${DIAGRAMAS.ciclo.es}
+
       <h2>Los cinco pasos</h2>
       <ol>
         <li>Un agente escribe pruebas que <strong>deben fallar</strong> antes de que exista el código. Si no fallan, se pide revisión.</li>
@@ -196,7 +678,7 @@ const PAGES = {
       </ul>
 
       <div class="callout warn">
-        <p><strong>Estado.</strong> El aislamiento con Docker real está probado en Windows (Docker Desktop). En Linux y macOS no se ha probado y la integración continua de Linux no se ha comprobado en verde sobre esta beta. Sin Docker puedes elegir <code>pruebas_en: equipo</code> en la especificación: se ejecuta <strong>sin aislamiento</strong> y se avisa. El motor clásico (<code>--motor clasico</code>) está retirado: sale con 7 y no ejecuta nada. Lo nuevo de la beta.4 solo tiene pruebas automáticas, sin un modelo real.</p>
+        <p><strong>Estado.</strong> El aislamiento con Docker real está probado en Windows (Docker Desktop) y, en la integración continua, en Ubuntu (2026-12-31). Linux sigue siendo experimental y macOS está sin probar. Sin Docker puedes elegir <code>pruebas_en: equipo</code> en la especificación: se ejecuta <strong>sin aislamiento</strong> y se avisa. El motor clásico (<code>--motor clasico</code>) está retirado: sale con 7 y no ejecuta nada. Lo nuevo de la beta.4 solo tiene pruebas automáticas, sin un modelo real.</p>
       </div>
 
       <p>Más: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ciclo-verificado.md">ciclo-verificado.md</a> y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-PASA-SI-FALLA.md">qué hacer si falla</a>.</p>
@@ -207,6 +689,8 @@ const PAGES = {
       html: `
       <h1>Verified cycle</h1>
       <p class="lead">It is the default mode in 5.0 for code tasks. A task is only accepted if its tests pass (with <code>pruebas_en: docker</code>, in a container with no network; with <code>pruebas_en: equipo</code>, on your computer and with no isolation), and the exit code decides, not a model.</p>
+
+      ${DIAGRAMAS.ciclo.en}
 
       <h2>The five steps</h2>
       <ol>
@@ -248,7 +732,7 @@ const PAGES = {
       </ul>
 
       <div class="callout warn">
-        <p><strong>Status.</strong> Isolation with real Docker is tested on Windows (Docker Desktop). It is not tested on Linux or macOS, and the Linux continuous integration has not been seen green on this beta. Without Docker you can choose <code>pruebas_en: equipo</code> in the specification: it runs <strong>without isolation</strong> and says so. The classic engine (<code>--motor clasico</code>) is retired: it exits with 7 and runs nothing. What is new in beta.4 only has automated tests, without a real model.</p>
+        <p><strong>Status.</strong> Isolation with real Docker is tested on Windows (Docker Desktop) and, in continuous integration, on Ubuntu (2026-12-31). Linux is still experimental and macOS is untested. Without Docker you can choose <code>pruebas_en: equipo</code> in the specification: it runs <strong>without isolation</strong> and says so. The classic engine (<code>--motor clasico</code>) is retired: it exits with 7 and runs nothing. What is new in beta.4 only has automated tests, without a real model.</p>
       </div>
 
       <p>More: <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ciclo-verificado.md">ciclo-verificado.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-PASA-SI-FALLA.md">what to do if it fails</a> (Spanish).</p>
@@ -264,7 +748,7 @@ const PAGES = {
       <p class="lead">Fragua es un framework de desarrollo guiado por especificaciones en español: una persona aprueba la especificación, otro rol escribe las pruebas, el veredicto lo da el código de salida y un tope de gasto limita las llamadas al modelo. Herramientas objetivo: Claude Code y Codex CLI, con Windows como referencia; las demás herramientas son experimentales.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua es experimental y la mantiene una persona.</strong> La 5.0.0-beta.4 (preparada, sin publicar; en npm está la 5.0.0-beta.3) es una beta pública experimental: no la uses en producción ni sobre código que no puedas perder. Sus órdenes y formatos pueden cambiar y no hay plazos garantizados, salvo el acuse de recibo de un aviso de seguridad (14 días naturales). La fuente de referencia con cifras y fechas es <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>.</p>
+        <p><strong>Fragua es experimental y la mantiene una persona.</strong> La 5.0.0-beta.4 (2026-12-31) es una beta pública experimental: no la uses en producción ni sobre código que no puedas perder. Sus órdenes y formatos pueden cambiar y no hay plazos garantizados, salvo el acuse de recibo de un aviso de seguridad (14 días naturales). La fuente de referencia con cifras y fechas es <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>.</p>
       </div>
 
       <h2>Qué hace</h2>
@@ -344,7 +828,7 @@ const PAGES = {
       <p class="lead">Fragua is a specification-driven development framework in Spanish: a person approves the specification, a different role writes the tests, the verdict comes from the exit code and a spending cap limits the calls to the model. Target tools: Claude Code and Codex CLI, with Windows as the reference; the other tools are experimental.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua is experimental and maintained by one person.</strong> 5.0.0-beta.4 (prepared, not yet on npm; npm has 5.0.0-beta.3) is a public experimental beta: do not use it in production or on code you cannot afford to lose. Its commands and formats may change and there are no guaranteed deadlines, except acknowledging a security report within 14 calendar days. The reference source with figures and dates is <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> (Spanish).</p>
+        <p><strong>Fragua is experimental and maintained by one person.</strong> 5.0.0-beta.4 (2026-12-31) is a public experimental beta: do not use it in production or on code you cannot afford to lose. Its commands and formats may change and there are no guaranteed deadlines, except acknowledging a security report within 14 calendar days. The reference source with figures and dates is <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> (Spanish).</p>
       </div>
 
       <h2>What it does</h2>
@@ -434,7 +918,7 @@ const PAGES = {
       <table>
         <thead><tr><th>Qué</th><th>Estado</th></tr></thead>
         <tbody>
-          <tr><td>Aislamiento con Docker real en Linux y macOS</td><td>Probado solo en Windows (Docker Desktop). La integración continua de Linux no se ha comprobado en verde sobre esta beta.</td></tr>
+          <tr><td>Aislamiento con Docker real en Linux y macOS</td><td>Probado en Windows (Docker Desktop) y, en la integración continua, en Ubuntu (2026-12-31). En el equipo Linux de una persona y en macOS, sin probar. Linux es experimental.</td></tr>
           <tr><td>OpenAI y Ollama con modelo real</td><td>Probados con dobles de prueba; sin ejecución real.</td></tr>
           <tr><td>Integraciones con GitHub, GitLab y Jira</td><td>Probadas solo contra servidores simulados.</td></tr>
           <tr><td>Flujo de integración continua</td><td>Nunca ejecutado en GitHub ni en GitLab.</td></tr>
@@ -482,7 +966,7 @@ const PAGES = {
       <table>
         <thead><tr><th>What</th><th>Status</th></tr></thead>
         <tbody>
-          <tr><td>Isolation with real Docker on Linux and macOS</td><td>Tested on Windows only (Docker Desktop). Linux continuous integration has not been seen green on this beta.</td></tr>
+          <tr><td>Isolation with real Docker on Linux and macOS</td><td>Tested on Windows (Docker Desktop) and, in continuous integration, on Ubuntu (2026-12-31). On a person's Linux computer and on macOS, untested. Linux is experimental.</td></tr>
           <tr><td>OpenAI and Ollama with a real model</td><td>Tested with test doubles; no real run.</td></tr>
           <tr><td>GitHub, GitLab and Jira integrations</td><td>Tested only against simulated servers.</td></tr>
           <tr><td>Continuous integration workflow</td><td>Never run on GitHub or GitLab.</td></tr>
@@ -551,7 +1035,7 @@ const PAGES = {
           <tr><td>Proveedores OpenAI y Ollama</td><td>Conformidad con dobles de prueba</td><td>Una ejecución con modelo real</td></tr>
           <tr><td>Integraciones GitHub, GitLab y Jira</td><td>Servidores simulados</td><td>Cuentas reales</td></tr>
           <tr><td>Instalación en otras herramientas</td><td>Pruebas automáticas; en parte y sin modelo en Codex CLI 0.172.0 y Gemini CLI 0.71.1</td><td>De principio a fin con un modelo en cualquiera. Cada herramienta recibe su variante (Claude Code: comandos, subagentes y hooks); el guardián por hooks se registra sin pedirlo en Claude Code, Codex, Antigravity y opencode y es opcional en el resto (falla abierto en varias)</td></tr>
-          <tr><td>Distribución</td><td>En npm, la 5.0.0-beta.3 (2026-12-28); la beta.4, preparada sin publicar</td><td>Revisión independiente; usuarios externos; integración continua de Linux comprobada en verde</td></tr>
+          <tr><td>Distribución</td><td>En npm, con la etiqueta <code>beta</code></td><td>Revisión independiente; usuarios externos</td></tr>
         </tbody>
       </table>
     `
@@ -588,7 +1072,7 @@ const PAGES = {
           <tr><td>OpenAI and Ollama providers</td><td>Conformance with test doubles</td><td>A run with a real model</td></tr>
           <tr><td>GitHub, GitLab and Jira integrations</td><td>Simulated servers</td><td>Real accounts</td></tr>
           <tr><td>Installation in other tools</td><td>Automated tests; partly, and without a model, in Codex CLI 0.172.0 and Gemini CLI 0.71.1</td><td>End to end with a model in any of them. Each tool receives its own variant (Claude Code: commands, subagents and hooks); the hooks-based guard is registered without asking in Claude Code, Codex, Antigravity and opencode and is optional in the rest (fails open in several)</td></tr>
-          <tr><td>Distribution</td><td>On npm, 5.0.0-beta.3 (2026-12-28); beta.4, prepared and not yet published</td><td>Independent review; external users; Linux continuous integration seen green</td></tr>
+          <tr><td>Distribution</td><td>On npm, under the <code>beta</code> tag</td><td>Independent review; external users</td></tr>
         </tbody>
       </table>
     `
@@ -605,6 +1089,10 @@ const PAGES = {
       <div class="callout warn">
         <p><strong>Estado de la fuente.</strong> <code>architecture.md</code> se revisó el 2026-12-30 contra la 5.0.0-beta.4, salvo el diagrama de componentes y las tablas de riesgos y de observabilidad, que son del 2026-11-10. Si algo difiere de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> o de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/referencia-cli.md">referencia-cli.md</a>, mandan esos.</p>
       </div>
+
+      <h2>Vista general</h2>
+      ${DIAGRAMAS.contexto.es}
+      <p>El camino de una tarea, la puerta de escritura y las reglas de <code>comprobar</code>, también en diagramas: <a href="#como-funciona">Cómo funciona</a>.</p>
 
       <h2>Dos formas de usarlo, un mismo contenido</h2>
       <p>Las dos superficies comparten los artefactos de <code>.sdd/</code> pero no el mecanismo de ejecución.</p>
@@ -705,6 +1193,10 @@ const PAGES = {
       <div class="callout warn">
         <p><strong>Status of the source.</strong> <code>architecture.md</code> was reviewed on 2026-12-30 against 5.0.0-beta.4, except the component diagram and the risk and observability tables, which are from 2026-11-10. If anything differs from <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a> or <a href="https://github.com/carlos060798/FORGE/blob/main/docs/referencia-cli.md">referencia-cli.md</a>, those prevail.</p>
       </div>
+
+      <h2>Overview</h2>
+      ${DIAGRAMAS.contexto.en}
+      <p>A task's path, the write gate and the rules of <code>comprobar</code>, also in diagrams: <a href="#como-funciona">How it works</a>.</p>
 
       <h2>Two ways to use it, one content</h2>
       <p>The two surfaces share the <code>.sdd/</code> artifacts but not the execution mechanism.</p>
@@ -1280,14 +1772,14 @@ const PAGES = {
     }
   },
   instalacion: {
-    seccion: "operate",
+    seccion: "start",
     es: {
       titulo: "Instalación y Primer Uso",
       html: `
       <h1>Instalación y Primer Uso</h1>
 
       <div class="callout warn">
-        <p><strong>Experimental.</strong> Publicar en npm es un paso aparte. Solo si <code>npm view fragua version</code> responde con un número y <code>npm view fragua repository.url</code> nombra <code>carlos060798/FORGE</code>, instala con <code>npm install -g fragua@beta</code>; si responde <code>E404</code>, el paquete no está publicado: instala desde el repositorio. Hoy npm da la 5.0.0-beta.3 (2026-12-28); la beta.4 está preparada y sin publicar, y se instala desde el repositorio. No uses la 5.0.0-beta.1: tiene un <a href="https://github.com/carlos060798/FORGE/blob/main/SECURITY.md">problema de seguridad</a>.</p>
+        <p><strong>Experimental.</strong> Publicar en npm es un paso aparte. Solo si <code>npm view fragua version</code> responde con un número y <code>npm view fragua repository.url</code> nombra <code>carlos060798/FORGE</code>, instala con <code>npm install -g fragua@beta</code>; si responde <code>E404</code>, el paquete no está publicado: instala desde el repositorio. Esta página describe la 5.0.0-beta.4 (2026-12-31). No uses la 5.0.0-beta.1: tiene un <a href="https://github.com/carlos060798/FORGE/blob/main/SECURITY.md">problema de seguridad</a>.</p>
       </div>
 
       <h2>Requisitos</h2>
@@ -1348,7 +1840,7 @@ fragua init --template saas-mvp    # SaaS mínimo</code></pre>
       <h1>Installation and First Use</h1>
 
       <div class="callout warn">
-        <p><strong>Experimental.</strong> Publishing to npm is a separate step. Only if <code>npm view fragua version</code> answers with a number and <code>npm view fragua repository.url</code> names <code>carlos060798/FORGE</code>, install with <code>npm install -g fragua@beta</code>; if it answers <code>E404</code>, the package is not published: install from the repository. Today npm gives 5.0.0-beta.3 (2026-12-28); beta.4 is prepared but not on npm yet, and installs from the repository. Do not use 5.0.0-beta.1: it has a <a href="https://github.com/carlos060798/FORGE/blob/main/SECURITY.md">security problem</a>.</p>
+        <p><strong>Experimental.</strong> Publishing to npm is a separate step. Only if <code>npm view fragua version</code> answers with a number and <code>npm view fragua repository.url</code> names <code>carlos060798/FORGE</code>, install with <code>npm install -g fragua@beta</code>; if it answers <code>E404</code>, the package is not published: install from the repository. This page describes 5.0.0-beta.4 (2026-12-31). Do not use 5.0.0-beta.1: it has a <a href="https://github.com/carlos060798/FORGE/blob/main/SECURITY.md">security problem</a>.</p>
       </div>
 
       <h2>Requirements</h2>
@@ -1656,7 +2148,7 @@ fragua config validate</code></pre>
       <p class="lead">Qué instalar y qué elegir al empezar: perfil, preset, dónde corren las pruebas, proveedor de modelos y herramienta de código. Una tabla por decisión, tomada de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/getting-started.md">getting-started.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/configuration.md">configuration.md</a> y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a>.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua es experimental.</strong> La 5.0.0-beta.4 (preparada, sin publicar; en npm está la 5.0.0-beta.3) es una beta pública experimental: no la uses en producción ni sobre código que no puedas perder. Si la pruebas, <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">cuenta qué te pasó</a>.</p>
+        <p><strong>Fragua es experimental.</strong> La 5.0.0-beta.4 (2026-12-31) es una beta pública experimental: no la uses en producción ni sobre código que no puedas perder. Si la pruebas, <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">cuenta qué te pasó</a>.</p>
       </div>
 
       <h2>Requisitos</h2>
@@ -1677,7 +2169,7 @@ fragua config validate</code></pre>
 cd FORGE
 npm install
 npm install -g .
-fragua --version   # la de la rama (npm: 5.0.0-beta.3)</code></pre>
+fragua --version   # 5.0.0-beta.4</code></pre>
       <p>En Windows, con la configuración que trae, PowerShell puede negarse a ejecutar <code>npm</code> y <code>fragua</code>: escribe <code>npm.cmd</code> y <code>fragua.cmd</code>, o usa el Símbolo del sistema. Sin instalar globalmente: <code>node /ruta/a/FORGE/cli/index.js &lt;orden&gt;</code>.</p>
 
       <h2>¿Construir o solo comprobar?</h2>
@@ -1735,7 +2227,7 @@ fragua doctor</code></pre>
       <p class="lead">What to install and what to choose when starting: profile, preset, where the tests run, model provider and coding tool. One table per decision, taken from <a href="https://github.com/carlos060798/FORGE/blob/main/docs/getting-started.md">getting-started.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/configuration.md">configuration.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a> (Spanish).</p>
 
       <div class="callout warn">
-        <p><strong>Fragua is experimental.</strong> 5.0.0-beta.4 (prepared, not yet on npm; npm has 5.0.0-beta.3) is a public experimental beta: do not use it in production or on code you cannot afford to lose. If you try it, <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">tell us what happened</a>.</p>
+        <p><strong>Fragua is experimental.</strong> 5.0.0-beta.4 (2026-12-31) is a public experimental beta: do not use it in production or on code you cannot afford to lose. If you try it, <a href="https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md">tell us what happened</a>.</p>
       </div>
 
       <h2>Requirements</h2>
@@ -1756,7 +2248,7 @@ fragua doctor</code></pre>
 cd FORGE
 npm install
 npm install -g .
-fragua --version   # the branch's version (npm: 5.0.0-beta.3)</code></pre>
+fragua --version   # 5.0.0-beta.4</code></pre>
       <p>On Windows, with the stock settings, PowerShell may refuse to run <code>npm</code> and <code>fragua</code>: type <code>npm.cmd</code> and <code>fragua.cmd</code>, or use the Command Prompt. Without installing globally: <code>node /path/to/FORGE/cli/index.js &lt;command&gt;</code>.</p>
 
       <h2>Build, or only check?</h2>
@@ -2020,7 +2512,7 @@ fragua defecto cerrar</code></pre>
       <p class="lead">Recorridos con órdenes y salidas reales, copiadas de la terminal sin modelo, sin clave y sin Docker. Salen de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBAR-EN-5-MINUTOS.md">PROBAR-EN-5-MINUTOS.md</a>, de <a href="https://github.com/carlos060798/FORGE/blob/main/README.md">README.md</a> y de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a>. «…» marca lo recortado o lo que cambia de una ejecución a otra.</p>
 
       <div class="callout warn">
-        <p><strong>Lo que enseñan y lo que no.</strong> Demuestran cómo se comporta la maquinaria, <strong>no la calidad del código que escribiría un modelo</strong>. Fragua es experimental: la 5.0.0-beta.4 (preparada, sin publicar; en npm está la 5.0.0-beta.3) es una beta pública experimental, sin ninguna tarea medida con un modelo real. En Windows, si PowerShell se niega a ejecutar <code>npm</code> o <code>fragua</code>, escribe <code>npm.cmd</code> y <code>fragua.cmd</code>, o usa el Símbolo del sistema.</p>
+        <p><strong>Lo que enseñan y lo que no.</strong> Demuestran cómo se comporta la maquinaria, <strong>no la calidad del código que escribiría un modelo</strong>. Fragua es experimental: la 5.0.0-beta.4 (2026-12-31) es una beta pública experimental, sin ninguna tarea medida con un modelo real. En Windows, si PowerShell se niega a ejecutar <code>npm</code> o <code>fragua</code>, escribe <code>npm.cmd</code> y <code>fragua.cmd</code>, o usa el Símbolo del sistema.</p>
       </div>
 
       <h2>Ejemplo 1 — Probar sin clave ni gasto (tiempo no medido)</h2>
@@ -2117,7 +2609,7 @@ npm uninstall -g fragua         # quita la orden de tu equipo (solo si la instal
       <p class="lead">Walkthroughs with real commands and outputs, copied from the terminal with no model, no key and no Docker. They come from <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PROBAR-EN-5-MINUTOS.md">PROBAR-EN-5-MINUTOS.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/README.md">README.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/QUE-ES-FRAGUA.md">QUE-ES-FRAGUA.md</a> (Spanish). «…» marks what was trimmed or what changes from one run to another. The program's own messages are in Spanish.</p>
 
       <div class="callout warn">
-        <p><strong>What they show and what they do not.</strong> They show how the machinery behaves, <strong>not the quality of the code a model would write</strong>. Fragua is experimental: 5.0.0-beta.4 (prepared, not yet on npm; npm has 5.0.0-beta.3) is a public experimental beta, with no task measured with a real model. On Windows, if PowerShell refuses to run <code>npm</code> or <code>fragua</code>, type <code>npm.cmd</code> and <code>fragua.cmd</code>, or use the Command Prompt.</p>
+        <p><strong>What they show and what they do not.</strong> They show how the machinery behaves, <strong>not the quality of the code a model would write</strong>. Fragua is experimental: 5.0.0-beta.4 (2026-12-31) is a public experimental beta, with no task measured with a real model. On Windows, if PowerShell refuses to run <code>npm</code> or <code>fragua</code>, type <code>npm.cmd</code> and <code>fragua.cmd</code>, or use the Command Prompt.</p>
       </div>
 
       <h2>Example 1 — Try it with no key and no spending (time not measured)</h2>
@@ -2230,8 +2722,8 @@ npm uninstall -g fragua         # removes the command from your computer (only i
       <table>
         <thead><tr><th>Subcomando</th><th>Qué hace</th></tr></thead>
         <tbody>
-          <tr><td><code>init</code></td><td>Instala Fragua en el proyecto actual para una o varias herramientas de código o, con <code>--global</code>, en sus carpetas personales. Opciones: <code>--ruta guiado|tecnico</code>, <code>--modo</code>, <code>--detalle</code>, <code>--template</code>, <code>--guided</code>, <code>--integracion &lt;clave[,clave]&gt;</code> (<code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>antigravity</code>, <code>copilot</code>, <code>cursor</code>, <code>windsurf</code>, <code>opencode</code>, <code>kiro</code>, <code>zed</code>, <code>goose</code>, <code>agents</code>, <code>generica</code>), <code>--carpeta-skills</code>, <code>--con-hooks</code>, <code>--sin-hooks</code>, <code>--con-mcp</code>, <code>--comprobar-al-terminar</code> (beta.4). Alias antiguos: <code>--perfil</code>, <code>--preset</code> y <code>--persona</code>. Una opción desconocida sale con 7 antes de escribir nada</td></tr>
-          <tr><td><code>update</code></td><td>Vuelve a copiar el núcleo (comandos, agentes, skills, hooks) sin tocar <code>.sdd/</code>. Nunca borra comandos ya instalados. Con <code>--comprobar-al-terminar</code> (beta.4) Claude Code o Codex comprueban el cambio cada vez que dicen que han terminado y, si falla o no está demostrado, lo reciben de vuelta, tres veces como mucho. Apagado por defecto; lo activa una persona. Sin probar en una sesión real</td></tr>
+          <tr><td><code>init</code></td><td>Instala Fragua en el proyecto actual para una o varias herramientas de código o, con <code>--global</code>, en sus carpetas personales. Opciones: <code>--ruta guiado|tecnico</code>, <code>--modo</code>, <code>--detalle</code>, <code>--template</code>, <code>--guided</code>, <code>--integracion &lt;clave[,clave]&gt;</code> (<code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>antigravity</code>, <code>copilot</code>, <code>cursor</code>, <code>windsurf</code>, <code>opencode</code>, <code>kiro</code>, <code>zed</code>, <code>goose</code>, <code>agents</code>, <code>generica</code>), <code>--carpeta-skills</code>, <code>--con-hooks</code>, <code>--sin-hooks</code>, <code>--con-mcp</code>, <code>--comprobar-al-terminar</code>. Alias antiguos: <code>--perfil</code>, <code>--preset</code> y <code>--persona</code>. Una opción desconocida sale con 7 antes de escribir nada</td></tr>
+          <tr><td><code>update</code></td><td>Vuelve a copiar el núcleo (comandos, agentes, skills, hooks) sin tocar <code>.sdd/</code>. Nunca borra comandos ya instalados. Con <code>--comprobar-al-terminar</code> Claude Code o Codex comprueban el cambio cada vez que dicen que han terminado y, si falla o no está demostrado, lo reciben de vuelta, tres veces como mucho. Apagado por defecto; lo activa una persona. Sin probar en una sesión real</td></tr>
           <tr><td><code>desinstalar</code></td><td>Quita Fragua de <strong>este</strong> proyecto en dos pasos: sin <code>--confirmar</code> solo enseña qué borraría, qué editaría y qué dejaría; con él borra solo lo que reconoce como suyo. <strong>Nunca toca <code>.sdd/</code></strong></td></tr>
           <tr><td><code>doctor</code></td><td>Diagnostica la instalación: plugin, proyecto, configuración, hooks, MCP, panel, aislamiento, integraciones y proveedor de modelos. Sale con 0 aunque encuentre problemas; <code>--estricto</code> sale con 1</td></tr>
           <tr><td><code>config</code></td><td><code>show</code>, <code>get</code>, <code>set</code> y <code>validate</code> sobre <code>.sdd/sdd.config.yaml</code>, con un analizador por líneas</td></tr>
@@ -2239,13 +2731,13 @@ npm uninstall -g fragua         # removes the command from your computer (only i
           <tr><td><code>step</code></td><td>Avanza el pipeline al paso indicado, sin modelo. <code>code</code> exige una prueba en rojo registrada; <code>done</code>, ninguna tarea abierta y una verificación en verde. <code>--force --motivo "…"</code> las omite y deja un evento firmado</td></tr>
           <tr><td><code>aprobar</code></td><td><code>spec</code>, <code>delegacion</code> y <code>modo</code>. Exige un <strong>terminal interactivo real</strong> y teclear un código de un solo uso; no existe opción para saltarlo</td></tr>
           <tr><td><code>run</code>, <code>resume</code></td><td>Ejecutan las tareas del proyecto y retoman lo interrumpido o lo que espera una decisión (<code>--decision continuar|aceptar|abortar</code>; en la beta.4, también <code>--nota</code> para dar un dato que falta). <code>aceptar</code>, <code>--nota</code> y <code>--presupuesto-extra</code> exigen a una persona, con terminal y código. En <code>run</code>: <code>--tasks</code>, <code>--copia</code> o <code>--sin-copia</code> y <code>--ver-contexto</code>, que enseña sin gastar lo que recibirán los agentes. Pueden gastar dinero: tope de la sesión 2,00 USD por defecto</td></tr>
-          <tr><td><code>comprobar</code></td><td>Dice si las pruebas demuestran un cambio: fallan sin él, pasan con él y notan un error puesto a propósito. Sin modelo y en Docker; con <code>--sin-aislar</code> (beta.4), en tu equipo y con tus permisos, si lo confirmas tú con un código. Sin <code>--desde</code> elige con qué comparar y lo dice. Un aviso grave (pruebas borradas o saltadas, líneas nuevas sin ejecutar, menos de la mitad de los errores detectados…) da «NO CONCLUYENTE» y código 1; una persona puede aceptarlo con <code>--aceptar-avisos "&lt;por qué&gt;"</code>. Instala las versiones del archivo de bloqueo (npm, pnpm, Yarn, Bun, uv o Poetry) y admite repositorios con varios paquetes de Node</td></tr>
-          <tr><td><code>pedido</code> (beta.4)</td><td>Lo que pediste frente a lo que se comprobó, criterio a criterio. Con <code>--probar</code> usa la aplicación en tu Chrome, Edge o Chromium</td></tr>
-          <tr><td><code>ejemplos</code> (beta.4)</td><td>Acordar y firmar, antes del cambio, qué tiene que salir con unos datos; si el código no lo da, el cambio se rechaza. <code>anadir</code> y <code>firmar</code>, solo una persona. JavaScript, TypeScript y Python</td></tr>
-          <tr><td><code>defecto</code> (beta.4)</td><td>Arreglar un fallo sin plan ni tareas: se cierra con una prueba que falla antes y pasa después, y con la firma de una persona. <code>nuevo</code>, <code>cerrar</code> y <code>firmar</code></td></tr>
-          <tr><td><code>vigente</code> (beta.4)</td><td>Los requisitos que rigen hoy, por áreas, en <code>.sdd/VIGENTE.md</code>. No comprueba que el código los siga cumpliendo. Con <code>--comprobar</code> no escribe y sale con 1 si no está al día</td></tr>
-          <tr><td><code>copia</code> (beta.4)</td><td>Lo construido con <code>fragua run --copia</code>, en una rama propia de Git: ver qué cambió, traerlo (<code>traer</code>) o descartarlo (<code>descartar</code>); solo tú</td></tr>
-          <tr><td><code>abrir</code>, <code>versiones</code>, <code>volver</code>, <code>preparar-publicacion</code> (beta.4)</td><td>Ver lo construido en el navegador; guardar puntos y volver a ellos; dejar una carpeta limpia con los pasos para publicar, sin publicar nada</td></tr>
+          <tr><td><code>comprobar</code></td><td>Dice si las pruebas demuestran un cambio: fallan sin él, pasan con él y notan un error puesto a propósito. Sin modelo y en Docker; con <code>--sin-aislar</code>, en tu equipo y con tus permisos, si lo confirmas tú con un código. Sin <code>--desde</code> elige con qué comparar y lo dice. Un aviso grave (pruebas borradas o saltadas, líneas nuevas sin ejecutar, menos de la mitad de los errores detectados…) da «NO CONCLUYENTE» y código 1; una persona puede aceptarlo con <code>--aceptar-avisos "&lt;por qué&gt;"</code>. Instala las versiones del archivo de bloqueo (npm, pnpm, Yarn, Bun, uv o Poetry) y admite repositorios con varios paquetes de Node</td></tr>
+          <tr><td><code>pedido</code></td><td>Lo que pediste frente a lo que se comprobó, criterio a criterio. Con <code>--probar</code> usa la aplicación en tu Chrome, Edge o Chromium</td></tr>
+          <tr><td><code>ejemplos</code></td><td>Acordar y firmar, antes del cambio, qué tiene que salir con unos datos; si el código no lo da, el cambio se rechaza. <code>anadir</code> y <code>firmar</code>, solo una persona. JavaScript, TypeScript y Python</td></tr>
+          <tr><td><code>defecto</code></td><td>Arreglar un fallo sin plan ni tareas: se cierra con una prueba que falla antes y pasa después, y con la firma de una persona. <code>nuevo</code>, <code>cerrar</code> y <code>firmar</code></td></tr>
+          <tr><td><code>vigente</code></td><td>Los requisitos que rigen hoy, por áreas, en <code>.sdd/VIGENTE.md</code>. No comprueba que el código los siga cumpliendo. Con <code>--comprobar</code> no escribe y sale con 1 si no está al día</td></tr>
+          <tr><td><code>copia</code></td><td>Lo construido con <code>fragua run --copia</code>, en una rama propia de Git: ver qué cambió, traerlo (<code>traer</code>) o descartarlo (<code>descartar</code>); solo tú</td></tr>
+          <tr><td><code>abrir</code>, <code>versiones</code>, <code>volver</code>, <code>preparar-publicacion</code></td><td>Ver lo construido en el navegador; guardar puntos y volver a ellos; dejar una carpeta limpia con los pasos para publicar, sin publicar nada</td></tr>
           <tr><td><code>verificar</code></td><td>Veredicto de las pruebas del proyecto en un contenedor aislado, <strong>sin llamar a ningún modelo</strong>. No existe opción para ejecutar sin aislamiento. Opciones: <code>--registrar</code>, <code>--rojo-desde</code>, <code>--mutacion</code>, <code>--comprobar-evidencia</code>, <code>--comprobar-aprobaciones</code>, <code>--criterios</code>, <code>--informe-entrega</code>, <code>--revision-estatica</code>, <code>--pantalla-vista</code>, <code>--garantias</code>, <code>--exigir-informes</code>, <code>--aceptar-avisos</code></td></tr>
           <tr><td><code>comprobar-sitio</code></td><td>Comprueba un sitio estático <strong>leyéndolo</strong>: no ejecuta nada del sitio, no usa red y no llama a ningún modelo. <code>--responder</code> te pregunta lo que solo puede mirar una persona</td></tr>
           <tr><td><code>diseno</code></td><td><code>comprobar</code> revisa sin modelo ni red el diseño guardado en <code>.sdd/diseno/</code>; <code>pagina</code> monta una página para enseñarlo antes de construir</td></tr>
@@ -2324,8 +2816,8 @@ npm uninstall -g fragua         # removes the command from your computer (only i
       <table>
         <thead><tr><th>Subcommand</th><th>What it does</th></tr></thead>
         <tbody>
-          <tr><td><code>init</code></td><td>Installs Fragua in the current project for one or several coding tools or, with <code>--global</code>, in their personal folders. Options: <code>--ruta guiado|tecnico</code>, <code>--modo</code>, <code>--detalle</code>, <code>--template</code>, <code>--guided</code>, <code>--integracion &lt;key[,key]&gt;</code> (<code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>antigravity</code>, <code>copilot</code>, <code>cursor</code>, <code>windsurf</code>, <code>opencode</code>, <code>kiro</code>, <code>zed</code>, <code>goose</code>, <code>agents</code>, <code>generica</code>), <code>--carpeta-skills</code>, <code>--con-hooks</code>, <code>--sin-hooks</code>, <code>--con-mcp</code>, <code>--comprobar-al-terminar</code> (beta.4). Old aliases: <code>--perfil</code>, <code>--preset</code> and <code>--persona</code>. An unknown option exits with 7 before writing anything</td></tr>
-          <tr><td><code>update</code></td><td>Copies the core again (commands, agents, skills, hooks) without touching <code>.sdd/</code>. It never deletes commands already installed. With <code>--comprobar-al-terminar</code> (beta.4) Claude Code or Codex check the change every time they say they have finished and, if it fails or is not proven, get it back, three times at most. Off by default; a person turns it on. Not tried in a real session</td></tr>
+          <tr><td><code>init</code></td><td>Installs Fragua in the current project for one or several coding tools or, with <code>--global</code>, in their personal folders. Options: <code>--ruta guiado|tecnico</code>, <code>--modo</code>, <code>--detalle</code>, <code>--template</code>, <code>--guided</code>, <code>--integracion &lt;key[,key]&gt;</code> (<code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>antigravity</code>, <code>copilot</code>, <code>cursor</code>, <code>windsurf</code>, <code>opencode</code>, <code>kiro</code>, <code>zed</code>, <code>goose</code>, <code>agents</code>, <code>generica</code>), <code>--carpeta-skills</code>, <code>--con-hooks</code>, <code>--sin-hooks</code>, <code>--con-mcp</code>, <code>--comprobar-al-terminar</code>. Old aliases: <code>--perfil</code>, <code>--preset</code> and <code>--persona</code>. An unknown option exits with 7 before writing anything</td></tr>
+          <tr><td><code>update</code></td><td>Copies the core again (commands, agents, skills, hooks) without touching <code>.sdd/</code>. It never deletes commands already installed. With <code>--comprobar-al-terminar</code> Claude Code or Codex check the change every time they say they have finished and, if it fails or is not proven, get it back, three times at most. Off by default; a person turns it on. Not tried in a real session</td></tr>
           <tr><td><code>desinstalar</code></td><td>Removes Fragua from <strong>this</strong> project in two steps: without <code>--confirmar</code> it only shows what it would delete, edit and leave; with it, it deletes only what it recognizes as its own. <strong>It never touches <code>.sdd/</code></strong></td></tr>
           <tr><td><code>doctor</code></td><td>Diagnoses the installation: plugin, project, configuration, hooks, MCP, panel, isolation, integrations and model provider. It exits with 0 even if it finds problems; <code>--estricto</code> exits with 1</td></tr>
           <tr><td><code>config</code></td><td><code>show</code>, <code>get</code>, <code>set</code> and <code>validate</code> on <code>.sdd/sdd.config.yaml</code>, with a line-based parser</td></tr>
@@ -2333,13 +2825,13 @@ npm uninstall -g fragua         # removes the command from your computer (only i
           <tr><td><code>step</code></td><td>Advances the pipeline to the given step, with no model. <code>code</code> requires a recorded failing test; <code>done</code>, no open task and a passing verification. <code>--force --motivo "…"</code> skips them and leaves a signed event</td></tr>
           <tr><td><code>aprobar</code></td><td><code>spec</code>, <code>delegacion</code> and <code>modo</code>. It requires a <strong>real interactive terminal</strong> and typing a one-time code; there is no option to skip it</td></tr>
           <tr><td><code>run</code>, <code>resume</code></td><td>Run the project's tasks and resume what was interrupted or what awaits a decision (<code>--decision continuar|aceptar|abortar</code>; in beta.4, also <code>--nota</code> to supply missing information). <code>aceptar</code>, <code>--nota</code> and <code>--presupuesto-extra</code> require a person, with a terminal and a code. In <code>run</code>: <code>--tasks</code>, <code>--copia</code> or <code>--sin-copia</code> and <code>--ver-contexto</code>, which shows what the agents will receive without spending. They can spend money: session cap 2.00 USD by default</td></tr>
-          <tr><td><code>comprobar</code></td><td>Says whether the tests prove a change: they fail without it, pass with it and notice an error planted on purpose. No model, in Docker; with <code>--sin-aislar</code> (beta.4), on your computer and with your permissions, if you confirm it with a code. Without <code>--desde</code> it chooses what to compare against and says so. A serious warning (tests deleted or skipped, new lines not run, fewer than half of the errors detected…) gives «NO CONCLUYENTE» (inconclusive) and code 1; a person can accept it with <code>--aceptar-avisos "&lt;why&gt;"</code>. It installs the versions in the lockfile (npm, pnpm, Yarn, Bun, uv or Poetry) and supports repositories with several Node packages</td></tr>
-          <tr><td><code>pedido</code> (beta.4)</td><td>What you asked for against what was checked, criterion by criterion. With <code>--probar</code> it uses the application in your Chrome, Edge or Chromium</td></tr>
-          <tr><td><code>ejemplos</code> (beta.4)</td><td>Agree and sign, before the change, what must come out for given data; if the code does not give it, the change is rejected. <code>anadir</code> and <code>firmar</code>, only a person. JavaScript, TypeScript and Python</td></tr>
-          <tr><td><code>defecto</code> (beta.4)</td><td>Fix a bug with no plan or tasks: it closes with a test that fails before and passes after, and with a person's signature. <code>nuevo</code>, <code>cerrar</code> and <code>firmar</code></td></tr>
-          <tr><td><code>vigente</code> (beta.4)</td><td>The requirements that apply today, by area, in <code>.sdd/VIGENTE.md</code>. It does not check that the code still meets them. With <code>--comprobar</code> it writes nothing and exits with 1 if it is out of date</td></tr>
-          <tr><td><code>copia</code> (beta.4)</td><td>What was built with <code>fragua run --copia</code>, on its own Git branch: see what changed, bring it in (<code>traer</code>) or discard it (<code>descartar</code>); only you</td></tr>
-          <tr><td><code>abrir</code>, <code>versiones</code>, <code>volver</code>, <code>preparar-publicacion</code> (beta.4)</td><td>See what was built in the browser; save points and return to them; leave a clean folder with the steps to publish, without publishing anything</td></tr>
+          <tr><td><code>comprobar</code></td><td>Says whether the tests prove a change: they fail without it, pass with it and notice an error planted on purpose. No model, in Docker; with <code>--sin-aislar</code>, on your computer and with your permissions, if you confirm it with a code. Without <code>--desde</code> it chooses what to compare against and says so. A serious warning (tests deleted or skipped, new lines not run, fewer than half of the errors detected…) gives «NO CONCLUYENTE» (inconclusive) and code 1; a person can accept it with <code>--aceptar-avisos "&lt;why&gt;"</code>. It installs the versions in the lockfile (npm, pnpm, Yarn, Bun, uv or Poetry) and supports repositories with several Node packages</td></tr>
+          <tr><td><code>pedido</code></td><td>What you asked for against what was checked, criterion by criterion. With <code>--probar</code> it uses the application in your Chrome, Edge or Chromium</td></tr>
+          <tr><td><code>ejemplos</code></td><td>Agree and sign, before the change, what must come out for given data; if the code does not give it, the change is rejected. <code>anadir</code> and <code>firmar</code>, only a person. JavaScript, TypeScript and Python</td></tr>
+          <tr><td><code>defecto</code></td><td>Fix a bug with no plan or tasks: it closes with a test that fails before and passes after, and with a person's signature. <code>nuevo</code>, <code>cerrar</code> and <code>firmar</code></td></tr>
+          <tr><td><code>vigente</code></td><td>The requirements that apply today, by area, in <code>.sdd/VIGENTE.md</code>. It does not check that the code still meets them. With <code>--comprobar</code> it writes nothing and exits with 1 if it is out of date</td></tr>
+          <tr><td><code>copia</code></td><td>What was built with <code>fragua run --copia</code>, on its own Git branch: see what changed, bring it in (<code>traer</code>) or discard it (<code>descartar</code>); only you</td></tr>
+          <tr><td><code>abrir</code>, <code>versiones</code>, <code>volver</code>, <code>preparar-publicacion</code></td><td>See what was built in the browser; save points and return to them; leave a clean folder with the steps to publish, without publishing anything</td></tr>
           <tr><td><code>verificar</code></td><td>Verdict of the project's tests in an isolated container, <strong>without calling any model</strong>. There is no option to run without isolation. Options: <code>--registrar</code>, <code>--rojo-desde</code>, <code>--mutacion</code>, <code>--comprobar-evidencia</code>, <code>--comprobar-aprobaciones</code>, <code>--criterios</code>, <code>--informe-entrega</code>, <code>--revision-estatica</code>, <code>--pantalla-vista</code>, <code>--garantias</code>, <code>--exigir-informes</code>, <code>--aceptar-avisos</code></td></tr>
           <tr><td><code>comprobar-sitio</code></td><td>Checks a static site <strong>by reading it</strong>: it runs nothing from the site, uses no network and calls no model. <code>--responder</code> asks you what only a person can look at</td></tr>
           <tr><td><code>diseno</code></td><td><code>comprobar</code> checks, with no model or network, the design saved in <code>.sdd/diseno/</code>; <code>pagina</code> builds a page to show it before building</td></tr>
@@ -2631,7 +3123,7 @@ Instrucciones para el modelo...</code></pre>
       <p class="lead">Con qué servicios externos se puede conectar Fragua: su propio servidor MCP, los MCP de tu herramienta de código y las integraciones con GitHub, GitLab y Jira. Resume <a href="https://github.com/carlos060798/FORGE/blob/main/docs/INTEGRACIONES.md">INTEGRACIONES.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/integraciones-externas.md">integraciones-externas.md</a> y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/servidor-mcp.md">servidor-mcp.md</a>.</p>
 
       <div class="callout warn">
-        <p><strong>Todo probado solo contra dobles.</strong> Las integraciones con GitHub, GitLab y Jira están implementadas en código, <strong>apagadas por defecto</strong> y probadas solo contra servidores simulados; ninguna operación se ha ejecutado contra una cuenta real. Las skills <code>github-connect</code> y <code>vercel-deploy</code> se probaron con dobles, no contra los servicios, y sin probar en una herramienta real. Fragua es experimental: la 5.0.0-beta.4 (preparada, sin publicar; en npm está la 5.0.0-beta.3) es una beta pública experimental.</p>
+        <p><strong>Todo probado solo contra dobles.</strong> Las integraciones con GitHub, GitLab y Jira están implementadas en código, <strong>apagadas por defecto</strong> y probadas solo contra servidores simulados; ninguna operación se ha ejecutado contra una cuenta real. Las skills <code>github-connect</code> y <code>vercel-deploy</code> se probaron con dobles, no contra los servicios, y sin probar en una herramienta real. Fragua es experimental: la 5.0.0-beta.4 (2026-12-31) es una beta pública experimental.</p>
       </div>
 
       <h2>Tres cosas distintas</h2>
@@ -2733,7 +3225,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <p class="lead">Which external services Fragua can connect with: its own MCP server, the MCPs of your coding tool and the integrations with GitHub, GitLab and Jira. It summarizes <a href="https://github.com/carlos060798/FORGE/blob/main/docs/INTEGRACIONES.md">INTEGRACIONES.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/integraciones-externas.md">integraciones-externas.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/servidor-mcp.md">servidor-mcp.md</a> (Spanish).</p>
 
       <div class="callout warn">
-        <p><strong>Everything tested only against doubles.</strong> The GitHub, GitLab and Jira integrations are implemented in code, <strong>off by default</strong> and tested only against simulated servers; no operation has been run against a real account. The <code>github-connect</code> and <code>vercel-deploy</code> skills were tested with doubles, not against the services, and not in a real tool. Fragua is experimental: 5.0.0-beta.4 (prepared, not yet on npm; npm has 5.0.0-beta.3) is a public experimental beta.</p>
+        <p><strong>Everything tested only against doubles.</strong> The GitHub, GitLab and Jira integrations are implemented in code, <strong>off by default</strong> and tested only against simulated servers; no operation has been run against a real account. The <code>github-connect</code> and <code>vercel-deploy</code> skills were tested with doubles, not against the services, and not in a real tool. Fragua is experimental: 5.0.0-beta.4 (2026-12-31) is a public experimental beta.</p>
       </div>
 
       <h2>Three different things</h2>
@@ -2838,7 +3330,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <p class="lead">Por dónde empezar y qué falta por hacer, ordenado como lo ordena el proyecto. Resume <a href="https://github.com/carlos060798/FORGE/blob/main/docs/0-INDICE.md">0-INDICE.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/roadmap.md">roadmap.md</a> y <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">PLAN-DE-MEJORAS.md</a>. Si algo difiere de <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>, manda ese documento.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua es experimental.</strong> Es una beta pública experimental (5.0.0-beta.4, preparada y sin publicar; en npm está la 5.0.0-beta.3) mantenida por una sola persona, sin soporte garantizado. Las órdenes, los archivos y los formatos pueden cambiar de una versión a la siguiente. No la uses en producción ni sobre código que no tengas guardado en otro sitio. La hoja de ruta es una lista de intenciones, <strong>sin fechas ni promesas</strong>.</p>
+        <p><strong>Fragua es experimental.</strong> Es una beta pública experimental (5.0.0-beta.4, del 2026-12-31) mantenida por una sola persona, sin soporte garantizado. Las órdenes, los archivos y los formatos pueden cambiar de una versión a la siguiente. No la uses en producción ni sobre código que no tengas guardado en otro sitio. La hoja de ruta es una lista de intenciones, <strong>sin fechas ni promesas</strong>.</p>
       </div>
 
       <h2>Cómo empezar: la ruta recomendada</h2>
@@ -2865,7 +3357,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
           <tr><td>GitHub, GitLab y Jira</td><td>Solo contra servicios simulados; ninguna cuenta real</td></tr>
           <tr><td>Camino para quien no programa</td><td>No se ha probado con personas</td></tr>
           <tr><td>Revisión independiente</td><td>No la hay para esta beta</td></tr>
-          <tr><td>Publicación en npm</td><td>La 5.0.0-beta.3, desde el 2026-12-28. La beta.4 está preparada y sin publicar; repite <code>npm view fragua version</code> el día que quieras instalarla</td></tr>
+          <tr><td>Publicación en npm</td><td>La versión que describe este sitio es la 5.0.0-beta.4 (2026-12-31). Repite <code>npm view fragua version</code> el día que quieras instalarla</td></tr>
           <tr><td>Equipos de varias personas</td><td>No hay funciones de equipo</td></tr>
         </tbody>
       </table>
@@ -2875,7 +3367,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <ol>
         <li><strong>CI verde en Linux y Windows (en curso).</strong> Hay trabajos de integración continua escritos. Falta comprobar la CI de GitHub en Linux sobre los commits de la beta; leer sus registros exige la sesión del dueño.</li>
         <li><strong>Puerta de entrada corta (en curso).</strong> Perfil de instalación <code>esencial</code>, preajuste <code>lean</code> por defecto y un «Siguiente paso» en el diagnóstico. Falta medir con personas cuánto se tarda: el objetivo es 15 minutos y nunca se ha medido.</li>
-        <li><strong>Beta publicada con la etiqueta <code>beta</code>.</strong> La 5.0.0-beta.3 está en npm; la beta.4, preparada. Publicar y anunciar son pasos del dueño. La beta sale con una brecha declarada: no existe un conjunto de tareas reales con su tasa de éxito ni la comparación del gasto calculado con el facturado.</li>
+        <li><strong>Beta publicada con la etiqueta <code>beta</code>.</strong> Este sitio describe la 5.0.0-beta.4. Publicar y anunciar son pasos del dueño. La beta sale con una brecha declarada: no existe un conjunto de tareas reales con su tasa de éxito ni la comparación del gasto calculado con el facturado.</li>
         <li><strong>Uso real (planificado).</strong> Usar Fragua en proyectos reales, anotar tiempo, gasto y fallos con datos y publicar los resultados sean cuales sean. Hay una <a href="https://github.com/carlos060798/FORGE/blob/main/docs/uso-real/PLANTILLA.md">plantilla de registro</a>.</li>
       </ol>
       <h3>Agnosticismo del anfitrión (en curso, sin destinos nuevos)</h3>
@@ -2920,7 +3412,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <p class="lead">Where to start and what is still to do, ordered the way the project orders it. It summarizes <a href="https://github.com/carlos060798/FORGE/blob/main/docs/0-INDICE.md">0-INDICE.md</a>, <a href="https://github.com/carlos060798/FORGE/blob/main/docs/roadmap.md">roadmap.md</a> and <a href="https://github.com/carlos060798/FORGE/blob/main/docs/PLAN-DE-MEJORAS.md">PLAN-DE-MEJORAS.md</a> (Spanish). If anything differs from <a href="https://github.com/carlos060798/FORGE/blob/main/docs/ESTADO-ACTUAL.md">ESTADO-ACTUAL.md</a>, that document prevails.</p>
 
       <div class="callout warn">
-        <p><strong>Fragua is experimental.</strong> It is a public experimental beta (5.0.0-beta.4, not yet on npm; npm has 5.0.0-beta.3) maintained by one person, with no guaranteed support. Commands, files and formats may change from one version to the next. Do not use it in production or on code you have not saved elsewhere. The roadmap is a list of intentions, <strong>with no dates or promises</strong>.</p>
+        <p><strong>Fragua is experimental.</strong> It is a public experimental beta (5.0.0-beta.4, 2026-12-31) maintained by one person, with no guaranteed support. Commands, files and formats may change from one version to the next. Do not use it in production or on code you have not saved elsewhere. The roadmap is a list of intentions, <strong>with no dates or promises</strong>.</p>
       </div>
 
       <h2>How to start: the recommended route</h2>
@@ -2947,7 +3439,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
           <tr><td>GitHub, GitLab and Jira</td><td>Only against simulated services; no real account</td></tr>
           <tr><td>Path for people who do not program</td><td>Not tested with people</td></tr>
           <tr><td>Independent review</td><td>There is none for this beta</td></tr>
-          <tr><td>npm publication</td><td>5.0.0-beta.3, since 2026-12-28. Beta.4 is prepared but not on npm yet; repeat <code>npm view fragua version</code> the day you want to install it</td></tr>
+          <tr><td>npm publication</td><td>This site describes 5.0.0-beta.4 (2026-12-31). Repeat <code>npm view fragua version</code> the day you want to install it</td></tr>
           <tr><td>Multi-person teams</td><td>No team features</td></tr>
         </tbody>
       </table>
@@ -2957,7 +3449,7 @@ fragua integraciones aprobar &lt;id&gt; --huella &lt;huella&gt;</code></pre>
       <ol>
         <li><strong>Green CI on Linux and Windows (in progress).</strong> Continuous-integration jobs are written. What is missing is checking GitHub's CI on Linux over the beta commits; reading its logs needs the owner's session.</li>
         <li><strong>Short entry door (in progress).</strong> The <code>esencial</code> install profile, the <code>lean</code> preset by default and a "next step" in the diagnosis. What is missing is measuring with people how long it takes: the goal is 15 minutes and it has never been measured.</li>
-        <li><strong>Beta published with the <code>beta</code> tag.</strong> 5.0.0-beta.3 is on npm; beta.4 is prepared. Publishing and announcing are the owner's steps. The beta goes out with a declared gap: there is no set of real tasks with its success rate, nor a comparison of estimated against billed cost.</li>
+        <li><strong>Beta published with the <code>beta</code> tag.</strong> This site describes 5.0.0-beta.4. Publishing and announcing are the owner's steps. The beta goes out with a declared gap: there is no set of real tasks with its success rate, nor a comparison of estimated against billed cost.</li>
         <li><strong>Real use (planned).</strong> Use Fragua on real projects, record time, cost and failures with data, and publish the results whatever they are. There is a <a href="https://github.com/carlos060798/FORGE/blob/main/docs/uso-real/PLANTILLA.md">logging template</a>.</li>
       </ol>
       <h3>Host agnosticism (in progress, no new targets)</h3>

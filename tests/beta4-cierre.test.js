@@ -163,7 +163,7 @@ describe("CA-001-04: las instrucciones de diseño pasan su comprobación", () =>
   });
 });
 
-describe("CA-001-05: la versión es una sola y no se da por publicada", () => {
+describe("CA-001-05: la versión es una sola y los textos no la dan por pendiente", () => {
   const version = JSON.parse(leer("package.json")).version;
   test("manifiestos, bloqueo y sitio coinciden", () => {
     assert.equal(version, "5.0.0-beta.4");
@@ -172,11 +172,11 @@ describe("CA-001-05: la versión es una sola y no se da por publicada", () => {
     const mercado = JSON.parse(leer(".claude-plugin/marketplace.json"));
     assert.equal(mercado.metadata.version, version);
     assert.equal(mercado.plugins[0].version, version);
-    assert.match(leer("CHANGELOG.md"), /^## \[5\.0\.0-beta\.4\] — preparada, sin publicar$/m);
+    assert.match(leer("CHANGELOG.md"), /^## \[5\.0\.0-beta\.4\] — 2026-12-31$/m);
   });
-  test("ningún texto dice que la beta.4 está publicada ni que la beta.3 no lo está", () => {
+  test("ningún texto dice que la beta.4 está sin publicar ni que la beta.3 no lo está", () => {
     for (const f of ["README.md", "README.en.md", "docs/INSTALAR.md", "docs/referencia-cli.md", "docs/architecture.md", "docs/ESTADO-ACTUAL.md", "docs/CASOS-DE-USO.md", "docs-site/assets/data.js", "docs/api-http.md", "docs/TROUBLESHOOTING.md", "docs/CAMINO-LIGERO.md", "docs/servidor-mcp.md", "docs/USO-EN-OTRAS-HERRAMIENTAS.md"]) {
-      assert.doesNotMatch(leer(f), /beta\.4,? (publicada|está en npm|published)|beta\.3 (aún no( está publicada)?\)|aún no está publicada|no está publicada)/i, f);
+      assert.doesNotMatch(leer(f), /beta\.4`?\*{0,2}[^.;\n]{0,40}(sin publicar|not published|not yet on npm)|beta\.3 (aún no( está publicada)?\)|aún no está publicada|no está publicada)/i, f);
     }
   });
 });

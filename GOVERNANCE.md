@@ -63,6 +63,6 @@ Estas decisiones no están tomadas; este documento no las inventa:
 - A quién se denuncia una conducta del propio mantenedor mientras sea único.
 - Un plazo o política de respuesta a PRs e incidencias, si el dueño quiere comprometerse a alguno.
 - El plan de continuidad si el mantenedor deja de estar disponible (por ejemplo, transferir el repositorio).
-- Cuándo se publica la 5.0.0-beta.4 en npm, donde está la beta.3 (ver [docs/roadmap.md](docs/roadmap.md)).
+- Cuándo se publica cada versión en npm (ver [docs/roadmap.md](docs/roadmap.md)).
 - Si la aprobación por delegación se define (con límites y ratificación) o se prohíbe, y qué se hace con las once especificaciones que hoy figuran así.
 - Qué ADR en propuesta se aceptan (61 el 2026-12-30).

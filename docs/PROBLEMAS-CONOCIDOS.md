@@ -1,6 +1,6 @@
 # Problemas conocidos
 
-> Fecha: **2026-12-30**. Las entradas sin fecha se escribieron para la 5.0.0-beta.1 (2026-12-06); lo hallado en la beta.3 y la beta.4 está al principio. La publicada en npm es la 5.0.0-beta.3 (2026-12-28); la 5.0.0-beta.4, la de este repositorio, está preparada y sin publicar.
+> Fecha: **2026-12-30**. Las entradas sin fecha se escribieron para la 5.0.0-beta.1 (2026-12-06); lo hallado en la beta.3 y la beta.4 está al principio. La última versión es la 5.0.0-beta.4 (2026-12-31).
 > Revisada el 2026-12-05 contra el árbol que parte del commit `c99422e`. Donde dice «comprobado» o «leído» el 2026-12-05 se miró de nuevo en el código; lo demás conserva su evidencia y su fecha y **no se ha repetido**. Una corrección que entre después puede dejar atrás alguna entrada.
 > El 2026-12-06 se añadieron límites que ya estaban en el código y no constaban aquí; cada uno dice qué archivo se leyó ese día. No cambió ningún comportamiento.
 > Las cifras de pruebas, con su commit, están en [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md). Lo corregido se marca como corregido o pasa a la sección 10.
@@ -726,7 +726,7 @@ El motor clásico ya no existe; lo que sigue describe la versión anterior. Hoy 
 
 - **Qué pasa.** El paquete de esta versión se llama `fragua`, igual que la única orden que instala, y se publicó en npm el 2026-12-07. En npm hay otro paquete llamado `forge`, que no es este, y `forja-mvp` es el paquete antiguo, con las versiones 4.x y **sin las correcciones de la beta**.
 - **A quién afecta.** A quien copie instrucciones antiguas.
-- **Cómo evitarlo hoy.** Instala `fragua` desde npm (la 5.0.0-beta.3) tras mirar `npm view fragua repository.url`, o desde el repositorio, que trae la beta.4: clónalo y ejecuta `npm install` y después `npm install -g .` (el README, «Instalación»). No instales `forja-mvp` ni uses `npx forge`.
+- **Cómo evitarlo hoy.** Instala `fragua` desde npm tras mirar `npm view fragua repository.url`, o desde el repositorio: clónalo y ejecuta `npm install` y después `npm install -g .` (el README, «Instalación»). No instales `forja-mvp` ni uses `npx forge`.
 - **Evidencia.** `package.json` (`name`, `bin`); `npm view fragua version` el 2026-12-05, antes de publicarse.
 
 ---

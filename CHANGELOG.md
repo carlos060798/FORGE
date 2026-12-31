@@ -7,9 +7,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ## [Unreleased]
 
-## [5.0.0-beta.4] — preparada, sin publicar
-
-> No está en npm: la última publicada es la 5.0.0-beta.3 (2026-12-28). Publicarla es un paso de la persona titular.
+## [5.0.0-beta.4] — 2026-12-31
 
 Corregido tras la evaluación completa del 2026-12-30:
 

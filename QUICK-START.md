@@ -7,7 +7,7 @@
 > Tipo: Tutorial
 > Última revisión: 2026-12-30, contra el código de la 5.0.0-beta.4 (pasos, requisitos, instalación, órdenes, proveedores y mensajes). No se ejecutó `npm install -g` ni ninguna llamada a un modelo
 
-Fragua es un framework de desarrollo guiado por especificaciones en español: una persona aprueba la especificación, otro rol escribe las pruebas, el veredicto lo da el código de salida y un tope de gasto limita las llamadas al modelo. Referencia: Claude Code en Windows; las demás herramientas son experimentales. «Referencia» quiere decir dónde más se ha comprobado, no que funcione probado de extremo a extremo con un modelo. Las herramientas objetivo de esta beta son Claude Code y Codex CLI; las demás (Gemini CLI, Antigravity, Cursor, GitHub Copilot y otras herramientas de código) son experimentales o no se han probado en una sesión real. Esta guía es para quien ya usa una de esas dos en una terminal y sabe leer la salida de unas pruebas; quien no programa no puede seguirla sin ayuda. Ninguna, tampoco Claude Code ni Codex CLI, está probada de extremo a extremo con un modelo en esta versión; qué se comprobó en cada una, en [docs/ANFITRIONES.md](docs/ANFITRIONES.md) y [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md). Tiene un ciclo que da una tarea por buena solo si sus pruebas pasan: en tu equipo, **sin aislamiento** (el código que escribe el modelo se ejecuta con tus permisos), si la especificación dice `pruebas_en: equipo` (lo que propone el asistente si no eliges; para aislarlo, elige `pruebas_en: docker`), o en un contenedor Docker sin red si dice `pruebas_en: docker` o no declara el campo. Qué hace y qué no: [docs/QUE-ES-FRAGUA.md](docs/QUE-ES-FRAGUA.md). Versión 5.0.0-beta.4 (preparada, sin publicar; en npm está la 5.0.0-beta.3), **beta pública experimental**: [pruébala sin clave ni gasto](docs/PROBAR-EN-5-MINUTOS.md) y [cuenta qué te pasó](https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md).
+Fragua es un framework de desarrollo guiado por especificaciones en español: una persona aprueba la especificación, otro rol escribe las pruebas, el veredicto lo da el código de salida y un tope de gasto limita las llamadas al modelo. Referencia: Claude Code en Windows; las demás herramientas son experimentales. «Referencia» quiere decir dónde más se ha comprobado, no que funcione probado de extremo a extremo con un modelo. Las herramientas objetivo de esta beta son Claude Code y Codex CLI; las demás (Gemini CLI, Antigravity, Cursor, GitHub Copilot y otras herramientas de código) son experimentales o no se han probado en una sesión real. Esta guía es para quien ya usa una de esas dos en una terminal y sabe leer la salida de unas pruebas; quien no programa no puede seguirla sin ayuda. Ninguna, tampoco Claude Code ni Codex CLI, está probada de extremo a extremo con un modelo en esta versión; qué se comprobó en cada una, en [docs/ANFITRIONES.md](docs/ANFITRIONES.md) y [docs/USO-EN-OTRAS-HERRAMIENTAS.md](docs/USO-EN-OTRAS-HERRAMIENTAS.md). Tiene un ciclo que da una tarea por buena solo si sus pruebas pasan: en tu equipo, **sin aislamiento** (el código que escribe el modelo se ejecuta con tus permisos), si la especificación dice `pruebas_en: equipo` (lo que propone el asistente si no eliges; para aislarlo, elige `pruebas_en: docker`), o en un contenedor Docker sin red si dice `pruebas_en: docker` o no declara el campo. Qué hace y qué no: [docs/QUE-ES-FRAGUA.md](docs/QUE-ES-FRAGUA.md). Versión 5.0.0-beta.4 (2026-12-31), **beta pública experimental**: [pruébala sin clave ni gasto](docs/PROBAR-EN-5-MINUTOS.md) y [cuenta qué te pasó](https://github.com/carlos060798/FORGE/issues/new?template=review_beta.md).
 
 ## Empieza aquí: cinco pasos
 
@@ -17,7 +17,7 @@ Esta es la ruta guiada, la que instala `fragua init`. Empieza por `/forge` (en C
 2. **Definir** (CHAT): `/forge "tu idea en una frase"`. Te acompaña por la idea, la especificación, el diseño si hay pantalla, el plan y las tareas, y se detiene a pedirte la firma.
 3. **Aprobar** (TERMINAL): `fragua aprobar spec`, tú, tras leer el resumen y la especificación. Firmas todo junto, una sola vez; si después cambia algo de lo que aprobaste, tienes que aprobarlo otra vez.
 4. **Construir** (CHAT): di que ya firmaste; el asistente sigue con `/sdd.implementar`.
-5. **Comprobar**: `/sdd.estado` en el CHAT. En la TERMINAL, `fragua pedido` (beta.4) dice qué está comprobado de lo que pediste, y `fragua verificar` da el veredicto de las pruebas (necesita Docker).
+5. **Comprobar**: `/sdd.estado` en el CHAT. En la TERMINAL, `fragua pedido` dice qué está comprobado de lo que pediste, y `fragua verificar` da el veredicto de las pruebas (necesita Docker).
 
 `/forge` no quita la necesidad de saber leer una especificación y sus veredictos, ni hace que el resultado esté bien a la primera: hay que revisarlo.
 
@@ -35,7 +35,7 @@ Antes de la primera orden: Windows 10 u 11 (la referencia; Linux es experimental
 
 > **En Windows, antes de copiar órdenes:** con la configuración que trae Windows, PowerShell puede negarse a ejecutar `npm` y `fragua` («la ejecución de scripts está deshabilitada en este sistema»). Escribe `npm.cmd` donde dice `npm` y `fragua.cmd` donde dice `fragua`, o usa el **Símbolo del sistema** (búscalo como `cmd` en el menú Inicio). No hace falta cambiar la seguridad de tu equipo.
 
-Se ejecuta en una TERMINAL. Estos pasos sirven esté publicado el paquete en npm o no. La publicación es un paso aparte: si `npm view fragua version` responde con un número y `npm view fragua repository.url` nombra `carlos060798/FORGE`, puedes usar `npm install -g fragua@beta` en lugar de clonar; si responde `E404`, no está publicado. Hoy npm da la 5.0.0-beta.3, sin lo marcado aquí con (beta.4). Si `fragua --version` responde `5.0.0-beta.1`, no la uses: tiene un [problema de seguridad](SECURITY.md#carpetas-ajenas).
+Se ejecuta en una TERMINAL. Estos pasos sirven esté publicado el paquete en npm o no. La publicación es un paso aparte: si `npm view fragua version` responde con un número y `npm view fragua repository.url` nombra `carlos060798/FORGE`, puedes usar `npm install -g fragua@beta` en lugar de clonar; si responde `E404`, no está publicado. Hoy npm da la 5.0.0-beta.3, sin lo marcado aquí con. Si `fragua --version` responde `5.0.0-beta.1`, no la uses: tiene un [problema de seguridad](SECURITY.md#carpetas-ajenas).
 
 ```bash
 git clone https://github.com/carlos060798/FORGE
@@ -65,15 +65,15 @@ fragua run                      # ciclo de tareas; pruebas en tu equipo o en Doc
 fragua resume                   # retomar o decidir una pausa
 fragua verificar                # veredicto de pruebas sin modelo
 fragua comprobar                # si tus pruebas demuestran el cambio que ya tienes
-fragua pedido                   # lo que pediste frente a lo comprobado (beta.4)
-fragua run --copia              # construir sin tocar tu carpeta; después, fragua copia (beta.4)
-fragua versiones                # puntos guardados; fragua volver <número> los recupera (beta.4)
+fragua pedido                   # lo que pediste frente a lo comprobado
+fragua run --copia              # construir sin tocar tu carpeta; después, fragua copia
+fragua versiones                # puntos guardados; fragua volver <número> los recupera
 fragua logs --last 20           # consumo de tokens
 fragua ui                       # dashboard en localhost:3001, sin autenticación
 fragua decisions list           # registro de decisiones de arquitectura
 ```
 
-Antes de firmar y de construir ves una estimación de llamadas y el tope (beta.4); no es un precio. Lista completa: `fragua ayuda --todo` y [docs/referencia-cli.md](docs/referencia-cli.md).
+Antes de firmar y de construir ves una estimación de llamadas y el tope; no es un precio. Lista completa: `fragua ayuda --todo` y [docs/referencia-cli.md](docs/referencia-cli.md).
 
 ## Proveedor de modelo
 

@@ -31,6 +31,8 @@ El recorrido completo, para las dos, tiene cinco pasos. **TERMINAL** es la venta
 4. **Construir** (CHAT): di que ya firmaste.
 5. **Comprobar** (TERMINAL): `fragua pedido` y `fragua verificar` (este, con Docker).
 
+**¿Dudas entre varios marcos?** [Comparación con Spec Kit, OpenSpec, Superpowers, BMAD y Kiro](docs/QUE-ES-FRAGUA.md#comparación-con-otros-marcos), con lo que Fragua pierde. **¿Cómo funciona por dentro?** [La arquitectura en cuatro diagramas](docs/architecture.md#la-arquitectura-en-cuatro-diagramas).
+
 **¿Tienes 20 minutos?** [Prueba Fragua y cuéntame](docs/PROBAR-EN-5-MINUTOS.md#tareas-de-20-minutos): tres tareas para quien no programa y tres para quien programa. Qué trae esta versión: [notas de la 5.0.0-beta.4](docs/ACTUALIZAR.md#qué-trae-la-beta4).
 
 > **En Windows, antes de copiar órdenes:** PowerShell puede negarse a ejecutar `npm` y `fragua` («la ejecución de scripts está deshabilitada en este sistema»). Escribe `npm.cmd` y `fragua.cmd`, o usa el **Símbolo del sistema** (búscalo como `cmd` en el menú Inicio). No hace falta cambiar la seguridad de tu equipo.
@@ -159,12 +161,12 @@ Más: el guardián, en [probar sin clave ni gasto](docs/PROBAR-EN-5-MINUTOS.md#4
 
 ## Instalación
 
-**Qué versión instalas.** Esta página describe la 5.0.0-beta.4, preparada y sin publicar. En npm está la 5.0.0-beta.3 (2026-12-28).
+**Qué versión instalas.** Esta página describe la 5.0.0-beta.4 (2026-12-31). `npm view fragua dist-tags` dice cuál da npm.
 
 | Vía | Versión | Qué cambia |
 |---|---|---|
-| npm: `npm install -g fragua@beta` | La publicada, hoy la 5.0.0-beta.3 | Tiene `init`, `doctor`, `comprobar`, `verificar`, `comprobar-sitio`, `aprobar spec`, `run` y `resume`. **No tiene** `abrir`, `pedido`, `ejemplos`, `defecto`, `vigente`, `versiones`, `volver`, `copia`, `preparar-publicacion`, `--sin-aislar`, `--responder`, `--nota`, `--comprobar-al-terminar`, el resumen antes de firmar ni la estimación |
-| Repositorio (abajo) | La de la rama que descargues | La beta.4, si la rama ya la trae |
+| npm: `npm install -g fragua@beta` | La última beta | Lo que describe esta página. Si `fragua --version` responde `5.0.0-beta.3`, actualiza: esa no tiene `abrir`, `pedido`, `ejemplos`, `defecto`, `vigente`, `versiones`, `copia` ni `--sin-aislar` |
+| Repositorio (abajo) | La de la rama que descargues | Puede ir por delante de npm |
 
 Mira cuál tienes con `fragua --version`. **Si responde `5.0.0-beta.1`, no la uses:** tiene un [problema de seguridad](SECURITY.md#carpetas-ajenas); instala la de npm.
 
@@ -272,7 +274,7 @@ Fragua propone un recorrido de una idea a código con sus pruebas, pasando por u
 
 ## Documentación
 
-**Ruta recomendada:** la entrada que elegiste arriba y, si programas, [PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md). Todo lo demás es referencia: [índice completo](docs/0-INDICE.md). La documentación vigente es la de `docs/`: el sitio web de `docs-site/` no viaja en el paquete, conserva páginas sin actualizar y no se anuncia con esta beta.
+**Ruta recomendada:** la entrada que elegiste arriba y, si programas, [PRIMEROS-15-MINUTOS.md](docs/PRIMEROS-15-MINUTOS.md). Todo lo demás es referencia: [índice completo](docs/0-INDICE.md). La documentación vigente es la de `docs/`: el sitio web de `docs-site/` no viaja en el paquete; se puso al día el 2026-12-31 y, si algo difiere, manda `docs/`.
 
 - **Entender:** [qué es Fragua](docs/QUE-ES-FRAGUA.md), [sin jerga](docs/PARA-NO-TECNICOS.md), [conceptos](docs/core-concepts.md), [arquitectura](docs/architecture.md), [módulos](docs/mapa-de-modulos.md), [ciclo verificado](docs/ciclo-verificado.md) y [decisiones](https://github.com/carlos060798/FORGE/tree/main/.sdd/arquitectura).
 - **Consultar:** [órdenes](docs/referencia-cli.md), [configuración](docs/configuration.md), [API](docs/api-reference.md), [API HTTP](docs/api-http.md), [servidor MCP](docs/servidor-mcp.md) y [glosario](docs/GLOSARIO.md).

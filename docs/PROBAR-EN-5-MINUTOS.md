@@ -22,7 +22,7 @@ Un recorrido corto para formarte una opinión sobre la **beta pública experimen
 
 **Dónde:** TERMINAL.
 
-La 5.0.0-beta.3 está en npm desde el 2026-12-28. Comprueba qué hay cuando leas esto:
+Esta guía describe la 5.0.0-beta.4 (2026-12-31). Comprueba qué hay cuando leas esto:
 
 ```bash
 npm view fragua version
@@ -147,7 +147,7 @@ Mira antes tu versión con `fragua --version`:
 | Responde | Qué hacer |
 |---|---|
 | `5.0.0-beta.4` | Puedes hacer todas las tareas |
-| `5.0.0-beta.3` | Solo la tarea 1 de tu lista (si programas, con Docker). El resto llega con la beta.4 |
+| `5.0.0-beta.3` | Solo la tarea 1 de tu lista (si programas, con Docker). Para el resto, actualiza: `npm install -g fragua@beta` |
 | `5.0.0-beta.1` | No sigas: tiene un [problema de seguridad](../SECURITY.md#carpetas-ajenas). Actualiza |
 
 ### Si no programas

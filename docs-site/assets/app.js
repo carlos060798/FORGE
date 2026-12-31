@@ -109,7 +109,7 @@
 
     // breadcrumb
     const groupName = UI[lang].groups[PAGES[id].seccion] || "";
-    $("#breadcrumb").textContent = groupName.replace(/^[^\s]+\s/, "") + " / " + page.titulo;
+    $("#breadcrumb").textContent = groupName + " / " + page.titulo;
 
     // scroll arriba
     content.scrollTop = 0;

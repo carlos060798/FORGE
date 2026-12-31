@@ -261,8 +261,8 @@ describe("RF-007: guía para personas no técnicas", () => {
     const t = readFileSync(ruta, "utf8");
     assert.match(t, /sin aprobaci[oó]n verificable/i);
     assert.match(t, /declarada por ti|declarada por la persona/i);
-    // La beta.3 está en npm desde el 2026-12-28; la beta.4, no: la guía dice las dos cosas
-    assert.match(t, /5\.0\.0-beta\.1 est[aá] en npm desde el 2026-12-07 \(la 5\.0\.0-beta\.3 desde el 2026-12-28; la 5\.0\.0-beta\.4 a[uú]n no\)/);
+    // La guía dice qué versiones ha habido y cuál describe
+    assert.match(t, /5\.0\.0-beta\.1 est[aá] en npm desde el 2026-12-07 \(la 5\.0\.0-beta\.3, desde el 2026-12-28\); la 5\.0\.0-beta\.4 es del 2026-12-31/);
     assert.match(t, /Windows/);
     assert.match(t, /Linux[^.]*experimental/i);
     assert.match(t, /no garantiza/i);

@@ -18,7 +18,7 @@ Lo que **no** trae, y tienes que poner tú:
 
 Todos los pasos de esta guía se ejecutan en una `TERMINAL` del servidor (los de la sección 4, en el equipo de cada cliente).
 
-- Node ≥20 y Fragua desde el clon del repositorio (así se ha escrito esta guía). La 5.0.0-beta.1 está en npm desde el 2026-12-07 y la 5.0.0-beta.3 desde el 2026-12-28 (la 5.0.0-beta.4 está preparada, sin publicar). En el clon: `npm ci --omit=dev`.
+- Node ≥20 y Fragua desde el clon del repositorio (así se ha escrito esta guía). La 5.0.0-beta.1 está en npm desde el 2026-12-07 y la 5.0.0-beta.3 desde el 2026-12-28 (la 5.0.0-beta.4 es del 2026-12-31). En el clon: `npm ci --omit=dev`.
 - **`verificar` necesita Docker en el servidor**, accesible para el usuario que ejecuta el servicio. Sin Docker el servidor arranca y lista la herramienta, pero cada verificación devuelve un error de infraestructura: no ejecuta nada fuera del aislamiento.
 - La imagen de pruebas del proyecto, preparada **una vez** en **el mismo Docker** que usará el servicio (con Docker sin root, como el mismo usuario): `fragua verificar --cwd /srv/fragua/proyecto`. Hay que repetirlo si cambian las dependencias del proyecto. El servidor nunca descarga ni construye imágenes porque lo pida un cliente.
 - Una copia del proyecto en el servidor. Cómo se actualiza (por ejemplo, con un trabajo de tu integración continua) queda fuera de Fragua.

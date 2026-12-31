@@ -3,7 +3,7 @@
 > **Fragua es experimental.** Es una beta pública experimental hecha por una sola persona. No la uses en producción ni sobre código que no puedas perder.
 
 > Tipo: Guía
-> Última revisión: 2026-12-30 (requisitos, instalador y guardián, contra el código; versión 5.0.0-beta.4, preparada y sin publicar; la última publicada en npm es la 5.0.0-beta.3, del 2026-12-28). El 2026-12-29 se comprobó en Windows 11 `npm pack` y la instalación del `.tgz` en una carpeta de prueba. El resto de órdenes de esta página se ejecutaron el 2026-12-06 en Windows 11 con Node 24.20, en carpetas temporales nuevas, con la orden `fragua` puesta en el PATH mediante un atajo `.cmd` que apunta al repositorio clonado. **No se ejecutó** `npm install -g` ni nada en Linux o macOS: eso está marcado abajo como «no verificado».
+> Última revisión: 2026-12-30 (requisitos, instalador y guardián, contra el código; versión 5.0.0-beta.4). El 2026-12-29 se comprobó en Windows 11 `npm pack` y la instalación del `.tgz` en una carpeta de prueba. El resto de órdenes de esta página se ejecutaron el 2026-12-06 en Windows 11 con Node 24.20, en carpetas temporales nuevas, con la orden `fragua` puesta en el PATH mediante un atajo `.cmd` que apunta al repositorio clonado. **No se ejecutó** `npm install -g` ni nada en Linux o macOS: eso está marcado abajo como «no verificado».
 
 Esta página instala la orden `fragua` en tu equipo y la prepara en un proyecto. Qué es Fragua y qué no hace: [QUE-ES-FRAGUA.md](QUE-ES-FRAGUA.md). Estado real: [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md).
 
@@ -13,10 +13,10 @@ Esta página instala la orden `fragua` en tu equipo y la prepara en un proyecto.
 |---|---|---|
 | Windows 10 u 11 | Es la plataforma de referencia de esta beta. Lo ejecutado para esta página fue en Windows 11; Linux es experimental y macOS no se ha probado | — |
 | Node.js 20 o superior | Todo (`engines` de `package.json`: `>=20.0.0`) | `node --version` |
-| Git | Clonar el repositorio (vía B; la 5.0.0-beta.3 está en npm desde el 2026-12-28). También lo piden `fragua comprobar`, `fragua defecto` y `fragua run --copia`. Además, `fragua init` solo añade líneas a `.gitignore` y `.gitattributes` si el proyecto es un repositorio de Git | `git --version` |
+| Git | Clonar el repositorio (vía B; la vía A no lo necesita). También lo piden `fragua comprobar`, `fragua defecto` y `fragua run --copia`. Además, `fragua init` solo añade líneas a `.gitignore` y `.gitattributes` si el proyecto es un repositorio de Git | `git --version` |
 | Claude Code o Codex CLI | Son las dos herramientas objetivo de esta beta. Las demás claves de `--integracion` son experimentales o no se han probado en una sesión real | `claude --version` o `codex --version` |
 | Una clave de API de un proveedor de modelos | **Solo** para `fragua run`, `fragua resume` y `fragua probar-modelo`. Se paga aparte de la suscripción de tu herramienta. En su lugar puedes elegir tu suscripción (experimental): `fragua config set llm.provider suscripcion-claude` o `suscripcion-codex`. Instalar, diagnosticar y `fragua comprobar-sitio` no la necesitan | `fragua doctor` |
-| Docker (opcional) | Para `fragua verificar`, siempre; para `fragua comprobar`, salvo que una persona añada `--sin-aislar` (beta.4), que prueba en tu equipo y con tus permisos; en el ciclo, solo si una especificación dice `pruebas_en: docker` o no declara el campo | `docker version` |
+| Docker (opcional) | Para `fragua verificar`, siempre; para `fragua comprobar`, salvo que una persona añada `--sin-aislar`, que prueba en tu equipo y con tus permisos; en el ciclo, solo si una especificación dice `pruebas_en: docker` o no declara el campo | `docker version` |
 
 **Node y el guardián.** Node lo usan la orden `fragua` y los hooks. El guardián es un proceso de Node: **sin Node no se ejecuta**, y no hay modo de reserva en Bash. Con el registro sin intérprete que escribe `fragua init` para Claude Code, anclado a `${CLAUDE_PROJECT_DIR}`, un guardián movido o dañado **bloquea** (salida 2); que bloquee también un `node` ausente exige Claude Code 2.1.295 o posterior, y antes de la 2.1.139 ese registro no sirve. Un proyecto instalado antes conserva su orden hasta `fragua update` (`fragua doctor` lo señala). No está probado en una sesión real. «Falla cerrado» vale solo ante un evento ilegible, módulos que no cargan, copias antiguas de `shared/guardian-reglas.js` y un evento sin `tool_name`; el resto de límites está en [hooks.md](hooks.md) y [SECURITY.md](../SECURITY.md). Ver [runtime.md](runtime.md)
 
@@ -49,18 +49,17 @@ Para quitarlo: **Desinstalar Fragua**, en la misma carpeta.
 
 **Comprobado** el 2026-12-30 en un Windows 11 que ya tenía Node, con carpetas temporales y la política `Restricted` en ese proceso. **No verificado:** un Windows recién instalado, la instalación real de Node.js, el aviso de SmartScreen, un equipo con la política impuesta por una organización y su uso por una persona no técnica. En macOS y Linux no hay equivalente: usa las otras vías.
 
-### Vía A: desde npm, cuando el paquete exista
+### Vía A: desde npm
 
 **Dónde:** TERMINAL.
 
-En npm está la `5.0.0-beta.3`, del 2026-12-28. Comprueba antes de instalar que el registro nombra este repositorio:
+La última versión es la `5.0.0-beta.4` (2026-12-31). Comprueba antes de instalar que el registro nombra este repositorio:
 
 ```bash
 npm view fragua version
 npm view fragua repository.url
 ```
 
-- La última publicada es la 5.0.0-beta.3 (2026-12-28); la de este repositorio, 5.0.0-beta.4, no está en npm.
 - Si la primera responde con un número y la segunda nombra `carlos060798/FORGE`: `npm install -g fragua@beta`.
 - Si responden `E404`, no está publicado: usa la vía B. Un paquete con ese nombre que no nombre ese repositorio no es este proyecto: no lo instales.
 
@@ -124,7 +123,7 @@ Cualquier orden de esta documentación funciona escribiendo `node <ruta de la ca
 fragua --version
 ```
 
-**Qué deberías ver:** una sola línea con la versión (`5.0.0-beta.4` desde este repositorio; `5.0.0-beta.3` desde npm).
+**Qué deberías ver:** una sola línea con la versión (`5.0.0-beta.4`).
 
 **Esto comprueba** que la terminal encuentra la orden y que Node la ejecuta. **No prueba** que tu herramienta de código la encuentre: una aplicación de escritorio puede tener un PATH distinto del de tu terminal.
 

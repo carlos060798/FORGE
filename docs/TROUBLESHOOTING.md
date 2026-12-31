@@ -70,14 +70,14 @@ Todas estas respuestas salen con código 1. La línea «Motivo:» dice cuál es,
 | Síntoma | Causa | Arreglo |
 |---|---|---|
 | «NO DEMOSTRADO» | Las pruebas también pasan sin tu cambio, o no notan ningún error puesto a propósito | Añade una prueba que falle sin el cambio |
-| «NO CONCLUYENTE: las pruebas pasan, pero hay avisos graves» (beta.4) | Se borraron o saltaron pruebas, ninguna ejecuta parte de lo cambiado o notan menos de la mitad de los errores | Corrígelo. Si es correcto así, acéptalo tú en tu terminal: `fragua comprobar --aceptar-avisos "<por qué>"` |
-| «NO CONCLUYENTE», y el motivo habla de las versiones de tu archivo de bloqueo | No se pudieron instalar esas versiones (beta.4) | Qué archivos se admiten: [C-13](PROBLEMAS-CONOCIDOS.md#c-13--qué-proyectos-no-cubre-abierto) |
-| «NO CUMPLE LO ACORDADO» | El código no da el resultado de un ejemplo de `fragua ejemplos` (beta.4), aunque las pruebas pasen | Corrige el código. Si lo que cambió es el acuerdo, cámbialo y fírmalo tú |
+| «NO CONCLUYENTE: las pruebas pasan, pero hay avisos graves» | Se borraron o saltaron pruebas, ninguna ejecuta parte de lo cambiado o notan menos de la mitad de los errores | Corrígelo. Si es correcto así, acéptalo tú en tu terminal: `fragua comprobar --aceptar-avisos "<por qué>"` |
+| «NO CONCLUYENTE», y el motivo habla de las versiones de tu archivo de bloqueo | No se pudieron instalar esas versiones | Qué archivos se admiten: [C-13](PROBLEMAS-CONOCIDOS.md#c-13--qué-proyectos-no-cubre-abierto) |
+| «NO CUMPLE LO ACORDADO» | El código no da el resultado de un ejemplo de `fragua ejemplos`, aunque las pruebas pasen | Corrige el código. Si lo que cambió es el acuerdo, cámbialo y fírmalo tú |
 | «NO CONCLUYENTE», y el motivo dice que cambiaron ejemplos firmados | Alguien tocó `.sdd/ejemplos/` después de tu firma | Mira qué cambió y, si es correcto, `fragua ejemplos firmar` |
 
 ---
 
-## Copias y puntos guardados (beta.4)
+## Copias y puntos guardados
 
 | Síntoma | Causa | Arreglo |
 |---|---|---|
@@ -198,7 +198,7 @@ Todas estas respuestas salen con código 1. La línea «Motivo:» dice cuál es,
 
 ### Nombre del paquete y del comando
 
-El binario se llama `fragua` (`package.json`, `bin`). En npm está la 5.0.0-beta.3, desde el 2026-12-28; la 5.0.0-beta.4 del repositorio está preparada y sin publicar (`npm view fragua version` dice qué versión hay; ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)). Si `fragua --version` responde `5.0.0-beta.1`, no la uses: tiene un [problema de seguridad](../SECURITY.md#carpetas-ajenas). Estas guías no dependen de `npx`: instálalo con `npm install -g fragua@beta`, o desde el clon con `npm install -g .`, o ejecuta `node <ruta-al-clon>/cli/index.js <orden>`; las guías escriben `fragua`. Detalle de nombres: [referencia-cli.md](referencia-cli.md#órdenes-y-nombres). Un subcomando mal escrito da «Comando desconocido: '<x>'.», propone la orden parecida o tu siguiente paso, y sale con 1.
+El binario se llama `fragua` (`package.json`, `bin`). La última versión es la 5.0.0-beta.4, del 2026-12-31 (`npm view fragua version` dice qué versión hay; ver [ESTADO-ACTUAL.md](ESTADO-ACTUAL.md)). Si `fragua --version` responde `5.0.0-beta.1`, no la uses: tiene un [problema de seguridad](../SECURITY.md#carpetas-ajenas). Estas guías no dependen de `npx`: instálalo con `npm install -g fragua@beta`, o desde el clon con `npm install -g .`, o ejecuta `node <ruta-al-clon>/cli/index.js <orden>`; las guías escriben `fragua`. Detalle de nombres: [referencia-cli.md](referencia-cli.md#órdenes-y-nombres). Un subcomando mal escrito da «Comando desconocido: '<x>'.», propone la orden parecida o tu siguiente paso, y sale con 1.
 
 ### Los comandos `/sdd.*` no hacen nada en la terminal
 
@@ -219,7 +219,7 @@ Mensajes que produce `guardian/pre-tool-guard.js`. Un bloqueo sale con código 2
 | Síntoma (extracto del mensaje) | Causa | Arreglo |
 |---|---|---|
 | «Fragua evitó esta acción (…)» + «Comando bloqueado» | comando de la lista prohibida (análisis por argv) | si estás seguro, ejecútalo tú en tu terminal |
-| «Fragua detuvo esta acción: borra datos, no se puede deshacer y lo decide una persona.» | la orden borra una base de datos, un volumen o algo parecido (beta.4) | lee «Se perdería:» y «Cómo seguir:»; si de verdad hay que borrarlo, ejecútala tú en tu terminal |
+| «Fragua detuvo esta acción: borra datos, no se puede deshacer y lo decide una persona.» | la orden borra una base de datos, un volumen o algo parecido | lee «Se perdería:» y «Cómo seguir:»; si de verdad hay que borrarlo, ejecútala tú en tu terminal |
 | «el agente "X" solo puede leer…» | un agente de solo lectura intentó escribir, con la herramienta o por la shell | usa un agente con permiso de escritura; el rol se cambia en la configuración |
 | «contiene secretos y un agente no lo lee» | lectura de `.env` u otro archivo de secretos | usa `.env.example` |
 | «es parte del guardián (hooks, registro de hooks, nivel de ejecución o .git)» | un agente intentó modificar los controles | edítalo a mano si es intencional |

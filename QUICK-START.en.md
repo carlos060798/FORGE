@@ -19,7 +19,7 @@ This is the guided route, the one `fragua init` installs. It starts with `/forge
 2. **Define** (CHAT): `/forge "your idea in one sentence"`. It walks you through the idea, the specification, the design if there is a screen, the plan and the tasks, and stops to ask for your signature.
 3. **Approve** (TERMINAL): `fragua aprobar spec`, you, after reading the summary and the specification. You sign everything together, only once; if anything you approved changes later, you have to approve it again.
 4. **Build** (CHAT): say you have signed; the assistant goes on with `/sdd.implementar`.
-5. **Check**: `/sdd.estado` in the CHAT. In the TERMINAL, `fragua pedido` (beta.4) says which of the things you asked for have been checked, and `fragua verificar` gives the verdict of the tests (needs Docker).
+5. **Check**: `/sdd.estado` in the CHAT. In the TERMINAL, `fragua pedido` says which of the things you asked for have been checked, and `fragua verificar` gives the verdict of the tests (needs Docker).
 
 `/forge` does not remove the need to read a specification and its verdicts, nor does it make the result right the first time: you have to review it.
 
@@ -37,7 +37,7 @@ Before the first command: Windows 10 or 11 (the reference; Linux is experimental
 
 > **On Windows, before copying commands:** with the settings Windows ships with, PowerShell may refuse to run `npm` and `fragua` ("running scripts is disabled on this system"). Type `npm.cmd` where it says `npm` and `fragua.cmd` where it says `fragua`, or use **Command Prompt** (search for `cmd` in the Start menu). You do not need to change your computer's security settings.
 
-This runs in a TERMINAL. These steps work whether the package is on npm or not. Publishing is a separate step: if `npm view fragua version` answers with a number and `npm view fragua repository.url` names `carlos060798/FORGE`, you can use `npm install -g fragua@beta` instead of cloning; if it answers `E404`, it is not published. Today npm gives 5.0.0-beta.3, without what is marked here with (beta.4). If `fragua --version` answers `5.0.0-beta.1`, do not use it: it has a [security problem](SECURITY.md#carpetas-ajenas).
+This runs in a TERMINAL. These steps work whether the package is on npm or not. Publishing is a separate step: if `npm view fragua version` answers with a number and `npm view fragua repository.url` names `carlos060798/FORGE`, you can use `npm install -g fragua@beta` instead of cloning; if it answers `E404`, it is not published. If `fragua --version` answers `5.0.0-beta.1`, do not use it: it has a [security problem](SECURITY.md#carpetas-ajenas).
 
 ```bash
 git clone https://github.com/carlos060798/FORGE
@@ -67,15 +67,15 @@ fragua run                      # task cycle; tests on your computer or in Docke
 fragua resume                   # resume or decide a pause
 fragua verificar                # test verdict without a model
 fragua comprobar                # whether your tests prove the change you already have
-fragua pedido                   # what you asked for against what was checked (beta.4)
-fragua run --copia              # build without touching your folder; then, fragua copia (beta.4)
-fragua versiones                # saved points; fragua volver <number> brings them back (beta.4)
+fragua pedido                   # what you asked for against what was checked
+fragua run --copia              # build without touching your folder; then, fragua copia
+fragua versiones                # saved points; fragua volver <number> brings them back
 fragua logs --last 20           # token usage
 fragua ui                       # dashboard on localhost:3001, no authentication
 fragua decisions list           # architecture decision record
 ```
 
-Before you sign and before building you see an estimate of calls and the cap (beta.4); it is not a price. Full list: `fragua ayuda --todo` and [docs/referencia-cli.md](docs/referencia-cli.md).
+Before you sign and before building you see an estimate of calls and the cap; it is not a price. Full list: `fragua ayuda --todo` and [docs/referencia-cli.md](docs/referencia-cli.md).
 
 ## Model provider
 

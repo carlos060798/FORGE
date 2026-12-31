@@ -33,7 +33,7 @@ O con la ruta de una instalación concreta, sobre otro proyecto:
 
 Con Claude Code: `claude mcp add forge -- fragua mcp`.
 
-`fragua` debe estar instalado y en el `PATH`. La 5.0.0-beta.1 está en npm desde el 2026-12-07 y la 5.0.0-beta.3, desde el 2026-12-28; la 5.0.0-beta.4 del repositorio está preparada y sin publicar (`npm view fragua version` dice qué versión hay); para usar lo de la beta.4, instala desde el clon con `npm install -g .`. Si tu cliente no lo encuentra, usa la forma con `node` y la ruta de `cli/index.js`. No se ha probado el arranque desde un cliente MCP real en Windows, donde el binario global es un `.cmd` (no verificado).
+`fragua` debe estar instalado y en el `PATH`. La 5.0.0-beta.1 está en npm desde el 2026-12-07 y la 5.0.0-beta.3, desde el 2026-12-28; la 5.0.0-beta.4 es del 2026-12-31 (`npm view fragua version` dice qué versión hay). Si tu cliente no lo encuentra, usa la forma con `node` y la ruta de `cli/index.js`. No se ha probado el arranque desde un cliente MCP real en Windows, donde el binario global es un `.cmd` (no verificado).
 
 No se añade al `.mcp.json` del propio plugin: lo activa quien lo quiera.
 

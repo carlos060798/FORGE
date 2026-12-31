@@ -19,7 +19,7 @@ Qué hay en cada directorio del repositorio, qué hace cada módulo clave y dón
 | `skills/` | Las 42 skills propias. `skills-generadas/` guarda una skill por comando, generada con `npm run generar-skills` |
 | `plantillas/` | Plantillas de los artefactos SDD: especificación, plan, tareas, ADR, constitución |
 | `presets/`, `configuracion-ejemplo/` | Los presets `lean`, `startup` y `enterprise`, y el `sdd.config.yaml` que se instala |
-| `docs/`, `docs-site/` | La documentación vigente (`docs/`) y el código fuente del sitio web (`docs-site/`), que no viaja en el paquete, no se anuncia con esta beta. Se reescribió el 2026-12-06: las 12 páginas que llevaban el aviso de pendiente de actualizar ya no lo llevan |
+| `docs/`, `docs-site/` | La documentación vigente (`docs/`) y el código fuente del sitio web (`docs-site/`), que no viaja en el paquete y se puso al día el 2026-12-31 |
 | `anfitriones/claude/` | Los agentes y comandos que lee Claude Code, generados desde la fuente neutral (`commands/`, `agents/`) con `scripts/generar-anfitriones.mjs` |
 | `hooks/` | `hooks.json`: los hooks del plugin de Claude Code, que llaman a `guardian/plugin-hook.js` |
 | `claude-hooks/` | Reexportaciones de `guardian/` por compatibilidad; su cabecera dice que se retiran en una versión menor |

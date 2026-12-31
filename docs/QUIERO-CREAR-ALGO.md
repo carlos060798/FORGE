@@ -39,7 +39,7 @@ Lo más corto. Si `npm view fragua version` responde con un número, está publi
 npm install -g fragua@beta
 ```
 
-Hoy instala la 5.0.0-beta.3, igual que el doble clic. Sirve para los cinco pasos. Lo marcado con **(beta.4)** llega con la versión siguiente, que está preparada y sin publicar.
+Si `fragua --version` responde `5.0.0-beta.3`, repite esa orden para tener la última, la 5.0.0-beta.4. El doble clic instala la versión que tiene anotada, que puede ser anterior.
 
 El otro camino trae la versión que haya en el proyecto y pide [Git](https://git-scm.com), también gratuito:
 
@@ -92,7 +92,7 @@ fragua comprobar-sitio
 - **Lo que comprobó el programa:** que la página tiene lo básico, que los enlaces llevan a archivos que existen, que las imágenes no pesan demasiado y que no hay contraseñas escritas dentro. Dice **PASA** o **FALLA**. Si falla, cada error explica cómo arreglarlo: pídele al asistente que lo haga y vuelve a comprobar.
 - **Lo que tienes que mirar tú:** si se ve bien en un móvil, si los textos están bien y si puedes usar las imágenes.
 
-Si lo automático está bien, la última línea dirá **PENDIENTE DE REVISIÓN HUMANA**. No es un error: significa que ahora te toca mirar. Con `fragua comprobar-sitio --responder` **(beta.4)** te explica cómo mirar cada cosa, te pregunta una por una y pide un solo código al final. «No» y «no lo sé» valen.
+Si lo automático está bien, la última línea dirá **PENDIENTE DE REVISIÓN HUMANA**. No es un error: significa que ahora te toca mirar. Con `fragua comprobar-sitio --responder` te explica cómo mirar cada cosa, te pregunta una por una y pide un solo código al final. «No» y «no lo sé» valen.
 
 <!-- primer-resultado -->
 
@@ -109,7 +109,7 @@ Fragua no publica la página: lo haces tú, en el servicio que elijas. Sirve cua
 
 Si te pierdes en la web del servicio, díselo al asistente en el CHAT: di cuál elegiste y qué ves. No le des tu contraseña.
 
-Para no subir de más, deja que Fragua prepare la carpeta y te diga los pasos **(beta.4)**. No publica nada:
+Para no subir de más, deja que Fragua prepare la carpeta y te diga los pasos. No publica nada:
 
 ```bash
 fragua preparar-publicacion
@@ -119,14 +119,14 @@ fragua preparar-publicacion
 
 Hazlo con alguien que programe: tiene que revisar lo hecho, y hay pasos que piden leer resultados técnicos. Tu parte son dos momentos:
 
-- **Antes de construir,** `fragua aprobar spec` en la TERMINAL. Ves un resumen en lenguaje claro **(beta.4)**: qué se va a construir, qué no, qué tocará en tu equipo, cuánto puede gastar y qué quedará sin comprobar. Si algo no es lo que querías, pulsa Intro sin escribir nada: no se firma. Si más tarde falta un dato, lo das con `fragua resume --nota "tu dato"` **(beta.4)**.
+- **Antes de construir,** `fragua aprobar spec` en la TERMINAL. Ves un resumen en lenguaje claro: qué se va a construir, qué no, qué tocará en tu equipo, cuánto puede gastar y qué quedará sin comprobar. Si algo no es lo que querías, pulsa Intro sin escribir nada: no se firma. Si más tarde falta un dato, lo das con `fragua resume --nota "tu dato"`.
 - **Al terminar,** la lista de lo que pediste, en el apartado siguiente.
 
-Construir gasta tu clave o el cupo de tu plan. Hay un tope, y antes ves una estimación **(beta.4)**; no es un precio.
+Construir gasta tu clave o el cupo de tu plan. Hay un tope, y antes ves una estimación; no es un precio.
 
 ## Saber si hace lo que pediste
 
-**Dónde:** TERMINAL, dentro de la carpeta, cuando el asistente haya escrito una especificación **(beta.4)**:
+**Dónde:** TERMINAL, dentro de la carpeta, cuando el asistente haya escrito una especificación:
 
 ```bash
 fragua pedido
@@ -146,7 +146,7 @@ Te pregunta la regla, dónde va a estar, un dato y qué tiene que salir. Si no s
 
 ## Volver a algo que funcionaba
 
-**Dónde:** TERMINAL, dentro de la carpeta de tu página. Guarda un punto cuando algo te guste y vuelve a él si lo siguiente sale mal **(beta.4)**:
+**Dónde:** TERMINAL, dentro de la carpeta de tu página. Guarda un punto cuando algo te guste y vuelve a él si lo siguiente sale mal:
 
 ```bash
 fragua versiones guardar "Con las fotos nuevas"
