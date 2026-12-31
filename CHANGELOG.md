@@ -9,6 +9,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ## [5.0.0-beta.4] — 2026-12-31
 
+Documentación (2026-12-31), sin cambios en las órdenes:
+
+- El sitio web estrena portada y tres páginas, en español e inglés: por qué Fragua, cómo funciona en cinco diagramas y comparación con otros marcos.
+- `docs/QUE-ES-FRAGUA.md` incluye esa comparación, con lo que Fragua pierde; `docs/architecture.md`, la arquitectura en cuatro diagramas.
+
 Corregido tras la evaluación completa del 2026-12-30:
 
 - `fragua aprobar` se niega si el entorno dice que la lanza un agente o la integración continua, aunque haya terminal. Las demás firmas ya lo hacían.
@@ -44,7 +49,7 @@ Documentación para probar esta versión. No cambia ninguna orden:
 Una portada con dos entradas (especificación `2026-12-29-portada-dos-publicos`, en borrador). No cambia ninguna orden:
 
 - `README.md` y `README.en.md` empiezan por «No programo» y «Programo»: qué se puede hacer hoy, qué hace falta, qué puede costar y qué no se garantiza. Son un tercio más cortos; el detalle está en `docs/`, enlazado.
-- Dicen qué versión da cada vía de instalación y qué opciones no tiene la 5.0.0-beta.3 de npm. Las guías las marcan con «(beta.4)».
+- Dicen qué versión da cada vía de instalación y qué opciones no tiene la 5.0.0-beta.3.
 - El recorrido completo sin modelo pasa de la portada a `docs/PROBAR-EN-5-MINUTOS.md`. Dos ejemplos nuevos con su salida real: `fragua pedido --probar` y `fragua comprobar`.
 - Corregido en `docs/`: una llamada que no cabe en el tope no se hace, `fragua volver` existe, y al guardián se le ha visto bloquear en sesiones sin ventana.
 
