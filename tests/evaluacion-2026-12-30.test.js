@@ -84,12 +84,12 @@ test("versiones guardar no da por guardada una versión sin archivos, y avisa si
   writeFileSync(join(d, "index.html"), `<p>AKIA${"ABCDEFGHIJKLMNOP"}</p>\n`);
   const nada = fragua(d, "versiones", "guardar", "Primera");
   assert.equal(nada.codigo, 1, nada.salida);
-  assert.match(nada.salida, /⚠[^\n]*no guarda ningún archivo[^\n]*index\.html/);
+  assert.match(nada.salida, /⚠[^\n]*No se guardó ninguna versión[^\n]*index\.html/);
   assert.doesNotMatch(nada.salida, /✓/);
   writeFileSync(join(d, "otra.html"), "<p>hola</p>\n");
   const parte = fragua(d, "versiones", "guardar", "Segunda");
   assert.equal(parte.codigo, 0, parte.salida);
-  assert.match(parte.salida, /⚠ {2}?Versión[^]*Sin guardar: index\.html/);
+  assert.match(parte.salida, /⚠ {2}?Versión 1 guardada[^]*Sin guardar: index\.html/);
 });
 
 test("lo no comprobado: solo dice que se probaron unos pocos errores si se probaron", async () => {

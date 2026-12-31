@@ -221,7 +221,7 @@ fragua versiones guardar ["qué tiene esta versión"] [--cwd <proyecto>]
 - **Topes:** 20 000 archivos y 300 MB por versión (si se pasan, no se guarda y se dice); 30 versiones y 500 MB en total. Al pasar de ahí se quitan las más antiguas, primero las automáticas; nunca las dos últimas.
 - **Solo en este equipo:** cada versión lleva un sello con tu clave local. En otro equipo, o si pierdes esa clave, no se pueden usar.
 
-Si algún archivo se queda fuera por parecer una clave o por su tamaño, lo nombra. Sale con 0, o con 1 si no se pudo o si la versión no guardaría ningún archivo.
+Si algún archivo se queda fuera por parecer una clave o por su tamaño, lo nombra. Sale con 0, o con 1 si no se pudo o si no hay ningún archivo que guardar: en ese caso no crea la versión.
 
 ```bash
 fragua versiones guardar "Con el menú nuevo"

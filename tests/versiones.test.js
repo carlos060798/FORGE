@@ -167,6 +167,31 @@ describe("qué se guarda", () => {
     assert.deepEqual(listarVersiones(d).versiones.map((v) => v.n), [7, 6]);
   });
 
+  test("guardar a mano sin archivos no crea una versión vacía ni deja rastro", async () => {
+    const d = proyecto({});
+    const r = await orden(cmdVersiones, d, ["guardar", "nada"]);
+    assert.equal(r.codigo, 1);
+    assert.match(r.texto, /No se guardó ninguna versión[\s\S]*carpeta de tu proyecto/);
+    assert.deepEqual(readdirSync(d), [], "ni siquiera .sdd");
+
+    poner(d, { "a.js": `const k = "${CLAVE}";` });
+    const s = await orden(cmdVersiones, d, ["guardar"]);
+    assert.equal(s.codigo, 1);
+    assert.match(s.texto, /a\.js/);
+    assert.ok(!s.texto.includes(CLAVE));
+    assert.deepEqual(listarVersiones(d), { versiones: [], ilegibles: 0 });
+  });
+
+  test("la vacía que guarda Fragua sí vale: deshace hasta que no había nada", async () => {
+    const d = proyecto({});
+    guardarVersion(d, { tipo: "automatica", descripcion: "Antes de construir" });
+    poner(d, { "index.html": "uno" });
+    assert.equal((await irA(d, 1)).codigo, 0);
+    assert.deepEqual(foto(d), {});
+    assert.equal((await irA(d, 2)).codigo, 0);
+    assert.deepEqual(foto(d), { "index.html": "uno" });
+  });
+
   test("sin cambios no se crea otra", () => {
     const d = proyecto();
     assert.equal(guardar(d), 1);

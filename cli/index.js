@@ -715,5 +715,9 @@ async function main() {
   }
 }
 
+// Quien lee puede cerrar antes de tiempo (`fragua doctor | head`): no es un fallo. La orden acaba, con su propio código de salida.
+// En `mcp` sí lo es: sin nadie que lea, el servidor sobra.
+if (process.argv[2] !== "mcp") for (const salida of [process.stdout, process.stderr]) salida.on("error", (/** @type {NodeJS.ErrnoException} */ e) => { if (e.code !== "EPIPE") throw e; });
+
 main();
 

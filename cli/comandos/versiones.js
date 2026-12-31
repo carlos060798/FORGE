@@ -11,7 +11,7 @@ import { actorActual, hayTerminal } from '../../core/actor.js';
 import { ErrorBloqueado } from '../../core/ciclo/candado.js';
 import { ErrorEnlace } from '../../core/escritura-segura.js';
 import { EventLog } from '../../core/event-log.js';
-import { ErrorVersiones, guardarVersion, huellaDe, inventariar, listarVersiones } from '../../core/versiones/almacen.js';
+import { ErrorSinArchivos, ErrorVersiones, guardarVersion, huellaDe, inventariar, listarVersiones } from '../../core/versiones/almacen.js';
 import { ErrorCopia, raizDeCodigo, raizDeSdd } from '../../core/copia/raiz.js';
 import { destinoDeCopia, destinoDeVersion, listarCopias, planificar, resolverVueltaAMedias, textoDeChoques, volver } from '../../core/versiones/volver.js';
 
@@ -78,6 +78,15 @@ function leerArgumentos(argv, conValor, sinValor) {
   return { v, sueltos };
 }
 
+/** Lo que se quedó fuera y conviene decir: claves y archivos enormes. @param {import('../../core/versiones/alcance.js').Omitido[]} omitidos */
+const textoSinGuardar = (omitidos) => omitidos.filter((x) => x.clase === 'secreto' || x.clase === 'grande').map((x) => `${visible(x.ruta)} (${x.motivo})`).join('; ');
+
+/** @param {ErrorSinArchivos} e */
+function textoSinArchivos(e) {
+  const fuera = textoSinGuardar(e.omitidos);
+  return `⚠  No se guardó ninguna versión: no hay ningún archivo que guardar.${fuera ? ` Se quedó fuera: ${fuera}.` : ''}\n   Qué hacer: ${fuera ? 'quita del archivo lo que se dice y repite.' : 'comprueba que estás en la carpeta de tu proyecto.'}`;
+}
+
 /** Lo que falla sin ser un error de Fragua se dice; lo demás se lanza. @param {unknown} e */
 function motivoDe(e) {
   if (e instanceof ErrorVersiones || e instanceof ErrorEnlace || e instanceof ErrorBloqueado || e instanceof ErrorCopia) return e.message;
@@ -114,14 +123,9 @@ export async function cmdVersiones(argv, ctx = {}) {
     if (!avisarDeVueltaCortada(raiz, escribir)) return 1;
     if (sub === 'guardar') {
       const { version, nueva } = guardarVersion(raiz, { tipo: 'a_mano', descripcion: texto ?? 'Guardada a mano', ahora: ctx.ahora });
-      const claves = version.omitidos.filter((x) => x.clase === 'secreto' || x.clase === 'grande');
-      const sinGuardar = claves.map((x) => `${visible(x.ruta)} (${x.motivo})`).join('; ');
-      if (version.archivos.length === 0) {
-        escribir(`⚠  Esta versión no guarda ningún archivo: no podrás volver a ella.${sinGuardar ? ` No se guardó: ${sinGuardar}.` : ''}\n   Qué hacer: ${sinGuardar ? 'quita del archivo lo que se dice y repite.' : 'comprueba que estás en la carpeta de tu proyecto.'}`);
-        return 1;
-      }
-      escribir(nueva ? `${claves.length > 0 ? '⚠ ' : '✓'} Versión ${version.n} guardada: ${version.descripcion} (${version.archivos.length} archivo(s)).\n  Para volver a ella: fragua volver ${version.n}` : `✓ Nada cambió desde la versión ${version.n}, que ya está guardada.`);
-      if (claves.length > 0) escribir(`  Sin guardar: ${sinGuardar}. Si vuelves a esta versión, eso no se recupera.`);
+      const sinGuardar = textoSinGuardar(version.omitidos);
+      escribir(nueva ? `${sinGuardar ? '⚠ ' : '✓'} Versión ${version.n} guardada: ${version.descripcion} (${version.archivos.length} archivo(s)).\n  Para volver a ella: fragua volver ${version.n}` : `✓ Nada cambió desde la versión ${version.n}, que ya está guardada.`);
+      if (sinGuardar) escribir(`  Sin guardar: ${sinGuardar}. Si vuelves a esta versión, eso no se recupera.`);
       return 0;
     }
     const { versiones, ilegibles } = listarVersiones(raiz);
@@ -143,7 +147,7 @@ export async function cmdVersiones(argv, ctx = {}) {
     }
     if (ilegibles > 0) escribir(`\n⚠  ${ilegibles} versión(es) no se pueden usar: están dañadas o se guardaron en otro equipo.`);
     return 0;
-  } catch (e) { escribir(`✗ ${motivoDe(e)}`); return 1; }
+  } catch (e) { escribir(e instanceof ErrorSinArchivos ? textoSinArchivos(e) : `✗ ${motivoDe(e)}`); return 1; }
 }
 
 /** @param {string} titulo @param {string[]} rutas @param {boolean} todo */

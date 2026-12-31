@@ -33,6 +33,11 @@ export class ErrorVersiones extends Error {
   /** @param {string} mensaje */
   constructor(mensaje) { super(mensaje); this.name = 'ErrorVersiones'; }
 }
+/** Se pidió guardar a mano y no hay nada que guardar: no se crea la versión. */
+export class ErrorSinArchivos extends ErrorVersiones {
+  /** @param {import('./alcance.js').Omitido[]} omitidos  lo que se dejó fuera */
+  constructor(omitidos) { super('No hay ningún archivo que guardar.'); this.name = 'ErrorSinArchivos'; this.omitidos = omitidos; }
+}
 
 const huella = (/** @type {Buffer} */ b) => createHash('sha256').update(b).digest('hex');
 /** @param {string} raiz @param {string[]} partes */
@@ -127,6 +132,7 @@ export function listarVersiones(raiz) {
 
 /**
  * Guarda el estado actual. Quien llama tiene el candado. Si nada cambió desde la última versión no crea otra: devuelve esa.
+ * Una vacía solo se guarda si es de Fragua (antes de construir o de volver): sirve para deshacer hasta «no había nada».
  * @param {string} raiz
  * @param {{ tipo: Tipo, descripcion: string, ahora?: Date, conservar?: number[], topes?: Partial<typeof TOPES>, limites?: Partial<typeof import('./alcance.js').LIMITES> }} o
  * @returns {{ version: Version, nueva: boolean }}
@@ -134,6 +140,7 @@ export function listarVersiones(raiz) {
 export function guardarConCandado(raiz, o) {
   prepararCarpeta(raiz);
   const actual = inventariar(raiz, { guardar: true, limites: o.limites });
+  if (o.tipo === 'a_mano' && actual.archivos.length === 0) throw new ErrorSinArchivos(actual.omitidos);
   const ns = numeros(raiz);
   const ultima = ns.length > 0 ? leerVersion(raiz, ns[ns.length - 1]) : null;
   if (ultima && huellaDe(ultima) === huellaDe(actual) && JSON.stringify(ultima.omitidos) === JSON.stringify(actual.omitidos)) return { version: ultima, nueva: false };
@@ -147,6 +154,10 @@ export function guardarConCandado(raiz, o) {
 /** @param {string} raiz @param {Parameters<typeof guardarConCandado>[1]} o */
 export function guardarVersion(raiz, o) {
   if (hayVueltaAMedias(raiz)) throw new ErrorVersiones('Hay una vuelta a otra versión sin terminar. Ejecuta fragua versiones para resolverla.');
+  if (o.tipo === 'a_mano') { // antes del candado: en una carpeta equivocada no se deja ni .sdd
+    const r = recorrer(raiz, { limites: o.limites });
+    if (r.excede === null && r.archivos.length === 0) throw new ErrorSinArchivos(r.omitidos);
+  }
   const soltar = bloquearVersiones(raiz);
   try { return guardarConCandado(raiz, o); } finally { soltar(); }
 }

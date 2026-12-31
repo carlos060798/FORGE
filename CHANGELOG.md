@@ -15,7 +15,8 @@ Corregido tras la evaluación completa del 2026-12-30:
 
 - `fragua aprobar` se niega si el entorno dice que la lanza un agente o la integración continua, aunque haya terminal. Las demás firmas ya lo hacían.
 - `fragua vigente` deja fuera un cierre cuya firma no consta en el registro de este equipo, y el guardián no deja a un asistente escribir en `.sdd/historial/`.
-- **Cambia un código de salida:** `fragua versiones guardar` termina con 1 y un aviso si no guarda ningún archivo; si deja alguno fuera, avisa en vez de marcarlo con ✓.
+- `fragua doctor | head`, o cualquier orden cuya salida se corta antes de tiempo, ya no termina con un error `EPIPE`: acaba con su propio código de salida.
+- **Cambia un código de salida:** `fragua versiones guardar` termina con 1 y un aviso si no hay ningún archivo que guardar, y no crea una versión vacía; si deja alguno fuera, avisa en vez de marcarlo con ✓.
 - `fragua` y `fragua status` proponen `fragua init`, y no `/forge`, donde solo se han usado órdenes sueltas (`ejemplos`, `defecto`, `versiones`).
 - `fragua comprobar` enseña su propio uso ante una opción mal escrita y no anuncia Docker si no va a ejecutar nada. Con `--detalle` ya no pide repetir con `--detalle`.
 - `npm run test:verbose` vuelve a funcionar.

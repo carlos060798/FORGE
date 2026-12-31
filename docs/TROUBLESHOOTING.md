@@ -83,7 +83,7 @@ Todas estas respuestas salen con código 1. La línea «Motivo:» dice cuál es,
 |---|---|---|
 | `fragua run --copia` sale con 1 sin construir | El proyecto no está en Git, no tiene ningún commit o tiene submódulos | Haz un primer commit, o construye en tu carpeta con `--sin-copia` |
 | `fragua copia traer` no cambia nada y nombra archivos | Tú y Fragua cambiasteis el mismo archivo | Decide qué versión vale en cada uno y repite, o `fragua copia descartar` |
-| `fragua versiones guardar` sale con 1 | No había ningún archivo que guardar, o todos quedaron fuera (claves, dependencias, más de 25 MB) | Lee el aviso: a ese punto no podrás volver |
+| `fragua versiones guardar` sale con 1 | No había ningún archivo que guardar, o todos quedaron fuera (claves, dependencias, más de 25 MB) | Lee el aviso: no se ha creado ninguna versión |
 
 ---
 
